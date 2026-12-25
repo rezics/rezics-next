@@ -38,8 +38,7 @@ See [release selection and exposure](hosted-chapters.md#receiving-exposure-and-v
 ## Sources and current evidence
 
 Read before design: the exposure/representation sections of `hosted-chapters.md`; `README.md`'s hosted profile
-and account-erasure inventory; `db/content/migrations/20261111120000_hosted_chapters.sql` and
-`20261113025800_hosted_root_append.sql`; `erased-post-cleanup.ts`, `account-erasure-authored.ts` and their SQL;
+and account-erasure inventory; the [Content baseline](../../db/content/migrations/); `erased-post-cleanup.ts`, `account-erasure-authored.ts` and their SQL;
 `work.ts`'s erased-Post workflow; `commands.ts`'s `hostedPostAuthorization`; `reads.ts`'s retained Post metadata;
 `hosted-chapters-{reads,disclosure}.ts`; and `test/content/{hosted-root-append,hosted-append-read,
 account-erasure-authored,erased-post-cleanup-work}.test.ts` with `support/hosted-chapters-fixture.ts`.
@@ -91,7 +90,7 @@ the same terminal authority, one-way null/flag transition and 100-row bound, wit
 or the builder's existing deletion policy. Publication staging candidates store no title: the staging reader
 derives it from the pinned source and retains only identities, order, target and language-namespace metadata.
 
-`20261113035450_hosted_private_title_redaction.sql` retains every identity, exact target binding, source header,
+Private title redaction retains every identity, exact target binding, source header,
 placement coordinate, descriptor count and watermark. Both payload tables have a nullable title and a checked
 `title_redacted` flag. Inserts require an ordinary non-null title. Updates permit only the one-way transition
 from an existing private title to the explicit null tombstone; all other columns must remain byte-equivalent.

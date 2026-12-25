@@ -771,7 +771,7 @@ saved 0.901 and 0.905 self ms in the two orders. The five-label scalar
 control had only one of these two SQL calls but still paid 0.670 ms
 for planning in the ordinary arm. After plan reuse, the direct proof
 saved just 0.047 ms on average for compact originals. Keep the
-[function-local setting](../../../services/kernel/db/semantic/migrations/20261215131716_reuse_source_membership_plans.sql).
+[function-local setting](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261215131716_reuse_source_membership_plans.sql).
 Charge scalar sets at their own cardinalities in the native suite.
 The lower four-writer elapsed price includes different commit waits
 and retries. It cannot establish lower aggregate CPU at saturation.

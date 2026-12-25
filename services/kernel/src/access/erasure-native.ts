@@ -421,12 +421,6 @@ async function advancePage(
       });
       if (held.pending) return pending('realm-succession-source-custody');
     }
-    if (store === 'organization_member' || store === 'organization_close') {
-      // This is the installed migration's exact primary key, not a guessed
-      // schema shape, empty page or a feature flag standing in for deployment.
-      const cutover = await tx.query('SELECT 1 FROM public.schema_migrations WHERE version=$1', ['20261029041713']);
-      if (!cutover.rowCount) return pending('organization-cursor-cutover');
-    }
     if (store === 'write_rate_counter' || store === 'write_rate_chunk') {
       const coverage = await tx.query<{ covered: boolean }>(
         "SELECT covered FROM access.erasure_native_coverage WHERE name='rate-account-binding'",

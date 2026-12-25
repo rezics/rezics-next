@@ -2550,7 +2550,7 @@ authority in that transaction.
 
 Default Accounts work always registers `current-resource-roles-work.ts`. Each atomic maintenance call processes at
 most 100 source rows during finite installation, then at most 100 due boundaries through the due-time B-tree.
-The [native worker](../../db/access/migrations/20261216072930_seek_due_resource_role_boundaries.sql) prefers
+The [native worker](../../db/access/migrations/20261225185257_shared_access_baseline.sql) prefers
 indexed plans for its ordered queue and exact resource and interval lookups. Plans chosen when the directory
 is small can otherwise read unrelated resources again at every boundary before statistics catch up. This
 preference ends when the function returns. The [cold growth check](../../test/access/current-resource-role-subjects.test.ts)
@@ -5010,8 +5010,8 @@ second bootstrap. These markers carry no replacement account owner.
 
 Each page contains at most 100 raw keys in one physical partition, at most 64 KiB returned and 1 KiB per locator.
 Durable replays are checked against those bounds before readiness probes or consumer calls. Mutation and absence
-proofs use full native keys. The organization history phases require the installed random-row-key cursor migration
-`20261029041713`; they never reset a surviving close cursor. Current/future membership, nonterminal membership
+proofs use full native keys. Organization history uses the unique member row key and the close cursor from the Access baseline.
+Erasure preserves any surviving close cursor. Current/future membership, nonterminal membership
 slots, incomplete organization closes and unfinished verification decisions retain the whole discovered page.
 
 A retired handle retains only route, normalized handle and `retired` state. Owner, transaction, reservation, hold,
@@ -5339,8 +5339,8 @@ Unknown wrappers, unrelated executions and missing/foreign authority retain `out
 completion alone cannot erase their arguments or manufacture receiving custody. Consumer rows are never removed to
 obtain success. No foreign checkout occurs under the source command.
 
-The forward migration `20261101103400_agent_identity_retention.sql` replaces the blanket source mutation guard with
-only the native allowed role transition. Its literal `access.check_agent_identity_retention` locks the original
+The source mutation guard permits only the native role transition.
+`access.check_agent_identity_retention` locks the original
 Source/SDK authority, exact current root and account, G and A, recovery absence, native sealed inventory/obligation,
 restore domain, finite copy cut, complete role unions, later receiving rows/seals, durable work, original receipt and
 every original outbox/consumer. UPDATE additionally requires every immutable source column to remain identical.

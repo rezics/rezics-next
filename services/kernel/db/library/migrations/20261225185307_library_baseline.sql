@@ -1,0 +1,8131 @@
+-- migrate:up
+-- Resolve SQL function bodies after their tables and peer routines are installed.
+SET LOCAL check_function_bodies = false;
+
+CREATE SCHEMA library;
+
+CREATE FUNCTION library.advance_export_collection_fence() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item record; owner uuid; step integer;
+BEGIN
+  FOR step IN 1..2 LOOP
+    IF step=1 THEN
+      IF TG_OP='INSERT' THEN CONTINUE; END IF;
+      item := OLD;
+    ELSE
+      IF TG_OP='DELETE' THEN CONTINUE; END IF;
+      item := NEW;
+    END IF;
+    IF TG_TABLE_NAME='collection' THEN owner := item.curator_account_id;
+    ELSE
+      SELECT curator_account_id INTO owner FROM library.collection
+        WHERE route=item.route AND collection_id=item.collection_id;
+    END IF;
+    IF owner IS NOT NULL THEN
+      INSERT INTO library.native_source_fence(route,kind,owner_id,generation,account_id)
+        VALUES(item.route,'account',owner,1,owner)
+      ON CONFLICT (route,kind,owner_id) DO UPDATE
+        SET generation=library.native_source_fence.generation+1;
+    END IF;
+  END LOOP;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.advance_fact_source_head() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    INSERT INTO library.fact_source_head AS head (route, account_id, generation)
+      VALUES (OLD.route, OLD.account_id, 1)
+      ON CONFLICT (route, account_id) DO UPDATE SET generation = head.generation + 1;
+  ELSE
+    INSERT INTO library.fact_source_head AS head (route, account_id, generation)
+      VALUES (NEW.route, NEW.account_id, 1)
+      ON CONFLICT (route, account_id) DO UPDATE SET generation = head.generation + 1;
+    IF TG_OP = 'UPDATE' THEN
+      IF (OLD.route, OLD.account_id) IS DISTINCT FROM (NEW.route, NEW.account_id) THEN
+        INSERT INTO library.fact_source_head AS head (route, account_id, generation)
+          VALUES (OLD.route, OLD.account_id, 1)
+          ON CONFLICT (route, account_id) DO UPDATE SET generation = head.generation + 1;
+      END IF;
+    END IF;
+  END IF;
+  -- Native bigint overflow aborts the fact mutation and its metadata atomically.
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.advance_live_label_assignment_delete_source_head() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM library.personal_label
+    WHERE route = OLD.route AND account_id = OLD.account_id AND label_id = OLD.label_id
+      AND deleted_at IS NULL
+  ) THEN
+    INSERT INTO library.fact_source_head AS head (route, account_id, generation)
+      VALUES (OLD.route, OLD.account_id, 1)
+      ON CONFLICT (route, account_id) DO UPDATE SET generation = head.generation + 1;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.advance_native_source_fence() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item record; step integer; owner uuid; attributed uuid; r integer; k text;
+BEGIN
+  -- Both old and new anchors are fenced. Only native key columns enter control metadata.
+  -- Conservatively fence even a no-op UPDATE, without converting business payload to JSON.
+  FOR step IN 1..2 LOOP
+    IF step=1 THEN
+      IF TG_OP='INSERT' THEN CONTINUE; END IF;
+      item := OLD;
+    ELSE
+      IF TG_OP='DELETE' THEN CONTINUE; END IF;
+      item := NEW;
+    END IF;
+    r := item.route;
+    attributed := NULL;
+    IF TG_TABLE_NAME IN ('collection','collection_member') THEN
+      k := 'collection'; owner := item.collection_id;
+      IF TG_TABLE_NAME='collection' THEN
+        attributed := item.curator_account_id;
+      END IF;
+    ELSIF TG_TABLE_NAME IN ('progress_unit','progress_episode','progress_change') THEN
+      k := 'account';
+      SELECT account_id INTO owner FROM library.progress_session
+        WHERE route=r AND session_id=item.session_id;
+      -- Parent deletion already fences the account, including cascading child deletion.
+    ELSE
+      k := 'account'; owner := item.account_id;
+    END IF;
+    IF k='account' THEN attributed := owner; END IF;
+    IF owner IS NOT NULL THEN
+      INSERT INTO library.native_source_fence(route,kind,owner_id,generation,account_id) VALUES(r,k,owner,1,attributed)
+      ON CONFLICT (route,kind,owner_id) DO UPDATE
+        SET generation=library.native_source_fence.generation+1,
+            account_id=COALESCE(library.native_source_fence.account_id,EXCLUDED.account_id);
+    END IF;
+  END LOOP;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.advance_progress_discovery_generation_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO library.progress_discovery_generation (route, account_id, generation)
+  SELECT route, account_id, 1 FROM old_rows GROUP BY route, account_id ORDER BY route, account_id
+  ON CONFLICT (route, account_id) DO UPDATE
+    SET generation = library.progress_discovery_generation.generation + 1;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.advance_progress_discovery_generation_insert() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO library.progress_discovery_generation (route, account_id, generation)
+  SELECT route, account_id, 1 FROM new_rows GROUP BY route, account_id ORDER BY route, account_id
+  ON CONFLICT (route, account_id) DO UPDATE
+    SET generation = library.progress_discovery_generation.generation + 1;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.advance_progress_discovery_generation_update() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO library.progress_discovery_generation (route, account_id, generation)
+  SELECT owners.route, owners.account_id, 1
+  FROM (
+    SELECT previous_row.route, previous_row.account_id
+    FROM old_rows AS previous_row JOIN new_rows AS next_row USING (route, session_id)
+    WHERE (previous_row.account_id, previous_row.subject_id, previous_row.state, previous_row.mode, previous_row.started_at, previous_row.library_profile_pin)
+      IS DISTINCT FROM
+      (next_row.account_id, next_row.subject_id, next_row.state, next_row.mode, next_row.started_at, next_row.library_profile_pin)
+    UNION
+    SELECT next_row.route, next_row.account_id
+    FROM old_rows AS previous_row JOIN new_rows AS next_row USING (route, session_id)
+    WHERE (previous_row.account_id, previous_row.subject_id, previous_row.state, previous_row.mode, previous_row.started_at, previous_row.library_profile_pin)
+      IS DISTINCT FROM
+      (next_row.account_id, next_row.subject_id, next_row.state, next_row.mode, next_row.started_at, next_row.library_profile_pin)
+  ) AS owners
+  GROUP BY owners.route, owners.account_id ORDER BY owners.route, owners.account_id
+  ON CONFLICT (route, account_id) DO UPDATE
+    SET generation = library.progress_discovery_generation.generation + 1;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.advance_shelf_title_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    INSERT INTO library.shelf_title_owner AS h (route,account_id,population)
+      VALUES (OLD.route,OLD.account_id,1)
+      ON CONFLICT (route,account_id) DO UPDATE SET population=h.population+1;
+  END IF;
+  IF TG_OP = 'INSERT' OR (TG_OP='UPDATE' AND
+    (NEW.route,NEW.account_id) IS DISTINCT FROM (OLD.route,OLD.account_id)) THEN
+    INSERT INTO library.shelf_title_owner AS h (route,account_id,population)
+      VALUES (NEW.route,NEW.account_id,1)
+      ON CONFLICT (route,account_id) DO UPDATE SET population=h.population+1;
+  END IF;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.capture_collection_structure_before_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_curated boolean;
+  v_move_member text;
+  v_before jsonb;
+BEGIN
+  IF OLD.deletion_id IS NOT NULL AND NEW.deletion_id IS NOT NULL
+     AND NEW.note IS NULL AND NEW.added_at IS NULL AND NEW.deleted_at IS NULL
+     AND NEW.deleted_ordinal_key IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF OLD.collection_id = NEW.collection_id
+     AND OLD.note IS NOT DISTINCT FROM NEW.note
+     AND OLD.deletion_id IS NOT DISTINCT FROM NEW.deletion_id
+     AND OLD.ordinal_key IS NOT DISTINCT FROM NEW.ordinal_key THEN
+    RETURN NEW;
+  END IF;
+
+  IF OLD.collection_id = NEW.collection_id
+     AND OLD.note IS NOT DISTINCT FROM NEW.note
+     AND OLD.deletion_id IS NOT DISTINCT FROM NEW.deletion_id
+     AND OLD.ordinal_key IS DISTINCT FROM NEW.ordinal_key THEN
+    v_move_member := current_setting('library.collection_structure_move_member', true);
+    IF v_move_member IS DISTINCT FROM NEW.member_id::text THEN RETURN NEW; END IF;
+  END IF;
+
+  SELECT collection.membership_kind = 'curated' AND collection.curator_account_id IS NOT NULL
+    INTO v_curated
+    FROM library.collection AS collection
+   WHERE collection.route = OLD.route AND collection.collection_id = OLD.collection_id;
+  IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
+
+  v_before := library.collection_structure_member_state(
+    OLD.route, OLD.collection_id, OLD.member_id, OLD.member_revision, OLD.note,
+    OLD.added_at, OLD.deletion_id, OLD.deleted_at, OLD.ordinal_key, OLD.deleted_ordinal_key,
+    OLD.deletion_id IS NULL
+  );
+  INSERT INTO library.collection_structure_pending_change
+    (transaction_id, route, collection_id, member_id, before_state)
+  VALUES (NEW.transaction_id, OLD.route, OLD.collection_id, OLD.member_id, v_before)
+  ON CONFLICT (transaction_id, route, collection_id, member_id)
+  DO UPDATE SET before_state = EXCLUDED.before_state;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.capture_collection_structure_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_kind text;
+  v_curated boolean;
+  v_before jsonb;
+  v_after jsonb;
+  v_move_member text;
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.deletion_id IS NOT NULL AND NEW.deletion_id IS NOT NULL
+     AND NEW.note IS NULL AND NEW.added_at IS NULL AND NEW.deleted_at IS NULL
+     AND NEW.deleted_ordinal_key IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE'
+     AND OLD.collection_id = NEW.collection_id
+     AND OLD.note IS NOT DISTINCT FROM NEW.note
+     AND OLD.deletion_id IS NOT DISTINCT FROM NEW.deletion_id
+     AND OLD.ordinal_key IS NOT DISTINCT FROM NEW.ordinal_key THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    DELETE FROM library.collection_structure_pending_change
+     WHERE transaction_id = NEW.transaction_id AND route = OLD.route
+       AND collection_id = OLD.collection_id AND member_id = OLD.member_id
+    RETURNING before_state INTO v_before;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    SELECT collection.membership_kind = 'curated' AND collection.curator_account_id IS NOT NULL
+      INTO v_curated
+      FROM library.collection AS collection
+     WHERE collection.route = NEW.route AND collection.collection_id = NEW.collection_id;
+    IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
+    v_kind := 'added';
+    v_after := library.collection_structure_member_state(
+      NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
+      NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
+    );
+    PERFORM library.record_collection_structure_change(
+      NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
+      NEW.member_revision, NULL, v_after
+    );
+    RETURN NEW;
+  END IF;
+
+  IF OLD.collection_id IS DISTINCT FROM NEW.collection_id THEN
+    SELECT collection.membership_kind = 'curated' AND collection.curator_account_id IS NOT NULL
+      INTO v_curated
+      FROM library.collection AS collection
+     WHERE collection.route = OLD.route AND collection.collection_id = OLD.collection_id;
+    IF COALESCE(v_curated, false) AND OLD.deletion_id IS NULL THEN
+      IF v_before IS NULL THEN RAISE EXCEPTION 'Collection structure prior state was not captured'; END IF;
+      v_after := jsonb_build_object(
+        'presence', 'not_in_collection',
+        'memberRevision', NEW.member_revision::text,
+        'note', NULL,
+        'addedAt', NULL,
+        'deletedAt', NULL,
+        'placement', v_before->'placement'
+      );
+      PERFORM library.record_collection_structure_change(
+        OLD.route, OLD.collection_id, NEW.transaction_id, 'transferred_out', OLD.member_id, OLD.target_family, OLD.target_id,
+        NEW.member_revision, v_before, v_after
+      );
+    END IF;
+
+    SELECT collection.membership_kind = 'curated' AND collection.curator_account_id IS NOT NULL
+      INTO v_curated
+      FROM library.collection AS collection
+     WHERE collection.route = NEW.route AND collection.collection_id = NEW.collection_id;
+    IF COALESCE(v_curated, false) AND NEW.deletion_id IS NULL THEN
+      v_after := library.collection_structure_member_state(
+        NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
+        NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
+      );
+      PERFORM library.record_collection_structure_change(
+        NEW.route, NEW.collection_id, NEW.transaction_id, 'transferred_in', NEW.member_id, NEW.target_family, NEW.target_id,
+        NEW.member_revision, NULL, v_after
+      );
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  SELECT collection.membership_kind = 'curated' AND collection.curator_account_id IS NOT NULL
+    INTO v_curated
+    FROM library.collection AS collection
+   WHERE collection.route = NEW.route AND collection.collection_id = NEW.collection_id;
+  IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
+
+  IF OLD.deletion_id IS NULL AND NEW.deletion_id IS NOT NULL THEN
+    v_kind := 'deleted';
+  ELSIF OLD.deletion_id IS NOT NULL AND NEW.deletion_id IS NULL THEN
+    v_kind := 'restored';
+  ELSIF OLD.deletion_id IS NULL AND NEW.deletion_id IS NULL AND OLD.note IS DISTINCT FROM NEW.note THEN
+    v_kind := 'note_changed';
+  ELSIF OLD.deletion_id IS NULL AND NEW.deletion_id IS NULL AND OLD.ordinal_key IS DISTINCT FROM NEW.ordinal_key THEN
+    v_move_member := current_setting('library.collection_structure_move_member', true);
+    IF v_move_member IS DISTINCT FROM NEW.member_id::text THEN RETURN NEW; END IF;
+    v_kind := 'moved';
+  ELSE
+    RETURN NEW;
+  END IF;
+
+  IF v_before IS NULL THEN RAISE EXCEPTION 'Collection structure prior state was not captured'; END IF;
+  v_after := library.collection_structure_member_state(
+    NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
+    NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key,
+    NEW.deletion_id IS NULL OR v_kind = 'deleted'
+  );
+  PERFORM library.record_collection_structure_change(
+    NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
+    NEW.member_revision, v_before, v_after
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.check_output_publication_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM library.collection_source_output_publication r
+    JOIN editorial.write_basis b ON b.partition_no=r.partition_no AND b.transaction_id=r.transaction_id
+    JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.epoch AND p.position>=b.position
+    JOIN library.collection_source_output g USING(route,collection_id,generation)
+    JOIN library.collection_source_output_head h USING(route,collection_id,generation)
+    JOIN library.collection s ON s.route=r.route AND s.collection_id=r.collection_id
+    JOIN library.native_source_fence f ON f.route=r.route AND f.kind='collection' AND f.owner_id=r.collection_id
+    WHERE r.route=NEW.route AND r.collection_id=NEW.collection_id AND r.generation=NEW.generation
+      AND r.native_xid=pg_current_xact_id() AND r.xmin=b.xmin AND r.xmin=g.xmin AND r.xmin=h.xmin
+      AND b.principal_kind='account' AND b.position>0 AND p.write_state='active' AND p.moved_to IS NULL
+      AND s.curator_account_id=r.account_id AND g.account_id=r.account_id AND s.state='active' AND s.visibility<>'private'
+      AND r.incarnation=s.collection_id::text || ':' || extract(epoch FROM s.created_at)::text
+      AND s.source_generation=r.source_generation AND h.source_generation=r.source_generation
+      AND g.source_generation+1=r.source_generation AND g.state='complete'
+      AND g.expected_members=r.expected_members AND g.written_members=r.expected_members
+      AND g.member_count=r.expected_members AND g.member_fence=r.member_fence
+      AND f.generation=r.collection_fence
+  ) THEN RAISE EXCEPTION 'collection_output_publication_uncommitted'; END IF;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.check_public_output_binding_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NOT EXISTS (
+  SELECT 1 FROM library.native_public_output_binding b
+  JOIN semantic.identity_epoch_native_commit n ON n.partition_no=b.partition_no
+   AND n.transaction_id=b.accepted_transaction_id AND n.epoch=b.owner_epoch AND n.position=b.accepted_position
+  JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position=n.position
+  JOIN core.outbox o ON o.partition_no=n.partition_no AND o.position=n.position AND o.event_seq=0 AND o.epoch=n.epoch
+  JOIN library.collection s ON s.route=b.route AND s.collection_id=b.collection_id
+  JOIN library.collection_source_output_publication r ON r.route=b.route AND r.collection_id=b.collection_id
+   AND r.generation=b.output_generation
+  JOIN editorial.write_basis w ON w.partition_no=r.partition_no AND w.transaction_id=r.transaction_id
+  JOIN library.collection_source_output g ON g.route=r.route AND g.collection_id=r.collection_id AND g.generation=r.generation
+  JOIN library.collection_source_output_head h ON h.route=g.route AND h.collection_id=g.collection_id AND h.generation=g.generation
+  JOIN library.native_source_fence f ON f.route=s.route AND f.kind='collection' AND f.owner_id=s.collection_id
+  JOIN access.account a ON a.route=s.route AND a.account_id=s.curator_account_id
+  JOIN library.native_public_output_receiving e ON e.partition_no=b.partition_no AND e.capture_id=b.capture_id
+  JOIN library.native_public_output_hold k ON k.partition_no=b.partition_no AND k.hold_id=b.hold_id
+  WHERE b.partition_no=NEW.partition_no AND b.capture_id=NEW.capture_id
+   AND b.native_xid=pg_current_xact_id() AND b.xmin=n.xmin AND n.xmin=o.xmin
+   AND n.purpose='identity-public-output-capture' AND p.write_state='active' AND p.moved_to IS NULL
+   AND s.state='active' AND s.visibility<>'private' AND s.membership_kind='dynamic'
+   AND a.state='active' AND NOT a.authn_fenced AND s.curator_account_id=r.account_id AND g.account_id=r.account_id
+   AND b.incarnation=r.incarnation AND r.incarnation=s.collection_id::text || ':' || extract(epoch FROM s.created_at)::text
+   AND r.transaction_id=b.activation_transaction_id AND w.position=b.activation_position
+   AND w.epoch=b.owner_epoch AND w.principal_kind='account' AND r.xmin=w.xmin AND r.xmin=g.xmin AND r.xmin=h.xmin
+   AND r.native_xid<>pg_current_xact_id() AND r.source_generation=b.activation_source_generation
+   AND s.source_generation=r.source_generation AND h.source_generation=r.source_generation
+   AND g.source_generation+1=r.source_generation AND g.state='complete' AND g.expected_members=r.expected_members
+   AND g.written_members=r.expected_members AND g.member_count=r.expected_members AND g.member_fence=r.member_fence
+   AND f.generation=r.collection_fence AND k.native_xid=pg_current_xact_id() AND k.role='predecessor'
+   AND k.consumed_by IS NULL AND e.state='open' AND e.receiving_epoch=b.receiving_epoch
+   AND b.payload->>'captureId'=b.capture_id::text AND b.payload->>'holdId'=b.hold_id::text
+   AND b.payload->>'definitionDigest'=b.definition_digest AND b.payload->>'bindingDigest'=b.binding_digest
+   AND b.payload->'accepted'=jsonb_build_object('partition',b.partition_no,'epoch',b.owner_epoch,
+     'position',b.accepted_position::text,'transactionId',b.accepted_transaction_id::text)
+   AND b.payload->'tuple'->'identity'=jsonb_build_object('scope','public_output','route',b.route,
+     'collectionId',b.collection_id::text,'incarnation',b.incarnation,'generation',r.source_generation::text,
+     'ownerEpoch',b.owner_epoch,'receivingEpoch',b.receiving_epoch::text,'effectKey',b.effect_key,
+     'outputGeneration',b.output_generation::text,'activation',jsonb_build_object(
+       'transactionId',b.activation_transaction_id::text,'position',b.activation_position::text,
+       'sourceGeneration',b.activation_source_generation::text))
+   AND b.payload->'tuple'->'publication'=jsonb_build_object('generation',r.generation::text,
+     'transactionId',r.transaction_id::text,'position',w.position::text,'nativeXid',r.native_xid::text,
+     'sourceGeneration',r.source_generation::text,'memberFence',r.member_fence::text,'members',r.expected_members::text)
+   AND b.payload->'tuple'->'observation'=jsonb_build_object('partition',b.partition_no,'epoch',b.owner_epoch,
+     'position',(b.accepted_position-1)::text)
+ ) AND NOT library.frozen_public_output_binding_committed(NEW.partition_no,NEW.capture_id)
+ THEN RAISE EXCEPTION 'native_public_output_binding_requires_semantic_same_command_capture'; END IF;
+ RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.check_public_output_semantic_binding() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM semantic.identity_public_output_accepted a
+  JOIN library.native_public_output_binding b USING(partition_no,capture_id)
+  WHERE a.partition_no=NEW.partition_no AND a.capture_id=NEW.capture_id
+   AND a.hold_id=b.hold_id AND a.binding_digest=b.binding_digest AND a.definition_digest=b.definition_digest
+   AND a.binding=b.payload AND a.transaction_id=b.accepted_transaction_id
+   AND a.native_epoch=b.owner_epoch AND a.native_position=b.accepted_position
+   AND a.xmin=b.xmin AND b.native_xid=pg_current_xact_id())
+ THEN RAISE EXCEPTION 'native_public_output_requires_same_command_semantic_acceptance'; END IF;
+ RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.check_public_output_semantic_disposition() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM semantic.identity_public_output_stage s
+  JOIN semantic.identity_public_output_disposition d USING(partition_no,capture_id,hold_id,binding_digest,kind,native_epoch,native_position,transaction_id)
+  JOIN semantic.identity_public_output_transition t USING(partition_no,capture_id,kind,native_epoch,native_position,transaction_id)
+  WHERE s.partition_no=NEW.partition_no AND s.capture_id=NEW.capture_id AND s.hold_id=NEW.hold_id
+   AND s.binding_digest=NEW.binding_digest AND s.kind=NEW.kind AND s.purpose=NEW.purpose
+   AND (s.native_epoch,s.native_position,s.transaction_id)=(NEW.epoch,NEW.position,NEW.transaction_id)
+   AND s.native_xid=NEW.native_xid AND s.native_xid=pg_current_xact_id() AND s.xmin=d.xmin AND s.xmin=t.xmin
+   AND s.successor_hold_id IS NOT DISTINCT FROM NEW.successor_hold_id
+   AND s.cancellation_epoch IS NOT DISTINCT FROM NEW.cancellation_epoch
+   AND t.successor_hold_id IS NOT DISTINCT FROM s.successor_hold_id)
+ THEN RAISE EXCEPTION 'native_public_output_requires_same_command_semantic_disposition'; END IF;
+ RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.check_public_output_successor(p integer, h uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM library.native_public_output_transition t
+   JOIN library.native_public_output_hold k ON k.partition_no=t.partition_no AND k.hold_id=t.successor_hold_id
+   WHERE k.partition_no=p AND k.hold_id=h AND t.kind='applied' AND t.native_xid=pg_current_xact_id()
+    AND k.native_xid=t.native_xid AND k.xmin=t.xmin)
+ THEN RAISE EXCEPTION 'native_public_output_successor_requires_transfer'; END IF;
+END; $$;
+
+CREATE FUNCTION library.check_public_output_successor_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF NEW.role='successor' THEN
+  PERFORM library.check_public_output_successor(NEW.partition_no,NEW.hold_id);
+ END IF;
+ RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.check_public_output_transition_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE selected_partition integer; selected_capture uuid;
+BEGIN
+ selected_partition:=NEW.partition_no; selected_capture:=NEW.capture_id;
+ IF NOT EXISTS (
+  SELECT 1 FROM library.native_public_output_binding b
+  JOIN library.native_public_output_transition t ON t.partition_no=b.partition_no AND t.hold_id=b.hold_id
+  JOIN semantic.identity_epoch_native_commit n ON n.partition_no=t.partition_no AND n.transaction_id=t.transaction_id
+   AND n.epoch=t.epoch AND n.position=t.position AND n.purpose=t.purpose
+  JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position=n.position
+  JOIN core.outbox o ON o.partition_no=n.partition_no AND o.position=n.position AND o.event_seq=0 AND o.epoch=n.epoch
+  JOIN library.native_public_output_hold h ON h.partition_no=t.partition_no AND h.hold_id=t.hold_id
+  JOIN library.native_public_output_receiving e ON e.partition_no=b.partition_no AND e.capture_id=b.capture_id
+  LEFT JOIN library.native_public_output_hold k ON k.partition_no=t.partition_no AND k.hold_id=t.successor_hold_id
+  WHERE b.partition_no=selected_partition AND b.capture_id=selected_capture AND t.binding_digest=b.binding_digest
+   AND n.xmin=t.xmin AND n.xmin=o.xmin AND t.native_xid=pg_current_xact_id()
+   AND p.write_state='active' AND p.moved_to IS NULL AND n.epoch=b.owner_epoch
+   AND h.role='predecessor' AND h.consumed_by=t.transaction_id
+   AND e.state=t.kind AND e.receiving_epoch=b.receiving_epoch+1 AND e.transaction_id=t.transaction_id
+   AND ((t.kind='cancelled' AND t.cancellation_epoch=e.receiving_epoch)
+     OR (t.kind='applied' AND k.role='successor' AND k.capture_id=b.capture_id AND k.consumed_by IS NULL
+       AND k.transaction_id=t.transaction_id AND k.native_xid=t.native_xid AND k.xmin=t.xmin))
+ ) THEN RAISE EXCEPTION 'native_public_output_transition_requires_same_command_disposition'; END IF;
+ RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.check_publication_episode_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM library.collection_publication_operation o
+    JOIN library.collection_publication_source s
+      ON (s.route,s.source_id,s.publication_id,s.transaction_id)=(o.route,o.source_id,o.publication_id,o.transaction_id)
+    JOIN library.collection_publication_episode e
+      ON (e.route,e.publication_id,e.source_id,e.collection_id,e.owner_account_id)=
+         (o.route,o.publication_id,o.source_id,o.collection_id,o.owner_account_id)
+    JOIN core.receipt r ON r.partition_no=(o.route >> 4) AND r.principal_kind='account' AND r.principal_id=o.owner_account_id
+      AND r.command_kind='library.collection.publication.begin' AND r.idempotency_key=o.creation_storage_key
+    JOIN editorial.write_basis b ON b.partition_no=r.partition_no AND b.transaction_id=r.transaction_id
+    JOIN library.collection c ON (c.route,c.collection_id)=(o.route,o.collection_id)
+    JOIN library.collection_source_output g ON g.route=o.route AND g.collection_id=o.collection_id
+      AND g.generation=(s.bytes::jsonb->'output'->>'generation')::uuid
+    WHERE o.route=NEW.route AND o.publication_id=NEW.publication_id
+      AND o.native_xid=pg_current_xact_id() AND o.xmin=s.xmin AND o.xmin=e.xmin AND o.xmin=r.xmin AND o.xmin=b.xmin AND o.xmin=g.xmin
+      AND r.transaction_id=o.transaction_id AND r.payload_state='present' AND r.position=b.position AND r.epoch=b.epoch
+      AND encode(r.request_digest,'hex')=o.record->'creation'->>'requestDigest'
+      AND r.response->>'durableInitiator'=o.commitment
+      AND o.record->>'recordedTransactionId'=o.transaction_id::text AND o.record->>'sourceDigest'=o.source_digest
+      AND o.record->'operation'=jsonb_build_object('route',o.route,'id',o.publication_id,'kind','library.collection.publication.begin','sourceId',o.source_id)
+      AND o.record->>'initiatorAccountId'=o.owner_account_id::text
+      AND o.record->'actor'->>'accountId'=o.owner_account_id::text
+      AND o.record->'creation'->>'commandKind'='library.collection.publication.begin'
+      AND o.record->'creation'->'target'=jsonb_build_object('route',o.route,'id',o.collection_id)
+      AND b.principal_kind='account' AND b.principal_id=o.owner_account_id AND b.position>0
+      AND b.client_id=o.record->'actor'->>'clientId' AND b.requested_by IS NOT DISTINCT FROM (o.record->'actor'->>'requestedBy')
+      AND c.curator_account_id=o.owner_account_id AND c.state='active' AND c.membership_kind='dynamic'
+      AND g.account_id=o.owner_account_id AND g.state='building' AND g.expected_members IS NULL
+      AND g.source_generation=c.source_generation AND e.phase='staging'
+      AND s.bytes::jsonb->'locator'=jsonb_build_object('route',o.route,'ownerAccountId',o.owner_account_id,'collectionId',o.collection_id,'publicationId',o.publication_id)
+      AND s.bytes::jsonb->'target'=jsonb_build_object('kind','collection_output','route',o.route,'collectionId',o.collection_id,'visibility',s.bytes::jsonb->'target'->>'visibility')
+      AND s.bytes::jsonb->'target'->>'visibility' IN ('public','unlisted')
+      AND s.bytes::jsonb->'input'->>'kind'='private_working_source'
+      AND s.bytes::jsonb->'input'->'identity'->>'scope'='private_builtin'
+      AND (s.bytes::jsonb->'rule'->>'collectionRevision')::integer=c.revision
+      AND (s.bytes::jsonb->'rule'->>'sourceGeneration')::bigint=c.source_generation
+  ) THEN RAISE EXCEPTION 'collection_publication_uncommitted'; END IF;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.collection_kind_original_cancel() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' OR NEW.invalidated
+     OR NEW.enrollment_generation IS DISTINCT FROM OLD.enrollment_generation
+     OR NEW.restore_generation IS DISTINCT FROM OLD.restore_generation THEN
+    UPDATE library.collection_kind_audience_origin SET cancelled=true
+    WHERE route=OLD.route AND origin_id=OLD.origin_id
+      AND owner_account_id=OLD.owner_account_id AND collection_id=OLD.collection_id
+      AND preparation_id=OLD.preparation_id;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.collection_kind_original_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF (to_jsonb(NEW)-'cancelled') IS DISTINCT FROM (to_jsonb(OLD)-'cancelled')
+     OR (OLD.cancelled AND NOT NEW.cancelled) THEN
+    RAISE EXCEPTION 'Collection Kind original association is immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.collection_kind_raw_input_commit() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE value jsonb := NEW.body::jsonb;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM library.collection_kind_audience_origin original
+    JOIN library.collection_kind_observation observation
+      ON (observation.route,observation.collection_id,observation.audience)=
+         (original.route,original.collection_id,original.audience)
+    JOIN library.collection_kind_consent_consumer consumer
+      ON (consumer.route,consumer.reference_id)=(original.route,value->'enrollment'->>'reference')
+    JOIN library.collection collection
+      ON (collection.route,collection.collection_id,collection.curator_account_id)=
+         (original.route,original.collection_id,original.owner_account_id)
+    WHERE original.route=NEW.route AND original.origin_id=NEW.origin_id
+      AND original.preparation_id=NEW.preparation_id AND NOT original.cancelled
+      AND original.expires_at>clock_timestamp()
+      AND original.deadline_at>extract(epoch FROM clock_timestamp())*1000
+      AND observation.generation=NEW.preparation_id AND observation.version=NEW.observation_version
+      AND observation.capture=original.source_capture AND NOT observation.complete
+      AND collection.state='active' AND collection.presentation_kind IS NULL
+      AND collection.source_generation=original.source_generation
+      AND consumer.origin_id=NEW.origin_id AND consumer.preparation_id=NEW.preparation_id
+      AND NOT consumer.invalidated AND consumer.source_generation=original.source_generation
+      AND consumer.source_capture=original.source_capture
+      AND consumer.enrollment_generation::text=value->'enrollment'->>'generation'
+      AND consumer.restore_generation::text=value->'enrollment'->>'restore'
+      AND consumer.catalogue_root=value->'enrollment'->>'catalogue'
+      AND original.original_digest=value->'original'->>'digest'
+      AND original.formula_digest=value->'original'->>'formula'
+      AND original.audience=value->'original'->>'audience'
+      AND original.origin_id=value->'original'->>'id'
+      AND original.source_capture=value->'source'->>'capture'
+      AND NEW.preparation_id::text=value->'preparation'->>'id'
+      AND NEW.observation_version::text=value->'preparation'->>'version'
+      AND NEW.predecessor IS NOT DISTINCT FROM value->'preparation'->>'predecessor'
+  ) THEN RAISE EXCEPTION 'Collection Kind raw input commit is stale' USING ERRCODE='40001'; END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.collection_kind_raw_input_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Collection Kind raw input is immutable';
+END;
+$$;
+
+CREATE FUNCTION library.collection_listing_public_history_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.collection_id::text, NEW.route::bigint));
+    IF EXISTS (
+      SELECT 1
+      FROM library.collection_listing_history
+      WHERE route = NEW.route AND collection_id = NEW.collection_id
+    ) THEN
+      RAISE EXCEPTION 'Collection identity has public history'
+        USING ERRCODE = 'unique_violation', CONSTRAINT = 'collection_listing_history_pkey';
+    END IF;
+    NEW.listing_ever_public := NEW.state = 'active' AND NEW.visibility = 'public';
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF (NEW.route, NEW.collection_id) IS DISTINCT FROM (OLD.route, OLD.collection_id) THEN
+      RAISE EXCEPTION 'Collection source identity is immutable'
+        USING ERRCODE = 'check_violation', CONSTRAINT = 'collection_source_identity_immutable';
+    END IF;
+    IF OLD.curator_account_id IS NOT NULL AND NEW.curator_account_id IS NULL THEN
+      UPDATE library.collection_listing_history
+      SET curator_account_id = NULL
+      WHERE route = OLD.route AND collection_id = OLD.collection_id
+        AND curator_account_id = OLD.curator_account_id;
+    END IF;
+    NEW.listing_ever_public := OLD.listing_ever_public
+      OR (OLD.state = 'active' AND OLD.visibility = 'public')
+      OR (NEW.state = 'active' AND NEW.visibility = 'public');
+    RETURN NEW;
+  ELSE
+    IF OLD.listing_ever_public OR (OLD.state = 'active' AND OLD.visibility = 'public') THEN
+      PERFORM pg_advisory_xact_lock(hashtextextended(OLD.collection_id::text, OLD.route::bigint));
+      INSERT INTO library.collection_listing_history AS history
+        (route, collection_id, ever_public, curator_account_id)
+      VALUES (OLD.route, OLD.collection_id, true, OLD.curator_account_id)
+      ON CONFLICT (route, collection_id) DO UPDATE
+      SET curator_account_id = COALESCE(
+        history.curator_account_id,
+        EXCLUDED.curator_account_id
+      );
+    END IF;
+    RETURN OLD;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION library.collection_structure_member_state(p_route integer, p_collection_id uuid, p_member_id uuid, p_member_revision bigint, p_note text, p_added_at timestamp with time zone, p_deletion_id uuid, p_deleted_at timestamp with time zone, p_ordinal_key text, p_deleted_ordinal_key text, p_context_available boolean) RETURNS jsonb
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_placement jsonb;
+BEGIN
+  IF p_context_available AND p_deletion_id IS NULL THEN
+    v_placement := library.collection_structure_position(p_route, p_collection_id, p_member_id, p_ordinal_key);
+  ELSIF p_context_available AND p_deletion_id IS NOT NULL AND p_deleted_ordinal_key IS NOT NULL THEN
+    v_placement := library.collection_structure_position(p_route, p_collection_id, p_member_id, p_deleted_ordinal_key);
+  ELSE
+    v_placement := jsonb_build_object('state', 'unavailable');
+  END IF;
+
+  RETURN jsonb_build_object(
+    'presence', CASE WHEN p_deletion_id IS NULL THEN 'live' ELSE 'deleted' END,
+    'memberRevision', p_member_revision::text,
+    'note', p_note,
+    'addedAt', p_added_at,
+    'deletionId', p_deletion_id,
+    'deletedAt', p_deleted_at,
+    'placement', v_placement
+  );
+END;
+$$;
+
+CREATE FUNCTION library.collection_structure_position(p_route integer, p_collection_id uuid, p_member_id uuid, p_ordinal_key text) RETURNS jsonb
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_before uuid;
+  v_after uuid;
+BEGIN
+  SELECT
+    (SELECT member.member_id
+       FROM library.collection_member AS member
+      WHERE member.route = p_route AND member.collection_id = p_collection_id
+        AND member.deletion_id IS NULL AND member.member_id <> p_member_id
+        AND member.ordinal_key < p_ordinal_key
+      ORDER BY member.ordinal_key DESC, member.member_id DESC
+      LIMIT 1),
+    (SELECT member.member_id
+       FROM library.collection_member AS member
+      WHERE member.route = p_route AND member.collection_id = p_collection_id
+        AND member.deletion_id IS NULL AND member.member_id <> p_member_id
+        AND member.ordinal_key > p_ordinal_key
+      ORDER BY member.ordinal_key, member.member_id
+      LIMIT 1)
+  INTO v_before, v_after;
+  RETURN jsonb_build_object(
+    'state', 'known',
+    'beforeMemberId', v_before,
+    'afterMemberId', v_after
+  );
+END;
+$$;
+
+CREATE FUNCTION library.consumption_statistics_apply(r integer, a uuid, s uuid, retained_delta integer, completed_delta integer, unknown_delta integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE before_completed bigint; after_completed bigint; remaining bigint;
+BEGIN
+  INSERT INTO library.consumption_statistics_owner
+    VALUES (r, a, 0, 0, 0, 0, gen_random_uuid())
+    ON CONFLICT (route, account_id) DO UPDATE SET revision = EXCLUDED.revision;
+
+  SELECT completed_occurrences INTO before_completed
+    FROM library.consumption_statistics_subject
+    WHERE route=r AND account_id=a AND subject_id=s FOR UPDATE;
+  IF NOT FOUND THEN
+    before_completed := 0;
+    INSERT INTO library.consumption_statistics_subject
+      VALUES (r, a, s, retained_delta, completed_delta)
+      RETURNING completed_occurrences, retained_sessions INTO after_completed, remaining;
+  ELSE
+    UPDATE library.consumption_statistics_subject
+      SET retained_sessions=retained_sessions+retained_delta,
+          completed_occurrences=completed_occurrences+completed_delta
+      WHERE route=r AND account_id=a AND subject_id=s
+      RETURNING completed_occurrences, retained_sessions INTO after_completed, remaining;
+  END IF;
+
+  UPDATE library.consumption_statistics_owner
+    SET retained_sessions=retained_sessions+retained_delta,
+        completed_occurrences=completed_occurrences+completed_delta,
+        completed_subjects=completed_subjects+(after_completed>0)::integer-(before_completed>0)::integer,
+        unknown_profile_completed=unknown_profile_completed+unknown_delta
+    WHERE route=r AND account_id=a;
+  IF remaining=0 THEN
+    DELETE FROM library.consumption_statistics_subject WHERE route=r AND account_id=a AND subject_id=s;
+  END IF;
+  -- The existing session erasure participant removes the last header too. No second
+  -- account-deletion participant, job or retained owner tombstone is introduced.
+  DELETE FROM library.consumption_statistics_owner
+    WHERE route=r AND account_id=a AND retained_sessions=0;
+END $$;
+
+CREATE FUNCTION library.consumption_statistics_receive() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- One source row remains one occurrence regardless of retries, scalar corrections,
+  -- sparse units, clear, publication or a change in the accepted profile vocabulary.
+  IF TG_OP <> 'INSERT' THEN
+    PERFORM library.consumption_statistics_apply(OLD.route, OLD.account_id, OLD.subject_id,
+      -1, -(OLD.state='completed')::integer,
+      -((OLD.state='completed') AND OLD.library_profile_pin IS NULL)::integer);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    PERFORM library.consumption_statistics_apply(NEW.route, NEW.account_id, NEW.subject_id,
+      1, (NEW.state='completed')::integer,
+      ((NEW.state='completed') AND NEW.library_profile_pin IS NULL)::integer);
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.consumption_statistics_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.consumption_statistics_subject, library.consumption_statistics_owner;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.copy_condition_observation_valid(value jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE PARALLEL SAFE
+    AS $_$
+  SELECT CASE
+    WHEN value IS NULL THEN true
+    WHEN jsonb_typeof(value) <> 'object' THEN false
+    ELSE value ?& ARRAY['value', 'pin', 'kindId']
+      AND value - ARRAY['value', 'pin', 'kindId'] = '{}'::jsonb
+      AND jsonb_typeof(value->'kindId') = 'string'
+      AND value->>'kindId' ~ '^[a-z][a-z0-9_.-]{0,63}$'
+      AND (
+        value->'value' = 'null'::jsonb
+        OR (
+          jsonb_typeof(value->'value') = 'string'
+          AND value->>'value' = ANY (ARRAY[
+            'unknown', 'mint', 'near_mint', 'very_good_plus',
+            'very_good', 'good', 'fair', 'poor'
+          ]::text[])
+        )
+      )
+      AND COALESCE(library.library_profile_pin_valid(value->'pin'), false)
+  END;
+$_$;
+
+CREATE FUNCTION library.erase_collection_structure_history_on_curator_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.curator_account_id IS DISTINCT FROM NEW.curator_account_id THEN
+    DELETE FROM library.collection_structure_history_head
+     WHERE route = NEW.route AND collection_id = NEW.collection_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.erase_collection_structure_member_history() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM library.erase_collection_structure_member_history_values(OLD.route, OLD.member_id);
+  RETURN OLD;
+END;
+$$;
+
+CREATE FUNCTION library.erase_collection_structure_member_history_on_minimize() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.deletion_id IS NOT NULL AND NEW.deletion_id IS NOT NULL
+     AND NEW.note IS NULL AND NEW.added_at IS NULL AND NEW.deleted_at IS NULL
+     AND NEW.deleted_ordinal_key IS NULL
+     AND (OLD.note IS DISTINCT FROM NEW.note OR OLD.added_at IS DISTINCT FROM NEW.added_at
+       OR OLD.deleted_at IS DISTINCT FROM NEW.deleted_at
+       OR OLD.deleted_ordinal_key IS DISTINCT FROM NEW.deleted_ordinal_key) THEN
+    PERFORM library.erase_collection_structure_member_history_values(OLD.route, OLD.member_id);
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.erase_collection_structure_member_history_values(p_route integer, p_member_id uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_deleted_collections record;
+BEGIN
+  FOR v_deleted_collections IN
+    WITH deleted AS (
+      DELETE FROM library.collection_structure_history
+       WHERE route = p_route AND member_id = p_member_id
+       RETURNING route, collection_id
+    )
+    SELECT DISTINCT route, collection_id FROM deleted
+  LOOP
+    UPDATE library.collection_structure_history_head
+       SET has_pruned_gaps = true
+     WHERE route = v_deleted_collections.route AND collection_id = v_deleted_collections.collection_id;
+  END LOOP;
+END;
+$$;
+
+CREATE FUNCTION library.everything_source_id(owner_id uuid) RETURNS uuid
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  WITH seed AS (
+    SELECT substring(sha256(uuid_send(owner_id) ||
+      '["library.collection.builtin",1,"everything"]'::bytea) FROM 1 FOR 16) AS bytes
+  )
+  SELECT encode(set_byte(set_byte(set_byte(set_byte(bytes,
+    6, (get_byte(bytes,6) & 15) | 128),
+    8, (get_byte(bytes,8) & 63) | 128),
+    10, get_byte(uuid_send(owner_id),10)),
+    11, get_byte(uuid_send(owner_id),11)), 'hex')::uuid FROM seed
+$$;
+
+CREATE FUNCTION library.fence_profile_migration_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    SET plan_cache_mode TO 'force_custom_plan'
+    AS $$
+DECLARE
+  phase text;
+BEGIN
+  -- Retained copies are outside the live pin migration. Their exact Undo must
+  -- pass the live writer fence when it clears deletion_id.
+  IF TG_TABLE_NAME = 'copy' THEN
+    IF NEW.deletion_id IS NOT NULL THEN RETURN NEW; END IF;
+  END IF;
+  INSERT INTO library.fact_source_head (route, account_id, generation)
+    VALUES (NEW.route, NEW.account_id, 1)
+    ON CONFLICT (route, account_id) DO NOTHING;
+  SELECT profile_migration_phase INTO phase FROM library.fact_source_head
+    WHERE route = NEW.route AND account_id = NEW.account_id FOR UPDATE;
+  IF phase = 'legacy' AND NEW.library_profile_pin IS NOT NULL AND NOT (
+    EXISTS (SELECT 1 FROM library.entry
+      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1) OR
+    EXISTS (SELECT 1 FROM library.progress_session
+      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1) OR
+    EXISTS (SELECT 1 FROM library.copy
+      WHERE route = NEW.route AND account_id = NEW.account_id
+        AND library_profile_pin IS NULL LIMIT 1) OR
+    EXISTS (SELECT 1 FROM library.entry_deleted
+      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1)
+  ) THEN
+    UPDATE library.fact_source_head SET profile_migration_phase = 'ready'
+      WHERE route = NEW.route AND account_id = NEW.account_id;
+    phase := 'ready';
+  END IF;
+  IF NEW.library_profile_pin IS NULL AND phase <> 'legacy' THEN
+    IF phase = 'ready' OR TG_OP = 'INSERT' THEN
+      RAISE EXCEPTION 'Library owner no longer admits unpinned facts' USING ERRCODE = '23514';
+    END IF;
+    IF OLD.library_profile_pin IS NOT NULL OR (OLD.route, OLD.account_id) IS DISTINCT FROM (NEW.route, NEW.account_id) THEN
+      RAISE EXCEPTION 'Library migration cannot admit a new unpinned fact' USING ERRCODE = '23514';
+    END IF;
+    IF TG_TABLE_NAME = 'entry' THEN
+      IF OLD.subject_id IS DISTINCT FROM NEW.subject_id THEN
+        RAISE EXCEPTION 'Library migration requires a stable unpinned entry key' USING ERRCODE = '23514';
+      END IF;
+    ELSIF TG_TABLE_NAME = 'progress_session' THEN
+      IF OLD.session_id IS DISTINCT FROM NEW.session_id THEN
+        RAISE EXCEPTION 'Library migration requires a stable unpinned session key' USING ERRCODE = '23514';
+      END IF;
+    ELSIF TG_TABLE_NAME = 'copy' THEN
+      IF OLD.deletion_id IS NOT NULL OR OLD.copy_id IS DISTINCT FROM NEW.copy_id THEN
+        RAISE EXCEPTION 'Library migration cannot admit a new unpinned fact' USING ERRCODE = '23514';
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.fence_selected_output() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item record; step integer; attributed uuid;
+BEGIN
+  FOR step IN 1..2 LOOP
+    IF step=1 THEN
+      IF TG_OP='INSERT' THEN CONTINUE; END IF;
+      item := OLD;
+    ELSE
+      IF TG_OP='DELETE' THEN CONTINUE; END IF;
+      item := NEW;
+    END IF;
+    IF TG_TABLE_NAME='collection_source_output' AND NOT EXISTS (
+      SELECT 1 FROM library.collection_source_output_head h
+      WHERE h.route=item.route AND h.collection_id=item.collection_id AND h.generation=item.generation
+    ) THEN CONTINUE; END IF;
+    SELECT curator_account_id INTO attributed FROM library.collection
+      WHERE route=item.route AND collection_id=item.collection_id;
+    INSERT INTO library.native_source_fence(route,kind,owner_id,generation,account_id)
+    VALUES(item.route,'collection',item.collection_id,1,attributed)
+    ON CONFLICT(route,kind,owner_id) DO UPDATE
+      SET generation=library.native_source_fence.generation+1,
+          account_id=COALESCE(library.native_source_fence.account_id,EXCLUDED.account_id);
+  END LOOP;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.frozen_public_output_binding_committed(home integer, capture uuid) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+ SELECT EXISTS (
+  SELECT 1 FROM library.native_public_output_binding b
+  JOIN LATERAL library.frozen_public_output_origin(b.route,b.collection_id,b.output_generation) f ON true
+  JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id,n.epoch,n.position)=
+    (b.partition_no,b.accepted_transaction_id,b.owner_epoch,b.accepted_position)
+  JOIN core.partition p ON (p.partition_no,p.epoch,p.position)=(n.partition_no,n.epoch,n.position)
+  JOIN core.outbox o ON (o.partition_no,o.position,o.epoch)=(n.partition_no,n.position,n.epoch) AND o.event_seq=0
+  JOIN library.native_public_output_receiving e ON (e.partition_no,e.capture_id)=(b.partition_no,b.capture_id)
+  JOIN library.native_public_output_hold k ON (k.partition_no,k.hold_id,k.capture_id)=(b.partition_no,b.hold_id,b.capture_id)
+  WHERE b.partition_no=home AND b.capture_id=capture AND b.capture_id=b.output_generation
+   AND b.native_xid=pg_current_xact_id() AND b.xmin=n.xmin AND n.xmin=o.xmin
+   AND n.purpose='identity-public-output-capture' AND o.type='com.rezics.semantic.public-output.capture.v1'
+   AND p.write_state='active' AND p.moved_to IS NULL
+   AND f.incarnation=b.incarnation AND f.epoch=b.owner_epoch
+   AND (f.transaction_id,f.activation_position,f.source_generation)=
+       (b.activation_transaction_id,b.activation_position,b.activation_source_generation)
+   AND k.native_xid=pg_current_xact_id() AND k.role='predecessor'
+   AND k.consumed_by IS NULL AND e.state='open' AND e.receiving_epoch=b.receiving_epoch
+   AND b.payload->>'captureId'=b.capture_id::text AND b.payload->>'holdId'=b.hold_id::text
+   AND b.payload->>'definitionDigest'=b.definition_digest AND b.payload->>'bindingDigest'=b.binding_digest
+   AND b.payload->'accepted'=jsonb_build_object('partition',b.partition_no,'epoch',b.owner_epoch,
+     'position',b.accepted_position::text,'transactionId',b.accepted_transaction_id::text)
+   AND b.payload->'tuple'->'identity'=jsonb_build_object('scope','public_output','route',b.route,
+     'collectionId',b.collection_id::text,'incarnation',b.incarnation,'generation',f.source_generation::text,
+     'ownerEpoch',b.owner_epoch,'receivingEpoch',b.receiving_epoch::text,'effectKey',b.effect_key,
+     'outputGeneration',b.output_generation::text,'activation',jsonb_build_object(
+       'transactionId',b.activation_transaction_id::text,'position',b.activation_position::text,
+       'sourceGeneration',b.activation_source_generation::text))
+   AND b.payload->'tuple'->'publication'=jsonb_build_object('generation',f.generation::text,
+     'transactionId',f.transaction_id::text,'position',f.activation_position::text,'nativeXid',f.native_xid,
+     'sourceGeneration',f.source_generation::text,'memberFence',f.member_fence::text,'members',f.members::text)
+   AND b.payload->'tuple'->'observation'=jsonb_build_object('partition',b.partition_no,'epoch',b.owner_epoch,
+     'position',(b.accepted_position-1)::text)
+ )
+$$;
+
+CREATE FUNCTION library.frozen_public_output_origin(rte integer, cid uuid, gen uuid) RETURNS TABLE(generation uuid, transaction_id uuid, activation_position bigint, native_xid text, source_generation bigint, member_fence bigint, members bigint, incarnation text, epoch integer, current_position bigint)
+    LANGUAGE sql STABLE STRICT
+    AS $$
+ SELECT f.generation,f.transaction_id,COALESCE(f.activation_position,w.position,held.activation_position),f.native_xid::text,
+  f.source_generation,f.member_fence,f.members,
+  c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text,p.epoch,p.position
+ FROM library.collection_retained_output f
+ JOIN library.collection c ON (c.route,c.collection_id)=(f.route,f.collection_id)
+ JOIN library.collection_source_output g ON (g.route,g.collection_id,g.generation)=(f.route,f.collection_id,f.generation)
+ JOIN library.collection_source_output_head h ON (h.route,h.collection_id,h.generation)=(f.route,f.collection_id,f.generation)
+ LEFT JOIN editorial.write_basis w ON f.activation_position IS NULL
+  AND w.partition_no=f.partition_no AND w.transaction_id=f.transaction_id
+  AND w.xmin::text=f.native_xid::text AND w.principal_kind='account' AND w.position>0
+ LEFT JOIN LATERAL (
+   SELECT b.owner_epoch,b.activation_position,n.position AS accepted_position
+   FROM library.native_public_output_binding b
+   JOIN semantic.identity_public_output_accepted a ON (a.partition_no,a.capture_id)=(b.partition_no,b.capture_id)
+    AND a.binding=b.payload AND a.binding_digest=b.binding_digest AND a.xmin=b.xmin
+    AND (a.transaction_id,a.native_epoch,a.native_position)=(b.accepted_transaction_id,b.owner_epoch,b.accepted_position)
+   JOIN semantic.identity_epoch_native_commit n ON (n.partition_no,n.transaction_id,n.epoch,n.position)=
+     (a.partition_no,a.transaction_id,a.native_epoch,a.native_position)
+    AND n.purpose='identity-public-output-capture' AND n.xmin=a.xmin
+   JOIN core.outbox o ON (o.partition_no,o.epoch,o.position)=(n.partition_no,n.epoch,n.position)
+    AND o.event_seq=0 AND o.type='com.rezics.semantic.public-output.capture.v1' AND o.xmin=n.xmin
+   WHERE f.activation_position IS NULL AND w.position IS NULL
+    AND (b.partition_no,b.capture_id,b.route,b.collection_id,b.output_generation)=
+        (f.partition_no,f.generation,f.route,f.collection_id,f.generation)
+    AND (b.activation_transaction_id,b.activation_source_generation)=(f.transaction_id,f.source_generation)
+    AND b.payload#>>'{tuple,publication,nativeXid}'=f.native_xid::text
+    AND b.incarnation=c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text
+    AND b.native_xid IS DISTINCT FROM pg_current_xact_id_if_assigned()
+ ) held ON true
+ JOIN core.partition p ON p.partition_no=f.partition_no AND p.epoch=COALESCE(f.activation_epoch,w.epoch,held.owner_epoch)
+  AND p.position>=COALESCE(held.accepted_position,f.activation_position,w.position)
+  AND p.write_state='active' AND p.moved_to IS NULL
+ WHERE (f.route,f.collection_id,f.generation)=(rte,cid,gen)
+  AND c.state='active' AND c.visibility='public' AND c.membership_kind='dynamic'
+  AND c.builtin_kind IN ('everything','state')
+  AND c.source_generation=f.source_generation AND h.source_generation=f.source_generation
+  AND g.source_generation+1=f.source_generation AND g.state='complete'
+  AND g.member_count=f.members AND g.expected_members=f.members AND g.written_members=f.members
+  AND g.member_fence=f.member_fence
+  AND f.native_xid IS DISTINCT FROM pg_current_xact_id_if_assigned()
+  AND f.xmin IS DISTINCT FROM pg_current_xact_id_if_assigned()::xid
+  AND ((c.curator_account_id IS NULL AND g.account_id IS NULL)
+   OR (c.curator_account_id=g.account_id AND EXISTS (
+      SELECT 1 FROM access.account a WHERE (a.route,a.account_id)=(c.route,c.curator_account_id)
+       AND a.state='deleted' AND a.authn_fenced
+   )))
+$$;
+
+CREATE FUNCTION library.frozen_public_output_successor(rte integer, cid uuid, gen uuid) RETURNS TABLE(hold_id uuid, activation_position bigint)
+    LANGUAGE sql STABLE STRICT
+    AS $$
+ SELECT successor.hold_id,b.activation_position
+ FROM library.collection_retained_output f
+ JOIN library.collection c ON (c.route,c.collection_id)=(f.route,f.collection_id)
+ JOIN library.collection_source_output g ON (g.route,g.collection_id,g.generation)=(f.route,f.collection_id,f.generation)
+ JOIN library.native_public_output_binding b
+  ON b.partition_no=f.partition_no AND b.capture_id=f.generation AND (b.route,b.collection_id)=(f.route,f.collection_id)
+  AND b.output_generation=f.generation AND b.activation_transaction_id=f.transaction_id
+  AND b.activation_source_generation=f.source_generation
+  AND b.payload#>>'{tuple,publication,nativeXid}'=f.native_xid::text
+ JOIN library.native_public_output_hold predecessor
+  ON (predecessor.partition_no,predecessor.hold_id,predecessor.capture_id)=(b.partition_no,b.hold_id,b.capture_id)
+ JOIN library.native_public_output_transition t
+  ON (t.partition_no,t.hold_id,t.capture_id,t.binding_digest)=(b.partition_no,b.hold_id,b.capture_id,b.binding_digest)
+  AND t.kind='applied' AND t.epoch=b.owner_epoch AND t.transaction_id=predecessor.consumed_by
+ JOIN library.native_public_output_hold successor
+  ON (successor.partition_no,successor.hold_id,successor.capture_id)=(t.partition_no,t.successor_hold_id,t.capture_id)
+  AND successor.role='successor' AND successor.consumed_by IS NULL AND successor.transaction_id=t.transaction_id
+  AND (successor.route,successor.collection_id,successor.output_generation,successor.activation_transaction_id,
+       successor.activation_position,successor.activation_source_generation,successor.incarnation)=
+      (b.route,b.collection_id,b.output_generation,b.activation_transaction_id,
+       b.activation_position,b.activation_source_generation,b.incarnation)
+ JOIN library.native_public_output_receiving recv
+  ON (recv.partition_no,recv.capture_id)=(b.partition_no,b.capture_id)
+  AND recv.state='applied' AND recv.transaction_id=t.transaction_id AND recv.receiving_epoch=b.receiving_epoch+1
+ JOIN semantic.identity_public_output_disposition d
+  ON (d.partition_no,d.capture_id,d.hold_id,d.binding_digest,d.transaction_id,d.native_epoch,d.native_position,d.kind)=
+     (t.partition_no,t.capture_id,t.hold_id,t.binding_digest,t.transaction_id,t.epoch,t.position,t.kind)
+ JOIN semantic.identity_public_output_transition sd
+  ON (sd.partition_no,sd.capture_id,sd.transaction_id,sd.native_epoch,sd.native_position,sd.kind,sd.successor_hold_id)=
+     (d.partition_no,d.capture_id,d.transaction_id,d.native_epoch,d.native_position,d.kind,t.successor_hold_id)
+ JOIN semantic.identity_public_output_seal seal
+  ON (seal.partition_no,seal.capture_id,seal.transaction_id,seal.manifest_digest)=
+     (d.partition_no,d.capture_id,d.seal_transaction_id,d.manifest_digest)
+  AND seal.raw_count=f.members
+ JOIN semantic.identity_epoch_native_commit n
+  ON (n.partition_no,n.transaction_id,n.epoch,n.position,n.purpose)=
+     (t.partition_no,t.transaction_id,t.epoch,t.position,t.purpose)
+  AND n.xmin=t.xmin AND n.xmin=d.xmin AND n.xmin=sd.xmin AND n.xmin=successor.xmin AND n.xmin=recv.xmin
+ JOIN core.outbox o ON (o.partition_no,o.epoch,o.position)=(n.partition_no,n.epoch,n.position)
+  AND o.event_seq=0 AND o.type='com.rezics.semantic.public-output.capture.v1' AND o.xmin=n.xmin
+ JOIN core.partition p ON p.partition_no=n.partition_no AND p.epoch=n.epoch AND p.position>=n.position
+  AND p.write_state='active' AND p.moved_to IS NULL
+ WHERE (f.route,f.collection_id,f.generation)=(rte,cid,gen)
+  AND c.state='active' AND c.visibility='public' AND c.builtin_kind IN ('everything','state')
+  AND c.source_generation=f.source_generation AND b.incarnation=c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text
+  AND g.state='complete' AND g.expected_members=f.members AND g.written_members=f.members
+  AND g.member_count=f.members AND g.member_fence=f.member_fence
+  AND t.native_xid IS DISTINCT FROM pg_current_xact_id_if_assigned()
+$$;
+
+CREATE FUNCTION library.geo_subscription_cell(condition jsonb) RETURNS integer
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    RETURN CASE WHEN ((condition ->> 'kind'::text) = 'radius'::text) THEN (((floor((((((condition -> 'center'::text) ->> 1))::double precision + (90)::double precision) / (5)::double precision)))::integer * 73) + (floor((((((condition -> 'center'::text) ->> 0))::double precision + (180)::double precision) / (5)::double precision)))::integer) ELSE NULL::integer END;
+
+CREATE FUNCTION library.guard_account_placed_identity_candidate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.partition_no <> (((get_byte(uuid_send(NEW.canonical_id), 10) * 256) + get_byte(uuid_send(NEW.canonical_id), 11)) >> 4)
+    AND NOT EXISTS (
+      SELECT 1 FROM library.owner_identity_candidate_support s
+      WHERE (s.partition_no,s.owner_id,s.canonical_id,s.original_id)
+         =(NEW.partition_no,NEW.owner_id,NEW.canonical_id,NEW.original_id)
+    ) THEN
+    RAISE EXCEPTION 'account_placed_identity_candidate_requires_owner_support' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_collection_membership_kind() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.membership_kind IS DISTINCT FROM OLD.membership_kind THEN
+    RAISE EXCEPTION 'Collection membership kind cannot change' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_collection_order_capture() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF (NEW.route,NEW.collection_id,NEW.repair_id,NEW.admitted_count,NEW.original_minimum,NEW.lower_key,NEW.upper_key,
+      NEW.admitted_revision,NEW.admitted_source_generation,NEW.admitted_order_epoch)
+     IS DISTINCT FROM
+     (OLD.route,OLD.collection_id,OLD.repair_id,OLD.admitted_count,OLD.original_minimum,OLD.lower_key,OLD.upper_key,
+      OLD.admitted_revision,OLD.admitted_source_generation,OLD.admitted_order_epoch)
+     OR NEW.processed < OLD.processed OR NEW.step < OLD.step
+     OR (OLD.state <> 'active' AND NEW.state <> OLD.state) THEN
+    RAISE EXCEPTION 'Collection order capture is immutable' USING ERRCODE='23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_collection_order_member() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  owner_route integer;
+  owner_id uuid;
+  curator uuid;
+  parent_state text;
+  repair library.collection_order_repair%ROWTYPE;
+  terminal boolean;
+BEGIN
+  IF TG_OP='INSERT' THEN owner_route:=NEW.route; owner_id:=NEW.collection_id;
+  ELSE owner_route:=OLD.route; owner_id:=OLD.collection_id; END IF;
+  SELECT curator_account_id,state INTO curator,parent_state FROM library.collection
+    WHERE route=owner_route AND collection_id=owner_id FOR UPDATE;
+  SELECT * INTO repair FROM library.collection_order_repair
+    WHERE route=owner_route AND collection_id=owner_id AND state='active';
+  IF FOUND THEN
+    SELECT state <> 'active' OR authn_fenced INTO terminal FROM access.account
+      WHERE route=get_byte(uuid_send(curator),10)*256+get_byte(uuid_send(curator),11) AND account_id=curator;
+    IF parent_state <> 'active' OR curator IS NULL OR COALESCE(terminal,true) THEN
+      UPDATE library.collection_order_repair SET state='cancelled' WHERE route=owner_route AND collection_id=owner_id;
+    ELSIF repair.writer_xid IS DISTINCT FROM pg_current_xact_id() THEN
+      RAISE EXCEPTION 'Collection order repair in progress' USING ERRCODE='40001';
+    END IF;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END;
+$$;
+
+CREATE FUNCTION library.guard_collection_order_parent() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  repair library.collection_order_repair%ROWTYPE;
+  terminal boolean;
+BEGIN
+  SELECT * INTO repair FROM library.collection_order_repair
+    WHERE route=OLD.route AND collection_id=OLD.collection_id AND state='active';
+  IF FOUND THEN
+    SELECT state <> 'active' OR authn_fenced INTO terminal FROM access.account
+      WHERE route=get_byte(uuid_send(OLD.curator_account_id),10)*256+get_byte(uuid_send(OLD.curator_account_id),11)
+        AND account_id=OLD.curator_account_id;
+    IF TG_OP='DELETE' THEN
+      UPDATE library.collection_order_repair SET state='cancelled' WHERE route=OLD.route AND collection_id=OLD.collection_id;
+    ELSIF NEW.state <> 'active' OR NEW.curator_account_id IS DISTINCT FROM OLD.curator_account_id OR COALESCE(terminal,true) THEN
+      UPDATE library.collection_order_repair SET state='cancelled' WHERE route=OLD.route AND collection_id=OLD.collection_id;
+    ELSIF (NEW.member_count,NEW.revision,NEW.source_generation,NEW.order_epoch)
+       IS DISTINCT FROM (OLD.member_count,OLD.revision,OLD.source_generation,OLD.order_epoch)
+       AND (repair.writer_xid IS DISTINCT FROM pg_current_xact_id()
+         OR NEW.member_count <> repair.admitted_count
+         OR (NEW.revision,NEW.source_generation,NEW.order_epoch) IS DISTINCT FROM
+            (repair.expected_revision,repair.expected_source_generation,repair.expected_order_epoch)) THEN
+      RAISE EXCEPTION 'Collection order repair in progress' USING ERRCODE='40001';
+    END IF;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END;
+$$;
+
+CREATE FUNCTION library.guard_follow_target_type() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.target_type IS DISTINCT FROM OLD.target_type THEN
+    RAISE EXCEPTION 'Follow target type cannot change' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_frozen_output() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item record;
+BEGIN
+  IF TG_OP='INSERT' THEN item:=NEW; ELSE item:=OLD; END IF;
+  PERFORM 1 FROM library.collection WHERE route=item.route AND collection_id=item.collection_id FOR UPDATE;
+  IF EXISTS(SELECT 1 FROM library.collection_retained_output r
+    WHERE r.route=item.route AND r.collection_id=item.collection_id AND (TG_TABLE_NAME='collection_source_output_head' OR r.generation=item.generation)) THEN
+    -- Only the terminal disposer may remove the private account attribution on the frozen header.
+    IF TG_TABLE_NAME='collection_source_output' AND TG_OP='UPDATE' THEN
+      IF NEW.account_id IS NULL AND OLD.account_id IS NOT NULL
+        AND (to_jsonb(NEW)-'account_id')=(to_jsonb(OLD)-'account_id')
+        AND EXISTS(SELECT 1 FROM access.account a WHERE a.route=OLD.route
+          AND a.account_id=OLD.account_id AND a.state='deleted' AND a.authn_fenced)
+      THEN RETURN NEW; END IF;
+    END IF;
+    RAISE EXCEPTION 'Frozen Collection output is immutable' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END; $$;
+
+CREATE FUNCTION library.guard_identity_scope_evidence() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Native identity Source evidence remains retained until real control handoff';
+END; $$;
+
+CREATE FUNCTION library.guard_listing_order() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.collection_id IS DISTINCT FROM OLD.collection_id
+    OR NEW.collection_route IS DISTINCT FROM OLD.collection_route
+    OR NEW.source_partition IS DISTINCT FROM OLD.source_partition THEN
+    RAISE EXCEPTION 'Listing source binding is immutable' USING ERRCODE = '23514';
+  END IF;
+  IF (NEW.source_epoch, NEW.source_position) < (OLD.source_epoch, OLD.source_position) THEN
+    RAISE EXCEPTION 'Listing source stamp regressed' USING ERRCODE = '23514';
+  END IF;
+  IF TG_TABLE_NAME = 'subject_collection_version' THEN
+    IF NEW.route IS DISTINCT FROM OLD.route OR NEW.subject_id IS DISTINCT FROM OLD.subject_id
+      OR ((NEW.source_epoch, NEW.source_position) = (OLD.source_epoch, OLD.source_position)
+        AND NEW.multiplicity IS DISTINCT FROM OLD.multiplicity) THEN
+      RAISE EXCEPTION 'Listing identity or equal-stamp payload changed' USING ERRCODE = '23514';
+    END IF;
+  ELSE
+    IF NEW.partition_no IS DISTINCT FROM OLD.partition_no OR (OLD.terminal AND NOT NEW.terminal) THEN
+      RAISE EXCEPTION 'Listing fence identity or terminal state changed' USING ERRCODE = '23514';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_live_copy_listing() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF TG_OP='UPDATE' AND (NEW.route,NEW.subject_id,NEW.collection_id,NEW.collection_route)
+    IS DISTINCT FROM (OLD.route,OLD.subject_id,OLD.collection_id,OLD.collection_route) THEN
+  RAISE EXCEPTION 'Live listing identity is immutable' USING ERRCODE='23514';
+ END IF;
+ -- Negative cleanup may advance an EXISTING exclusion cut, but cannot insert a
+ -- new personal identity or make a relationship positive. Delayed apply still
+ -- goes through the immutable gate and monotone version CAS.
+ IF TG_TABLE_NAME='subject_collection_version' AND TG_OP='UPDATE' AND NEW.multiplicity=0
+   AND NEW.source_partition=OLD.source_partition
+   AND (NEW.source_epoch,NEW.source_position)>=(OLD.source_epoch,OLD.source_position) THEN
+  RETURN NEW;
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM access.live_copy_gate g
+   WHERE g.route=NEW.route AND g.applying_transaction=pg_current_xact_id() AND g.outcome='applying'
+     AND g.module='library.subject-listing' AND NOT g.retired
+     AND g.payload->>'subjectId'=NEW.subject_id::text AND g.payload->>'collectionId'=NEW.collection_id::text
+     AND (g.payload->>'collectionRoute')::integer=NEW.collection_route
+     AND (g.payload->>'multiplicity')::integer=NEW.multiplicity
+     AND (g.payload->'stamp'->>'partition')::integer=NEW.source_partition
+     AND (g.payload->'stamp'->>'epoch')::integer=NEW.source_epoch
+     AND (g.payload->'stamp'->>'position')::bigint=NEW.source_position) THEN
+  RAISE EXCEPTION 'Listing write requires native live receiving gate' USING ERRCODE='23514';
+ END IF;
+ RETURN NEW;
+END; $$;
+
+CREATE FUNCTION library.guard_native_identity_source_writer() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.identity_writer_guard IS NOT NULL THEN
+    RAISE EXCEPTION 'library_identity_source_writer_pending' USING ERRCODE='55P03';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_native_source_receipt() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'native_source_receipt_immutable';
+END; $$;
+
+CREATE FUNCTION library.guard_public_output_hold() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'native_public_output_hold_immutable'; END IF;
+ IF TG_OP='UPDATE' AND (
+   (to_jsonb(NEW)-'consumed_by') IS DISTINCT FROM (to_jsonb(OLD)-'consumed_by')
+   OR OLD.consumed_by IS NOT NULL OR NEW.consumed_by IS NULL OR OLD.role='successor'
+ ) THEN RAISE EXCEPTION 'native_public_output_hold_immutable'; END IF;
+ IF TG_OP='INSERT' AND (NEW.consumed_by IS NOT NULL OR NOT EXISTS (
+  SELECT 1 FROM library.native_public_output_binding b WHERE b.partition_no=NEW.partition_no AND b.capture_id=NEW.capture_id
+   AND (b.route,b.collection_id,b.incarnation,b.output_generation,b.activation_transaction_id,b.activation_position,b.activation_source_generation)
+     =(NEW.route,NEW.collection_id,NEW.incarnation,NEW.output_generation,NEW.activation_transaction_id,NEW.activation_position,NEW.activation_source_generation)
+   AND ((NEW.role='predecessor' AND NEW.hold_id=b.hold_id AND NEW.transaction_id=b.accepted_transaction_id)
+     OR (NEW.role='successor' AND NEW.hold_id<>b.hold_id))
+ )) THEN RAISE EXCEPTION 'native_public_output_hold_binding'; END IF;
+ RETURN NEW;
+END; $$;
+
+CREATE FUNCTION library.guard_public_output_receiving() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+ IF TG_OP='DELETE' THEN RAISE EXCEPTION 'native_public_output_receiving_immutable'; END IF;
+ IF TG_OP='UPDATE' AND (
+  (NEW.partition_no,NEW.capture_id) IS DISTINCT FROM (OLD.partition_no,OLD.capture_id)
+  OR OLD.state<>'open' OR NEW.state='open' OR NEW.receiving_epoch<>OLD.receiving_epoch+1 OR NEW.transaction_id IS NULL
+ ) THEN RAISE EXCEPTION 'native_public_output_receiving_fenced'; END IF;
+ RETURN NEW;
+END; $$;
+
+CREATE FUNCTION library.guard_retained_collection() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.curator_account_id IS NULL AND NEW IS DISTINCT FROM OLD THEN
+    RAISE EXCEPTION 'Deidentified public contribution is immutable' USING ERRCODE='check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_retained_collection_member() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  parent_route integer;
+  parent_id uuid;
+  curator uuid;
+BEGIN
+  IF TG_OP='DELETE' THEN parent_route:=OLD.route; parent_id:=OLD.collection_id;
+  ELSE parent_route:=NEW.route; parent_id:=NEW.collection_id; END IF;
+  SELECT curator_account_id INTO curator FROM library.collection
+    WHERE route=parent_route AND collection_id=parent_id FOR SHARE;
+  IF FOUND AND curator IS NULL THEN
+    RAISE EXCEPTION 'Deidentified public contribution is immutable' USING ERRCODE='check_violation';
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END;
+$$;
+
+CREATE FUNCTION library.guard_retained_output_insert() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE verified_epoch integer; verified_position bigint;
+BEGIN
+  PERFORM 1 FROM library.collection WHERE route=NEW.route AND collection_id=NEW.collection_id FOR UPDATE;
+  SELECT b.epoch,b.position INTO verified_epoch,verified_position
+  FROM library.collection_source_output_publication r
+    JOIN library.collection_source_output_head h USING(route,collection_id,generation)
+    JOIN library.collection_source_output g USING(route,collection_id,generation)
+    JOIN library.collection s ON s.route=r.route AND s.collection_id=r.collection_id
+    JOIN access.account a ON a.route=s.route AND a.account_id=s.curator_account_id
+    JOIN library.native_source_fence f ON f.route=r.route AND f.kind='collection' AND f.owner_id=r.collection_id
+    JOIN editorial.write_basis b ON b.partition_no=r.partition_no AND b.transaction_id=r.transaction_id
+    JOIN core.partition p ON p.partition_no=b.partition_no AND p.epoch=b.epoch AND p.position>=b.position
+    WHERE (r.route,r.collection_id,r.generation,r.transaction_id,r.native_xid,r.source_generation,r.expected_members,r.member_fence)=
+      (NEW.route,NEW.collection_id,NEW.generation,NEW.transaction_id,NEW.native_xid,NEW.source_generation,NEW.members,NEW.member_fence)
+      AND a.state='deleted' AND a.authn_fenced AND s.state='active' AND s.visibility='public'
+      AND s.membership_kind='dynamic' AND s.source_generation=r.source_generation
+      AND h.source_generation=r.source_generation AND g.source_generation+1=r.source_generation
+      AND s.curator_account_id=r.account_id AND g.account_id=r.account_id
+      AND r.incarnation=s.collection_id::text || ':' || extract(epoch FROM s.created_at)::text
+      AND f.generation=r.collection_fence AND g.state='complete'
+      AND g.expected_members=r.expected_members AND g.written_members=r.expected_members
+      AND g.member_count=r.expected_members AND g.member_fence=r.member_fence
+      AND r.xmin=b.xmin AND r.xmin=g.xmin AND r.xmin=h.xmin
+      AND r.native_xid IS DISTINCT FROM pg_current_xact_id_if_assigned()
+      AND b.principal_kind='account' AND b.position>0 AND p.write_state='active' AND p.moved_to IS NULL;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Retained output requires terminal ownership and committed complete A' USING ERRCODE='23514';
+  END IF;
+  NEW.activation_epoch:=verified_epoch;
+  NEW.activation_position:=verified_position;
+  RETURN NEW;
+END; $$;
+
+CREATE FUNCTION library.guard_retained_public_output() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item record; step integer; retained boolean; frozen_generation uuid;
+BEGIN
+ FOR step IN 1..2 LOOP
+  IF step=1 THEN
+   IF TG_OP='INSERT' THEN CONTINUE; END IF;
+   item:=OLD;
+  ELSE
+   IF TG_OP='DELETE' THEN CONTINUE; END IF;
+   item:=NEW;
+  END IF;
+  PERFORM 1 FROM library.collection WHERE route=item.route AND collection_id=item.collection_id FOR UPDATE;
+  PERFORM 1 FROM core.partition WHERE partition_no=item.route >> 4 FOR SHARE;
+  IF TG_TABLE_NAME='collection' THEN
+   IF TG_OP='UPDATE' AND (NEW.route,NEW.collection_id,NEW.created_at,NEW.curator_account_id)
+     IS NOT DISTINCT FROM (OLD.route,OLD.collection_id,OLD.created_at,OLD.curator_account_id)
+     AND NOT (OLD.state='deleted' AND NEW.state='active') THEN CONTINUE; END IF;
+   IF TG_OP='UPDATE' AND NEW.curator_account_id IS NULL AND OLD.curator_account_id IS NOT NULL
+     -- PostgreSQL computes the stored partition number after BEFORE triggers; the route still must match.
+     AND (to_jsonb(NEW)-ARRAY['curator_account_id','partition_no'])=
+         (to_jsonb(OLD)-ARRAY['curator_account_id','partition_no']) THEN
+     SELECT f.generation INTO frozen_generation FROM library.collection_retained_output f
+     WHERE f.route=item.route AND f.collection_id=item.collection_id;
+     IF library.may_deidentify_frozen_output(item.route,item.collection_id,frozen_generation) THEN CONTINUE; END IF;
+   END IF;
+   SELECT EXISTS(SELECT 1 FROM library.native_public_output_hold
+     WHERE route=item.route AND collection_id=item.collection_id AND consumed_by IS NULL LIMIT 1) INTO retained;
+  ELSE
+   IF TG_TABLE_NAME='collection_source_output' AND TG_OP='UPDATE' THEN
+     IF NEW.account_id IS NULL AND OLD.account_id IS NOT NULL
+       AND (to_jsonb(NEW)-'account_id')=(to_jsonb(OLD)-'account_id')
+       AND library.may_deidentify_frozen_output(item.route,item.collection_id,item.generation)
+     THEN CONTINUE; END IF;
+   ELSIF TG_TABLE_NAME='collection_source_output_publication' AND TG_OP='DELETE' THEN
+     IF library.may_deidentify_frozen_output(item.route,item.collection_id,item.generation) THEN CONTINUE; END IF;
+   END IF;
+   SELECT EXISTS(SELECT 1 FROM library.native_public_output_hold
+     WHERE route=item.route AND collection_id=item.collection_id AND output_generation=item.generation
+       AND consumed_by IS NULL LIMIT 1) INTO retained;
+  END IF;
+  IF retained THEN RAISE EXCEPTION 'native_public_output_retained'; END IF;
+ END LOOP;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END; $$;
+
+CREATE FUNCTION library.guard_shelf_type_reservation_input() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.input_bytes IS NOT NULL AND NEW.input_bytes IS DISTINCT FROM convert_to(NEW.full_type, 'UTF8') THEN
+      RAISE EXCEPTION 'Shelf reservation bytes must equal the accepted input';
+    END IF;
+  ELSIF (NEW.full_type, NEW.input_bytes, NEW.digest, NEW.fence_id, NEW.generation_id)
+      IS DISTINCT FROM (OLD.full_type, OLD.input_bytes, OLD.digest, OLD.fence_id, OLD.generation_id) THEN
+    RAISE EXCEPTION 'Shelf reservation input is immutable';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.guard_type_preparation_header() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Type preparation headers are immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE FUNCTION library.index_mal_import_rows() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND NEW.document->'rows' IS NOT DISTINCT FROM OLD.document->'rows' THEN RETURN NULL; END IF;
+  DELETE FROM library.list_import_mal_row WHERE route=NEW.route AND account_id=NEW.account_id AND upload_id=NEW.id;
+  INSERT INTO library.list_import_mal_row
+    SELECT NEW.route,NEW.account_id,NEW.id,(ordinality-1)::integer,evidence
+    FROM jsonb_array_elements(NEW.document->'rows') WITH ORDINALITY AS r(evidence,ordinality);
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.index_vndb_import_rows() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND NEW.rows IS NOT DISTINCT FROM OLD.rows THEN RETURN NULL; END IF;
+  DELETE FROM library.vndb_import_row WHERE route=NEW.route AND account_id=NEW.account_id AND upload_id=NEW.upload_id;
+  INSERT INTO library.vndb_import_row
+    SELECT NEW.route,NEW.account_id,NEW.upload_id,(ordinality-1)::integer,evidence
+    FROM jsonb_array_elements(NEW.rows) WITH ORDINALITY AS r(evidence,ordinality);
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.initialize_collection_structure_history() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.membership_kind = 'curated' AND NEW.curator_account_id IS NOT NULL THEN
+    INSERT INTO library.collection_structure_history_head
+      (route, collection_id, next_change_no, unknown_before_tracking)
+    VALUES (NEW.route, NEW.collection_id, 0, false)
+    ON CONFLICT (route, collection_id) DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.initialize_follow_count_owner() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  INSERT INTO library.follow_count_owner(route,account_id,bootstrap_complete,bootstrap_started)
+    VALUES(NEW.route,NEW.account_id,true,true) ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.initialize_follow_count_total() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE kind text; identity uuid;
+BEGIN
+  IF TG_TABLE_SCHEMA = 'semantic' THEN kind := 'subject'; identity := NEW.subject_id;
+  ELSIF TG_TABLE_SCHEMA = 'community' THEN kind := 'realm'; identity := NEW.realm_id;
+  ELSE kind := 'collection'; identity := NEW.collection_id;
+  END IF;
+  INSERT INTO library.follow_count_total(route,target_type,target_id) VALUES(NEW.route,kind,identity)
+    ON CONFLICT DO NOTHING;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.initialize_owner_activity() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  SELECT a.activity_at,a.activity_unknown INTO NEW.activity_at,NEW.activity_unknown
+    FROM library.owner_original_activity(NEW.route,NEW.account_id,NEW.subject_id) a;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.install_follow_count_partition() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE current_node integer; added integer;
+BEGIN
+  INSERT INTO library.follow_count_partition(partition_no) VALUES(NEW.partition_no)
+    ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS added = ROW_COUNT;
+  IF added > 0 THEN
+    current_node := 273 + NEW.partition_no;
+    LOOP
+      UPDATE library.follow_count_health SET members=members+1,ready=false,sampled_at=NULL WHERE node=current_node;
+      EXIT WHEN current_node=0;
+      current_node := (current_node-1)/16;
+    END LOOP;
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.library_profile_pin_valid(pin jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $_$
+  SELECT CASE
+    WHEN jsonb_typeof(pin) IS DISTINCT FROM 'object' THEN false
+    WHEN (SELECT count(*) FROM jsonb_object_keys(pin)) <> 4 THEN false
+    WHEN NOT (pin ?& ARRAY['provenance', 'releaseDigest', 'acceptingType', 'profileId']) THEN false
+    WHEN jsonb_typeof(pin -> 'provenance') IS DISTINCT FROM 'string' THEN false
+    WHEN jsonb_typeof(pin -> 'releaseDigest') IS DISTINCT FROM 'string' THEN false
+    WHEN pin ->> 'releaseDigest' !~ '^sha256:[0-9a-f]{64}$' THEN false
+    WHEN pin ->> 'provenance' = 'profile' THEN
+      jsonb_typeof(pin -> 'acceptingType') = 'string' AND pin ->> 'acceptingType' <> '' AND
+      jsonb_typeof(pin -> 'profileId') = 'string' AND pin ->> 'profileId' <> ''
+    WHEN pin ->> 'provenance' = 'legacy' THEN
+      jsonb_typeof(pin -> 'profileId') = 'string' AND pin ->> 'profileId' = 'legacy-fixed-v1' AND
+      (jsonb_typeof(pin -> 'acceptingType') = 'null' OR
+        (jsonb_typeof(pin -> 'acceptingType') = 'string' AND pin ->> 'acceptingType' <> ''))
+    ELSE false
+  END
+$_$;
+
+CREATE FUNCTION library.maintain_entry_clear_scope() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    DELETE FROM library.owner_member_index i
+    WHERE i.route=OLD.route AND i.account_id=OLD.account_id AND i.subject_id=OLD.subject_id
+      AND NOT EXISTS (SELECT 1 FROM library.owner_member_support s
+        WHERE s.route=i.route AND s.account_id=i.account_id AND s.subject_id=i.subject_id)
+      AND NOT EXISTS (SELECT 1 FROM library.entry_clear c
+        WHERE c.route=i.route AND c.account_id=i.account_id AND c.subject_id=i.subject_id);
+  ELSE
+    INSERT INTO library.owner_member_index(route,account_id,subject_id)
+      VALUES(NEW.route,NEW.account_id,NEW.subject_id) ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.maintain_owner_activity() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP<>'INSERT' THEN
+    PERFORM library.refresh_owner_activity(OLD.route,OLD.account_id,OLD.subject_id);
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+    PERFORM library.refresh_owner_activity(NEW.route,NEW.account_id,NEW.subject_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.maintain_owner_member_scope() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE f text; p jsonb;
+BEGIN
+  f := CASE TG_TABLE_NAME WHEN 'entry' THEN 'entry' WHEN 'entry_personal_fact' THEN 'entry'
+    WHEN 'entry_source_observation' THEN 'entry' WHEN 'progress_session' THEN 'session'
+    WHEN 'copy' THEN 'copy' WHEN 'label_assignment' THEN 'label' END;
+  IF TG_OP <> 'INSERT' THEN
+    p := CASE WHEN f='label' THEN '{}'::jsonb ELSE COALESCE(to_jsonb(OLD)->'library_profile_pin','{}'::jsonb) END;
+    IF p='null'::jsonb THEN p:='{}'::jsonb; END IF;
+    PERFORM library.refresh_owner_member_scope(OLD.route,OLD.account_id,OLD.subject_id,f,p);
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    p := CASE WHEN f='label' THEN '{}'::jsonb ELSE COALESCE(to_jsonb(NEW)->'library_profile_pin','{}'::jsonb) END;
+    IF p='null'::jsonb THEN p:='{}'::jsonb; END IF;
+    PERFORM library.refresh_owner_member_scope(NEW.route,NEW.account_id,NEW.subject_id,f,p);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.may_deidentify_frozen_output(rte integer, cid uuid, gen uuid) RETURNS boolean
+    LANGUAGE sql STABLE STRICT
+    AS $$
+ SELECT EXISTS (
+   SELECT 1
+   FROM library.frozen_public_output_successor(rte,cid,gen) proof
+   JOIN library.collection c ON c.route=rte AND c.collection_id=cid
+   JOIN access.account a ON a.route=c.route AND a.account_id=c.curator_account_id
+   WHERE a.state='deleted' AND a.authn_fenced
+    AND NOT EXISTS (
+      SELECT 1 FROM library.native_public_output_hold h
+      WHERE h.route=rte AND h.collection_id=cid AND h.consumed_by IS NULL AND h.hold_id<>proof.hold_id
+    )
+ )
+$$;
+
+CREATE FUNCTION library.minimize_collection_rule() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.curator_account_id IS NULL THEN
+    NEW.rule_filter := NULL;
+    NEW.rule_geo := NULL;
+    NEW.rule_sort := NULL;
+    NEW.rule_source := NULL;
+    NEW.rule_release_digest := NULL;
+    NEW.rule_revision := 0;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.owner_original_activity(r integer, a uuid, s uuid) RETURNS TABLE(activity_at timestamp with time zone, activity_unknown boolean)
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT GREATEST(
+    (SELECT e.activity_at FROM library.entry e WHERE e.route=r AND e.account_id=a AND e.subject_id=s),
+    (SELECT h.last_changed_at FROM library.progress_head h WHERE h.route=r AND h.account_id=a AND h.subject_id=s)
+  ), EXISTS(SELECT 1 FROM library.entry e WHERE e.route=r AND e.account_id=a AND e.subject_id=s
+      AND e.activity_at IS NULL)
+    OR (EXISTS(SELECT 1 FROM library.progress_session p WHERE p.state <> 'retired' AND p.route=r AND p.account_id=a AND p.subject_id=s)
+      AND NOT EXISTS(SELECT 1 FROM library.progress_head h WHERE h.route=r AND h.account_id=a AND h.subject_id=s
+        AND h.last_changed_at IS NOT NULL));
+$$;
+
+CREATE FUNCTION library.personal_source_page(r integer, a uuid, lower_subject uuid, page_size integer) RETURNS TABLE(subject_id uuid, fact_id uuid, transaction_id uuid)
+    LANGUAGE sql STABLE
+    AS $$
+  WITH RECURSIVE observed(id,n) AS (
+    (SELECT o.subject_id,1 FROM library.entry_source_observation o
+     WHERE o.route=r AND o.account_id=a AND o.subject_id>=lower_subject ORDER BY o.subject_id LIMIT 1)
+    UNION ALL
+    SELECT successor.subject_id,prior.n+1 FROM observed prior CROSS JOIN LATERAL (
+      SELECT o.subject_id FROM library.entry_source_observation o
+      WHERE o.route=r AND o.account_id=a AND o.subject_id>prior.id ORDER BY o.subject_id LIMIT 1
+    ) successor WHERE prior.n<LEAST(page_size,101)
+  ), subjects AS MATERIALIZED (
+    (SELECT p.subject_id FROM library.entry_personal_fact p WHERE p.route=r AND p.account_id=a
+      AND p.subject_id>=lower_subject AND (p.note IS NOT NULL OR p.priority IS NOT NULL)
+      ORDER BY p.subject_id LIMIT LEAST(page_size,101))
+    UNION SELECT id FROM observed ORDER BY 1 LIMIT LEAST(page_size,101)
+  )
+  SELECT p.subject_id,p.fact_id,p.transaction_id FROM subjects s JOIN library.entry_personal_fact p
+    ON p.route=r AND p.account_id=a AND p.subject_id=s.subject_id
+$$;
+
+CREATE FUNCTION library.prepare_shelf_score(owner_route integer, owner_id uuid) RETURNS TABLE(ready boolean, prepared integer, changed boolean)
+    LANGUAGE plpgsql
+    AS $$
+DECLARE head library.shelf_score_head; ids uuid[]; subject uuid; n integer; initialized integer;
+BEGIN
+  INSERT INTO library.shelf_score_head(route, account_id) VALUES(owner_route, owner_id) ON CONFLICT DO NOTHING;
+  GET DIAGNOSTICS initialized = ROW_COUNT;
+  SELECT * INTO STRICT head FROM library.shelf_score_head WHERE route=owner_route AND account_id=owner_id FOR UPDATE;
+  IF head.ready THEN RETURN QUERY SELECT true, 0, initialized > 0; RETURN; END IF;
+  IF head.after_subject IS NULL THEN
+    SELECT array_agg(p.subject_id ORDER BY p.subject_id) INTO ids FROM (
+      SELECT e.subject_id FROM library.entry e WHERE e.route=owner_route AND e.account_id=owner_id
+      ORDER BY e.subject_id LIMIT 101
+    ) p;
+  ELSE
+    SELECT array_agg(p.subject_id ORDER BY p.subject_id) INTO ids FROM (
+      SELECT e.subject_id FROM library.entry e WHERE e.route=owner_route AND e.account_id=owner_id
+        AND e.subject_id>head.after_subject ORDER BY e.subject_id LIMIT 101
+    ) p;
+  END IF;
+  n:=LEAST(COALESCE(cardinality(ids),0),100);
+  IF n>0 THEN
+    FOREACH subject IN ARRAY ids[1:n] LOOP
+      PERFORM library.shelf_score_sync(owner_route,owner_id,subject);
+    END LOOP;
+  END IF;
+  UPDATE library.shelf_score_head SET ready=COALESCE(cardinality(ids),0)<=100,
+    after_subject=CASE WHEN n>0 THEN ids[n] ELSE after_subject END, revision=revision+1
+    WHERE route=owner_route AND account_id=owner_id RETURNING shelf_score_head.ready INTO head.ready;
+  RETURN QUERY SELECT head.ready,n,true;
+END;
+$$;
+
+CREATE FUNCTION library.publication_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN RAISE EXCEPTION 'collection_publication_immutable'; END; $$;
+
+CREATE FUNCTION library.queue_owner_label_repair() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='UPDATE' AND (OLD.deleted_at IS NULL) = (NEW.deleted_at IS NULL) THEN RETURN NULL; END IF;
+  INSERT INTO library.owner_index_label_repair(route,account_id,label_id)
+    VALUES(OLD.route,OLD.account_id,OLD.label_id)
+    ON CONFLICT(route,account_id,label_id) DO UPDATE SET after_subject=NULL;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.reading_insights_apply(r integer, a uuid, y integer, k text, s uuid, d integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE previous bigint; following bigint; subject_delta integer; group_delta integer;
+BEGIN
+  SELECT completed INTO previous FROM library.reading_insights_subject
+    WHERE route=r AND account_id=a AND year=y AND profile_key=k AND subject_id=s;
+  previous := COALESCE(previous,0);
+  following := previous+d;
+  subject_delta := (following>0)::integer-(previous>0)::integer;
+  IF following=0 THEN
+    DELETE FROM library.reading_insights_subject
+      WHERE route=r AND account_id=a AND year=y AND profile_key=k AND subject_id=s;
+  ELSE
+    INSERT INTO library.reading_insights_subject VALUES(r,a,y,k,s,following)
+      ON CONFLICT(route,account_id,year,profile_key,subject_id) DO UPDATE SET completed=EXCLUDED.completed;
+  END IF;
+  SELECT completed INTO previous FROM library.reading_insights_profile
+    WHERE route=r AND account_id=a AND year=y AND profile_key=k;
+  previous := COALESCE(previous,0);
+  following := previous+d;
+  group_delta := (following>0)::integer-(previous>0)::integer;
+  IF following=0 THEN
+    DELETE FROM library.reading_insights_profile
+      WHERE route=r AND account_id=a AND year=y AND profile_key=k;
+  ELSE
+    UPDATE library.reading_insights_profile SET completed=following, subjects=subjects+subject_delta
+      WHERE route=r AND account_id=a AND year=y AND profile_key=k;
+    IF NOT FOUND THEN
+      INSERT INTO library.reading_insights_profile VALUES(r,a,y,k,following,subject_delta);
+    END IF;
+  END IF;
+  SELECT completed INTO previous FROM library.reading_insights_year WHERE route=r AND account_id=a AND year=y;
+  IF previous+d=0 THEN
+    DELETE FROM library.reading_insights_year WHERE route=r AND account_id=a AND year=y;
+  ELSE
+    UPDATE library.reading_insights_year SET completed=completed+d,
+      repeats=repeats+d-subject_delta, known_profiles=known_profiles+group_delta*(k<>'')::integer
+      WHERE route=r AND account_id=a AND year=y;
+    IF NOT FOUND THEN
+      INSERT INTO library.reading_insights_year VALUES(r,a,y,d,d-subject_delta,group_delta*(k<>'')::integer);
+    END IF;
+  END IF;
+END $$;
+
+CREATE FUNCTION library.reading_insights_assessment_apply(r integer, a uuid, m smallint, p text, u smallint, d integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE previous bigint; following bigint;
+BEGIN
+  INSERT INTO library.reading_insights_assessment_revision(route,account_id,meaning_revision)
+    VALUES(r,a,m) ON CONFLICT(route,account_id,meaning_revision) DO NOTHING;
+  UPDATE library.reading_insights_assessment_revision SET
+    absent=absent+CASE WHEN p='absent' THEN d ELSE 0 END,
+    explicit_null=explicit_null+CASE WHEN p='explicit_null' THEN d ELSE 0 END,
+    valued=valued+CASE WHEN p='value' THEN d ELSE 0 END,
+    historical_unknown=historical_unknown+CASE WHEN p='unknown' THEN d ELSE 0 END
+    WHERE route=r AND account_id=a AND meaning_revision=m;
+  IF p='value' THEN
+    SELECT occurrences INTO previous FROM library.reading_insights_assessment_value
+      WHERE route=r AND account_id=a AND meaning_revision=m AND units=u;
+    following := COALESCE(previous,0)+d;
+    IF following=0 THEN
+      DELETE FROM library.reading_insights_assessment_value
+        WHERE route=r AND account_id=a AND meaning_revision=m AND units=u;
+    ELSE
+      INSERT INTO library.reading_insights_assessment_value VALUES(r,a,m,u,following)
+        ON CONFLICT(route,account_id,meaning_revision,units)
+        DO UPDATE SET occurrences=EXCLUDED.occurrences;
+    END IF;
+  END IF;
+  DELETE FROM library.reading_insights_assessment_revision
+    WHERE route=r AND account_id=a AND meaning_revision=m
+      AND absent=0 AND explicit_null=0 AND valued=0 AND historical_unknown=0;
+END $$;
+
+CREATE FUNCTION library.reading_insights_assessment_mark() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  NEW.reading_insights_assessment_initialized := true;
+  IF TG_OP='INSERT' AND NEW.journal_assessment_units IS NOT NULL
+     AND NEW.journal_assessment_presence='absent' THEN
+    NEW.journal_assessment_presence := 'value';
+  ELSIF TG_OP='UPDATE' AND NEW.journal_assessment_units IS DISTINCT FROM OLD.journal_assessment_units
+     AND NEW.journal_assessment_presence IS NOT DISTINCT FROM OLD.journal_assessment_presence THEN
+    NEW.journal_assessment_presence := CASE
+      WHEN NEW.journal_assessment_units IS NULL THEN 'explicit_null' ELSE 'value' END;
+  END IF;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION library.reading_insights_assessment_receive() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE old_presence text; new_presence text; old_eligible boolean; new_eligible boolean;
+BEGIN
+  IF TG_OP='INSERT' THEN
+    INSERT INTO library.reading_insights_assessment_owner VALUES(NEW.route,NEW.account_id,0,gen_random_uuid())
+      ON CONFLICT(route,account_id) DO NOTHING;
+    PERFORM 1 FROM library.reading_insights_assessment_owner
+      WHERE route=NEW.route AND account_id=NEW.account_id FOR UPDATE;
+    new_presence := CASE
+      WHEN NEW.journal_assessment_presence IS NULL AND NEW.journal_assessment_units IS NOT NULL THEN 'value'
+      WHEN NEW.journal_assessment_presence IS NULL THEN 'unknown'
+      ELSE NEW.journal_assessment_presence END;
+    IF NEW.state<>'retired' THEN
+      PERFORM library.reading_insights_assessment_apply(
+        NEW.route,NEW.account_id,NEW.journal_assessment_meaning_revision,new_presence,
+        NEW.journal_assessment_units,1);
+    END IF;
+    UPDATE library.reading_insights_assessment_owner SET
+      initialized_sessions=initialized_sessions+1,revision=gen_random_uuid()
+      WHERE route=NEW.route AND account_id=NEW.account_id;
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP='DELETE' THEN
+    IF OLD.reading_insights_assessment_initialized THEN
+      PERFORM 1 FROM library.reading_insights_assessment_owner
+        WHERE route=OLD.route AND account_id=OLD.account_id FOR UPDATE;
+      old_presence := CASE
+        WHEN OLD.journal_assessment_presence IS NULL AND OLD.journal_assessment_units IS NOT NULL THEN 'value'
+        WHEN OLD.journal_assessment_presence IS NULL THEN 'unknown'
+        ELSE OLD.journal_assessment_presence END;
+      IF OLD.state<>'retired' THEN
+        PERFORM library.reading_insights_assessment_apply(
+          OLD.route,OLD.account_id,OLD.journal_assessment_meaning_revision,old_presence,
+          OLD.journal_assessment_units,-1);
+      END IF;
+      UPDATE library.reading_insights_assessment_owner SET
+        initialized_sessions=initialized_sessions-1,revision=gen_random_uuid()
+        WHERE route=OLD.route AND account_id=OLD.account_id;
+      DELETE FROM library.reading_insights_assessment_owner
+        WHERE route=OLD.route AND account_id=OLD.account_id AND initialized_sessions=0;
+    END IF;
+    RETURN OLD;
+  END IF;
+
+  old_eligible := OLD.state<>'retired';
+  new_eligible := NEW.state<>'retired';
+  old_presence := CASE
+    WHEN OLD.journal_assessment_presence IS NULL AND OLD.journal_assessment_units IS NOT NULL THEN 'value'
+    WHEN OLD.journal_assessment_presence IS NULL THEN 'unknown'
+    ELSE OLD.journal_assessment_presence END;
+  new_presence := CASE
+    WHEN NEW.journal_assessment_presence IS NULL AND NEW.journal_assessment_units IS NOT NULL THEN 'value'
+    WHEN NEW.journal_assessment_presence IS NULL THEN 'unknown'
+    ELSE NEW.journal_assessment_presence END;
+
+  IF OLD.reading_insights_assessment_initialized AND
+     (OLD.route,OLD.account_id,OLD.journal_assessment_meaning_revision,old_presence,
+       OLD.journal_assessment_units,old_eligible)
+     IS NOT DISTINCT FROM
+     (NEW.route,NEW.account_id,NEW.journal_assessment_meaning_revision,new_presence,
+       NEW.journal_assessment_units,new_eligible) THEN
+    RETURN NEW;
+  END IF;
+
+  INSERT INTO library.reading_insights_assessment_owner VALUES(NEW.route,NEW.account_id,0,gen_random_uuid())
+    ON CONFLICT(route,account_id) DO NOTHING;
+  PERFORM 1 FROM library.reading_insights_assessment_owner
+    WHERE route=NEW.route AND account_id=NEW.account_id FOR UPDATE;
+  IF OLD.reading_insights_assessment_initialized AND old_eligible THEN
+    PERFORM library.reading_insights_assessment_apply(
+      OLD.route,OLD.account_id,OLD.journal_assessment_meaning_revision,old_presence,
+      OLD.journal_assessment_units,-1);
+  END IF;
+  IF new_eligible THEN
+    PERFORM library.reading_insights_assessment_apply(
+      NEW.route,NEW.account_id,NEW.journal_assessment_meaning_revision,new_presence,
+      NEW.journal_assessment_units,1);
+  END IF;
+  UPDATE library.reading_insights_assessment_owner SET
+    initialized_sessions=initialized_sessions+(NOT OLD.reading_insights_assessment_initialized)::integer,
+    revision=gen_random_uuid()
+    WHERE route=NEW.route AND account_id=NEW.account_id;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION library.reading_insights_assessment_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.reading_insights_assessment_owner,library.reading_insights_assessment_revision,
+    library.reading_insights_assessment_value;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.reading_insights_current_progress_apply(p_route integer, p_account_id uuid, p_scope text, p_meaning jsonb, p_current numeric, p_total numeric, p_delta integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE present boolean; remaining bigint;
+BEGIN
+  IF p_delta NOT IN (-1,1) THEN RAISE EXCEPTION 'Invalid current-progress delta'; END IF;
+  IF p_delta=1 THEN
+    SELECT EXISTS(SELECT 1 FROM library.reading_insights_current_progress_group
+      WHERE route=p_route AND account_id=p_account_id AND scope=p_scope AND meaning=p_meaning) INTO present;
+    IF present THEN
+      UPDATE library.reading_insights_current_progress_group SET
+        occurrences=occurrences+1,
+        current_known=current_known+(p_current IS NOT NULL)::integer,
+        current_sum=current_sum+COALESCE(p_current,0),
+        total_known=total_known+(p_total IS NOT NULL)::integer,
+        total_sum=total_sum+COALESCE(p_total,0)
+        WHERE route=p_route AND account_id=p_account_id AND scope=p_scope AND meaning=p_meaning;
+    ELSE
+      INSERT INTO library.reading_insights_current_progress_group
+        (route,account_id,scope,meaning,occurrences,current_known,current_sum,total_known,total_sum)
+        VALUES(p_route,p_account_id,p_scope,p_meaning,1,(p_current IS NOT NULL)::integer,
+          COALESCE(p_current,0),(p_total IS NOT NULL)::integer,COALESCE(p_total,0));
+      UPDATE library.reading_insights_current_progress_scope SET group_count=group_count+1
+        WHERE route=p_route AND account_id=p_account_id AND scope=p_scope;
+    END IF;
+  ELSE
+    DELETE FROM library.reading_insights_current_progress_group
+      WHERE route=p_route AND account_id=p_account_id AND scope=p_scope AND meaning=p_meaning
+        AND occurrences=1 RETURNING occurrences INTO remaining;
+    IF remaining=1 THEN
+      UPDATE library.reading_insights_current_progress_scope SET group_count=group_count-1
+        WHERE route=p_route AND account_id=p_account_id AND scope=p_scope;
+    ELSE
+      UPDATE library.reading_insights_current_progress_group SET
+        occurrences=occurrences-1,
+        current_known=current_known-(p_current IS NOT NULL)::integer,
+        current_sum=current_sum-COALESCE(p_current,0),
+        total_known=total_known-(p_total IS NOT NULL)::integer,
+        total_sum=total_sum-COALESCE(p_total,0)
+        WHERE route=p_route AND account_id=p_account_id AND scope=p_scope AND meaning=p_meaning
+        RETURNING occurrences INTO remaining;
+      IF remaining IS NULL THEN RAISE EXCEPTION 'Missing current-progress receiver group'; END IF;
+    END IF;
+  END IF;
+  UPDATE library.reading_insights_current_progress_scope SET
+    occurrences=occurrences+p_delta,
+    current_known=current_known+p_delta*(p_current IS NOT NULL)::integer,
+    total_known=total_known+p_delta*(p_total IS NOT NULL)::integer
+    WHERE route=p_route AND account_id=p_account_id AND scope=p_scope;
+END $$;
+
+CREATE FUNCTION library.reading_insights_current_progress_receive() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='DELETE' THEN
+    PERFORM library.reading_insights_current_progress_refresh(OLD.route,OLD.session_id);
+    RETURN OLD;
+  END IF;
+  PERFORM library.reading_insights_current_progress_refresh(NEW.route,NEW.session_id);
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION library.reading_insights_current_progress_refresh(p_route integer, p_session_id uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE prior library.reading_insights_current_progress_session%ROWTYPE;
+        source library.progress_session%ROWTYPE;
+        projected record;
+        next_scope text;
+        next_covered boolean := false;
+BEGIN
+  SELECT * INTO prior FROM library.reading_insights_current_progress_session
+    WHERE route=p_route AND session_id=p_session_id FOR UPDATE;
+  IF FOUND THEN
+    PERFORM 1 FROM library.reading_insights_current_progress_owner
+      WHERE route=prior.route AND account_id=prior.account_id FOR UPDATE;
+    FOR projected IN
+      DELETE FROM library.reading_insights_current_progress_value
+        WHERE route=prior.route AND session_id=prior.session_id
+        RETURNING account_id,scope,meaning,current_value,total_value
+    LOOP
+      PERFORM library.reading_insights_current_progress_apply(
+        prior.route,projected.account_id,projected.scope,projected.meaning,
+        projected.current_value,projected.total_value,-1);
+    END LOOP;
+    IF prior.scope IS NOT NULL THEN
+      UPDATE library.reading_insights_current_progress_scope SET
+        session_count=session_count-1,
+        covered_sessions=covered_sessions-prior.covered::integer
+        WHERE route=prior.route AND account_id=prior.account_id AND scope=prior.scope;
+      DELETE FROM library.reading_insights_current_progress_scope
+        WHERE route=prior.route AND account_id=prior.account_id AND scope=prior.scope
+          AND session_count=0 AND group_count=0;
+    END IF;
+    UPDATE library.reading_insights_current_progress_owner SET
+      initialized_sessions=initialized_sessions-1,
+      current_sessions=current_sessions-(prior.scope IS NOT NULL)::integer,
+      covered_sessions=covered_sessions-(prior.scope IS NOT NULL AND prior.covered)::integer,
+      active_sessions=active_sessions-COALESCE((prior.scope='active')::integer,0),
+      backlog_sessions=backlog_sessions-COALESCE((prior.scope='backlog')::integer,0),
+      revision=gen_random_uuid()
+      WHERE route=prior.route AND account_id=prior.account_id;
+    DELETE FROM library.reading_insights_current_progress_session
+      WHERE route=prior.route AND session_id=prior.session_id;
+    DELETE FROM library.reading_insights_current_progress_owner
+      WHERE route=prior.route AND account_id=prior.account_id AND initialized_sessions=0
+        AND current_sessions=0 AND covered_sessions=0 AND active_sessions=0 AND backlog_sessions=0;
+  END IF;
+
+  SELECT * INTO source FROM library.progress_session WHERE route=p_route AND session_id=p_session_id;
+  IF NOT FOUND OR source.state='retired' THEN RETURN; END IF;
+  INSERT INTO library.reading_insights_current_progress_owner
+    (route,account_id,initialized_sessions,current_sessions,covered_sessions,
+     active_sessions,backlog_sessions,revision)
+    VALUES(source.route,source.account_id,0,0,0,0,0,gen_random_uuid())
+    ON CONFLICT(route,account_id) DO NOTHING;
+  PERFORM 1 FROM library.reading_insights_current_progress_owner
+    WHERE route=source.route AND account_id=source.account_id FOR UPDATE;
+
+  next_scope := CASE source.state WHEN 'active' THEN 'active' WHEN 'abandoned' THEN 'backlog' ELSE NULL END;
+  INSERT INTO library.reading_insights_current_progress_session(route,session_id,account_id,state,scope,covered)
+    VALUES(source.route,source.session_id,source.account_id,source.state,next_scope,false);
+  IF next_scope IS NOT NULL THEN
+    INSERT INTO library.reading_insights_current_progress_scope(route,account_id,scope)
+      VALUES(source.route,source.account_id,next_scope) ON CONFLICT(route,account_id,scope) DO NOTHING;
+    FOR projected IN
+      WITH operands AS (
+        SELECT source.unit AS unit,source.amount AS current_value,source.total AS total_value,NULL::text AS locator
+          WHERE source.mode='scalar_amount'
+        UNION ALL
+        SELECT item->>'unit',NULLIF(item->>'amount','')::numeric,NULLIF(item->>'total','')::numeric,NULL::text
+          FROM jsonb_array_elements(source.additional_measures) item WHERE source.mode='scalar_amount'
+        UNION ALL
+        SELECT source.unit,source.position,NULL::numeric,source.locator WHERE source.mode='cursor_position'
+        UNION ALL
+        SELECT source.unit,source.completed_unit_count::numeric,NULL::numeric,NULL::text WHERE source.mode='completed_units'
+      )
+      SELECT jsonb_build_object(
+          'profilePin',m.profile_pin,
+          'unitId',m.unit_id,
+          'meaningRevision',m.meaning_revision,
+          'mode',m.mode,
+          'unit',operands.unit,
+          'dimension',m.dimension,
+          'precision',m.precision,
+          'minimum',m.minimum::text,
+          'maximum',m.maximum::text,
+          'totalPolicy',m.total_policy,
+          'identityKind',m.identity_kind,
+          'structureKind',m.structure_kind,
+          'locator',operands.locator
+        ) AS meaning,operands.current_value,operands.total_value
+      FROM operands JOIN library.reading_insights_progress_meaning m
+        ON m.route=source.route AND m.session_id=source.session_id AND m.unit_id=operands.unit AND m.mode=source.mode
+    LOOP
+      next_covered := true;
+      INSERT INTO library.reading_insights_current_progress_value
+        (route,account_id,session_id,scope,meaning,current_value,total_value)
+        VALUES(source.route,source.account_id,source.session_id,next_scope,projected.meaning,
+          projected.current_value,projected.total_value);
+      PERFORM library.reading_insights_current_progress_apply(
+        source.route,source.account_id,next_scope,projected.meaning,
+        projected.current_value,projected.total_value,1);
+    END LOOP;
+    UPDATE library.reading_insights_current_progress_session SET covered=next_covered
+      WHERE route=source.route AND session_id=source.session_id;
+    UPDATE library.reading_insights_current_progress_scope SET
+      session_count=session_count+1,covered_sessions=covered_sessions+next_covered::integer
+      WHERE route=source.route AND account_id=source.account_id AND scope=next_scope;
+  END IF;
+  UPDATE library.reading_insights_current_progress_owner SET
+    initialized_sessions=initialized_sessions+1,
+    current_sessions=current_sessions+(next_scope IS NOT NULL)::integer,
+    covered_sessions=covered_sessions+(next_scope IS NOT NULL AND next_covered)::integer,
+    active_sessions=active_sessions+COALESCE((next_scope='active')::integer,0),
+    backlog_sessions=backlog_sessions+COALESCE((next_scope='backlog')::integer,0),
+    revision=gen_random_uuid()
+    WHERE route=source.route AND account_id=source.account_id;
+END $$;
+
+CREATE FUNCTION library.reading_insights_current_progress_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.reading_insights_current_progress_owner,library.reading_insights_current_progress_scope,
+    library.reading_insights_current_progress_group,library.reading_insights_current_progress_session,
+    library.reading_insights_current_progress_value;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.reading_insights_progress_meaning_delete() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  DELETE FROM library.reading_insights_progress_meaning WHERE route=OLD.route AND session_id=OLD.session_id;
+  RETURN OLD;
+END $$;
+
+CREATE FUNCTION library.reading_insights_progress_meaning_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.reading_insights_progress_meaning;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.reading_insights_receive() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item library.progress_session; d integer; k text;
+BEGIN
+  -- An unchanged membership still receives a fresh generation. Receipt replay
+  -- does not write the source and therefore changes neither counters nor revision.
+  IF TG_OP='UPDATE' AND OLD.reading_insights_initialized AND
+    (OLD.route,OLD.account_id,OLD.subject_id,OLD.state,OLD.library_profile_pin,
+      OLD.journal_finish_year,OLD.journal_finish_month,OLD.journal_finish_day)
+    IS NOT DISTINCT FROM
+    (NEW.route,NEW.account_id,NEW.subject_id,NEW.state,NEW.library_profile_pin,
+      NEW.journal_finish_year,NEW.journal_finish_month,NEW.journal_finish_day) THEN
+    UPDATE library.reading_insights_owner SET revision=gen_random_uuid()
+      WHERE route=NEW.route AND account_id=NEW.account_id;
+    NEW.reading_insights_initialized := true;
+    RETURN NEW;
+  END IF;
+  IF TG_OP='UPDATE' THEN
+    PERFORM 1 FROM library.reading_insights_owner
+      WHERE (route,account_id) IN ((OLD.route,OLD.account_id),(NEW.route,NEW.account_id))
+      ORDER BY route,account_id FOR UPDATE;
+  END IF;
+  FOR d IN -1..1 BY 2 LOOP
+    IF d=-1 THEN
+      IF TG_OP='INSERT' THEN CONTINUE; END IF;
+      item := OLD;
+      IF NOT item.reading_insights_initialized THEN CONTINUE; END IF;
+    ELSE
+      IF TG_OP='DELETE' THEN CONTINUE; END IF;
+      item := NEW;
+    END IF;
+    INSERT INTO library.reading_insights_owner VALUES(item.route,item.account_id,0,gen_random_uuid())
+      ON CONFLICT(route,account_id) DO UPDATE SET revision=EXCLUDED.revision;
+    UPDATE library.reading_insights_owner SET initialized_sessions=initialized_sessions+d
+      WHERE route=item.route AND account_id=item.account_id;
+    IF item.state='completed' AND
+      library.reported_finish_valid(item.journal_finish_year,item.journal_finish_month,item.journal_finish_day) THEN
+      k := CASE WHEN item.library_profile_pin IS NOT NULL AND octet_length(item.library_profile_pin::text)<=1024
+        THEN item.library_profile_pin::text ELSE '' END;
+      PERFORM library.reading_insights_apply(item.route,item.account_id,item.journal_finish_year,k,item.subject_id,d);
+    END IF;
+  END LOOP;
+  IF TG_OP<>'INSERT' THEN
+    DELETE FROM library.reading_insights_owner
+      WHERE route=OLD.route AND account_id=OLD.account_id AND initialized_sessions=0;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  NEW.reading_insights_initialized := true;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION library.reading_insights_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.reading_insights_subject,library.reading_insights_profile,
+    library.reading_insights_year,library.reading_insights_owner;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.record_collection_structure_change(p_route integer, p_collection_id uuid, p_transaction_id uuid, p_change_kind text, p_member_id uuid, p_target_family text, p_target_id uuid, p_member_revision bigint, p_before_state jsonb, p_after_state jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  v_change_no bigint;
+  v_pruned integer;
+BEGIN
+  IF octet_length(COALESCE(p_before_state::text, '') || COALESCE(p_after_state::text, '')) > 32768 THEN
+    RAISE EXCEPTION 'Collection structure history operand exceeds 32768 bytes' USING ERRCODE = '22001';
+  END IF;
+
+  INSERT INTO library.collection_structure_history_head
+    (route, collection_id, next_change_no, unknown_before_tracking)
+  VALUES (p_route, p_collection_id, 1, true)
+  ON CONFLICT (route, collection_id) DO UPDATE
+    SET next_change_no = library.collection_structure_history_head.next_change_no + 1
+  RETURNING next_change_no INTO v_change_no;
+
+  INSERT INTO library.collection_structure_history
+    (route, collection_id, change_no, transaction_id, change_kind, member_id, target_family, target_id,
+     member_revision, before_state, after_state)
+  VALUES
+    (p_route, p_collection_id, v_change_no, p_transaction_id, p_change_kind, p_member_id, p_target_family, p_target_id,
+     p_member_revision, p_before_state, p_after_state);
+
+  DELETE FROM library.collection_structure_history
+  WHERE route = p_route AND collection_id = p_collection_id AND change_no <= v_change_no - 1000;
+  GET DIAGNOSTICS v_pruned = ROW_COUNT;
+  IF v_pruned > 0 THEN
+    UPDATE library.collection_structure_history_head
+       SET has_pruned_gaps = true
+     WHERE route = p_route AND collection_id = p_collection_id;
+  END IF;
+
+  WITH retained_operations AS (
+    SELECT transaction_id
+      FROM library.collection_structure_history
+     WHERE route = p_route AND member_id = p_member_id
+     GROUP BY transaction_id
+     ORDER BY max(recorded_at) DESC, transaction_id DESC
+     LIMIT 16
+  ), deleted AS (
+    DELETE FROM library.collection_structure_history AS history
+     WHERE history.route = p_route AND history.member_id = p_member_id
+       AND NOT EXISTS (
+         SELECT 1 FROM retained_operations AS retained
+          WHERE retained.transaction_id = history.transaction_id
+       )
+     RETURNING history.route, history.collection_id
+  )
+  UPDATE library.collection_structure_history_head AS head
+     SET has_pruned_gaps = true
+   WHERE (head.route, head.collection_id) IN (
+     SELECT DISTINCT route, collection_id FROM deleted
+   );
+END;
+$$;
+
+CREATE FUNCTION library.record_follow_count_source() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  edge library.follow;
+  live boolean;
+  previous_live boolean;
+  eligible boolean;
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF (OLD.route, OLD.account_id, OLD.target_type, OLD.target_id)
+       IS DISTINCT FROM (NEW.route, NEW.account_id, NEW.target_type, NEW.target_id) THEN
+      RAISE EXCEPTION 'Follow original identity and owner route cannot change' USING ERRCODE = '23514';
+    END IF;
+    IF OLD IS NOT DISTINCT FROM NEW THEN RETURN NULL; END IF;
+  END IF;
+  IF TG_OP = 'DELETE' THEN edge := OLD; ELSE edge := NEW; END IF;
+  live := TG_OP <> 'DELETE' AND edge.state = 'following';
+
+  -- The native command already holds shareAccount. This is only a keyed data read,
+  -- never Access authorization or a write in an account transition transaction.
+  SELECT live AND a.state = 'active' AND NOT a.authn_fenced INTO eligible
+    FROM access.account a WHERE a.route = edge.route AND a.account_id = edge.account_id;
+
+  -- Owner-local mutex also arbitrates future bounded bootstrap. Absence is incomplete,
+  -- so a first touch of a legacy live row adds its CURRENT state, not an unknown delta.
+  INSERT INTO library.follow_count_owner AS owner (route, account_id)
+    VALUES (edge.route, edge.account_id)
+    ON CONFLICT (route, account_id) DO UPDATE
+      SET observed_live_count = owner.observed_live_count;
+  SELECT s.source_following INTO previous_live FROM library.follow_count_source s
+    WHERE s.route = edge.route AND s.account_id = edge.account_id
+      AND s.target_type = edge.target_type AND s.target_id = edge.target_id
+    FOR UPDATE;
+
+  INSERT INTO library.follow_count_source AS source
+    (route, account_id, target_type, target_id, revision, source_following, desired_eligible, pending_since)
+    VALUES (edge.route, edge.account_id, edge.target_type, edge.target_id, 1,
+            live, COALESCE(eligible, false), statement_timestamp())
+    ON CONFLICT (route, account_id, target_type, target_id) DO UPDATE
+      SET revision = source.revision + 1,
+          source_following = EXCLUDED.source_following,
+          desired_eligible = EXCLUDED.desired_eligible,
+          pending_since = LEAST(source.pending_since, EXCLUDED.pending_since);
+
+  IF live IS DISTINCT FROM COALESCE(previous_live, false) THEN
+    UPDATE library.follow_count_owner
+      SET observed_live_count = observed_live_count + CASE WHEN live THEN 1 ELSE -1 END
+      WHERE route = edge.route AND account_id = edge.account_id;
+  END IF;
+  -- Native bigint overflow aborts the entire source statement and command transaction.
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.refresh_collection_member_application_order() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE library.collection_member_application
+  SET live_ordinal = CASE WHEN NEW.deletion_id IS NULL THEN NEW.ordinal_key END
+  WHERE route = NEW.route AND collection_id = NEW.collection_id AND member_id = NEW.member_id;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.refresh_owner_activity(r integer, a uuid, s uuid) RETURNS void
+    LANGUAGE sql
+    AS $$
+  UPDATE library.owner_member_index i SET activity_at=v.activity_at,activity_unknown=v.activity_unknown
+    FROM library.owner_original_activity(r,a,s) v
+    WHERE i.route=r AND i.account_id=a AND i.subject_id=s
+      AND (i.activity_at,i.activity_unknown) IS DISTINCT FROM (v.activity_at,v.activity_unknown);
+$$;
+
+CREATE FUNCTION library.refresh_owner_member_scope(r integer, a uuid, s uuid, f text, p jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE live boolean;
+BEGIN
+  -- The ordinary writer already advances this point. Bootstrap takes the SAME lock before reading facts.
+  PERFORM 1 FROM library.fact_source_head WHERE route=r AND account_id=a FOR UPDATE;
+  IF f='entry' THEN
+    SELECT EXISTS (SELECT 1 FROM library.entry WHERE route=r AND account_id=a AND subject_id=s
+      AND COALESCE(library_profile_pin,'{}'::jsonb)=p) OR
+      (p='{}'::jsonb AND EXISTS (SELECT 1 FROM library.entry_personal_fact x WHERE x.route=r AND x.account_id=a
+        AND x.subject_id=s AND (x.note IS NOT NULL OR x.priority IS NOT NULL OR EXISTS (
+          SELECT 1 FROM library.entry_source_observation o WHERE o.route=x.route AND o.account_id=x.account_id
+            AND o.subject_id=x.subject_id)))) INTO live;
+  ELSIF f='session' THEN
+    SELECT EXISTS (SELECT 1 FROM library.progress_session WHERE state <> 'retired' AND route=r AND account_id=a AND subject_id=s
+      AND COALESCE(library_profile_pin,'{}'::jsonb)=p) INTO live;
+  ELSIF f='copy' THEN
+    SELECT EXISTS (SELECT 1 FROM library.copy WHERE route=r AND account_id=a AND subject_id=s
+      AND deletion_id IS NULL AND COALESCE(library_profile_pin,'{}'::jsonb)=p) INTO live;
+  ELSIF f='label' THEN
+    -- Legacy uncertainty is a bounded indexed point, never an unbounded walk over hidden legacy parents.
+    SELECT EXISTS (SELECT 1 FROM library.label_assignment x WHERE x.route=r AND x.account_id=a AND x.subject_id=s
+      AND x.deleted_at IS NULL AND (x.slot_no IS NULL OR x.assignment_id IS NULL)) OR
+    EXISTS (SELECT 1 FROM library.label_assignment x WHERE x.route=r AND x.account_id=a AND x.subject_id=s
+      AND x.deleted_at IS NULL AND x.slot_no IS NOT NULL AND x.assignment_id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM library.personal_label l WHERE l.route=r AND l.account_id=a AND l.label_id=x.label_id
+          AND l.deleted_at IS NULL)) INTO live;
+  ELSE RAISE EXCEPTION 'Unknown owner member family'; END IF;
+  IF live THEN
+    INSERT INTO library.owner_member_support VALUES(r,a,s,f,p) ON CONFLICT DO NOTHING;
+    INSERT INTO library.owner_member_index VALUES(r,a,s) ON CONFLICT DO NOTHING;
+    INSERT INTO library.owner_index_pin(route,account_id,pin) VALUES(r,a,p) ON CONFLICT DO NOTHING;
+  ELSE
+    DELETE FROM library.owner_member_support WHERE route=r AND account_id=a AND subject_id=s AND family=f AND pin=p;
+    -- One released profile has at most 64 states; cascades touch that bounded metadata, never native facts.
+    DELETE FROM library.owner_index_pin WHERE route=r AND account_id=a AND pin=p AND NOT EXISTS (
+      SELECT 1 FROM library.owner_member_support WHERE route=r AND account_id=a AND pin=p);
+    DELETE FROM library.owner_member_index WHERE route=r AND account_id=a AND subject_id=s AND NOT EXISTS (
+      SELECT 1 FROM library.owner_member_support WHERE route=r AND account_id=a AND subject_id=s)
+      AND NOT EXISTS (SELECT 1 FROM library.entry_clear WHERE route=r AND account_id=a AND subject_id=s);
+  END IF;
+  -- Structural reduction coverage is independent of live family support and accepted pins.
+  IF EXISTS (SELECT 1 FROM library.entry_clear WHERE route=r AND account_id=a AND subject_id=s) THEN
+    INSERT INTO library.owner_member_index(route,account_id,subject_id) VALUES(r,a,s) ON CONFLICT DO NOTHING;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION library.reported_finish_valid(y integer, m integer, d integer) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  SELECT COALESCE(y BETWEEN 1 AND 9999
+    AND (m IS NULL OR m BETWEEN 1 AND 12)
+    AND (d IS NULL OR (m IS NOT NULL AND d BETWEEN 1 AND CASE
+      WHEN m=2 THEN CASE WHEN y%400=0 OR (y%4=0 AND y%100<>0) THEN 29 ELSE 28 END
+      WHEN m IN (4,6,9,11) THEN 30 ELSE 31 END)), false)
+$$;
+
+CREATE FUNCTION library.reported_year_apply(r integer, a uuid, s uuid, y integer, b smallint, delta integer, unknown_delta integer, month_delta integer, day_delta integer) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE previous bigint; following bigint; subject_delta integer;
+BEGIN
+  SELECT completed INTO previous FROM library.reported_year_subject
+    WHERE route=r AND account_id=a AND year=y AND bucket=b AND subject_id=s;
+  previous := COALESCE(previous,0);
+  following := previous+delta;
+  subject_delta := (following>0)::integer-(previous>0)::integer;
+  IF following=0 THEN
+    DELETE FROM library.reported_year_subject
+      WHERE route=r AND account_id=a AND year=y AND bucket=b AND subject_id=s;
+  ELSE
+    INSERT INTO library.reported_year_subject VALUES(r,a,y,b,s,following)
+      ON CONFLICT(route,account_id,year,bucket,subject_id) DO UPDATE SET completed=EXCLUDED.completed;
+  END IF;
+  IF delta=-1 AND EXISTS(SELECT 1 FROM library.reported_year_bucket
+      WHERE route=r AND account_id=a AND year=y AND bucket=b AND completed=1) THEN
+    DELETE FROM library.reported_year_bucket WHERE route=r AND account_id=a AND year=y AND bucket=b;
+  ELSE
+    UPDATE library.reported_year_bucket SET
+      completed=completed+delta, subjects=subjects+subject_delta,
+      unknown_profile=unknown_profile+unknown_delta,
+      month_precision=month_precision+month_delta, day_precision=day_precision+day_delta
+      WHERE route=r AND account_id=a AND year=y AND bucket=b;
+    IF NOT FOUND THEN
+      INSERT INTO library.reported_year_bucket VALUES(r,a,y,b,delta,subject_delta,unknown_delta,month_delta,day_delta);
+    END IF;
+  END IF;
+END $$;
+
+CREATE FUNCTION library.reported_year_receive() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE item library.progress_session; delta integer; valid boolean; b smallint;
+BEGIN
+  IF TG_OP='UPDATE' AND OLD.reported_year_initialized AND
+    (OLD.route,OLD.account_id,OLD.subject_id,OLD.state,OLD.library_profile_pin,
+      OLD.journal_finish_year,OLD.journal_finish_month,OLD.journal_finish_day)
+    IS NOT DISTINCT FROM
+    (NEW.route,NEW.account_id,NEW.subject_id,NEW.state,NEW.library_profile_pin,
+      NEW.journal_finish_year,NEW.journal_finish_month,NEW.journal_finish_day) THEN
+    NEW.reported_year_initialized := true;
+    RETURN NEW;
+  END IF;
+  -- Lock both potential owners in stable order (ordinary commands never move owners).
+  IF TG_OP='UPDATE' THEN
+    PERFORM 1 FROM library.reported_year_owner
+      WHERE (route,account_id) IN ((OLD.route,OLD.account_id),(NEW.route,NEW.account_id))
+      ORDER BY route,account_id FOR UPDATE;
+  END IF;
+  FOR delta IN -1..1 BY 2 LOOP
+    IF delta=-1 THEN
+      IF TG_OP='INSERT' THEN CONTINUE; END IF;
+      item := OLD;
+      IF NOT item.reported_year_initialized THEN CONTINUE; END IF;
+    ELSE
+      IF TG_OP='DELETE' THEN CONTINUE; END IF;
+      item := NEW;
+    END IF;
+    INSERT INTO library.reported_year_owner VALUES(item.route,item.account_id,0,0,0,gen_random_uuid())
+      ON CONFLICT(route,account_id) DO UPDATE SET revision=EXCLUDED.revision;
+    valid := library.reported_finish_valid(item.journal_finish_year,item.journal_finish_month,item.journal_finish_day);
+    UPDATE library.reported_year_owner SET
+      initialized_sessions=initialized_sessions+delta,
+      missing_finish=missing_finish+delta*(item.state='completed' AND item.journal_finish_year IS NULL
+        AND item.journal_finish_month IS NULL AND item.journal_finish_day IS NULL)::integer,
+      unsupported_finish=unsupported_finish+delta*(item.state='completed' AND NOT valid AND NOT
+        (item.journal_finish_year IS NULL AND item.journal_finish_month IS NULL AND item.journal_finish_day IS NULL))::integer
+      WHERE route=item.route AND account_id=item.account_id;
+    IF item.state='completed' AND valid THEN
+      FOREACH b IN ARRAY ARRAY[0,COALESCE(item.journal_finish_month,13)]::smallint[] LOOP
+        PERFORM library.reported_year_apply(item.route,item.account_id,item.subject_id,item.journal_finish_year,b,delta,
+          delta*(item.library_profile_pin IS NULL)::integer,
+          delta*(item.journal_finish_month IS NOT NULL AND item.journal_finish_day IS NULL)::integer,
+          delta*(item.journal_finish_day IS NOT NULL)::integer);
+      END LOOP;
+    END IF;
+  END LOOP;
+  -- No owner tombstone or new deletion participant; native source deletion pays cleanup.
+  IF TG_OP<>'INSERT' THEN
+    DELETE FROM library.reported_year_owner WHERE route=OLD.route AND account_id=OLD.account_id AND initialized_sessions=0;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  NEW.reported_year_initialized := true;
+  RETURN NEW;
+END $$;
+
+CREATE FUNCTION library.reported_year_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  TRUNCATE library.reported_year_subject,library.reported_year_bucket,library.reported_year_owner;
+  RETURN NULL;
+END $$;
+
+CREATE FUNCTION library.shelf_score_entry_lock() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    INSERT INTO library.shelf_score_head(route, account_id) VALUES (OLD.route, OLD.account_id)
+    ON CONFLICT (route, account_id) DO UPDATE SET revision=library.shelf_score_head.revision+1;
+  END IF;
+  IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND (NEW.route, NEW.account_id) IS DISTINCT FROM (OLD.route, OLD.account_id)) THEN
+    INSERT INTO library.shelf_score_head(route, account_id) VALUES (NEW.route, NEW.account_id)
+    ON CONFLICT (route, account_id) DO UPDATE SET revision=library.shelf_score_head.revision+1;
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.shelf_score_entry_sync() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM library.shelf_score_sync(NEW.route, NEW.account_id, NEW.subject_id);
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.shelf_score_sync(owner_route integer, owner_id uuid, subject uuid) RETURNS void
+    LANGUAGE sql
+    AS $$
+  INSERT INTO library.shelf_score(route, account_id, subject_id, state, type_id, units)
+  SELECT e.route, e.account_id, e.subject_id, e.state, e.type_id, v.units
+  FROM library.entry e
+  LEFT JOIN rating.vote v ON v.route=e.route AND v.voter_id=e.account_id
+    AND v.question_id='00000000-0000-7000-8000-000000000001'::uuid AND v.counted_target=e.subject_id
+  WHERE e.route=owner_route AND e.account_id=owner_id AND e.subject_id=subject
+  ON CONFLICT (route, account_id, subject_id) DO UPDATE
+    SET state=EXCLUDED.state, type_id=EXCLUDED.type_id, units=EXCLUDED.units;
+$$;
+
+CREATE FUNCTION library.shelf_score_vote_lock() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' AND OLD.question_id='00000000-0000-7000-8000-000000000001'::uuid THEN
+    PERFORM library.shelf_score_vote_touch(OLD.route,OLD.voter_id,TG_OP<>'DELETE');
+  END IF;
+  IF TG_OP <> 'DELETE' AND NEW.question_id='00000000-0000-7000-8000-000000000001'::uuid THEN
+    PERFORM library.shelf_score_vote_touch(NEW.route,NEW.voter_id,true);
+  END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION library.shelf_score_vote_sync() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' AND OLD.question_id='00000000-0000-7000-8000-000000000001'::uuid AND OLD.counted_target IS NOT NULL THEN
+    PERFORM library.shelf_score_sync(OLD.route, OLD.voter_id, OLD.counted_target);
+  END IF;
+  IF TG_OP <> 'DELETE' AND NEW.question_id='00000000-0000-7000-8000-000000000001'::uuid AND NEW.counted_target IS NOT NULL THEN
+    PERFORM library.shelf_score_sync(NEW.route, NEW.voter_id, NEW.counted_target);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION library.shelf_score_vote_touch(owner_route integer, owner_id uuid, allow_create boolean) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE library.shelf_score_head SET revision=revision+1 WHERE route=owner_route AND account_id=owner_id;
+  IF NOT FOUND AND allow_create AND NOT EXISTS (
+    SELECT 1 FROM access.account a WHERE a.route=owner_route AND a.account_id=owner_id AND a.state='deleted'
+  ) THEN
+    INSERT INTO library.shelf_score_head(route,account_id) VALUES(owner_route,owner_id)
+    ON CONFLICT(route,account_id) DO UPDATE SET revision=library.shelf_score_head.revision+1;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION library.track_output_members() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    UPDATE library.collection_source_output SET member_count=member_count-1,member_fence=member_fence+1
+    WHERE route=OLD.route AND collection_id=OLD.collection_id AND generation=OLD.generation;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    UPDATE library.collection_source_output SET member_count=member_count+1,member_fence=member_fence+1
+    WHERE route=NEW.route AND collection_id=NEW.collection_id AND generation=NEW.generation;
+  END IF;
+  RETURN NULL;
+END; $$;
+
+CREATE FUNCTION library.track_publication_staging_evidence() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP<>'INSERT' THEN
+    UPDATE library.collection_publication_staging SET evidence_count=evidence_count-1,evidence_fence=evidence_fence+1
+    WHERE route=OLD.route AND collection_id=OLD.collection_id AND generation=OLD.generation;
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+    UPDATE library.collection_publication_staging SET evidence_count=evidence_count+1,evidence_fence=evidence_fence+1
+    WHERE route=NEW.route AND collection_id=NEW.collection_id AND generation=NEW.generation;
+  END IF;
+  RETURN NULL;
+END; $$;
+
+CREATE TABLE library.bangumi_upload (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    cancelled boolean DEFAULT false NOT NULL,
+    expires_at timestamp with time zone DEFAULT (clock_timestamp() + '7 days'::interval) NOT NULL,
+    recovery_until timestamp with time zone,
+    CONSTRAINT bangumi_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT bangumi_upload_pkey PRIMARY KEY (route, account_id, upload_id)
+);
+
+CREATE TABLE library.bangumi_upload_row (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    evidence jsonb NOT NULL,
+    review jsonb,
+    choice jsonb,
+    outcome jsonb,
+    labels jsonb,
+    label_creations integer DEFAULT 0 NOT NULL,
+    label_assignments integer DEFAULT 0 NOT NULL,
+    CONSTRAINT bangumi_label_review_bytes CHECK (((labels IS NULL) OR (octet_length((labels)::text) <= 32768))),
+    CONSTRAINT bangumi_score_choice_bytes CHECK (((choice IS NULL) OR (octet_length((choice)::text) <= 8192))),
+    CONSTRAINT bangumi_score_outcome_bytes CHECK (((outcome IS NULL) OR (octet_length((outcome)::text) <= 16384))),
+    CONSTRAINT bangumi_score_review_bytes CHECK (((review IS NULL) OR (octet_length((review)::text) <= 71680))),
+    CONSTRAINT bangumi_upload_row_evidence_check CHECK ((octet_length((evidence)::text) <= 32768)),
+    CONSTRAINT bangumi_upload_row_label_assignments_check CHECK ((label_assignments BETWEEN 0 AND 16)),
+    CONSTRAINT bangumi_upload_row_label_creations_check CHECK ((label_creations BETWEEN 0 AND 16)),
+    CONSTRAINT bangumi_upload_row_ordinal_check CHECK ((ordinal BETWEEN 0 AND 99)),
+    CONSTRAINT bangumi_upload_row_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
+);
+
+CREATE TABLE library.builtin_collection_reference (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    profile_id text NOT NULL,
+    state_set_id text NOT NULL,
+    state_id text NOT NULL,
+    CONSTRAINT builtin_collection_reference_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT builtin_collection_reference_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT builtin_collection_reference_profile_id_check CHECK (((octet_length(profile_id) BETWEEN 1 AND 64) AND ((profile_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text))),
+    CONSTRAINT builtin_collection_reference_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT builtin_collection_reference_state_id_check CHECK (((octet_length(state_id) BETWEEN 1 AND 64) AND ((state_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text))),
+    CONSTRAINT builtin_collection_reference_state_set_id_check CHECK (((octet_length(state_set_id) BETWEEN 1 AND 64) AND ((state_set_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text))),
+    CONSTRAINT builtin_collection_reference_pkey PRIMARY KEY (route, collection_id),
+    CONSTRAINT builtin_collection_reference_route_account_id_profile_id_st_key UNIQUE (route, account_id, profile_id, state_set_id, state_id)
+);
+
+CREATE TABLE library.builtin_state_reference_source (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    source_revision integer NOT NULL,
+    source_transaction_id uuid NOT NULL,
+    release_digest text NOT NULL,
+    CONSTRAINT builtin_state_reference_source_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT builtin_state_reference_source_release_digest_check CHECK (((octet_length(release_digest) = 71) AND ((release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text))),
+    CONSTRAINT builtin_state_reference_source_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT builtin_state_reference_source_source_revision_check CHECK ((source_revision >= 1)),
+    CONSTRAINT builtin_state_reference_source_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.bulk_effect (
+    route integer NOT NULL,
+    operation_id uuid NOT NULL,
+    ordinal bigint NOT NULL,
+    target_anchor_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    source_route integer NOT NULL,
+    source_id uuid NOT NULL,
+    source_digest text NOT NULL,
+    target jsonb NOT NULL,
+    receipt jsonb NOT NULL,
+    command_kind text NOT NULL,
+    idempotency_key text NOT NULL,
+    request_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    outcome text NOT NULL,
+    reason text,
+    resulting_member_id uuid,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT bulk_effect_check CHECK ((route = ((get_byte(uuid_send(target_anchor_id), 10) * 256) + get_byte(uuid_send(target_anchor_id), 11)))),
+    CONSTRAINT bulk_effect_check1 CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT bulk_effect_command_kind_check CHECK ((char_length(command_kind) BETWEEN 1 AND 255)),
+    CONSTRAINT bulk_effect_idempotency_key_check CHECK ((char_length(idempotency_key) BETWEEN 1 AND 255)),
+    CONSTRAINT bulk_effect_ordinal_check CHECK ((ordinal >= 0)),
+    CONSTRAINT bulk_effect_outcome_check CHECK ((outcome = ANY (ARRAY['applied'::text, 'no_effect'::text, 'conflict'::text, 'denied'::text, 'failed'::text, 'cancelled'::text]))),
+    CONSTRAINT bulk_effect_reason_check CHECK ((reason = ANY (ARRAY['revision_mismatch'::text, 'incarnation_mismatch'::text, 'missing_target'::text, 'authority_lost'::text, 'target_denied'::text, 'collection_full'::text, 'invalid_subject'::text, 'dependency_unavailable'::text, 'deadline'::text, 'cancel_requested'::text, 'evidence_missing'::text, 'execution_expired'::text]))),
+    CONSTRAINT bulk_effect_receipt_check CHECK ((jsonb_typeof(receipt) = 'object'::text)),
+    CONSTRAINT bulk_effect_request_digest_check CHECK ((request_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT bulk_effect_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT bulk_effect_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT bulk_effect_source_route_check CHECK ((source_route BETWEEN 0 AND 65535)),
+    CONSTRAINT bulk_effect_target_check CHECK ((jsonb_typeof(target) = 'object'::text)),
+    CONSTRAINT bulk_effect_pkey PRIMARY KEY (route, operation_id, ordinal)
+);
+
+CREATE TABLE library.bulk_operation (
+    route integer NOT NULL,
+    operation_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    request jsonb NOT NULL,
+    initiator jsonb NOT NULL,
+    creation_receipt jsonb NOT NULL,
+    source_digest text NOT NULL,
+    target_count integer NOT NULL,
+    phase text NOT NULL,
+    admitted_at timestamp with time zone NOT NULL,
+    confirmed_at timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    results_expire_at timestamp with time zone NOT NULL,
+    CONSTRAINT bulk_operation_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
+    CONSTRAINT bulk_operation_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT bulk_operation_check2 CHECK (((admitted_at < expires_at) AND (expires_at < results_expire_at))),
+    CONSTRAINT bulk_operation_creation_receipt_check CHECK ((jsonb_typeof(creation_receipt) = 'object'::text)),
+    CONSTRAINT bulk_operation_initiator_check CHECK (((jsonb_typeof(initiator) = 'object'::text) AND (octet_length((initiator)::text) <= 262144))),
+    CONSTRAINT bulk_operation_phase_check CHECK ((phase = ANY (ARRAY['preview'::text, 'applying'::text, 'completed'::text]))),
+    CONSTRAINT bulk_operation_request_check CHECK (((jsonb_typeof(request) = 'object'::text) AND (octet_length((request)::text) <= 262144))),
+    CONSTRAINT bulk_operation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT bulk_operation_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT bulk_operation_target_count_check CHECK ((target_count BETWEEN 0 AND 1000)),
+    CONSTRAINT bulk_operation_pkey PRIMARY KEY (route, operation_id)
+);
+
+CREATE TABLE library.bulk_target (
+    route integer NOT NULL,
+    operation_id uuid NOT NULL,
+    ordinal bigint NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid,
+    target_kind text NOT NULL,
+    collection_id uuid,
+    member_id uuid,
+    target jsonb NOT NULL,
+    source_digest text NOT NULL,
+    receipt jsonb NOT NULL,
+    created_transaction_id uuid NOT NULL,
+    state text NOT NULL,
+    reason text,
+    resulting_member_id uuid,
+    evidence jsonb,
+    chunk_index integer NOT NULL,
+    CONSTRAINT bulk_target_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
+    CONSTRAINT bulk_target_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT bulk_target_check2 CHECK ((((target_kind = 'subject'::text) AND (subject_id IS NOT NULL) AND (collection_id IS NULL) AND (member_id IS NULL)) OR ((target_kind = 'occurrence'::text) AND (collection_id IS NOT NULL) AND (member_id IS NOT NULL)))),
+    CONSTRAINT bulk_target_check3 CHECK ((((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)) = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
+    CONSTRAINT bulk_target_chunk_index_check CHECK ((chunk_index >= 0)),
+    CONSTRAINT bulk_target_evidence_check CHECK ((jsonb_typeof(evidence) = 'object'::text)),
+    CONSTRAINT bulk_target_ordinal_check CHECK ((ordinal >= 0)),
+    CONSTRAINT bulk_target_reason_check CHECK ((reason = ANY (ARRAY['revision_mismatch'::text, 'incarnation_mismatch'::text, 'missing_target'::text, 'authority_lost'::text, 'target_denied'::text, 'collection_full'::text, 'invalid_subject'::text, 'dependency_unavailable'::text, 'deadline'::text, 'cancel_requested'::text, 'evidence_missing'::text, 'execution_expired'::text]))),
+    CONSTRAINT bulk_target_receipt_check CHECK ((jsonb_typeof(receipt) = 'object'::text)),
+    CONSTRAINT bulk_target_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT bulk_target_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT bulk_target_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'reconciling'::text, 'applied'::text, 'no_effect'::text, 'conflict'::text, 'denied'::text, 'failed'::text, 'cancelled'::text]))),
+    CONSTRAINT bulk_target_target_check CHECK ((jsonb_typeof(target) = 'object'::text)),
+    CONSTRAINT bulk_target_target_kind_check CHECK ((target_kind = ANY (ARRAY['subject'::text, 'occurrence'::text]))),
+    CONSTRAINT bulk_target_pkey PRIMARY KEY (route, operation_id, ordinal)
+);
+
+CREATE TABLE library.canonical_source_fact (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    basis_digest text NOT NULL,
+    canonical_subject_id uuid NOT NULL,
+    stored_subject_id uuid NOT NULL,
+    driver text NOT NULL COLLATE pg_catalog."C",
+    fact_id uuid NOT NULL,
+    CONSTRAINT canonical_source_fact_basis_digest_check CHECK (((octet_length(convert_to(basis_digest, 'UTF8'::name)) >= 1) AND (octet_length(convert_to(basis_digest, 'UTF8'::name)) <= 256))),
+    CONSTRAINT canonical_source_fact_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT canonical_source_fact_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text]))),
+    CONSTRAINT canonical_source_fact_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT canonical_source_fact_pkey PRIMARY KEY (route, collection_id, generation, basis_digest, canonical_subject_id, stored_subject_id, driver, fact_id),
+    CONSTRAINT canonical_source_fact_route_collection_id_generation_basis__key UNIQUE (route, collection_id, generation, basis_digest, stored_subject_id, driver, fact_id)
+);
+
+CREATE TABLE library.canonical_source_generation (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    basis jsonb NOT NULL,
+    driver text NOT NULL,
+    after_subject uuid,
+    after_fact uuid,
+    source_exhausted boolean DEFAULT false NOT NULL,
+    state text DEFAULT 'working'::text NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    logical_owner_id uuid,
+    stored_collection_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN (logical_owner_id IS NULL) THEN collection_id
+    ELSE NULL::uuid
+END) STORED,
+    query_capture_id uuid,
+    query_capture_revision bigint,
+    serving_basis jsonb,
+    CONSTRAINT canonical_source_generation_basis_check CHECK ((octet_length((basis)::text) <= 4096)),
+    CONSTRAINT canonical_source_generation_check CHECK (((logical_owner_id IS NULL) OR ((collection_id = library.everything_source_id(logical_owner_id)) AND (NOT (((basis -> 'authority'::text) ->> 'kind'::text) IS DISTINCT FROM 'private_builtin'::text)) AND (NOT (((basis -> 'authority'::text) ->> 'curatorAccountId'::text) IS DISTINCT FROM (logical_owner_id)::text))))),
+    CONSTRAINT canonical_source_generation_check1 CHECK ((((query_capture_id IS NULL) AND (query_capture_revision IS NULL)) OR ((logical_owner_id IS NOT NULL) AND (query_capture_id IS NOT NULL) AND (query_capture_revision IS NOT NULL) AND (query_capture_revision > 0) AND (state = 'complete'::text) AND source_exhausted))),
+    CONSTRAINT canonical_source_generation_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'done'::text]))),
+    CONSTRAINT canonical_source_generation_state_check CHECK ((state = ANY (ARRAY['working'::text, 'complete'::text, 'abandoned'::text]))),
+    CONSTRAINT canonical_source_identity_serving_basis CHECK (((serving_basis IS NULL) OR ((octet_length((serving_basis)::text) <= 4096) AND (jsonb_typeof(serving_basis) = 'object'::text) AND (logical_owner_id IS NOT NULL) AND (basis ? 'identityPlan'::text) AND (state = 'complete'::text) AND source_exhausted AND (driver = 'done'::text) AND (query_capture_id IS NOT NULL)))),
+    CONSTRAINT canonical_source_generation_pkey PRIMARY KEY (route, collection_id, generation)
+);
+
+CREATE TABLE library.canonical_source_head (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    CONSTRAINT canonical_source_head_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.canonical_source_reference (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    canonical_subject_id uuid NOT NULL,
+    stored_subject_id uuid NOT NULL,
+    driver smallint NOT NULL,
+    fact_id uuid NOT NULL,
+    CONSTRAINT canonical_source_reference_driver_check CHECK ((driver BETWEEN 0 AND 5)),
+    CONSTRAINT canonical_source_reference_pkey PRIMARY KEY (route, collection_id, generation, canonical_subject_id, stored_subject_id, driver, fact_id)
+);
+
+CREATE TABLE library.canonical_source_scope (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    source_fence text NOT NULL,
+    identity jsonb NOT NULL,
+    frontier jsonb,
+    capture_id uuid,
+    committed_revision bigint,
+    logical_owner_id uuid,
+    stored_collection_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN (logical_owner_id IS NULL) THEN collection_id
+    ELSE NULL::uuid
+END) STORED,
+    CONSTRAINT canonical_source_scope_check CHECK (((logical_owner_id IS NULL) OR ((collection_id = library.everything_source_id(logical_owner_id)) AND (NOT ((identity ->> 'scope'::text) IS DISTINCT FROM 'private_builtin'::text)) AND (NOT ((identity ->> 'accountId'::text) IS DISTINCT FROM (logical_owner_id)::text))))),
+    CONSTRAINT canonical_source_scope_frontier_check CHECK ((octet_length((frontier)::text) <= 4096)),
+    CONSTRAINT canonical_source_scope_identity_check CHECK ((octet_length((identity)::text) <= 4096)),
+    CONSTRAINT canonical_source_scope_pkey PRIMARY KEY (route, collection_id, source_fence)
+);
+
+CREATE TABLE library.canonical_source_state (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    ready_generation uuid,
+    ready_basis text,
+    working_generation uuid,
+    working_basis text,
+    after_subject_id uuid,
+    after_driver text COLLATE pg_catalog."C",
+    after_fact_id uuid,
+    source_exhausted boolean DEFAULT false NOT NULL,
+    pending_mapping boolean DEFAULT false NOT NULL,
+    CONSTRAINT canonical_source_state_after_driver_check CHECK ((after_driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text]))),
+    CONSTRAINT canonical_source_state_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT canonical_source_state_check1 CHECK (((ready_generation IS NULL) = (ready_basis IS NULL))),
+    CONSTRAINT canonical_source_state_check2 CHECK (((working_generation IS NULL) = (working_basis IS NULL))),
+    CONSTRAINT canonical_source_state_check3 CHECK (((after_subject_id IS NULL) = (after_driver IS NULL))),
+    CONSTRAINT canonical_source_state_check4 CHECK (((after_subject_id IS NULL) = (after_fact_id IS NULL))),
+    CONSTRAINT canonical_source_state_ready_basis_check CHECK (((octet_length(convert_to(ready_basis, 'UTF8'::name)) >= 1) AND (octet_length(convert_to(ready_basis, 'UTF8'::name)) <= 256))),
+    CONSTRAINT canonical_source_state_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT canonical_source_state_working_basis_check CHECK (((octet_length(convert_to(working_basis, 'UTF8'::name)) >= 1) AND (octet_length(convert_to(working_basis, 'UTF8'::name)) <= 256))),
+    CONSTRAINT canonical_source_state_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    curator_account_id uuid,
+    title text NOT NULL,
+    description text,
+    visibility text NOT NULL,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    member_count integer DEFAULT 0 NOT NULL,
+    order_epoch integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    listing_ever_public boolean DEFAULT false NOT NULL,
+    deleted_at timestamp with time zone,
+    purge_after timestamp with time zone,
+    membership_kind text DEFAULT 'curated'::text NOT NULL,
+    builtin_kind text,
+    builtin_release_digest text,
+    builtin_profile_id text,
+    builtin_state_set_id text,
+    builtin_state_id text,
+    source_generation bigint DEFAULT 0 NOT NULL,
+    presentation_kind text,
+    cover_media_id uuid,
+    deletion_id uuid,
+    rule_filter jsonb,
+    rule_sort text,
+    rule_release_digest text,
+    rule_revision bigint DEFAULT 0 NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    rule_source text,
+    copied_from_collection_id uuid,
+    rule_geo json,
+    CONSTRAINT collection_active_deletion CHECK (((state <> 'active'::text) OR (deleted_at IS NULL))),
+    CONSTRAINT collection_builtin_identity_check CHECK (
+CASE membership_kind
+    WHEN 'curated'::text THEN ((builtin_kind IS NULL) AND (builtin_release_digest IS NULL) AND (builtin_profile_id IS NULL) AND (builtin_state_set_id IS NULL) AND (builtin_state_id IS NULL))
+    WHEN 'dynamic'::text THEN
+    CASE builtin_kind
+        WHEN 'everything'::text THEN (((builtin_release_digest IS NULL) OR ((octet_length(builtin_release_digest) = 71) AND ((builtin_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text))) AND (builtin_profile_id IS NULL) AND (builtin_state_set_id IS NULL) AND (builtin_state_id IS NULL))
+        WHEN 'state'::text THEN ((builtin_release_digest IS NOT NULL) AND (builtin_profile_id IS NOT NULL) AND (builtin_state_set_id IS NOT NULL) AND (builtin_state_id IS NOT NULL) AND (octet_length(builtin_release_digest) = 71) AND ((builtin_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text) AND (octet_length(builtin_profile_id) BETWEEN 1 AND 64) AND ((builtin_profile_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text) AND (octet_length(builtin_state_set_id) BETWEEN 1 AND 64) AND ((builtin_state_set_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text) AND (octet_length(builtin_state_id) BETWEEN 1 AND 64) AND ((builtin_state_id COLLATE "C") ~ '\A[a-z][a-z0-9_.-]{0,63}\Z'::text))
+        ELSE ((builtin_kind IS NULL) AND (builtin_release_digest IS NULL) AND (builtin_profile_id IS NULL) AND (builtin_state_set_id IS NULL) AND (builtin_state_id IS NULL))
+    END
+    ELSE false
+END),
+    CONSTRAINT collection_builtin_kind_check CHECK ((builtin_kind = ANY (ARRAY['everything'::text, 'state'::text]))),
+    CONSTRAINT collection_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_check1 CHECK ((route = ((get_byte(uuid_send(curator_account_id), 10) * 256) + get_byte(uuid_send(curator_account_id), 11)))),
+    CONSTRAINT collection_copy_source_check CHECK (((copied_from_collection_id IS NULL) OR ((membership_kind = 'curated'::text) AND (curator_account_id IS NOT NULL) AND (copied_from_collection_id <> collection_id)))),
+    CONSTRAINT collection_deidentified_public CHECK (((curator_account_id IS NOT NULL) OR ((state = 'active'::text) AND (visibility = 'public'::text)))),
+    CONSTRAINT collection_deletion_id_state_check CHECK (((state = 'deleted'::text) = (deletion_id IS NOT NULL))),
+    CONSTRAINT collection_deletion_pair CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
+    CONSTRAINT collection_deletion_window CHECK ((purge_after = (deleted_at + '720:00:00'::interval))),
+    CONSTRAINT collection_description_check CHECK (((description IS NULL) OR (char_length(description) <= 2000))),
+    CONSTRAINT collection_member_count_check CHECK ((member_count >= 0)),
+    CONSTRAINT collection_membership_kind_check CHECK ((membership_kind = ANY (ARRAY['curated'::text, 'dynamic'::text]))),
+    CONSTRAINT collection_order_epoch_check CHECK ((order_epoch >= 0)),
+    CONSTRAINT collection_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT collection_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_saved_rule CHECK ((((rule_filter IS NULL) AND (rule_geo IS NULL) AND (rule_sort IS NULL) AND (rule_release_digest IS NULL) AND (rule_revision = 0)) OR ((membership_kind = 'dynamic'::text) AND (builtin_kind IS NULL) AND (curator_account_id IS NOT NULL) AND ((rule_filter IS NOT NULL) OR (rule_geo IS NOT NULL)) AND ((rule_filter IS NULL) OR (jsonb_typeof(rule_filter) = 'object'::text)) AND ((rule_geo IS NULL) OR ((json_typeof(rule_geo) = 'object'::text) AND (octet_length((rule_geo)::text) <= 16384) AND (visibility = 'private'::text) AND (rule_source = 'catalogue'::text))) AND (rule_sort IS NOT NULL) AND ((rule_sort = 'id'::text) OR ((rule_sort = 'distance'::text) AND (rule_geo IS NOT NULL) AND (NOT ((rule_geo #>> '{window,kind}'::text[]) IS DISTINCT FROM 'radius'::text)))) AND (rule_release_digest IS NOT NULL) AND ((rule_release_digest COLLATE "C") ~ '\Asha256:[0-9a-f]{64}\Z'::text) AND (octet_length(rule_release_digest) = 71) AND (rule_revision > 0)))),
+    CONSTRAINT collection_saved_rule_source CHECK ((((rule_filter IS NULL) AND (rule_geo IS NULL) AND (rule_source IS NULL)) OR (((rule_filter IS NOT NULL) OR (rule_geo IS NOT NULL)) AND (rule_source IS NOT NULL) AND (rule_source = ANY (ARRAY['owner'::text, 'catalogue'::text]))))),
+    CONSTRAINT collection_source_generation_check CHECK ((source_generation >= 0)),
+    CONSTRAINT collection_state_check CHECK ((state = ANY (ARRAY['active'::text, 'deleted'::text]))),
+    CONSTRAINT collection_title_check CHECK ((char_length(title) BETWEEN 1 AND 200)),
+    CONSTRAINT collection_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
+    CONSTRAINT collection_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_archive_recovery (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    request_key text NOT NULL,
+    upload_digest text NOT NULL,
+    manifest jsonb NOT NULL,
+    coverage jsonb NOT NULL,
+    source_pins jsonb,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    state text NOT NULL,
+    source_record_count integer NOT NULL,
+    source_membership_complete boolean NOT NULL,
+    selected_collection_id uuid,
+    selected_count integer DEFAULT 0 NOT NULL,
+    review_id uuid,
+    review_epoch bigint DEFAULT 0 NOT NULL,
+    review_key text,
+    review_request_digest text,
+    review_digest text,
+    review_snapshot jsonb,
+    native_collection_id uuid,
+    last_added_member_id uuid,
+    pin_state text DEFAULT 'none'::text NOT NULL,
+    pin_reason text,
+    pin_revision bigint,
+    pin_after uuid,
+    cancel_requested boolean DEFAULT false NOT NULL,
+    inflight_action text,
+    inflight_source_id uuid,
+    lease_id uuid,
+    lease_until timestamp with time zone,
+    create_failure text,
+    inflight_effect_id uuid,
+    inflight_effect_key text,
+    inflight_operands jsonb,
+    inflight_review_id uuid,
+    inflight_review_digest text,
+    inflight_review_epoch bigint,
+    CONSTRAINT collection_archive_recovery_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT collection_archive_recovery_check1 CHECK ((expires_at = (created_at + '24:00:00'::interval))),
+    CONSTRAINT collection_archive_recovery_check2 CHECK (((lease_id IS NULL) = (lease_until IS NULL))),
+    CONSTRAINT collection_archive_recovery_check3 CHECK ((((inflight_action IS NULL) AND (inflight_source_id IS NULL)) OR ((inflight_action = ANY (ARRAY['create'::text, 'pin'::text])) AND (inflight_source_id IS NULL)) OR ((inflight_action = ANY (ARRAY['member'::text, 'note'::text, 'order'::text])) AND (inflight_source_id IS NOT NULL)))),
+    CONSTRAINT collection_archive_recovery_create_failure_check CHECK (((create_failure IS NULL) OR (create_failure = 'unsupported_or_stale'::text))),
+    CONSTRAINT collection_archive_recovery_effect_custody_check CHECK ((((inflight_effect_id IS NULL) AND (inflight_effect_key IS NULL) AND (inflight_operands IS NULL) AND (inflight_review_id IS NULL) AND (inflight_review_digest IS NULL) AND (inflight_review_epoch IS NULL)) OR ((inflight_action IS NOT NULL) AND (inflight_effect_id IS NOT NULL) AND (inflight_effect_key IS NOT NULL) AND (inflight_operands IS NOT NULL) AND (inflight_review_id IS NOT NULL) AND (inflight_review_digest IS NOT NULL) AND (inflight_review_epoch IS NOT NULL) AND (octet_length(inflight_effect_key) BETWEEN 1 AND 1024) AND (jsonb_typeof(inflight_operands) = 'object'::text) AND (pg_column_size(inflight_operands) <= 65536) AND (inflight_review_digest ~ '^[0-9a-f]{64}$'::text) AND (inflight_review_epoch >= 1)))),
+    CONSTRAINT collection_archive_recovery_inflight_action_check CHECK (((inflight_action IS NULL) OR (inflight_action = ANY (ARRAY['create'::text, 'member'::text, 'note'::text, 'order'::text, 'pin'::text])))),
+    CONSTRAINT collection_archive_recovery_pin_state_check CHECK ((pin_state = ANY (ARRAY['none'::text, 'pending'::text, 'applied'::text, 'unsupported'::text]))),
+    CONSTRAINT collection_archive_recovery_request_key_check CHECK ((octet_length(request_key) BETWEEN 1 AND 1024)),
+    CONSTRAINT collection_archive_recovery_review_epoch_check CHECK ((review_epoch >= 0)),
+    CONSTRAINT collection_archive_recovery_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_archive_recovery_selected_count_check CHECK ((selected_count BETWEEN 0 AND 1000)),
+    CONSTRAINT collection_archive_recovery_source_record_count_check CHECK ((source_record_count BETWEEN 0 AND 100000)),
+    CONSTRAINT collection_archive_recovery_state_check CHECK ((state = ANY (ARRAY['preview'::text, 'reviewed'::text, 'applying'::text, 'complete'::text, 'partial'::text, 'cancelled'::text, 'expired'::text]))),
+    CONSTRAINT collection_archive_recovery_upload_digest_check CHECK ((upload_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_archive_recovery_pkey PRIMARY KEY (route, account_id, upload_id),
+    CONSTRAINT collection_archive_recovery_route_account_id_request_key_key UNIQUE (route, account_id, request_key)
+);
+
+CREATE TABLE library.collection_archive_recovery_record (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    record_kind text NOT NULL,
+    collection_id text NOT NULL,
+    source_id uuid NOT NULL,
+    source_target jsonb,
+    title text,
+    description text,
+    visibility text,
+    membership_kind text,
+    builtin_kind text,
+    presentation_kind text,
+    member_count integer DEFAULT 0 NOT NULL,
+    ordered_count integer DEFAULT 0 NOT NULL,
+    order_key text DEFAULT ''::text NOT NULL,
+    order_present boolean DEFAULT false NOT NULL,
+    note text,
+    note_present boolean DEFAULT false NOT NULL,
+    note_valid boolean DEFAULT true NOT NULL,
+    metadata_valid boolean DEFAULT true NOT NULL,
+    review_id uuid,
+    selected boolean DEFAULT false NOT NULL,
+    reviewed_target jsonb,
+    add_state text DEFAULT 'pending'::text NOT NULL,
+    note_state text DEFAULT 'pending'::text NOT NULL,
+    order_state text DEFAULT 'pending'::text NOT NULL,
+    outcome_reason text,
+    native_member_id uuid,
+    CONSTRAINT collection_archive_recovery_record_add_state_check CHECK ((add_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unresolved'::text, 'unsupported'::text]))),
+    CONSTRAINT collection_archive_recovery_record_check CHECK (((record_kind = 'occurrence'::text) = (source_target IS NOT NULL))),
+    CONSTRAINT collection_archive_recovery_record_member_count_check CHECK ((member_count >= 0)),
+    CONSTRAINT collection_archive_recovery_record_note_state_check CHECK ((note_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unsupported'::text]))),
+    CONSTRAINT collection_archive_recovery_record_order_state_check CHECK ((order_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unsupported'::text]))),
+    CONSTRAINT collection_archive_recovery_record_ordered_count_check CHECK ((ordered_count >= 0)),
+    CONSTRAINT collection_archive_recovery_record_record_kind_check CHECK ((record_kind = ANY (ARRAY['collection'::text, 'occurrence'::text]))),
+    CONSTRAINT collection_archive_recovery_record_pkey PRIMARY KEY (route, account_id, upload_id, record_kind, collection_id, source_id)
+);
+
+CREATE TABLE library.collection_kind_audience_origin (
+    route integer NOT NULL,
+    origin_id text NOT NULL,
+    owner_account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    preparation_id uuid NOT NULL,
+    audience text NOT NULL,
+    original_digest text NOT NULL,
+    formula_digest text NOT NULL,
+    source_generation bigint NOT NULL,
+    source_capture text NOT NULL,
+    origin_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    deadline_at bigint NOT NULL,
+    cancelled boolean DEFAULT false NOT NULL,
+    CONSTRAINT collection_kind_audience_origin_audience_check CHECK ((octet_length(audience) BETWEEN 1 AND 256)),
+    CONSTRAINT collection_kind_audience_origin_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_kind_audience_origin_check1 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT collection_kind_audience_origin_deadline_at_check CHECK ((deadline_at > 0)),
+    CONSTRAINT collection_kind_audience_origin_formula_digest_check CHECK ((formula_digest ~ '^sha256:[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_kind_audience_origin_origin_id_check CHECK ((octet_length(origin_id) BETWEEN 1 AND 255)),
+    CONSTRAINT collection_kind_audience_origin_original_digest_check CHECK ((original_digest ~ '^sha256:[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_kind_audience_origin_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_kind_audience_origin_source_capture_check CHECK ((octet_length(source_capture) BETWEEN 1 AND 4096)),
+    CONSTRAINT collection_kind_audience_origin_source_generation_check CHECK ((source_generation >= 0)),
+    CONSTRAINT collection_kind_audience_origi_route_collection_id_audience_key UNIQUE (route, collection_id, audience),
+    CONSTRAINT collection_kind_audience_origin_pkey PRIMARY KEY (route, origin_id)
+);
+
+CREATE TABLE library.collection_kind_consent_consumer (
+    route integer NOT NULL,
+    reference_id text NOT NULL,
+    owner_account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    preparation_id uuid NOT NULL,
+    origin_id text NOT NULL,
+    source_generation bigint NOT NULL,
+    capture_generation uuid NOT NULL,
+    source_capture text NOT NULL,
+    enrollment_generation uuid NOT NULL,
+    catalogue_root text NOT NULL,
+    restore_generation bigint DEFAULT 0 NOT NULL,
+    invalidated boolean DEFAULT false NOT NULL,
+    last_transition_id text,
+    CONSTRAINT collection_kind_consent_consumer_catalogue_root_check CHECK ((octet_length(catalogue_root) BETWEEN 1 AND 128)),
+    CONSTRAINT collection_kind_consent_consumer_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT collection_kind_consent_consumer_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_kind_consent_consumer_last_transition_id_check CHECK (((last_transition_id IS NULL) OR (octet_length(last_transition_id) BETWEEN 1 AND 255))),
+    CONSTRAINT collection_kind_consent_consumer_origin_id_check CHECK ((octet_length(origin_id) BETWEEN 1 AND 255)),
+    CONSTRAINT collection_kind_consent_consumer_reference_id_check CHECK ((octet_length(reference_id) BETWEEN 1 AND 255)),
+    CONSTRAINT collection_kind_consent_consumer_restore_generation_check CHECK ((restore_generation >= 0)),
+    CONSTRAINT collection_kind_consent_consumer_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_kind_consent_consumer_source_capture_check CHECK ((octet_length(source_capture) BETWEEN 1 AND 4096)),
+    CONSTRAINT collection_kind_consent_consumer_source_generation_check CHECK ((source_generation >= 0)),
+    CONSTRAINT collection_kind_consent_consu_route_owner_account_id_collec_key UNIQUE (route, owner_account_id, collection_id, preparation_id, origin_id),
+    CONSTRAINT collection_kind_consent_consumer_pkey PRIMARY KEY (route, reference_id)
+);
+
+CREATE TABLE library.collection_kind_consent_transition (
+    route integer NOT NULL,
+    reference_id text NOT NULL,
+    transition_id text NOT NULL,
+    enrollment_generation uuid CONSTRAINT collection_kind_consent_transiti_enrollment_generation_not_null NOT NULL,
+    restore_generation bigint NOT NULL,
+    receipt_reference text NOT NULL,
+    status text NOT NULL,
+    CONSTRAINT collection_kind_consent_transition_receipt_reference_check CHECK ((octet_length(receipt_reference) BETWEEN 1 AND 255)),
+    CONSTRAINT collection_kind_consent_transition_restore_generation_check CHECK ((restore_generation >= 0)),
+    CONSTRAINT collection_kind_consent_transition_status_check CHECK ((status = 'committed'::text)),
+    CONSTRAINT collection_kind_consent_transition_transition_id_check CHECK ((octet_length(transition_id) BETWEEN 1 AND 255)),
+    CONSTRAINT collection_kind_consent_transition_pkey PRIMARY KEY (route, reference_id, transition_id)
+);
+
+CREATE TABLE library.collection_kind_count (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    audience text NOT NULL,
+    generation uuid NOT NULL,
+    type_id text NOT NULL COLLATE pg_catalog."C",
+    votes bigint NOT NULL,
+    CONSTRAINT collection_kind_count_votes_check CHECK ((votes > 0)),
+    CONSTRAINT collection_kind_count_pkey PRIMARY KEY (route, collection_id, audience, generation, type_id)
+);
+
+CREATE TABLE library.collection_kind_observation (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    audience text NOT NULL,
+    generation uuid NOT NULL,
+    source_generation bigint NOT NULL,
+    capture text NOT NULL,
+    after_subject uuid,
+    frontier text,
+    version bigint DEFAULT 0 NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    winner text,
+    CONSTRAINT collection_kind_observation_audience_check CHECK ((octet_length(audience) BETWEEN 1 AND 256)),
+    CONSTRAINT collection_kind_observation_capture_check CHECK ((octet_length(capture) BETWEEN 1 AND 4096)),
+    CONSTRAINT collection_kind_observation_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_kind_observation_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT collection_kind_observation_check2 CHECK ((complete OR (winner IS NULL))),
+    CONSTRAINT collection_kind_observation_frontier_check CHECK ((octet_length(frontier) BETWEEN 1 AND 4096)),
+    CONSTRAINT collection_kind_observation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_kind_observation_version_check CHECK ((version >= 0)),
+    CONSTRAINT collection_kind_observation_pkey PRIMARY KEY (route, collection_id, audience)
+);
+
+CREATE TABLE library.collection_kind_raw_input (
+    route integer NOT NULL,
+    origin_id text NOT NULL,
+    preparation_id uuid NOT NULL,
+    observation_version bigint NOT NULL,
+    input_id text NOT NULL,
+    predecessor text,
+    body text NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    CONSTRAINT collection_kind_raw_input_body_check CHECK ((octet_length(body) BETWEEN 1 AND 4096)),
+    CONSTRAINT collection_kind_raw_input_input_id_check CHECK ((input_id ~ '^sha256:[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_kind_raw_input_observation_version_check CHECK ((observation_version >= 0)),
+    CONSTRAINT collection_kind_raw_input_predecessor_check CHECK ((predecessor ~ '^sha256:[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_kind_raw_input_pkey PRIMARY KEY (route, origin_id, observation_version),
+    CONSTRAINT collection_kind_raw_input_route_input_id_key UNIQUE (route, input_id)
+);
+
+CREATE TABLE library.collection_kind_retired (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    audience text NOT NULL,
+    generation uuid NOT NULL,
+    capture text NOT NULL,
+    CONSTRAINT collection_kind_retired_pkey PRIMARY KEY (route, collection_id, audience, generation)
+);
+
+CREATE TABLE library.collection_kind_subject (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    audience text NOT NULL,
+    generation uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    type_id text NOT NULL,
+    CONSTRAINT collection_kind_subject_pkey PRIMARY KEY (route, collection_id, audience, generation, subject_id)
+);
+
+CREATE TABLE library.collection_listing_history (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    ever_public boolean NOT NULL,
+    curator_account_id uuid,
+    CONSTRAINT collection_listing_history_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_listing_history_curator_route_check CHECK (((curator_account_id IS NULL) OR (route = ((get_byte(uuid_send(curator_account_id), 10) * 256) + get_byte(uuid_send(curator_account_id), 11))))),
+    CONSTRAINT collection_listing_history_ever_public_check CHECK (ever_public),
+    CONSTRAINT collection_listing_history_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_listing_history_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_member (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    target_family text NOT NULL,
+    target_id uuid NOT NULL,
+    subject_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN (target_family = 'subject'::text) THEN target_id
+    ELSE NULL::uuid
+END) STORED,
+    note text,
+    ordinal_key text NOT NULL COLLATE pg_catalog."C",
+    added_at timestamp with time zone,
+    transaction_id uuid NOT NULL,
+    member_revision bigint DEFAULT 1 NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    deletion_id uuid,
+    deletion_revision bigint,
+    deleted_at timestamp with time zone,
+    purge_after timestamp with time zone,
+    deleted_ordinal_key text COLLATE pg_catalog."C",
+    CONSTRAINT collection_member_check CHECK (((target_family <> 'collection'::text) OR (target_id <> collection_id))),
+    CONSTRAINT collection_member_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_member_check2 CHECK ((route = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
+    CONSTRAINT collection_member_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
+    CONSTRAINT collection_member_ordinal_key_check CHECK ((char_length(ordinal_key) BETWEEN 1 AND 48)),
+    CONSTRAINT collection_member_retention_check CHECK ((((deletion_id IS NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NOT NULL) AND (deleted_at IS NOT NULL) AND (purge_after IS NOT NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NULL) AND (note IS NULL)))),
+    CONSTRAINT collection_member_revision_check CHECK ((member_revision >= 1)),
+    CONSTRAINT collection_member_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_member_target_family_check CHECK ((target_family = ANY (ARRAY['subject'::text, 'thread'::text, 'post'::text, 'realm'::text, 'zone'::text, 'collection'::text, 'conversation'::text]))),
+    CONSTRAINT collection_member_ordinal_key UNIQUE (route, collection_id, ordinal_key) DEFERRABLE,
+    CONSTRAINT collection_member_pkey PRIMARY KEY (route, collection_id, member_id)
+);
+
+CREATE TABLE library.collection_member_application (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    applied_subject_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    live_ordinal text COLLATE pg_catalog."C",
+    CONSTRAINT collection_member_application_slot_check CHECK ((slot BETWEEN 1 AND 32)),
+    CONSTRAINT collection_member_application_pkey PRIMARY KEY (route, collection_id, member_id, applied_subject_id),
+    CONSTRAINT collection_member_application_route_collection_id_member_id_key UNIQUE (route, collection_id, member_id, slot)
+);
+
+CREATE TABLE library.collection_metadata_history (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    curator_account_id uuid NOT NULL,
+    revision integer NOT NULL,
+    transaction_id uuid NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    changed_fields text[] NOT NULL,
+    before_title text NOT NULL,
+    after_title text NOT NULL,
+    before_description text,
+    after_description text,
+    before_visibility text NOT NULL,
+    after_visibility text NOT NULL,
+    before_presentation_kind text,
+    after_presentation_kind text,
+    before_cover_media_id uuid,
+    after_cover_media_id uuid,
+    CONSTRAINT collection_metadata_history_after_visibility_check CHECK ((after_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
+    CONSTRAINT collection_metadata_history_before_visibility_check CHECK ((before_visibility = ANY (ARRAY['private'::text, 'unlisted'::text, 'public'::text]))),
+    CONSTRAINT collection_metadata_history_changed_fields_check CHECK ((cardinality(changed_fields) BETWEEN 1 AND 5)),
+    CONSTRAINT collection_metadata_history_changed_fields_check1 CHECK ((changed_fields <@ ARRAY['title'::text, 'description'::text, 'visibility'::text, 'presentationKind'::text, 'coverMediaId'::text])),
+    CONSTRAINT collection_metadata_history_revision_check CHECK ((revision >= 2)),
+    CONSTRAINT collection_metadata_history_pkey PRIMARY KEY (route, collection_id, revision)
+);
+
+CREATE TABLE library.collection_metadata_history_state (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    curator_account_id uuid NOT NULL,
+    coverage text NOT NULL,
+    known_from_revision integer NOT NULL,
+    pruned_before_revision integer,
+    transaction_id uuid NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT collection_metadata_history_state_coverage_check CHECK ((coverage = ANY (ARRAY['complete'::text, 'partial'::text, 'unknown'::text]))),
+    CONSTRAINT collection_metadata_history_state_known_from_revision_check CHECK ((known_from_revision >= 1)),
+    CONSTRAINT collection_metadata_history_state_pruned_before_revision_check CHECK (((pruned_before_revision IS NULL) OR (pruned_before_revision >= 1))),
+    CONSTRAINT collection_metadata_history_state_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_order_repair (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    repair_id uuid NOT NULL,
+    admitted_count integer NOT NULL,
+    original_minimum text NOT NULL COLLATE pg_catalog."C",
+    lower_key text NOT NULL COLLATE pg_catalog."C",
+    upper_key text NOT NULL COLLATE pg_catalog."C",
+    admitted_revision integer NOT NULL,
+    admitted_source_generation bigint NOT NULL,
+    admitted_order_epoch integer NOT NULL,
+    expected_revision integer NOT NULL,
+    expected_source_generation bigint NOT NULL,
+    expected_order_epoch integer NOT NULL,
+    processed integer DEFAULT 0 NOT NULL,
+    step integer DEFAULT 0 NOT NULL,
+    after_key text COLLATE pg_catalog."C",
+    after_member_id uuid,
+    state text DEFAULT 'active'::text NOT NULL,
+    writer_xid xid8,
+    CONSTRAINT collection_order_repair_admitted_count_check CHECK ((admitted_count > 0)),
+    CONSTRAINT collection_order_repair_check CHECK ((processed BETWEEN 0 AND admitted_count)),
+    CONSTRAINT collection_order_repair_check1 CHECK (((lower_key < upper_key) AND (upper_key < original_minimum))),
+    CONSTRAINT collection_order_repair_check2 CHECK (((after_key IS NULL) = (after_member_id IS NULL))),
+    CONSTRAINT collection_order_repair_check3 CHECK ((route = ((get_byte(uuid_send(repair_id), 10) * 256) + get_byte(uuid_send(repair_id), 11)))),
+    CONSTRAINT collection_order_repair_lower_key_check CHECK ((octet_length(lower_key) BETWEEN 1 AND 48)),
+    CONSTRAINT collection_order_repair_original_minimum_check CHECK ((octet_length(original_minimum) BETWEEN 1 AND 48)),
+    CONSTRAINT collection_order_repair_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_order_repair_state_check CHECK ((state = ANY (ARRAY['active'::text, 'complete'::text, 'cancelled'::text]))),
+    CONSTRAINT collection_order_repair_step_check CHECK ((step >= 0)),
+    CONSTRAINT collection_order_repair_upper_key_check CHECK ((octet_length(upper_key) BETWEEN 1 AND 48)),
+    CONSTRAINT collection_order_repair_pkey PRIMARY KEY (route, collection_id),
+    CONSTRAINT collection_order_repair_route_repair_id_key UNIQUE (route, repair_id)
+);
+
+CREATE TABLE library.collection_pins (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    collection_ids uuid[] NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT collection_pins_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT collection_pins_collection_ids_check CHECK ((cardinality(collection_ids) <= 100)),
+    CONSTRAINT collection_pins_collection_ids_check1 CHECK (((cardinality(collection_ids) = 0) OR ((array_ndims(collection_ids) = 1) AND (array_lower(collection_ids, 1) = 1)))),
+    CONSTRAINT collection_pins_collection_ids_check2 CHECK ((array_position(collection_ids, NULL::uuid) IS NULL)),
+    CONSTRAINT collection_pins_revision_check CHECK ((revision BETWEEN 1 AND '9007199254740991'::bigint)),
+    CONSTRAINT collection_pins_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_pins_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.collection_publication_episode (
+    route integer NOT NULL,
+    publication_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    phase text DEFAULT 'staging'::text NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT collection_publication_episode_phase_check CHECK ((phase = ANY (ARRAY['staging'::text, 'awaiting_activation'::text, 'refused'::text, 'complete'::text]))),
+    CONSTRAINT collection_publication_episode_version_check CHECK ((version >= 0)),
+    CONSTRAINT collection_publication_episode_pkey PRIMARY KEY (route, publication_id)
+);
+
+CREATE TABLE library.collection_publication_operation (
+    route integer NOT NULL,
+    publication_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    record jsonb NOT NULL,
+    source_digest text NOT NULL,
+    commitment text NOT NULL,
+    creation_storage_key text NOT NULL,
+    creation_key text GENERATED ALWAYS AS (((record -> 'creation'::text) ->> 'idempotencyKey'::text)) STORED NOT NULL,
+    CONSTRAINT collection_publication_operation_check CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),
+    CONSTRAINT collection_publication_operation_check1 CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT collection_publication_operation_check2 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_publication_operation_check3 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT collection_publication_operation_commitment_check CHECK ((commitment ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_publication_operation_creation_storage_key_check CHECK ((octet_length(creation_storage_key) <= 255)),
+    CONSTRAINT collection_publication_operation_record_check CHECK ((octet_length((record)::text) <= 65536)),
+    CONSTRAINT collection_publication_operation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_publication_operation_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_publication_operat_route_owner_account_id_creati_key UNIQUE (route, owner_account_id, creation_key),
+    CONSTRAINT collection_publication_operation_pkey PRIMARY KEY (route, publication_id),
+    CONSTRAINT collection_publication_operation_route_source_id_key UNIQUE (route, source_id)
+);
+
+CREATE TABLE library.collection_publication_source (
+    route integer NOT NULL,
+    source_id uuid NOT NULL,
+    publication_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    bytes text NOT NULL,
+    CONSTRAINT collection_publication_source_bytes_check CHECK ((octet_length(bytes) <= 16384)),
+    CONSTRAINT collection_publication_source_pkey PRIMARY KEY (route, source_id)
+);
+
+CREATE TABLE library.collection_publication_staging (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    publication_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    definition_digest text NOT NULL,
+    binding jsonb NOT NULL,
+    scope_basis jsonb NOT NULL,
+    canonical_generation uuid NOT NULL,
+    canonical_basis_digest text NOT NULL,
+    fact_fence bigint NOT NULL,
+    public_inputs boolean NOT NULL,
+    frontier jsonb NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    evidence_count bigint DEFAULT 0 NOT NULL,
+    evidence_fence bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT collection_publication_staging_binding_check CHECK ((octet_length((binding)::text) <= 16384)),
+    CONSTRAINT collection_publication_staging_canonical_basis_digest_check CHECK ((canonical_basis_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_publication_staging_definition_digest_check CHECK ((definition_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT collection_publication_staging_evidence_count_check CHECK ((evidence_count >= 0)),
+    CONSTRAINT collection_publication_staging_evidence_fence_check CHECK ((evidence_fence >= 0)),
+    CONSTRAINT collection_publication_staging_fact_fence_check CHECK ((fact_fence >= 0)),
+    CONSTRAINT collection_publication_staging_frontier_check CHECK ((octet_length((frontier)::text) <= 4096)),
+    CONSTRAINT collection_publication_staging_scope_basis_check CHECK ((octet_length((scope_basis)::text) <= 8192)),
+    CONSTRAINT collection_publication_staging_version_check CHECK ((version >= 0)),
+    CONSTRAINT collection_publication_stagin_route_collection_id_publicati_key UNIQUE (route, collection_id, publication_id),
+    CONSTRAINT collection_publication_staging_pkey PRIMARY KEY (route, collection_id, generation)
+);
+
+CREATE TABLE library.collection_publication_staging_evidence (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    included boolean NOT NULL,
+    evidence jsonb NOT NULL,
+    CONSTRAINT collection_publication_staging_evidence_evidence_check CHECK ((octet_length((evidence)::text) <= 16384)),
+    CONSTRAINT collection_publication_staging_evidence_pkey PRIMARY KEY (route, collection_id, generation, subject_id)
+);
+
+CREATE TABLE library.collection_publication_staging_seal (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    version bigint NOT NULL,
+    member_fence bigint NOT NULL,
+    members bigint NOT NULL,
+    evidence_count bigint NOT NULL,
+    evidence_fence bigint NOT NULL,
+    owner_epoch integer NOT NULL,
+    "position" bigint NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    CONSTRAINT collection_publication_staging_seal_position_check CHECK (("position" > 0)),
+    CONSTRAINT collection_publication_staging_seal_pkey PRIMARY KEY (route, collection_id, generation)
+);
+
+CREATE TABLE library.collection_retained_output (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    source_generation bigint NOT NULL,
+    members bigint NOT NULL,
+    member_fence bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    native_xid xid8 NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    activation_epoch integer,
+    activation_position bigint,
+    CONSTRAINT collection_retained_output_activation CHECK ((((activation_epoch IS NULL) AND (activation_position IS NULL)) OR ((activation_epoch IS NOT NULL) AND (activation_position IS NOT NULL) AND (activation_epoch > 0) AND (activation_position > 0)))),
+    CONSTRAINT collection_retained_output_members_check CHECK ((members >= 0)),
+    CONSTRAINT collection_retained_output_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_source_output (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    source_generation bigint NOT NULL,
+    expected_members bigint,
+    written_members bigint DEFAULT 0 NOT NULL,
+    after_subject_id uuid,
+    state text DEFAULT 'building'::text NOT NULL,
+    account_id uuid,
+    member_count bigint DEFAULT 0 NOT NULL,
+    member_fence bigint DEFAULT 0 NOT NULL,
+    output_mode text DEFAULT 'selected'::text NOT NULL,
+    CONSTRAINT collection_output_cardinality CHECK ((((expected_members IS NOT NULL) AND (expected_members >= 0) AND (written_members <= expected_members)) OR ((output_mode = 'whole_query'::text) AND (expected_members IS NULL) AND (state <> 'complete'::text)))),
+    CONSTRAINT collection_output_complete_cardinality CHECK (((state <> 'complete'::text) OR ((expected_members IS NOT NULL) AND (written_members = expected_members)))),
+    CONSTRAINT collection_source_output_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_source_output_check2 CHECK (((written_members = 0) = (after_subject_id IS NULL))),
+    CONSTRAINT collection_source_output_member_count_check CHECK ((member_count >= 0)),
+    CONSTRAINT collection_source_output_member_fence_check CHECK ((member_fence >= 0)),
+    CONSTRAINT collection_source_output_output_mode_check CHECK ((output_mode = ANY (ARRAY['selected'::text, 'whole_query'::text]))),
+    CONSTRAINT collection_source_output_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT collection_source_output_source_generation_check CHECK ((source_generation >= 0)),
+    CONSTRAINT collection_source_output_state_check CHECK ((state = ANY (ARRAY['building'::text, 'complete'::text, 'cancelled'::text]))),
+    CONSTRAINT collection_source_output_written_members_check CHECK ((written_members >= 0)),
+    CONSTRAINT collection_source_output_pkey PRIMARY KEY (route, collection_id, generation)
+);
+
+CREATE TABLE library.collection_source_output_head (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    source_generation bigint NOT NULL,
+    CONSTRAINT collection_source_output_head_source_generation_check CHECK ((source_generation >= 0)),
+    CONSTRAINT collection_source_output_head_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_source_output_member (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    original_subject_id uuid,
+    CONSTRAINT collection_source_output_member_pkey PRIMARY KEY (route, collection_id, generation, subject_id)
+);
+
+CREATE TABLE library.collection_source_output_publication (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    account_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    source_generation bigint NOT NULL,
+    expected_members bigint NOT NULL,
+    member_fence bigint NOT NULL,
+    collection_fence bigint NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    transaction_id uuid NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    CONSTRAINT collection_source_output_publication_collection_fence_check CHECK ((collection_fence >= 0)),
+    CONSTRAINT collection_source_output_publication_expected_members_check CHECK ((expected_members >= 0)),
+    CONSTRAINT collection_source_output_publication_incarnation_check CHECK ((octet_length(incarnation) BETWEEN 1 AND 128)),
+    CONSTRAINT collection_source_output_publication_member_fence_check CHECK ((member_fence >= 0)),
+    CONSTRAINT collection_source_output_publication_source_generation_check CHECK ((source_generation > 0)),
+    CONSTRAINT collection_source_output_publication_pkey PRIMARY KEY (route, collection_id, generation)
+);
+
+CREATE TABLE library.collection_structure_history (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    change_no bigint NOT NULL,
+    change_id uuid DEFAULT gen_random_uuid() NOT NULL,
+    recorded_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
+    transaction_id uuid NOT NULL,
+    change_kind text NOT NULL,
+    member_id uuid NOT NULL,
+    target_family text NOT NULL,
+    target_id uuid NOT NULL,
+    member_revision bigint NOT NULL,
+    before_state jsonb,
+    after_state jsonb,
+    CONSTRAINT collection_structure_history_change_kind_check CHECK ((change_kind = ANY (ARRAY['added'::text, 'note_changed'::text, 'moved'::text, 'deleted'::text, 'restored'::text, 'transferred_in'::text, 'transferred_out'::text]))),
+    CONSTRAINT collection_structure_history_change_no_check CHECK ((change_no >= 1)),
+    CONSTRAINT collection_structure_history_check CHECK ((octet_length((COALESCE((before_state)::text, ''::text) || COALESCE((after_state)::text, ''::text))) <= 32768)),
+    CONSTRAINT collection_structure_history_member_revision_check CHECK ((member_revision >= 1)),
+    CONSTRAINT collection_structure_history_pkey PRIMARY KEY (route, collection_id, change_no),
+    CONSTRAINT collection_structure_history_route_collection_id_change_id_key UNIQUE (route, collection_id, change_id)
+);
+
+CREATE TABLE library.collection_structure_history_head (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    next_change_no bigint DEFAULT 0 NOT NULL,
+    unknown_before_tracking boolean CONSTRAINT collection_structure_history_h_unknown_before_tracking_not_null NOT NULL,
+    has_pruned_gaps boolean DEFAULT false NOT NULL,
+    CONSTRAINT collection_structure_history_head_next_change_no_check CHECK ((next_change_no >= 0)),
+    CONSTRAINT collection_structure_history_head_pkey PRIMARY KEY (route, collection_id)
+);
+
+CREATE TABLE library.collection_structure_pending_change (
+    transaction_id uuid NOT NULL,
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    before_state jsonb NOT NULL,
+    CONSTRAINT collection_structure_pending_change_before_state_check CHECK ((octet_length((before_state)::text) <= 32768)),
+    CONSTRAINT collection_structure_pending_change_pkey PRIMARY KEY (transaction_id, route, collection_id, member_id)
+);
+
+CREATE TABLE library.consumption_statistics_installation (
+    singleton boolean DEFAULT true NOT NULL,
+    version integer NOT NULL,
+    complete boolean NOT NULL,
+    CONSTRAINT consumption_statistics_installation_singleton_check CHECK (singleton),
+    CONSTRAINT consumption_statistics_installation_version_check CHECK ((version = 1)),
+    CONSTRAINT consumption_statistics_installation_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE library.consumption_statistics_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    retained_sessions bigint NOT NULL,
+    completed_occurrences bigint NOT NULL,
+    completed_subjects bigint NOT NULL,
+    unknown_profile_completed bigint NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT consumption_statistics_owner_check CHECK ((completed_subjects <= completed_occurrences)),
+    CONSTRAINT consumption_statistics_owner_check1 CHECK ((unknown_profile_completed <= completed_occurrences)),
+    CONSTRAINT consumption_statistics_owner_check2 CHECK ((completed_occurrences <= retained_sessions)),
+    CONSTRAINT consumption_statistics_owner_completed_occurrences_check CHECK ((completed_occurrences >= 0)),
+    CONSTRAINT consumption_statistics_owner_completed_subjects_check CHECK ((completed_subjects >= 0)),
+    CONSTRAINT consumption_statistics_owner_retained_sessions_check CHECK ((retained_sessions >= 0)),
+    CONSTRAINT consumption_statistics_owner_unknown_profile_completed_check CHECK ((unknown_profile_completed >= 0)),
+    CONSTRAINT consumption_statistics_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.consumption_statistics_subject (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    retained_sessions bigint NOT NULL,
+    completed_occurrences bigint NOT NULL,
+    CONSTRAINT consumption_statistics_subject_check CHECK ((completed_occurrences <= retained_sessions)),
+    CONSTRAINT consumption_statistics_subject_completed_occurrences_check CHECK ((completed_occurrences >= 0)),
+    CONSTRAINT consumption_statistics_subject_retained_sessions_check CHECK ((retained_sessions >= 0)),
+    CONSTRAINT consumption_statistics_subject_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.copy (
+    route integer NOT NULL,
+    copy_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    status text NOT NULL,
+    platform_id uuid,
+    external_item_id text,
+    platform_account text,
+    location text,
+    source text,
+    acquired_on date,
+    disposed_on date,
+    note text,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    library_profile_pin jsonb,
+    kind text,
+    deletion_id uuid,
+    deleted_at timestamp with time zone,
+    restore_until timestamp with time zone,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    kind_profile_pin jsonb,
+    status_profile_pin jsonb,
+    media_condition jsonb,
+    packaging_condition jsonb,
+    CONSTRAINT copy_check CHECK ((route = ((get_byte(uuid_send(copy_id), 10) * 256) + get_byte(uuid_send(copy_id), 11)))),
+    CONSTRAINT copy_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT copy_external_item_id_check CHECK (((external_item_id IS NULL) OR ((platform_id IS NOT NULL) AND (char_length(external_item_id) BETWEEN 1 AND 200)))),
+    CONSTRAINT copy_kind_profile_pin_check CHECK (((kind_profile_pin IS NULL) OR library.library_profile_pin_valid(kind_profile_pin))),
+    CONSTRAINT copy_library_profile_kind_check CHECK (((library_profile_pin IS NULL) OR ((kind IS NOT NULL) AND (char_length(kind) > 0)))),
+    CONSTRAINT copy_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT copy_location_check CHECK (((location IS NULL) OR (char_length(location) <= 200))),
+    CONSTRAINT copy_media_condition_check CHECK (library.copy_condition_observation_valid(media_condition)),
+    CONSTRAINT copy_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
+    CONSTRAINT copy_packaging_condition_check CHECK (library.copy_condition_observation_valid(packaging_condition)),
+    CONSTRAINT copy_platform_account_check CHECK (((platform_account IS NULL) OR ((platform_id IS NOT NULL) AND (char_length(platform_account) BETWEEN 1 AND 200)))),
+    CONSTRAINT copy_retention_episode CHECK ((((deletion_id IS NULL) AND (deleted_at IS NULL) AND (restore_until IS NULL)) OR ((deletion_id IS NOT NULL) AND (deleted_at IS NOT NULL) AND (restore_until IS NOT NULL) AND (restore_until = (deleted_at + '720:00:00'::interval))))),
+    CONSTRAINT copy_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT copy_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT copy_source_check CHECK (((source IS NULL) OR (char_length(source) <= 200))),
+    CONSTRAINT copy_status_profile_pin_check CHECK (((status_profile_pin IS NULL) OR library.library_profile_pin_valid(status_profile_pin))),
+    CONSTRAINT copy_pkey PRIMARY KEY (route, copy_id)
+);
+
+COMMENT ON COLUMN library.copy.media_condition IS 'Private physical media observation with its exact accepting profile pin; SQL NULL means not recorded.';
+
+COMMENT ON COLUMN library.copy.packaging_condition IS 'Private physical packaging observation with its exact accepting profile pin; SQL NULL means not recorded.';
+
+CREATE TABLE library.copy_archive_progress_apply (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    review_id uuid NOT NULL,
+    request_key_hash bytea NOT NULL,
+    state text NOT NULL,
+    next_step integer DEFAULT 0 NOT NULL,
+    active_step integer,
+    session_id uuid,
+    error_code text,
+    updated_at timestamp with time zone NOT NULL,
+    session_revision integer,
+    active_started boolean DEFAULT false NOT NULL,
+    active_command jsonb,
+    CONSTRAINT copy_archive_progress_active_command_check CHECK ((((active_step IS NULL) = (active_command IS NULL)) AND ((active_step IS NOT NULL) OR (active_started = false)))),
+    CONSTRAINT copy_archive_progress_apply_active_command_check CHECK (((active_command IS NULL) OR ((jsonb_typeof(active_command) = 'object'::text) AND (octet_length((active_command)::text) <= 8192)))),
+    CONSTRAINT copy_archive_progress_apply_active_step_check CHECK ((active_step BETWEEN 0 AND 9)),
+    CONSTRAINT copy_archive_progress_apply_next_step_check CHECK ((next_step BETWEEN 0 AND 10)),
+    CONSTRAINT copy_archive_progress_apply_request_key_hash_check CHECK ((octet_length(request_key_hash) = 32)),
+    CONSTRAINT copy_archive_progress_apply_session_revision_check CHECK ((session_revision BETWEEN 1 AND 2147483646)),
+    CONSTRAINT copy_archive_progress_apply_state_check CHECK ((state = ANY (ARRAY['applying'::text, 'partial'::text, 'applied'::text, 'stale'::text, 'failed'::text]))),
+    CONSTRAINT copy_archive_progress_apply_pkey PRIMARY KEY (route, account_id, upload_id, review_id),
+    CONSTRAINT copy_archive_progress_apply_route_account_id_upload_id_requ_key UNIQUE (route, account_id, upload_id, request_key_hash)
+);
+
+CREATE TABLE library.copy_archive_progress_review (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    review_id uuid NOT NULL,
+    source_session_id uuid NOT NULL,
+    source_ordinal integer NOT NULL,
+    subject_id uuid NOT NULL,
+    binding jsonb NOT NULL,
+    request_key_hash bytea NOT NULL,
+    input_digest bytea NOT NULL,
+    evidence jsonb NOT NULL,
+    evidence_bytes integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT copy_archive_progress_review_binding_check CHECK ((octet_length((binding)::text) <= 8192)),
+    CONSTRAINT copy_archive_progress_review_evidence_bytes_check CHECK ((evidence_bytes BETWEEN 0 AND 32768)),
+    CONSTRAINT copy_archive_progress_review_evidence_check CHECK ((octet_length((evidence)::text) <= 32768)),
+    CONSTRAINT copy_archive_progress_review_input_digest_check CHECK ((octet_length(input_digest) = 32)),
+    CONSTRAINT copy_archive_progress_review_request_key_hash_check CHECK ((octet_length(request_key_hash) = 32)),
+    CONSTRAINT copy_archive_progress_review_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT copy_archive_progress_review_source_ordinal_check CHECK ((source_ordinal BETWEEN 0 AND 99999)),
+    CONSTRAINT copy_archive_progress_review_pkey PRIMARY KEY (route, account_id, upload_id, review_id),
+    CONSTRAINT copy_archive_progress_review_route_account_id_upload_id_req_key UNIQUE (route, account_id, upload_id, request_key_hash)
+);
+
+CREATE TABLE library.copy_archive_row (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    evidence jsonb NOT NULL,
+    section text DEFAULT 'holdings'::text NOT NULL,
+    source_session_id uuid,
+    source_unit_id text,
+    CONSTRAINT copy_archive_row_evidence_check CHECK ((octet_length((evidence)::text) <= 131072)),
+    CONSTRAINT copy_archive_row_ordinal_check CHECK ((ordinal BETWEEN 0 AND 99999)),
+    CONSTRAINT copy_archive_row_section_check CHECK ((section = ANY (ARRAY['holdings'::text, 'sessions'::text, 'units'::text]))),
+    CONSTRAINT copy_archive_row_source_check CHECK ((((section = 'holdings'::text) AND (source_session_id IS NULL) AND (source_unit_id IS NULL)) OR ((section = 'sessions'::text) AND (source_session_id IS NOT NULL) AND (source_unit_id IS NULL)) OR ((section = 'units'::text) AND (source_session_id IS NOT NULL) AND (source_unit_id IS NOT NULL)))),
+    CONSTRAINT copy_archive_row_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
+);
+
+CREATE TABLE library.copy_archive_upload (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    manifest jsonb NOT NULL,
+    coverage jsonb NOT NULL,
+    holding_count integer NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    cancelled boolean DEFAULT false NOT NULL,
+    removing boolean DEFAULT false NOT NULL,
+    progress_count integer DEFAULT 0 NOT NULL,
+    review_count integer DEFAULT 0 NOT NULL,
+    review_bytes integer DEFAULT 0 NOT NULL,
+    CONSTRAINT copy_archive_upload_coverage_check CHECK ((octet_length((coverage)::text) <= 8192)),
+    CONSTRAINT copy_archive_upload_holding_count_check CHECK ((holding_count BETWEEN 0 AND 4096)),
+    CONSTRAINT copy_archive_upload_manifest_check CHECK ((octet_length((manifest)::text) <= 131072)),
+    CONSTRAINT copy_archive_upload_progress_count_check CHECK ((progress_count BETWEEN 0 AND 100000)),
+    CONSTRAINT copy_archive_upload_review_bytes_check CHECK ((review_bytes BETWEEN 0 AND 33554432)),
+    CONSTRAINT copy_archive_upload_review_count_check CHECK ((review_count BETWEEN 0 AND 4096)),
+    CONSTRAINT copy_archive_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT copy_archive_upload_pkey PRIMARY KEY (route, account_id),
+    CONSTRAINT copy_archive_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id)
+);
+
+CREATE TABLE library.copy_loan (
+    route integer NOT NULL,
+    loan_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    copy_id uuid NOT NULL,
+    direction text NOT NULL,
+    counterparty_kind text NOT NULL,
+    counterparty_name text,
+    counterparty_person_id uuid,
+    started_on date NOT NULL,
+    due_on date,
+    returned_on date,
+    revision integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    voided_on date,
+    CONSTRAINT copy_loan_direction CHECK ((direction = ANY (ARRAY['lent'::text, 'borrowed'::text]))),
+    CONSTRAINT copy_loan_due_after_start CHECK (((due_on IS NULL) OR (due_on >= started_on))),
+    CONSTRAINT copy_loan_party_kind CHECK ((counterparty_kind = ANY (ARRAY['name'::text, 'person'::text]))),
+    CONSTRAINT copy_loan_party_person_partition CHECK (((counterparty_person_id IS NULL) OR ((route >> 4) = (((get_byte(uuid_send(counterparty_person_id), 10) * 256) + get_byte(uuid_send(counterparty_person_id), 11)) >> 4)))),
+    CONSTRAINT copy_loan_party_shape CHECK ((((counterparty_kind = 'name'::text) AND (counterparty_name IS NOT NULL) AND (counterparty_person_id IS NULL) AND (char_length(counterparty_name) BETWEEN 1 AND 300)) OR ((counterparty_kind = 'person'::text) AND (counterparty_name IS NULL) AND (counterparty_person_id IS NOT NULL)))),
+    CONSTRAINT copy_loan_revision_positive CHECK ((revision BETWEEN 1 AND 2147483647)),
+    CONSTRAINT copy_loan_route_account CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT copy_loan_route_copy CHECK ((route = ((get_byte(uuid_send(copy_id), 10) * 256) + get_byte(uuid_send(copy_id), 11)))),
+    CONSTRAINT copy_loan_route_id CHECK ((route = ((get_byte(uuid_send(loan_id), 10) * 256) + get_byte(uuid_send(loan_id), 11)))),
+    CONSTRAINT copy_loan_terminal_exclusive CHECK (((returned_on IS NULL) OR (voided_on IS NULL))),
+    CONSTRAINT copy_loan_pkey PRIMARY KEY (route, loan_id)
+);
+
+COMMENT ON TABLE library.copy_loan IS 'Private owner loan history. copy_id is intentionally not a foreign key so closed history survives copy deletion; terminal owner erasure removes loan and generation rows in bounded pages.';
+
+COMMENT ON COLUMN library.copy_loan.counterparty_name IS 'Exact private name text; it is never normalized or matched to a person.';
+
+CREATE TABLE library.copy_loan_generation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation integer DEFAULT 1 NOT NULL,
+    CONSTRAINT copy_loan_generation_account_route CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT copy_loan_generation_positive CHECK ((generation BETWEEN 1 AND 2147483647)),
+    CONSTRAINT copy_loan_generation_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.diary_navigation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    navigation_id uuid NOT NULL,
+    caller text NOT NULL,
+    epoch integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    CONSTRAINT diary_navigation_caller_check CHECK ((length(caller) = 64)),
+    CONSTRAINT diary_navigation_check CHECK ((expires_at > created_at)),
+    CONSTRAINT diary_navigation_epoch_check CHECK ((epoch > 0)),
+    CONSTRAINT diary_navigation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT diary_navigation_slot_check CHECK ((slot BETWEEN 0 AND 7)),
+    CONSTRAINT diary_navigation_pkey PRIMARY KEY (route, account_id, slot),
+    CONSTRAINT diary_navigation_route_account_id_navigation_id_key UNIQUE (route, account_id, navigation_id)
+);
+
+CREATE TABLE library.entry (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    requested_subject_id uuid,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    activity_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    type_id uuid,
+    type_source_id uuid,
+    type_source_partition integer,
+    type_source_epoch integer,
+    type_source_position bigint,
+    incarnation_id uuid,
+    library_profile_pin jsonb,
+    owner_write_seq bigint,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT entry_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
+    CONSTRAINT entry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT entry_owner_write_seq_check CHECK ((owner_write_seq > 0)),
+    CONSTRAINT entry_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT entry_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_type_observation_check CHECK ((((type_id IS NULL) AND (type_source_id IS NULL) AND (type_source_partition IS NULL) AND (type_source_epoch IS NULL) AND (type_source_position IS NULL)) OR ((type_id IS NOT NULL) AND (type_source_id IS NOT NULL) AND (type_source_partition IS NOT NULL) AND (type_source_epoch IS NOT NULL) AND (type_source_position IS NOT NULL) AND (type_source_partition BETWEEN 0 AND 4095) AND (type_source_epoch >= 1) AND (type_source_position >= 0) AND (type_source_partition = (((get_byte(uuid_send(type_source_id), 10) * 256) + get_byte(uuid_send(type_source_id), 11)) >> 4))))),
+    CONSTRAINT entry_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.entry_annotation_review (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    review_id uuid NOT NULL,
+    epoch uuid NOT NULL,
+    state text DEFAULT 'open'::text NOT NULL,
+    item_count smallint NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    purge_after timestamp with time zone NOT NULL,
+    CONSTRAINT entry_annotation_review_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_annotation_review_check1 CHECK ((route = ((get_byte(uuid_send(review_id), 10) * 256) + get_byte(uuid_send(review_id), 11)))),
+    CONSTRAINT entry_annotation_review_check2 CHECK ((route = ((get_byte(uuid_send(epoch), 10) * 256) + get_byte(uuid_send(epoch), 11)))),
+    CONSTRAINT entry_annotation_review_check3 CHECK ((expires_at = (created_at + '00:15:00'::interval))),
+    CONSTRAINT entry_annotation_review_check4 CHECK ((purge_after = (expires_at + '00:15:00'::interval))),
+    CONSTRAINT entry_annotation_review_item_count_check CHECK ((item_count BETWEEN 1 AND 16)),
+    CONSTRAINT entry_annotation_review_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_annotation_review_state_check CHECK ((state = ANY (ARRAY['open'::text, 'confirmed'::text, 'cancelled'::text, 'expired'::text]))),
+    CONSTRAINT entry_annotation_review_pkey PRIMARY KEY (route, account_id, review_id),
+    CONSTRAINT entry_annotation_review_route_account_id_epoch_key UNIQUE (route, account_id, epoch)
+);
+
+COMMENT ON TABLE library.entry_annotation_review IS 'Finite private owner review state for exact selected entry annotation corrections. The owner and epoch bind selection and receipt identities; expiry and terminal erasure remove the bounded composition.';
+
+CREATE TABLE library.entry_annotation_review_item (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    review_id uuid NOT NULL,
+    "position" smallint NOT NULL,
+    subject_id uuid NOT NULL,
+    entry_incarnation_id uuid NOT NULL,
+    entry_revision integer NOT NULL,
+    annotation_revision integer,
+    note_op text NOT NULL,
+    note_value text,
+    priority_op text NOT NULL,
+    priority_value smallint,
+    preview_state text NOT NULL,
+    outcome text,
+    request_id uuid NOT NULL,
+    CONSTRAINT entry_annotation_review_item_annotation_revision_check CHECK ((annotation_revision BETWEEN 0 AND 2147483646)),
+    CONSTRAINT entry_annotation_review_item_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_annotation_review_item_check1 CHECK ((route = ((get_byte(uuid_send(review_id), 10) * 256) + get_byte(uuid_send(review_id), 11)))),
+    CONSTRAINT entry_annotation_review_item_check2 CHECK ((route = ((get_byte(uuid_send(entry_incarnation_id), 10) * 256) + get_byte(uuid_send(entry_incarnation_id), 11)))),
+    CONSTRAINT entry_annotation_review_item_check3 CHECK ((route = ((get_byte(uuid_send(request_id), 10) * 256) + get_byte(uuid_send(request_id), 11)))),
+    CONSTRAINT entry_annotation_review_item_check4 CHECK ((((note_op = 'set'::text) AND (note_value IS NOT NULL) AND (octet_length(note_value) BETWEEN 1 AND 4096)) OR ((note_op = ANY (ARRAY['preserve'::text, 'clear'::text])) AND (note_value IS NULL)))),
+    CONSTRAINT entry_annotation_review_item_check5 CHECK ((((priority_op = 'set'::text) AND (priority_value IS NOT NULL) AND (priority_value BETWEEN 1 AND 100)) OR ((priority_op = ANY (ARRAY['preserve'::text, 'clear'::text])) AND (priority_value IS NULL)))),
+    CONSTRAINT entry_annotation_review_item_entry_revision_check CHECK ((entry_revision BETWEEN 1 AND 2147483646)),
+    CONSTRAINT entry_annotation_review_item_note_op_check CHECK ((note_op = ANY (ARRAY['preserve'::text, 'set'::text, 'clear'::text]))),
+    CONSTRAINT entry_annotation_review_item_outcome_check CHECK (((outcome IS NULL) OR (outcome = ANY (ARRAY['accepted'::text, 'unchanged'::text, 'stale'::text, 'unavailable'::text, 'not-started'::text])))),
+    CONSTRAINT entry_annotation_review_item_position_check CHECK (("position" BETWEEN 0 AND 15)),
+    CONSTRAINT entry_annotation_review_item_preview_state_check CHECK ((preview_state = ANY (ARRAY['ready'::text, 'stale'::text, 'unavailable'::text]))),
+    CONSTRAINT entry_annotation_review_item_priority_op_check CHECK ((priority_op = ANY (ARRAY['preserve'::text, 'set'::text, 'clear'::text]))),
+    CONSTRAINT entry_annotation_review_item_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_annotation_review_item_pkey PRIMARY KEY (route, account_id, review_id, "position"),
+    CONSTRAINT entry_annotation_review_item_route_account_id_request_id_key UNIQUE (route, account_id, request_id),
+    CONSTRAINT entry_annotation_review_item_route_account_id_review_id_sub_key UNIQUE (route, account_id, review_id, subject_id)
+);
+
+COMMENT ON TABLE library.entry_annotation_review_item IS 'At most sixteen fixed selected operands per private review. Set note bytes obey the native 4096-byte limit; item writes use the existing annotation command receipt.';
+
+CREATE TABLE library.entry_clear (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    owner_write_seq bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT entry_clear_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_clear_owner_write_seq_check CHECK ((owner_write_seq > 0)),
+    CONSTRAINT entry_clear_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_clear_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+COMMENT ON TABLE library.entry_clear IS 'Latest private original-keyed clear order. Reduction evidence only, never live entry or owner presence. Retained independently of Undo payload expiry until terminal account erasure.';
+
+CREATE TABLE library.entry_deleted (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    requested_subject_id uuid,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    activity_at timestamp with time zone,
+    finished_at timestamp with time zone,
+    type_id uuid,
+    type_source_id uuid,
+    type_source_partition integer,
+    type_source_epoch integer,
+    type_source_position bigint,
+    incarnation_id uuid NOT NULL,
+    library_profile_pin jsonb,
+    deletion_id uuid NOT NULL,
+    deleted_revision integer NOT NULL,
+    deleted_at timestamp with time zone NOT NULL,
+    restore_until timestamp with time zone NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    owner_write_seq bigint,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT entry_deleted_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
+    CONSTRAINT entry_deleted_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_deleted_legacy_state_check CHECK (((library_profile_pin IS NOT NULL) OR (state = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text])))),
+    CONSTRAINT entry_deleted_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT entry_deleted_owner_write_seq_check CHECK ((owner_write_seq > 0)),
+    CONSTRAINT entry_deleted_restore_window CHECK ((restore_until = (deleted_at + '720:00:00'::interval))),
+    CONSTRAINT entry_deleted_revision_check CHECK ((revision BETWEEN 1 AND 2147483644)),
+    CONSTRAINT entry_deleted_revision_step CHECK ((deleted_revision = (revision + 1))),
+    CONSTRAINT entry_deleted_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_deleted_type_observation_check CHECK ((((type_id IS NULL) AND (type_source_id IS NULL) AND (type_source_partition IS NULL) AND (type_source_epoch IS NULL) AND (type_source_position IS NULL)) OR ((type_id IS NOT NULL) AND (type_source_id IS NOT NULL) AND (type_source_partition IS NOT NULL) AND (type_source_epoch IS NOT NULL) AND (type_source_position IS NOT NULL) AND (type_source_partition BETWEEN 0 AND 4095) AND (type_source_epoch >= 1) AND (type_source_position >= 0) AND (type_source_partition = (((get_byte(uuid_send(type_source_id), 10) * 256) + get_byte(uuid_send(type_source_id), 11)) >> 4))))),
+    CONSTRAINT entry_deleted_pkey PRIMARY KEY (route, account_id, deletion_id)
+);
+
+CREATE TABLE library.entry_personal_fact (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    fact_id uuid NOT NULL,
+    annotation_revision integer DEFAULT 0 NOT NULL,
+    note text,
+    priority smallint,
+    annotation_updated_at timestamp with time zone,
+    annotation_transaction_id uuid,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    applied_subject_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT entry_personal_fact_annotation_audit_check CHECK ((((annotation_revision = 0) AND (note IS NULL) AND (priority IS NULL) AND (annotation_updated_at IS NULL) AND (annotation_transaction_id IS NULL)) OR ((annotation_revision > 0) AND (annotation_updated_at IS NOT NULL) AND (annotation_transaction_id IS NOT NULL)))),
+    CONSTRAINT entry_personal_fact_applied_subject_ids_limit CHECK (((cardinality(applied_subject_ids) <= 32) AND (array_position(applied_subject_ids, NULL::uuid) IS NULL))),
+    CONSTRAINT entry_personal_fact_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_personal_fact_fact_route_check CHECK ((route = ((get_byte(uuid_send(fact_id), 10) * 256) + get_byte(uuid_send(fact_id), 11)))),
+    CONSTRAINT entry_personal_fact_note_check CHECK (((note IS NULL) OR (octet_length(note) BETWEEN 1 AND 4096))),
+    CONSTRAINT entry_personal_fact_priority_check CHECK (((priority IS NULL) OR (priority BETWEEN 1 AND 100))),
+    CONSTRAINT entry_personal_fact_revision_check CHECK ((annotation_revision BETWEEN 0 AND 2147483646)),
+    CONSTRAINT entry_personal_fact_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_personal_fact_fact_id_key UNIQUE (route, account_id, fact_id),
+    CONSTRAINT entry_personal_fact_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.entry_source_observation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    provider text NOT NULL COLLATE pg_catalog."C",
+    record_id text NOT NULL COLLATE pg_catalog."C",
+    revision integer NOT NULL,
+    privacy_status text NOT NULL,
+    privacy_meaning text,
+    privacy_source_value text,
+    source_created_status text NOT NULL,
+    source_created_value text,
+    source_created_precision text,
+    source_created_zone text,
+    source_updated_status text NOT NULL,
+    source_updated_value text,
+    source_updated_precision text,
+    source_updated_zone text,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT entry_source_observation_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_source_observation_created_check CHECK ((((source_created_status = 'known'::text) AND (source_created_value IS NOT NULL) AND (octet_length(source_created_value) BETWEEN 4 AND 64) AND (source_created_precision IS NOT NULL) AND (source_created_precision = ANY (ARRAY['year'::text, 'month'::text, 'day'::text, 'minute'::text, 'second'::text, 'fraction'::text])) AND (source_created_zone IS NOT NULL) AND (source_created_zone = ANY (ARRAY['utc'::text, 'offset'::text, 'unknown'::text]))) OR ((source_created_status = 'unknown'::text) AND ((source_created_value IS NULL) OR (octet_length(source_created_value) BETWEEN 1 AND 64)) AND (source_created_precision IS NULL) AND (source_created_zone IS NULL)) OR ((source_created_status = ANY (ARRAY['absent'::text, 'cleared'::text])) AND (source_created_value IS NULL) AND (source_created_precision IS NULL) AND (source_created_zone IS NULL)))),
+    CONSTRAINT entry_source_observation_privacy_check CHECK ((((privacy_status = 'known'::text) AND (privacy_meaning IS NOT NULL) AND (privacy_meaning = ANY (ARRAY['private'::text, 'source_visible'::text])) AND (privacy_source_value IS NULL)) OR ((privacy_status = 'unknown'::text) AND (privacy_meaning IS NULL) AND ((privacy_source_value IS NULL) OR (octet_length(privacy_source_value) BETWEEN 1 AND 192))) OR ((privacy_status = ANY (ARRAY['absent'::text, 'cleared'::text])) AND (privacy_meaning IS NULL) AND (privacy_source_value IS NULL)))),
+    CONSTRAINT entry_source_observation_provider_check CHECK ((octet_length(provider) BETWEEN 1 AND 64)),
+    CONSTRAINT entry_source_observation_record_id_check CHECK ((octet_length(record_id) BETWEEN 1 AND 192)),
+    CONSTRAINT entry_source_observation_revision_check CHECK ((revision BETWEEN 1 AND 2147483646)),
+    CONSTRAINT entry_source_observation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_source_observation_updated_check CHECK ((((source_updated_status = 'known'::text) AND (source_updated_value IS NOT NULL) AND (octet_length(source_updated_value) BETWEEN 4 AND 64) AND (source_updated_precision IS NOT NULL) AND (source_updated_precision = ANY (ARRAY['year'::text, 'month'::text, 'day'::text, 'minute'::text, 'second'::text, 'fraction'::text])) AND (source_updated_zone IS NOT NULL) AND (source_updated_zone = ANY (ARRAY['utc'::text, 'offset'::text, 'unknown'::text]))) OR ((source_updated_status = 'unknown'::text) AND ((source_updated_value IS NULL) OR (octet_length(source_updated_value) BETWEEN 1 AND 64)) AND (source_updated_precision IS NULL) AND (source_updated_zone IS NULL)) OR ((source_updated_status = ANY (ARRAY['absent'::text, 'cleared'::text])) AND (source_updated_value IS NULL) AND (source_updated_precision IS NULL) AND (source_updated_zone IS NULL)))),
+    CONSTRAINT entry_source_observation_pkey PRIMARY KEY (route, account_id, subject_id, provider, record_id)
+);
+
+CREATE TABLE library.entry_state_change (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    incarnation_id uuid NOT NULL,
+    prior_revision integer,
+    revision integer NOT NULL,
+    before_state text,
+    before_profile_pin jsonb,
+    after_state text NOT NULL,
+    after_profile_pin jsonb,
+    command_id uuid NOT NULL,
+    command_kind text NOT NULL,
+    changed_at timestamp with time zone NOT NULL,
+    coverage_complete boolean NOT NULL,
+    CONSTRAINT entry_state_change_after_profile_pin_check CHECK (((after_profile_pin IS NULL) OR library.library_profile_pin_valid(after_profile_pin))),
+    CONSTRAINT entry_state_change_before_profile_pin_check CHECK (((before_profile_pin IS NULL) OR library.library_profile_pin_valid(before_profile_pin))),
+    CONSTRAINT entry_state_change_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT entry_state_change_check1 CHECK ((((prior_revision IS NULL) AND (revision = 1) AND (before_state IS NULL) AND (before_profile_pin IS NULL)) OR ((prior_revision IS NOT NULL) AND (prior_revision >= 1) AND (revision = (prior_revision + 1)) AND (before_state IS NOT NULL)))),
+    CONSTRAINT entry_state_change_command_kind_check CHECK ((command_kind = ANY (ARRAY['library.entry.put'::text, 'library.entry.state.restore'::text]))),
+    CONSTRAINT entry_state_change_revision_check CHECK ((revision BETWEEN 1 AND 2147483644)),
+    CONSTRAINT entry_state_change_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT entry_state_change_pkey PRIMARY KEY (route, account_id, subject_id, incarnation_id, revision)
+);
+
+CREATE TABLE library.fact_source_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation bigint NOT NULL,
+    profile_migration_phase text DEFAULT 'legacy'::text NOT NULL,
+    profile_migration_digest text,
+    profile_migration_after uuid,
+    CONSTRAINT fact_source_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT fact_source_head_generation_check CHECK ((generation > 0)),
+    CONSTRAINT fact_source_head_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT profile_migration_control CHECK (((profile_migration_phase = ANY (ARRAY['legacy'::text, 'entry'::text, 'session'::text, 'copy'::text, 'ready'::text])) AND ((profile_migration_digest IS NULL) OR (profile_migration_digest ~ '^sha256:[0-9a-f]{64}$'::text)) AND ((profile_migration_phase = ANY (ARRAY['legacy'::text, 'ready'::text])) OR (profile_migration_digest IS NOT NULL)) AND ((profile_migration_phase <> ALL (ARRAY['legacy'::text, 'ready'::text])) OR (profile_migration_after IS NULL)))),
+    CONSTRAINT fact_source_head_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.follow (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    target_type text NOT NULL,
+    state text NOT NULL,
+    reason text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    target_account_kind text,
+    audience text DEFAULT 'private'::text NOT NULL,
+    CONSTRAINT follow_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
+    CONSTRAINT follow_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT follow_check1 CHECK (((reason = 'explicit'::text) OR (state = 'following'::text))),
+    CONSTRAINT follow_reason_check CHECK ((reason = ANY (ARRAY['explicit'::text, 'library'::text, 'membership'::text]))),
+    CONSTRAINT follow_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT follow_state_check CHECK ((state = ANY (ARRAY['following'::text, 'unfollowed'::text]))),
+    CONSTRAINT follow_target_account_kind_check CHECK (((target_account_kind IS NULL) OR ((target_type = 'subject'::text) AND (target_account_kind = ANY (ARRAY['actor'::text, 'organization'::text]))))),
+    CONSTRAINT follow_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_pkey PRIMARY KEY (route, account_id, target_id)
+);
+
+CREATE TABLE library.follow_count_account_signal (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    event_id text NOT NULL,
+    CONSTRAINT follow_count_account_signal_pkey PRIMARY KEY (route, account_id, event_id)
+);
+
+CREATE TABLE library.follow_count_account_work (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL,
+    after_id uuid,
+    scan_complete boolean DEFAULT false NOT NULL,
+    oldest_pending_at timestamp with time zone NOT NULL,
+    CONSTRAINT follow_count_account_work_revision_check CHECK ((revision > 0)),
+    CONSTRAINT follow_count_account_work_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.follow_count_destination (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    target_type text NOT NULL,
+    original_id uuid NOT NULL,
+    destination_route integer NOT NULL,
+    destination_id uuid NOT NULL,
+    CONSTRAINT follow_count_destination_pkey PRIMARY KEY (route, account_id, target_type, original_id, destination_route, destination_id)
+);
+
+CREATE TABLE library.follow_count_health (
+    node integer NOT NULL,
+    sampled_at timestamp with time zone,
+    oldest_pending_at timestamp with time zone,
+    members integer DEFAULT 0 NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    idle_at timestamp with time zone,
+    idle_effect_at timestamp with time zone,
+    idle_placement uuid,
+    idle_restore uuid,
+    CONSTRAINT follow_count_health_idle CHECK ((((idle_at IS NULL) AND (idle_effect_at IS NULL) AND (idle_placement IS NULL) AND (idle_restore IS NULL)) OR ((node = 0) AND (idle_at IS NOT NULL) AND (idle_effect_at IS NOT NULL) AND (idle_effect_at <= idle_at) AND (idle_placement IS NOT NULL) AND (idle_restore IS NOT NULL)))),
+    CONSTRAINT follow_count_health_members_check CHECK ((members >= 0)),
+    CONSTRAINT follow_count_health_node_check CHECK ((node BETWEEN 0 AND 4368)),
+    CONSTRAINT follow_count_health_pkey PRIMARY KEY (node)
+);
+
+CREATE TABLE library.follow_count_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    observed_live_count bigint DEFAULT 0 NOT NULL,
+    bootstrap_complete boolean DEFAULT false NOT NULL,
+    bootstrap_after uuid,
+    bootstrap_upper uuid,
+    bootstrap_started boolean DEFAULT false NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    CONSTRAINT follow_count_owner_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT follow_count_owner_observed_live_count_check CHECK ((observed_live_count >= 0)),
+    CONSTRAINT follow_count_owner_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT follow_count_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+COMMENT ON TABLE library.follow_count_owner IS 'Private source coverage, not a disclosed total. Missing or bootstrap_complete=false is unready. observed_live_count counts following pairs represented in follow_count_source only. No writer or reader here completes bootstrap.';
+
+CREATE TABLE library.follow_count_pair (
+    route integer NOT NULL,
+    target_type text NOT NULL,
+    target_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    original_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    eligible boolean NOT NULL,
+    CONSTRAINT follow_count_pair_revision_check CHECK ((revision > 0)),
+    CONSTRAINT follow_count_pair_pkey PRIMARY KEY (route, target_type, target_id, account_id, original_id)
+);
+
+CREATE TABLE library.follow_count_partition (
+    partition_no integer NOT NULL,
+    owner_route integer,
+    owner_id uuid,
+    discovery_started boolean DEFAULT false NOT NULL,
+    upper_route integer,
+    upper_owner uuid,
+    opened boolean DEFAULT false NOT NULL,
+    source_complete boolean DEFAULT false NOT NULL,
+    target_kind integer DEFAULT 0 NOT NULL,
+    target_after uuid,
+    target_route integer,
+    target_upper_route integer,
+    target_upper uuid,
+    target_started boolean DEFAULT false NOT NULL,
+    sampled_at timestamp with time zone,
+    oldest_pending_at timestamp with time zone,
+    CONSTRAINT follow_count_partition_target_kind_check CHECK ((target_kind BETWEEN 0 AND 3)),
+    CONSTRAINT follow_count_partition_pkey PRIMARY KEY (partition_no)
+);
+
+CREATE TABLE library.follow_count_source (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    target_type text NOT NULL,
+    target_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    source_following boolean NOT NULL,
+    desired_eligible boolean NOT NULL,
+    pending_since timestamp with time zone,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    CONSTRAINT follow_count_source_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT follow_count_source_check1 CHECK (((NOT desired_eligible) OR source_following)),
+    CONSTRAINT follow_count_source_revision_check CHECK ((revision > 0)),
+    CONSTRAINT follow_count_source_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT follow_count_source_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_count_source_pkey PRIMARY KEY (route, account_id, target_type, target_id)
+);
+
+COMMENT ON TABLE library.follow_count_source IS 'Current replacement per original, never a second graph or permission. Revision 1 is first observation, not legacy version zero. Retain negative rows and revisions until fenced terminal withdrawal and erasure. Delivery must reread current native account/follow under the account writer barrier.';
+
+CREATE TABLE library.follow_count_support (
+    route integer NOT NULL,
+    target_type text NOT NULL,
+    target_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    support bigint NOT NULL,
+    CONSTRAINT follow_count_support_support_check CHECK ((support >= 0)),
+    CONSTRAINT follow_count_support_pkey PRIMARY KEY (route, target_type, target_id, account_id)
+);
+
+CREATE TABLE library.follow_count_terminal_follower (
+    partition_no integer NOT NULL,
+    account_id uuid NOT NULL,
+    CONSTRAINT follow_count_terminal_follower_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT follow_count_terminal_follower_pkey PRIMARY KEY (partition_no, account_id)
+);
+
+CREATE TABLE library.follow_count_terminal_source (
+    partition_no integer NOT NULL,
+    account_id uuid NOT NULL,
+    local_complete boolean DEFAULT false NOT NULL,
+    oldest_pending_at timestamp with time zone,
+    CONSTRAINT follow_count_terminal_source_check CHECK ((local_complete OR (oldest_pending_at IS NOT NULL))),
+    CONSTRAINT follow_count_terminal_source_pkey PRIMARY KEY (partition_no, account_id)
+);
+
+CREATE TABLE library.follow_count_total (
+    route integer NOT NULL,
+    target_type text NOT NULL,
+    target_id uuid NOT NULL,
+    total bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT follow_count_total_target_type_check CHECK ((target_type = ANY (ARRAY['subject'::text, 'collection'::text, 'realm'::text, 'zone'::text, 'realm_category'::text]))),
+    CONSTRAINT follow_count_total_total_check CHECK ((total >= 0)),
+    CONSTRAINT follow_count_total_pkey PRIMARY KEY (route, target_type, target_id)
+);
+
+CREATE TABLE library.geo_subscription (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subscription_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    condition jsonb NOT NULL,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    enrolled_at timestamp with time zone,
+    CONSTRAINT geo_subscription_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT geo_subscription_check1 CHECK ((route = ((get_byte(uuid_send(subscription_id), 10) * 256) + get_byte(uuid_send(subscription_id), 11)))),
+    CONSTRAINT geo_subscription_check2 CHECK ((((state = 'active'::text) AND (enrolled_at IS NOT NULL) AND (enrolled_at = updated_at)) OR ((state = 'paused'::text) AND (enrolled_at IS NULL)))),
+    CONSTRAINT geo_subscription_condition_check CHECK (((jsonb_typeof(condition) = 'object'::text) AND (((condition ->> 'kind'::text) = ANY (ARRAY['area'::text, 'radius'::text])) IS TRUE) AND (octet_length((condition)::text) <= 2048))),
+    CONSTRAINT geo_subscription_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT geo_subscription_revision_check CHECK ((revision > 0)),
+    CONSTRAINT geo_subscription_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT geo_subscription_slot_check CHECK ((slot BETWEEN 1 AND 20)),
+    CONSTRAINT geo_subscription_state_check CHECK ((state = ANY (ARRAY['active'::text, 'paused'::text]))),
+    CONSTRAINT geo_subscription_updated_at_check CHECK (isfinite(updated_at)),
+    CONSTRAINT geo_subscription_pkey PRIMARY KEY (route, account_id, subscription_id),
+    CONSTRAINT geo_subscription_route_account_id_slot_key UNIQUE (route, account_id, slot),
+    CONSTRAINT geo_subscription_route_subscription_id_key UNIQUE (route, subscription_id)
+);
+
+CREATE TABLE library.hosted_reading (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    occurrence_id uuid NOT NULL,
+    target_post_id uuid,
+    target_document_id uuid,
+    target_revision_id uuid NOT NULL,
+    target_sha256 bytea NOT NULL,
+    document_block_id text,
+    document_offset integer,
+    revision bigint NOT NULL,
+    changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    activity_sequence bigint NOT NULL,
+    body_language text,
+    CONSTRAINT hosted_reading_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT hosted_reading_block_check CHECK (((document_block_id IS NULL) OR (char_length(document_block_id) BETWEEN 1 AND 128))),
+    CONSTRAINT hosted_reading_body_language_check CHECK (((body_language IS NULL) OR ((char_length(body_language) BETWEEN 1 AND 63) AND (body_language ~ '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$'::text)))),
+    CONSTRAINT hosted_reading_document_check CHECK (((target_document_id IS NULL) OR ((target_document_id <> catalogue_id) AND (SUBSTRING(uuid_send(target_document_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(target_revision_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2))))),
+    CONSTRAINT hosted_reading_offset_check CHECK (((document_offset IS NULL) OR (document_offset BETWEEN 0 AND 2097152))),
+    CONSTRAINT hosted_reading_position_check CHECK (((document_block_id IS NULL) = (document_offset IS NULL))),
+    CONSTRAINT hosted_reading_revision_check CHECK ((revision > 0)),
+    CONSTRAINT hosted_reading_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT hosted_reading_target_check CHECK (((target_post_id IS NULL) <> (target_document_id IS NULL))),
+    CONSTRAINT hosted_reading_target_sha256_check CHECK ((octet_length(target_sha256) = 32)),
+    CONSTRAINT hosted_reading_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE SEQUENCE library.hosted_reading_activity_sequence
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE library.hosted_reading_activity_sequence OWNED BY library.hosted_reading.activity_sequence;
+
+CREATE TABLE library.hosted_reading_fence (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    CONSTRAINT hosted_reading_fence_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT hosted_reading_fence_revision_check CHECK ((revision >= 0)),
+    CONSTRAINT hosted_reading_fence_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT hosted_reading_fence_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.identity_epoch_admitted_directory_positive (
+    partition_no integer CONSTRAINT identity_epoch_admitted_directory_positiv_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    scope_digest text CONSTRAINT identity_epoch_admitted_directory_positiv_scope_digest_not_null NOT NULL,
+    proof jsonb NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_admitted_directory_posit_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_admitted_directory_positive_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_admitted_directory_positive_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_admitted_directory_positive_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
+    CONSTRAINT identity_epoch_admitted_directory_positive_scope_digest_check CHECK ((scope_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_admitted_directory_positive_pkey PRIMARY KEY (partition_no, job_id, job_epoch)
+);
+
+CREATE TABLE library.identity_epoch_directory_sealed_first_apply (
+    partition_no integer CONSTRAINT identity_epoch_directory_sealed_first_app_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_seal_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_se_positive_ticket_transactio_not_null NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_directory_sealed_first_a_transaction_id_not_null NOT NULL,
+    owner_winner_digest text,
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_first_apply_owner_winner_check CHECK ((owner_winner_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_sealed_first_apply_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation)
+);
+
+CREATE TABLE library.identity_epoch_directory_writer_custody (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    directory_transaction_id uuid CONSTRAINT identity_epoch_directory_writ_directory_transaction_id_not_null NOT NULL,
+    positive_ticket_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_positive_ticket_transactio_not_null NOT NULL,
+    first_apply_transaction_id uuid CONSTRAINT identity_epoch_directory_wr_first_apply_transaction_id_not_null NOT NULL,
+    source_guard jsonb NOT NULL,
+    digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_directory_writer_custody_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_directory_writer_custody_digest_check CHECK ((digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_directory_writer_custody_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_directory_writer_custody_source_guard_check CHECK (((jsonb_typeof(source_guard) = 'object'::text) AND (octet_length((source_guard)::text) <= 256))),
+    CONSTRAINT identity_epoch_directory_writer_custody_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation)
+);
+
+CREATE TABLE library.identity_epoch_early_tombstone_adoption (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ad_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_ado_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    source_partition integer CONSTRAINT identity_epoch_early_tombstone_adopti_source_partition_not_null NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint CONSTRAINT identity_epoch_early_tombstone_adoptio_source_position_not_null NOT NULL,
+    source_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_a_source_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check CHECK ((partition_no <> source_partition)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_check1 CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_partition_check CHECK ((source_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_source_position_check CHECK ((source_position > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_adoption_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence)
+);
+
+CREATE TABLE library.identity_epoch_early_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_tic_copy_transaction_id_not_null NOT NULL,
+    disposition text NOT NULL,
+    proof jsonb NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_disposition_check CHECK ((disposition = ANY (ARRAY['tombstone-wins'::text, 'seal-wins'::text]))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_proof_check CHECK (((jsonb_typeof(proof) = 'object'::text) AND (octet_length((proof)::text) <= 4096))),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence)
+);
+
+CREATE TABLE library.identity_epoch_early_tombstone_withdrawal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    early_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wi_early_transaction_id_not_null NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_wit_copy_transaction_id_not_null NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_early_tombstone_withdraw_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_check CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_proof_digest_check CHECK ((proof_digest ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_early_tombstone_withdrawal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence)
+);
+
+CREATE TABLE library.identity_epoch_foreign_consumed_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid CONSTRAINT identity_epoch_foreign_consumed_ti_copy_transaction_id_not_null NOT NULL,
+    source_finish jsonb NOT NULL,
+    seal_digest text NOT NULL,
+    driver_manifest_digest text CONSTRAINT identity_epoch_foreign_consumed_driver_manifest_digest_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_ready jsonb NOT NULL,
+    owner_winner jsonb,
+    CONSTRAINT identity_epoch_consumed_owner_winner_check CHECK (((owner_winner IS NULL) OR COALESCE(((octet_length((owner_winner)::text) <= 256) AND (owner_winner = jsonb_build_object('state', 'matched', 'version', 1, 'rawDigest', (owner_winner ->> 'rawDigest'::text), 'digest', (owner_winner ->> 'digest'::text))) AND ((owner_winner ->> 'rawDigest'::text) ~ '^[0-9a-f]{64}$'::text) AND ((owner_winner ->> 'digest'::text) ~ '^[0-9a-f]{64}$'::text)), false))),
+    CONSTRAINT identity_epoch_foreign_consumed_ti_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_source_ready_check CHECK ((octet_length((source_ready)::text) <= 256)),
+    CONSTRAINT identity_epoch_foreign_consumed_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_delivery (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    original uuid NOT NULL,
+    binding_digest text NOT NULL,
+    disposition text NOT NULL,
+    after_partition integer,
+    after_account uuid,
+    exhausted boolean NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_delivery_after_partition_check CHECK ((after_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check CHECK ((partition_no = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check1 CHECK ((partition_no <> (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check2 CHECK (((after_partition IS NULL) = (after_account IS NULL))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_check3 CHECK (((NOT exhausted) OR ((disposition = 'NEW'::text) AND (after_account IS NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_delivery_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_account (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_new_accou_binding_digest_not_null NOT NULL,
+    revision bigint NOT NULL,
+    eligible boolean NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_new_accou_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_account_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_revision_check CHECK ((revision > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_account_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_ack (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    account_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_check CHECK ((partition_no = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_new_target (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_new_targe_binding_digest_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_new_targe_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_new_target_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_check CHECK ((partition_no = (((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_old_target (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    target_id uuid NOT NULL,
+    binding_digest text CONSTRAINT identity_epoch_foreign_follow_old_targe_binding_digest_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_foreign_follow_old_targe_transaction_id_not_null NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_old_target_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_check CHECK ((partition_no = (((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, binding_digest)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_recipient (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    disposition text NOT NULL,
+    account_id uuid NOT NULL,
+    blocked_home integer NOT NULL,
+    reason text NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_xid xid,
+    old_target_partition integer,
+    old_target_epoch integer,
+    old_target_position bigint,
+    old_target_transaction_id uuid,
+    old_copy_transaction_id uuid,
+    new_source_xid xid,
+    new_account_partition integer,
+    new_account_epoch integer,
+    new_account_position bigint,
+    new_account_transaction_id uuid,
+    new_account_revision bigint,
+    new_account_eligible boolean,
+    new_copy_transaction_id uuid,
+    new_account_refresh boolean DEFAULT false CONSTRAINT identity_epoch_new_target_account_refresh_nn NOT NULL,
+    new_account_copy_xid xid,
+    new_target_partition integer,
+    new_target_epoch integer,
+    new_target_position bigint,
+    new_target_transaction_id uuid,
+    new_target_copy_transaction_id uuid,
+    new_target_copy_xid xid,
+    new_account_ack_epoch integer,
+    new_account_ack_position bigint,
+    new_account_ack_transaction_id uuid,
+    new_account_ack_copy_transaction_id uuid,
+    CONSTRAINT identity_epoch_foreign_follow_new_account_shape CHECK ((((new_source_xid IS NULL) AND (new_account_partition IS NULL) AND (new_account_epoch IS NULL) AND (new_account_position IS NULL) AND (new_account_transaction_id IS NULL) AND (new_account_revision IS NULL) AND (new_account_eligible IS NULL) AND (new_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_source_xid IS NOT NULL) AND (new_account_partition IS NOT NULL) AND (new_account_partition = (((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) / 16)) AND (new_account_epoch IS NOT NULL) AND (new_account_epoch > 0) AND (new_account_position IS NOT NULL) AND (new_account_position > 0) AND (new_account_transaction_id IS NOT NULL) AND (new_account_revision IS NOT NULL) AND (new_account_revision > 0) AND (new_account_eligible IS NOT NULL) AND (new_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_new_ack_shape CHECK ((((new_target_copy_xid IS NULL) AND (new_account_ack_epoch IS NULL) AND (new_account_ack_position IS NULL) AND (new_account_ack_transaction_id IS NULL) AND (new_account_ack_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_target_copy_transaction_id IS NOT NULL) AND (new_target_copy_xid IS NOT NULL) AND (new_account_ack_epoch IS NOT NULL) AND (new_account_ack_epoch > 0) AND (new_account_ack_position IS NOT NULL) AND (new_account_ack_position > 0) AND (new_account_ack_transaction_id IS NOT NULL) AND (new_account_ack_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_new_target_shape CHECK ((((new_account_copy_xid IS NULL) AND (new_target_partition IS NULL) AND (new_target_epoch IS NULL) AND (new_target_position IS NULL) AND (new_target_transaction_id IS NULL) AND (new_target_copy_transaction_id IS NULL)) OR ((disposition = 'NEW'::text) AND (new_copy_transaction_id IS NOT NULL) AND (new_account_copy_xid IS NOT NULL) AND (new_target_partition IS NOT NULL) AND (new_target_partition BETWEEN 0 AND 4095) AND (new_target_epoch IS NOT NULL) AND (new_target_epoch > 0) AND (new_target_position IS NOT NULL) AND (new_target_position > 0) AND (new_target_transaction_id IS NOT NULL) AND (new_target_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_old_target_shape CHECK ((((source_xid IS NULL) AND (old_target_partition IS NULL) AND (old_target_epoch IS NULL) AND (old_target_position IS NULL) AND (old_target_transaction_id IS NULL) AND (old_copy_transaction_id IS NULL)) OR ((disposition = 'OLD'::text) AND (source_xid IS NOT NULL) AND (old_target_partition IS NOT NULL) AND (old_target_partition BETWEEN 0 AND 4095) AND (old_target_epoch IS NOT NULL) AND (old_target_epoch > 0) AND (old_target_position IS NOT NULL) AND (old_target_position > 0) AND (old_target_transaction_id IS NOT NULL) AND (old_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_blocked_home_check CHECK ((blocked_home BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_check CHECK ((blocked_home <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_reason_check CHECK ((reason = ANY (ARRAY['foreign-owner'::text, 'foreign-target'::text]))),
+    CONSTRAINT identity_epoch_foreign_follow_recipient_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit, disposition, account_id)
+);
+
+CREATE TABLE library.identity_epoch_foreign_follow_terminal (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    unit integer NOT NULL,
+    delivery_transaction_id uuid CONSTRAINT identity_epoch_foreign_follow__delivery_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_foreign_follow_terminal_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_terminal_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_foreign_follow_terminal_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit)
+);
+
+CREATE TABLE library.identity_epoch_foreign_receiving (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    receiving_partition integer NOT NULL,
+    receiving_epoch integer NOT NULL,
+    receiving_position bigint NOT NULL,
+    receiving_transaction_id uuid CONSTRAINT identity_epoch_foreign_receiv_receiving_transaction_id_not_null NOT NULL,
+    plan_transaction_id uuid NOT NULL,
+    seal_digest text NOT NULL,
+    settled boolean DEFAULT false NOT NULL,
+    CONSTRAINT identity_epoch_foreign_receiving_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_foreign_receiving_check1 CHECK ((receiving_partition <> partition_no)),
+    CONSTRAINT identity_epoch_foreign_receiving_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_foreign_receiving_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_partition_check CHECK ((receiving_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_foreign_receiving_receiving_position_check CHECK ((receiving_position > 0)),
+    CONSTRAINT identity_epoch_foreign_receiving_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_foreign_receiving_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key)
+);
+
+CREATE TABLE library.identity_epoch_mapping_follow_cursor (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    final_unit integer NOT NULL,
+    completion_epoch integer NOT NULL,
+    completion_position bigint CONSTRAINT identity_epoch_mapping_follow_curs_completion_position_not_null NOT NULL,
+    completion_transaction_id uuid CONSTRAINT identity_epoch_mapping_follo_completion_transaction_id_not_null NOT NULL,
+    after_unit integer NOT NULL,
+    active_unit integer,
+    disposition text NOT NULL,
+    after_partition integer,
+    after_account uuid,
+    exhausted boolean NOT NULL,
+    transaction_id uuid NOT NULL,
+    dispatch_after_unit integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_curs_dispatch_after_unit_not_null NOT NULL,
+    foreign_verified_after integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_after_not_null NOT NULL,
+    foreign_verified_count integer DEFAULT 0 CONSTRAINT identity_epoch_mapping_follow_c_foreign_verified_count_not_null NOT NULL,
+    foreign_verified_digest text,
+    foreign_verified_eof boolean DEFAULT false CONSTRAINT identity_epoch_mapping_follow_cur_foreign_verified_eof_not_null NOT NULL,
+    CONSTRAINT identity_epoch_mapping_follow_cursor_after_partition_check CHECK ((after_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_after_unit_check CHECK ((after_unit >= 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check1 CHECK ((after_unit <= final_unit)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check2 CHECK (((active_unit IS NULL) OR ((active_unit > after_unit) AND (active_unit <= final_unit)))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check3 CHECK (((after_partition IS NULL) = (after_account IS NULL))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check4 CHECK (((active_unit IS NOT NULL) OR ((disposition = 'OLD'::text) AND (after_account IS NULL)))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_check5 CHECK (((NOT exhausted) OR (active_unit IS NULL))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_completion_epoch_check CHECK ((completion_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_completion_position_check CHECK ((completion_position > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_dispatch_after_unit_check CHECK ((dispatch_after_unit >= 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text]))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_final_unit_check CHECK ((final_unit > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_verification_shape CHECK ((((foreign_verified_count = 0) AND (foreign_verified_after = 0) AND (foreign_verified_digest IS NULL) AND (NOT foreign_verified_eof)) OR (exhausted AND (foreign_verified_count > 0) AND (foreign_verified_count <= foreign_verified_after) AND (foreign_verified_after <= final_unit) AND (foreign_verified_digest IS NOT NULL) AND (foreign_verified_digest ~ '^[0-9a-f]{64}$'::text)))),
+    CONSTRAINT identity_epoch_mapping_follow_cursor_pkey PRIMARY KEY (partition_no, job_id, job_epoch)
+);
+
+CREATE TABLE library.identity_epoch_mapping_follow_original_handoff (
+    partition_no integer CONSTRAINT identity_epoch_mapping_follow_original_ha_partition_no_not_null NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint CONSTRAINT identity_epoch_mapping_follow_original_hando_job_epoch_not_null NOT NULL,
+    unit integer NOT NULL,
+    original uuid CONSTRAINT identity_epoch_mapping_follow_original_handof_original_not_null NOT NULL,
+    previous_terminal uuid CONSTRAINT identity_epoch_mapping_follow_origin_previous_terminal_not_null NOT NULL,
+    terminal uuid CONSTRAINT identity_epoch_mapping_follow_original_handof_terminal_not_null NOT NULL,
+    mapping_partition integer CONSTRAINT identity_epoch_mapping_follow_origin_mapping_partition_not_null NOT NULL,
+    mapping_epoch integer CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_epoch_not_null NOT NULL,
+    mapping_position bigint CONSTRAINT identity_epoch_mapping_follow_origina_mapping_position_not_null NOT NULL,
+    mapping_transaction_id uuid CONSTRAINT identity_epoch_mapping_follow_o_mapping_transaction_id_not_null NOT NULL,
+    transaction_id uuid CONSTRAINT identity_epoch_mapping_follow_original__transaction_id_not_null NOT NULL,
+    enrollment_xid xid,
+    owner_eof_epoch integer,
+    owner_eof_position bigint,
+    owner_eof_transaction_id uuid,
+    old_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_old_follow_dispatch_nn NOT NULL,
+    new_account_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_follow_dispatch_nn NOT NULL,
+    new_target_dispatch_complete boolean DEFAULT false CONSTRAINT identity_epoch_new_target_dispatch_nn NOT NULL,
+    owner_follow_epoch integer,
+    owner_follow_position bigint,
+    owner_follow_transaction_id uuid,
+    owner_follow_copy_transaction_id uuid,
+    CONSTRAINT identity_epoch_foreign_follow_owner_eof_shape CHECK ((((enrollment_xid IS NULL) AND (owner_eof_epoch IS NULL) AND (owner_eof_position IS NULL) AND (owner_eof_transaction_id IS NULL)) OR ((enrollment_xid IS NOT NULL) AND (owner_eof_epoch IS NOT NULL) AND (owner_eof_epoch > 0) AND (owner_eof_position IS NOT NULL) AND (owner_eof_position > 0) AND (owner_eof_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_mapping_follow_original_h_mapping_position_check CHECK ((mapping_position > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_hand_mapping_epoch_check CHECK ((mapping_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check1 CHECK ((mapping_partition = (((get_byte(uuid_send(original), 10) * 256) + get_byte(uuid_send(original), 11)) / 16))),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_check2 CHECK ((mapping_partition <> partition_no)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_unit_check CHECK ((unit > 0)),
+    CONSTRAINT identity_epoch_mapping_follow_owner_shape CHECK ((((owner_follow_epoch IS NULL) AND (owner_follow_position IS NULL) AND (owner_follow_transaction_id IS NULL) AND (owner_follow_copy_transaction_id IS NULL)) OR ((owner_follow_epoch IS NOT NULL) AND (owner_follow_epoch > 0) AND (owner_follow_position IS NOT NULL) AND (owner_follow_position > 0) AND (owner_follow_transaction_id IS NOT NULL) AND (owner_follow_copy_transaction_id IS NOT NULL)))),
+    CONSTRAINT identity_epoch_mapping_follow_original_handoff_pkey PRIMARY KEY (partition_no, job_id, job_epoch, unit)
+);
+
+CREATE TABLE library.identity_epoch_participant_handoff (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    owner_id uuid NOT NULL,
+    owner_partition integer NOT NULL,
+    role text NOT NULL,
+    reason text NOT NULL,
+    locator jsonb NOT NULL,
+    resolved boolean DEFAULT false NOT NULL,
+    CONSTRAINT identity_epoch_participant_handoff_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_participant_handoff_check1 CHECK ((owner_partition = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_participant_handoff_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_participant_handoff_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_handoff_locator_check CHECK ((octet_length((locator)::text) <= 2048)),
+    CONSTRAINT identity_epoch_participant_handoff_owner_partition_check CHECK ((owner_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_handoff_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_handoff_reason_check CHECK ((reason = ANY (ARRAY['foreign-owner'::text, 'frozen-output'::text, 'public-output'::text, 'owner-unready'::text]))),
+    CONSTRAINT identity_epoch_participant_handoff_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'follow'::text]))),
+    CONSTRAINT identity_epoch_participant_handoff_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key, owner_id, role, reason)
+);
+
+CREATE TABLE library.identity_epoch_participant_scope (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    source_route integer NOT NULL,
+    source_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    plan_key text NOT NULL,
+    after_effect_key text DEFAULT ''::text NOT NULL,
+    after_disposition text DEFAULT ''::text NOT NULL,
+    exhausted boolean DEFAULT false NOT NULL,
+    owner_readback jsonb,
+    CONSTRAINT identity_epoch_participant_scope_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_participant_scope_check1 CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT identity_epoch_participant_scope_check2 CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_participant_scope_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_scope_owner_readback_check CHECK (((owner_readback IS NULL) OR ((octet_length((owner_readback)::text) <= 1024) AND COALESCE(((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text, 'empty'::text])), false)))),
+    CONSTRAINT identity_epoch_participant_scope_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_scope_plan_key_check CHECK ((octet_length(plan_key) = 64)),
+    CONSTRAINT identity_epoch_participant_scope_source_route_check CHECK ((source_route BETWEEN 0 AND 65535)),
+    CONSTRAINT identity_epoch_participant_scope_pkey PRIMARY KEY (partition_no, job_id, job_epoch, source_route, source_id, plan_key)
+);
+
+CREATE TABLE library.identity_epoch_participant_work (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    original uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    role text NOT NULL,
+    receiving_partition integer NOT NULL,
+    receiving_epoch integer NOT NULL,
+    receiving_position bigint NOT NULL,
+    receiving_transaction_id uuid CONSTRAINT identity_epoch_participant_wo_receiving_transaction_id_not_null NOT NULL,
+    custodied boolean DEFAULT false NOT NULL,
+    follow_after uuid,
+    follow_partition integer,
+    follow_complete boolean DEFAULT true NOT NULL,
+    source_route integer,
+    source_id uuid,
+    plan_key text,
+    disposition text,
+    handed_off boolean DEFAULT false NOT NULL,
+    CONSTRAINT identity_epoch_participant_work_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_participant_work_check1 CHECK ((receiving_partition = partition_no)),
+    CONSTRAINT identity_epoch_participant_work_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_participant_work_follow_partition_check CHECK ((follow_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_work_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_work_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_work_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT identity_epoch_participant_work_receiving_partition_check CHECK ((receiving_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_participant_work_receiving_position_check CHECK ((receiving_position > 0)),
+    CONSTRAINT identity_epoch_participant_work_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'follow'::text]))),
+    CONSTRAINT identity_epoch_participant_work_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key)
+);
+
+CREATE TABLE library.identity_epoch_source_basis (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    source_route integer NOT NULL,
+    source_id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    ready_generation uuid,
+    ready_basis text,
+    working_generation uuid,
+    working_basis text,
+    CONSTRAINT identity_epoch_source_basis_check CHECK (((ready_generation IS NULL) = (ready_basis IS NULL))),
+    CONSTRAINT identity_epoch_source_basis_check1 CHECK (((working_generation IS NULL) = (working_basis IS NULL))),
+    CONSTRAINT identity_epoch_source_basis_check2 CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT identity_epoch_source_basis_check3 CHECK ((partition_no = (source_route >> 4))),
+    CONSTRAINT identity_epoch_source_basis_check4 CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_source_basis_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_source_basis_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_source_basis_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT identity_epoch_source_basis_ready_basis_check CHECK ((octet_length(ready_basis) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_source_basis_source_route_check CHECK ((source_route BETWEEN 0 AND 65535)),
+    CONSTRAINT identity_epoch_source_basis_working_basis_check CHECK ((octet_length(working_basis) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_epoch_source_basis_pkey PRIMARY KEY (partition_no, job_id, job_epoch, effect_key)
+);
+
+CREATE TABLE library.identity_epoch_tombstone_ticket (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    copy_transaction_id uuid NOT NULL,
+    source_finish jsonb NOT NULL,
+    tombstone_fence jsonb NOT NULL,
+    scope_version bigint NOT NULL,
+    seal_digest text NOT NULL,
+    driver_manifest_digest text NOT NULL,
+    proof_digest text NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_epoch_tombstone_ticket_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_epoch_tombstone_ticket_driver_manifest_digest_check CHECK ((driver_manifest_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_proof_digest_check CHECK ((proof_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_scope_version_check CHECK ((scope_version > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_seal_digest_check CHECK ((seal_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_epoch_tombstone_ticket_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_epoch_tombstone_ticket_source_finish_check CHECK ((octet_length((source_finish)::text) <= 256)),
+    CONSTRAINT identity_epoch_tombstone_ticket_tombstone_fence_check CHECK ((octet_length((tombstone_fence)::text) <= 256)),
+    CONSTRAINT identity_epoch_tombstone_ticket_pkey PRIMARY KEY (partition_no, job_id, job_epoch, generation, sequence)
+);
+
+CREATE TABLE library.identity_scope_effect (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    plan_key text NOT NULL,
+    effect_key text NOT NULL COLLATE pg_catalog."C",
+    disposition text NOT NULL COLLATE pg_catalog."C",
+    original uuid NOT NULL,
+    operation jsonb NOT NULL,
+    CONSTRAINT identity_scope_effect_disposition_check CHECK ((disposition = ANY (ARRAY['OLD'::text, 'NEW'::text, 'first-apply'::text, 'handoff'::text]))),
+    CONSTRAINT identity_scope_effect_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_scope_effect_operation_check CHECK ((octet_length((operation)::text) <= 4096)),
+    CONSTRAINT identity_scope_effect_pkey PRIMARY KEY (route, collection_id, plan_key, effect_key, disposition)
+);
+
+CREATE TABLE library.identity_scope_label_absence (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    canonical_subject_id uuid NOT NULL,
+    stored_subject_id uuid NOT NULL,
+    label_id uuid NOT NULL,
+    CONSTRAINT identity_scope_label_absence_pkey PRIMARY KEY (route, collection_id, generation, canonical_subject_id, stored_subject_id, label_id)
+);
+
+CREATE TABLE library.identity_scope_plan (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    plan_key text NOT NULL,
+    account_id uuid NOT NULL,
+    source_identity jsonb NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    scope text NOT NULL COLLATE pg_catalog."C",
+    generation uuid NOT NULL,
+    capture_id uuid NOT NULL,
+    capture_frontier jsonb NOT NULL,
+    collection_fence bigint NOT NULL,
+    account_fence bigint NOT NULL,
+    job_transaction_id uuid NOT NULL,
+    scope_digest text NOT NULL,
+    job_writer_fence jsonb NOT NULL,
+    phase text NOT NULL,
+    driver text NOT NULL,
+    after_subject uuid,
+    after_fact uuid,
+    version bigint DEFAULT 0 NOT NULL,
+    state text DEFAULT 'building'::text NOT NULL,
+    old_head uuid,
+    old_state jsonb,
+    frontier jsonb NOT NULL,
+    seal_transaction_id uuid,
+    foreign_readback jsonb,
+    CONSTRAINT identity_scope_plan_capture_frontier_check CHECK ((octet_length((capture_frontier)::text) <= 2048)),
+    CONSTRAINT identity_scope_plan_check CHECK (((after_subject IS NULL) = (after_fact IS NULL))),
+    CONSTRAINT identity_scope_plan_check1 CHECK (((state <> 'sealed'::text) OR (seal_transaction_id IS NOT NULL))),
+    CONSTRAINT identity_scope_plan_check2 CHECK (((state <> 'sealed'::text) OR ((driver = 'done'::text) AND (phase = 'raw'::text)))),
+    CONSTRAINT identity_scope_plan_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text, 'done'::text]))),
+    CONSTRAINT identity_scope_plan_foreign_readback_check CHECK (((foreign_readback IS NULL) OR ((octet_length((foreign_readback)::text) <= 2048) AND (jsonb_typeof(foreign_readback) = 'object'::text) AND (foreign_readback ?& ARRAY['state'::text, 'frontier'::text]) AND ((foreign_readback ->> 'state'::text) = ANY (ARRAY['replaying'::text, 'matched'::text, 'mismatch'::text]))))),
+    CONSTRAINT identity_scope_plan_frontier_check CHECK ((octet_length((frontier)::text) <= 2048)),
+    CONSTRAINT identity_scope_plan_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_scope_plan_job_writer_fence_check CHECK ((octet_length((job_writer_fence)::text) <= 2048)),
+    CONSTRAINT identity_scope_plan_phase_check CHECK ((phase = ANY (ARRAY['old-references'::text, 'old-ready'::text, 'old-working'::text, 'raw'::text]))),
+    CONSTRAINT identity_scope_plan_plan_key_check CHECK ((octet_length(plan_key) = 64)),
+    CONSTRAINT identity_scope_plan_scope_check CHECK ((octet_length(scope) BETWEEN 1 AND 256)),
+    CONSTRAINT identity_scope_plan_source_identity_check CHECK ((octet_length((source_identity)::text) <= 2048)),
+    CONSTRAINT identity_scope_plan_state_check CHECK ((state = ANY (ARRAY['building'::text, 'sealed'::text, 'invalidated'::text]))),
+    CONSTRAINT identity_scope_plan_version_check CHECK ((version >= 0)),
+    CONSTRAINT identity_scope_plan_pkey PRIMARY KEY (route, collection_id, plan_key)
+);
+
+CREATE TABLE library.identity_scope_seal (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    plan_key text NOT NULL,
+    generation uuid NOT NULL,
+    version bigint NOT NULL,
+    frontier jsonb NOT NULL,
+    capture_frontier jsonb NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_scope_seal_capture_frontier_check CHECK ((octet_length((capture_frontier)::text) <= 2048)),
+    CONSTRAINT identity_scope_seal_frontier_check CHECK ((octet_length((frontier)::text) <= 2048)),
+    CONSTRAINT identity_scope_seal_pkey PRIMARY KEY (route, collection_id, plan_key, version)
+);
+
+CREATE TABLE library.identity_scope_writer_round (
+    partition_no integer NOT NULL,
+    job_id uuid NOT NULL,
+    job_epoch bigint NOT NULL,
+    round_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    sequence bigint NOT NULL,
+    ticket_digest text NOT NULL,
+    source_proof text NOT NULL,
+    directory_transaction_id uuid NOT NULL,
+    first_apply_transaction_id uuid NOT NULL,
+    state text NOT NULL,
+    transaction_id uuid NOT NULL,
+    withdrawal_transaction_id uuid,
+    source_release jsonb,
+    CONSTRAINT identity_scope_writer_round_check CHECK ((partition_no = (((get_byte(uuid_send(job_id), 10) * 256) + get_byte(uuid_send(job_id), 11)) >> 4))),
+    CONSTRAINT identity_scope_writer_round_check1 CHECK (((state = 'closed'::text) = (source_release IS NOT NULL))),
+    CONSTRAINT identity_scope_writer_round_check2 CHECK (((state = 'active'::text) = (withdrawal_transaction_id IS NULL))),
+    CONSTRAINT identity_scope_writer_round_job_epoch_check CHECK ((job_epoch > 0)),
+    CONSTRAINT identity_scope_writer_round_sequence_check CHECK ((sequence > 0)),
+    CONSTRAINT identity_scope_writer_round_source_proof_check CHECK ((source_proof ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_scope_writer_round_source_release_check CHECK ((octet_length((source_release)::text) <= 256)),
+    CONSTRAINT identity_scope_writer_round_state_check CHECK ((state = ANY (ARRAY['active'::text, 'withdrawing'::text, 'closed'::text]))),
+    CONSTRAINT identity_scope_writer_round_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_scope_writer_round_pkey PRIMARY KEY (partition_no, job_id, job_epoch, round_id, generation, sequence)
+);
+
+CREATE TABLE library.identity_scope_writer_round_release (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    fence_kind text GENERATED ALWAYS AS ('collection'::text) STORED,
+    round_id uuid NOT NULL,
+    ticket_digest text NOT NULL,
+    withdrawal_transaction_id uuid CONSTRAINT identity_scope_writer_round__withdrawal_transaction_id_not_null NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT identity_scope_writer_round_release_ticket_digest_check CHECK ((ticket_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT identity_scope_writer_round_release_pkey PRIMARY KEY (route, collection_id, round_id, ticket_digest)
+);
+
+CREATE TABLE library.label_assignment (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    label_id uuid NOT NULL,
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    deleted_at timestamp with time zone,
+    purge_after timestamp with time zone,
+    assignment_id uuid DEFAULT gen_random_uuid(),
+    slot_no smallint,
+    CONSTRAINT label_assignment_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT label_assignment_check1 CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
+    CONSTRAINT label_assignment_check2 CHECK ((purge_after = (deleted_at + '720:00:00'::interval))),
+    CONSTRAINT label_assignment_deleted_slot CHECK (((deleted_at IS NULL) OR (slot_no IS NULL))),
+    CONSTRAINT label_assignment_reserved_identity CHECK (((slot_no IS NULL) OR (assignment_id IS NOT NULL))),
+    CONSTRAINT label_assignment_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT label_assignment_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT label_assignment_slot_range CHECK (((slot_no IS NULL) OR (slot_no BETWEEN 0 AND 31))),
+    CONSTRAINT label_assignment_identity UNIQUE (route, account_id, assignment_id),
+    CONSTRAINT label_assignment_pkey PRIMARY KEY (route, account_id, subject_id, label_id)
+);
+
+CREATE TABLE library.label_consolidation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    consolidation_id uuid NOT NULL,
+    source_label_id uuid NOT NULL,
+    target_label_id uuid NOT NULL,
+    source_label_revision integer NOT NULL,
+    target_label_revision integer NOT NULL,
+    selection_digest text NOT NULL COLLATE pg_catalog."C",
+    review_evidence jsonb NOT NULL,
+    item_count smallint NOT NULL,
+    next_item smallint DEFAULT 0 NOT NULL,
+    status text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    terminal_at timestamp with time zone,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT label_consolidation_check CHECK ((source_label_id <> target_label_id)),
+    CONSTRAINT label_consolidation_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT label_consolidation_check2 CHECK (((expires_at > created_at) AND (expires_at <= (created_at + '00:15:00'::interval)))),
+    CONSTRAINT label_consolidation_check3 CHECK (((status = 'active'::text) = (terminal_at IS NULL))),
+    CONSTRAINT label_consolidation_item_count_check CHECK ((item_count BETWEEN 1 AND 16)),
+    CONSTRAINT label_consolidation_next_item_check CHECK ((next_item BETWEEN 0 AND 16)),
+    CONSTRAINT label_consolidation_review_evidence_check CHECK ((jsonb_typeof(review_evidence) = 'object'::text)),
+    CONSTRAINT label_consolidation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT label_consolidation_selection_digest_check CHECK ((selection_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT label_consolidation_source_label_revision_check CHECK ((source_label_revision >= 1)),
+    CONSTRAINT label_consolidation_status_check CHECK ((status = ANY (ARRAY['active'::text, 'completed'::text, 'cancelled'::text]))),
+    CONSTRAINT label_consolidation_target_label_revision_check CHECK ((target_label_revision >= 1)),
+    CONSTRAINT label_consolidation_pkey PRIMARY KEY (route, account_id, consolidation_id)
+);
+
+CREATE TABLE library.label_consolidation_item (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    consolidation_id uuid NOT NULL,
+    item_no smallint NOT NULL,
+    subject_id uuid NOT NULL,
+    source_assignment_id uuid NOT NULL,
+    source_revision integer NOT NULL,
+    target_assignment_id uuid,
+    target_revision integer,
+    target_effective boolean,
+    target_request_key uuid NOT NULL,
+    source_request_key uuid NOT NULL,
+    status text NOT NULL,
+    stage text,
+    target_result_id uuid,
+    target_result_revision integer,
+    target_unchanged boolean,
+    source_result_revision integer,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT label_consolidation_item_check CHECK (((target_assignment_id IS NULL) = (target_revision IS NULL))),
+    CONSTRAINT label_consolidation_item_check1 CHECK (((target_assignment_id IS NULL) = (target_effective IS NULL))),
+    CONSTRAINT label_consolidation_item_check2 CHECK (((status = 'applying'::text) = (stage IS NOT NULL))),
+    CONSTRAINT label_consolidation_item_check3 CHECK (((target_result_id IS NULL) = (target_result_revision IS NULL))),
+    CONSTRAINT label_consolidation_item_item_no_check CHECK ((item_no BETWEEN 0 AND 15)),
+    CONSTRAINT label_consolidation_item_source_result_revision_check CHECK (((source_result_revision IS NULL) OR (source_result_revision >= 1))),
+    CONSTRAINT label_consolidation_item_source_revision_check CHECK ((source_revision >= 1)),
+    CONSTRAINT label_consolidation_item_stage_check CHECK ((stage = ANY (ARRAY['target_pending'::text, 'target_started'::text, 'target_accepted'::text, 'source_started'::text]))),
+    CONSTRAINT label_consolidation_item_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'applying'::text, 'moved'::text, 'target_applied_source_retained'::text, 'capacity_limited'::text, 'changed'::text, 'inaccessible'::text]))),
+    CONSTRAINT label_consolidation_item_target_result_revision_check CHECK (((target_result_revision IS NULL) OR (target_result_revision >= 1))),
+    CONSTRAINT label_consolidation_item_pkey PRIMARY KEY (route, account_id, consolidation_id, item_no),
+    CONSTRAINT label_consolidation_item_route_account_id_consolidation_id__key UNIQUE (route, account_id, consolidation_id, subject_id)
+);
+
+CREATE TABLE library.library_archive_merge_item (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    section text NOT NULL,
+    source_subject_id uuid,
+    source_label_id uuid,
+    record_json text NOT NULL,
+    status text NOT NULL,
+    review jsonb,
+    review_revision integer DEFAULT 0 NOT NULL,
+    native_command_kind text,
+    native_request_key text,
+    native_operands jsonb,
+    result jsonb,
+    CONSTRAINT library_archive_merge_item_native_command_kind_check CHECK (((native_command_kind IS NULL) OR (octet_length(native_command_kind) <= 64))),
+    CONSTRAINT library_archive_merge_item_native_operands_check CHECK (((native_operands IS NULL) OR (octet_length((native_operands)::text) <= 16384))),
+    CONSTRAINT library_archive_merge_item_native_request_key_check CHECK (((native_request_key IS NULL) OR (octet_length(native_request_key) <= 128))),
+    CONSTRAINT library_archive_merge_item_ordinal_check CHECK ((ordinal BETWEEN 0 AND 99999)),
+    CONSTRAINT library_archive_merge_item_record_json_check CHECK ((octet_length(record_json) <= 120000)),
+    CONSTRAINT library_archive_merge_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 8192))),
+    CONSTRAINT library_archive_merge_item_review_check CHECK (((review IS NULL) OR (octet_length((review)::text) <= 16384))),
+    CONSTRAINT library_archive_merge_item_review_revision_check CHECK ((review_revision >= 0)),
+    CONSTRAINT library_archive_merge_item_section_check CHECK ((section = ANY (ARRAY['entries'::text, 'labels'::text, 'assignments'::text, 'sessions'::text, 'holdings'::text, 'collections'::text, 'collectionPins'::text, 'bangumiUploads'::text, 'bangumiEvidence'::text, 'malImports'::text, 'units'::text, 'history'::text, 'occurrences'::text, 'malEvidence'::text, 'annotations'::text, 'journals'::text, 'provenance'::text, 'vndbUploads'::text, 'vndbEvidence'::text, 'anilistUploads'::text, 'anilistEvidence'::text, 'hostedReading'::text]))),
+    CONSTRAINT library_archive_merge_item_status_check CHECK ((status = ANY (ARRAY['unresolved'::text, 'unsupported'::text, 'create'::text, 'already_equal'::text, 'current_conflict'::text, 'mapped'::text, 'preserved'::text, 'applying'::text, 'acknowledged'::text]))),
+    CONSTRAINT library_archive_merge_item_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
+);
+
+CREATE TABLE library.library_archive_merge_upload (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    manifest jsonb NOT NULL,
+    coverage jsonb NOT NULL,
+    row_count integer NOT NULL,
+    record_bytes integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    cancelled_at timestamp with time zone,
+    CONSTRAINT library_archive_merge_upload_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT library_archive_merge_upload_coverage_check CHECK ((octet_length((coverage)::text) <= 8192)),
+    CONSTRAINT library_archive_merge_upload_id_route_check CHECK ((route = ((get_byte(uuid_send(upload_id), 10) * 256) + get_byte(uuid_send(upload_id), 11)))),
+    CONSTRAINT library_archive_merge_upload_manifest_check CHECK ((octet_length((manifest)::text) <= 131072)),
+    CONSTRAINT library_archive_merge_upload_record_bytes_check CHECK ((record_bytes BETWEEN 0 AND 33554432)),
+    CONSTRAINT library_archive_merge_upload_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT library_archive_merge_upload_row_count_check CHECK ((row_count BETWEEN 0 AND 100000)),
+    CONSTRAINT library_archive_merge_upload_pkey PRIMARY KEY (route, account_id),
+    CONSTRAINT library_archive_merge_upload_route_account_id_upload_id_key UNIQUE (route, account_id, upload_id)
+);
+
+CREATE TABLE library.library_export (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    export_id uuid NOT NULL,
+    generation bigint NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    state text NOT NULL,
+    CONSTRAINT library_export_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT library_export_check1 CHECK ((expires_at = (created_at + '00:15:00'::interval))),
+    CONSTRAINT library_export_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT library_export_state_check CHECK ((state = ANY (ARRAY['collecting'::text, 'ready'::text, 'stale'::text, 'cancelled'::text, 'expired'::text, 'limit'::text]))),
+    CONSTRAINT library_export_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.list_import_anilist (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    import_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    payload jsonb NOT NULL,
+    export_source jsonb GENERATED ALWAYS AS (
+CASE
+    WHEN (ordinal >= 0) THEN (payload -> 'source'::text)
+    ELSE NULL::jsonb
+END) STORED,
+    export_score_format text GENERATED ALWAYS AS (
+CASE
+    WHEN (ordinal = '-1'::integer) THEN (payload ->> 'scoreFormat'::text)
+    ELSE NULL::text
+END) STORED,
+    export_cancelled boolean GENERATED ALWAYS AS (
+CASE
+    WHEN (ordinal = '-1'::integer) THEN ((payload ->> 'cancelled'::text))::boolean
+    ELSE NULL::boolean
+END) STORED,
+    export_count integer GENERATED ALWAYS AS (
+CASE
+    WHEN (ordinal = '-1'::integer) THEN ((payload ->> 'count'::text))::integer
+    ELSE NULL::integer
+END) STORED,
+    CONSTRAINT list_import_anilist_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT list_import_anilist_check1 CHECK ((route = ((get_byte(uuid_send(import_id), 10) * 256) + get_byte(uuid_send(import_id), 11)))),
+    CONSTRAINT list_import_anilist_ordinal_check CHECK ((ordinal BETWEEN '-1'::integer AND 199)),
+    CONSTRAINT list_import_anilist_payload_check CHECK ((octet_length((payload)::text) <= 4194304)),
+    CONSTRAINT list_import_anilist_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT list_import_anilist_pkey PRIMARY KEY (route, account_id, import_id, ordinal)
+);
+
+CREATE TABLE library.list_import_mal (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    id uuid NOT NULL,
+    document jsonb NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    export_cancelled boolean GENERATED ALWAYS AS (((document ->> 'canceled'::text))::boolean) STORED,
+    CONSTRAINT list_import_mal_document_check CHECK ((octet_length((document)::text) <= 50331648)),
+    CONSTRAINT list_import_mal_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT list_import_mal_pkey PRIMARY KEY (route, account_id, id)
+);
+
+CREATE TABLE library.list_import_mal_row (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    evidence jsonb NOT NULL,
+    CONSTRAINT list_import_mal_row_ordinal_check CHECK ((ordinal BETWEEN 0 AND 499)),
+    CONSTRAINT list_import_mal_row_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
+);
+
+CREATE TABLE library.owner_index_control (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    phase text DEFAULT 'entry'::text NOT NULL,
+    after_subject uuid,
+    after_fact uuid,
+    chronology_ready boolean DEFAULT false NOT NULL,
+    activity_after_subject uuid,
+    personal_coverage_ready boolean DEFAULT false NOT NULL,
+    personal_coverage_after uuid,
+    everything_id uuid GENERATED ALWAYS AS (library.everything_source_id(account_id)) STORED,
+    CONSTRAINT owner_index_control_check CHECK (((after_subject IS NULL) = (after_fact IS NULL))),
+    CONSTRAINT owner_index_control_check1 CHECK (((phase <> 'ready'::text) OR (after_subject IS NULL))),
+    CONSTRAINT owner_index_control_check2 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT owner_index_control_phase_check CHECK ((phase = ANY (ARRAY['entry'::text, 'session'::text, 'copy'::text, 'label'::text, 'ready'::text]))),
+    CONSTRAINT owner_index_control_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT owner_index_control_pkey PRIMARY KEY (route, account_id),
+    CONSTRAINT owner_index_control_route_everything_id_key UNIQUE (route, everything_id)
+);
+
+CREATE TABLE library.owner_index_label_repair (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    label_id uuid NOT NULL,
+    after_subject uuid,
+    CONSTRAINT owner_index_label_repair_pkey PRIMARY KEY (route, account_id, label_id)
+);
+
+CREATE VIEW library.logical_everything_source AS
+ SELECT c.route,
+    c.account_id,
+    c.everything_id AS collection_id,
+    ((c.everything_id)::text || ':everything'::text) AS incarnation,
+    h.generation
+   FROM (library.owner_index_control c
+     JOIN library.fact_source_head h USING (route, account_id))
+  WHERE ((c.phase = 'ready'::text) AND c.personal_coverage_ready AND (NOT (EXISTS ( SELECT 1
+           FROM library.collection s
+          WHERE ((s.route = c.route) AND (s.collection_id = c.everything_id))))) AND (NOT (EXISTS ( SELECT 1
+           FROM library.owner_index_label_repair r
+          WHERE ((r.route = c.route) AND (r.account_id = c.account_id))))) AND (NOT (EXISTS ( SELECT 1
+           FROM library.label_assignment a
+          WHERE ((a.route = c.route) AND (a.account_id = c.account_id) AND (a.deleted_at IS NULL) AND ((a.slot_no IS NULL) OR (a.assignment_id IS NULL)))))));
+
+CREATE TABLE library.members_preparation (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    episode_id uuid NOT NULL,
+    canonical_basis text NOT NULL,
+    basis_digest bytea NOT NULL,
+    state text NOT NULL,
+    last_read_at timestamp with time zone NOT NULL,
+    workflow_id text NOT NULL,
+    progress_version bigint DEFAULT 0 NOT NULL,
+    checkpoint text,
+    observation text,
+    source_incarnation text,
+    source_generation text,
+    reserved_incarnation text NOT NULL,
+    reserved_generation text NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    result_count integer DEFAULT 0 NOT NULL,
+    failure_code text,
+    next_position bigint DEFAULT 0 NOT NULL,
+    source_exhausted boolean DEFAULT false NOT NULL,
+    original_custody_id uuid,
+    original_transaction_id uuid,
+    original_epoch integer,
+    original_generation bigint,
+    original_position bigint,
+    selected_workflow_id text,
+    selected_function_id integer,
+    CONSTRAINT members_preparation_basis_digest_check CHECK ((octet_length(basis_digest) = 32)),
+    CONSTRAINT members_preparation_canonical_basis_check CHECK ((octet_length(canonical_basis) <= 196608)),
+    CONSTRAINT members_preparation_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT members_preparation_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT members_preparation_check2 CHECK ((route = ((get_byte(uuid_send(episode_id), 10) * 256) + get_byte(uuid_send(episode_id), 11)))),
+    CONSTRAINT members_preparation_check3 CHECK (((complete = false) OR (failure_code IS NULL))),
+    CONSTRAINT members_preparation_progress_version_check CHECK ((progress_version >= 0)),
+    CONSTRAINT members_preparation_reserved_generation_check CHECK ((octet_length(reserved_generation) <= 256)),
+    CONSTRAINT members_preparation_reserved_generation_check1 CHECK ((octet_length(reserved_generation) <= 256)),
+    CONSTRAINT members_preparation_reserved_incarnation_check CHECK ((octet_length(reserved_incarnation) <= 256)),
+    CONSTRAINT members_preparation_reserved_incarnation_check1 CHECK ((octet_length(reserved_incarnation) <= 256)),
+    CONSTRAINT members_preparation_result_count_check CHECK ((result_count >= 0)),
+    CONSTRAINT members_preparation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT members_preparation_runtime_checkpoint_check CHECK ((octet_length(checkpoint) <= 4096)),
+    CONSTRAINT members_preparation_runtime_failure_check CHECK ((failure_code = ANY (ARRAY['dependency_unavailable'::text, 'failed'::text]))),
+    CONSTRAINT members_preparation_runtime_function_check CHECK ((selected_function_id BETWEEN 0 AND 63)),
+    CONSTRAINT members_preparation_runtime_observation_check CHECK ((octet_length(observation) <= 4096)),
+    CONSTRAINT members_preparation_runtime_original_check CHECK ((((original_custody_id IS NULL) AND (original_transaction_id IS NULL) AND (original_epoch IS NULL) AND (original_generation IS NULL) AND (original_position IS NULL)) OR ((original_custody_id IS NOT NULL) AND (original_transaction_id IS NOT NULL) AND (original_epoch IS NOT NULL) AND (original_generation IS NOT NULL) AND (original_position IS NOT NULL) AND (original_generation > 0) AND (original_position > 0)))),
+    CONSTRAINT members_preparation_runtime_position_check CHECK ((next_position >= 0)),
+    CONSTRAINT members_preparation_runtime_selected_check CHECK (((selected_workflow_id IS NULL) = (selected_function_id IS NULL))),
+    CONSTRAINT members_preparation_runtime_source_check CHECK (((source_incarnation IS NULL) = (source_generation IS NULL))),
+    CONSTRAINT members_preparation_runtime_workflow_check CHECK ((octet_length(selected_workflow_id) <= 256)),
+    CONSTRAINT members_preparation_source_incarnation_check CHECK (((source_incarnation IS NULL) OR (octet_length(source_incarnation) <= 256))),
+    CONSTRAINT members_preparation_state_check CHECK ((state = ANY (ARRAY['live'::text, 'retired'::text]))),
+    CONSTRAINT members_preparation_pkey PRIMARY KEY (route, owner_account_id, collection_id, episode_id)
+);
+
+COMMENT ON TABLE library.members_preparation IS 'Private disposable filter preparation. canonical_basis is retained exactly beside its lookup digest. A header, workflow status, or selected History result is not Source, authorization, or disclosure authority.';
+
+CREATE TABLE library.members_preparation_owner (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    live_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT members_preparation_owner_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT members_preparation_owner_live_count_check CHECK ((live_count BETWEEN 0 AND 32)),
+    CONSTRAINT members_preparation_owner_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT members_preparation_owner_pkey PRIMARY KEY (route, owner_account_id)
+);
+
+COMMENT ON TABLE library.members_preparation_owner IS 'Maintained per-owner live episode quota and LRU serialization point. live_count is changed only with episode admission or retirement; it is never reconstructed from result/history rows.';
+
+CREATE TABLE library.members_preparation_result (
+    route integer NOT NULL,
+    owner_account_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    episode_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    sort_key text NOT NULL,
+    "position" bigint,
+    CONSTRAINT members_preparation_result_check CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT members_preparation_result_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT members_preparation_result_check2 CHECK ((route = ((get_byte(uuid_send(episode_id), 10) * 256) + get_byte(uuid_send(episode_id), 11)))),
+    CONSTRAINT members_preparation_result_check3 CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT members_preparation_result_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT members_preparation_result_runtime_position_check CHECK (("position" > 0)),
+    CONSTRAINT members_preparation_result_pkey PRIMARY KEY (route, owner_account_id, collection_id, episode_id, subject_id),
+    CONSTRAINT members_preparation_result_route_owner_account_id_collectio_key UNIQUE (route, owner_account_id, collection_id, episode_id, sort_key, subject_id)
+);
+
+COMMENT ON TABLE library.members_preparation_result IS 'Private derived output candidates. Rows remain subordinate to the current header and actual Source; ordinary disclosure is revalidated before use.';
+
+CREATE TABLE library.native_public_output_binding (
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED NOT NULL,
+    capture_id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    output_generation uuid NOT NULL,
+    activation_transaction_id uuid NOT NULL,
+    activation_position bigint NOT NULL,
+    activation_source_generation bigint CONSTRAINT native_public_output_bindin_activation_source_generati_not_null NOT NULL,
+    owner_epoch integer NOT NULL,
+    accepted_position bigint NOT NULL,
+    accepted_transaction_id uuid NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    receiving_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    definition_digest text NOT NULL,
+    binding_digest text NOT NULL,
+    payload jsonb NOT NULL,
+    CONSTRAINT native_public_output_binding_accepted_position_check CHECK ((accepted_position > 0)),
+    CONSTRAINT native_public_output_binding_activation_position_check CHECK ((activation_position > 0)),
+    CONSTRAINT native_public_output_binding_activation_source_generation_check CHECK ((activation_source_generation > 0)),
+    CONSTRAINT native_public_output_binding_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT native_public_output_binding_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT native_public_output_binding_definition_digest_check CHECK ((definition_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT native_public_output_binding_effect_key_check CHECK ((length(effect_key) = 64)),
+    CONSTRAINT native_public_output_binding_incarnation_check CHECK ((octet_length(incarnation) BETWEEN 1 AND 128)),
+    CONSTRAINT native_public_output_binding_payload_check CHECK ((octet_length((payload)::text) <= 4096)),
+    CONSTRAINT native_public_output_binding_receiving_epoch_check CHECK ((receiving_epoch = 1)),
+    CONSTRAINT native_public_output_binding_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT native_public_output_binding_partition_no_hold_id_key UNIQUE (partition_no, hold_id),
+    CONSTRAINT native_public_output_binding_pkey PRIMARY KEY (partition_no, capture_id),
+    CONSTRAINT native_public_output_binding_route_collection_id_effect_key_key UNIQUE (route, collection_id, effect_key)
+);
+
+CREATE TABLE library.native_public_output_hold (
+    partition_no integer NOT NULL,
+    capture_id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    role text NOT NULL,
+    route integer NOT NULL,
+    collection_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    output_generation uuid NOT NULL,
+    activation_transaction_id uuid NOT NULL,
+    activation_position bigint NOT NULL,
+    activation_source_generation bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    consumed_by uuid,
+    CONSTRAINT native_public_output_hold_role_check CHECK ((role = ANY (ARRAY['predecessor'::text, 'successor'::text]))),
+    CONSTRAINT native_public_output_hold_partition_no_capture_id_role_key UNIQUE (partition_no, capture_id, role),
+    CONSTRAINT native_public_output_hold_pkey PRIMARY KEY (partition_no, hold_id)
+);
+
+CREATE TABLE library.native_public_output_receiving (
+    partition_no integer NOT NULL,
+    capture_id uuid NOT NULL,
+    receiving_epoch bigint NOT NULL,
+    state text NOT NULL,
+    transaction_id uuid,
+    CONSTRAINT native_public_output_receiving_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT native_public_output_receiving_state_check CHECK ((state = ANY (ARRAY['open'::text, 'applied'::text, 'cancelled'::text]))),
+    CONSTRAINT native_public_output_receiving_pkey PRIMARY KEY (partition_no, capture_id)
+);
+
+CREATE TABLE library.native_public_output_transition (
+    partition_no integer NOT NULL,
+    capture_id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    kind text NOT NULL,
+    successor_hold_id uuid,
+    cancellation_epoch bigint,
+    epoch integer NOT NULL,
+    "position" bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    purpose text NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    payload jsonb NOT NULL,
+    CONSTRAINT native_public_output_transition_check CHECK ((((kind = 'applied'::text) AND (successor_hold_id IS NOT NULL) AND (successor_hold_id <> hold_id) AND (cancellation_epoch IS NULL) AND (purpose = 'identity-public-output-applied'::text)) OR ((kind = 'cancelled'::text) AND (successor_hold_id IS NULL) AND (cancellation_epoch > 1) AND (purpose = 'identity-public-output-cancelled'::text)))),
+    CONSTRAINT native_public_output_transition_kind_check CHECK ((kind = ANY (ARRAY['applied'::text, 'cancelled'::text]))),
+    CONSTRAINT native_public_output_transition_payload_check CHECK ((octet_length((payload)::text) <= 8192)),
+    CONSTRAINT native_public_output_transition_position_check CHECK (("position" > 0)),
+    CONSTRAINT native_public_output_transition_purpose_check CHECK ((purpose = ANY (ARRAY['identity-public-output-applied'::text, 'identity-public-output-cancelled'::text]))),
+    CONSTRAINT native_public_output_transition_pkey PRIMARY KEY (partition_no, hold_id)
+);
+
+CREATE TABLE library.native_source_capture (
+    route integer NOT NULL,
+    capture_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    generation bigint NOT NULL,
+    scope text NOT NULL,
+    owner_epoch integer NOT NULL,
+    receiving_epoch bigint NOT NULL,
+    effect_key text NOT NULL,
+    collection_fence bigint NOT NULL,
+    account_fence bigint NOT NULL,
+    driver text NOT NULL,
+    after_key text DEFAULT ''::text NOT NULL,
+    tie text DEFAULT ''::text NOT NULL,
+    session_id uuid,
+    scanned bigint DEFAULT 0 NOT NULL,
+    version integer DEFAULT 0 NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    output_generation uuid,
+    publication_transaction_id uuid,
+    publication_position bigint,
+    CONSTRAINT native_source_capture_after_key_check CHECK ((octet_length(after_key) <= 512)),
+    CONSTRAINT native_source_capture_driver_check CHECK ((driver = ANY (ARRAY['member'::text, 'entry'::text, 'entry_deleted'::text, 'label'::text, 'assignment'::text, 'session'::text, 'unit'::text, 'change'::text, 'copy'::text, 'output'::text, 'done'::text]))),
+    CONSTRAINT native_source_capture_effect_key_check CHECK ((octet_length(effect_key) BETWEEN 1 AND 256)),
+    CONSTRAINT native_source_capture_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT native_source_capture_incarnation_check CHECK ((octet_length(incarnation) <= 128)),
+    CONSTRAINT native_source_capture_output_binding CHECK ((((scope = 'active_explicit_output'::text) AND (output_generation IS NOT NULL) AND (publication_transaction_id IS NOT NULL) AND (publication_position IS NOT NULL) AND (publication_position > 0)) OR ((scope <> 'active_explicit_output'::text) AND (output_generation IS NULL) AND (publication_transaction_id IS NULL) AND (publication_position IS NULL)))),
+    CONSTRAINT native_source_capture_receiving_epoch_check CHECK ((receiving_epoch > 0)),
+    CONSTRAINT native_source_capture_scanned_check CHECK ((scanned >= 0)),
+    CONSTRAINT native_source_capture_scope_check CHECK ((scope = ANY (ARRAY['curated'::text, 'private_builtin'::text, 'active_explicit_output'::text]))),
+    CONSTRAINT native_source_capture_tie_check CHECK ((octet_length(tie) <= 64)),
+    CONSTRAINT native_source_capture_version_check CHECK ((version >= 0)),
+    CONSTRAINT native_source_capture_pkey PRIMARY KEY (route, capture_id)
+);
+
+CREATE TABLE library.native_source_fence (
+    route integer NOT NULL,
+    kind text NOT NULL,
+    owner_id uuid NOT NULL,
+    generation bigint DEFAULT 0 NOT NULL,
+    account_id uuid,
+    identity_writer_guard jsonb,
+    CONSTRAINT native_source_fence_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT native_source_fence_identity_writer_guard_check CHECK (((identity_writer_guard IS NULL) OR ((jsonb_typeof(identity_writer_guard) = 'object'::text) AND (octet_length((identity_writer_guard)::text) <= 2048) AND COALESCE(((identity_writer_guard ->> 'proof'::text) ~ '^[0-9a-f]{64}$'::text), false) AND COALESCE(((identity_writer_guard ->> 'transactionId'::text) ~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'::text), false)))),
+    CONSTRAINT native_source_fence_kind_check CHECK ((kind = ANY (ARRAY['collection'::text, 'account'::text]))),
+    CONSTRAINT native_source_fence_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT native_source_fence_pkey PRIMARY KEY (route, kind, owner_id)
+);
+
+CREATE TABLE library.native_source_hold (
+    route integer NOT NULL,
+    capture_id uuid NOT NULL,
+    hold_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    released boolean DEFAULT false NOT NULL,
+    CONSTRAINT native_source_hold_pkey PRIMARY KEY (route, capture_id, hold_id)
+);
+
+CREATE TABLE library.native_source_receipt (
+    route integer NOT NULL,
+    capture_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    "position" bigint NOT NULL,
+    native_xid xid8 DEFAULT pg_current_xact_id() NOT NULL,
+    CONSTRAINT native_source_receipt_position_check CHECK (("position" > 0)),
+    CONSTRAINT native_source_receipt_pkey PRIMARY KEY (route, capture_id)
+);
+
+CREATE TABLE library.owner_identity_candidate (
+    partition_no integer NOT NULL,
+    owner_id uuid NOT NULL,
+    canonical_id uuid NOT NULL,
+    original_id uuid NOT NULL,
+    support bigint NOT NULL,
+    CONSTRAINT owner_identity_candidate_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT owner_identity_candidate_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT owner_identity_candidate_support_check2 CHECK ((support > 0)),
+    CONSTRAINT owner_identity_candidate_pkey PRIMARY KEY (partition_no, owner_id, canonical_id, original_id)
+);
+
+CREATE TABLE library.owner_identity_candidate_support (
+    partition_no integer NOT NULL,
+    owner_id uuid NOT NULL,
+    canonical_id uuid NOT NULL,
+    original_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    role text NOT NULL,
+    fact_id uuid NOT NULL,
+    CONSTRAINT owner_identity_candidate_support_canonical_placement CHECK (((partition_no = (((get_byte(uuid_send(canonical_id), 10) * 256) + get_byte(uuid_send(canonical_id), 11)) >> 4)) OR ((source_id = library.everything_source_id(owner_id)) AND (incarnation = ((source_id)::text || ':everything'::text)) AND (role = ANY (ARRAY['entry'::text, 'label'::text, 'session'::text, 'copy'::text]))))),
+    CONSTRAINT owner_identity_candidate_support_check CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT owner_identity_candidate_support_incarnation_check CHECK ((octet_length(incarnation) BETWEEN 1 AND 128)),
+    CONSTRAINT owner_identity_candidate_support_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT owner_identity_candidate_support_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text]))),
+    CONSTRAINT owner_identity_candidate_support_pkey PRIMARY KEY (partition_no, owner_id, canonical_id, original_id, source_id, incarnation, role, fact_id)
+);
+
+CREATE TABLE library.owner_identity_scope (
+    partition_no integer NOT NULL,
+    original uuid NOT NULL,
+    source_id uuid NOT NULL,
+    incarnation text NOT NULL,
+    role text NOT NULL,
+    owner_id uuid NOT NULL,
+    source_route integer NOT NULL,
+    CONSTRAINT owner_identity_scope_check CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT owner_identity_scope_check1 CHECK ((partition_no = (source_route >> 4))),
+    CONSTRAINT owner_identity_scope_check2 CHECK ((partition_no = (((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)) >> 4))),
+    CONSTRAINT owner_identity_scope_incarnation_check CHECK ((octet_length(incarnation) BETWEEN 1 AND 128)),
+    CONSTRAINT owner_identity_scope_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT owner_identity_scope_role_check CHECK ((role = ANY (ARRAY['member'::text, 'entry'::text, 'label'::text, 'session'::text, 'copy'::text, 'output'::text]))),
+    CONSTRAINT owner_identity_scope_source_route_check CHECK ((source_route BETWEEN 0 AND 65535)),
+    CONSTRAINT owner_identity_scope_pkey PRIMARY KEY (partition_no, original, source_id, incarnation, role)
+);
+
+CREATE TABLE library.owner_index_pin (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    pin jsonb NOT NULL,
+    meaning_ready boolean DEFAULT false NOT NULL,
+    CONSTRAINT owner_index_pin_pkey PRIMARY KEY (route, account_id, pin)
+);
+
+CREATE TABLE library.owner_index_state (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    pin jsonb NOT NULL,
+    collection_id uuid NOT NULL,
+    labels jsonb NOT NULL,
+    CONSTRAINT owner_index_state_pkey PRIMARY KEY (route, account_id, pin, collection_id)
+);
+
+CREATE TABLE library.owner_member_index (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    activity_at timestamp with time zone,
+    activity_unknown boolean DEFAULT true NOT NULL,
+    CONSTRAINT owner_member_index_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT owner_member_index_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT owner_member_index_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.owner_member_support (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    family text NOT NULL,
+    pin jsonb NOT NULL,
+    CONSTRAINT owner_member_support_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT owner_member_support_family_check CHECK ((family = ANY (ARRAY['entry'::text, 'label'::text, 'session'::text, 'copy'::text]))),
+    CONSTRAINT owner_member_support_pin_check CHECK (((pin = '{}'::jsonb) OR library.library_profile_pin_valid(pin))),
+    CONSTRAINT owner_member_support_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT owner_member_support_pkey PRIMARY KEY (route, account_id, subject_id, family, pin)
+);
+
+CREATE TABLE library.owner_write_counter (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    seq bigint NOT NULL,
+    CONSTRAINT owner_write_counter_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT owner_write_counter_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT owner_write_counter_seq_check CHECK ((seq >= 0)),
+    CONSTRAINT owner_write_counter_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.passage_bookmark_set (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    bookmarks jsonb NOT NULL,
+    CONSTRAINT passage_bookmark_set_bookmarks_check CHECK (
+CASE
+    WHEN (jsonb_typeof(bookmarks) = 'array'::text) THEN (jsonb_array_length(bookmarks) BETWEEN 1 AND 32)
+    ELSE false
+END),
+    CONSTRAINT passage_bookmark_set_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_bookmark_set_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT passage_bookmark_set_pkey PRIMARY KEY (route, account_id, catalogue_id, publication_revision_id)
+);
+
+CREATE TABLE library.passage_notebook_import (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    source_account_id uuid NOT NULL,
+    catalogue_id uuid NOT NULL,
+    publication_revision_id uuid NOT NULL,
+    source_bookmark_id uuid NOT NULL,
+    recipient_bookmark_id uuid NOT NULL,
+    CONSTRAINT passage_notebook_import_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT passage_notebook_import_check1 CHECK ((route = ((get_byte(uuid_send(recipient_bookmark_id), 10) * 256) + get_byte(uuid_send(recipient_bookmark_id), 11)))),
+    CONSTRAINT passage_notebook_import_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT passage_notebook_import_pkey PRIMARY KEY (route, account_id, source_account_id, catalogue_id, publication_revision_id, source_bookmark_id)
+);
+
+CREATE TABLE library.personal_label (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    label_id uuid NOT NULL,
+    normalized_name text NOT NULL COLLATE pg_catalog."C",
+    revision integer NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    deleted_at timestamp with time zone,
+    purge_after timestamp with time zone,
+    purpose text,
+    CONSTRAINT personal_label_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT personal_label_check1 CHECK (((deleted_at IS NULL) = (purge_after IS NULL))),
+    CONSTRAINT personal_label_check2 CHECK ((purge_after = (deleted_at + '720:00:00'::interval))),
+    CONSTRAINT personal_label_normalized_name_check CHECK ((char_length(normalized_name) BETWEEN 1 AND 100)),
+    CONSTRAINT personal_label_purpose_check CHECK ((purpose = 'wishlist'::text)),
+    CONSTRAINT personal_label_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT personal_label_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT personal_label_pkey PRIMARY KEY (route, account_id, label_id)
+);
+
+CREATE TABLE library.progress_change (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    change_no integer NOT NULL,
+    intent jsonb NOT NULL,
+    recorded_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT progress_change_change_no_check CHECK ((change_no >= 1)),
+    CONSTRAINT progress_change_check CHECK ((route = ((get_byte(uuid_send(session_id), 10) * 256) + get_byte(uuid_send(session_id), 11)))),
+    CONSTRAINT progress_change_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT progress_change_pkey PRIMARY KEY (route, session_id, change_no)
+);
+
+CREATE TABLE library.progress_discovery_generation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT progress_discovery_generation_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT progress_discovery_generation_generation_check CHECK ((generation >= 0)),
+    CONSTRAINT progress_discovery_generation_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.progress_episode (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    episode_subject_id uuid NOT NULL,
+    added_at timestamp with time zone NOT NULL,
+    CONSTRAINT progress_episode_pkey PRIMARY KEY (route, session_id, episode_subject_id)
+);
+
+CREATE TABLE library.progress_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    last_changed_at timestamp with time zone,
+    last_completed_at timestamp with time zone,
+    CONSTRAINT progress_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT progress_head_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT progress_head_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.progress_session (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    version_subject_id uuid,
+    mode text NOT NULL,
+    unit text NOT NULL,
+    total numeric,
+    amount numeric,
+    locator text,
+    "position" numeric,
+    completed_unit_count integer NOT NULL,
+    state text NOT NULL,
+    revision integer NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    completed_at timestamp with time zone,
+    transaction_id uuid NOT NULL,
+    last_changed_at timestamp with time zone,
+    library_profile_pin jsonb,
+    additional_measures jsonb DEFAULT '[]'::jsonb NOT NULL,
+    journal_revision integer DEFAULT 0 NOT NULL,
+    journal_start_year integer,
+    journal_start_month smallint,
+    journal_start_day smallint,
+    journal_finish_year integer,
+    journal_finish_month smallint,
+    journal_finish_day smallint,
+    journal_reflection text,
+    reported_year_initialized boolean DEFAULT false NOT NULL,
+    episode_completed_count integer DEFAULT 0 NOT NULL,
+    journal_assessment_units smallint,
+    journal_assessment_meaning_revision smallint DEFAULT 1 NOT NULL,
+    reading_insights_initialized boolean DEFAULT false NOT NULL,
+    journal_assessment_presence text DEFAULT 'absent'::text,
+    reading_insights_assessment_initialized boolean DEFAULT false CONSTRAINT progress_session_reading_insights_assessment_initializ_not_null NOT NULL,
+    hosted_source jsonb,
+    CONSTRAINT progress_session_additional_measures_check CHECK (
+CASE
+    WHEN (jsonb_typeof(additional_measures) = 'array'::text) THEN ((jsonb_array_length(additional_measures) <= 7) AND (octet_length((additional_measures)::text) <= 4096) AND ((mode = 'scalar_amount'::text) OR (additional_measures = '[]'::jsonb)))
+    ELSE false
+END),
+    CONSTRAINT progress_session_amount_check CHECK (((amount IS NULL) OR (amount >= (0)::numeric))),
+    CONSTRAINT progress_session_check CHECK ((route = ((get_byte(uuid_send(session_id), 10) * 256) + get_byte(uuid_send(session_id), 11)))),
+    CONSTRAINT progress_session_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT progress_session_check3 CHECK (((state = 'completed'::text) = (completed_at IS NOT NULL))),
+    CONSTRAINT progress_session_check4 CHECK ((((mode = 'scalar_amount'::text) AND (locator IS NULL) AND ("position" IS NULL) AND (completed_unit_count = 0)) OR ((mode = 'cursor_position'::text) AND (amount IS NULL) AND (total IS NULL) AND (completed_unit_count = 0) AND (((locator IS NULL) AND ("position" IS NULL)) OR ((locator IS NOT NULL) AND ("position" IS NOT NULL)))) OR ((mode = 'completed_units'::text) AND (amount IS NULL) AND (total IS NULL) AND (locator IS NULL) AND ("position" IS NULL)))),
+    CONSTRAINT progress_session_completed_unit_count_check CHECK ((completed_unit_count BETWEEN 0 AND 20000)),
+    CONSTRAINT progress_session_episode_completed_count_check CHECK ((episode_completed_count BETWEEN 0 AND 20000)),
+    CONSTRAINT progress_session_journal_assessment_meaning_revision_check CHECK ((journal_assessment_meaning_revision = 1)),
+    CONSTRAINT progress_session_journal_assessment_units_check CHECK (((journal_assessment_units IS NULL) OR (journal_assessment_units BETWEEN 0 AND 20))),
+    CONSTRAINT progress_session_journal_finish_date_check CHECK ((((journal_finish_year IS NULL) AND (journal_finish_month IS NULL) AND (journal_finish_day IS NULL)) OR ((journal_finish_year IS NOT NULL) AND (journal_finish_year BETWEEN 1 AND 9999) AND ((journal_finish_month IS NULL) OR (journal_finish_month BETWEEN 1 AND 12)) AND ((journal_finish_day IS NULL) OR ((journal_finish_month IS NOT NULL) AND ((journal_finish_day >= 1) AND (journal_finish_day <=
+CASE
+    WHEN (journal_finish_month = 2) THEN
+    CASE
+        WHEN (((journal_finish_year % 400) = 0) OR (((journal_finish_year % 4) = 0) AND ((journal_finish_year % 100) <> 0))) THEN 29
+        ELSE 28
+    END
+    WHEN (journal_finish_month = ANY (ARRAY[4, 6, 9, 11])) THEN 30
+    ELSE 31
+END))))))),
+    CONSTRAINT progress_session_journal_reflection_check CHECK (((journal_reflection IS NULL) OR ((char_length(journal_reflection) <= 2000) AND (octet_length(journal_reflection) <= 4096)))),
+    CONSTRAINT progress_session_journal_revision_check CHECK ((journal_revision BETWEEN 0 AND 2147483646)),
+    CONSTRAINT progress_session_journal_start_date_check CHECK ((((journal_start_year IS NULL) AND (journal_start_month IS NULL) AND (journal_start_day IS NULL)) OR ((journal_start_year IS NOT NULL) AND (journal_start_year BETWEEN 1 AND 9999) AND ((journal_start_month IS NULL) OR (journal_start_month BETWEEN 1 AND 12)) AND ((journal_start_day IS NULL) OR ((journal_start_month IS NOT NULL) AND ((journal_start_day >= 1) AND (journal_start_day <=
+CASE
+    WHEN (journal_start_month = 2) THEN
+    CASE
+        WHEN (((journal_start_year % 400) = 0) OR (((journal_start_year % 4) = 0) AND ((journal_start_year % 100) <> 0))) THEN 29
+        ELSE 28
+    END
+    WHEN (journal_start_month = ANY (ARRAY[4, 6, 9, 11])) THEN 30
+    ELSE 31
+END))))))),
+    CONSTRAINT progress_session_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT progress_session_locator_check CHECK (((locator IS NULL) OR (char_length(locator) BETWEEN 1 AND 256))),
+    CONSTRAINT progress_session_mode_check CHECK ((mode = ANY (ARRAY['scalar_amount'::text, 'cursor_position'::text, 'completed_units'::text]))),
+    CONSTRAINT progress_session_position_check CHECK ((("position" IS NULL) OR ("position" >= (0)::numeric))),
+    CONSTRAINT progress_session_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT progress_session_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT progress_session_state_check CHECK ((state = ANY (ARRAY['active'::text, 'completed'::text, 'abandoned'::text, 'retired'::text]))),
+    CONSTRAINT progress_session_total_check CHECK (((total IS NULL) OR (total >= (0)::numeric))),
+    CONSTRAINT progress_session_pkey PRIMARY KEY (route, session_id)
+);
+
+CREATE TABLE library.progress_unit (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    unit_id text NOT NULL,
+    added_at timestamp with time zone NOT NULL,
+    CONSTRAINT progress_unit_check CHECK ((route = ((get_byte(uuid_send(session_id), 10) * 256) + get_byte(uuid_send(session_id), 11)))),
+    CONSTRAINT progress_unit_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT progress_unit_unit_id_check CHECK ((char_length(unit_id) BETWEEN 1 AND 128)),
+    CONSTRAINT progress_unit_pkey PRIMARY KEY (route, session_id, unit_id)
+);
+
+CREATE TABLE library.published_log (
+    route integer NOT NULL,
+    log_id uuid NOT NULL,
+    account_id uuid,
+    session_id uuid,
+    subject_id uuid,
+    session_state text,
+    started_at timestamp with time zone,
+    completed_at timestamp with time zone,
+    note text,
+    published_at timestamp with time zone,
+    transaction_id uuid,
+    revision integer DEFAULT 1 NOT NULL,
+    deleted boolean DEFAULT false NOT NULL,
+    deletion_id uuid,
+    deleted_at timestamp with time zone,
+    restore_until timestamp with time zone,
+    partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
+    CONSTRAINT published_log_check CHECK ((route = ((get_byte(uuid_send(log_id), 10) * 256) + get_byte(uuid_send(log_id), 11)))),
+    CONSTRAINT published_log_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT published_log_check2 CHECK ((route = ((get_byte(uuid_send(session_id), 10) * 256) + get_byte(uuid_send(session_id), 11)))),
+    CONSTRAINT published_log_check3 CHECK (((session_state = 'completed'::text) = (completed_at IS NOT NULL))),
+    CONSTRAINT published_log_episode CHECK ((((NOT deleted) AND (deletion_id IS NULL) AND (deleted_at IS NULL) AND (restore_until IS NULL)) OR (deleted AND (deletion_id IS NOT NULL) AND (deleted_at IS NOT NULL) AND (restore_until = (deleted_at + '720:00:00'::interval))) OR (deleted AND (account_id IS NULL) AND (deletion_id IS NULL) AND (deleted_at IS NULL) AND (restore_until IS NULL)))),
+    CONSTRAINT published_log_note_check CHECK (((note IS NULL) OR (char_length(note) BETWEEN 0 AND 1000))),
+    CONSTRAINT published_log_payload CHECK ((((account_id IS NOT NULL) AND (subject_id IS NOT NULL) AND (session_state IS NOT NULL) AND (started_at IS NOT NULL) AND (published_at IS NOT NULL) AND (transaction_id IS NOT NULL)) OR (deleted AND (account_id IS NULL) AND (session_id IS NULL) AND (subject_id IS NULL) AND (session_state IS NULL) AND (started_at IS NULL) AND (completed_at IS NULL) AND (note IS NULL) AND (published_at IS NULL) AND (transaction_id IS NULL)))),
+    CONSTRAINT published_log_revision_check CHECK ((revision BETWEEN 1 AND 2147483646)),
+    CONSTRAINT published_log_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT published_log_session_state_check CHECK ((session_state = ANY (ARRAY['active'::text, 'completed'::text, 'abandoned'::text]))),
+    CONSTRAINT published_log_pkey PRIMARY KEY (route, log_id)
+);
+
+CREATE TABLE library.reading_insights_assessment_installation (
+    singleton boolean NOT NULL,
+    version integer NOT NULL,
+    CONSTRAINT reading_insights_assessment_installation_singleton_check CHECK (singleton),
+    CONSTRAINT reading_insights_assessment_installation_version_check CHECK ((version = 1)),
+    CONSTRAINT reading_insights_assessment_installation_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE library.reading_insights_assessment_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    initialized_sessions bigint NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_insights_assessment_owner_initialized_sessions_check CHECK ((initialized_sessions >= 0)),
+    CONSTRAINT reading_insights_assessment_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.reading_insights_assessment_revision (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    meaning_revision smallint NOT NULL,
+    absent bigint DEFAULT 0 NOT NULL,
+    explicit_null bigint DEFAULT 0 NOT NULL,
+    valued bigint DEFAULT 0 NOT NULL,
+    historical_unknown bigint DEFAULT 0 CONSTRAINT reading_insights_assessment_revisio_historical_unknown_not_null NOT NULL,
+    CONSTRAINT reading_insights_assessment_revision_absent_check CHECK ((absent >= 0)),
+    CONSTRAINT reading_insights_assessment_revision_explicit_null_check CHECK ((explicit_null >= 0)),
+    CONSTRAINT reading_insights_assessment_revision_historical_unknown_check CHECK ((historical_unknown >= 0)),
+    CONSTRAINT reading_insights_assessment_revision_meaning_revision_check CHECK ((meaning_revision BETWEEN 1 AND 16)),
+    CONSTRAINT reading_insights_assessment_revision_valued_check CHECK ((valued >= 0)),
+    CONSTRAINT reading_insights_assessment_revision_pkey PRIMARY KEY (route, account_id, meaning_revision)
+);
+
+CREATE TABLE library.reading_insights_assessment_value (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    meaning_revision smallint NOT NULL,
+    units smallint NOT NULL,
+    occurrences bigint NOT NULL,
+    CONSTRAINT reading_insights_assessment_value_meaning_revision_check CHECK ((meaning_revision BETWEEN 1 AND 16)),
+    CONSTRAINT reading_insights_assessment_value_occurrences_check CHECK ((occurrences > 0)),
+    CONSTRAINT reading_insights_assessment_value_units_check CHECK ((units BETWEEN 0 AND 20)),
+    CONSTRAINT reading_insights_assessment_value_pkey PRIMARY KEY (route, account_id, meaning_revision, units)
+);
+
+CREATE TABLE library.reading_insights_current_progress_group (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    scope text NOT NULL,
+    meaning jsonb NOT NULL,
+    occurrences bigint NOT NULL,
+    current_known bigint NOT NULL,
+    current_sum numeric NOT NULL,
+    total_known bigint NOT NULL,
+    total_sum numeric NOT NULL,
+    CONSTRAINT reading_insights_current_progress_group_current_known_check CHECK ((current_known >= 0)),
+    CONSTRAINT reading_insights_current_progress_group_meaning_check CHECK ((jsonb_typeof(meaning) = 'object'::text)),
+    CONSTRAINT reading_insights_current_progress_group_occurrences_check CHECK ((occurrences > 0)),
+    CONSTRAINT reading_insights_current_progress_group_scope_check CHECK ((scope = ANY (ARRAY['active'::text, 'backlog'::text]))),
+    CONSTRAINT reading_insights_current_progress_group_total_known_check CHECK ((total_known >= 0)),
+    CONSTRAINT reading_insights_current_progress_group_pkey PRIMARY KEY (route, account_id, scope, meaning)
+);
+
+CREATE TABLE library.reading_insights_current_progress_installation (
+    singleton boolean CONSTRAINT reading_insights_current_progress_installati_singleton_not_null NOT NULL,
+    version integer NOT NULL,
+    CONSTRAINT reading_insights_current_progress_installation_singleton_check CHECK (singleton),
+    CONSTRAINT reading_insights_current_progress_installation_version_check CHECK ((version = 1)),
+    CONSTRAINT reading_insights_current_progress_installation_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE library.reading_insights_current_progress_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    initialized_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_initialized_sessions_not_null NOT NULL,
+    current_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_own_current_sessions_not_null NOT NULL,
+    covered_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_own_covered_sessions_not_null NOT NULL,
+    active_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_owne_active_sessions_not_null NOT NULL,
+    backlog_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_own_backlog_sessions_not_null NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_insights_current_progress_ow_initialized_sessions_check CHECK ((initialized_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_owner_active_sessions_check CHECK ((active_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_owner_backlog_sessions_check CHECK ((backlog_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_owner_covered_sessions_check CHECK ((covered_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_owner_current_sessions_check CHECK ((current_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.reading_insights_current_progress_scope (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    scope text NOT NULL,
+    session_count bigint DEFAULT 0 NOT NULL,
+    covered_sessions bigint DEFAULT 0 CONSTRAINT reading_insights_current_progress_sco_covered_sessions_not_null NOT NULL,
+    group_count bigint DEFAULT 0 NOT NULL,
+    occurrences bigint DEFAULT 0 NOT NULL,
+    current_known bigint DEFAULT 0 NOT NULL,
+    total_known bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT reading_insights_current_progress_scope_covered_sessions_check CHECK ((covered_sessions >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_current_known_check CHECK ((current_known >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_group_count_check CHECK ((group_count >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_occurrences_check CHECK ((occurrences >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_scope_check CHECK ((scope = ANY (ARRAY['active'::text, 'backlog'::text]))),
+    CONSTRAINT reading_insights_current_progress_scope_session_count_check CHECK ((session_count >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_total_known_check CHECK ((total_known >= 0)),
+    CONSTRAINT reading_insights_current_progress_scope_pkey PRIMARY KEY (route, account_id, scope)
+);
+
+CREATE TABLE library.reading_insights_current_progress_session (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    state text NOT NULL,
+    scope text,
+    covered boolean NOT NULL,
+    CONSTRAINT reading_insights_current_progress_session_scope_check CHECK (((scope IS NULL) OR (scope = ANY (ARRAY['active'::text, 'backlog'::text])))),
+    CONSTRAINT reading_insights_current_progress_session_state_check CHECK ((state = ANY (ARRAY['active'::text, 'completed'::text, 'abandoned'::text]))),
+    CONSTRAINT reading_insights_current_progress_session_pkey PRIMARY KEY (route, session_id)
+);
+
+CREATE TABLE library.reading_insights_current_progress_value (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    scope text NOT NULL,
+    meaning jsonb NOT NULL,
+    current_value numeric,
+    total_value numeric,
+    CONSTRAINT reading_insights_current_progress_value_meaning_check CHECK ((jsonb_typeof(meaning) = 'object'::text)),
+    CONSTRAINT reading_insights_current_progress_value_scope_check CHECK ((scope = ANY (ARRAY['active'::text, 'backlog'::text]))),
+    CONSTRAINT reading_insights_current_progress_value_pkey PRIMARY KEY (route, session_id, scope, meaning)
+);
+
+CREATE TABLE library.reading_insights_installation (
+    singleton boolean NOT NULL,
+    version integer NOT NULL,
+    CONSTRAINT reading_insights_installation_singleton_check CHECK (singleton),
+    CONSTRAINT reading_insights_installation_version_check CHECK ((version = 1)),
+    CONSTRAINT reading_insights_installation_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE library.reading_insights_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    initialized_sessions bigint NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reading_insights_owner_initialized_sessions_check CHECK ((initialized_sessions >= 0)),
+    CONSTRAINT reading_insights_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.reading_insights_profile (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    profile_key text NOT NULL COLLATE pg_catalog."C",
+    completed bigint NOT NULL,
+    subjects bigint NOT NULL,
+    CONSTRAINT reading_insights_profile_check CHECK ((subjects BETWEEN 1 AND completed)),
+    CONSTRAINT reading_insights_profile_completed_check CHECK ((completed > 0)),
+    CONSTRAINT reading_insights_profile_profile_key_check CHECK ((octet_length(profile_key) <= 1024)),
+    CONSTRAINT reading_insights_profile_pkey PRIMARY KEY (route, account_id, year, profile_key)
+);
+
+CREATE TABLE library.reading_insights_progress_meaning (
+    route integer NOT NULL,
+    session_id uuid NOT NULL,
+    unit_id text NOT NULL COLLATE pg_catalog."C",
+    meaning_revision smallint NOT NULL,
+    mode text NOT NULL,
+    profile_pin jsonb NOT NULL,
+    dimension text,
+    "precision" smallint,
+    minimum numeric,
+    maximum numeric,
+    total_policy text,
+    identity_kind text NOT NULL,
+    structure_kind text NOT NULL,
+    CONSTRAINT reading_insights_progress_meaning_identity_kind_check CHECK ((identity_kind = ANY (ARRAY['none'::text, 'session_local'::text]))),
+    CONSTRAINT reading_insights_progress_meaning_meaning_revision_check CHECK ((meaning_revision = 1)),
+    CONSTRAINT reading_insights_progress_meaning_mode_check CHECK ((mode = ANY (ARRAY['scalar_amount'::text, 'cursor_position'::text, 'completed_units'::text]))),
+    CONSTRAINT reading_insights_progress_meaning_precision_check CHECK (("precision" BETWEEN 0 AND 6)),
+    CONSTRAINT reading_insights_progress_meaning_profile_pin_check CHECK ((jsonb_typeof(profile_pin) = 'object'::text)),
+    CONSTRAINT reading_insights_progress_meaning_structure_kind_check CHECK ((structure_kind = 'none'::text)),
+    CONSTRAINT reading_insights_progress_meaning_total_policy_check CHECK (((total_policy IS NULL) OR (total_policy = ANY (ARRAY['optional'::text, 'required'::text, 'forbidden'::text])))),
+    CONSTRAINT reading_insights_progress_meaning_unit_id_check CHECK ((char_length(unit_id) BETWEEN 1 AND 128)),
+    CONSTRAINT reading_insights_progress_meaning_pkey PRIMARY KEY (route, session_id, unit_id)
+);
+
+CREATE TABLE library.reading_insights_subject (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    profile_key text NOT NULL COLLATE pg_catalog."C",
+    subject_id uuid NOT NULL,
+    completed bigint NOT NULL,
+    CONSTRAINT reading_insights_subject_completed_check CHECK ((completed > 0)),
+    CONSTRAINT reading_insights_subject_profile_key_check CHECK ((octet_length(profile_key) <= 1024)),
+    CONSTRAINT reading_insights_subject_pkey PRIMARY KEY (route, account_id, year, profile_key, subject_id)
+);
+
+CREATE TABLE library.reading_insights_year (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    completed bigint NOT NULL,
+    repeats bigint NOT NULL,
+    known_profiles bigint NOT NULL,
+    CONSTRAINT reading_insights_year_check CHECK ((repeats BETWEEN 0 AND completed)),
+    CONSTRAINT reading_insights_year_completed_check CHECK ((completed > 0)),
+    CONSTRAINT reading_insights_year_known_profiles_check CHECK ((known_profiles >= 0)),
+    CONSTRAINT reading_insights_year_year_check CHECK ((year BETWEEN 1 AND 9999)),
+    CONSTRAINT reading_insights_year_pkey PRIMARY KEY (route, account_id, year)
+);
+
+CREATE TABLE library.reported_year_bucket (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    bucket smallint NOT NULL,
+    completed bigint NOT NULL,
+    subjects bigint NOT NULL,
+    unknown_profile bigint NOT NULL,
+    month_precision bigint NOT NULL,
+    day_precision bigint NOT NULL,
+    CONSTRAINT reported_year_bucket_bucket_check CHECK ((bucket BETWEEN 0 AND 13)),
+    CONSTRAINT reported_year_bucket_check CHECK ((subjects BETWEEN 1 AND completed)),
+    CONSTRAINT reported_year_bucket_check1 CHECK ((unknown_profile BETWEEN 0 AND completed)),
+    CONSTRAINT reported_year_bucket_check2 CHECK ((month_precision BETWEEN 0 AND completed)),
+    CONSTRAINT reported_year_bucket_check3 CHECK ((day_precision BETWEEN 0 AND completed)),
+    CONSTRAINT reported_year_bucket_completed_check CHECK ((completed > 0)),
+    CONSTRAINT reported_year_bucket_year_check CHECK ((year BETWEEN 1 AND 9999)),
+    CONSTRAINT reported_year_bucket_pkey PRIMARY KEY (route, account_id, year, bucket)
+);
+
+CREATE TABLE library.reported_year_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    initialized_sessions bigint NOT NULL,
+    missing_finish bigint NOT NULL,
+    unsupported_finish bigint NOT NULL,
+    revision uuid NOT NULL,
+    CONSTRAINT reported_year_owner_initialized_sessions_check CHECK ((initialized_sessions >= 0)),
+    CONSTRAINT reported_year_owner_missing_finish_check CHECK ((missing_finish >= 0)),
+    CONSTRAINT reported_year_owner_unsupported_finish_check CHECK ((unsupported_finish >= 0)),
+    CONSTRAINT reported_year_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.reported_year_subject (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    bucket smallint NOT NULL,
+    subject_id uuid NOT NULL,
+    completed bigint NOT NULL,
+    CONSTRAINT reported_year_subject_bucket_check CHECK ((bucket BETWEEN 0 AND 13)),
+    CONSTRAINT reported_year_subject_completed_check CHECK ((completed > 0)),
+    CONSTRAINT reported_year_subject_year_check CHECK ((year BETWEEN 1 AND 9999)),
+    CONSTRAINT reported_year_subject_pkey PRIMARY KEY (route, account_id, year, bucket, subject_id)
+);
+
+CREATE TABLE library.shelf_count (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    bucket text NOT NULL,
+    type_id uuid NOT NULL,
+    n bigint NOT NULL,
+    generation_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    CONSTRAINT shelf_count_bucket_check CHECK ((bucket = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text, 'all'::text, 'collections'::text]))),
+    CONSTRAINT shelf_count_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_count_check1 CHECK (((bucket <> 'collections'::text) OR (type_id = '00000000-0000-0000-0000-000000000000'::uuid))),
+    CONSTRAINT shelf_count_n_check CHECK ((n >= 0)),
+    CONSTRAINT shelf_count_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_count_safe_integer CHECK ((n <= '9007199254740991'::bigint)),
+    CONSTRAINT shelf_count_pkey PRIMARY KEY (route, account_id, generation_id, bucket, type_id)
+);
+
+CREATE TABLE library.shelf_maintenance (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    initialized boolean DEFAULT false NOT NULL,
+    mode text DEFAULT 'open'::text NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    epoch bigint DEFAULT 0 NOT NULL,
+    active_generation uuid,
+    run_id uuid,
+    CONSTRAINT shelf_maintenance_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_maintenance_check1 CHECK (((NOT ready) OR (active_generation IS NOT NULL))),
+    CONSTRAINT shelf_maintenance_epoch_check CHECK ((epoch >= 0)),
+    CONSTRAINT shelf_maintenance_mode_check CHECK ((mode = ANY (ARRAY['open'::text, 'rebuilding'::text, 'purging'::text, 'purged'::text]))),
+    CONSTRAINT shelf_maintenance_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_maintenance_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.shelf_maintenance_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    last_changed_at timestamp with time zone,
+    last_completed_at timestamp with time zone,
+    CONSTRAINT shelf_maintenance_head_pkey PRIMARY KEY (route, account_id, run_id, subject_id)
+);
+
+CREATE TABLE library.shelf_maintenance_run (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    epoch bigint NOT NULL,
+    sequence bigint DEFAULT 0 NOT NULL,
+    segment integer DEFAULT 0 NOT NULL,
+    kind text NOT NULL,
+    phase text NOT NULL,
+    cursor jsonb DEFAULT '[]'::jsonb NOT NULL,
+    build_generation uuid,
+    enqueue_pending boolean DEFAULT true NOT NULL,
+    enqueue_attempt bigint DEFAULT 0 NOT NULL,
+    cancelled boolean DEFAULT false NOT NULL,
+    CONSTRAINT shelf_maintenance_run_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_maintenance_run_cursor_check CHECK (((jsonb_typeof(cursor) = 'array'::text) AND (jsonb_array_length(cursor) <= 8) AND (octet_length((cursor)::text) <= 2048))),
+    CONSTRAINT shelf_maintenance_run_enqueue_attempt_check CHECK ((enqueue_attempt >= 0)),
+    CONSTRAINT shelf_maintenance_run_epoch_check CHECK ((epoch >= 0)),
+    CONSTRAINT shelf_maintenance_run_kind_check CHECK ((kind = ANY (ARRAY['backfill'::text, 'counters'::text, 'purge'::text]))),
+    CONSTRAINT shelf_maintenance_run_segment_check CHECK ((segment >= 0)),
+    CONSTRAINT shelf_maintenance_run_sequence_check CHECK ((sequence >= 0)),
+    CONSTRAINT shelf_maintenance_run_pkey PRIMARY KEY (route, account_id, run_id)
+);
+
+CREATE TABLE library.shelf_maintenance_session (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    session_id uuid NOT NULL,
+    last_changed_at timestamp with time zone,
+    CONSTRAINT shelf_maintenance_session_pkey PRIMARY KEY (route, account_id, run_id, session_id)
+);
+
+CREATE TABLE library.shelf_maintenance_source (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    incarnation_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    identity jsonb NOT NULL,
+    origin_identity jsonb NOT NULL,
+    reservation_id uuid,
+    type_id uuid,
+    CONSTRAINT shelf_maintenance_source_pkey PRIMARY KEY (route, account_id, run_id, subject_id)
+);
+
+CREATE TABLE library.shelf_maintenance_step (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    run_id uuid NOT NULL,
+    epoch bigint NOT NULL,
+    sequence bigint NOT NULL,
+    segment integer NOT NULL,
+    phase text NOT NULL,
+    cursor jsonb NOT NULL,
+    build_generation uuid,
+    input_identity jsonb,
+    CONSTRAINT shelf_maintenance_step_cursor_check CHECK (((jsonb_typeof(cursor) = 'array'::text) AND (jsonb_array_length(cursor) <= 8) AND (octet_length((cursor)::text) <= 2048))),
+    CONSTRAINT shelf_maintenance_step_input_identity_check CHECK ((octet_length((input_identity)::text) <= 2048)),
+    CONSTRAINT shelf_maintenance_step_pkey PRIMARY KEY (route, account_id, run_id, epoch, sequence)
+);
+
+CREATE TABLE library.shelf_score (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    state text NOT NULL,
+    type_id uuid,
+    units integer,
+    CONSTRAINT shelf_score_units_check CHECK ((units BETWEEN 0 AND 4096)),
+    CONSTRAINT shelf_score_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.shelf_score_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation uuid DEFAULT gen_random_uuid() NOT NULL,
+    revision bigint DEFAULT 1 NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    after_subject uuid,
+    CONSTRAINT shelf_score_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_score_head_revision_check CHECK ((revision > 0)),
+    CONSTRAINT shelf_score_head_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.shelf_title_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    population bigint NOT NULL,
+    policy text NOT NULL,
+    source_basis text NOT NULL,
+    phase text NOT NULL,
+    after_subject_id uuid,
+    CONSTRAINT shelf_title_head_phase_check CHECK ((phase = ANY (ARRAY['cleanup'::text, 'build'::text, 'ready'::text]))),
+    CONSTRAINT shelf_title_head_policy_check CHECK ((policy ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT shelf_title_head_source_basis_check CHECK ((octet_length(source_basis) BETWEEN 1 AND 1024)),
+    CONSTRAINT shelf_title_head_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.shelf_title_key (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    incarnation_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    state text NOT NULL,
+    type_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    source_basis text NOT NULL,
+    missing boolean NOT NULL,
+    key bytea NOT NULL,
+    CONSTRAINT shelf_title_key_check CHECK (((NOT missing) OR (octet_length(key) = 0))),
+    CONSTRAINT shelf_title_key_key_check CHECK ((octet_length(key) <= 1024)),
+    CONSTRAINT shelf_title_key_source_basis_check CHECK ((octet_length(source_basis) BETWEEN 1 AND 1024)),
+    CONSTRAINT shelf_title_key_pkey PRIMARY KEY (route, account_id, subject_id)
+);
+
+CREATE TABLE library.shelf_title_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    population bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT shelf_title_owner_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_title_owner_population_check CHECK ((population >= 0)),
+    CONSTRAINT shelf_title_owner_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_title_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE library.shelf_type_node (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    node_id uuid NOT NULL,
+    parent_id uuid NOT NULL,
+    chunk bytea NOT NULL,
+    terminal_type_id uuid,
+    CONSTRAINT shelf_type_node_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_type_node_chunk_length_check CHECK ((octet_length(chunk) BETWEEN 1 AND 256)),
+    CONSTRAINT shelf_type_node_node_id_non_nil_check CHECK ((node_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_node_node_id_route_check CHECK ((route = ((get_byte(uuid_send(node_id), 10) * 256) + get_byte(uuid_send(node_id), 11)))),
+    CONSTRAINT shelf_type_node_not_self_parent_check CHECK ((node_id <> parent_id)),
+    CONSTRAINT shelf_type_node_parent_id_non_nil_check CHECK ((parent_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_node_parent_id_route_check CHECK ((route = ((get_byte(uuid_send(parent_id), 10) * 256) + get_byte(uuid_send(parent_id), 11)))),
+    CONSTRAINT shelf_type_node_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_type_node_terminal_type_id_non_nil_check CHECK (((terminal_type_id IS NULL) OR (terminal_type_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
+    CONSTRAINT shelf_type_node_terminal_type_id_route_check CHECK (((terminal_type_id IS NULL) OR (route = ((get_byte(uuid_send(terminal_type_id), 10) * 256) + get_byte(uuid_send(terminal_type_id), 11))))),
+    CONSTRAINT shelf_type_node_parent_chunk_key UNIQUE (route, account_id, parent_id, chunk),
+    CONSTRAINT shelf_type_node_pkey PRIMARY KEY (route, account_id, node_id)
+);
+
+COMMENT ON TABLE library.shelf_type_node IS 'Radix nodes and terminals are scoped by route and account_id and retained until explicit account erasure.';
+
+CREATE TABLE library.shelf_type_reservation (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    reservation_id uuid NOT NULL,
+    full_type text NOT NULL,
+    digest bytea NOT NULL,
+    candidate_type_id uuid NOT NULL,
+    node_id uuid NOT NULL,
+    byte_offset bigint NOT NULL,
+    fence_id uuid NOT NULL,
+    generation_id uuid NOT NULL,
+    input_bytes bytea,
+    maintenance_run_id uuid,
+    CONSTRAINT shelf_type_reservation_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_type_reservation_byte_offset_check CHECK (((byte_offset >= 0) AND (byte_offset <= octet_length(full_type)))),
+    CONSTRAINT shelf_type_reservation_candidate_type_id_non_nil_check CHECK ((candidate_type_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_reservation_candidate_type_id_route_check CHECK ((route = ((get_byte(uuid_send(candidate_type_id), 10) * 256) + get_byte(uuid_send(candidate_type_id), 11)))),
+    CONSTRAINT shelf_type_reservation_digest_length_check CHECK ((octet_length(digest) = 32)),
+    CONSTRAINT shelf_type_reservation_fence_id_non_nil_check CHECK ((fence_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_reservation_fence_id_route_check CHECK ((route = ((get_byte(uuid_send(fence_id), 10) * 256) + get_byte(uuid_send(fence_id), 11)))),
+    CONSTRAINT shelf_type_reservation_generation_id_non_nil_check CHECK ((generation_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_reservation_generation_id_route_check CHECK ((route = ((get_byte(uuid_send(generation_id), 10) * 256) + get_byte(uuid_send(generation_id), 11)))),
+    CONSTRAINT shelf_type_reservation_id_non_nil_check CHECK ((reservation_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_reservation_id_route_check CHECK ((route = ((get_byte(uuid_send(reservation_id), 10) * 256) + get_byte(uuid_send(reservation_id), 11)))),
+    CONSTRAINT shelf_type_reservation_node_id_non_nil_check CHECK ((node_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_reservation_node_id_route_check CHECK ((route = ((get_byte(uuid_send(node_id), 10) * 256) + get_byte(uuid_send(node_id), 11)))),
+    CONSTRAINT shelf_type_reservation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_type_reservation_pkey PRIMARY KEY (route, account_id, reservation_id)
+);
+ALTER TABLE ONLY library.shelf_type_reservation ALTER COLUMN input_bytes SET STORAGE EXTERNAL;
+
+COMMENT ON TABLE library.shelf_type_reservation IS 'Staging reservations are scoped by route and account_id.';
+
+COMMENT ON COLUMN library.shelf_type_reservation.input_bytes IS 'Immutable UTF8 bytes made from the same accepted ASCII input once. Historical NULL reservations cannot continue. Direct substring of this EXTERNAL datum bounds staging transfer without detoasting full text.';
+
+CREATE TABLE library.shelf_type_root (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    digest bytea NOT NULL,
+    primary_type_id uuid NOT NULL,
+    root_node_id uuid NOT NULL,
+    CONSTRAINT shelf_type_root_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_type_root_digest_length_check CHECK ((octet_length(digest) = 32)),
+    CONSTRAINT shelf_type_root_node_id_non_nil_check CHECK ((root_node_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_root_node_id_route_check CHECK ((route = ((get_byte(uuid_send(root_node_id), 10) * 256) + get_byte(uuid_send(root_node_id), 11)))),
+    CONSTRAINT shelf_type_root_primary_type_id_non_nil_check CHECK ((primary_type_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_root_primary_type_id_route_check CHECK ((route = ((get_byte(uuid_send(primary_type_id), 10) * 256) + get_byte(uuid_send(primary_type_id), 11)))),
+    CONSTRAINT shelf_type_root_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_type_root_owner_node_key UNIQUE (route, account_id, root_node_id),
+    CONSTRAINT shelf_type_root_pkey PRIMARY KEY (route, account_id, digest)
+);
+
+COMMENT ON TABLE library.shelf_type_root IS 'Digest roots are scoped by route and account_id and retained until explicit account erasure.';
+
+CREATE TABLE library.shelf_type_value (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    type_id uuid NOT NULL,
+    full_type text NOT NULL,
+    byte_length bigint NOT NULL,
+    json_byte_length bigint NOT NULL,
+    CONSTRAINT shelf_type_value_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_type_value_byte_length_check CHECK (((byte_length >= 0) AND (byte_length = octet_length(full_type)))),
+    CONSTRAINT shelf_type_value_json_byte_length_check CHECK (((json_byte_length >= 0) AND (json_byte_length = octet_length((to_json(full_type))::text)))),
+    CONSTRAINT shelf_type_value_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_type_value_type_id_non_nil_check CHECK ((type_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_type_value_type_id_route_check CHECK ((route = ((get_byte(uuid_send(type_id), 10) * 256) + get_byte(uuid_send(type_id), 11)))),
+    CONSTRAINT shelf_type_value_pkey PRIMARY KEY (route, account_id, type_id)
+);
+
+COMMENT ON TABLE library.shelf_type_value IS 'Exact type identities are scoped by route and account_id and retained at zero use until explicit account erasure.';
+
+CREATE TABLE library.shelf_writer_owner (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    fence_id uuid NOT NULL,
+    epoch bigint DEFAULT 0 NOT NULL,
+    state text NOT NULL,
+    ready boolean DEFAULT false NOT NULL,
+    active_generation uuid,
+    build_generation uuid,
+    requested_run uuid,
+    enqueue_pending boolean DEFAULT false NOT NULL,
+    CONSTRAINT shelf_writer_owner_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT shelf_writer_owner_check1 CHECK ((route = ((get_byte(uuid_send(fence_id), 10) * 256) + get_byte(uuid_send(fence_id), 11)))),
+    CONSTRAINT shelf_writer_owner_check2 CHECK (((NOT ready) OR (active_generation IS NOT NULL))),
+    CONSTRAINT shelf_writer_owner_epoch_check CHECK ((epoch >= 0)),
+    CONSTRAINT shelf_writer_owner_fence_id_check CHECK ((fence_id <> '00000000-0000-0000-0000-000000000000'::uuid)),
+    CONSTRAINT shelf_writer_owner_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT shelf_writer_owner_state_check CHECK ((state = ANY (ARRAY['initializing'::text, 'open'::text, 'rebuilding'::text, 'purging'::text, 'purged'::text]))),
+    CONSTRAINT shelf_writer_owner_pkey PRIMARY KEY (route, account_id)
+);
+
+COMMENT ON TABLE library.shelf_writer_owner IS 'Native counter serialization point and private reservation fence, subordinate to shelf_maintenance. The shared maintenance gate owns current epoch, readiness, durable backfill intent and active generation. Its lock precedes this row and all placement counters. Legacy intent columns confer no authority; terminal state is never inferred from a timer.';
+
+CREATE TABLE library.subject_collection (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    collection_route integer NOT NULL,
+    multiplicity integer NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    source_partition integer,
+    source_epoch integer,
+    source_position bigint,
+    CONSTRAINT subject_collection_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT subject_collection_check1 CHECK ((collection_route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT subject_collection_collection_route_check CHECK ((collection_route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_collection_multiplicity_check CHECK ((multiplicity >= 1)),
+    CONSTRAINT subject_collection_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_collection_source_check CHECK ((((source_partition IS NULL) AND (source_epoch IS NULL) AND (source_position IS NULL)) OR ((source_partition IS NOT NULL) AND (source_epoch IS NOT NULL) AND (source_position IS NOT NULL) AND (source_partition = (collection_route >> 4)) AND (source_epoch >= 1) AND (source_position >= 0)))),
+    CONSTRAINT subject_collection_pkey PRIMARY KEY (route, subject_id, collection_id)
+);
+
+CREATE TABLE library.subject_collection_source_fence (
+    partition_no integer NOT NULL,
+    collection_id uuid NOT NULL,
+    collection_route integer NOT NULL,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    terminal boolean DEFAULT false NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT subject_collection_source_fence_check CHECK ((collection_route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT subject_collection_source_fence_check1 CHECK ((source_partition = (collection_route >> 4))),
+    CONSTRAINT subject_collection_source_fence_collection_route_check CHECK ((collection_route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_collection_source_fence_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT subject_collection_source_fence_source_epoch_check CHECK ((source_epoch >= 1)),
+    CONSTRAINT subject_collection_source_fence_source_position_check CHECK ((source_position >= 0)),
+    CONSTRAINT subject_collection_source_fence_pkey PRIMARY KEY (partition_no, collection_id)
+);
+
+CREATE TABLE library.subject_collection_version (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    collection_id uuid NOT NULL,
+    collection_route integer NOT NULL,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_position bigint NOT NULL,
+    multiplicity integer NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT subject_collection_version_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT subject_collection_version_check1 CHECK ((collection_route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT subject_collection_version_check2 CHECK ((source_partition = (collection_route >> 4))),
+    CONSTRAINT subject_collection_version_collection_route_check CHECK ((collection_route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_collection_version_multiplicity_check CHECK ((multiplicity >= 0)),
+    CONSTRAINT subject_collection_version_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_collection_version_source_epoch_check CHECK ((source_epoch >= 1)),
+    CONSTRAINT subject_collection_version_source_position_check CHECK ((source_position >= 0)),
+    CONSTRAINT subject_collection_version_pkey PRIMARY KEY (route, subject_id, collection_id)
+);
+
+CREATE TABLE library.subject_listing (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    public_collection_count integer NOT NULL,
+    revision integer NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT subject_listing_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT subject_listing_public_collection_count_check CHECK ((public_collection_count >= 0)),
+    CONSTRAINT subject_listing_revision_check CHECK ((revision >= 1)),
+    CONSTRAINT subject_listing_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT subject_listing_pkey PRIMARY KEY (route, subject_id)
+);
+
+CREATE TABLE library.test_workspace_action (
+    owner_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    command_key text NOT NULL,
+    intent text NOT NULL,
+    receipt jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT test_workspace_action_pkey PRIMARY KEY (owner_id, actor_id, command_key)
+);
+
+CREATE TABLE library.test_workspace_chunk (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    sha256 text NOT NULL,
+    byte_offset bigint NOT NULL,
+    body bytea NOT NULL,
+    CONSTRAINT test_workspace_chunk_body_check CHECK ((octet_length(body) BETWEEN 1 AND 262144)),
+    CONSTRAINT test_workspace_chunk_pkey PRIMARY KEY (owner_id, entry_id, sha256, byte_offset)
+);
+
+CREATE TABLE library.test_workspace_curator (
+    owner_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    membership uuid NOT NULL,
+    CONSTRAINT test_workspace_curator_pkey PRIMARY KEY (owner_id, member_id)
+);
+
+CREATE TABLE library.test_workspace_record (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    item jsonb NOT NULL,
+    catalogue jsonb,
+    order_id uuid,
+    seat_limit integer NOT NULL,
+    created_by uuid NOT NULL,
+    updated_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT test_workspace_record_revision_check CHECK ((revision > 0)),
+    CONSTRAINT test_workspace_record_seat_limit_check CHECK ((seat_limit BETWEEN 1 AND 10000)),
+    CONSTRAINT test_workspace_record_order_id_key UNIQUE (order_id),
+    CONSTRAINT test_workspace_record_pkey PRIMARY KEY (owner_id, entry_id)
+);
+
+CREATE TABLE library.test_workspace_seat (
+    owner_id uuid NOT NULL,
+    entry_id uuid NOT NULL,
+    member_id uuid NOT NULL,
+    membership uuid NOT NULL,
+    project text NOT NULL,
+    expires_at timestamp with time zone,
+    CONSTRAINT test_workspace_seat_pkey PRIMARY KEY (owner_id, entry_id, member_id)
+);
+
+CREATE TABLE library.type_preparation_header (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    preparation_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    binding jsonb NOT NULL,
+    origin jsonb NOT NULL,
+    principal_namespace jsonb NOT NULL,
+    reservation_id uuid,
+    input_byte_length bigint NOT NULL,
+    input_digest bytea NOT NULL,
+    creation_transaction_id uuid NOT NULL,
+    creation_receipt jsonb NOT NULL,
+    creation_commitment text NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    source_identity jsonb,
+    origin_identity jsonb,
+    CONSTRAINT type_preparation_header_binding_check CHECK ((jsonb_typeof(binding) = 'object'::text)),
+    CONSTRAINT type_preparation_header_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT type_preparation_header_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT type_preparation_header_check1 CHECK ((route = ((get_byte(uuid_send(preparation_id), 10) * 256) + get_byte(uuid_send(preparation_id), 11)))),
+    CONSTRAINT type_preparation_header_creation_commitment_check CHECK ((creation_commitment ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT type_preparation_header_creation_receipt_check CHECK ((jsonb_typeof(creation_receipt) = 'object'::text)),
+    CONSTRAINT type_preparation_header_input_byte_length_check CHECK ((input_byte_length >= 0)),
+    CONSTRAINT type_preparation_header_input_digest_check CHECK ((octet_length(input_digest) = 32)),
+    CONSTRAINT type_preparation_header_origin_check CHECK ((jsonb_typeof(origin) = 'object'::text)),
+    CONSTRAINT type_preparation_header_principal_namespace_check CHECK ((jsonb_typeof(principal_namespace) = 'object'::text)),
+    CONSTRAINT type_preparation_header_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT type_preparation_header_pkey PRIMARY KEY (route, account_id, preparation_id),
+    CONSTRAINT type_preparation_header_route_account_id_binding_digest_pre_key UNIQUE (route, account_id, binding_digest, preparation_id)
+);
+
+COMMENT ON TABLE library.type_preparation_header IS 'Immutable provenance storage, not authority or proof of completed effects. The authorized native creator validates exact TypePreparationBinding/Origin, the exact native creator receipt locator in creation_receipt and principal/basis namespace (no bearer or actor permission result), and commits this header with the core receipt response metadataCommitment in one owner command. Before continuation, independently verify the actual receipt digest, transaction and full allowlisted header commitment; copied or late receipt JSON is never authority. Source and subject may be remote.';
+
+COMMENT ON COLUMN library.type_preparation_header.reservation_id IS 'No FK: the native reservation retains exact accepted text and matching immutable EXTERNAL bytes until atomic final dictionary publication/removal. Header and DBOS contain no input copy. Ready progress refers to the immutable published value; exact reservation/value text comparison is required, never only a hash.';
+
+COMMENT ON COLUMN library.type_preparation_header.input_digest IS 'Lookup acceleration only, never exact input equality evidence or authority; no new per-type cap.';
+
+COMMENT ON COLUMN library.type_preparation_header.creation_commitment IS 'Commits preparation, owner, full binding, origin, source_identity, origin_identity, principal/input association and creator receipt locator, excluding this commitment field itself and mutable progress including last_receipt. Publication and key payload remain exact native evidence.';
+
+COMMENT ON COLUMN library.type_preparation_header.source_identity IS 'Private exact initial same-RR resolved-source latest create/identity metadata: sourceId, partition, epoch, revision, transactionId, redirect. Origin/survivor are independently anchored. Immutable header commitment includes both identities; DDL checks storage only, never authenticity. Bounded purge inventory must remove this metadata.';
+
+COMMENT ON COLUMN library.type_preparation_header.origin_identity IS 'Private exact initial same-RR requested-origin identity, independently anchored with the same fields as source_identity. Historical NULL headers remain immutable and prove no authority: reader returns null; an admitted producer under current owner/gate locks may replace an invalid slot with a fresh UUID. Bounded purge inventory must remove this metadata.';
+
+CREATE TABLE library.type_preparation_progress (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    preparation_id uuid NOT NULL,
+    chunk bigint DEFAULT 0 NOT NULL,
+    byte_offset bigint DEFAULT 0 NOT NULL,
+    node_id uuid,
+    state text NOT NULL,
+    type_id uuid,
+    enqueue_pending boolean DEFAULT false NOT NULL,
+    updated_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    last_receipt jsonb,
+    last_transaction_id uuid,
+    CONSTRAINT type_preparation_progress_byte_offset_check CHECK ((byte_offset >= 0)),
+    CONSTRAINT type_preparation_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT type_preparation_progress_check1 CHECK ((route = ((get_byte(uuid_send(preparation_id), 10) * 256) + get_byte(uuid_send(preparation_id), 11)))),
+    CONSTRAINT type_preparation_progress_check2 CHECK (((state <> 'ready'::text) OR ((type_id IS NOT NULL) AND (NOT enqueue_pending)))),
+    CONSTRAINT type_preparation_progress_chunk_check CHECK ((chunk >= 0)),
+    CONSTRAINT type_preparation_progress_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT type_preparation_progress_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'ready'::text, 'cancelled'::text]))),
+    CONSTRAINT type_preparation_progress_pkey PRIMARY KEY (route, account_id, preparation_id)
+);
+
+COMMENT ON TABLE library.type_preparation_progress IS 'Mutable native checkpoint/final mapping, separate from immutable evidence. Runner verifies offset <= header length, reservation/source association, current owner epoch, command and readiness. Edges/reservation progress, checkpoint and successor outbox commit together; final key, ready progress and reservation removal commit atomically. No cross-table CHECK or callback confers authority.';
+
+COMMENT ON COLUMN library.type_preparation_progress.last_receipt IS 'Private mutable native core receipt locator, excluded from immutable header commitment. Creator/page stores locator and actual transaction with corresponding core receipt response in the SAME command. JSON alone is not authority: reader/consumer independently verifies real core row partition/account/kind/key/digest/transaction, full header commitment, root/final state/checkpoint/typeId response. No receipt FK: shared retention is bounded; collection fails closed. Bounded purge inventory must remove locators.';
+
+COMMENT ON COLUMN library.type_preparation_progress.last_transaction_id IS 'Actual core receipt transaction paired with last_receipt, not hash-only proof. Historical ready rows lacking proof are never served as ready; replace/reobserve through an admitted producer. Pending historical metadata gains no authority. DDL authenticates nothing.';
+
+CREATE TABLE library.type_preparation_slot (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    binding_digest text NOT NULL,
+    preparation_id uuid NOT NULL,
+    CONSTRAINT type_preparation_slot_binding_digest_check CHECK ((binding_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT type_preparation_slot_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT type_preparation_slot_check1 CHECK ((route = ((get_byte(uuid_send(preparation_id), 10) * 256) + get_byte(uuid_send(preparation_id), 11)))),
+    CONSTRAINT type_preparation_slot_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT type_preparation_slot_pkey PRIMARY KEY (route, account_id, binding_digest)
+);
+
+COMMENT ON TABLE library.type_preparation_slot IS 'Active owner binding slot. Digest hits require exact full binding, principal and native input comparison; collisions never alias. Equal live work converges. Only an admitted producer under current account/gate locks may replace cancelled/missing generations with a fresh UUID; source/owner epoch changes binding. Old receipts cannot trap replacement; purged owners cannot recreate slots. PKs support bounded owner enumeration: retirement/purge removes slots, progress, then headers/reservations and retains a minimal terminal fence. No automatic TTL or cascade.';
+
+CREATE TABLE library.vndb_import (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    state text DEFAULT 'active'::text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    xml text NOT NULL,
+    rows jsonb NOT NULL,
+    decisions jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT vndb_import_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT vndb_import_decisions_check CHECK (((jsonb_typeof(decisions) = 'object'::text) AND (octet_length((decisions)::text) <= 8388608))),
+    CONSTRAINT vndb_import_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT vndb_import_rows_check CHECK (((jsonb_typeof(rows) = 'array'::text) AND (jsonb_array_length(rows) <= 5000) AND (octet_length((rows)::text) <= 16777216))),
+    CONSTRAINT vndb_import_state_check CHECK ((state = ANY (ARRAY['active'::text, 'cancelled'::text]))),
+    CONSTRAINT vndb_import_xml_check CHECK ((octet_length(xml) <= 2097152)),
+    CONSTRAINT vndb_import_pkey PRIMARY KEY (route, account_id, upload_id)
+);
+
+CREATE TABLE library.vndb_import_row (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    ordinal integer NOT NULL,
+    evidence jsonb NOT NULL,
+    CONSTRAINT vndb_import_row_ordinal_check CHECK ((ordinal BETWEEN 0 AND 4999)),
+    CONSTRAINT vndb_import_row_pkey PRIMARY KEY (route, account_id, upload_id, ordinal)
+);
+
+CREATE TABLE library.vndb_label_adoption (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    preview_id uuid NOT NULL,
+    state text NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    mappings jsonb NOT NULL,
+    item_count integer NOT NULL,
+    CONSTRAINT vndb_label_adoption_item_count_check CHECK ((item_count BETWEEN 1 AND 64)),
+    CONSTRAINT vndb_label_adoption_mappings_check CHECK (((jsonb_typeof(mappings) = 'array'::text) AND (jsonb_array_length(mappings) BETWEEN 1 AND 8) AND (octet_length((mappings)::text) <= 16384))),
+    CONSTRAINT vndb_label_adoption_state_check CHECK ((state = ANY (ARRAY['reviewed'::text, 'applying'::text, 'cancelled'::text]))),
+    CONSTRAINT vndb_label_adoption_pkey PRIMARY KEY (route, account_id, upload_id)
+);
+
+CREATE TABLE library.vndb_label_adoption_item (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    upload_id uuid NOT NULL,
+    item_no integer NOT NULL,
+    operand jsonb NOT NULL,
+    status text NOT NULL,
+    result jsonb,
+    CONSTRAINT vndb_label_adoption_item_item_no_check CHECK ((item_no BETWEEN 0 AND 63)),
+    CONSTRAINT vndb_label_adoption_item_operand_check CHECK ((octet_length((operand)::text) <= 4096)),
+    CONSTRAINT vndb_label_adoption_item_result_check CHECK (((result IS NULL) OR (octet_length((result)::text) <= 1024))),
+    CONSTRAINT vndb_label_adoption_item_status_check CHECK ((status = ANY (ARRAY['ready'::text, 'applied'::text, 'already_present'::text, 'stale'::text, 'unsupported'::text, 'refused'::text]))),
+    CONSTRAINT vndb_label_adoption_item_pkey PRIMARY KEY (route, account_id, upload_id, item_no)
+);
+
+CREATE TABLE library.yearly_completion_goal (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    year integer NOT NULL,
+    target integer,
+    revision bigint NOT NULL,
+    changed_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    CONSTRAINT yearly_completion_goal_revision_check CHECK ((revision > 0)),
+    CONSTRAINT yearly_completion_goal_target_check CHECK ((target BETWEEN 1 AND 1000)),
+    CONSTRAINT yearly_completion_goal_year_check CHECK ((year BETWEEN 1 AND 9999)),
+    CONSTRAINT yearly_completion_goal_pkey PRIMARY KEY (route, account_id, year)
+);
+
+ALTER TABLE ONLY library.hosted_reading ALTER COLUMN activity_sequence SET DEFAULT nextval('library.hosted_reading_activity_sequence'::regclass);
+
+ALTER TABLE library.copy
+    ADD CONSTRAINT copy_status_check CHECK ((((library_profile_pin IS NULL) AND (status = ANY (ARRAY['ordered'::text, 'owned'::text, 'lent'::text, 'disposed'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(status) > 0)))) NOT VALID;
+
+ALTER TABLE library.entry
+    ADD CONSTRAINT entry_state_check CHECK ((((library_profile_pin IS NULL) AND (state = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(state) > 0)))) NOT VALID;
+
+ALTER TABLE library.progress_session
+    ADD CONSTRAINT progress_session_check2 CHECK (((library_profile_pin IS NOT NULL) OR (unit <> 'percent'::text) OR (((amount IS NULL) OR (amount <= (100)::numeric)) AND ((total IS NULL) OR (total <= (100)::numeric))))) NOT VALID;
+
+ALTER TABLE library.progress_session
+    ADD CONSTRAINT progress_session_journal_assessment_presence_check CHECK (((journal_assessment_presence IS NULL) OR (journal_assessment_presence = ANY (ARRAY['absent'::text, 'explicit_null'::text, 'value'::text, 'unknown'::text])))) NOT VALID;
+
+ALTER TABLE library.progress_session
+    ADD CONSTRAINT progress_session_journal_assessment_presence_units_check CHECK (((journal_assessment_presence IS NULL) OR ((journal_assessment_presence = 'value'::text) AND (journal_assessment_units IS NOT NULL)) OR ((journal_assessment_presence = ANY (ARRAY['absent'::text, 'explicit_null'::text, 'unknown'::text])) AND (journal_assessment_units IS NULL)))) NOT VALID;
+
+ALTER TABLE library.progress_session
+    ADD CONSTRAINT progress_session_unit_check CHECK ((((library_profile_pin IS NULL) AND (unit = ANY (ARRAY['page'::text, 'chapter'::text, 'episode'::text, 'volume'::text, 'minute'::text, 'percent'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(unit) > 0)))) NOT VALID;
+
+ALTER TABLE library.type_preparation_header
+    ADD CONSTRAINT type_preparation_header_identity_check CHECK (((source_identity IS NOT NULL) AND (jsonb_typeof(source_identity) = 'object'::text) AND (origin_identity IS NOT NULL) AND (jsonb_typeof(origin_identity) = 'object'::text))) NOT VALID;
+
+ALTER TABLE library.type_preparation_progress
+    ADD CONSTRAINT type_preparation_progress_ready_proof_check CHECK (((state <> 'ready'::text) OR ((last_receipt IS NOT NULL) AND (last_transaction_id IS NOT NULL)))) NOT VALID;
+
+ALTER TABLE library.type_preparation_progress
+    ADD CONSTRAINT type_preparation_progress_receipt_check CHECK ((((last_receipt IS NULL) AND (last_transaction_id IS NULL)) OR ((last_receipt IS NOT NULL) AND (jsonb_typeof(last_receipt) = 'object'::text) AND (last_transaction_id IS NOT NULL)))) NOT VALID;
+
+-- Indexes
+CREATE INDEX bangumi_upload_expiry ON library.bangumi_upload (expires_at, route, account_id, upload_id) WHERE (recovery_until IS NULL);
+
+CREATE INDEX bangumi_upload_recovery_expiry ON library.bangumi_upload (recovery_until, route, account_id, upload_id) WHERE (recovery_until IS NOT NULL);
+
+CREATE INDEX builtin_state_reference_source_support ON library.builtin_state_reference_source (route, collection_id, subject_id);
+
+CREATE INDEX bulk_effect_erasure_owner ON library.bulk_effect (route, account_id, operation_id, ordinal);
+
+CREATE INDEX bulk_effect_expiry ON library.bulk_effect (route, expires_at, operation_id, ordinal);
+
+CREATE INDEX bulk_operation_due ON library.bulk_operation (route, phase, expires_at, operation_id);
+
+CREATE INDEX bulk_operation_expiry ON library.bulk_operation (route, results_expire_at, operation_id);
+
+CREATE INDEX bulk_operation_owner ON library.bulk_operation (route, account_id, operation_id);
+
+CREATE INDEX bulk_target_erasure_owner ON library.bulk_target (route, account_id, operation_id, ordinal);
+
+CREATE UNIQUE INDEX bulk_target_occurrence ON library.bulk_target (route, operation_id, collection_id, member_id) WHERE (target_kind = 'occurrence'::text);
+
+CREATE INDEX bulk_target_pending ON library.bulk_target (route, operation_id, ordinal) WHERE (state = ANY (ARRAY['pending'::text, 'reconciling'::text]));
+
+CREATE INDEX bulk_target_state ON library.bulk_target (route, operation_id, state, ordinal);
+
+CREATE UNIQUE INDEX bulk_target_subject ON library.bulk_target (route, operation_id, subject_id) WHERE (target_kind = 'subject'::text);
+
+CREATE INDEX canonical_source_identity_old_fact ON library.canonical_source_fact (route, collection_id, generation, basis_digest, driver, stored_subject_id, fact_id);
+
+CREATE INDEX canonical_source_identity_raw ON library.canonical_source_reference (route, collection_id, generation, driver, stored_subject_id, fact_id);
+
+CREATE UNIQUE INDEX canonical_source_working ON library.canonical_source_generation (route, collection_id) WHERE (state = 'working'::text);
+
+CREATE INDEX collection_archive_recovery_cleanup ON library.collection_archive_recovery_record (route, account_id, upload_id, record_kind, source_id);
+
+CREATE INDEX collection_archive_recovery_collection_page ON library.collection_archive_recovery_record (route, account_id, upload_id, source_id) WHERE (record_kind = 'collection'::text);
+
+CREATE INDEX collection_archive_recovery_occurrence_page ON library.collection_archive_recovery_record (route, account_id, upload_id, collection_id, order_key COLLATE "C", source_id) WHERE (record_kind = 'occurrence'::text);
+
+CREATE INDEX collection_archive_recovery_owner_expiry ON library.collection_archive_recovery (route, account_id, expires_at, upload_id);
+
+CREATE INDEX collection_archive_recovery_selected ON library.collection_archive_recovery_record (route, account_id, upload_id, review_id, source_id) WHERE ((record_kind = 'occurrence'::text) AND selected);
+
+CREATE INDEX collection_archive_recovery_selected_order ON library.collection_archive_recovery_record (route, account_id, upload_id, review_id, collection_id, order_key COLLATE "C", source_id) WHERE ((record_kind = 'occurrence'::text) AND selected);
+
+CREATE UNIQUE INDEX collection_builtin_everything_identity ON library.collection (route, curator_account_id) WHERE (builtin_kind = 'everything'::text);
+
+CREATE UNIQUE INDEX collection_builtin_state_identity ON library.collection (route, curator_account_id, builtin_profile_id, builtin_state_set_id, builtin_state_id) WHERE (builtin_kind = 'state'::text);
+
+CREATE INDEX collection_curator_listing ON library.collection (route, curator_account_id, collection_id);
+
+CREATE INDEX collection_curator_page ON library.collection (route, curator_account_id, updated_at DESC, collection_id DESC) WHERE (state = 'active'::text);
+
+CREATE INDEX collection_curator_public_page ON library.collection (route, curator_account_id, updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (visibility = 'public'::text));
+
+CREATE INDEX collection_curator_title ON library.collection (route, curator_account_id, "left"(lower(NORMALIZE(title, NFKC)), 600) COLLATE "C", collection_id) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL));
+
+CREATE INDEX collection_deletion_due ON library.collection (route, purge_after, collection_id) WHERE ((state = 'deleted'::text) AND (purge_after IS NOT NULL));
+
+CREATE INDEX collection_deletion_pending_legacy ON library.collection (route, collection_id) WHERE ((state = 'deleted'::text) AND (deleted_at IS NULL));
+
+CREATE INDEX collection_destination_kind ON library.collection (route, curator_account_id, COALESCE("left"(presentation_kind, 129), ''::text) COLLATE "C", updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+CREATE INDEX collection_destination_recent ON library.collection (route, curator_account_id, updated_at DESC, collection_id DESC) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+CREATE INDEX collection_destination_title ON library.collection (route, curator_account_id, "left"(lower(NORMALIZE(title, NFKC)), 600) COLLATE "C", collection_id) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL) AND (membership_kind = 'curated'::text));
+
+CREATE INDEX collection_kind_audience_origin_owner ON library.collection_kind_audience_origin (route, owner_account_id, collection_id, preparation_id);
+
+CREATE INDEX collection_kind_consent_consumer_episode ON library.collection_kind_consent_consumer (route, owner_account_id, collection_id, preparation_id, reference_id);
+
+CREATE INDEX collection_kind_consent_consumer_erasure ON library.collection_kind_consent_consumer (route, owner_account_id, reference_id);
+
+CREATE INDEX collection_kind_consent_consumer_owner ON library.collection_kind_consent_consumer (route, owner_account_id, collection_id, preparation_id);
+
+CREATE INDEX collection_kind_consent_transition_pending ON library.collection_kind_consent_transition (route, reference_id, transition_id) WHERE (status <> 'committed'::text);
+
+CREATE INDEX collection_kind_count_account ON library.collection_kind_count (route, account_id, collection_id, audience, generation, type_id);
+
+CREATE INDEX collection_kind_observation_account ON library.collection_kind_observation (route, account_id, collection_id, audience);
+
+CREATE INDEX collection_kind_retired_account ON library.collection_kind_retired (route, account_id, collection_id, audience, generation);
+
+CREATE INDEX collection_kind_retired_capture ON library.collection_kind_retired (route, collection_id, account_id, capture) WHERE (octet_length(capture) <= 512);
+
+CREATE INDEX collection_kind_subject_account ON library.collection_kind_subject (route, account_id, collection_id, audience, generation, subject_id);
+
+CREATE INDEX collection_kind_winner ON library.collection_kind_count (route, collection_id, audience, generation, votes DESC, type_id);
+
+CREATE INDEX collection_listing_history_owner ON library.collection_listing_history (route, curator_account_id, collection_id) WHERE (curator_account_id IS NOT NULL);
+
+CREATE INDEX collection_member_application_order ON library.collection_member_application (route, collection_id, applied_subject_id, live_ordinal, member_id) WHERE (live_ordinal IS NOT NULL);
+
+CREATE UNIQUE INDEX collection_member_deletion_id ON library.collection_member (route, collection_id, deletion_id) WHERE (deletion_id IS NOT NULL);
+
+CREATE INDEX collection_member_identity_original ON library.collection_member (route, subject_id, collection_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX collection_member_live_ordinal ON library.collection_member (route, collection_id, ordinal_key, member_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX collection_member_raw_ordinal ON library.collection_member (route, collection_id, ordinal_key, member_id);
+
+CREATE INDEX collection_member_retention_due ON library.collection_member (partition_no, purge_after, route, collection_id, member_id) WHERE ((deletion_id IS NOT NULL) AND (purge_after IS NOT NULL));
+
+CREATE INDEX collection_member_subject ON library.collection_member (route, collection_id, subject_id, member_id);
+
+CREATE INDEX collection_member_target ON library.collection_member (route, collection_id, target_family, target_id, member_id);
+
+CREATE INDEX collection_publication_episode_owner ON library.collection_publication_episode (route, owner_account_id, publication_id);
+
+CREATE UNIQUE INDEX collection_publication_episode_pending ON library.collection_publication_episode (route, collection_id) WHERE (phase = ANY (ARRAY['staging'::text, 'awaiting_activation'::text]));
+
+CREATE INDEX collection_publication_operation_collection ON library.collection_publication_operation (route, collection_id, publication_id);
+
+CREATE INDEX collection_publication_operation_owner ON library.collection_publication_operation (route, owner_account_id, publication_id);
+
+CREATE INDEX collection_publication_staging_account ON library.collection_publication_staging (route, account_id, collection_id, generation);
+
+CREATE INDEX collection_retention_due ON library.collection (partition_no, purge_after, route, collection_id) WHERE ((state = 'deleted'::text) AND (purge_after IS NOT NULL));
+
+CREATE INDEX collection_sitemap_public_page ON library.collection (route, collection_id) INCLUDE (updated_at) WHERE ((state = 'active'::text) AND (visibility = 'public'::text));
+
+CREATE INDEX collection_source_output_account ON library.collection_source_output (route, account_id, collection_id, generation);
+
+CREATE UNIQUE INDEX collection_source_output_building ON library.collection_source_output (route, collection_id) WHERE (state = 'building'::text);
+
+CREATE INDEX collection_source_output_member_identity_original ON library.collection_source_output_member (route, subject_id, collection_id, generation);
+
+CREATE INDEX collection_source_output_publication_account ON library.collection_source_output_publication (route, account_id, collection_id, generation);
+
+CREATE INDEX collection_structure_history_member_operation ON library.collection_structure_history (route, member_id, recorded_at DESC, transaction_id, collection_id, change_no);
+
+CREATE INDEX copy_account_created ON library.copy (route, account_id, created_at, copy_id);
+
+CREATE INDEX copy_account_kind_created ON library.copy (route, account_id, kind, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_kind_status_created ON library.copy (route, account_id, kind, status, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_status_created ON library.copy (route, account_id, status, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_account_subject_created ON library.copy (route, account_id, subject_id, created_at, copy_id);
+
+CREATE INDEX copy_account_subject_kind_created ON library.copy (route, account_id, subject_id, kind, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_subject_kind_status_created ON library.copy (route, account_id, subject_id, kind, status, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (kind IS NOT NULL));
+
+CREATE INDEX copy_account_subject_status_created ON library.copy (route, account_id, subject_id, status, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_archive_progress_review_occurrence ON library.copy_archive_progress_review (route, account_id, upload_id, source_session_id, created_at DESC);
+
+CREATE INDEX copy_archive_row_section_page ON library.copy_archive_row (route, account_id, upload_id, section, ordinal);
+
+CREATE INDEX copy_archive_row_session_page ON library.copy_archive_row (route, account_id, upload_id, source_session_id, section, ordinal);
+
+CREATE INDEX copy_archive_row_unit_lookup ON library.copy_archive_row (route, account_id, upload_id, source_session_id, source_unit_id) WHERE (section = 'units'::text);
+
+CREATE INDEX copy_archive_upload_expiry ON library.copy_archive_upload (expires_at, route, account_id);
+
+CREATE INDEX copy_live_created ON library.copy (route, account_id, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_live_location_created ON library.copy (route, account_id, location, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_live_platform_created ON library.copy (route, account_id, platform_id, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (platform_id IS NOT NULL));
+
+CREATE INDEX copy_live_profile_pending ON library.copy (route, account_id, copy_id) WHERE ((library_profile_pin IS NULL) AND (deletion_id IS NULL));
+
+CREATE INDEX copy_live_raw_source ON library.copy (route, account_id, subject_id, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_live_subject_created ON library.copy (route, account_id, subject_id, created_at, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX copy_loan_history_direction_seek ON library.copy_loan (route, account_id, direction, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
+
+CREATE INDEX copy_loan_history_seek ON library.copy_loan (route, account_id, COALESCE(returned_on, voided_on) DESC, loan_id DESC) WHERE (COALESCE(returned_on, voided_on) IS NOT NULL);
+
+CREATE UNIQUE INDEX copy_loan_one_open_per_copy ON library.copy_loan (route, account_id, copy_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
+
+CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan (route, account_id, direction, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
+
+CREATE INDEX copy_loan_open_due_seek ON library.copy_loan (route, account_id, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
+
+CREATE INDEX copy_loan_owner_purge_seek ON library.copy_loan (route, account_id, loan_id);
+
+CREATE INDEX copy_profile_pending ON library.copy (route, account_id, copy_id) WHERE (library_profile_pin IS NULL);
+
+CREATE INDEX copy_raw_source ON library.copy (route, account_id, subject_id, copy_id);
+
+CREATE INDEX copy_retention_due ON library.copy (partition_no, restore_until, route, copy_id) WHERE (deletion_id IS NOT NULL);
+
+CREATE INDEX entry_account_state ON library.entry (route, account_id, state, updated_at DESC, subject_id);
+
+CREATE INDEX entry_account_updated ON library.entry (route, account_id, updated_at DESC, subject_id);
+
+CREATE INDEX entry_annotation_review_due ON library.entry_annotation_review (route, purge_after, account_id, review_id);
+
+CREATE INDEX entry_annotation_review_owner_expiry ON library.entry_annotation_review (route, account_id, expires_at, review_id);
+
+CREATE INDEX entry_annotation_review_owner_retention ON library.entry_annotation_review (route, account_id, purge_after, review_id);
+
+CREATE INDEX entry_audience_page ON library.entry (route, account_id, audience, subject_id);
+
+CREATE INDEX entry_audience_state_page ON library.entry (route, account_id, audience, state, subject_id);
+
+CREATE INDEX entry_deleted_due ON library.entry_deleted (partition_no, restore_until, route, account_id, deletion_id);
+
+CREATE INDEX entry_deleted_profile_pending ON library.entry_deleted (route, account_id, deletion_id) WHERE (library_profile_pin IS NULL);
+
+CREATE INDEX entry_personal_live_annotation_owner ON library.entry_personal_fact (route, account_id) WHERE ((note IS NOT NULL) OR (priority IS NOT NULL));
+
+CREATE INDEX entry_personal_live_annotation_subject ON library.entry_personal_fact (route, account_id, subject_id) WHERE ((note IS NOT NULL) OR (priority IS NOT NULL));
+
+CREATE INDEX entry_profile_audience_state_page ON library.entry (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, audience, subject_id);
+
+CREATE INDEX entry_profile_pending ON library.entry (route, account_id, subject_id) WHERE (library_profile_pin IS NULL);
+
+CREATE INDEX entry_profile_state_page ON library.entry (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, subject_id);
+
+CREATE INDEX entry_shelf_activity ON library.entry (route, account_id, activity_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_activity_state ON library.entry (route, account_id, state, activity_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_activity_state_type ON library.entry (route, account_id, state, type_id, activity_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_activity_type ON library.entry (route, account_id, type_id, activity_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_created ON library.entry (route, account_id, created_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_created_state ON library.entry (route, account_id, state, created_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_created_state_type ON library.entry (route, account_id, state, type_id, created_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_created_type ON library.entry (route, account_id, type_id, created_at DESC, subject_id);
+
+CREATE INDEX entry_shelf_finished ON library.entry (route, account_id, finished_at DESC NULLS LAST, subject_id);
+
+CREATE INDEX entry_shelf_finished_state ON library.entry (route, account_id, state, finished_at DESC NULLS LAST, subject_id);
+
+CREATE INDEX entry_shelf_finished_state_type ON library.entry (route, account_id, state, type_id, finished_at DESC NULLS LAST, subject_id);
+
+CREATE INDEX entry_shelf_finished_type ON library.entry (route, account_id, type_id, finished_at DESC NULLS LAST, subject_id);
+
+CREATE INDEX entry_source_observation_owner ON library.entry_source_observation (route, account_id, subject_id, provider, record_id);
+
+CREATE INDEX entry_state_change_account_subject ON library.entry_state_change (route, account_id, subject_id, incarnation_id, revision DESC);
+
+CREATE INDEX entry_state_change_subject_retention ON library.entry_state_change (route, account_id, subject_id, changed_at DESC, incarnation_id, revision DESC);
+
+CREATE INDEX entry_state_page ON library.entry (route, account_id, state, subject_id);
+
+CREATE INDEX entry_type_source ON library.entry (type_source_id, route, account_id, subject_id);
+
+CREATE INDEX follow_account_agent_page ON library.follow (route, account_id, target_account_kind, updated_at DESC, target_id) WHERE ((state = 'following'::text) AND (target_account_kind IS NOT NULL));
+
+CREATE INDEX follow_account_kind_page ON library.follow (route, account_id, target_type, state, updated_at DESC, target_id);
+
+CREATE INDEX follow_account_page ON library.follow (route, account_id, state, updated_at DESC, target_id);
+
+CREATE INDEX follow_activity_recipients ON library.follow_count_support (route, target_type, target_id, account_id) WHERE (support > 0);
+
+CREATE INDEX follow_count_account_pending ON library.follow_count_account_work (((route >> 4)), oldest_pending_at, route, account_id);
+
+CREATE INDEX follow_count_owner_bootstrap ON library.follow_count_owner (partition_no, route, account_id) WHERE (NOT bootstrap_complete);
+
+CREATE INDEX follow_count_pair_follower ON library.follow_count_pair (route, account_id, target_type, target_id, original_id);
+
+CREATE INDEX follow_count_pair_identity_seek ON library.follow_count_pair (route, target_id, original_id, ((((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)) >> 4)), account_id) WHERE (target_type = 'subject'::text);
+
+CREATE INDEX follow_count_pair_original ON library.follow_count_pair (route, original_id, account_id, target_type, target_id);
+
+CREATE INDEX follow_count_partition_pending ON library.follow_count_source (partition_no, pending_since, route, account_id, target_type, target_id) WHERE (pending_since IS NOT NULL);
+
+CREATE INDEX follow_count_source_identity ON library.follow_count_source (target_id, partition_no, account_id) WHERE (target_type = 'subject'::text);
+
+CREATE INDEX follow_count_source_original_page ON library.follow_count_source (route, account_id, target_id, target_type);
+
+CREATE INDEX follow_count_source_pending ON library.follow_count_source (route, account_id, pending_since, target_type, target_id) WHERE (pending_since IS NOT NULL);
+
+CREATE INDEX follow_count_terminal_source_pending ON library.follow_count_terminal_source (partition_no, oldest_pending_at, account_id) WHERE (NOT local_complete);
+
+CREATE INDEX follow_record_audience_page ON library.follow (route, account_id, audience, updated_at, target_id) WHERE (state = 'following'::text);
+
+CREATE INDEX follow_record_page ON library.follow (route, account_id, updated_at, target_id) WHERE (state = 'following'::text);
+
+CREATE INDEX geo_subscription_area_seek ON library.geo_subscription (((condition ->> 'areaSubjectId'::text)), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'area'::text));
+
+CREATE INDEX geo_subscription_radius_seek ON library.geo_subscription (library.geo_subscription_cell(condition), subscription_id) WHERE ((state = 'active'::text) AND ((condition ->> 'kind'::text) = 'radius'::text));
+
+CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading (route, account_id, activity_sequence DESC, subject_id) INCLUDE (changed_at, revision, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_document_id, target_revision_id, target_sha256, document_block_id, document_offset);
+
+CREATE INDEX identity_epoch_foreign_follow_new_account_pending ON library.identity_epoch_foreign_follow_recipient (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND ((new_account_transaction_id IS NULL) OR new_account_refresh));
+
+CREATE INDEX identity_epoch_foreign_follow_new_ack_pending ON library.identity_epoch_foreign_follow_recipient (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND (new_account_ack_transaction_id IS NULL));
+
+CREATE INDEX identity_epoch_foreign_follow_new_target_pending ON library.identity_epoch_foreign_follow_recipient (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'NEW'::text) AND (new_account_transaction_id IS NOT NULL) AND (new_target_transaction_id IS NULL) AND (NOT new_account_refresh));
+
+CREATE INDEX identity_epoch_foreign_follow_old_pending ON library.identity_epoch_foreign_follow_recipient (partition_no, job_id, job_epoch, unit, account_id) WHERE ((disposition = 'OLD'::text) AND (old_target_transaction_id IS NULL));
+
+CREATE INDEX identity_epoch_foreign_receiving_pending ON library.identity_epoch_foreign_receiving (partition_no, job_id, job_epoch, effect_key) WHERE (NOT settled);
+
+CREATE INDEX identity_epoch_mapping_follow_original_dispatch ON library.identity_epoch_mapping_follow_original_handoff (partition_no, job_id, job_epoch, unit) WHERE (owner_follow_transaction_id IS NULL);
+
+CREATE INDEX identity_epoch_participant_follow_pending ON library.identity_epoch_participant_work (partition_no, job_id, job_epoch, effect_key) WHERE (NOT follow_complete);
+
+CREATE INDEX identity_epoch_participant_handoff_pending ON library.identity_epoch_participant_handoff (partition_no, job_id, job_epoch, effect_key) WHERE (NOT resolved);
+
+CREATE INDEX identity_epoch_participant_owner ON library.identity_epoch_participant_work (partition_no, owner_id, job_id, job_epoch, effect_key);
+
+CREATE INDEX identity_epoch_participant_pending ON library.identity_epoch_participant_work (partition_no, job_id, job_epoch, effect_key) WHERE (NOT custodied);
+
+CREATE INDEX identity_epoch_participant_scope_owner ON library.identity_epoch_participant_scope (partition_no, owner_id, job_id, job_epoch);
+
+CREATE INDEX identity_epoch_participant_scope_owner_readback ON library.identity_epoch_participant_scope (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])));
+
+CREATE INDEX identity_epoch_participant_scope_owner_verification ON library.identity_epoch_participant_scope (partition_no, job_id, job_epoch, ((owner_readback ->> 'state'::text)) DESC, source_route, source_id, plan_key) WHERE (exhausted AND ((owner_readback ->> 'state'::text) = ANY (ARRAY['scanning'::text, 'folded'::text])) AND (((owner_readback -> 'verification'::text) ->> 'state'::text) IS DISTINCT FROM 'matched'::text));
+
+CREATE INDEX identity_epoch_participant_scope_pending ON library.identity_epoch_participant_scope (partition_no, job_id, job_epoch, source_route, source_id, plan_key) WHERE (NOT exhausted);
+
+CREATE INDEX identity_epoch_source_basis_owner ON library.identity_epoch_source_basis (partition_no, owner_id, job_id, job_epoch, effect_key);
+
+CREATE INDEX identity_scope_plan_capture ON library.identity_scope_plan (route, capture_id, collection_id, plan_key);
+
+CREATE UNIQUE INDEX identity_scope_plan_generation ON library.identity_scope_plan (route, collection_id, generation);
+
+CREATE INDEX identity_scope_plan_output_generation ON library.identity_scope_plan (route, collection_id, ((source_identity ->> 'outputGeneration'::text))) WHERE ((source_identity ->> 'scope'::text) = 'active_explicit_output'::text);
+
+CREATE INDEX identity_scope_plan_owner ON library.identity_scope_plan (route, account_id, collection_id, plan_key);
+
+CREATE INDEX identity_scope_plan_pending ON library.identity_scope_plan (route, job_id, job_epoch, collection_id, plan_key) WHERE (state = 'building'::text);
+
+CREATE UNIQUE INDEX identity_scope_writer_round_open ON library.identity_scope_writer_round (partition_no, job_id, job_epoch, generation, sequence) WHERE (state <> 'closed'::text);
+
+CREATE INDEX label_assignment_owner_label ON library.label_assignment (route, account_id, label_id, subject_id);
+
+CREATE INDEX label_assignment_purge_due ON library.label_assignment (route, purge_after, account_id, subject_id, label_id) WHERE (deleted_at IS NOT NULL);
+
+CREATE UNIQUE INDEX label_assignment_reserved_slot ON library.label_assignment (route, account_id, subject_id, slot_no) WHERE (slot_no IS NOT NULL);
+
+CREATE INDEX label_assignment_reserved_source ON library.label_assignment (route, account_id, subject_id, assignment_id) INCLUDE (label_id, slot_no, revision, transaction_id) WHERE (slot_no IS NOT NULL);
+
+CREATE INDEX label_consolidation_expiry_due ON library.label_consolidation (route, expires_at, account_id, consolidation_id);
+
+CREATE INDEX label_consolidation_item_due ON library.label_consolidation_item (route, account_id, consolidation_id, status, item_no);
+
+CREATE INDEX label_consolidation_owner_expiry ON library.label_consolidation (route, account_id, expires_at, consolidation_id);
+
+CREATE INDEX library_archive_merge_item_source_label ON library.library_archive_merge_item (route, account_id, upload_id, source_label_id) WHERE (section = 'labels'::text);
+
+CREATE INDEX library_archive_merge_upload_expiry ON library.library_archive_merge_upload (expires_at, route, account_id);
+
+CREATE INDEX library_export_anilist_header ON library.list_import_anilist (route, account_id, import_id) WHERE (ordinal = '-1'::integer);
+
+CREATE INDEX library_export_annotation_seek ON library.entry_personal_fact (route, account_id, subject_id) WHERE (annotation_revision > 0);
+
+CREATE INDEX library_export_copy_seek ON library.copy (route, account_id, copy_id) WHERE (deletion_id IS NULL);
+
+CREATE INDEX library_export_journal_seek ON library.progress_session (route, account_id, session_id) WHERE ((state <> 'retired'::text) AND (journal_revision > 0));
+
+CREATE INDEX library_export_mal_expiry ON library.list_import_mal (route, account_id, expires_at);
+
+CREATE INDEX library_export_unit_seek ON library.progress_unit (route, session_id, unit_id COLLATE "C");
+
+CREATE INDEX library_export_vndb_expiry ON library.vndb_import (route, account_id, expires_at);
+
+CREATE INDEX list_import_mal_expiry ON library.list_import_mal (expires_at);
+
+CREATE INDEX members_preparation_due ON library.members_preparation (state, last_read_at, route, owner_account_id, collection_id, episode_id);
+
+CREATE INDEX members_preparation_expiry ON library.members_preparation (route, last_read_at, owner_account_id, collection_id, episode_id) WHERE (state = 'live'::text);
+
+CREATE INDEX members_preparation_idle ON library.members_preparation (((route >> 4)), last_read_at, route, owner_account_id, collection_id, episode_id) WHERE (state = 'live'::text);
+
+CREATE INDEX members_preparation_idle_retired ON library.members_preparation (((route >> 4)), last_read_at, route, owner_account_id, collection_id, episode_id) WHERE (state = 'retired'::text);
+
+CREATE UNIQUE INDEX members_preparation_live_digest ON library.members_preparation (route, owner_account_id, basis_digest) WHERE (state = 'live'::text);
+
+CREATE INDEX members_preparation_live_lru ON library.members_preparation (route, owner_account_id, last_read_at, episode_id) WHERE (state = 'live'::text);
+
+CREATE INDEX members_preparation_result_page ON library.members_preparation_result (route, owner_account_id, collection_id, episode_id, sort_key, subject_id);
+
+CREATE UNIQUE INDEX members_preparation_result_runtime_position ON library.members_preparation_result (route, owner_account_id, collection_id, episode_id, "position") WHERE ("position" IS NOT NULL);
+
+CREATE INDEX members_preparation_retired_cleanup ON library.members_preparation (route, owner_account_id, collection_id, episode_id) WHERE (state = 'retired'::text);
+
+CREATE INDEX native_public_output_retained ON library.native_public_output_hold (route, collection_id, output_generation, incarnation, activation_transaction_id, activation_position, activation_source_generation) WHERE (consumed_by IS NULL);
+
+CREATE UNIQUE INDEX native_public_output_successor ON library.native_public_output_transition (partition_no, successor_hold_id) WHERE (successor_hold_id IS NOT NULL);
+
+CREATE INDEX native_source_capture_account ON library.native_source_capture (route, account_id, capture_id);
+
+CREATE INDEX native_source_capture_collection ON library.native_source_capture (route, collection_id, capture_id);
+
+CREATE INDEX native_source_capture_identity ON library.native_source_capture (route, collection_id, account_id, incarnation, generation, scope, owner_epoch, receiving_epoch, effect_key, collection_fence, account_fence, capture_id);
+
+CREATE INDEX native_source_capture_output_generation ON library.native_source_capture (route, collection_id, output_generation) WHERE (scope = 'active_explicit_output'::text);
+
+CREATE INDEX native_source_fence_account ON library.native_source_fence (route, account_id, kind, owner_id);
+
+CREATE INDEX native_source_hold_active ON library.native_source_hold (route, capture_id, hold_id) WHERE (NOT released);
+
+CREATE INDEX native_source_member_raw ON library.collection_member (route, collection_id, ordinal_key, member_id);
+
+CREATE INDEX native_source_output_raw ON library.published_log (route, account_id, log_id);
+
+CREATE INDEX owner_identity_candidate_order ON library.owner_identity_candidate (partition_no, owner_id, canonical_id, original_id);
+
+CREATE INDEX owner_identity_candidate_support_original ON library.owner_identity_candidate_support (partition_no, owner_id, original_id, canonical_id, source_id, role, fact_id);
+
+CREATE INDEX owner_identity_scope_owner ON library.owner_identity_scope (partition_no, owner_id, original, source_id, incarnation, role);
+
+CREATE INDEX owner_index_activity ON library.owner_member_index (route, account_id, activity_at DESC, subject_id) WHERE (activity_at IS NOT NULL);
+
+CREATE INDEX owner_index_activity_unknown ON library.owner_member_index (route, account_id, subject_id) WHERE activity_unknown;
+
+CREATE INDEX owner_index_copy_scope ON library.copy (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb)) WHERE (deletion_id IS NULL);
+
+CREATE INDEX owner_index_entry_scope ON library.entry (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb));
+
+CREATE INDEX owner_index_label_identified ON library.label_assignment (route, account_id, subject_id, label_id) WHERE ((deleted_at IS NULL) AND (slot_no IS NOT NULL) AND (assignment_id IS NOT NULL));
+
+CREATE INDEX owner_index_label_legacy ON library.label_assignment (route, account_id, subject_id, label_id) WHERE ((deleted_at IS NULL) AND ((slot_no IS NULL) OR (assignment_id IS NULL)));
+
+CREATE INDEX owner_index_label_live ON library.label_assignment (route, account_id, subject_id, label_id) WHERE (deleted_at IS NULL);
+
+CREATE INDEX owner_index_pending_pin ON library.owner_index_pin (route, account_id, pin) WHERE (NOT meaning_ready);
+
+CREATE INDEX owner_index_session_scope ON library.progress_session (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb)) WHERE (state <> 'retired'::text);
+
+CREATE INDEX owner_index_state_collection ON library.owner_index_state (route, account_id, collection_id, pin);
+
+CREATE INDEX owner_index_state_presentation ON library.owner_index_state (route, account_id, collection_id, ((pin ->> 'releaseDigest'::text)), pin);
+
+CREATE INDEX owner_member_support_pin ON library.owner_member_support (route, account_id, pin, subject_id, family);
+
+CREATE UNIQUE INDEX personal_label_live_name ON library.personal_label (route, account_id, normalized_name) WHERE (deleted_at IS NULL);
+
+CREATE UNIQUE INDEX personal_label_live_purpose ON library.personal_label (route, account_id, purpose) WHERE ((deleted_at IS NULL) AND (purpose IS NOT NULL));
+
+CREATE INDEX personal_label_purge_due ON library.personal_label (route, purge_after, account_id, label_id) WHERE (deleted_at IS NOT NULL);
+
+CREATE INDEX progress_session_account_subject ON library.progress_session (route, account_id, subject_id, started_at DESC, session_id);
+
+CREATE INDEX progress_session_active ON library.progress_session (route, account_id, subject_id, last_changed_at DESC, session_id) WHERE (state = 'active'::text);
+
+CREATE INDEX progress_session_diary_seek ON library.progress_session (route, account_id, started_at DESC, session_id DESC) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_discovery_mode_page ON library.progress_session (route, account_id, mode, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_discovery_owner_page ON library.progress_session (route, account_id, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_discovery_profile_page ON library.progress_session (route, account_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE ((state <> 'retired'::text) AND (library_profile_pin IS NOT NULL));
+
+CREATE INDEX progress_session_discovery_state_page ON library.progress_session (route, account_id, state, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_discovery_subject_mode_page ON library.progress_session (route, account_id, subject_id, mode, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_discovery_subject_profile_page ON library.progress_session (route, account_id, subject_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE ((state <> 'retired'::text) AND (library_profile_pin IS NOT NULL));
+
+CREATE INDEX progress_session_discovery_subject_state_page ON library.progress_session (route, account_id, subject_id, state, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_live_owner ON library.progress_session (route, account_id, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_live_page ON library.progress_session (route, account_id, subject_id, started_at DESC, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_live_source ON library.progress_session (route, account_id, subject_id, session_id) WHERE (state <> 'retired'::text);
+
+CREATE INDEX progress_session_owner_seek ON library.progress_session (route, account_id, session_id);
+
+CREATE INDEX progress_session_profile_pending ON library.progress_session (route, account_id, session_id) WHERE (library_profile_pin IS NULL);
+
+CREATE INDEX progress_session_raw_source ON library.progress_session (route, account_id, subject_id, session_id);
+
+CREATE INDEX progress_session_reported_bucket_diary ON library.progress_session (route, account_id, journal_finish_year, COALESCE((journal_finish_month)::integer, 13), started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
+
+CREATE INDEX progress_session_reported_year_diary ON library.progress_session (route, account_id, journal_finish_year, started_at DESC, session_id DESC) WHERE ((state = 'completed'::text) AND library.reported_finish_valid(journal_finish_year, (journal_finish_month)::integer, (journal_finish_day)::integer));
+
+CREATE INDEX published_log_account_page ON library.published_log (route, account_id, published_at DESC, log_id) WHERE (NOT deleted);
+
+CREATE INDEX published_log_due ON library.published_log (partition_no, restore_until, route, log_id) WHERE (deleted AND (restore_until IS NOT NULL));
+
+CREATE INDEX published_log_owner ON library.published_log (route, account_id, log_id) WHERE (account_id IS NOT NULL);
+
+CREATE INDEX reading_insights_current_progress_group_top ON library.reading_insights_current_progress_group (route, account_id, scope, occurrences DESC, meaning);
+
+CREATE INDEX reading_insights_profile_top ON library.reading_insights_profile (route, account_id, year, completed DESC, profile_key) INCLUDE (subjects) WHERE (profile_key <> ''::text);
+
+CREATE INDEX shelf_count_types ON library.shelf_count (route, account_id, generation_id, type_id) WHERE ((bucket = 'all'::text) AND (type_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND (n > 0));
+
+CREATE INDEX shelf_maintenance_runnable ON library.shelf_maintenance_run (route, account_id, run_id) WHERE ((NOT cancelled) AND (phase <> 'complete'::text));
+
+CREATE INDEX shelf_maintenance_step_evidence ON library.shelf_maintenance_step (route, account_id, run_id, epoch, sequence) WHERE ((input_identity IS NOT NULL) OR (cursor <> '[]'::jsonb));
+
+CREATE INDEX shelf_score_asc ON library.shelf_score (route, account_id, COALESCE(units, 4097), subject_id);
+
+CREATE INDEX shelf_score_asc_state ON library.shelf_score (route, account_id, state, COALESCE(units, 4097), subject_id);
+
+CREATE INDEX shelf_score_asc_state_type ON library.shelf_score (route, account_id, state, type_id, COALESCE(units, 4097), subject_id);
+
+CREATE INDEX shelf_score_asc_type ON library.shelf_score (route, account_id, type_id, COALESCE(units, 4097), subject_id);
+
+CREATE INDEX shelf_score_desc ON library.shelf_score (route, account_id, COALESCE((- units), 1), subject_id);
+
+CREATE INDEX shelf_score_desc_state ON library.shelf_score (route, account_id, state, COALESCE((- units), 1), subject_id);
+
+CREATE INDEX shelf_score_desc_state_type ON library.shelf_score (route, account_id, state, type_id, COALESCE((- units), 1), subject_id);
+
+CREATE INDEX shelf_score_desc_type ON library.shelf_score (route, account_id, type_id, COALESCE((- units), 1), subject_id);
+
+CREATE INDEX shelf_title_all_asc ON library.shelf_title_key (route, account_id, generation, missing, key, subject_id);
+
+CREATE INDEX shelf_title_all_desc ON library.shelf_title_key (route, account_id, generation, missing, key DESC, subject_id DESC);
+
+CREATE INDEX shelf_title_state_asc ON library.shelf_title_key (route, account_id, generation, state, missing, key, subject_id);
+
+CREATE INDEX shelf_title_state_desc ON library.shelf_title_key (route, account_id, generation, state, missing, key DESC, subject_id DESC);
+
+CREATE INDEX shelf_title_state_type_asc ON library.shelf_title_key (route, account_id, generation, state, type_id, missing, key, subject_id);
+
+CREATE INDEX shelf_title_state_type_desc ON library.shelf_title_key (route, account_id, generation, state, type_id, missing, key DESC, subject_id DESC);
+
+CREATE INDEX shelf_title_type_asc ON library.shelf_title_key (route, account_id, generation, type_id, missing, key, subject_id);
+
+CREATE INDEX shelf_title_type_desc ON library.shelf_title_key (route, account_id, generation, type_id, missing, key DESC, subject_id DESC);
+
+CREATE UNIQUE INDEX shelf_type_node_terminal_type ON library.shelf_type_node (route, account_id, terminal_type_id) WHERE (terminal_type_id IS NOT NULL);
+
+CREATE INDEX shelf_type_reservation_generation ON library.shelf_type_reservation (route, account_id, generation_id, reservation_id);
+
+CREATE INDEX shelf_writer_owner_pending ON library.shelf_writer_owner (route, account_id, requested_run) WHERE enqueue_pending;
+
+CREATE INDEX subject_collection_reverse ON library.subject_collection (collection_route, collection_id, route, subject_id);
+
+CREATE INDEX subject_collection_version_reverse ON library.subject_collection_version (collection_route, collection_id, route, subject_id);
+
+CREATE INDEX type_preparation_pending ON library.type_preparation_progress (route, account_id, preparation_id) WHERE (enqueue_pending AND (state = 'pending'::text));
+
+CREATE INDEX type_preparation_request ON library.type_preparation_header (route, account_id, ((binding ->> 'subjectId'::text)), ((binding ->> 'requestKey'::text)), principal_namespace, created_at DESC, preparation_id DESC);
+
+CREATE INDEX workspace_action_entry ON library.test_workspace_action (owner_id, ((receipt ->> 'entryId'::text)));
+
+CREATE INDEX workspace_member ON library.test_workspace_seat (owner_id, member_id, membership, entry_id);
+
+CREATE INDEX workspace_record_project ON library.test_workspace_record USING gin (((item -> 'projects'::text)));
+
+CREATE INDEX workspace_record_subject ON library.test_workspace_record (owner_id, ((item ->> 'subjectId'::text)));
+
+-- Initial state
+INSERT INTO library.consumption_statistics_installation (version, complete) VALUES (1, true);
+INSERT INTO library.reading_insights_assessment_installation (singleton, version) VALUES (true, 1);
+INSERT INTO library.reading_insights_current_progress_installation (singleton, version) VALUES (true, 1);
+INSERT INTO library.reading_insights_installation (singleton, version) VALUES (true, 1);
+INSERT INTO library.follow_count_partition (partition_no) SELECT partition_no FROM core.partition;
+
+-- Each leaf in the 16-way health tree represents one partition, including unassigned slots.
+WITH RECURSIVE membership(node) AS (
+    SELECT 273 + partition_no FROM library.follow_count_partition
+    UNION ALL
+    SELECT (node - 1) / 16 FROM membership WHERE node > 0
+)
+INSERT INTO library.follow_count_health (node, members)
+SELECT n, count(node) FROM generate_series(0, 4368) AS n
+LEFT JOIN membership ON node = n GROUP BY n;
+
+-- Triggers
+CREATE TRIGGER account_placed_identity_candidate_guard BEFORE INSERT OR UPDATE ON library.owner_identity_candidate
+    FOR EACH ROW EXECUTE FUNCTION library.guard_account_placed_identity_candidate();
+
+CREATE TRIGGER collection_kind_original_cancel AFTER DELETE OR UPDATE ON library.collection_kind_consent_consumer
+    FOR EACH ROW EXECUTE FUNCTION library.collection_kind_original_cancel();
+
+CREATE TRIGGER collection_kind_original_immutable BEFORE UPDATE ON library.collection_kind_audience_origin
+    FOR EACH ROW EXECUTE FUNCTION library.collection_kind_original_immutable();
+
+CREATE CONSTRAINT TRIGGER collection_kind_raw_input_commit AFTER INSERT ON library.collection_kind_raw_input DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.collection_kind_raw_input_commit();
+
+CREATE TRIGGER collection_kind_raw_input_immutable BEFORE UPDATE ON library.collection_kind_raw_input
+    FOR EACH ROW EXECUTE FUNCTION library.collection_kind_raw_input_immutable();
+
+CREATE TRIGGER collection_listing_public_history_guard BEFORE INSERT OR DELETE OR UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.collection_listing_public_history_guard();
+
+CREATE TRIGGER collection_member_application_order AFTER UPDATE OF ordinal_key, deletion_id ON library.collection_member FOR EACH ROW WHEN (((old.ordinal_key IS DISTINCT FROM new.ordinal_key) OR (old.deletion_id IS DISTINCT FROM new.deletion_id))) EXECUTE FUNCTION library.refresh_collection_member_application_order();
+
+CREATE TRIGGER collection_member_retained_immutable BEFORE INSERT OR DELETE OR UPDATE ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_collection_member();
+
+CREATE TRIGGER collection_member_structure_history AFTER INSERT OR UPDATE OF collection_id, note, ordinal_key, deletion_id ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.capture_collection_structure_change();
+
+CREATE TRIGGER collection_member_structure_history_before BEFORE UPDATE OF collection_id, note, ordinal_key, deletion_id ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.capture_collection_structure_before_change();
+
+CREATE TRIGGER collection_member_structure_history_cleanup AFTER DELETE ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.erase_collection_structure_member_history();
+
+CREATE TRIGGER collection_member_structure_history_retention_cleanup AFTER UPDATE OF note, added_at, deleted_at, deleted_ordinal_key ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.erase_collection_structure_member_history_on_minimize();
+
+CREATE TRIGGER collection_membership_kind_immutable BEFORE UPDATE OF membership_kind ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.guard_collection_membership_kind();
+
+CREATE TRIGGER collection_order_capture BEFORE UPDATE ON library.collection_order_repair
+    FOR EACH ROW EXECUTE FUNCTION library.guard_collection_order_capture();
+
+CREATE TRIGGER collection_order_member BEFORE INSERT OR DELETE OR UPDATE ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.guard_collection_order_member();
+
+CREATE TRIGGER collection_order_parent BEFORE DELETE OR UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.guard_collection_order_parent();
+
+CREATE TRIGGER collection_output_frozen_head BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output_head
+    FOR EACH ROW EXECUTE FUNCTION library.guard_frozen_output();
+
+CREATE TRIGGER collection_output_frozen_header BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output
+    FOR EACH ROW EXECUTE FUNCTION library.guard_frozen_output();
+
+CREATE TRIGGER collection_output_frozen_member BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output_member
+    FOR EACH ROW EXECUTE FUNCTION library.guard_frozen_output();
+
+CREATE TRIGGER collection_output_members AFTER INSERT OR DELETE OR UPDATE ON library.collection_source_output_member
+    FOR EACH ROW EXECUTE FUNCTION library.track_output_members();
+
+CREATE CONSTRAINT TRIGGER collection_output_publication_commit AFTER INSERT ON library.collection_source_output_publication DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_output_publication_commit();
+
+CREATE TRIGGER collection_output_publication_immutable BEFORE UPDATE ON library.collection_source_output_publication
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE CONSTRAINT TRIGGER collection_publication_commit AFTER INSERT ON library.collection_publication_operation DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_publication_episode_commit();
+
+CREATE TRIGGER collection_publication_operation_immutable BEFORE UPDATE ON library.collection_publication_operation
+    FOR EACH ROW EXECUTE FUNCTION library.publication_immutable();
+
+CREATE TRIGGER collection_publication_source_immutable BEFORE UPDATE ON library.collection_publication_source
+    FOR EACH ROW EXECUTE FUNCTION library.publication_immutable();
+
+CREATE TRIGGER collection_retained_immutable BEFORE UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_collection();
+
+CREATE TRIGGER collection_retained_output_immutable BEFORE DELETE OR UPDATE ON library.collection_retained_output
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE TRIGGER collection_retained_output_insert BEFORE INSERT ON library.collection_retained_output
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_output_insert();
+
+CREATE TRIGGER collection_rule_minimization BEFORE UPDATE OF curator_account_id ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.minimize_collection_rule();
+
+CREATE TRIGGER collection_structure_history_curator_cleanup AFTER UPDATE OF curator_account_id ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.erase_collection_structure_history_on_curator_change();
+
+CREATE TRIGGER collection_structure_history_initialize AFTER INSERT ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_collection_structure_history();
+
+CREATE TRIGGER consumption_statistics_receive AFTER INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.consumption_statistics_receive();
+
+CREATE TRIGGER consumption_statistics_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.consumption_statistics_truncate();
+
+CREATE TRIGGER copy_fact_source_delete AFTER DELETE ON library.copy FOR EACH ROW WHEN ((old.deletion_id IS NULL)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER copy_fact_source_rows AFTER INSERT ON library.copy
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER copy_fact_source_update AFTER UPDATE ON library.copy FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER copy_profile_migration_writer BEFORE INSERT OR UPDATE ON library.copy
+    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
+
+CREATE TRIGGER entry_clear_fact_source_rows AFTER INSERT OR DELETE ON library.entry_clear
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_clear_fact_source_update AFTER UPDATE ON library.entry_clear FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_clear_native_writer AFTER INSERT OR DELETE OR UPDATE ON library.entry_clear
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER entry_fact_source_rows AFTER INSERT OR DELETE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_fact_source_update AFTER UPDATE ON library.entry FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_personal_fact_native_writer AFTER INSERT OR DELETE OR UPDATE ON library.entry_personal_fact
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER entry_personal_fact_source_rows AFTER INSERT OR DELETE ON library.entry_personal_fact
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_personal_fact_source_update AFTER UPDATE ON library.entry_personal_fact FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_profile_migration_writer BEFORE INSERT OR UPDATE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
+
+CREATE TRIGGER entry_shelf_title_population AFTER INSERT OR DELETE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.advance_shelf_title_population();
+
+CREATE TRIGGER entry_shelf_title_population_update AFTER UPDATE ON library.entry
+  FOR EACH ROW WHEN (
+    (OLD.route,OLD.account_id,OLD.subject_id,OLD.incarnation_id,OLD.transaction_id,OLD.state,OLD.type_id,
+      OLD.type_source_id,OLD.type_source_partition,OLD.type_source_epoch,OLD.type_source_position)
+    IS DISTINCT FROM
+    (NEW.route,NEW.account_id,NEW.subject_id,NEW.incarnation_id,NEW.transaction_id,NEW.state,NEW.type_id,
+      NEW.type_source_id,NEW.type_source_partition,NEW.type_source_epoch,NEW.type_source_position)
+  ) EXECUTE FUNCTION library.advance_shelf_title_population();
+
+CREATE TRIGGER entry_source_observation_native_writer AFTER INSERT OR DELETE OR UPDATE ON library.entry_source_observation
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER entry_source_observation_source_rows AFTER INSERT OR DELETE ON library.entry_source_observation
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER entry_source_observation_source_update AFTER UPDATE ON library.entry_source_observation FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.bangumi_upload
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.bangumi_upload_row
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.advance_export_collection_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.advance_export_collection_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.collection_pins
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.list_import_anilist
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.list_import_mal
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.list_import_mal_row
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.vndb_import
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER export_owner_fence AFTER INSERT OR DELETE OR UPDATE ON library.vndb_import_row
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER follow_count_new_collection AFTER INSERT ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
+
+CREATE TRIGGER follow_count_source_change AFTER INSERT OR DELETE OR UPDATE OF route, account_id, target_type, target_id, target_account_kind, state, reason, created_at, updated_at, transaction_id ON library.follow
+    FOR EACH ROW EXECUTE FUNCTION library.record_follow_count_source();
+
+CREATE TRIGGER follow_target_type_immutable BEFORE UPDATE OF target_type ON library.follow
+    FOR EACH ROW EXECUTE FUNCTION library.guard_follow_target_type();
+
+CREATE TRIGGER identity_scope_effect_immutable BEFORE DELETE OR UPDATE ON library.identity_scope_effect
+    FOR EACH ROW EXECUTE FUNCTION library.guard_identity_scope_evidence();
+
+CREATE TRIGGER identity_scope_seal_immutable BEFORE DELETE OR UPDATE ON library.identity_scope_seal
+    FOR EACH ROW EXECUTE FUNCTION library.guard_identity_scope_evidence();
+
+CREATE TRIGGER index_parsed_rows AFTER INSERT OR UPDATE OF document ON library.list_import_mal
+    FOR EACH ROW EXECUTE FUNCTION library.index_mal_import_rows();
+
+CREATE TRIGGER index_parsed_rows AFTER INSERT OR UPDATE OF rows ON library.vndb_import
+    FOR EACH ROW EXECUTE FUNCTION library.index_vndb_import_rows();
+
+CREATE TRIGGER label_assignment_fact_source_delete AFTER DELETE ON library.label_assignment FOR EACH ROW WHEN (((old.deleted_at IS NULL) AND (old.slot_no IS NOT NULL))) EXECUTE FUNCTION library.advance_live_label_assignment_delete_source_head();
+
+CREATE TRIGGER label_assignment_fact_source_rows AFTER INSERT ON library.label_assignment
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER label_assignment_fact_source_update AFTER UPDATE ON library.label_assignment FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER live_copy_listing_guard BEFORE INSERT OR UPDATE ON library.subject_collection
+    FOR EACH ROW EXECUTE FUNCTION library.guard_live_copy_listing();
+
+CREATE TRIGGER live_copy_listing_version_guard BEFORE INSERT OR UPDATE ON library.subject_collection_version
+    FOR EACH ROW EXECUTE FUNCTION library.guard_live_copy_listing();
+
+CREATE TRIGGER native_identity_source_writer_guard BEFORE DELETE OR UPDATE OF route, kind, owner_id, generation, account_id ON library.native_source_fence
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_identity_source_writer();
+
+CREATE CONSTRAINT TRIGGER native_public_output_binding_commit AFTER INSERT ON library.native_public_output_binding DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_binding_commit();
+
+CREATE TRIGGER native_public_output_binding_immutable BEFORE DELETE OR UPDATE ON library.native_public_output_binding
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE TRIGGER native_public_output_collection_guard BEFORE INSERT OR DELETE OR UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_public_output();
+
+CREATE TRIGGER native_public_output_header_guard BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_public_output();
+
+CREATE CONSTRAINT TRIGGER native_public_output_hold_consumed AFTER UPDATE ON library.native_public_output_hold DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_transition_commit();
+
+CREATE TRIGGER native_public_output_hold_guard BEFORE INSERT OR DELETE OR UPDATE ON library.native_public_output_hold
+    FOR EACH ROW EXECUTE FUNCTION library.guard_public_output_hold();
+
+CREATE TRIGGER native_public_output_member_guard BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output_member
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_public_output();
+
+CREATE TRIGGER native_public_output_publication_guard BEFORE INSERT OR DELETE OR UPDATE ON library.collection_source_output_publication
+    FOR EACH ROW EXECUTE FUNCTION library.guard_retained_public_output();
+
+CREATE CONSTRAINT TRIGGER native_public_output_receiving_closed AFTER UPDATE ON library.native_public_output_receiving DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_transition_commit();
+
+CREATE TRIGGER native_public_output_receiving_guard BEFORE DELETE OR UPDATE ON library.native_public_output_receiving
+    FOR EACH ROW EXECUTE FUNCTION library.guard_public_output_receiving();
+
+CREATE CONSTRAINT TRIGGER native_public_output_semantic_binding AFTER INSERT ON library.native_public_output_binding DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_semantic_binding();
+
+CREATE CONSTRAINT TRIGGER native_public_output_semantic_disposition AFTER INSERT ON library.native_public_output_transition DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_semantic_disposition();
+
+CREATE CONSTRAINT TRIGGER native_public_output_successor_commit AFTER INSERT ON library.native_public_output_hold DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_successor_commit();
+
+CREATE CONSTRAINT TRIGGER native_public_output_transition_commit AFTER INSERT ON library.native_public_output_transition DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION library.check_public_output_transition_commit();
+
+CREATE TRIGGER native_public_output_transition_immutable BEFORE DELETE OR UPDATE ON library.native_public_output_transition
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE TRIGGER native_source_output_writer AFTER INSERT OR DELETE OR UPDATE ON library.collection_source_output
+    FOR EACH ROW EXECUTE FUNCTION library.fence_selected_output();
+
+CREATE TRIGGER native_source_output_writer AFTER INSERT OR DELETE OR UPDATE ON library.collection_source_output_head
+    FOR EACH ROW EXECUTE FUNCTION library.fence_selected_output();
+
+CREATE TRIGGER native_source_receipt_immutable BEFORE UPDATE ON library.native_source_receipt
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.collection
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.collection_member
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.copy
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.entry_deleted
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.fact_source_head
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.hosted_reading
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.label_assignment
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.personal_label
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.progress_change
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.progress_episode
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.progress_unit
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER native_source_writer AFTER INSERT OR DELETE OR UPDATE ON library.published_log
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER owner_index_activity_insert BEFORE INSERT ON library.owner_member_index
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_owner_activity();
+
+CREATE TRIGGER personal_label_fact_source_delete AFTER DELETE ON library.personal_label FOR EACH ROW WHEN ((old.deleted_at IS NULL)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER personal_label_fact_source_update AFTER UPDATE ON library.personal_label FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER progress_discovery_generation_delete AFTER DELETE ON library.progress_session REFERENCING OLD TABLE AS old_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION library.advance_progress_discovery_generation_delete();
+
+CREATE TRIGGER progress_discovery_generation_filter_update AFTER UPDATE ON library.progress_session REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION library.advance_progress_discovery_generation_update();
+
+CREATE TRIGGER progress_discovery_generation_insert AFTER INSERT ON library.progress_session REFERENCING NEW TABLE AS new_rows
+    FOR EACH STATEMENT EXECUTE FUNCTION library.advance_progress_discovery_generation_insert();
+
+CREATE TRIGGER progress_session_fact_source_rows AFTER INSERT OR DELETE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER progress_session_fact_source_update AFTER UPDATE ON library.progress_session FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER publication_staging_evidence AFTER INSERT OR DELETE OR UPDATE ON library.collection_publication_staging_evidence
+    FOR EACH ROW EXECUTE FUNCTION library.track_publication_staging_evidence();
+
+CREATE TRIGGER publication_staging_seal_immutable BEFORE UPDATE ON library.collection_publication_staging_seal
+    FOR EACH ROW EXECUTE FUNCTION library.guard_native_source_receipt();
+
+CREATE TRIGGER published_log_fact_delete AFTER DELETE ON library.published_log FOR EACH ROW WHEN (((old.account_id IS NOT NULL) AND (NOT old.deleted))) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER published_log_fact_insert AFTER INSERT ON library.published_log
+    FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER published_log_fact_visibility AFTER UPDATE ON library.published_log FOR EACH ROW WHEN ((old.deleted IS DISTINCT FROM new.deleted)) EXECUTE FUNCTION library.advance_fact_source_head();
+
+CREATE TRIGGER reading_insights_assessment_mark BEFORE INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reading_insights_assessment_mark();
+
+CREATE TRIGGER reading_insights_assessment_receive AFTER INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reading_insights_assessment_receive();
+
+CREATE TRIGGER reading_insights_assessment_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.reading_insights_assessment_truncate();
+
+CREATE TRIGGER reading_insights_current_progress_receive AFTER INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reading_insights_current_progress_receive();
+
+CREATE TRIGGER reading_insights_current_progress_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.reading_insights_current_progress_truncate();
+
+CREATE TRIGGER reading_insights_progress_meaning_delete AFTER DELETE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reading_insights_progress_meaning_delete();
+
+CREATE TRIGGER reading_insights_progress_meaning_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.reading_insights_progress_meaning_truncate();
+
+CREATE TRIGGER reading_insights_receive BEFORE INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reading_insights_receive();
+
+CREATE TRIGGER reading_insights_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.reading_insights_truncate();
+
+CREATE TRIGGER reported_year_receive BEFORE INSERT OR DELETE OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.reported_year_receive();
+
+CREATE TRIGGER reported_year_truncate AFTER TRUNCATE ON library.progress_session
+    FOR EACH STATEMENT EXECUTE FUNCTION library.reported_year_truncate();
+
+CREATE TRIGGER session_profile_migration_writer BEFORE INSERT OR UPDATE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
+
+CREATE TRIGGER shelf_score_entry_lock BEFORE INSERT OR DELETE OR UPDATE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.shelf_score_entry_lock();
+
+CREATE TRIGGER shelf_score_entry_sync AFTER INSERT OR UPDATE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.shelf_score_entry_sync();
+
+CREATE TRIGGER shelf_type_reservation_input_immutable BEFORE INSERT OR UPDATE ON library.shelf_type_reservation
+    FOR EACH ROW EXECUTE FUNCTION library.guard_shelf_type_reservation_input();
+
+CREATE TRIGGER subject_collection_source_fence_order BEFORE UPDATE ON library.subject_collection_source_fence
+    FOR EACH ROW EXECUTE FUNCTION library.guard_listing_order();
+
+CREATE TRIGGER subject_collection_version_order BEFORE UPDATE ON library.subject_collection_version
+    FOR EACH ROW EXECUTE FUNCTION library.guard_listing_order();
+
+CREATE TRIGGER type_preparation_header_immutable BEFORE UPDATE ON library.type_preparation_header
+    FOR EACH ROW EXECUTE FUNCTION library.guard_type_preparation_header();
+
+CREATE TRIGGER zz_entry_clear_owner_scope AFTER INSERT OR DELETE OR UPDATE ON library.entry_clear
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_entry_clear_scope();
+
+CREATE TRIGGER zz_entry_personal_fact_owner_scope_rows AFTER INSERT OR DELETE ON library.entry_personal_fact
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_entry_personal_fact_owner_scope_update AFTER UPDATE ON library.entry_personal_fact FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_entry_source_observation_owner_scope_rows AFTER INSERT OR DELETE ON library.entry_source_observation
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_entry_source_observation_owner_scope_update AFTER UPDATE ON library.entry_source_observation FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_copy_rows AFTER INSERT OR DELETE ON library.copy
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_copy_update AFTER UPDATE OF deletion_id, library_profile_pin, subject_id ON library.copy FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_entry_rows AFTER INSERT OR DELETE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_entry_update AFTER UPDATE OF state, library_profile_pin, owner_write_seq ON library.entry FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_label_assignment_rows AFTER INSERT OR DELETE ON library.label_assignment
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_label_assignment_update AFTER UPDATE OF deleted_at, slot_no, label_id, subject_id ON library.label_assignment FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_label_parent AFTER DELETE OR UPDATE OF deleted_at ON library.personal_label
+    FOR EACH ROW EXECUTE FUNCTION library.queue_owner_label_repair();
+
+CREATE TRIGGER zz_owner_index_progress_session_rows AFTER INSERT OR DELETE ON library.progress_session
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zz_owner_index_progress_session_update AFTER UPDATE OF state, library_profile_pin, subject_id ON library.progress_session FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_member_scope();
+
+CREATE TRIGGER zzz_owner_activity_entry_rows AFTER INSERT OR DELETE ON library.entry
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_activity();
+
+CREATE TRIGGER zzz_owner_activity_entry_update AFTER UPDATE OF activity_at, subject_id ON library.entry FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
+
+CREATE TRIGGER zzz_owner_activity_progress_rows AFTER INSERT OR DELETE ON library.progress_head
+    FOR EACH ROW EXECUTE FUNCTION library.maintain_owner_activity();
+
+CREATE TRIGGER zzz_owner_activity_progress_update AFTER UPDATE OF last_changed_at, subject_id ON library.progress_head FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.maintain_owner_activity();
+
+-- Foreign keys
+ALTER TABLE library.bangumi_upload_row
+    ADD CONSTRAINT bangumi_upload_row_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.bangumi_upload(route, account_id, upload_id) ON DELETE CASCADE;
+
+ALTER TABLE library.builtin_state_reference_source
+    ADD CONSTRAINT builtin_state_reference_source_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.builtin_collection_reference(route, collection_id);
+
+ALTER TABLE library.canonical_source_fact
+    ADD CONSTRAINT canonical_source_fact_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.canonical_source_generation
+    ADD CONSTRAINT canonical_source_generation_route_logical_owner_id_fkey
+    FOREIGN KEY (route, logical_owner_id)
+    REFERENCES library.owner_index_control(route, account_id);
+
+ALTER TABLE library.canonical_source_generation
+    ADD CONSTRAINT canonical_source_generation_route_stored_collection_id_fkey
+    FOREIGN KEY (route, stored_collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.canonical_source_head
+    ADD CONSTRAINT canonical_source_head_route_collection_id_generation_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.canonical_source_generation(route, collection_id, generation);
+
+ALTER TABLE library.canonical_source_reference
+    ADD CONSTRAINT canonical_source_reference_route_collection_id_generation_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.canonical_source_generation(route, collection_id, generation);
+
+ALTER TABLE library.canonical_source_scope
+    ADD CONSTRAINT canonical_source_scope_route_logical_owner_id_fkey
+    FOREIGN KEY (route, logical_owner_id)
+    REFERENCES library.owner_index_control(route, account_id);
+
+ALTER TABLE library.canonical_source_scope
+    ADD CONSTRAINT canonical_source_scope_route_stored_collection_id_fkey
+    FOREIGN KEY (route, stored_collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.canonical_source_state
+    ADD CONSTRAINT canonical_source_state_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.collection_kind_audience_origin
+    ADD CONSTRAINT collection_kind_audience_orig_route_collection_id_audience_fkey
+    FOREIGN KEY (route, collection_id, audience)
+    REFERENCES library.collection_kind_observation(route, collection_id, audience) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_kind_consent_transition
+    ADD CONSTRAINT collection_kind_consent_transition_route_reference_id_fkey
+    FOREIGN KEY (route, reference_id)
+    REFERENCES library.collection_kind_consent_consumer(route, reference_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_kind_raw_input
+    ADD CONSTRAINT collection_kind_raw_input_route_origin_id_fkey
+    FOREIGN KEY (route, origin_id)
+    REFERENCES library.collection_kind_audience_origin(route, origin_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_member_application
+    ADD CONSTRAINT collection_member_application_route_collection_id_member_i_fkey
+    FOREIGN KEY (route, collection_id, member_id)
+    REFERENCES library.collection_member(route, collection_id, member_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_member
+    ADD CONSTRAINT collection_member_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.collection_metadata_history
+    ADD CONSTRAINT collection_metadata_history_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_metadata_history_state
+    ADD CONSTRAINT collection_metadata_history_state_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_order_repair
+    ADD CONSTRAINT collection_order_repair_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_publication_episode
+    ADD CONSTRAINT collection_publication_episode_route_publication_id_fkey
+    FOREIGN KEY (route, publication_id)
+    REFERENCES library.collection_publication_operation(route, publication_id);
+
+ALTER TABLE library.collection_publication_episode
+    ADD CONSTRAINT collection_publication_episode_route_source_id_fkey
+    FOREIGN KEY (route, source_id)
+    REFERENCES library.collection_publication_source(route, source_id);
+
+ALTER TABLE library.collection_publication_source
+    ADD CONSTRAINT collection_publication_source_route_publication_id_fkey
+    FOREIGN KEY (route, publication_id)
+    REFERENCES library.collection_publication_operation(route, publication_id);
+
+ALTER TABLE library.collection_publication_source
+    ADD CONSTRAINT collection_publication_source_route_source_id_fkey
+    FOREIGN KEY (route, source_id)
+    REFERENCES library.collection_publication_operation(route, source_id);
+
+ALTER TABLE library.collection_publication_staging_evidence
+    ADD CONSTRAINT collection_publication_stagi_route_collection_id_generati_fkey1
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_publication_staging(route, collection_id, generation);
+
+ALTER TABLE library.collection_publication_staging_seal
+    ADD CONSTRAINT collection_publication_stagi_route_collection_id_generati_fkey2
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_publication_staging(route, collection_id, generation);
+
+ALTER TABLE library.collection_publication_staging
+    ADD CONSTRAINT collection_publication_stagin_route_collection_id_generati_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_source_output(route, collection_id, generation);
+
+ALTER TABLE library.collection_retained_output
+    ADD CONSTRAINT collection_retained_output_partition_no_transaction_id_fkey
+    FOREIGN KEY (partition_no, transaction_id)
+    REFERENCES editorial.write_basis(partition_no, transaction_id) DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.collection_retained_output
+    ADD CONSTRAINT collection_retained_output_route_collection_id_generation_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_source_output(route, collection_id, generation);
+
+ALTER TABLE library.collection_source_output_head
+    ADD CONSTRAINT collection_source_output_head_route_collection_id_generati_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_source_output(route, collection_id, generation);
+
+ALTER TABLE library.collection_source_output_member
+    ADD CONSTRAINT collection_source_output_memb_route_collection_id_generati_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_source_output(route, collection_id, generation);
+
+ALTER TABLE library.collection_source_output_publication
+    ADD CONSTRAINT collection_source_output_publ_route_collection_id_generati_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.collection_source_output(route, collection_id, generation);
+
+ALTER TABLE library.collection_source_output_publication
+    ADD CONSTRAINT collection_source_output_publi_partition_no_transaction_id_fkey
+    FOREIGN KEY (partition_no, transaction_id)
+    REFERENCES editorial.write_basis(partition_no, transaction_id) DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.collection_source_output
+    ADD CONSTRAINT collection_source_output_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id);
+
+ALTER TABLE library.collection_structure_history_head
+    ADD CONSTRAINT collection_structure_history_head_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection(route, collection_id) ON DELETE CASCADE;
+
+ALTER TABLE library.collection_structure_history
+    ADD CONSTRAINT collection_structure_history_route_collection_id_fkey
+    FOREIGN KEY (route, collection_id)
+    REFERENCES library.collection_structure_history_head(route, collection_id) ON DELETE CASCADE;
+
+ALTER TABLE library.copy_archive_progress_apply
+    ADD CONSTRAINT copy_archive_progress_apply_route_account_id_upload_id_rev_fkey
+    FOREIGN KEY (route, account_id, upload_id, review_id)
+    REFERENCES library.copy_archive_progress_review(route, account_id, upload_id, review_id);
+
+ALTER TABLE library.copy_archive_progress_review
+    ADD CONSTRAINT copy_archive_progress_review_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.copy_archive_upload(route, account_id, upload_id);
+
+ALTER TABLE library.copy_archive_row
+    ADD CONSTRAINT copy_archive_row_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.copy_archive_upload(route, account_id, upload_id);
+
+ALTER TABLE library.entry_annotation_review_item
+    ADD CONSTRAINT entry_annotation_review_item_route_account_id_review_id_fkey
+    FOREIGN KEY (route, account_id, review_id)
+    REFERENCES library.entry_annotation_review(route, account_id, review_id) ON DELETE CASCADE;
+
+ALTER TABLE library.entry_source_observation
+    ADD CONSTRAINT entry_source_observation_parent_fkey
+    FOREIGN KEY (route, account_id, subject_id)
+    REFERENCES library.entry_personal_fact(route, account_id, subject_id) ON DELETE CASCADE;
+
+ALTER TABLE library.follow_count_terminal_source
+    ADD CONSTRAINT follow_count_terminal_source_partition_no_fkey
+    FOREIGN KEY (partition_no)
+    REFERENCES core.partition(partition_no);
+
+ALTER TABLE library.identity_epoch_foreign_follow_recipient
+    ADD CONSTRAINT identity_epoch_foreign_follow_partition_no_job_id_job_epoc_fkey
+    FOREIGN KEY (partition_no, job_id, job_epoch, unit)
+    REFERENCES library.identity_epoch_foreign_follow_delivery(partition_no, job_id, job_epoch, unit);
+
+ALTER TABLE library.identity_scope_effect
+    ADD CONSTRAINT identity_scope_effect_route_collection_id_plan_key_fkey
+    FOREIGN KEY (route, collection_id, plan_key)
+    REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+ALTER TABLE library.identity_scope_label_absence
+    ADD CONSTRAINT identity_scope_label_absence_generation_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.canonical_source_generation(route, collection_id, generation);
+
+ALTER TABLE library.identity_scope_plan
+    ADD CONSTRAINT identity_scope_plan_route_capture_id_fkey
+    FOREIGN KEY (route, capture_id)
+    REFERENCES library.native_source_capture(route, capture_id);
+
+ALTER TABLE library.identity_scope_plan
+    ADD CONSTRAINT identity_scope_plan_route_collection_id_generation_fkey
+    FOREIGN KEY (route, collection_id, generation)
+    REFERENCES library.canonical_source_generation(route, collection_id, generation);
+
+ALTER TABLE library.identity_scope_plan
+    ADD CONSTRAINT identity_scope_plan_route_collection_id_old_head_fkey
+    FOREIGN KEY (route, collection_id, old_head)
+    REFERENCES library.canonical_source_generation(route, collection_id, generation);
+
+ALTER TABLE library.identity_scope_seal
+    ADD CONSTRAINT identity_scope_seal_route_collection_id_plan_key_fkey
+    FOREIGN KEY (route, collection_id, plan_key)
+    REFERENCES library.identity_scope_plan(route, collection_id, plan_key);
+
+ALTER TABLE library.identity_scope_writer_round_release
+    ADD CONSTRAINT identity_scope_writer_round_r_route_fence_kind_collection__fkey
+    FOREIGN KEY (route, fence_kind, collection_id)
+    REFERENCES library.native_source_fence(route, kind, owner_id) ON DELETE CASCADE;
+
+ALTER TABLE library.label_assignment
+    ADD CONSTRAINT label_assignment_route_account_id_label_id_fkey
+    FOREIGN KEY (route, account_id, label_id)
+    REFERENCES library.personal_label(route, account_id, label_id);
+
+ALTER TABLE library.label_consolidation_item
+    ADD CONSTRAINT label_consolidation_item_route_account_id_consolidation_id_fkey
+    FOREIGN KEY (route, account_id, consolidation_id)
+    REFERENCES library.label_consolidation(route, account_id, consolidation_id) ON DELETE CASCADE;
+
+ALTER TABLE library.library_archive_merge_item
+    ADD CONSTRAINT library_archive_merge_item_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.library_archive_merge_upload(route, account_id, upload_id);
+
+ALTER TABLE library.list_import_mal_row
+    ADD CONSTRAINT list_import_mal_row_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.list_import_mal(route, account_id, id) ON DELETE CASCADE;
+
+ALTER TABLE library.members_preparation_result
+    ADD CONSTRAINT members_preparation_result_route_owner_account_id_collecti_fkey
+    FOREIGN KEY (route, owner_account_id, collection_id, episode_id)
+    REFERENCES library.members_preparation(route, owner_account_id, collection_id, episode_id);
+
+ALTER TABLE library.native_public_output_binding
+    ADD CONSTRAINT native_public_output_binding_partition_no_accepted_transac_fkey
+    FOREIGN KEY (partition_no, accepted_transaction_id, owner_epoch, accepted_position)
+    REFERENCES semantic.identity_epoch_native_commit(partition_no, transaction_id, epoch, "position") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.native_public_output_hold
+    ADD CONSTRAINT native_public_output_consumption
+    FOREIGN KEY (partition_no, consumed_by)
+    REFERENCES semantic.identity_epoch_native_commit(partition_no, transaction_id) DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.native_public_output_hold
+    ADD CONSTRAINT native_public_output_hold_partition_no_capture_id_fkey
+    FOREIGN KEY (partition_no, capture_id)
+    REFERENCES library.native_public_output_binding(partition_no, capture_id);
+
+ALTER TABLE library.native_public_output_receiving
+    ADD CONSTRAINT native_public_output_receiving_partition_no_capture_id_fkey
+    FOREIGN KEY (partition_no, capture_id)
+    REFERENCES library.native_public_output_binding(partition_no, capture_id);
+
+ALTER TABLE library.native_public_output_transition
+    ADD CONSTRAINT native_public_output_transiti_partition_no_successor_hold__fkey
+    FOREIGN KEY (partition_no, successor_hold_id)
+    REFERENCES library.native_public_output_hold(partition_no, hold_id) DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.native_public_output_transition
+    ADD CONSTRAINT native_public_output_transiti_partition_no_transaction_id__fkey
+    FOREIGN KEY (partition_no, transaction_id, epoch, "position")
+    REFERENCES semantic.identity_epoch_native_commit(partition_no, transaction_id, epoch, "position") DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE library.native_public_output_transition
+    ADD CONSTRAINT native_public_output_transition_partition_no_capture_id_fkey
+    FOREIGN KEY (partition_no, capture_id)
+    REFERENCES library.native_public_output_binding(partition_no, capture_id);
+
+ALTER TABLE library.native_public_output_transition
+    ADD CONSTRAINT native_public_output_transition_partition_no_hold_id_fkey
+    FOREIGN KEY (partition_no, hold_id)
+    REFERENCES library.native_public_output_hold(partition_no, hold_id);
+
+ALTER TABLE library.native_source_hold
+    ADD CONSTRAINT native_source_hold_route_capture_id_fkey
+    FOREIGN KEY (route, capture_id)
+    REFERENCES library.native_source_receipt(route, capture_id);
+
+ALTER TABLE library.native_source_receipt
+    ADD CONSTRAINT native_source_receipt_route_capture_id_fkey
+    FOREIGN KEY (route, capture_id)
+    REFERENCES library.native_source_capture(route, capture_id);
+
+ALTER TABLE library.owner_index_state
+    ADD CONSTRAINT owner_index_state_route_account_id_pin_fkey
+    FOREIGN KEY (route, account_id, pin)
+    REFERENCES library.owner_index_pin(route, account_id, pin) ON DELETE CASCADE;
+
+ALTER TABLE library.progress_change
+    ADD CONSTRAINT progress_change_route_session_id_fkey
+    FOREIGN KEY (route, session_id)
+    REFERENCES library.progress_session(route, session_id);
+
+ALTER TABLE library.progress_episode
+    ADD CONSTRAINT progress_episode_route_session_id_fkey
+    FOREIGN KEY (route, session_id)
+    REFERENCES library.progress_session(route, session_id);
+
+ALTER TABLE library.progress_unit
+    ADD CONSTRAINT progress_unit_route_session_id_fkey
+    FOREIGN KEY (route, session_id)
+    REFERENCES library.progress_session(route, session_id);
+
+ALTER TABLE library.shelf_score
+    ADD CONSTRAINT shelf_score_route_account_id_subject_id_fkey
+    FOREIGN KEY (route, account_id, subject_id)
+    REFERENCES library.entry(route, account_id, subject_id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+ALTER TABLE library.shelf_type_node
+    ADD CONSTRAINT shelf_type_node_terminal_type_id_fkey
+    FOREIGN KEY (route, account_id, terminal_type_id)
+    REFERENCES library.shelf_type_value(route, account_id, type_id);
+
+ALTER TABLE library.shelf_type_root
+    ADD CONSTRAINT shelf_type_root_primary_type_id_fkey
+    FOREIGN KEY (route, account_id, primary_type_id)
+    REFERENCES library.shelf_type_value(route, account_id, type_id);
+
+ALTER TABLE library.test_workspace_chunk
+    ADD CONSTRAINT test_workspace_chunk_owner_id_entry_id_fkey
+    FOREIGN KEY (owner_id, entry_id)
+    REFERENCES library.test_workspace_record(owner_id, entry_id) ON DELETE CASCADE;
+
+ALTER TABLE library.test_workspace_seat
+    ADD CONSTRAINT test_workspace_seat_owner_id_entry_id_fkey
+    FOREIGN KEY (owner_id, entry_id)
+    REFERENCES library.test_workspace_record(owner_id, entry_id) ON DELETE CASCADE;
+
+ALTER TABLE library.type_preparation_progress
+    ADD CONSTRAINT type_preparation_progress_route_account_id_preparation_id_fkey
+    FOREIGN KEY (route, account_id, preparation_id)
+    REFERENCES library.type_preparation_header(route, account_id, preparation_id);
+
+ALTER TABLE library.type_preparation_progress
+    ADD CONSTRAINT type_preparation_progress_route_account_id_type_id_fkey
+    FOREIGN KEY (route, account_id, type_id)
+    REFERENCES library.shelf_type_value(route, account_id, type_id);
+
+ALTER TABLE library.type_preparation_slot
+    ADD CONSTRAINT type_preparation_slot_route_account_id_binding_digest_prep_fkey
+    FOREIGN KEY (route, account_id, binding_digest, preparation_id)
+    REFERENCES library.type_preparation_header(route, account_id, binding_digest, preparation_id);
+
+ALTER TABLE library.vndb_import_row
+    ADD CONSTRAINT vndb_import_row_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.vndb_import(route, account_id, upload_id) ON DELETE CASCADE;
+
+ALTER TABLE library.vndb_label_adoption_item
+    ADD CONSTRAINT vndb_label_adoption_item_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.vndb_label_adoption(route, account_id, upload_id) ON DELETE CASCADE;
+
+ALTER TABLE library.vndb_label_adoption
+    ADD CONSTRAINT vndb_label_adoption_route_account_id_upload_id_fkey
+    FOREIGN KEY (route, account_id, upload_id)
+    REFERENCES library.vndb_import(route, account_id, upload_id) ON DELETE CASCADE;
+
+-- Triggers
+CREATE TRIGGER follow_count_new_account AFTER INSERT ON access.account
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_owner();
+
+CREATE TRIGGER native_source_account_writer AFTER INSERT OR DELETE OR UPDATE ON access.account
+    FOR EACH ROW EXECUTE FUNCTION library.advance_native_source_fence();
+
+CREATE TRIGGER follow_count_new_realm AFTER INSERT ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
+
+CREATE TRIGGER follow_count_source_topology AFTER INSERT ON core.partition
+    FOR EACH ROW EXECUTE FUNCTION library.install_follow_count_partition();
+
+CREATE TRIGGER shelf_score_vote_lock BEFORE INSERT OR DELETE OR UPDATE ON rating.vote
+    FOR EACH ROW EXECUTE FUNCTION library.shelf_score_vote_lock();
+
+CREATE TRIGGER shelf_score_vote_sync AFTER INSERT OR DELETE OR UPDATE ON rating.vote
+    FOR EACH ROW EXECUTE FUNCTION library.shelf_score_vote_sync();
+
+CREATE TRIGGER follow_count_new_subject AFTER INSERT ON semantic.subject
+    FOR EACH ROW EXECUTE FUNCTION library.initialize_follow_count_total();
+
+-- migrate:down
+DO $$ BEGIN
+    RAISE EXCEPTION 'The initial database baseline cannot be rolled back';
+END $$;

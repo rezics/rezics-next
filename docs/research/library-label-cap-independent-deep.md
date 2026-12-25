@@ -34,7 +34,7 @@ Read in full: [labels](../library-labels.md), [deletion](../deletion.md),
 [Library and Collections](../library-and-collections.md), and the Library README's deletion/restoration and bounded
 purge sections. The latter already supersedes terminal label deletion and requires current CAS, 30-day undo,
 capacity reacquisition, child-before-parent purge and whole-private-skeleton erasure. Its statement that tables
-are absent is stale: [the applied label migration](../../services/kernel/db/library/migrations/20261027190250_personal_labels.sql)
+are absent is stale: [the applied label migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261027190250_personal_labels.sql)
 and [native schema test](../../services/kernel/test/library/label-schema.test.ts) exist. The current task's cap of 32 live assignments
 rule supersedes the remaining stored-row-cap wording, including parent-hidden rows; that wording is not a storage bound.
 

@@ -97,9 +97,8 @@ event coalescing, pressure backoff/reset, fault-cleared recovery and shutdown wi
 transaction and subsequent recovery from its current revision. These are source acceptance scenarios;
 worker workspace typing and controller-executed scheduler/native acceptance are separate evidence.
 
-Migration `20261030161528_account_discovery.sql` takes an exclusive Account/claim/preferences install cut,
-initializes all 4096 census rows and existing source revisions, queues existing source keys, then installs native
-hooks before releasing writers. Every Account writer, preferences writer and claim writer participates, including
+The shared Access baseline initializes all 4096 census rows with distinct account and claim revisions.
+Main and Platform each install their own discovery hooks before accepting writers. Every Account writer, preferences writer and claim writer participates, including
 internal commands and direct native maintenance. Census and heads advance transactionally; sequence allocation
 is nontransactional, survives row purge and consumes rolled-back allocations. Claim changes write only their own
 anchor's intent/head; the Account command permanently records consumed claim-partition high water. New rows

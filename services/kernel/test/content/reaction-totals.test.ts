@@ -1,5 +1,4 @@
 import { afterAll, expect, test } from 'bun:test';
-import pg from 'pg';
 import { randomUUID } from 'node:crypto';
 import { runCommand } from '../../src/command/command.ts';
 import {
@@ -333,67 +332,3 @@ test('single-target and page reads stay within seven rows as 256, 1024 and 4096 
     samples[0]!.statements,
   ]);
 }, 180_000);
-
-test('reaction totals migration backfills contribution sums and newest source watermarks', async () => {
-  const adminUrl = new URL(db.url);
-  adminUrl.pathname = '/postgres';
-  const admin = new pg.Pool({ connectionString: adminUrl.href, max: 1 });
-  const databaseName = `reaction_totals_${randomUUID().replaceAll('-', '')}`;
-  let targetPool: pg.Pool | undefined;
-  try {
-    await admin.query(`CREATE DATABASE "${databaseName}" TEMPLATE template0`);
-    const targetUrl = new URL(db.url);
-    targetUrl.pathname = `/${databaseName}`;
-    targetPool = new pg.Pool({ connectionString: targetUrl.href, max: 1 });
-    await targetPool.query('CREATE SCHEMA content');
-    await targetPool.query(`
-      CREATE TABLE content.reaction_count (
-        route integer NOT NULL,
-        target_id uuid NOT NULL,
-        source_partition integer NOT NULL,
-        kind text NOT NULL,
-        count integer NOT NULL,
-        source_epoch integer NOT NULL,
-        source_position bigint NOT NULL
-      )
-    `);
-    const targetId = newId(0x4900);
-    const otherTargetId = newId(0x4910);
-    const targetRoute = routeOf(targetId)!;
-    const otherTargetRoute = routeOf(otherTargetId)!;
-    await targetPool.query(
-      `INSERT INTO content.reaction_count
-         (route,target_id,source_partition,kind,count,source_epoch,source_position)
-       VALUES
-         ($1,$2,1,'upvote',4,1,10),
-         ($1,$2,2,'upvote',3,2,5),
-         ($1,$2,3,'like',0,3,2),
-         ($3,$4,4,'love',7,1,25)`,
-      [targetRoute, targetId, otherTargetRoute, otherTargetId],
-    );
-    const migrationPath = new URL('../../db/content/migrations/20261025225727_reaction_totals.sql', import.meta.url);
-    const migration = await Bun.file(migrationPath).text();
-    const up = migration.split('-- migrate:up')[1]?.split('-- migrate:down')[0]?.trim();
-    if (!up) throw new Error('Reaction totals migration has no up section');
-    await targetPool.query(up);
-    const rows = await targetPool.query<{
-      target_id: string;
-      kind: string;
-      count: number;
-      source_epoch: number;
-      source_position: string;
-    }>(
-      `SELECT target_id,kind,count,source_epoch,source_position::text AS source_position
-       FROM content.reaction_total ORDER BY target_id,kind`,
-    );
-    expect(rows.rows).toEqual([
-      { target_id: targetId, kind: 'like', count: 0, source_epoch: 3, source_position: '2' },
-      { target_id: targetId, kind: 'upvote', count: 7, source_epoch: 2, source_position: '5' },
-      { target_id: otherTargetId, kind: 'love', count: 7, source_epoch: 1, source_position: '25' },
-    ]);
-  } finally {
-    await targetPool?.end();
-    await admin.query(`DROP DATABASE IF EXISTS "${databaseName}"`);
-    await admin.end();
-  }
-});

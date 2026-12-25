@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { withConnection } from '../../src/database/pool.ts';
 import { nativeIdentityCapabilities } from '../../src/semantic/identity-adapter-bind.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
@@ -121,11 +122,6 @@ test('fresh shards bind native topology, ignore ordinary positions and invalidat
   }
 }, 180_000);
 
-const singletonMigration = new URL(
-  '../../db/semantic/migrations/20261214194857_verify_singleton_birth_by_primary_keys.sql',
-  import.meta.url,
-);
-
 test('a singleton birth needs the active owner, current transaction and no competing row', async () => {
   const db = await identityEpochDatabase();
   const client = await db.admin.connect();
@@ -203,20 +199,6 @@ test('a singleton birth needs the active owner, current transaction and no compe
     }
   }
 }, 180_000);
-
-const birthProofMigration = new URL(
-  '../../db/semantic/migrations/20261121030000_identity_basis_birth.sql',
-  import.meta.url,
-);
-
-const birthIntervalMigration = new URL(
-  '../../db/semantic/migrations/20261122120000_certify_identity_birth_intervals.sql',
-  import.meta.url,
-);
-const homeBirthMigration = new URL(
-  '../../db/semantic/migrations/20261202003510_identity_birth_home.sql',
-  import.meta.url,
-);
 
 test('an unbound ranked page accepts only certified fresh self births between independent complete observations', async () => {
   const db = await identityEpochDatabase();
@@ -336,27 +318,10 @@ test('an unbound ranked page accepts only certified fresh self births between in
           'DROP TRIGGER relocate_at_birth_test ON semantic.identity_epoch_original; DROP FUNCTION semantic.relocate_at_birth_test()',
         );
       }
-      // An older initializer still writes and advances v2, without certifying its group as an isolated birth.
-      const previous = (
-        await Bun.file(
-          new URL('../../db/semantic/migrations/20261122033200_initialize_identity_birth.sql', import.meta.url),
-        ).text()
-      ).split('-- migrate:down')[0]!;
-      await db.admin.query(previous.replace('CREATE FUNCTION', 'CREATE OR REPLACE FUNCTION'));
-      expect(await between(true, () => createBook('Native birth from the previous writer'))).toEqual({
-        state: 'not_ready',
-      });
-      const [homeUp, homeDown] = (await Bun.file(homeBirthMigration).text()).split('-- migrate:down');
-      expect(await between(true, () => db.admin.query(`BEGIN;\n${homeDown}\n${homeUp}\nCOMMIT;`))).toEqual({
-        state: 'not_ready',
-      });
-      await db.admin.query(`BEGIN;\n${homeDown}\nCOMMIT;`);
-      await createBook('Older native owner after rollback');
-      await db.admin.query(`BEGIN;\n${homeUp}\nCOMMIT;`);
-      expect(await ready(db.pool)).not.toBe(current);
-      const [up, down] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
       expect(
-        await between(true, () => db.admin.query(`BEGIN;\n${homeDown}\n${down}\n${up}\n${homeUp}\nCOMMIT;`)),
+        await between(true, () =>
+          db.admin.query('UPDATE semantic.identity_basis_shard SET read_lineage=gen_random_uuid() WHERE shard=17'),
+        ),
       ).toEqual({ state: 'not_ready' });
       const pending = await between(true, () => f.admitMerge());
       expect(pending).toEqual({ state: 'not_ready' });
@@ -371,16 +336,11 @@ test('an unbound ranked page accepts only certified fresh self births between in
   }
 }, 180_000);
 
-test('forward migration captures retained redirects and off-page claims and follows the admitted native mapping writer', async () => {
+test('the identity basis follows redirects and pending mapping claims outside the selected page', async () => {
   const db = await identityEpochDatabase();
   try {
     const f = await createIdentityMappingFixture({ poolMax: 1, url: db.url });
     try {
-      const [up, down] = (
-        await Bun.file(
-          new URL('../../db/semantic/migrations/20261119004704_identity_basis.sql', import.meta.url),
-        ).text()
-      ).split('-- migrate:down');
       const page = (await f.create('Selected original', 0x3410)).id;
       const alias = (await f.create('Retained redirect', 0x5210)).id;
       const oldBasis = await ready(db.pool);
@@ -397,14 +357,15 @@ test('forward migration captures retained redirects and off-page claims and foll
         await held.query('ROLLBACK');
         held.release();
       }
-      expect(await ready(db.pool)).not.toBe(oldBasis);
+      const born = await ready(db.pool);
+      expect(born).not.toBe(oldBasis);
       // Reinstalling the same singleton over an existing Subject changes structural evidence.
       const removed = await db.admin.query(
         'DELETE FROM semantic.identity_epoch_group WHERE partition_no=$1 AND terminal=$2 RETURNING to_jsonb(identity_epoch_group) AS header',
         [home(target), target],
       );
       const missing = await ready(db.pool);
-      expect(missing).not.toBe(oldBasis);
+      expect(missing).not.toBe(born);
       await db.admin.query(
         'INSERT INTO semantic.identity_epoch_group SELECT * FROM jsonb_populate_record(NULL::semantic.identity_epoch_group,$1)',
         [removed.rows[0]!.header],
@@ -416,51 +377,32 @@ test('forward migration captures retained redirects and off-page claims and foll
       const committed = await ready(db.pool);
       expect(committed).not.toBe(groupBasis);
       expect((await decodeSearchCursor(ring, binding(committed), token)).ok).toBe(false);
-      const [singletonUp, singletonDown] = (await Bun.file(singletonMigration).text()).split('-- migrate:down');
-      const [guardUp, guardDown] = (await Bun.file(birthIntervalMigration).text()).split('-- migrate:down');
-      const [proofUp, proofDown] = (await Bun.file(birthProofMigration).text()).split('-- migrate:down');
-      const [homeUp, homeDown] = (await Bun.file(homeBirthMigration).text()).split('-- migrate:down');
-      await db.admin.query(`BEGIN;\n${singletonDown}\n${homeDown}\n${guardDown}\n${proofDown}\n${down}\nCOMMIT;`);
+      expect(await f.nativeDirectRedirect(alias)).toBe(target);
+
       const {
         job,
         survivor,
         redirectedOriginals: [original],
       } = await f.admitMerge();
-      const expected = (
-        await db.admin.query(
-          `
-        SELECT h home,(coalesce((SELECT sum(version) FROM semantic.identity_epoch_group WHERE partition_no=h),0)
-                +coalesce((SELECT sum(sequence) FROM semantic.redirect WHERE route/16=h),0))::text generation,
-               ((SELECT count(pending_job) FROM semantic.identity_epoch_group WHERE partition_no=h)
-                +(SELECT count(pending_job) FROM semantic.identity_epoch_control WHERE partition_no=h))::text pending
-        FROM unnest($1::int[]) h ORDER BY h`,
-          [[home(alias), home(original!), home(survivor)]],
-        )
-      ).rows;
-      expect(expected.some((row) => BigInt(row.pending) > 0n)).toBe(true);
-      expect(await f.nativeDirectRedirect(alias)).toBe(target);
-      await db.admin.query(`BEGIN;\n${up}\n${proofUp}\n${guardUp}\n${homeUp}\n${singletonUp}\nCOMMIT;`);
-      expect(
-        (
-          await db.admin.query(
-            `SELECT partition_no home,generation::text,pending::text FROM semantic.identity_home
-        WHERE partition_no=ANY($1::int[]) ORDER BY partition_no`,
-            [expected.map((row) => row.home)],
-          )
-        ).rows,
-      ).toEqual(expected);
+      const claims = await db.admin.query<{ pending: string; expected: string }>(
+        `SELECT h.pending::text,
+                ((SELECT count(pending_job) FROM semantic.identity_epoch_group WHERE partition_no=h.partition_no)
+                +(SELECT count(pending_job) FROM semantic.identity_epoch_control WHERE partition_no=h.partition_no))::text AS expected
+         FROM semantic.identity_home h WHERE h.partition_no=ANY($1::int[])`,
+        [[home(original!), home(survivor)]],
+      );
+      expect(claims.rows).toHaveLength(2);
+      expect(claims.rows.some((row) => BigInt(row.expected) > 0n)).toBe(true);
+      for (const row of claims.rows) expect(row.pending).toBe(row.expected);
       expect(await observe(db.pool)).toEqual({ state: 'not_ready' });
 
       expect(await readIdentityMappings(db.pool, [page])).toMatchObject([{ state: 'mapped', terminal: page }]);
+      const source = () => withConnection(db.pool, (client) => readIdentityHome(client, home(original!)));
+      const before = await source();
       const steps = await f.drainMapping(job, 512);
       expect(steps.at(-1)?.state).toBe('complete');
       expect(await f.nativeDirectRedirect(original!)).toBe(survivor);
-      const source = (
-        await db.admin.query('SELECT generation FROM semantic.identity_home WHERE partition_no=$1', [home(original!)])
-      ).rows[0]!;
-      expect(BigInt(source.generation)).toBeGreaterThan(
-        BigInt(expected.find((row) => row.home === home(original!))!.generation),
-      );
+      expect((await source()).generation).toBeGreaterThan(before.generation);
       expect(await observe(db.pool)).toEqual({ state: 'not_ready' });
     } finally {
       await f.close();

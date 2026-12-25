@@ -158,8 +158,8 @@ missing, hidden, pending or unsettled subject, identity mapping, home or release
 The v2 basis is SHA-256 over the active Global Definitions release digest/head and the ordered complete vector of all
 4,096 homes: partition number, owner node, epoch, write state, moved owner and the home’s Semantic title-input
 revision. It excludes `core.partition.position`, which advances for consumer-only Library commands as well as source
-commands. The `title_input_home_revision` clock is seeded for every home under writer locks by
-`20261114000100_title_inputs_revision.sql`; row triggers advance it in the same transaction as changes to Subject
+commands. The Semantic baseline seeds `title_input_home_revision` for every home.
+Row triggers advance it in the same transaction as changes to Subject
 visibility, current term heads and facts, Subject revisions, redirects, original-language facts/adoption/candidates,
 candidate disclosure, retractions, lifecycle, and identity mappings, dirty state, control groups, original directory
 rows and only the native commit currently referenced by an original's closure registration. Row triggers read the
@@ -181,7 +181,7 @@ dirty head, selection and covered link range in the same observation.
 The population basis, missing keys and callers that can observe a new
 relationship keep the complete revision.
 
-The [clock triggers](../../db/semantic/migrations/20261216004800_distinguish_new_title_inputs.sql)
+The [clock triggers](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 retain one predecessor and one current writer key in each fixed home.
 Only an actual Subject insertion can start this exception. Compatible
 first-state rows may extend it for that key in the same transaction.
@@ -3068,7 +3068,7 @@ named Global holder and its first count on the original writer. The existing
 visible target probe reads at most nine labels, accepting one through eight
 within 8 KiB from the sole foreign target. Only a receipt miss can allocate.
 After the ordinary fence, History and deferred checks, the
-[holder proof](../../db/semantic/migrations/20261215081458_prepare_named_link_at_birth.sql)
+[holder proof](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 requires this transaction's authenticated terminal original, exact three
 events, compact fact, direct identity and open copy gate. A missing proof or
 busy gate leaves the ordinary receiver responsible.
@@ -3082,7 +3082,7 @@ must still verify the committed receipt, ordered cut, current target and
 inverse. [Signed coverage](../../test/semantic/book-create-home.test.ts)
 includes replay, an unpaired restart, a forged original and a late role.
 
-The [private initial holder](../../db/semantic/migrations/20261215050020_receive_private_initial_holder.sql)
+The [private initial holder](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 can install one new named Global edge and its first counter under the closed
 [reservation executor](../command/projection.ts). The ordered grant must be
 immediately before the three exact original events. Require the terminal
@@ -3721,7 +3721,7 @@ Existing ordinary subject creation continues to use its original Release admissi
 The read plans are in [definition-catalogue.ts](definition-catalogue.ts): exact IDs
 use the Kind primary key; label keysets use the label primary key and
 `definition_catalogue_label_boundary`; candidate tails use
-`definition_catalogue_candidates`. The [forward migration](../../db/semantic/migrations/20261101000800_definition_catalogue.sql)
+`definition_catalogue_candidates`. The [Semantic baseline](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 declares those partition/root-leading indexes. Build continuations in
 [definition-catalogue-publication.ts](definition-catalogue-publication.ts) use the
 retained DFS link and `definition_catalogue_pending`, never a complete-directory scan.

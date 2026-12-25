@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import type { Account, CommunityDriver, Fixture } from '../../../../specs/community-driver.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createRealmMembership } from '../../src/community/membership.ts';
@@ -116,37 +115,12 @@ async function locator() {
   ).rows;
 }
 
-// Run this before deleting the shared account so both projection and migration see historical intervals.
 test.serial(
-  'the member locator lists every Realm the account joined, including ones left before deletion',
+  'the member locator retains every Realm the account joined, including ones left before deletion',
   async () => {
-    expect((await locator()).map((row) => row.realm_id)).toEqual([...realms].sort());
-    for (const row of await locator()) expect(row.realm_route).toBe(routeOf(row.realm_id)!);
-    const pool = communityFixtureRuntime().system.database.pool;
-    const migrationPaths = [
-      ...new Bun.Glob('db/community/migrations/*_member_locator.sql').scanSync({ cwd: `${import.meta.dir}/../..` }),
-    ];
-    expect(migrationPaths).toHaveLength(1);
-    const migration = await readFile(`${import.meta.dir}/../../${migrationPaths[0]}`, 'utf8');
-    const backfill = migration.match(/-- Backfill start\n([\s\S]*?)-- Backfill end/)?.[1];
-    expect(backfill).toBeDefined();
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      await client.query('DELETE FROM community.member_locator WHERE route=$1 AND account_id=$2', [
-        routeOf(member.accountId),
-        member.accountId,
-      ]);
-      await client.query(backfill!);
-      const rows = await client.query(
-        'SELECT realm_id::text FROM community.member_locator WHERE route=$1 AND account_id=$2 ORDER BY realm_id',
-        [routeOf(member.accountId), member.accountId],
-      );
-      expect(rows.rows.map((row) => row.realm_id)).toEqual([...realms].sort());
-    } finally {
-      await client.query('ROLLBACK');
-      client.release();
-    }
+    const memberships = await locator();
+    expect(memberships.map((row) => row.realm_id)).toEqual([...realms].sort());
+    for (const row of memberships) expect(row.realm_route).toBe(routeOf(row.realm_id)!);
   },
 );
 

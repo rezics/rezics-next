@@ -42,7 +42,7 @@ disposal, and is removed by terminal owner erasure.
 
 ## Installed native journey
 
-`services/kernel/db/library/migrations/20261104105358_copy_loans.sql` installs owner-scoped immutable loan rows, the
+The [Library baseline](../services/kernel/db/library/migrations/) installs owner-scoped immutable loan rows, the
 owner membership generation, a unique partial index enforcing one open loan per exact copy, and seek indexes for
 open due-date order, closed history and owner erasure. The generated `services/kernel/db/library/schema.sql` is
 derived from the installed migrations. The copy ID is intentionally not a foreign key so closed history survives copy

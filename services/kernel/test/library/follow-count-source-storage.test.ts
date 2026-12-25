@@ -4,6 +4,7 @@ import pg, { type PoolClient } from 'pg';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createRealm } from '../../src/community/realm.ts';
 import { systemCommunityAmbient } from '../../src/community/ambient.ts';
+import { applyFollow } from '../../src/library/follow-store.ts';
 import { createFollowCommands } from '../../src/library/follows.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
@@ -17,7 +18,6 @@ let db: GrowthDatabase;
 let fixture: NativeProfileFixture;
 let reader: pg.Pool;
 let follows: ReturnType<typeof createFollowCommands>;
-const migration = new URL('../../db/library/migrations/20261029061530_follow_count_source.sql', import.meta.url);
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
@@ -58,7 +58,7 @@ function source(snapshot: Awaited<ReturnType<typeof inspect>>, targetId: string)
   return snapshot.sources.find((row) => row.target_id === targetId)!;
 }
 function live(snapshot: Awaited<ReturnType<typeof inspect>>, count: number) {
-  expect(snapshot.owner).toMatchObject([{ observed_live_count: String(count), bootstrap_complete: false }]);
+  expect(snapshot.owner).toMatchObject([{ observed_live_count: String(count), bootstrap_complete: true }]);
 }
 
 function normalizeStatement(statement: string): string {
@@ -92,11 +92,13 @@ function revisionPlanNodes(node: Record<string, unknown>): Record<string, unknow
 }
 
 // Every positive business fact below uses released definitions and real native commands.
-test('actual native follow writers atomically retain per-original source replacement revisions pending age and own outgoing counter changes while replay no-op explicit-unfollow precedence rollback and bigint overflow preserve exact source truth', async () => {
+test('native follow writers retain revisions, pending age and live counts through replay, no-op and explicit unfollow', async () => {
   const owner = fixture.owner.actor;
   const first = await fixture.createSubject('game');
   const second = await fixture.createSubject('game');
-  expect(await inspect()).toEqual({ owner: [], sources: [] });
+  const empty = await inspect();
+  live(empty, 0);
+  expect(empty.sources).toEqual([]);
   const key = entryKey();
   const response = await fixture.send('owner', 'PUT', `/v1/follows/${first}`, undefined, key);
   expect(response.status).toBe(200);
@@ -212,115 +214,111 @@ test('actual native follow writers atomically retain per-original source replace
   for (const event of events) expect(Object.keys(event.data)).toEqual(['targetId']);
 }, 120_000);
 
-async function primitive<T>(body: (client: PoolClient, schema: string) => Promise<T>) {
+test('follow storage preserves incomplete counts, identity and revisions through deletes, rollback and overflow', async () => {
   const client = await db.admin.connect();
-  const schema = `follow_primitive_${entryKey().replaceAll('-', '')}`;
   try {
     await client.query('BEGIN');
-    const original = await Bun.file(
-      new URL('../../db/library/migrations/20261025164145_library_follows.sql', import.meta.url),
-    ).text();
-    await client.query(original.replaceAll('library', schema));
-    await client.query(
-      `ALTER TABLE ${schema}.follow ADD COLUMN target_account_kind text, ADD COLUMN audience text DEFAULT 'private'`,
-    );
-    return await body(client, schema);
-  } finally {
-    await client.query('ROLLBACK');
-    client.release();
-  }
-}
-
-// Primitive-only: raw storage invariants and DDL cutover, never product acceptance fixtures.
-test('primitive-only old prepared source SQL cutover retains incomplete legacy coverage, deletes, rollback and bigint overflow', async () => {
-  await primitive(async (client, schema) => {
-    const account = newId(0x1234);
-    const targets = [newId(0x5678), newId(0x5678), newId(0x5678)];
-    const raw = await Bun.file(new URL('../../src/library/follow-store-apply.sql', import.meta.url)).text();
-    const names: string[] = [];
-    const sql = raw.replaceAll('library', schema).replace(/(?<!:):(\w+)/g, (_, name: string) => {
-      if (!names.includes(name)) names.push(name);
-      return `$${names.indexOf(name) + 1}`;
-    });
-    const prepared = `old_follow_${entryKey().replaceAll('-', '')}`;
-    await client.query(`PREPARE ${prepared} AS ${sql}`);
-    const write = (target: string, intent: 'follow' | 'unfollow') => {
-      const args: Record<string, string | number> = {
-        account_id: account,
-        target_id: target,
-        target_type: 'subject',
-        account_kind: '',
-        audience: 'private',
-        state: intent === 'follow' ? 'following' : 'unfollowed',
-        reason: 'explicit',
-        time: '2026-10-01T00:00:00Z',
-        transaction_id: newId(0x1234),
+    const route = 0x1234;
+    const accountId = newId(route);
+    const owner = [route, accountId];
+    const first = newId(0x5678);
+    const second = newId(0x5678);
+    const third = newId(0x5678);
+    const write = (targetId: string, intent: 'follow' | 'unfollow') =>
+      applyFollow(client, route, {
+        accountId,
+        targetId,
+        targetType: 'subject',
         intent,
-        route: 0x1234,
-      };
-      // EXECUTE parameters cannot be bound through the wire protocol. Values here are
-      // generated UUIDs, a fixed timestamp and closed literals, never caller text.
-      return client.query(`EXECUTE ${prepared} (${names.map((name) => `'${args[name]}'`).join(',')})`);
-    };
-    await write(targets[0]!, 'follow');
-    await write(targets[1]!, 'follow');
-    await client.query((await Bun.file(migration).text()).replaceAll('library', schema));
+        reason: 'explicit',
+        transactionId: newId(route),
+        time: '2026-10-01T00:00:00Z',
+      });
+    const remove = (targetId: string) =>
+      client.query('DELETE FROM library.follow WHERE route=$1 AND account_id=$2 AND target_id=$3', [
+        ...owner,
+        targetId,
+      ]);
     const snapshot = async () => ({
-      follow: (await client.query(`SELECT * FROM ${schema}.follow ORDER BY target_id`)).rows,
-      source: (await client.query(`SELECT * FROM ${schema}.follow_count_source ORDER BY target_id`)).rows,
-      counter: (await client.query(`SELECT * FROM ${schema}.follow_count_owner`)).rows,
+      follow: (
+        await client.query('SELECT * FROM library.follow WHERE route=$1 AND account_id=$2 ORDER BY target_id', owner)
+      ).rows,
+      source: (
+        await client.query(
+          'SELECT * FROM library.follow_count_source WHERE route=$1 AND account_id=$2 ORDER BY target_id',
+          owner,
+        )
+      ).rows,
+      counter: (await client.query('SELECT * FROM library.follow_count_owner WHERE route=$1 AND account_id=$2', owner))
+        .rows,
     });
-    expect((await snapshot()).counter).toEqual([]);
-    // Missing metadata never pretends a legacy owner is ready0. First legacy delete
-    // records a negative without subtracting an unobserved edge from a fabricated total.
-    await client.query(`DELETE FROM ${schema}.follow WHERE target_id=$1`, [targets[0]]);
+
+    // Simulate missing source coverage for two live edges on the installed schema.
+    await write(first, 'follow');
+    await write(second, 'follow');
+    await client.query('DELETE FROM library.follow_count_source WHERE route=$1 AND account_id=$2', owner);
+    await client.query('DELETE FROM library.follow_count_owner WHERE route=$1 AND account_id=$2', owner);
+
+    // A first observed deletion cannot subtract an edge that was never counted.
+    await remove(first);
     expect((await snapshot()).counter).toMatchObject([{ observed_live_count: '0', bootstrap_complete: false }]);
     expect((await snapshot()).source).toMatchObject([
-      { revision: '1', source_following: false, desired_eligible: false },
+      { target_id: first, revision: '1', source_following: false, desired_eligible: false },
     ]);
-    await write(targets[2]!, 'follow');
+    await write(third, 'follow');
     expect((await snapshot()).counter).toMatchObject([{ observed_live_count: '1', bootstrap_complete: false }]);
-    await write(targets[1]!, 'unfollow');
+    await write(second, 'unfollow');
     expect((await snapshot()).counter).toMatchObject([{ observed_live_count: '1', bootstrap_complete: false }]);
-    await write(targets[1]!, 'follow');
+    await write(second, 'follow');
     expect((await snapshot()).counter).toMatchObject([{ observed_live_count: '2', bootstrap_complete: false }]);
-    // DELETE/reinsert retains the same original revision; no-op UPDATE allocates nothing.
-    await client.query(`DELETE FROM ${schema}.follow WHERE target_id=$1`, [targets[2]]);
-    await write(targets[2]!, 'follow');
-    expect((await snapshot()).source.find((row) => row.target_id === targets[2]).revision).toBe('3');
+    await remove(third);
+    await write(third, 'follow');
+    expect((await snapshot()).source.find((row) => row.target_id === third).revision).toBe('3');
     const before = await snapshot();
-    await client.query(`UPDATE ${schema}.follow SET state=state`);
+    await client.query('UPDATE library.follow SET state=state WHERE route=$1 AND account_id=$2', owner);
     expect(await snapshot()).toEqual(before);
     await client.query('SAVEPOINT rollback_source');
-    await write(targets[2]!, 'unfollow');
+    await write(third, 'unfollow');
     await client.query('ROLLBACK TO SAVEPOINT rollback_source');
     expect(await snapshot()).toEqual(before);
-    for (const statement of [
-      `UPDATE ${schema}.follow SET target_id='${newId(0x5678)}' WHERE target_id='${targets[2]}'`,
-      `UPDATE ${schema}.follow SET target_type='realm' WHERE target_id='${targets[2]}'`,
-      `UPDATE ${schema}.follow SET route=1 WHERE target_id='${targets[2]}'`,
-    ]) {
+    const target = [...owner, third];
+    for (const [column, value] of [
+      ['target_id', newId(0x5678)],
+      ['target_type', 'realm'],
+      ['route', 1],
+    ] as const) {
       await client.query('SAVEPOINT invalid_identity');
-      await expect(client.query(statement)).rejects.toMatchObject({ code: '23514' });
+      await expect(
+        client.query(`UPDATE library.follow SET ${column}=$4 WHERE route=$1 AND account_id=$2 AND target_id=$3`, [
+          ...target,
+          value,
+        ]),
+      ).rejects.toMatchObject({ code: '23514' });
       await client.query('ROLLBACK TO SAVEPOINT invalid_identity');
       expect(await snapshot()).toEqual(before);
     }
-    await client.query(`UPDATE ${schema}.follow_count_source SET revision=9223372036854775807 WHERE target_id=$1`, [
-      targets[2],
-    ]);
+    await client.query(
+      'UPDATE library.follow_count_source SET revision=9223372036854775807 WHERE route=$1 AND account_id=$2 AND target_id=$3',
+      target,
+    );
     const maxRevision = await snapshot();
     await client.query('SAVEPOINT revision_overflow');
-    await expect(write(targets[2]!, 'unfollow')).rejects.toMatchObject({ code: '22003' });
+    await expect(write(third, 'unfollow')).rejects.toMatchObject({ code: '22003' });
     await client.query('ROLLBACK TO SAVEPOINT revision_overflow');
     expect(await snapshot()).toEqual(maxRevision);
-    await client.query(`UPDATE ${schema}.follow_count_owner SET observed_live_count=9223372036854775807`);
+    await client.query(
+      'UPDATE library.follow_count_owner SET observed_live_count=9223372036854775807 WHERE route=$1 AND account_id=$2',
+      owner,
+    );
     const maxCounter = await snapshot();
     await client.query('SAVEPOINT counter_overflow');
     await expect(write(newId(0x5678), 'follow')).rejects.toMatchObject({ code: '22003' });
     await client.query('ROLLBACK TO SAVEPOINT counter_overflow');
     expect(await snapshot()).toEqual(maxCounter);
-    await client.query(`DEALLOCATE ${prepared}`);
-  });
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });
 
 // Synthetic cardinality is primitive-only negative history. Measured positive paths

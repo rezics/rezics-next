@@ -4,14 +4,10 @@ import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { withViewerReactions } from '../../src/content/reads.ts';
 import * as liked from '../../src/content/liked-read.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
-import { Pool } from 'pg';
-import reactionSlot from '../../src/content/reaction-slot.sql';
 import { measure } from '../support/growth.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { reactionFixture, request } from './reactions.test.ts';
 
-const migrationName = '20261029172138_reaction_liked_version.sql';
 const readers = liked;
 
 let f: Awaited<ReturnType<typeof reactionFixture>>;
@@ -157,71 +153,6 @@ test('an update that moves a reaction between actors, targets, target kinds or k
   expect(await version(f.managerId)).toBe(otherBefore + 7n);
 });
 
-test('the trigger cutover waits for open reaction writers and fires for statements prepared before it', async () => {
-  const pool = new Pool({ connectionString: f.db.url, max: 3 });
-  const writer = await pool.connect();
-  const ddl = await pool.connect();
-  const prepared = await pool.connect();
-  let installing: Promise<unknown> | undefined;
-  try {
-    await writer.query('DROP TRIGGER reaction_liked_version ON content.reaction');
-    const values = (id: string, kind: string) => {
-      const input = {
-        route: f.home,
-        actor_id: f.accountId,
-        target_kind: 'subject',
-        target_route: f.targetRoute,
-        target_id: id,
-        kind,
-        audience: 'private',
-        is_vote: false,
-        like_only: false,
-        at: new Date().toISOString(),
-      };
-      return reactionSlot.params.map((name) => input[name as keyof typeof input]);
-    };
-    const id = newId(f.targetRoute);
-    const preparedQuery = { name: 'liked-before-cutover', text: reactionSlot.sql, values: values(id, 'laugh') };
-    await prepared.query(preparedQuery);
-    await writer.query('BEGIN');
-    await writer.query(reactionSlot.sql, values(newId(f.targetRoute), 'like'));
-    const migration = await Bun.file(new URL(`../../db/content/migrations/${migrationName}`, import.meta.url)).text();
-    const trigger = migration.split('-- migrate:down')[0]!.match(/^CREATE TRIGGER[\s\S]*?;/m)?.[0];
-    if (!trigger) throw new Error('Migration must create the reaction trigger');
-    const pid = (await ddl.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid;
-    installing = ddl.query(trigger);
-    // Poll the actual lock conflict rather than infer waiting from elapsed time.
-    const deadline = Date.now() + 10_000;
-    let waiting = false;
-    while (Date.now() < deadline) {
-      const locks = await f.db.admin.query(
-        `SELECT 1 FROM pg_locks
-        WHERE pid=$1 AND relation='content.reaction'::regclass AND NOT granted
-          AND mode='ShareRowExclusiveLock' AND $2=ANY(pg_blocking_pids($1))`,
-        [pid, (await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!.pid],
-      );
-      if (locks.rowCount) {
-        waiting = true;
-        break;
-      }
-      await Bun.sleep(20);
-    }
-    expect(waiting).toBe(true);
-    await writer.query('COMMIT');
-    await installing;
-    const before = await version();
-    await prepared.query({ ...preparedQuery, values: values(id, 'like') });
-    expect(await version()).toBe(before + 1n);
-  } finally {
-    await writer.query('ROLLBACK');
-    await installing;
-    writer.release();
-    ddl.release();
-    prepared.release();
-    await pool.end();
-  }
-}, 30_000);
-
 test('a version overflow rolls back the reaction write', async () => {
   const id = await subject();
   await react(id, 'laugh');
@@ -289,37 +220,24 @@ test('page, membership and version reads return the version in one statement, em
   await read(9007199254740993n);
 });
 
-test('a version reader against a database without the version migration fails closed instead of reading 0', async () => {
-  const name = `liked_before_${crypto.randomUUID().replaceAll('-', '')}`;
-  const url = new URL(f.db.url);
-  url.pathname = `/${name}`;
-  let pool: Pool | undefined;
+test('Liked readers fail closed when the version table is missing', async () => {
+  const actorAccountId = newId(f.home);
+  const client = await f.db.admin.connect();
   try {
-    await f.db.admin.query(`CREATE DATABASE "${name}" TEMPLATE template0`);
-    pool = new Pool({ connectionString: url.href, max: 1 });
-    const root = new URL('../../', import.meta.url);
-    const files = Array.from(new Bun.Glob('db/**/migrations/*.sql').scanSync({ cwd: root.pathname }))
-      .filter((path) => path.split('/').at(-1)!.split('_')[0]! < migrationName.split('_')[0]!)
-      .sort((a, b) => a.split('/').at(-1)!.localeCompare(b.split('/').at(-1)!));
-    // Apply precisely the migrations preceding this change, in ordinary global version order.
-    for (const file of files) {
-      const sql = (await Bun.file(new URL(file, root)).text()).split('-- migrate:up')[1]?.split('-- migrate:down')[0];
-      if (!sql) throw new Error(`Missing migration up section: ${file}`);
-      await pool.query(sql);
+    await client.query('BEGIN');
+    await client.query('ALTER TABLE content.reaction_liked_version RENAME TO unavailable_liked_version');
+    await client.query('SAVEPOINT missing_version');
+    for (const read of [
+      () => readers.readLikedSubjectPage(client, { actorAccountId, limit: 1 }),
+      () => readers.readLikedMembership(client, { actorAccountId, subjectIds: [] }),
+      () => readers.readLikedMembership(client, { actorAccountId, subjectIds: [newId(f.targetRoute)] }),
+      () => readers.readLikedVersion(client, { actorAccountId }),
+    ]) {
+      await expect(read()).rejects.toMatchObject({ code: '42P01' });
+      await client.query('ROLLBACK TO SAVEPOINT missing_version');
     }
-    const actorAccountId = newId(f.home);
-    await expect(readers.readLikedSubjectPage(pool, { actorAccountId, limit: 1 })).rejects.toMatchObject({
-      code: '42P01',
-    });
-    await expect(readers.readLikedMembership(pool, { actorAccountId, subjectIds: [] })).rejects.toMatchObject({
-      code: '42P01',
-    });
-    await expect(
-      readers.readLikedMembership(pool, { actorAccountId, subjectIds: [newId(f.targetRoute)] }),
-    ).rejects.toMatchObject({ code: '42P01' });
-    await expect(readers.readLikedVersion(pool, { actorAccountId })).rejects.toMatchObject({ code: '42P01' });
   } finally {
-    await pool?.end();
-    await dropTestDatabase(f.db.admin, name);
+    await client.query('ROLLBACK');
+    client.release();
   }
-}, 120_000);
+});

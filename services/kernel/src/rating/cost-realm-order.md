@@ -93,7 +93,7 @@ the native home point, generation/coverage points, rank seek and both candidate 
 population has no Subjects in a retained inventory home, a cursor-independent exact-prefix `LIMIT 1` probe
 must prove absence before returning an empty page. An orphaned rank refuses readiness.
 
-Migration `20261114151915_realm_rank_canonical_order.sql` installs the column, index, coverage state and the
+The Rating baseline installs the column, index, coverage state and the
 `realm_rank_canonical_name` trigger on Rating's existing projection. It edits no Semantic table, trigger or
 selection rule. Every native score insert/update copies `semantic.subject.canonical_name` through that trigger,
 with a share lock on the existing Semantic population generation. The same-transaction figure publisher

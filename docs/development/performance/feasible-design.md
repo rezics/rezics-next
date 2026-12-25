@@ -270,7 +270,7 @@ and about 10 ms at the subsequent FINAL. Each alternative returned the same
 admitted row on the same snapshot. The Semantic function runs at each role's current observation
 and shares the exact live check with first-page capture.
 [Native plan receipt](../../../.temp/book-ordinary-settlement/withdrawal-plan-boundaries-fixed.log) ·
-[Withdrawal proof](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
+[Withdrawal proof](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
 
 In the ordinary HTTP recheck, the fresh continuation after Hide used 27.1 ms
 across START and FINAL, down from 231.5 ms in the previous fixture. It returned
@@ -329,7 +329,7 @@ candidate did not reproduce its small native reuse savings in that HTTP
 fixture and was dropped.
 [Active attachment control](../../../.temp/book-ordinary-settlement/ranked-named-product-native.log) ·
 [Ordinary HTTP trace](../../../.temp/book-http-focused/ranked-named-product-comparison.txt) ·
-[Attachment migration](../../../services/kernel/db/semantic/migrations/20261204104000_prefer_named_book_attachment_parent.sql)
+[Attachment migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204104000_prefer_named_book_attachment_parent.sql)
 
 The clean handoff and resumed population roles already name the retained
 parent bootstrap. Mixed coverage now reads that bootstrap by primary key
@@ -354,7 +354,7 @@ preceding source. This small fixture leaves end-to-end latency and
 installed capacity open. Cold readiness took 147.7 s in this run.
 [Pinned parent comparison](../../../.temp/book-ordinary-settlement/book-pinned-product-native.log) ·
 [Ordinary HTTP trace](../../../.temp/book-http-focused/book-pinned-product-comparison.txt) ·
-[Pinned coverage migration](../../../services/kernel/db/semantic/migrations/20261204105000_resolve_pinned_mixed_coverage_parent.sql)
+[Pinned coverage migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204105000_resolve_pinned_mixed_coverage_parent.sql)
 
 An eligible first-page request now shares the ready view's published registration.
 Its own bootstrap binds the complete visitor capture and owns an independent PIT claim.
@@ -388,7 +388,7 @@ and refill alongside success. The ready page still needs the live allocation, cu
 Access and exact prefix-rank proof, including entrants outside the returned cards.
 [Planner comparison](../../../.temp/book-shared-route/attach-query-control.log) ·
 [HTTP receipt](../../../.temp/book-http-focused/book-named-request-route-v2-1.log) ·
-[Shared registration migration](../../../services/kernel/db/semantic/migrations/20261204110500_bind_ranked_book_request_capture.sql)
+[Shared registration migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204110500_bind_ranked_book_request_capture.sql)
 
 A sparse first page retains the exact visitor capture when it advances to another
 ranked window under the same publication. The private HTTP fixture used OpenSearch
@@ -537,7 +537,7 @@ floors and receiver witness in its PIT cuts. Before increasing read fanout, sepa
 row wait from bulk, refresh and readback. Compare that wait with a bounded cohort of
 compatible retained effects that shares native readback and settlement while checking
 each original attempt and advancing only its own home checkpoint.
-[Book rank transition](../../../services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
+[Book rank transition](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
 [Discovery publisher](../../../services/kernel/src/search/account-discovery.ts)
 
 ### Installed comparison

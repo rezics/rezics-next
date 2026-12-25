@@ -245,7 +245,7 @@ Concrete new files under `services/kernel` for the implementation:
 | `src/semantic/facet-backfill-creations.sql`                         | Imported creation partial-index page                             |
 | `src/semantic/facet-backfill-initial-facts.sql`                     | One imported creation's bounded fact page                        |
 | `src/semantic/facet-backfill-progress.sql`                          | Cursor/readiness and unique acknowledgment updates               |
-| `db/semantic/migrations/20261027010000_relation_facet_rebuilds.sql` | Owned tables and indexes                                         |
+| [Semantic baseline](../../db/semantic/migrations/) | Owned tables and indexes                                         |
 | `test/semantic/relation-facet-rebuilds-worker.test.ts`              | Composition, crash windows, config and backfill tests            |
 
 The imported-creation index is `(route,subject_id,revision) WHERE kind='create' AND source ? 'source'` on revision.

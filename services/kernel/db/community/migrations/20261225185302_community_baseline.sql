@@ -1,0 +1,1820 @@
+-- migrate:up
+-- Resolve SQL function bodies after their tables and peer routines are installed.
+SET LOCAL check_function_bodies = false;
+
+CREATE SCHEMA community;
+
+CREATE FUNCTION community.advance_publication_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm SET publication_generation = publication_generation + 1
+    WHERE route = COALESCE(NEW.route, OLD.route)
+      AND realm_id = COALESCE(NEW.realm_id, OLD.realm_id);
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.advance_realm_discovery_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.discovery_epoch_started_at := NEW.created_at;
+  ELSIF (NEW.visibility, NEW.state) IS DISTINCT FROM
+        (OLD.visibility, OLD.state) THEN
+    NEW.discovery_epoch := OLD.discovery_epoch + 1;
+    IF NEW.head_revision_id IS DISTINCT FROM OLD.head_revision_id THEN
+      -- Native visibility changes append this exact revision at command T.
+      SELECT r.created_at INTO STRICT NEW.discovery_epoch_started_at
+      FROM community.realm_revision r
+      WHERE r.route = NEW.route AND r.realm_id = NEW.realm_id
+        AND r.revision_id = NEW.head_revision_id;
+    ELSE
+      NEW.discovery_epoch_started_at := clock_timestamp();
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.append_realm_discovery_change(source_route integer, source_realm uuid, source_epoch bigint, change_value jsonb) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  prior bigint;
+  native_transaction uuid;
+BEGIN
+  -- Installed only by bindRealmDiscoveryCommand's native executor callback.
+  native_transaction := NULLIF(current_setting('rezics.discovery_transaction_id', true), '')::uuid;
+  IF native_transaction IS NULL THEN
+    RAISE EXCEPTION 'Realm discovery native command binding unavailable';
+  END IF;
+  SELECT discovery_generation INTO STRICT prior FROM community.realm
+    WHERE route = source_route AND realm_id = source_realm FOR UPDATE;
+  INSERT INTO community.realm_discovery_change
+    (route,realm_id,realm_epoch,generation,previous_generation,transaction_id,value)
+    VALUES (source_route,source_realm,source_epoch,prior+1,prior,native_transaction,change_value);
+  UPDATE community.realm SET discovery_generation = prior+1
+    WHERE route = source_route AND realm_id = source_realm;
+END;
+$$;
+
+CREATE FUNCTION community.change_realm_discovery_dependencies() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM community.refresh_realm_discovery_dependencies(
+    COALESCE(NEW.route,OLD.route),COALESCE(NEW.realm_id,OLD.realm_id));
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.change_realm_member_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE r integer; id uuid; k bigint; delta integer:=0; h timestamptz:='-infinity'; c community.realm_member_count;
+BEGIN
+  IF TG_OP='UPDATE' AND (to_jsonb(NEW)-'member_count_key') IS NOT DISTINCT FROM
+      (to_jsonb(OLD)-'member_count_key') THEN RETURN NEW; END IF;
+  IF TG_OP='DELETE' THEN r:=OLD.route; id:=OLD.realm_id; k:=OLD.member_count_key;
+  ELSE r:=NEW.route; id:=NEW.realm_id; k:=NEW.member_count_key; END IF;
+  SELECT * INTO STRICT c FROM community.realm_member_count WHERE route=r AND realm_id=id FOR UPDATE;
+  IF TG_OP<>'INSERT' THEN
+    IF OLD.role='member' AND upper_inf(OLD.valid) THEN delta:=delta-1; END IF;
+    h:=GREATEST(h,COALESCE(lower(OLD.valid),'-infinity'),COALESCE(upper(OLD.valid),'-infinity'));
+  END IF;
+  IF TG_OP<>'DELETE' THEN
+    IF NEW.role='member' AND upper_inf(NEW.valid) THEN delta:=delta+1; END IF;
+    h:=GREATEST(h,COALESCE(lower(NEW.valid),'-infinity'),COALESCE(upper(NEW.valid),'-infinity'));
+  END IF;
+  -- The unvisited part of the finite cut is read in its current state later.
+  -- Already seeded keys and post-cut keys receive their actual delta exactly once.
+  IF NOT c.keyed OR (NOT c.initialized AND k>c.cursor AND k<=c.frontier) THEN delta:=0; END IF;
+  UPDATE community.realm_member_count SET count=count+delta,version=version+1,horizon=GREATEST(horizon,h)
+  WHERE route=r AND realm_id=id;
+  IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END;
+$$;
+
+CREATE FUNCTION community.create_realm_member_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM community.ensure_realm_member_count(NEW.route,NEW.realm_id);
+  UPDATE community.realm_member_count SET horizon=GREATEST(horizon,NEW.created_at)
+  WHERE route=NEW.route AND realm_id=NEW.realm_id;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.ensure_realm_member_count(r integer, id uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE cut bigint; until_at timestamptz; has_unkeyed boolean;
+BEGIN
+  -- Exact indexed endpoints, including explicit infinite timestamps. Such an
+  -- unsupported upper frontier stays unknown instead of pretending it elapsed.
+  SELECT COALESCE((SELECT member_count_key FROM community.realm_member
+    WHERE route=r AND realm_id=id AND upper_inf(valid) AND member_count_key IS NOT NULL
+    ORDER BY member_count_key DESC LIMIT 1),0) INTO cut;
+  SELECT COALESCE((SELECT upper(valid) FROM community.realm_member
+    WHERE route=r AND realm_id=id AND NOT upper_inf(valid)
+    ORDER BY upper(valid) DESC LIMIT 1),'-infinity'::timestamptz) INTO until_at;
+  SELECT EXISTS(SELECT 1 FROM community.realm_member WHERE route=r AND realm_id=id
+    AND upper_inf(valid) AND member_count_key IS NULL LIMIT 1) INTO has_unkeyed;
+  INSERT INTO community.realm_member_count(route,realm_id,frontier,keyed,initialized,horizon)
+  VALUES(r,id,cut,NOT has_unkeyed,cut=0 AND NOT has_unkeyed,until_at) ON CONFLICT(route,realm_id) DO NOTHING;
+END;
+$$;
+
+CREATE FUNCTION community.fence_realm_discovery_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.guard_publication() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.actor IS NOT NULL AND NEW.actor IS NULL
+     AND (to_jsonb(NEW) - 'actor') = (to_jsonb(OLD) - 'actor') THEN
+    NEW.recorded_transaction_id := NULL;
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Publication records are append-only' USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE FUNCTION community.guard_publication_head() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.route, NEW.realm_id, NEW.subject_id)
+     IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.subject_id) THEN
+    RAISE EXCEPTION 'Publication slot identity is immutable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.guard_publication_subject_handoff_home() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.node, NEW.write_state, NEW.moved_to, NEW.epoch)
+       IS DISTINCT FROM ROW(OLD.node, OLD.write_state, OLD.moved_to, OLD.epoch)
+     AND EXISTS (SELECT 1 FROM community.publication_subject_handoff h
+       WHERE h.route BETWEEN OLD.partition_no * 16 AND OLD.partition_no * 16 + 15
+         AND h.terminal_transaction_id IS NULL LIMIT 1) THEN
+    RAISE EXCEPTION 'Community publication handoff is outstanding' USING ERRCODE='55P03';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF ROW(NEW.route, NEW.realm_id, NEW.created_at, NEW.creator)
+     IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.created_at, OLD.creator) THEN
+    RAISE EXCEPTION 'Realm identity and creation provenance are immutable' USING ERRCODE = '23514';
+  END IF;
+  IF OLD.context_id IS NOT NULL AND NEW.context_id IS NULL THEN
+    RAISE EXCEPTION 'A Realm catalogue cannot be cleared' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm_member_count_truncate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Membership removal requires covered row changes' USING ERRCODE='23514';
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm_member_terminal() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' AND current_setting('community.member_erasure_account', true) = OLD.account_id::text THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'Realm membership terminal slots are immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm_membership_operation() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  attribution text[] := ARRAY['member_account_id', 'initiator_account_id', 'original_operator_account_id',
+    'actor_client_id', 'actor_scopes', 'actor_requested_by', 'actor_authn_epoch',
+    'original_minimum_authn_epoch', 'original_delegation_transaction_id', 'original_delegation_issued_valid'];
+BEGIN
+  IF TG_OP = 'UPDATE'
+     AND (to_jsonb(NEW) - attribution) = (to_jsonb(OLD) - attribution)
+     AND (NEW.member_account_id IS NULL OR NEW.member_account_id = OLD.member_account_id)
+     AND (NEW.initiator_account_id IS NULL OR NEW.initiator_account_id = OLD.initiator_account_id)
+     AND (NEW.original_operator_account_id IS NULL OR NEW.original_operator_account_id = OLD.original_operator_account_id)
+     AND NEW.actor_client_id IS NULL AND NEW.actor_scopes IS NULL AND NEW.actor_requested_by IS NULL
+     AND NEW.actor_authn_epoch IS NULL AND NEW.original_minimum_authn_epoch IS NULL
+     AND NEW.original_delegation_transaction_id IS NULL AND NEW.original_delegation_issued_valid IS NULL THEN
+    RETURN NEW;
+  END IF;
+  RAISE EXCEPTION 'Realm membership operations are immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm_orphan_deadline() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF OLD.ownership_state = 'orphaned' AND NEW.ownership_state = 'orphaned'
+     AND ROW(NEW.orphaned_at, NEW.claim_eligible_at) IS DISTINCT FROM ROW(OLD.orphaned_at, OLD.claim_eligible_at) THEN
+    RAISE EXCEPTION 'An orphaned Realm retains its original claim deadline' USING ERRCODE = '23514';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.guard_realm_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' THEN
+    IF current_setting('community.erasure_account', true) = OLD.author::text
+       AND NEW.title = '' AND NEW.summary = ''
+       -- BEFORE UPDATE sees the stored context_key only on OLD. Its sole
+       -- input context_id must still match, along with every other base field.
+       AND (to_jsonb(NEW) - 'title' - 'summary' - 'context_key')
+           = (to_jsonb(OLD) - 'title' - 'summary' - 'context_key')
+       AND EXISTS (SELECT 1 FROM community.realm
+                   WHERE route = OLD.route AND realm_id = OLD.realm_id
+                     AND head_revision_id <> OLD.revision_id) THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+  RAISE EXCEPTION 'Realm revisions are append-only' USING ERRCODE = '23514';
+END;
+$$;
+
+CREATE FUNCTION community.immutable_realm_discovery_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Realm discovery changes are append-only';
+END;
+$$;
+
+CREATE FUNCTION community.inherit_realm_reading_schedule() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  SELECT revision.reading_schedule INTO NEW.reading_schedule
+  FROM community.realm_revision AS revision
+  WHERE revision.route = NEW.route AND revision.realm_id = NEW.realm_id AND revision.revision_id = NEW.predecessor;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.inherit_realm_votes() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  SELECT votes INTO NEW.votes
+  FROM community.realm_revision
+  WHERE route = NEW.route AND realm_id = NEW.realm_id AND revision_id = NEW.predecessor;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.lock_realm_member_count() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE r integer; id uuid;
+BEGIN
+  IF TG_OP='UPDATE' AND ((NEW.route,NEW.realm_id) IS DISTINCT FROM (OLD.route,OLD.realm_id)
+      OR (OLD.member_count_key IS NOT NULL AND NEW.member_count_key IS DISTINCT FROM OLD.member_count_key)) THEN
+    RAISE EXCEPTION 'Membership source key is immutable' USING ERRCODE='23514';
+  END IF;
+  IF TG_OP='DELETE' THEN r:=OLD.route; id:=OLD.realm_id;
+  ELSE r:=NEW.route; id:=NEW.realm_id; END IF;
+  -- Fast path avoids endpoint probes for every covered source change.
+  PERFORM 1 FROM community.realm_member_count WHERE route=r AND realm_id=id FOR UPDATE;
+  IF NOT FOUND THEN
+    PERFORM community.ensure_realm_member_count(r,id);
+    PERFORM 1 FROM community.realm_member_count WHERE route=r AND realm_id=id FOR UPDATE;
+  END IF;
+  IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  IF NEW.member_count_key IS NULL AND upper_inf(NEW.valid) THEN
+    NEW.member_count_key:=nextval('community.realm_member_count_key');
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.log_realm_discovery_board() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM community.append_realm_discovery_change(NEW.route, NEW.realm_id, NEW.realm_epoch,
+    jsonb_build_object('kind','board','boardId',NEW.board_id,
+      'sourceVersion',NEW.source_version::text,'published',NEW.published));
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.log_realm_discovery_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM community.append_realm_discovery_change(NEW.route, NEW.realm_id, NEW.discovery_epoch,
+    jsonb_build_object('kind','epoch'));
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.log_realm_discovery_gate() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE
+  current_epoch bigint;
+  settled boolean;
+BEGIN
+  SELECT discovery_epoch INTO STRICT current_epoch FROM community.realm
+    WHERE route = NEW.route AND realm_id = NEW.realm_id FOR UPDATE;
+  SELECT NOT EXISTS (SELECT 1 FROM community.realm_discovery_fence
+    WHERE route = NEW.route AND realm_id = NEW.realm_id AND realm_epoch = current_epoch AND outcome IS NULL)
+    INTO settled;
+  PERFORM community.append_realm_discovery_change(NEW.route, NEW.realm_id, current_epoch,
+    jsonb_build_object('kind','gate','settled',settled));
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.log_realm_discovery_thread() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  PERFORM community.append_realm_discovery_change(NEW.route, NEW.realm_id, NEW.realm_epoch,
+    jsonb_build_object('kind','thread','source',jsonb_build_object(
+      'realmId',NEW.realm_id,'realmEpoch',NEW.realm_epoch::text,
+      'boardId',NEW.board_id,'threadId',NEW.thread_id,'sourceRoute',NEW.source_route,
+      'creationDay',to_char(NEW.creation_day,'YYYY-MM-DD'),'sourceVersion',NEW.source_version::text,
+      'contributing',NEW.contributing)));
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.maintain_realm_discovery_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm_discovery_population SET population = population +
+    CASE WHEN TG_OP = 'INSERT' THEN 1 ELSE -1 END
+    WHERE partition_no = (COALESCE(NEW.route, OLD.route) >> 4);
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Realms discovery census is unavailable' USING ERRCODE = '23514';
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.mark_realm_discovery_readiness_change() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE p integer;
+BEGIN
+  p := CASE TG_OP
+    WHEN 'TRUNCATE' THEN -1 WHEN 'DELETE' THEN OLD.partition_no ELSE NEW.partition_no
+  END;
+  INSERT INTO community.realm_discovery_readiness_change AS change(authority,partition_no,transaction_id)
+  VALUES(TG_ARGV[0]::smallint,p,pg_current_xact_id())
+  ON CONFLICT (authority,partition_no) DO UPDATE SET transaction_id=EXCLUDED.transaction_id
+    WHERE change.transaction_id<>EXCLUDED.transaction_id;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.realm_app_ids_allowed(ids uuid[]) RETURNS boolean
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    AS $$
+  SELECT CASE
+    WHEN cardinality(ids) = 0 THEN true
+    WHEN cardinality(ids) > 4 OR array_ndims(ids) <> 1 OR array_lower(ids, 1) <> 1 THEN false
+    ELSE (SELECT count(DISTINCT id) FILTER (WHERE uuid_extract_version(id) = 4) = cardinality(ids)
+          FROM unnest(ids) AS app(id))
+  END;
+$$;
+
+CREATE FUNCTION community.realm_presentation_allowed(value jsonb) RETURNS boolean
+    LANGUAGE plpgsql IMMUTABLE
+    AS $_$
+DECLARE key text; ref jsonb;
+BEGIN
+  IF jsonb_typeof(value) IS DISTINCT FROM 'object' OR
+     NOT value ?& ARRAY['avatarMediaId','bannerMediaId','rules'] OR
+     (SELECT count(*) FROM jsonb_object_keys(value)) <> 3 THEN RETURN false; END IF;
+  FOREACH key IN ARRAY ARRAY['avatarMediaId','bannerMediaId'] LOOP
+    ref := value -> key;
+    IF ref <> 'null'::jsonb AND (jsonb_typeof(ref) <> 'string' OR
+      (ref #>> '{}') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') THEN RETURN false; END IF;
+  END LOOP;
+  ref := value -> 'rules';
+  IF ref = 'null'::jsonb THEN RETURN true; END IF;
+  IF jsonb_typeof(ref) <> 'object' OR NOT ref ?& ARRAY['postId','revisionId'] OR
+     (SELECT count(*) FROM jsonb_object_keys(ref)) <> 2 THEN RETURN false; END IF;
+  FOREACH key IN ARRAY ARRAY['postId','revisionId'] LOOP
+    IF jsonb_typeof(ref -> key) <> 'string' OR (ref ->> key) !~
+      '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN RETURN false; END IF;
+  END LOOP;
+  RETURN true;
+END;
+$_$;
+
+CREATE FUNCTION community.realm_revision_votes(route integer, realm_id uuid, revision_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    AS $$
+DECLARE
+  found jsonb;
+BEGIN
+  SELECT revision.votes INTO found
+  FROM community.realm_revision AS revision
+  WHERE revision.route = realm_revision_votes.route
+    AND revision.realm_id = realm_revision_votes.realm_id
+    AND revision.revision_id = realm_revision_votes.revision_id;
+  RETURN found;
+END;
+$$;
+
+CREATE FUNCTION community.realm_votes_allowed(votes jsonb) RETURNS boolean
+    LANGUAGE sql IMMUTABLE
+    AS $$
+  SELECT CASE
+    WHEN votes IS NULL OR jsonb_typeof(votes) <> 'object' THEN false
+    WHEN (SELECT count(*) FROM jsonb_object_keys(votes)) > 7 THEN false
+    WHEN EXISTS (
+      SELECT 1
+      FROM jsonb_each(votes) AS entry(key, value)
+      WHERE entry.key <> ALL (ARRAY['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'])
+         OR jsonb_typeof(entry.value) <> 'number'
+         OR (entry.value <> '1'::jsonb AND entry.value <> '-1'::jsonb)
+    ) THEN false
+    ELSE true
+  END;
+$$;
+
+CREATE FUNCTION community.record_member_locator_pending() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF current_setting('community.member_erasure_account', true) IS DISTINCT FROM NEW.account_id::text THEN
+    INSERT INTO community.member_locator_pending (account_id, route, realm_id, transaction_id)
+    VALUES (NEW.account_id, NEW.route, NEW.realm_id, NEW.transaction_id)
+    ON CONFLICT DO NOTHING;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+CREATE FUNCTION community.record_publication_subject_handoff() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP='INSERT' OR OLD.dispatched_transaction_id IS NULL THEN
+    INSERT INTO community.publication_subject_handoff (route, subject_id, intent_id)
+    VALUES (NEW.route, NEW.subject_id, NEW.intent_id);
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.refresh_realm_discovery_dependencies(r integer, id uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE dependencies jsonb[] := ARRAY[
+  '{"kind":"exposure","group":"search"}'::jsonb,
+  '{"kind":"exposure","group":"search_advanced"}'::jsonb
+]; carried record;
+BEGIN
+  PERFORM 1 FROM community.realm WHERE route=r AND realm_id=id FOR UPDATE;
+  IF NOT FOUND THEN RETURN; END IF;
+  SELECT h.context_id, v.presentation INTO carried
+    FROM community.realm h JOIN community.realm_revision v
+      ON v.route=h.route AND v.realm_id=h.realm_id AND v.revision_id=h.head_revision_id
+    WHERE h.route=r AND h.realm_id=id;
+  IF FOUND THEN
+    IF carried.context_id IS NOT NULL THEN
+      dependencies := array_append(dependencies,
+        jsonb_build_object('kind','context','id',carried.context_id));
+    END IF;
+    IF carried.presentation->>'avatarMediaId' IS NOT NULL THEN
+      dependencies := array_append(dependencies,
+        jsonb_build_object('kind','media','id',carried.presentation->>'avatarMediaId'));
+    END IF;
+  END IF;
+  DELETE FROM community.realm_discovery_dependency
+    WHERE route=r AND realm_id=id AND NOT (dependency=ANY(dependencies));
+  INSERT INTO community.realm_discovery_dependency(dependency,route,realm_id)
+    SELECT d,r,id FROM unnest(dependencies) d ON CONFLICT DO NOTHING;
+  PERFORM community.refresh_realm_discovery_tuple_witness(r,id);
+END;
+$$;
+
+CREATE FUNCTION community.refresh_realm_discovery_tuple_witness(r integer, id uuid) RETURNS void
+    LANGUAGE plpgsql
+    AS $$
+DECLARE current_realm_revision uuid;
+        current_state text; p integer; next_generation bigint;
+        old_producer_epoch numeric(20,0); old_source_position numeric(20,0);
+BEGIN
+  SELECT h.head_revision_id INTO current_realm_revision
+    FROM community.realm h
+    JOIN community.realm_revision v
+      ON v.route=h.route AND v.realm_id=h.realm_id AND v.revision_id=h.head_revision_id
+    WHERE h.route=r AND h.realm_id=id
+    FOR UPDATE OF h;
+  IF NOT FOUND THEN RETURN; END IF;
+  p := r / 16;
+  -- Locked committed witness provenance, read before any advance. Reference removals use it.
+  SELECT state,producer_epoch,source_position INTO current_state,old_producer_epoch,old_source_position
+    FROM community.realm_discovery_tuple_witness
+    WHERE route=r AND realm_id=id FOR UPDATE;
+  IF NOT FOUND THEN
+    INSERT INTO community.realm_discovery_tuple_witness
+      (route,realm_id,realm_revision,state)
+    VALUES(r,id,current_realm_revision,'unavailable');
+    UPDATE community.realm_discovery_tuple_capability
+      SET required=required+1,pending=pending+1,cut=cut+1 WHERE partition_no=p;
+    RETURN;
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM community.realm_discovery_tuple_witness
+    WHERE route=r AND realm_id=id
+      AND realm_revision IS DISTINCT FROM current_realm_revision
+  ) THEN
+    next_generation := nextval('community.realm_discovery_tuple_witness_key');
+    IF current_state='ready' THEN
+      UPDATE community.realm_discovery_tuple_capability
+        SET witnessed=witnessed-1,pending=pending+1,cut=cut+1 WHERE partition_no=p;
+    ELSE
+      UPDATE community.realm_discovery_tuple_capability
+        SET cut=cut+1 WHERE partition_no=p;
+    END IF;
+    UPDATE community.realm_discovery_tuple_witness
+      SET witness_generation=next_generation,
+          realm_revision=current_realm_revision,
+          tuple_count=0,state='unavailable'
+      WHERE route=r AND realm_id=id;
+    DELETE FROM community.realm_discovery_tuple_expected WHERE route=r AND realm_id=id;
+    -- Pending work owns its provenance: each pending tuple is removed with the epoch and position it carries.
+    INSERT INTO community.realm_discovery_tuple_work
+      (route,realm_id,witness_generation,tuple_route,source,external_id,field_group,action,producer_epoch,source_position)
+    SELECT r,id,next_generation,pending.tuple_route,pending.source,pending.external_id,pending.field_group,'remove',
+           pending.producer_epoch,pending.source_position
+      FROM community.realm_discovery_tuple_work pending
+      WHERE pending.route=r AND pending.realm_id=id
+    ON CONFLICT DO NOTHING;
+    -- Reference removals carry the locked old committed witness epoch and position, never a column they lack.
+    INSERT INTO community.realm_discovery_tuple_work
+      (route,realm_id,witness_generation,tuple_route,source,external_id,field_group,action,producer_epoch,source_position)
+    SELECT r,id,next_generation,ref.tuple_route,ref.source,ref.external_id,ref.field_group,'remove',
+           old_producer_epoch,old_source_position
+      FROM community.realm_discovery_tuple_reference ref
+      WHERE ref.route=r AND ref.realm_id=id
+    ON CONFLICT DO NOTHING;
+    DELETE FROM community.realm_discovery_tuple_work WHERE route=r AND realm_id=id
+      AND witness_generation<>next_generation;
+  END IF;
+END;
+$$;
+
+CREATE FUNCTION community.reset_realm_discovery_population() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm_discovery_population SET population = 0;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.rotate_realm_visibility_epoch() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE community.realm_visibility_epoch SET epoch=gen_random_uuid() WHERE singleton;
+  RETURN NULL;
+END;
+$$;
+
+CREATE FUNCTION community.seed_realm_member_count(r integer, id uuid) RETURNS boolean
+    LANGUAGE plpgsql
+    AS $$
+DECLARE c community.realm_member_count; n integer; last_key bigint; added bigint; h timestamptz; source_key uuid;
+BEGIN
+  SELECT * INTO STRICT c FROM community.realm_member_count WHERE route=r AND realm_id=id FOR UPDATE;
+  IF c.initialized THEN RETURN false; END IF;
+  IF NOT c.keyed THEN
+    -- Install positions only on fifty raw current source keys. Existing closed
+    -- histories remain untouched. This stores no account-bearing seed cursor.
+    n:=0;
+    FOR source_key IN
+      SELECT account_id FROM community.realm_member
+      WHERE route=r AND realm_id=id AND upper_inf(valid) AND member_count_key IS NULL
+      ORDER BY account_id LIMIT 50
+    LOOP
+      n:=n+1;
+      UPDATE community.realm_member SET member_count_key=nextval('community.realm_member_count_key')
+      WHERE route=r AND realm_id=id AND account_id=source_key AND upper_inf(valid) AND member_count_key IS NULL;
+    END LOOP;
+    IF n<50 THEN
+      SELECT COALESCE((SELECT member_count_key FROM community.realm_member
+        WHERE route=r AND realm_id=id AND upper_inf(valid) AND member_count_key IS NOT NULL
+        ORDER BY member_count_key DESC LIMIT 1),0) INTO last_key;
+      UPDATE community.realm_member_count SET keyed=true,frontier=last_key,initialized=last_key=0
+      WHERE route=r AND realm_id=id;
+    END IF;
+    RETURN true;
+  END IF;
+  WITH raw AS MATERIALIZED (
+    SELECT member_count_key,role,valid FROM community.realm_member
+    WHERE route=r AND realm_id=id AND upper_inf(valid)
+      AND member_count_key>c.cursor AND member_count_key<=c.frontier
+    ORDER BY member_count_key LIMIT 50
+  ) SELECT count(*)::integer, max(member_count_key),
+      count(*) FILTER (WHERE role='member'),max(lower(valid))
+    INTO n,last_key,added,h FROM raw;
+  UPDATE community.realm_member_count SET count=count+added,
+    cursor=CASE WHEN n<50 THEN frontier ELSE last_key END,
+    initialized=n<50, horizon=GREATEST(horizon,COALESCE(h,'-infinity'))
+  WHERE route=r AND realm_id=id;
+  RETURN n=50;
+END;
+$$;
+
+CREATE TABLE community.account_erasure_progress (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    step bigint DEFAULT 0 NOT NULL,
+    phase text NOT NULL,
+    cursor jsonb,
+    erased_at timestamp with time zone NOT NULL,
+    community_found boolean DEFAULT false NOT NULL,
+    phase_pending boolean DEFAULT false NOT NULL,
+    reasons_kept_until timestamp with time zone,
+    rating_had_votes boolean DEFAULT false NOT NULL,
+    CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['close'::text, 'memberships'::text, 'revisions'::text, 'records'::text, 'notices'::text, 'rating'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_reasons_kept_until_check CHECK (((reasons_kept_until IS NULL) OR isfinite(reasons_kept_until))),
+    CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0)),
+    CONSTRAINT account_erasure_progress_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE community.discovery_anchor (
+    route integer NOT NULL,
+    publication_epoch bigint DEFAULT 1 NOT NULL,
+    CONSTRAINT discovery_anchor_publication_epoch_check CHECK ((publication_epoch > 0)),
+    CONSTRAINT discovery_anchor_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_anchor_pkey PRIMARY KEY (route)
+);
+
+CREATE TABLE community.discovery_board (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch text NOT NULL,
+    board_id uuid NOT NULL,
+    source_version text NOT NULL,
+    published boolean NOT NULL,
+    CONSTRAINT discovery_board_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_board_pkey PRIMARY KEY (route, realm_id, realm_epoch, board_id)
+);
+
+CREATE TABLE community.discovery_bucket (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch text NOT NULL,
+    board_id uuid NOT NULL,
+    creation_day date NOT NULL,
+    count bigint NOT NULL,
+    CONSTRAINT discovery_bucket_count_check CHECK ((count >= 0)),
+    CONSTRAINT discovery_bucket_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_bucket_pkey PRIMARY KEY (route, realm_id, realm_epoch, board_id, creation_day)
+);
+
+CREATE TABLE community.discovery_day (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    creation_day date NOT NULL,
+    count bigint NOT NULL,
+    CONSTRAINT discovery_day_count_check CHECK ((count >= 0)),
+    CONSTRAINT discovery_day_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_day_pkey PRIMARY KEY (route, realm_id, creation_day)
+);
+
+CREATE TABLE community.discovery_due (
+    route integer NOT NULL,
+    kind text NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch text NOT NULL,
+    key uuid NOT NULL,
+    day date NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    CONSTRAINT discovery_due_due_at_check CHECK (isfinite(due_at)),
+    CONSTRAINT discovery_due_kind_check CHECK ((kind = ANY (ARRAY['realm'::text, 'bucket'::text, 'thread'::text, 'board'::text]))),
+    CONSTRAINT discovery_due_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_due_pkey PRIMARY KEY (route, kind, realm_id, realm_epoch, key, day)
+);
+
+CREATE TABLE community.discovery_realm (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch text NOT NULL,
+    applied_generation bigint NOT NULL,
+    settled boolean DEFAULT false NOT NULL,
+    cutoff date NOT NULL,
+    popular bigint DEFAULT 0 NOT NULL,
+    trending bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT discovery_realm_applied_generation_check CHECK ((applied_generation >= 0)),
+    CONSTRAINT discovery_realm_popular_check CHECK ((popular >= 0)),
+    CONSTRAINT discovery_realm_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_realm_trending_check CHECK ((trending >= 0)),
+    CONSTRAINT discovery_realm_pkey PRIMARY KEY (route, realm_id)
+);
+
+CREATE TABLE community.discovery_thread (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch text NOT NULL,
+    thread_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    source_route integer NOT NULL,
+    creation_day date NOT NULL,
+    source_version text NOT NULL,
+    contributing boolean NOT NULL,
+    CONSTRAINT discovery_thread_route_check CHECK ((route = 0)),
+    CONSTRAINT discovery_thread_pkey PRIMARY KEY (route, realm_id, realm_epoch, thread_id)
+);
+
+CREATE TABLE community.erasure_fence (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    closed_at timestamp with time zone,
+    CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at))),
+    CONSTRAINT erasure_fence_pkey PRIMARY KEY (route, account_id)
+);
+
+CREATE TABLE community.member_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    realm_route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    CONSTRAINT member_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT member_locator_check1 CHECK ((realm_route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT member_locator_realm_route_check CHECK ((realm_route BETWEEN 0 AND 65535)),
+    CONSTRAINT member_locator_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT member_locator_pkey PRIMARY KEY (route, account_id, realm_id)
+);
+
+CREATE TABLE community.member_locator_pending (
+    account_id uuid NOT NULL,
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT member_locator_pending_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT member_locator_pending_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT member_locator_pending_pkey PRIMARY KEY (account_id, route, realm_id, transaction_id)
+);
+
+CREATE TABLE community.party_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    kind text NOT NULL,
+    due_at timestamp with time zone NOT NULL,
+    owner_route integer NOT NULL,
+    owner_id uuid NOT NULL,
+    key text NOT NULL,
+    CONSTRAINT party_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT party_locator_check1 CHECK ((owner_route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT party_locator_due_at_check CHECK (isfinite(due_at)),
+    CONSTRAINT party_locator_key_check CHECK ((char_length(key) BETWEEN 1 AND 100)),
+    CONSTRAINT party_locator_kind_check CHECK ((kind = ANY (ARRAY['ban_target'::text, 'ban_actor'::text, 'membership_operation'::text, 'verdict'::text, 'claim_request'::text, 'realm_remover'::text]))),
+    CONSTRAINT party_locator_owner_route_check CHECK ((owner_route BETWEEN 0 AND 65535)),
+    CONSTRAINT party_locator_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT party_locator_pkey PRIMARY KEY (route, account_id, kind, due_at, owner_route, owner_id, key)
+);
+
+CREATE TABLE community.publication (
+    route integer NOT NULL,
+    publication_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    verdict text NOT NULL,
+    predecessor uuid,
+    subject_revision_id uuid,
+    actor uuid,
+    created_at timestamp with time zone NOT NULL,
+    recorded_transaction_id uuid,
+    CONSTRAINT publication_check CHECK ((predecessor <> publication_id)),
+    CONSTRAINT publication_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT publication_check2 CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),
+    CONSTRAINT publication_check3 CHECK ((route = ((get_byte(uuid_send(predecessor), 10) * 256) + get_byte(uuid_send(predecessor), 11)))),
+    CONSTRAINT publication_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT publication_verdict_check CHECK ((verdict = ANY (ARRAY['adopt'::text, 'reject'::text, 'withdraw'::text]))),
+    CONSTRAINT publication_pkey PRIMARY KEY (route, publication_id),
+    CONSTRAINT publication_route_realm_id_publication_id_key UNIQUE (route, realm_id, publication_id)
+);
+
+CREATE TABLE community.publication_head (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    publication_id uuid NOT NULL,
+    verdict text NOT NULL,
+    published_at timestamp with time zone NOT NULL,
+    CONSTRAINT publication_head_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT publication_head_check1 CHECK ((route = ((get_byte(uuid_send(publication_id), 10) * 256) + get_byte(uuid_send(publication_id), 11)))),
+    CONSTRAINT publication_head_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT publication_head_verdict_check CHECK ((verdict = ANY (ARRAY['adopt'::text, 'reject'::text, 'withdraw'::text]))),
+    CONSTRAINT publication_head_pkey PRIMARY KEY (route, realm_id, subject_id)
+);
+
+CREATE TABLE community.publication_intent (
+    route integer NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    expected_head uuid,
+    accepted_transaction_id uuid NOT NULL,
+    source_node text NOT NULL,
+    source_epoch integer NOT NULL,
+    source_generation uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    aborted_transaction_id uuid,
+    aborted_at timestamp with time zone,
+    adopted_transaction_id uuid,
+    adopted_publication_id uuid,
+    adopted_dispatch_transaction_id uuid,
+    CONSTRAINT publication_intent_check CHECK ((expires_at > created_at)),
+    CONSTRAINT publication_intent_check1 CHECK ((route = ((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)))),
+    CONSTRAINT publication_intent_check2 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT publication_intent_check3 CHECK ((route = ((get_byte(uuid_send(realm_revision_id), 10) * 256) + get_byte(uuid_send(realm_revision_id), 11)))),
+    CONSTRAINT publication_intent_check4 CHECK ((route = ((get_byte(uuid_send(expected_head), 10) * 256) + get_byte(uuid_send(expected_head), 11)))),
+    CONSTRAINT publication_intent_check5 CHECK (((route >> 4) <> (((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)) >> 4))),
+    CONSTRAINT publication_intent_check6 CHECK ((((aborted_transaction_id IS NULL) = (aborted_at IS NULL)) AND ((aborted_at IS NULL) OR (aborted_at >= created_at)))),
+    CONSTRAINT publication_intent_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT publication_intent_source_epoch_check CHECK ((source_epoch >= 0)),
+    CONSTRAINT publication_intent_terminal_choice CHECK (((num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 0) OR ((aborted_transaction_id IS NULL) AND (num_nonnulls(adopted_transaction_id, adopted_publication_id, adopted_dispatch_transaction_id) = 3) AND (route = ((get_byte(uuid_send(adopted_publication_id), 10) * 256) + get_byte(uuid_send(adopted_publication_id), 11)))))),
+    CONSTRAINT publication_intent_pkey PRIMARY KEY (route, intent_id)
+);
+
+CREATE TABLE community.publication_subject_candidate (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    seek_key uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT publication_subject_candidate_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_candidate_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT publication_subject_candidate_pkey PRIMARY KEY (route, subject_id, realm_id),
+    CONSTRAINT publication_subject_candidate_route_subject_id_seek_key_key UNIQUE (route, subject_id, seek_key)
+);
+
+CREATE TABLE community.publication_subject_handoff (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    terminal_transaction_id uuid,
+    terminal_position bigint,
+    terminal_event_id uuid,
+    terminal_publication_id uuid,
+    CONSTRAINT publication_subject_handoff_check CHECK ((((terminal_transaction_id IS NULL) AND (terminal_position IS NULL) AND (terminal_event_id IS NULL)) OR ((terminal_transaction_id IS NOT NULL) AND (terminal_position IS NOT NULL) AND (terminal_position > 0) AND (terminal_event_id IS NOT NULL)))),
+    CONSTRAINT publication_subject_handoff_terminal_route CHECK (((terminal_publication_id IS NULL) OR ((terminal_transaction_id IS NOT NULL) AND ("substring"(uuid_send(terminal_publication_id), 11, 2) = "substring"(uuid_send(intent_id), 11, 2))))),
+    CONSTRAINT publication_subject_handoff_pkey PRIMARY KEY (route, subject_id, intent_id)
+);
+
+CREATE TABLE community.publication_subject_reservation (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    intent_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_revision_id uuid NOT NULL,
+    expected_head uuid,
+    source_partition integer NOT NULL,
+    source_epoch integer NOT NULL,
+    source_node text NOT NULL,
+    source_generation uuid NOT NULL,
+    source_position bigint NOT NULL,
+    source_transaction_id uuid NOT NULL,
+    owner_epoch integer NOT NULL,
+    owner_node text NOT NULL,
+    owner_generation uuid NOT NULL,
+    recorded_transaction_id uuid CONSTRAINT publication_subject_reservatio_recorded_transaction_id_not_null NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    dispatched_transaction_id uuid,
+    dispatched_at timestamp with time zone,
+    CONSTRAINT publication_subject_reservation_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT publication_subject_reservation_check1 CHECK ((source_partition = (((get_byte(uuid_send(intent_id), 10) * 256) + get_byte(uuid_send(intent_id), 11)) / 16))),
+    CONSTRAINT publication_subject_reservation_check2 CHECK (((route >> 4) <> source_partition)),
+    CONSTRAINT publication_subject_reservation_check3 CHECK (("substring"(uuid_send(intent_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check4 CHECK (("substring"(uuid_send(realm_revision_id), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check5 CHECK (("substring"(uuid_send(expected_head), 11, 2) = "substring"(uuid_send(realm_id), 11, 2))),
+    CONSTRAINT publication_subject_reservation_check6 CHECK ((created_at < expires_at)),
+    CONSTRAINT publication_subject_reservation_check7 CHECK ((((dispatched_transaction_id IS NULL) = (dispatched_at IS NULL)) AND ((dispatched_at IS NULL) OR ((created_at <= dispatched_at) AND (dispatched_at < expires_at))))),
+    CONSTRAINT publication_subject_reservation_owner_epoch_check CHECK ((owner_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT publication_subject_reservation_source_epoch_check CHECK ((source_epoch > 0)),
+    CONSTRAINT publication_subject_reservation_source_partition_check CHECK ((source_partition BETWEEN 0 AND 4095)),
+    CONSTRAINT publication_subject_reservation_source_position_check CHECK ((source_position > 0)),
+    CONSTRAINT publication_subject_reservation_pkey PRIMARY KEY (route, subject_id, intent_id)
+);
+
+CREATE TABLE community.realm (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    state text NOT NULL,
+    visibility text NOT NULL,
+    context_id uuid,
+    context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
+    head_revision_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    creator uuid NOT NULL,
+    votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
+    discovery_epoch bigint DEFAULT 1 NOT NULL,
+    discovery_epoch_started_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+    ownership_state text DEFAULT 'owned'::text NOT NULL,
+    orphaned_at timestamp with time zone,
+    claim_eligible_at timestamp with time zone,
+    discovery_generation bigint DEFAULT 0 NOT NULL,
+    lifecycle_version bigint DEFAULT 0 NOT NULL,
+    removed_at timestamp with time zone,
+    removed_by uuid,
+    remover_role text,
+    removal_reason text,
+    publication_generation bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT realm_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_check1 CHECK ((route = ((get_byte(uuid_send(head_revision_id), 10) * 256) + get_byte(uuid_send(head_revision_id), 11)))),
+    CONSTRAINT realm_discovery_epoch_check CHECK ((discovery_epoch > 0)),
+    CONSTRAINT realm_discovery_generation_check CHECK ((discovery_generation >= 0)),
+    CONSTRAINT realm_lifecycle_version_check CHECK ((lifecycle_version >= 0)),
+    CONSTRAINT realm_ownership_check CHECK ((((ownership_state = 'owned'::text) AND (orphaned_at IS NULL) AND (claim_eligible_at IS NULL)) OR ((ownership_state = 'orphaned'::text) AND (orphaned_at IS NOT NULL) AND (claim_eligible_at IS NOT NULL) AND isfinite(orphaned_at) AND (claim_eligible_at = (orphaned_at + '720:00:00'::interval))))),
+    CONSTRAINT realm_publication_generation_check CHECK ((publication_generation >= 0)),
+    CONSTRAINT realm_removal_check CHECK ((((removed_at IS NULL) AND (removed_by IS NULL) AND (remover_role IS NULL) AND (removal_reason IS NULL) AND (state = 'active'::text)) OR ((removed_at IS NOT NULL) AND (remover_role IS NOT NULL)))),
+    CONSTRAINT realm_removal_reason_check CHECK ((char_length(removal_reason) BETWEEN 1 AND 1024)),
+    CONSTRAINT realm_remover_role_check CHECK ((remover_role = ANY (ARRAY['owner'::text, 'moderator'::text]))),
+    CONSTRAINT realm_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_state_check CHECK ((state = ANY (ARRAY['active'::text, 'removed'::text]))),
+    CONSTRAINT realm_visibility_check CHECK ((visibility = ANY (ARRAY['public'::text, 'protected'::text]))),
+    CONSTRAINT realm_votes_check CHECK (community.realm_votes_allowed(votes)),
+    CONSTRAINT realm_pkey PRIMARY KEY (route, realm_id)
+);
+
+CREATE TABLE community.realm_address_claim (
+    route integer NOT NULL,
+    normalized_address text NOT NULL COLLATE pg_catalog."C",
+    realm_id uuid NOT NULL,
+    state text NOT NULL,
+    expires_at timestamp with time zone,
+    reserved_until timestamp with time zone,
+    reservation_id uuid,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT realm_address_claim_check CHECK ((route = ((get_byte(sha256(convert_to(normalized_address, 'UTF8'::name)), 0) * 256) + get_byte(sha256(convert_to(normalized_address, 'UTF8'::name)), 1)))),
+    CONSTRAINT realm_address_claim_check1 CHECK ((((state = 'pending'::text) AND (expires_at IS NOT NULL) AND (reserved_until IS NULL)) OR ((state = 'active'::text) AND (expires_at IS NULL) AND (reserved_until IS NULL)) OR ((state = 'reserved'::text) AND (expires_at IS NULL) AND (reserved_until IS NOT NULL)))),
+    CONSTRAINT realm_address_claim_normalized_address_check CHECK ((normalized_address ~ '^[a-z0-9][a-z0-9_-]{0,63}$'::text)),
+    CONSTRAINT realm_address_claim_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_address_claim_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'active'::text, 'reserved'::text]))),
+    CONSTRAINT realm_address_claim_pkey PRIMARY KEY (route, normalized_address)
+);
+
+CREATE TABLE community.realm_ban (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    valid tstzrange NOT NULL,
+    reason text NOT NULL,
+    actor uuid,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT realm_ban_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_ban_reason_check CHECK ((char_length(reason) <= 1024)),
+    CONSTRAINT realm_ban_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_ban_valid_check CHECK ((NOT isempty(valid))),
+    CONSTRAINT realm_ban_pkey PRIMARY KEY (route, realm_id, account_id, valid WITHOUT OVERLAPS)
+);
+
+CREATE TABLE community.realm_category (
+    route integer NOT NULL,
+    category_id uuid NOT NULL,
+    realm_id uuid NOT NULL,
+    category_key text NOT NULL,
+    CONSTRAINT realm_category_category_key_check CHECK ((category_key = ANY (ARRAY['characters'::text, 'works'::text, 'concepts'::text]))),
+    CONSTRAINT realm_category_check CHECK ((route = ((get_byte(uuid_send(category_id), 10) * 256) + get_byte(uuid_send(category_id), 11)))),
+    CONSTRAINT realm_category_pkey PRIMARY KEY (route, category_id),
+    CONSTRAINT realm_category_route_realm_id_category_key_key UNIQUE (route, realm_id, category_key)
+);
+
+CREATE TABLE community.realm_claim_request (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    request_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    orphaned_at timestamp with time zone NOT NULL,
+    requested_at timestamp with time zone NOT NULL,
+    state text DEFAULT 'pending'::text NOT NULL,
+    approved_at timestamp with time zone,
+    withdrawn_at timestamp with time zone,
+    CONSTRAINT realm_claim_request_approval_check CHECK ((((state <> 'approved'::text) AND (approved_at IS NULL)) OR ((state = 'approved'::text) AND (approved_at IS NOT NULL) AND isfinite(approved_at) AND (approved_at >= requested_at)))),
+    CONSTRAINT realm_claim_request_check CHECK ((route = ((get_byte(uuid_send(request_id), 10) * 256) + get_byte(uuid_send(request_id), 11)))),
+    CONSTRAINT realm_claim_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approved'::text, 'withdrawn'::text]))),
+    CONSTRAINT realm_claim_request_withdrawal_check CHECK ((((state <> 'withdrawn'::text) AND (withdrawn_at IS NULL)) OR ((state = 'withdrawn'::text) AND (withdrawn_at IS NOT NULL) AND isfinite(withdrawn_at) AND (withdrawn_at >= requested_at)))),
+    CONSTRAINT realm_claim_request_pkey PRIMARY KEY (route, realm_id, request_id),
+    CONSTRAINT realm_claim_request_route_realm_id_orphaned_at_account_id_key UNIQUE (route, realm_id, orphaned_at, account_id)
+);
+
+CREATE TABLE community.realm_discovery_board (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch bigint NOT NULL,
+    board_id uuid NOT NULL,
+    source_version bigint NOT NULL,
+    published boolean NOT NULL,
+    CONSTRAINT realm_discovery_board_source_version_check CHECK ((source_version > 0)),
+    CONSTRAINT realm_discovery_board_pkey PRIMARY KEY (route, realm_id, realm_epoch, board_id)
+);
+
+CREATE TABLE community.realm_discovery_change (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch bigint NOT NULL,
+    generation bigint NOT NULL,
+    previous_generation bigint NOT NULL,
+    transaction_id uuid NOT NULL,
+    value jsonb NOT NULL,
+    CONSTRAINT realm_discovery_change_check CHECK ((generation = (previous_generation + 1))),
+    CONSTRAINT realm_discovery_change_generation_check CHECK ((generation > 0)),
+    CONSTRAINT realm_discovery_change_previous_generation_check CHECK ((previous_generation >= 0)),
+    CONSTRAINT realm_discovery_change_realm_epoch_check CHECK ((realm_epoch > 0)),
+    CONSTRAINT realm_discovery_change_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_change_value_check CHECK (((jsonb_typeof(value) = 'object'::text) AND ((value ->> 'kind'::text) = ANY (ARRAY['thread'::text, 'board'::text, 'epoch'::text, 'gate'::text])))),
+    CONSTRAINT realm_discovery_change_pkey PRIMARY KEY (route, realm_id, generation)
+);
+
+CREATE SEQUENCE community.realm_discovery_dependency_key
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+CREATE TABLE community.realm_discovery_dependency (
+    dependency jsonb NOT NULL,
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    ordinal bigint DEFAULT nextval('community.realm_discovery_dependency_key'::regclass) NOT NULL,
+    CONSTRAINT realm_discovery_dependency_ordinal_check CHECK ((ordinal > 0)),
+    CONSTRAINT realm_discovery_dependency_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_dependency_pkey PRIMARY KEY (dependency, route, realm_id)
+);
+
+CREATE TABLE community.realm_discovery_dependency_install (
+    partition_no integer NOT NULL,
+    cursor_route integer NOT NULL,
+    cursor_id uuid NOT NULL,
+    cut_route integer NOT NULL,
+    cut_id uuid NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    install_witness_segment text GENERATED ALWAYS AS ((((((((((((partition_no)::text || ':'::text) || (cursor_route)::text) || ':'::text) || (cursor_id)::text) || ':'::text) || (cut_route)::text) || ':'::text) || (cut_id)::text) || ':'::text) || (complete)::text)) STORED CONSTRAINT realm_discovery_dependency_ins_install_witness_segment_not_null NOT NULL,
+    CONSTRAINT realm_discovery_dependency_install_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT realm_discovery_dependency_install_pkey PRIMARY KEY (partition_no)
+);
+
+CREATE TABLE community.realm_discovery_fence (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch bigint NOT NULL,
+    source_route integer NOT NULL,
+    intent text NOT NULL,
+    generation bigint NOT NULL,
+    fence_generation bigint NOT NULL,
+    outcome text,
+    outcome_transaction_id uuid,
+    CONSTRAINT realm_discovery_fence_check CHECK (((outcome IS NULL) = (outcome_transaction_id IS NULL))),
+    CONSTRAINT realm_discovery_fence_fence_generation_check CHECK ((fence_generation > 0)),
+    CONSTRAINT realm_discovery_fence_generation_check CHECK ((generation > 0)),
+    CONSTRAINT realm_discovery_fence_intent_check CHECK ((intent ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT realm_discovery_fence_outcome_check CHECK ((outcome = ANY (ARRAY['applied'::text, 'aborted'::text]))),
+    CONSTRAINT realm_discovery_fence_realm_epoch_check CHECK ((realm_epoch > 0)),
+    CONSTRAINT realm_discovery_fence_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_fence_source_route_check CHECK ((source_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_fence_pkey PRIMARY KEY (route, realm_id, realm_epoch, source_route, intent, generation)
+);
+
+CREATE TABLE community.realm_discovery_frontier (
+    partition_no integer NOT NULL,
+    obligation text NOT NULL,
+    invalidation jsonb NOT NULL,
+    state text DEFAULT 'preparing'::text NOT NULL,
+    cut bigint,
+    cursor bigint DEFAULT 0 NOT NULL,
+    examined bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT realm_discovery_frontier_check CHECK (((cursor >= 0) AND (examined >= 0) AND ((cut IS NULL) OR (cursor <= cut)))),
+    CONSTRAINT realm_discovery_frontier_check1 CHECK (((state <> ALL (ARRAY['draining'::text, 'settled'::text])) OR (cut IS NOT NULL))),
+    CONSTRAINT realm_discovery_frontier_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT realm_discovery_frontier_state_check CHECK ((state = ANY (ARRAY['preparing'::text, 'unavailable'::text, 'draining'::text, 'settled'::text]))),
+    CONSTRAINT realm_discovery_frontier_pkey PRIMARY KEY (partition_no, obligation)
+);
+
+CREATE TABLE community.realm_discovery_frontier_wake (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    obligation text NOT NULL,
+    CONSTRAINT realm_discovery_frontier_wake_pkey PRIMARY KEY (route, realm_id, obligation)
+);
+
+CREATE TABLE community.realm_discovery_population (
+    partition_no integer NOT NULL,
+    population bigint NOT NULL,
+    CONSTRAINT realm_discovery_population_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT realm_discovery_population_population_check CHECK ((population >= 0)),
+    CONSTRAINT realm_discovery_population_pkey PRIMARY KEY (partition_no)
+);
+
+CREATE TABLE community.realm_discovery_readiness_change (
+    authority smallint NOT NULL,
+    partition_no integer NOT NULL,
+    transaction_id xid8 NOT NULL,
+    CONSTRAINT realm_discovery_readiness_change_authority_check CHECK ((authority = ANY (ARRAY[0, 1]))),
+    CONSTRAINT realm_discovery_readiness_change_partition_no_check CHECK ((partition_no BETWEEN '-1'::integer AND 4095)),
+    CONSTRAINT realm_discovery_readiness_change_pkey PRIMARY KEY (authority, partition_no)
+);
+
+CREATE TABLE community.realm_discovery_source (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    realm_epoch bigint NOT NULL,
+    source_route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    board_id uuid NOT NULL,
+    creation_day date NOT NULL,
+    source_version bigint NOT NULL,
+    contributing boolean NOT NULL,
+    CONSTRAINT realm_discovery_source_source_version_check CHECK ((source_version > 0)),
+    CONSTRAINT realm_discovery_source_pkey PRIMARY KEY (route, realm_id, realm_epoch, source_route, thread_id)
+);
+
+CREATE TABLE community.realm_discovery_tuple_capability (
+    partition_no integer NOT NULL,
+    generation uuid DEFAULT gen_random_uuid() NOT NULL,
+    cut bigint DEFAULT 0 NOT NULL,
+    required bigint DEFAULT 0 NOT NULL,
+    witnessed bigint DEFAULT 0 NOT NULL,
+    pending bigint DEFAULT 0 NOT NULL,
+    generation_witness_segment text GENERATED ALWAYS AS ((((partition_no)::text || ':'::text) || (generation)::text)) STORED CONSTRAINT realm_discovery_tuple_capab_generation_witness_segment_not_null NOT NULL,
+    cut_witness_segment text GENERATED ALWAYS AS ((((((((((partition_no)::text || ':'::text) || (cut)::text) || ':'::text) || (required)::text) || ':'::text) || (witnessed)::text) || ':'::text) || (pending)::text)) STORED NOT NULL,
+    CONSTRAINT realm_discovery_tuple_capability_check CHECK (((witnessed + pending) = required)),
+    CONSTRAINT realm_discovery_tuple_capability_cut_check CHECK ((cut >= 0)),
+    CONSTRAINT realm_discovery_tuple_capability_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT realm_discovery_tuple_capability_pending_check CHECK ((pending >= 0)),
+    CONSTRAINT realm_discovery_tuple_capability_required_check CHECK ((required >= 0)),
+    CONSTRAINT realm_discovery_tuple_capability_witnessed_check CHECK ((witnessed >= 0)),
+    CONSTRAINT realm_discovery_tuple_capability_pkey PRIMARY KEY (partition_no)
+);
+
+CREATE TABLE community.realm_discovery_tuple_expected (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    witness_generation bigint NOT NULL,
+    tuple_route integer NOT NULL,
+    source text NOT NULL COLLATE pg_catalog."C",
+    external_id text NOT NULL COLLATE pg_catalog."C",
+    field_group text NOT NULL COLLATE pg_catalog."C",
+    CONSTRAINT realm_discovery_tuple_expected_external_id_check CHECK ((char_length(external_id) BETWEEN 1 AND 1024)),
+    CONSTRAINT realm_discovery_tuple_expected_field_group_check CHECK ((field_group = ANY (ARRAY['facts'::text, 'summary'::text, 'cover'::text]))),
+    CONSTRAINT realm_discovery_tuple_expected_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_expected_source_check CHECK ((source ~ '^[a-z][a-z0-9_-]{0,31}$'::text)),
+    CONSTRAINT realm_discovery_tuple_expected_tuple_route_check CHECK ((tuple_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_expected_pkey PRIMARY KEY (route, realm_id, witness_generation, tuple_route, source, external_id, field_group)
+);
+
+CREATE SEQUENCE community.realm_discovery_tuple_inverse_key
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+CREATE TABLE community.realm_discovery_tuple_inverse (
+    tuple_route integer NOT NULL,
+    source text NOT NULL COLLATE pg_catalog."C",
+    external_id text NOT NULL COLLATE pg_catalog."C",
+    field_group text NOT NULL COLLATE pg_catalog."C",
+    realm_route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    witness_generation bigint NOT NULL,
+    source_epoch numeric(20,0) NOT NULL,
+    source_position numeric(20,0) NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    ordinal bigint DEFAULT nextval('community.realm_discovery_tuple_inverse_key'::regclass) NOT NULL,
+    CONSTRAINT realm_discovery_tuple_inverse_ordinal_check CHECK ((ordinal > 0)),
+    CONSTRAINT realm_discovery_tuple_inverse_realm_route_check CHECK ((realm_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_inverse_source_epoch_check CHECK ((source_epoch >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_inverse_source_position_check CHECK ((source_position >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_inverse_tuple_route_check CHECK ((tuple_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_inverse_witness_generation_check CHECK ((witness_generation > 0)),
+    CONSTRAINT realm_discovery_tuple_inverse_pkey PRIMARY KEY (tuple_route, source, external_id, field_group, realm_route, realm_id)
+);
+
+CREATE TABLE community.realm_discovery_tuple_producer (
+    singleton boolean DEFAULT true NOT NULL,
+    generation text NOT NULL,
+    cut text NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    CONSTRAINT realm_discovery_tuple_producer_cut_check CHECK (((cut <> ''::text) AND (char_length(cut) <= 256))),
+    CONSTRAINT realm_discovery_tuple_producer_generation_check CHECK (((generation <> ''::text) AND (char_length(generation) <= 128))),
+    CONSTRAINT realm_discovery_tuple_producer_singleton_check CHECK (singleton),
+    CONSTRAINT realm_discovery_tuple_producer_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE community.realm_discovery_tuple_reference (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    tuple_route integer NOT NULL,
+    source text NOT NULL COLLATE pg_catalog."C",
+    external_id text NOT NULL COLLATE pg_catalog."C",
+    field_group text NOT NULL COLLATE pg_catalog."C",
+    witness_generation bigint NOT NULL,
+    CONSTRAINT realm_discovery_tuple_reference_external_id_check CHECK ((char_length(external_id) BETWEEN 1 AND 1024)),
+    CONSTRAINT realm_discovery_tuple_reference_field_group_check CHECK ((field_group = ANY (ARRAY['facts'::text, 'summary'::text, 'cover'::text]))),
+    CONSTRAINT realm_discovery_tuple_reference_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_reference_source_check CHECK ((source ~ '^[a-z][a-z0-9_-]{0,31}$'::text)),
+    CONSTRAINT realm_discovery_tuple_reference_tuple_route_check CHECK ((tuple_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_reference_pkey PRIMARY KEY (route, realm_id, tuple_route, source, external_id, field_group)
+);
+
+CREATE SEQUENCE community.realm_discovery_tuple_witness_key
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+CREATE TABLE community.realm_discovery_tuple_witness (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    witness_generation bigint DEFAULT nextval('community.realm_discovery_tuple_witness_key'::regclass) NOT NULL,
+    realm_revision uuid,
+    producer_generation text,
+    producer_epoch numeric(20,0) DEFAULT 0 NOT NULL,
+    source_position numeric(20,0) DEFAULT 0 NOT NULL,
+    tuple_count smallint DEFAULT 0 NOT NULL,
+    state text DEFAULT 'unavailable'::text NOT NULL,
+    CONSTRAINT realm_discovery_tuple_witness_check CHECK (((state <> 'ready'::text) OR ((realm_revision IS NOT NULL) AND (producer_generation IS NOT NULL)))),
+    CONSTRAINT realm_discovery_tuple_witness_producer_epoch_check CHECK ((producer_epoch >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_witness_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_witness_source_position_check CHECK ((source_position >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_witness_state_check CHECK ((state = ANY (ARRAY['preparing'::text, 'unavailable'::text, 'ready'::text]))),
+    CONSTRAINT realm_discovery_tuple_witness_tuple_count_check CHECK ((tuple_count BETWEEN 0 AND 50)),
+    CONSTRAINT realm_discovery_tuple_witness_pkey PRIMARY KEY (route, realm_id)
+);
+
+CREATE TABLE community.realm_discovery_tuple_work (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    witness_generation bigint NOT NULL,
+    tuple_route integer NOT NULL,
+    source text NOT NULL COLLATE pg_catalog."C",
+    external_id text NOT NULL COLLATE pg_catalog."C",
+    field_group text NOT NULL COLLATE pg_catalog."C",
+    action text NOT NULL,
+    producer_epoch numeric(20,0) NOT NULL,
+    source_position numeric(20,0) NOT NULL,
+    CONSTRAINT realm_discovery_tuple_work_action_check CHECK ((action = ANY (ARRAY['upsert'::text, 'remove'::text]))),
+    CONSTRAINT realm_discovery_tuple_work_external_id_check CHECK ((char_length(external_id) BETWEEN 1 AND 1024)),
+    CONSTRAINT realm_discovery_tuple_work_field_group_check CHECK ((field_group = ANY (ARRAY['facts'::text, 'summary'::text, 'cover'::text]))),
+    CONSTRAINT realm_discovery_tuple_work_producer_epoch_check CHECK ((producer_epoch >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_work_source_check CHECK ((source ~ '^[a-z][a-z0-9_-]{0,31}$'::text)),
+    CONSTRAINT realm_discovery_tuple_work_source_position_check CHECK ((source_position >= (0)::numeric)),
+    CONSTRAINT realm_discovery_tuple_work_tuple_route_check CHECK ((tuple_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_discovery_tuple_work_pkey PRIMARY KEY (route, realm_id, witness_generation, tuple_route, source, external_id, field_group, action)
+);
+
+CREATE TABLE community.realm_member (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    role text NOT NULL,
+    valid tstzrange NOT NULL,
+    reservation_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    member_count_key bigint,
+    CONSTRAINT realm_member_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_member_role_check CHECK ((role = 'member'::text)),
+    CONSTRAINT realm_member_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_member_valid_check CHECK ((NOT isempty(valid))),
+    CONSTRAINT realm_member_pkey PRIMARY KEY (route, realm_id, account_id, valid WITHOUT OVERLAPS)
+);
+
+CREATE TABLE community.realm_member_count (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    count bigint DEFAULT 0 NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    keyed boolean DEFAULT true NOT NULL,
+    initialized boolean DEFAULT false NOT NULL,
+    removal_coverage boolean DEFAULT true NOT NULL,
+    cursor bigint DEFAULT 0 NOT NULL,
+    frontier bigint NOT NULL,
+    horizon timestamp with time zone DEFAULT '-infinity'::timestamp with time zone NOT NULL,
+    CONSTRAINT realm_member_count_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_member_count_check1 CHECK ((cursor <= frontier)),
+    CONSTRAINT realm_member_count_check2 CHECK (((NOT initialized) OR keyed)),
+    CONSTRAINT realm_member_count_count_check CHECK ((count BETWEEN 0 AND '9007199254740991'::bigint)),
+    CONSTRAINT realm_member_count_cursor_check CHECK ((cursor >= 0)),
+    CONSTRAINT realm_member_count_frontier_check CHECK ((frontier >= 0)),
+    CONSTRAINT realm_member_count_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_member_count_version_check CHECK ((version >= 0)),
+    CONSTRAINT realm_member_count_pkey PRIMARY KEY (route, realm_id)
+);
+
+CREATE TABLE community.realm_member_count_install (
+    partition_no integer NOT NULL,
+    cursor_route integer NOT NULL,
+    cursor_id uuid NOT NULL,
+    frontier_route integer NOT NULL,
+    frontier_id uuid NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    CONSTRAINT realm_member_count_install_partition_no_check CHECK ((partition_no BETWEEN 0 AND 4095)),
+    CONSTRAINT realm_member_count_install_pkey PRIMARY KEY (partition_no)
+);
+
+CREATE SEQUENCE community.realm_member_count_key
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+ALTER SEQUENCE community.realm_member_count_key OWNED BY community.realm_member.member_count_key;
+
+CREATE TABLE community.realm_member_terminal (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    reservation_id uuid NOT NULL,
+    transaction_id uuid NOT NULL,
+    at timestamp with time zone NOT NULL,
+    CONSTRAINT realm_member_terminal_at_check CHECK (isfinite(at)),
+    CONSTRAINT realm_member_terminal_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_member_terminal_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_member_terminal_pkey PRIMARY KEY (route, realm_id, account_id, reservation_id)
+);
+
+CREATE TABLE community.realm_membership_operation (
+    route integer NOT NULL,
+    operation_id uuid NOT NULL,
+    kind text NOT NULL,
+    realm_id uuid NOT NULL,
+    member_account_id uuid,
+    reservation_id uuid,
+    ban_id uuid,
+    initiator_account_id uuid,
+    actor_client_id text,
+    actor_scopes text[],
+    actor_requested_by text,
+    actor_authn_epoch bigint,
+    requested_at timestamp with time zone NOT NULL,
+    recorded_transaction_id uuid NOT NULL,
+    source_digest text NOT NULL,
+    original_minimum_authn_epoch text,
+    original_operator_account_id uuid,
+    original_delegation_transaction_id uuid,
+    original_delegation_issued_valid text,
+    creation_command_kind text NOT NULL,
+    creation_idempotency_key text NOT NULL,
+    creation_request_digest text NOT NULL,
+    creation_target_route integer NOT NULL,
+    creation_target_id uuid NOT NULL,
+    CONSTRAINT realm_membership_operation_actor_authn_epoch_check CHECK ((actor_authn_epoch BETWEEN 1 AND '9007199254740991'::bigint)),
+    CONSTRAINT realm_membership_operation_actor_client_id_check CHECK ((char_length(actor_client_id) BETWEEN 1 AND 1024)),
+    CONSTRAINT realm_membership_operation_actor_requested_by_check CHECK ((actor_requested_by ~ '^urn:rezics:request:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'::text)),
+    CONSTRAINT realm_membership_operation_actor_scopes_check CHECK (((cardinality(actor_scopes) <= 512) AND ((cardinality(actor_scopes) = 0) OR (array_ndims(actor_scopes) = 1)))),
+    CONSTRAINT realm_membership_operation_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
+    CONSTRAINT realm_membership_operation_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_membership_operation_check2 CHECK ((((kind = 'join'::text) AND (reservation_id IS NULL) AND (ban_id IS NULL)) OR ((kind = 'leave'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NULL) AND (member_account_id = initiator_account_id)) OR ((kind = 'removal'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NOT NULL)) OR ((kind = 'manager_removal'::text) AND (reservation_id IS NOT NULL) AND (ban_id IS NULL) AND (member_account_id <> initiator_account_id)))),
+    CONSTRAINT realm_membership_operation_check3 CHECK (((actor_requested_by IS NULL) = (original_delegation_transaction_id IS NULL))),
+    CONSTRAINT realm_membership_operation_check4 CHECK (((original_delegation_transaction_id IS NULL) = (original_delegation_issued_valid IS NULL))),
+    CONSTRAINT realm_membership_operation_creation_command_kind_check CHECK ((creation_command_kind ~ '^[!-~]{1,255}$'::text)),
+    CONSTRAINT realm_membership_operation_creation_idempotency_key_check CHECK ((creation_idempotency_key ~ '^[!-~]{1,255}$'::text)),
+    CONSTRAINT realm_membership_operation_creation_request_digest_check CHECK ((creation_request_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT realm_membership_operation_creation_target_route_check CHECK ((creation_target_route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_membership_operation_kind_check CHECK ((kind = ANY (ARRAY['join'::text, 'leave'::text, 'removal'::text, 'manager_removal'::text]))),
+    CONSTRAINT realm_membership_operation_original_delegation_issued_val_check CHECK ((char_length(original_delegation_issued_valid) <= 256)),
+    CONSTRAINT realm_membership_operation_original_minimum_authn_epoch_check CHECK ((original_minimum_authn_epoch ~ '^[1-9][0-9]{0,18}$'::text)),
+    CONSTRAINT realm_membership_operation_requested_at_check CHECK (isfinite(requested_at)),
+    CONSTRAINT realm_membership_operation_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_membership_operation_source_digest_check CHECK ((source_digest ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT realm_membership_operation_pkey PRIMARY KEY (route, operation_id)
+);
+
+CREATE TABLE community.realm_membership_proof (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    reservation_id uuid NOT NULL,
+    generation_id uuid NOT NULL,
+    operation_id text NOT NULL,
+    outcome text NOT NULL,
+    transaction_id uuid NOT NULL,
+    publication_transaction_id uuid,
+    principal_id uuid NOT NULL,
+    command_kind text NOT NULL,
+    command_key text NOT NULL,
+    at timestamp with time zone NOT NULL,
+    CONSTRAINT realm_membership_proof_at_check CHECK (isfinite(at)),
+    CONSTRAINT realm_membership_proof_check CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_membership_proof_outcome_check CHECK ((outcome = ANY (ARRAY['published'::text, 'cancelled'::text]))),
+    CONSTRAINT realm_membership_proof_pkey PRIMARY KEY (route, realm_id, account_id, generation_id),
+    CONSTRAINT realm_membership_proof_route_realm_id_account_id_operation__key UNIQUE (route, realm_id, account_id, operation_id)
+);
+
+CREATE TABLE community.realm_revision (
+    route integer NOT NULL,
+    realm_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    predecessor uuid,
+    title text NOT NULL,
+    summary text NOT NULL,
+    visibility text NOT NULL,
+    context_id uuid,
+    context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    author uuid NOT NULL,
+    address text,
+    votes jsonb DEFAULT '{"upvote": 1, "downvote": -1}'::jsonb NOT NULL,
+    presentation jsonb DEFAULT '{"rules": null, "avatarMediaId": null, "bannerMediaId": null}'::jsonb NOT NULL,
+    reading_schedule jsonb,
+    app_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT realm_revision_address_check CHECK ((address ~ '^[a-z0-9][a-z0-9_-]{0,63}$'::text)),
+    CONSTRAINT realm_revision_app_ids_check CHECK (community.realm_app_ids_allowed(app_ids)),
+    CONSTRAINT realm_revision_check CHECK ((predecessor <> revision_id)),
+    CONSTRAINT realm_revision_check1 CHECK ((route = ((get_byte(uuid_send(realm_id), 10) * 256) + get_byte(uuid_send(realm_id), 11)))),
+    CONSTRAINT realm_revision_check2 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT realm_revision_check3 CHECK ((route = ((get_byte(uuid_send(predecessor), 10) * 256) + get_byte(uuid_send(predecessor), 11)))),
+    CONSTRAINT realm_revision_presentation_check CHECK (community.realm_presentation_allowed(presentation)),
+    CONSTRAINT realm_revision_reading_schedule_check CHECK (((reading_schedule IS NULL) OR
+CASE
+    WHEN (jsonb_typeof(reading_schedule) = 'array'::text) THEN (jsonb_array_length(reading_schedule) <= 12)
+    ELSE false
+END)),
+    CONSTRAINT realm_revision_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT realm_revision_summary_check CHECK ((char_length(summary) <= 4096)),
+    CONSTRAINT realm_revision_title_check CHECK ((char_length(title) BETWEEN 0 AND 1024)),
+    CONSTRAINT realm_revision_visibility_check CHECK ((visibility = ANY (ARRAY['public'::text, 'protected'::text]))),
+    CONSTRAINT realm_revision_votes_check CHECK (community.realm_votes_allowed(votes)),
+    CONSTRAINT realm_revision_pkey PRIMARY KEY (route, revision_id),
+    CONSTRAINT realm_revision_route_realm_id_revision_id_key UNIQUE (route, realm_id, revision_id),
+    CONSTRAINT realm_revision_route_realm_id_revision_id_visibility_contex_key UNIQUE (route, realm_id, revision_id, visibility, context_key)
+)
+WITH (fillfactor='50');
+
+CREATE TABLE community.realm_visibility_epoch (
+    singleton boolean DEFAULT true NOT NULL,
+    epoch uuid DEFAULT gen_random_uuid() NOT NULL,
+    CONSTRAINT realm_visibility_epoch_singleton_check CHECK (singleton),
+    CONSTRAINT realm_visibility_epoch_pkey PRIMARY KEY (singleton)
+);
+
+CREATE TABLE community.revision_locator (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    kind text NOT NULL COLLATE pg_catalog."C",
+    owner_route integer NOT NULL,
+    owner_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    CONSTRAINT revision_locator_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT revision_locator_check1 CHECK ((owner_route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT revision_locator_check2 CHECK ((owner_route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT revision_locator_kind_check CHECK ((kind = 'realm'::text)),
+    CONSTRAINT revision_locator_owner_route_check CHECK ((owner_route BETWEEN 0 AND 65535)),
+    CONSTRAINT revision_locator_route_check CHECK ((route BETWEEN 0 AND 65535)),
+    CONSTRAINT revision_locator_pkey PRIMARY KEY (route, account_id, kind, owner_route, owner_id, revision_id)
+);
+
+CREATE TABLE community.subject_community_realms (
+    route integer NOT NULL,
+    subject_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    source_realm_ids uuid[] NOT NULL,
+    official_realm_id uuid,
+    CONSTRAINT subject_community_realms_check CHECK ((route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11)))),
+    CONSTRAINT subject_community_realms_check1 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT subject_community_realms_source_realm_ids_check CHECK (((cardinality(source_realm_ids) <= 4) AND (array_position(source_realm_ids, NULL::uuid) IS NULL))),
+    CONSTRAINT subject_community_realms_pkey PRIMARY KEY (route, subject_id)
+);
+
+ALTER TABLE ONLY community.realm_member ALTER COLUMN member_count_key SET DEFAULT nextval('community.realm_member_count_key'::regclass);
+
+-- Indexes
+CREATE INDEX discovery_due_frontier ON community.discovery_due (route, due_at, kind, realm_id, realm_epoch, key, day);
+
+CREATE INDEX discovery_popular ON community.discovery_realm (route, ((- popular)), realm_id) WHERE (popular > 0);
+
+CREATE INDEX discovery_trending ON community.discovery_realm (route, ((- trending)), realm_id) WHERE (trending > 0);
+
+CREATE INDEX publication_head_adopted_page ON community.publication_head (route, realm_id, published_at DESC, subject_id DESC) WHERE (verdict = 'adopt'::text);
+
+CREATE INDEX publication_head_adopted_subject ON community.publication_head (route, realm_id, subject_id) WHERE (verdict = 'adopt'::text);
+
+CREATE INDEX publication_head_subject_home ON community.publication_head (subject_id, route, realm_id) WHERE (verdict = 'adopt'::text);
+
+CREATE UNIQUE INDEX publication_intent_adopted_publication ON community.publication_intent (route, adopted_publication_id) WHERE (adopted_publication_id IS NOT NULL);
+
+CREATE INDEX publication_subject_handoff_pending_home ON community.publication_subject_handoff (route) WHERE (terminal_transaction_id IS NULL);
+
+CREATE UNIQUE INDEX realm_ban_current ON community.realm_ban (route, realm_id, account_id) INCLUDE (valid) WHERE upper_inf(valid);
+
+CREATE INDEX realm_ban_expiry ON community.realm_ban (route, realm_id, upper(valid), account_id) INCLUDE (valid) WHERE (NOT upper_inf(valid));
+
+CREATE INDEX realm_claim_request_pending_review ON community.realm_claim_request (route, realm_id, orphaned_at, request_id) INCLUDE (account_id, requested_at) WHERE (state = 'pending'::text);
+
+CREATE INDEX realm_directory_public_page ON community.realm (route, realm_id) WHERE ((state = 'active'::text) AND (visibility = 'public'::text));
+
+CREATE INDEX realm_discovery_dependency_install_pending ON community.realm_discovery_dependency_install (partition_no) WHERE (NOT complete);
+
+CREATE INDEX realm_discovery_dependency_owner ON community.realm_discovery_dependency (route, realm_id);
+
+CREATE UNIQUE INDEX realm_discovery_dependency_page ON community.realm_discovery_dependency (dependency, ordinal) INCLUDE (route, realm_id);
+
+CREATE INDEX realm_discovery_fence_pending ON community.realm_discovery_fence (route, realm_id, realm_epoch) WHERE (outcome IS NULL);
+
+CREATE INDEX realm_discovery_frontier_pending ON community.realm_discovery_frontier (partition_no, obligation) WHERE (state = ANY (ARRAY['preparing'::text, 'draining'::text]));
+
+CREATE INDEX realm_discovery_readiness_change_transaction ON community.realm_discovery_readiness_change (transaction_id);
+
+CREATE INDEX realm_discovery_tuple_inverse_page ON community.realm_discovery_tuple_inverse (tuple_route, source, external_id, field_group, ordinal) INCLUDE (realm_route, realm_id) WHERE active;
+
+CREATE INDEX realm_discovery_tuple_reference_owner ON community.realm_discovery_tuple_reference (route, realm_id);
+
+CREATE INDEX realm_discovery_tuple_witness_pending ON community.realm_discovery_tuple_witness (route, realm_id) WHERE (state <> 'ready'::text);
+
+CREATE INDEX realm_discovery_tuple_work_pending ON community.realm_discovery_tuple_work (route, realm_id, witness_generation);
+
+CREATE UNIQUE INDEX realm_member_change ON community.realm_member (route, realm_id, account_id, transaction_id);
+
+CREATE INDEX realm_member_count_end ON community.realm_member (route, realm_id, upper(valid) DESC) WHERE (NOT upper_inf(valid));
+
+CREATE INDEX realm_member_count_open ON community.realm_member (route, realm_id, member_count_key) WHERE upper_inf(valid);
+
+CREATE INDEX realm_member_count_pending ON community.realm_member_count (route, realm_id) WHERE (NOT initialized);
+
+CREATE INDEX realm_member_count_unfinished_install ON community.realm_member_count_install (partition_no) WHERE (NOT complete);
+
+CREATE INDEX realm_member_count_unkeyed ON community.realm_member (route, realm_id, account_id) WHERE (upper_inf(valid) AND (member_count_key IS NULL));
+
+CREATE INDEX realm_member_next ON community.realm_member (route, realm_id, account_id, lower(valid)) WHERE (NOT lower_inf(valid));
+
+CREATE UNIQUE INDEX realm_member_open ON community.realm_member (route, realm_id, account_id) WHERE upper_inf(valid);
+
+CREATE INDEX realm_member_reservation ON community.realm_member (route, realm_id, account_id, reservation_id);
+
+CREATE INDEX realm_membership_proof_published_current ON community.realm_membership_proof (route, realm_id, account_id, transaction_id) WHERE (outcome = 'published'::text);
+
+CREATE STATISTICS community.realm_member_key_mcv (mcv) ON route, realm_id, account_id FROM community.realm_member;
+
+-- Initial state
+INSERT INTO community.discovery_anchor (route) VALUES (0);
+INSERT INTO community.realm_visibility_epoch DEFAULT VALUES;
+INSERT INTO community.realm_discovery_population (partition_no, population)
+SELECT generate_series(0, 4095), 0;
+INSERT INTO community.realm_discovery_tuple_capability (partition_no) SELECT generate_series(0, 4095);
+INSERT INTO community.realm_discovery_dependency_install
+    (partition_no, cursor_route, cursor_id, cut_route, cut_id, complete)
+SELECT home, home * 16, '00000000-0000-0000-0000-000000000000',
+       home * 16, '00000000-0000-0000-0000-000000000000', true
+FROM generate_series(0, 4095) AS home;
+
+-- Triggers
+CREATE TRIGGER member_locator_pending AFTER INSERT OR UPDATE OF valid ON community.realm_member
+    FOR EACH ROW EXECUTE FUNCTION community.record_member_locator_pending();
+
+CREATE TRIGGER member_locator_terminal_pending AFTER INSERT ON community.realm_member_terminal
+    FOR EACH ROW EXECUTE FUNCTION community.record_member_locator_pending();
+
+CREATE TRIGGER publication_head_identity BEFORE UPDATE ON community.publication_head
+    FOR EACH ROW EXECUTE FUNCTION community.guard_publication_head();
+
+CREATE TRIGGER publication_immutable BEFORE DELETE OR UPDATE ON community.publication
+    FOR EACH ROW EXECUTE FUNCTION community.guard_publication();
+
+CREATE TRIGGER publication_population AFTER INSERT OR DELETE OR UPDATE ON community.publication_head
+    FOR EACH ROW EXECUTE FUNCTION community.advance_publication_population();
+
+CREATE TRIGGER publication_subject_handoff_dispatch AFTER INSERT OR UPDATE OF dispatched_transaction_id ON community.publication_subject_reservation FOR EACH ROW WHEN ((new.dispatched_transaction_id IS NOT NULL)) EXECUTE FUNCTION community.record_publication_subject_handoff();
+
+CREATE TRIGGER realm_ban_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_ban
+    FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE CONSTRAINT TRIGGER realm_discovery_board_log AFTER INSERT OR UPDATE ON community.realm_discovery_board DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION community.log_realm_discovery_board();
+
+CREATE TRIGGER realm_discovery_capability_readiness_change AFTER INSERT OR DELETE OR UPDATE ON community.realm_discovery_tuple_capability
+    FOR EACH ROW EXECUTE FUNCTION community.mark_realm_discovery_readiness_change('1');
+
+ALTER TABLE community.realm_discovery_tuple_capability ENABLE ALWAYS TRIGGER realm_discovery_capability_readiness_change;
+
+CREATE TRIGGER realm_discovery_capability_readiness_truncate AFTER TRUNCATE ON community.realm_discovery_tuple_capability
+    FOR EACH STATEMENT EXECUTE FUNCTION community.mark_realm_discovery_readiness_change('1');
+
+ALTER TABLE community.realm_discovery_tuple_capability ENABLE ALWAYS TRIGGER realm_discovery_capability_readiness_truncate;
+
+CREATE TRIGGER realm_discovery_change_immutable BEFORE DELETE OR UPDATE ON community.realm_discovery_change
+    FOR EACH ROW EXECUTE FUNCTION community.immutable_realm_discovery_change();
+
+CREATE CONSTRAINT TRIGGER realm_discovery_dependencies AFTER INSERT OR UPDATE ON community.realm DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION community.change_realm_discovery_dependencies();
+
+CREATE TRIGGER realm_discovery_epoch BEFORE INSERT OR UPDATE ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.advance_realm_discovery_epoch();
+
+CREATE CONSTRAINT TRIGGER realm_discovery_epoch_log AFTER UPDATE ON community.realm DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN ((old.discovery_epoch IS DISTINCT FROM new.discovery_epoch)) EXECUTE FUNCTION community.log_realm_discovery_epoch();
+
+CREATE CONSTRAINT TRIGGER realm_discovery_gate_log AFTER INSERT OR UPDATE ON community.realm_discovery_fence DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION community.log_realm_discovery_gate();
+
+CREATE TRIGGER realm_discovery_generation BEFORE UPDATE ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.fence_realm_discovery_epoch();
+
+CREATE TRIGGER realm_discovery_install_readiness_change AFTER INSERT OR DELETE OR UPDATE ON community.realm_discovery_dependency_install
+    FOR EACH ROW EXECUTE FUNCTION community.mark_realm_discovery_readiness_change('0');
+
+ALTER TABLE community.realm_discovery_dependency_install ENABLE ALWAYS TRIGGER realm_discovery_install_readiness_change;
+
+CREATE TRIGGER realm_discovery_install_readiness_truncate AFTER TRUNCATE ON community.realm_discovery_dependency_install
+    FOR EACH STATEMENT EXECUTE FUNCTION community.mark_realm_discovery_readiness_change('0');
+
+ALTER TABLE community.realm_discovery_dependency_install ENABLE ALWAYS TRIGGER realm_discovery_install_readiness_truncate;
+
+CREATE TRIGGER realm_discovery_population AFTER INSERT OR DELETE ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.maintain_realm_discovery_population();
+
+CREATE TRIGGER realm_discovery_population_truncate AFTER TRUNCATE ON community.realm
+    FOR EACH STATEMENT EXECUTE FUNCTION community.reset_realm_discovery_population();
+
+CREATE CONSTRAINT TRIGGER realm_discovery_thread_log AFTER INSERT OR UPDATE ON community.realm_discovery_source DEFERRABLE INITIALLY DEFERRED
+    FOR EACH ROW EXECUTE FUNCTION community.log_realm_discovery_thread();
+
+CREATE TRIGGER realm_identity BEFORE UPDATE ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm();
+
+CREATE TRIGGER realm_member_count_change AFTER INSERT OR DELETE OR UPDATE ON community.realm_member
+    FOR EACH ROW EXECUTE FUNCTION community.change_realm_member_count();
+
+CREATE TRIGGER realm_member_count_create AFTER INSERT ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.create_realm_member_count();
+
+CREATE TRIGGER realm_member_count_lock BEFORE INSERT OR DELETE OR UPDATE ON community.realm_member
+    FOR EACH ROW EXECUTE FUNCTION community.lock_realm_member_count();
+
+CREATE TRIGGER realm_member_count_no_truncate BEFORE TRUNCATE ON community.realm_member
+    FOR EACH STATEMENT EXECUTE FUNCTION community.guard_realm_member_count_truncate();
+
+CREATE TRIGGER realm_member_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_member
+    FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_member_terminal_immutable BEFORE DELETE OR UPDATE ON community.realm_member_terminal
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm_member_terminal();
+
+CREATE TRIGGER realm_membership_operation_immutable BEFORE DELETE OR UPDATE ON community.realm_membership_operation
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm_membership_operation();
+
+CREATE TRIGGER realm_membership_proof_immutable BEFORE DELETE OR UPDATE ON community.realm_membership_proof
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm_member_terminal();
+
+CREATE TRIGGER realm_orphan_deadline BEFORE UPDATE ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm_orphan_deadline();
+
+CREATE TRIGGER realm_publication_authority AFTER INSERT OR DELETE OR UPDATE OF state, visibility, head_revision_id ON community.realm
+    FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_revision_immutable BEFORE DELETE OR UPDATE ON community.realm_revision
+    FOR EACH ROW EXECUTE FUNCTION community.guard_realm_revision();
+
+CREATE TRIGGER realm_revision_publication_authority AFTER INSERT OR DELETE OR UPDATE ON community.realm_revision
+    FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
+
+CREATE TRIGGER realm_revision_reading_schedule BEFORE INSERT ON community.realm_revision FOR EACH ROW WHEN (((new.predecessor IS NOT NULL) AND (new.reading_schedule IS NULL))) EXECUTE FUNCTION community.inherit_realm_reading_schedule();
+
+CREATE TRIGGER realm_revision_votes BEFORE INSERT ON community.realm_revision FOR EACH ROW WHEN (((new.predecessor IS NOT NULL) AND (new.votes = '{"upvote": 1, "downvote": -1}'::jsonb))) EXECUTE FUNCTION community.inherit_realm_votes();
+
+CREATE TRIGGER realm_visibility_epoch_realm AFTER INSERT OR DELETE OR UPDATE OF route, realm_id, context_id, state, visibility, head_revision_id, lifecycle_version OR TRUNCATE ON community.realm
+    FOR EACH STATEMENT EXECUTE FUNCTION community.rotate_realm_visibility_epoch();
+
+-- Foreign keys
+ALTER TABLE community.publication_head
+    ADD CONSTRAINT publication_head_route_publication_id_fkey
+    FOREIGN KEY (route, publication_id)
+    REFERENCES community.publication(route, publication_id);
+
+ALTER TABLE community.publication_head
+    ADD CONSTRAINT publication_head_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.publication
+    ADD CONSTRAINT publication_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.publication
+    ADD CONSTRAINT publication_route_realm_id_predecessor_fkey
+    FOREIGN KEY (route, realm_id, predecessor)
+    REFERENCES community.publication(route, realm_id, publication_id);
+
+ALTER TABLE community.publication_subject_handoff
+    ADD CONSTRAINT publication_subject_handoff_route_subject_id_intent_id_fkey
+    FOREIGN KEY (route, subject_id, intent_id)
+    REFERENCES community.publication_subject_reservation(route, subject_id, intent_id);
+
+ALTER TABLE community.realm_category
+    ADD CONSTRAINT realm_category_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.realm_claim_request
+    ADD CONSTRAINT realm_claim_request_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.realm_discovery_change
+    ADD CONSTRAINT realm_discovery_change_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.realm_discovery_dependency
+    ADD CONSTRAINT realm_discovery_dependency_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm_discovery_fence
+    ADD CONSTRAINT realm_discovery_fence_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.realm_discovery_frontier_wake
+    ADD CONSTRAINT realm_discovery_frontier_wake_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm_discovery_tuple_expected
+    ADD CONSTRAINT realm_discovery_tuple_expected_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm_discovery_tuple_reference
+    ADD CONSTRAINT realm_discovery_tuple_reference_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm_discovery_tuple_witness
+    ADD CONSTRAINT realm_discovery_tuple_witness_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm_discovery_tuple_work
+    ADD CONSTRAINT realm_discovery_tuple_work_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id) ON DELETE CASCADE;
+
+ALTER TABLE community.realm
+    ADD CONSTRAINT realm_head_revision_fk
+    FOREIGN KEY (route, realm_id, head_revision_id, visibility, context_key)
+    REFERENCES community.realm_revision(route, realm_id, revision_id, visibility, context_key) DEFERRABLE INITIALLY DEFERRED;
+
+ALTER TABLE community.realm_revision
+    ADD CONSTRAINT realm_revision_route_realm_id_fkey
+    FOREIGN KEY (route, realm_id)
+    REFERENCES community.realm(route, realm_id);
+
+ALTER TABLE community.realm_revision
+    ADD CONSTRAINT realm_revision_route_realm_id_predecessor_fkey
+    FOREIGN KEY (route, realm_id, predecessor)
+    REFERENCES community.realm_revision(route, realm_id, revision_id);
+
+-- Triggers
+CREATE TRIGGER publication_subject_handoff_home_gate BEFORE UPDATE OF node, write_state, moved_to, epoch ON core.partition
+    FOR EACH ROW EXECUTE FUNCTION community.guard_publication_subject_handoff_home();
+
+-- migrate:down
+DO $$ BEGIN
+    RAISE EXCEPTION 'The initial database baseline cannot be rolled back';
+END $$;

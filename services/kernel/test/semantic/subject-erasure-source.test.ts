@@ -685,7 +685,7 @@ test('changed native account custody rejects both serialized Source receipts and
     ).value;
   expect(await verifyReceivedTerminal()).toBe(true);
 
-  // A previous binary persisted this receipt without a numeric traversal binding.
+  // Remove the traversal binding after the consumer has retained the receipt.
   const removeBinding = (id: string, db: Pick<PoolClient, 'query'> = f.db.admin) =>
     db.query(
       'UPDATE semantic.erasure_source_page SET numeric_cursor_id=NULL WHERE route=$1 AND account_id=$2 AND id=$3',
@@ -759,7 +759,7 @@ test('changed native account custody rejects both serialized Source receipts and
   ).rows[0];
   expect(original).toEqual({ source_partition: 0, previous_id: result.receipt.id, bound: true, consumed: false });
 
-  // Replaying an unconsumed receipt must preserve its ID even across a binary downgrade.
+  // Replaying an unconsumed receipt must preserve its ID even if its traversal binding is lost.
   expect((await removeBinding(first.receipt.id)).rowCount).toBe(1);
   const replay = await readAfterTerminal();
   expect(replay).toMatchObject({ status: 'progress', receipt: first.receipt, frontier: first.frontier });
@@ -1006,57 +1006,34 @@ test('equal-delivery original and native origins traverse into distinct held Sou
   }
 }, 720_000);
 
-test('account agent Subject roles retain the source transaction position across account tombstoning', async () => {
+test('inherited account agent roles replay each delivery under the original transaction receipt', async () => {
   const author = await f.author();
   await f.tombstone(author);
   await synchronizeAccountAgent(f.db.pool, author.accountId);
-  const roles = await f.db.admin.query(
-    `SELECT r.delivery_position::text,r.source_position::text,r.origin_key,r.native_present,
-      r.source_transaction_id::text,b.position::text AS basis,c.position::text AS committed
+  const roles = await f.db.admin.query<{
+    partition_no: number;
+    record_key: string;
+    delivery_position: string;
+    transaction_id: string;
+    position: string;
+    basis: string | null;
+    committed: string | null;
+  }>(
+    `SELECT r.partition_no,r.record_key,r.delivery_position::text,r.source_transaction_id AS transaction_id,
+      r.source_position::text AS position,b.position::text AS basis,c.position::text AS committed
      FROM semantic.erasure_source_record r
      LEFT JOIN editorial.write_basis b ON (b.partition_no,b.transaction_id)=(r.partition_no,r.source_transaction_id)
      LEFT JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id)=(r.partition_no,r.source_transaction_id)
      WHERE r.account_id=$1 AND r.store='subject' AND r.role='subject' ORDER BY r.delivery_position`,
     [author.accountId],
   );
-  expect(roles.rows.some((row) => row.delivery_position !== row.basis && row.basis !== null)).toBe(true);
-  for (const row of roles.rows) expect(row.source_position).toBe(row.basis ?? row.committed);
-}, 120_000);
-
-test('a retained inherited Subject resumes at its pre-upgrade key with the original transaction receipt', async () => {
-  const author = await f.author();
-  const captureMigration = await Bun.file(
-    new URL('../../db/semantic/migrations/20261214172729_retain_inherited_role_positions.sql', import.meta.url),
-  ).text();
-  const [up, down] = captureMigration.split('-- migrate:down');
-  await f.db.admin.query(down!);
-  try {
-    await f.tombstone(author);
-    await synchronizeAccountAgent(f.db.pool, author.accountId);
-  } finally {
-    await f.db.admin.query(up!);
-  }
-  const {
-    rows: [origin],
-  } = await f.db.admin.query<{
-    partition_no: number;
-    record_key: string;
-    delivery_position: string;
-    transaction_id: string;
-    origin_key: string;
-    position: string;
-  }>(
-    `SELECT r.partition_no,r.record_key,r.delivery_position,r.source_transaction_id AS transaction_id,r.origin_key,b.position
-     FROM semantic.erasure_source_record r JOIN editorial.write_basis b
-       ON (b.partition_no,b.transaction_id)=(r.partition_no,r.source_transaction_id)
-     WHERE r.account_id=$1 AND r.store='subject' AND r.role='subject'
-       AND r.source_position=r.delivery_position AND b.position<r.source_position`,
-    [author.accountId],
-  );
-  if (!origin) throw new Error('Expected the retained pre-upgrade Subject delivery');
-  const prefix = `${origin.partition_no}:subject:${origin.record_key}:subject:`;
-  const retainedKey = `${prefix}${origin.delivery_position}:${origin.origin_key}`;
-  const firstKey = `${prefix}${origin.position}:${origin.transaction_id}/${origin.position}`;
+  for (const row of roles.rows) expect(row.position).toBe(row.basis ?? row.committed);
+  const origin = roles.rows.find((row) => row.basis !== null && BigInt(row.delivery_position) > BigInt(row.basis));
+  if (!origin) throw new Error('Expected a later delivery of the original Subject');
+  const key = (delivery: string) =>
+    `${origin.partition_no}:subject:${origin.record_key}:subject:${delivery}:${origin.transaction_id}/${origin.position}`;
+  const firstKey = key(origin.position);
+  const retainedKey = key(origin.delivery_position);
   const b = await barrier(author.accountId);
   await local(b);
   const identity = [origin.partition_no, author.accountId, origin.transaction_id];

@@ -1,5 +1,4 @@
 import { expect, setDefaultTimeout, spyOn, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { appendHostedRootChapter, type HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import readChain from '../../src/content/read-chain.sql';
 import * as reads from '../../src/content/reads.ts';
@@ -18,10 +17,6 @@ test('native root append retains old drafts/releases, races heads, and replays e
   const observer = observeSql(f.native.pool);
   try {
     const { parameters, path, source, target, placements, created, published } = await hostedRootAppendBase(f);
-    const migration = readFileSync(
-      new URL('../../db/content/migrations/20261113025800_hosted_root_append.sql', import.meta.url),
-      'utf8',
-    );
     const oldRows = async () =>
       (
         await f.native.pool.query(
@@ -31,11 +26,6 @@ test('native root append retains old drafts/releases, races heads, and replays e
         )
       ).rows;
     const original = await oldRows();
-    // Unused additive storage can be rolled back and installed again while
-    // legacy drafts and publication pointers keep their original identities.
-    await f.native.pool.query(migration.split('-- migrate:down')[1]!);
-    await f.native.pool.query(migration.split('-- migrate:up')[1]!.split('-- migrate:down')[0]!);
-    expect(await oldRows()).toEqual(original);
     const exactPath = `${path}/occurrences/${placements[511]!.occurrenceId}?revisionId=${published.revisionId}`;
     const exactBefore = await f.native.call('GET', exactPath, undefined, { anonymous: true });
     expect(exactBefore.status).toBe(200);
@@ -172,9 +162,6 @@ test('native root append retains old drafts/releases, races heads, and replays e
         ),
       ).rejects.toThrow('Hosted occurrence identities and snapshots are immutable');
     }
-    await expect(f.native.pool.query(migration.split('-- migrate:down')[1]!)).rejects.toThrow(
-      'Cannot roll back hosted append storage with retained append rows',
-    );
     // Replacement keeps its original meaning: an explicit empty snapshot starts
     // a fresh stream; stale replacement and stale append remain precondition failures.
     expect(

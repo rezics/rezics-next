@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { Pool } from 'pg';
 import { decodeJwt, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { migrate, schemaDump, testDatabase } from '../scripts/database.ts';
+import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AccessAccount, type AuthService, type EffectAuthorization } from '../src/index.ts';
 import { createAccountWorkflows, type AccountOperation, type AccountWorkflowPorts } from '../src/workflows.ts';
 
@@ -455,7 +455,7 @@ test('native email, account ID, key and delegated sign-in return with materializ
     expect((await readAccount(id))?.fenced).toBe(true);
 }, 60000);
 
-test('legacy deployment coverage is an explicit bounded barrier and migrations produce the committed dump', async () => {
+test('incomplete client coverage blocks sign-in and reduction until all pages and the drain finish', async () => {
   await owner('legacy-owner');
   await auth.internal.registerClient({ clientId: 'legacy', firstParty: true, scopes: ['read'] });
   await pool.query(
@@ -485,8 +485,4 @@ test('legacy deployment coverage is an explicit bounded barrier and migrations p
     (await pool.query("SELECT 1 FROM auth_consent WHERE client_id='legacy' AND account_id='c-deleted'")).rowCount,
   ).toBe(0);
   expect((await signin('legacy-owner', 'legacy')).status).toBe(200);
-  migrate(fixture.url);
-  // Test-only tables are removed before comparing the generated schema.
-  await pool.query('DROP TABLE reduction_account, reduction_floor');
-  expect(schemaDump(fixture.url, fixture)).toBe(await Bun.file(new URL('../db/schema.sql', import.meta.url)).text());
 }, 60000);

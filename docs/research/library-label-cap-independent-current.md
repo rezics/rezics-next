@@ -35,7 +35,7 @@ supersedes stored-32 for **both** deleted assignments and children of tombstoned
 report was read. Nothing here converts research into a second authoritative topic specification.
 
 Actual applied-schema evidence is
-[`20261027190250_personal_labels.sql`](../../services/kernel/db/library/migrations/20261027190250_personal_labels.sql)
+[`20261027190250_personal_labels.sql`](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261027190250_personal_labels.sql)
 and its [native structural test](../../services/kernel/test/library/label-schema.test.ts).
 Definitions have owner-scoped UUID, revision, transaction ID and deletion/due times, with live-name uniqueness.
 Assignments have PK `(route,account_id,subject_id,label_id)`, revision/transaction/times, parent FK, an

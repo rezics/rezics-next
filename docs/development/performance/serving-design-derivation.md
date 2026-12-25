@@ -222,7 +222,7 @@ tags. Relevant changes, incomplete history and changed placement refuse that cut
 Definitions and exact physical copy guards still apply. The four roles now reserve at most 661
 input keys at 64 tags, before other request roles. This fixes the 1,369-key subtotal, with full
 HTTP admission and elapsed time awaiting the ordinary journey check.
-[Tag authority migration](../../../services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql) ·
+[Tag authority migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261202162500_discovery_book_tag_cut.sql) ·
 [Withdrawal scope control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 The remaining meter veto is present even on an exhausted first window of 50 direct, already
@@ -315,7 +315,7 @@ produce the exact contract outcome, including safe restart when the cut cannot p
 prefix, followed by a correct fresh page after settlement. Use the existing owner controls
 first. Native route, browser and mixed-load measurements follow the maintainer's run window.
 [Copy settlement](../../../services/kernel/src/search/discovery-settle-book-withdrawal.sql) ·
-[Current withdrawal cut](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
+[Current withdrawal cut](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
 [Existing owner controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Overflow candidate selection](../../../services/kernel/src/search/discovery-service.ts) ·
 [Content fence checks](../../../services/kernel/src/semantic/search-relations.ts)
@@ -326,7 +326,7 @@ view or receiver receipt clears the stored withdrawal. Capture may reuse it once
 copy, owner head, and sole dirty receiver home still agree. Capture still qualifies the parent
 and requested tags. An unavailable receipt leaves the existing exact classification in place.
 [Publisher](../../../services/kernel/src/search/discovery-publish-book-withdrawal.sql-fragment) ·
-[Shared live withdrawal check](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
+[Shared live withdrawal check](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql)
 
 Replaying a Book delete through mixed repair opens a new copy intent and clears the previous
 withdrawal stamps. The repair now uses the same settlement as ordinary replay after verifying
@@ -345,8 +345,8 @@ cannot authorize the cheaper proof. The general path still handles per-home plac
 With 64 tags, including one version-8 identity, capture now reserves 204 keys, down from 331.
 The previous 50-home ledger implies at least 996 keys through FINAL, before refill,
 PIT renewal or cleanup. With 64 version-8 identities, the same ledger is still at least 1,059.
-[Placement authority](../../../services/kernel/db/migrations/20261121034620_partition_coverage.sql) ·
-[Erasure overlay](../../../services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql) ·
+[Placement authority](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/migrations/20261121034620_partition_coverage.sql) ·
+[Erasure overlay](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261121110600_search_erased_account_agent.sql) ·
 [Placement and erasure controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 START and FINAL now reuse the exact current withdrawal observation within each role. That proof
@@ -385,7 +385,7 @@ visible page. Altered prefix, stale work, duplicate reservation and a privacy ch
 the first window all refused the requested operation. On the prior ledger, the 52 additional
 identity inputs and 104 FINAL inputs raise the lower bound to 1,176 before PIT rotation and close.
 [Two-window PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-two-window-pg19/stages.log)
-[Journal proof](../../../services/kernel/db/semantic/migrations/20261202175900_discovery_book_tag_cut_changes.sql) ·
+[Journal proof](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261202175900_discovery_book_tag_cut_changes.sql) ·
 [Staged native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-suffix-pricing-pg19/stages.log)
 
 Within the same Book page, refill now uses the exact encoded work and window already confirmed
@@ -541,7 +541,7 @@ one copy stamp per key, with an added partial index. The independent PostgreSQL 
 observes one authority advance per intent or settlement, no advance when replay retains
 no action, and no committed stamp from a rolled-back settlement. A normal Book projection
 retains the changed key at the version in its scripted refresh-visible receipt.
-[Copy stamping](../../../services/kernel/db/search/migrations/20261203044500_stamped_discovery_book_copies.sql) ·
+[Copy stamping](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203044500_stamped_discovery_book_copies.sql) ·
 [Publisher and delta receipts](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-rank-stamp-pg19/native.log)
 
 The Book stamp can enumerate changed Book keys. The original PIT still owns mixed-corpus score
@@ -569,7 +569,7 @@ and proposed bounds. The exact predicate still handles those candidates within t
 limit. The native control finished a retained page with thirteen unrelated pending
 copies and withheld it when a predecessor, proposed state or unknown predecessor
 could match. The PIT still requires an unchanged lane vector across its engine open.
-[Pending operand index](../../../services/kernel/db/search/migrations/20261203070000_index_pending_book_rank_operands.sql) ·
+[Pending operand index](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203070000_index_pending_book_rank_operands.sql) ·
 [Changed-copy control](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts)
 
 The local index probe stopped at three when over a thousand entries overlapped and
@@ -674,7 +674,7 @@ write per intent.
 Exercise concurrent Book edits for both ranked query forms in the installed comparison.
 Quantify the remaining wait from unproved overlapping writes in a mixed Create and Search window.
 Same-index writes outside the managed publisher still need independent physical evidence.
-[Scoped Book watermark](../../../services/kernel/db/search/migrations/20261203050000_scope_discovery_book_rank_cuts.sql) ·
+[Scoped Book watermark](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203050000_scope_discovery_book_rank_cuts.sql) ·
 [PIT and pending controls](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts)
 
 The ordinary writer now saves bounded Book predicate operands on the durable copy intent
@@ -714,7 +714,7 @@ Revisions used by unrelated non-Book activity can fall between them. A missing t
 lost inventory floor, or possibly matching predecessor or proposed body withholds a
 moved bracket. In that case custody retires the exact opened PIT. The bounded history is
 for opening and does not change the eviction floor of already retained rank comparisons.
-[PIT opening history](../../../services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
+[PIT opening history](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203073000_book_rank_pit_open_history.sql) ·
 [Exact retention](../../../services/kernel/src/search/public-filter-custody-retain-serving.sql)
 
 The native control admitted the disjoint tag query and withheld a matching query before
@@ -767,7 +767,7 @@ request forms and wide continuation under ordinary publishing still need the com
 [Strict custody and pending writes](../../../services/kernel/test/search/book-pit-rank-copy-cut.test.ts) ·
 [Exact final result controls](../../../services/kernel/test/search/discovery-book-withdrawal-scope.test.ts) ·
 [Create and managed first-copy control](../../../services/kernel/test/search/discovery-book-birth-publication.test.ts) ·
-[Book rank scope](../../../services/kernel/db/search/migrations/20261203052000_exclude_disjoint_book_rank_writes.sql)
+[Book rank scope](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203052000_exclude_disjoint_book_rank_writes.sql)
 
 The settled-withdrawal handoff now uses the active partition-zero epoch already read by the
 enclosing Source statement. START and FINAL also reuse the exact completed parent preparation
@@ -781,7 +781,7 @@ parent epoch, a missing raw privacy row, a fenced home and a changed prefix stil
 Confirmed handoff also retires one reused point, for five fewer input keys on that complete
 settled-withdrawal path. On the earlier three-rotation ledger this would leave a subtotal of
 995. Installed HTTP latency and capacity remain unmeasured at this revision.
-[Native withdrawal proof](../../../services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
+[Native withdrawal proof](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261204080000_plan_discovery_book_withdrawal.sql) ·
 [Population binding](../../../services/kernel/src/semantic/public-filter-coverage-population.ts) ·
 [Paired PostgreSQL control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-preparation-reuse-pg19/native.log)
 
@@ -797,7 +797,7 @@ The staged 102-original comparison reduced FINAL from 412 to 364 inputs across 5
 516 to 416 across 102 homes. Each still accepted a disjoint tag change and refused a changed prefix,
 missing raw privacy or fenced home. The wider request subtotal was still 1,180 before unpriced PIT and close work.
 [Publication writer](../../../services/kernel/src/search/discovery-replacement.ts) ·
-[Baseline custody](../../../services/kernel/db/search/migrations/20261203023400_discovery_book_privacy_baseline.sql) ·
+[Baseline custody](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203023400_discovery_book_privacy_baseline.sql) ·
 [Wide native comparison](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-published-baseline-pg19/stages-102-homes.log)
 
 The same native query that qualifies all original and current privacy heads now witnesses the existing
@@ -904,7 +904,7 @@ with the owner tables locked, and ordinary Book birth does not write the directo
 Measure activation time on the intended data volume and verify the complete HTTP request and
 ordinary publication together before drawing a latency or throughput conclusion.
 [Cold tag reads](../../../services/kernel/src/semantic/public-filter-discovery-book-withdrawal-scope.sql-fragment) ·
-[Transactional eligibility](../../../services/kernel/db/semantic/migrations/20261203034000_discovery_book_direct_tags.sql) ·
+[Transactional eligibility](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261203034000_discovery_book_direct_tags.sql) ·
 [Two-window native control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/book-tag-eligibility-pg19/two-window.log)
 
 Count all three possible PIT changes on this path. The withdrawal absence query precedes the two
@@ -1302,7 +1302,7 @@ claim it just inserted through a sibling base-table scan. Granting from the
 attachment snapshot would also miss a matching Book write committed while
 attachment waits. The independent physical and post-open rank guards still run.
 [Combined Source command](../../../services/kernel/src/semantic/public-filter-discovery-book-attach.sql) ·
-[Source and Search functions](../../../services/kernel/db/semantic/migrations/20261203104906_attach_ranked_discovery_book_pit.sql) ·
+[Source and Search functions](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261203104906_attach_ranked_discovery_book_pit.sql) ·
 [PostgreSQL function snapshots](https://www.postgresql.org/docs/current/xfunc-volatility.html) ·
 [PostgreSQL writable CTE snapshots](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING)
 
@@ -1937,7 +1937,7 @@ a failure in the actual mixed reader. Its physical alias and population observat
 generation 1 retired remains unknown.
 [Alias admission and activation](../../../services/kernel/src/search/generations.ts) ·
 [Runtime reader](../../../services/kernel/src/search/public-runtime.ts) ·
-[Exact Source coverage](../../../services/kernel/db/semantic/migrations/20261122170645_share_mixed_term_population.sql) ·
+[Exact Source coverage](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261122170645_share_mixed_term_population.sql) ·
 [Local alias control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/alias-reader-gap.ts)
 
 In a separate signed A run, an active Discovery allocation already had a physical population, yet six probes
@@ -1997,7 +1997,7 @@ and invalidated a signed cursor without changing structural history. Rollback le
 fence and reopen in the birth transaction changed structural history, and an unproved singleton took the
 structural path. These are SQL component results. The ordinary HTTP command still has to preserve current
 authority, same-key replay and synchronous acknowledgement through the protocol change.
-[Existing native birth predicate](../../../services/kernel/db/semantic/migrations/20261121030000_identity_basis_birth.sql) ·
+[Existing native birth predicate](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261121030000_identity_basis_birth.sql) ·
 [Component evidence](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/result.log)
 
 Keep an exact complete birth vector from a prior native snapshot and read the changed home points with the
@@ -2013,7 +2013,7 @@ strict cursors and coverage, while fresh Search compares structural history and 
 digest. Test the actual native read role, concurrent readers sharing a baseline, worker publication and the
 unchanged cursor and refusal behavior before promotion.
 [Existing snapshot change pattern](../../../services/kernel/src/search/freshness-observation.sql) ·
-[Native store identity](../../../services/kernel/db/migrations/20261120231000_subject_retention.sql) ·
+[Native store identity](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/migrations/20261120231000_subject_retention.sql) ·
 [Candidate component](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/probe.ts) ·
 [Restore control](../../../.temp/handoffs/common-book-filter-2026-12-02/independent-cutover/identity-basis/result-with-restore.log)
 

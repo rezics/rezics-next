@@ -359,12 +359,12 @@ test('the frontier finds non-zero priority pending work and ignores unrelated fa
   await client.cancelWorkflow(`later:${accountId}`);
 }, 180000);
 
-test('the migration and coordinator issue no DDL in the SDK schema', async () => {
-  const migrations = Array.from(
-    new Bun.Glob('db/access/migrations/*erasure*.sql').scanSync({ cwd: `${import.meta.dir}/../..` }),
-  );
-  for (const path of migrations)
-    expect(await Bun.file(`${import.meta.dir}/../../${path}`).text()).not.toMatch(
-      /(?:CREATE|ALTER|DROP)\s+(?:INDEX|TABLE|SCHEMA)[\s\S]*?\bdbos\./i,
-    );
+test('Access migrations leave DDL in the SDK schema to its owner', async () => {
+  const root = new URL('../../', import.meta.url);
+  const migrations = Array.from(new Bun.Glob('db/access/migrations/*.sql').scanSync({ cwd: root.pathname }));
+  expect(migrations.length).toBeGreaterThan(0);
+  for (const path of migrations) {
+    const sql = await Bun.file(new URL(path, root)).text();
+    expect(sql, path).not.toMatch(/\b(?:CREATE|ALTER|DROP)\s+(?:UNIQUE\s+)?(?:INDEX|TABLE|SCHEMA)\b[^;]*?\bdbos\b/i);
+  }
 });

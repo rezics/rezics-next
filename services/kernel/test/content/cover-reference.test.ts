@@ -461,8 +461,7 @@ test('intentional cover claim batch growth is linear in changed rows and input b
     // (old/new pages, visibility map and free-space map), and 4 per inserted index path
     // (root/branch/leaf + insertion at these scales). Changing claimed_at prevents HOT
     // via media_collection_eligible_idx. The new row writes media_pkey, media_route_key_key,
-    // media_route_uploader_id_reservation_request_id_key (20261025104720_content_media.sql),
-    // and media_cover_reference_idx (20261025110915_content_cover_media.sql).
+    // media_route_uploader_id_reservation_request_id_key and media_cover_reference_idx.
     // The eligible and pending partial indexes receive no new entry. Thus 4 + 4 + 4*4 = 24
     // per row, plus 16 fixed blocks allowing a 4-block split for each written index.
     expect(media?.blocks).toBeLessThanOrEqual(16 + 24 * batchSize(sample.scale));

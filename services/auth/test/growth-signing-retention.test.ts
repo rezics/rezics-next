@@ -51,21 +51,16 @@ test('signing loading and refreshed JWKS stay bounded as retired history and unr
       }),
     };
     const initial = await createAuthService(options);
-    const hasArchive = (await db.admin.query("SELECT to_regclass('auth_signing_key_archive') AS name")).rows[0].name;
-    if (hasArchive) {
-      let state = await initial.internal.signing.status();
-      state = await initial.internal.signing.stage({
-        expectedGeneration: state.generation,
-        key: { ...key, kid: 'growth-active' },
-      });
-      state = await initial.internal.signing.rotate({ expectedGeneration: state.generation, kid: 'growth-active' });
-      await initial.internal.signing.stage({
-        expectedGeneration: state.generation,
-        key: { ...key, kid: 'growth-next' },
-      });
-    }
-    // The same seed also reproduces the pre-upgrade unbounded loading failure.
-    const historyTable = hasArchive ? 'auth_signing_key_archive' : 'auth_signing_key';
+    let state = await initial.internal.signing.status();
+    state = await initial.internal.signing.stage({
+      expectedGeneration: state.generation,
+      key: { ...key, kid: 'growth-active' },
+    });
+    state = await initial.internal.signing.rotate({ expectedGeneration: state.generation, kid: 'growth-active' });
+    await initial.internal.signing.stage({
+      expectedGeneration: state.generation,
+      key: { ...key, kid: 'growth-next' },
+    });
     const report = await checkGrowth(db, {
       name: 'Signing keys and JWKS stays within its bound as K grows',
       bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
@@ -73,7 +68,7 @@ test('signing loading and refreshed JWKS stay bounded as retired history and unr
       async grow(_, scale, previous) {
         const range = [previous * 500 + 1, scale * 500];
         await db.admin.query(
-          `INSERT INTO ${historyTable} (kid, private_jwk)
+          `INSERT INTO auth_signing_key_archive (kid, private_jwk)
           SELECT 'history-'||n, $3::jsonb || jsonb_build_object('kid', 'history-'||n)
           FROM generate_series($1::integer,$2::integer) n`,
           [...range, key],
@@ -94,7 +89,7 @@ test('signing loading and refreshed JWKS stay bounded as retired history and unr
           FROM generate_series($1::integer,$2::integer) n`,
           range,
         );
-        await db.admin.query(`ANALYZE ${historyTable}`);
+        await db.admin.query('ANALYZE auth_signing_key_archive');
         await db.admin.query('ANALYZE "user"');
         await db.admin.query('ANALYZE auth_client');
         await db.admin.query('ANALYZE session');

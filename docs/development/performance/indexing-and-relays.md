@@ -395,7 +395,7 @@ native custody still invalidate the revision. Gate creation, removal and
 fence changes also invalidate it. Discovery continues to advance its
 existing replacement witness.
 [Winner verification](../../../services/kernel/src/search/public-filter-custody.ts) ·
-[Revision triggers](../../../services/kernel/db/search/migrations/20261203124854_skip_blocked_writer_repair_revisions.sql)
+[Revision triggers](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261203124854_skip_blocked_writer_repair_revisions.sql)
 
 Two PostgreSQL writer homes mapped to the same revision row and completed
 dispatch and receipt retention while a repair reader held a shared lock on

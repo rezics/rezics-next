@@ -19,9 +19,10 @@ The account database contains Auth. The kernel database belongs to the still-clo
 Keep separate owners, connection permissions and backups. Do not point Main at Platform or run a second
 governance bootstrap on Main.
 
-[Shared DDL](db/shared.txt) selects the immutable command and Access migrations used by Platform.
-New Main migrations do not automatically run here. The local migrations own the installation marker,
-the fixed Global anchor and the retained registration witnesses. The two application-data tables preserve
+[Shared DDL](db/shared.txt) lists the partition, Application Data, shared Core and Access baselines
+and their bindings. Add a new shared file explicitly when both stores require it. Main-only files
+stay outside this list. The [Platform baseline](db/migrations/) owns the installation marker,
+the fixed Global anchor, local discovery hooks and recovery rules. The two application-data tables preserve
 the account lifecycle erasure transaction. No catalogue, Library, Search or Content deployment is
 required. Account's direct discovery census remains local. Main's search registration triggers and
 public projection remain outside the issuer. Run the [release procedure](../../tools/release/README.md)

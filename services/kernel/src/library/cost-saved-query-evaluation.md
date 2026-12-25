@@ -11,7 +11,7 @@ assignment history from the witness relation. The exact plan and the composed na
 controller acceptance; no physical scan or end-to-end cost is claimed here.
 
 Decision: retain the existing `owner_index_label_legacy` path instead of duplicating its index or migration;
-the canonical schema and `20261030192835_owner_member_index.sql` already define it. Record this source-derived
+the Library baseline already defines it. Record this source-derived
 bound separately from the deferred physical-plan and composed-read evidence.
 
 ## Structural inputs

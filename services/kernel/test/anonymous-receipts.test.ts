@@ -11,7 +11,8 @@ import {
   type CommandAuthorization,
   type PrincipalCommandOptions,
 } from '../src/command/command.ts';
-import { createPool } from '../src/database/pool.ts';
+import { observeSql } from './content/support/sql-observer.ts';
+import { createReceiptTestPool } from './support/receipt-test-pool.ts';
 import {
   anonymousCommandTarget,
   anonymousRequestDigest,
@@ -22,7 +23,7 @@ import type { AccountActor } from '../src/request/access.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
+const pool = createReceiptTestPool(url);
 afterAll(() => pool.end());
 const identity = principalCommandIdentity({ kind: 'anonymous' });
 const event = { type: 'com.rezics.test.anonymous.v1', data: {} };
@@ -114,7 +115,7 @@ test('anonymous possession replays one effect across textual case and fresh abus
     principal_kind: 'anonymous',
     principal_id: ANONYMOUS_PRINCIPAL_ID,
     actor_account_id: null,
-    idempotency_key: input.receipt!.key,
+    idempotency_key: expect.stringMatching(/^rk1\.1\.[A-Za-z0-9_-]{43}$/),
   });
 });
 
@@ -146,39 +147,36 @@ test('every effect-relevant change conflicts; semantic normalization and abuse p
 
 test('denial precedes real receipt reads on hits, misses and mismatches', async () => {
   const input = options(92);
-  await runCommand(pool, input, body);
-  let receiptReads = 0;
-  const query = pool.query.bind(pool);
-  // Instrument checked-out clients, retaining the actual PostgreSQL driver/SQL.
-  pool.on('acquire', (client) => {
-    const original = client.query.bind(client);
-    client.query = ((...args: Parameters<typeof client.query>) => {
-      if (/FROM core\.receipt/.test(String(args[0]))) receiptReads++;
-      return original(...args);
-    }) as typeof client.query;
-  });
-  let checks = 0;
-  const denied: CommandAuthorization = {
-    ...input.authorization!,
-    async authorize() {
-      checks++;
-      throw new Denied();
-    },
-  };
-  for (const receipt of [
-    input.receipt!,
-    { ...input.receipt!, digest: digest({ ...semantic, content: 'changed' }) },
-    { ...input.receipt!, key: randomUUID() },
-  ]) {
-    await expect(
-      runCommand(pool, { ...input, receipt, authorization: denied }, async () => {
-        throw new Error('denied command reached effect');
-      }),
-    ).rejects.toBeInstanceOf(Denied);
+  const observer = observeSql(pool);
+  const receiptReads = () => observer.records.filter(({ statement }) => /FROM core\.receipt/i.test(statement));
+  try {
+    await runCommand(pool, input, body);
+    const authorizedReads = receiptReads().length;
+    expect(authorizedReads).toBeGreaterThan(0);
+    let checks = 0;
+    const denied: CommandAuthorization = {
+      ...input.authorization!,
+      async authorize() {
+        checks++;
+        throw new Denied();
+      },
+    };
+    for (const receipt of [
+      input.receipt!,
+      { ...input.receipt!, digest: digest({ ...semantic, content: 'changed' }) },
+      { ...input.receipt!, key: randomUUID() },
+    ]) {
+      await expect(
+        runCommand(pool, { ...input, receipt, authorization: denied }, async () => {
+          throw new Error('denied command reached effect');
+        }),
+      ).rejects.toBeInstanceOf(Denied);
+    }
+    expect(checks).toBe(3);
+    expect(receiptReads()).toHaveLength(authorizedReads);
+  } finally {
+    await observer.close();
   }
-  expect(checks).toBe(3);
-  expect(receiptReads).toBe(0);
-  expect((await query('SELECT position FROM core.partition WHERE partition_no=92')).rows).toEqual([{ position: '1' }]);
   expect(await state(92)).toEqual({ position: '1', receipts: 1, events: 1 });
 });
 
@@ -254,6 +252,49 @@ test('anonymous UUIDv4 possession is mandatory before SQL; account text keys sta
       body,
     ),
   ).toMatchObject({ replayed: false });
+});
+
+test('receipt namespaces separate account and anonymous at the same partition, kind and key', async () => {
+  const anonymous = options(100);
+  const account = { ...principalCommandIdentity(actor), partition: anonymous.partition, receipt: anonymous.receipt! };
+  const execute = async () => ({ value: randomUUID(), events: [event] });
+  const first = await runCommand(pool, account, execute);
+  const second = await runCommand(pool, anonymous, execute);
+  expect(second.replayed).toBe(false);
+  expect(second.value).not.toBe(first.value);
+  expect(await runCommand(pool, account, execute)).toEqual({ ...first, replayed: true });
+  expect(await runCommand(pool, anonymous, execute)).toEqual({ ...second, replayed: true });
+  const { rows } = await pool.query(
+    `SELECT principal_kind, principal_id, actor_account_id FROM core.receipt
+     WHERE partition_no=$1 AND transaction_id=ANY($2::uuid[]) ORDER BY principal_kind`,
+    [anonymous.partition, [first.transactionId, second.transactionId]],
+  );
+  expect(rows).toEqual([
+    { principal_kind: 'account', principal_id: actor.accountId, actor_account_id: actor.accountId },
+    { principal_kind: 'anonymous', principal_id: ANONYMOUS_PRINCIPAL_ID, actor_account_id: null },
+  ]);
+});
+
+test('storage rejects competing compatibility identities, non-nil anonymous and account-nil principals', async () => {
+  for (const [kind, id, key] of [
+    ['account', ANONYMOUS_PRINCIPAL_ID, randomUUID()],
+    ['anonymous', actor.accountId, randomUUID()],
+    ['invented', actor.accountId, randomUUID()],
+    ['anonymous', ANONYMOUS_PRINCIPAL_ID, 'short'],
+    ['anonymous', ANONYMOUS_PRINCIPAL_ID, 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'],
+  ]) {
+    await expect(
+      pool.query(
+        `INSERT INTO core.receipt(partition_no,principal_kind,principal_id,command_kind,
+      idempotency_key,request_digest,epoch,position,transaction_id,response)
+      VALUES(100,$1,$2,'report.create',$3,$4,1,1,$5,'{}')`,
+        [kind, id, key, digest(), randomUUID()],
+      ),
+    ).rejects.toHaveProperty('code', '23514');
+  }
+  await expect(
+    pool.query(`UPDATE core.receipt SET actor_account_id=$1 WHERE partition_no=100`, [actor.accountId]),
+  ).rejects.toHaveProperty('code', '428C9');
 });
 
 test('contradictory mixed identity, unknown kind and account-nil marker fail before checkout', async () => {

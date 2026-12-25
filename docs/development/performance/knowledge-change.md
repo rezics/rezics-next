@@ -1202,7 +1202,7 @@ even four continuously occupied permits could deliver at most 99.6/s.
 
 ### Keep the physical address inside one original
 
-The [single-page installer](../../../services/kernel/db/semantic/migrations/20261215081458_prepare_named_link_at_birth.sql)
+The [single-page installer](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261215081458_prepare_named_link_at_birth.sql)
 uses D with one additional guard. Capture the [row version address](https://www.postgresql.org/docs/19/ddl-system-columns.html)
 from the receipt insert itself. Its lifetime is limited by
 [transaction-local configuration](https://www.postgresql.org/docs/19/functions-admin.html).

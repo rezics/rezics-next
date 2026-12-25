@@ -150,7 +150,7 @@ for (const lostResult of [false, true]) {
     }
     const before = await readWorkflowRetentionOwned(database, workflowIDs);
     expect(before.rows).toEqual(expectedRetentionInventory(workflowIDs.length, MIXED_MAX_RETENTION_PAYLOAD));
-    expect(before.bytes.workflow_input).toBeGreaterThan(0);
+    for (const { table } of RETENTION_OWNED_TABLES) expect(before.bytes[table], table).toBeGreaterThan(0);
     expect(before.fences).toBe(0);
     const derived = retentionCompleteBatchWork(workflowIDs.length, before.rows, before.bytes, before.fences);
     expect(derived.cascadeRows).toBeGreaterThan(workflowIDs.length);
