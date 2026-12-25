@@ -35,18 +35,16 @@ async function advanceHome(canvasElement: HTMLElement) {
   const previous = [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
   const held = holdHomeFeedRequest();
   try {
-    const next = canvas.getByRole('button', { name: m.library_next_page() });
+    const next = canvas.getByRole('button', { name: m.home_feed_more() });
     await userEvent.dblClick(next);
     await waitFor(() => expect(held.requests).toHaveLength(1));
-    await expect(next).toBeDisabled();
+    await expect(next).toHaveAttribute('aria-disabled', 'true');
     await expect(next).toHaveTextContent(m.home_feed_loading());
-    await expect(canvasElement.querySelector('[data-home-feed-state]')).toHaveAttribute('aria-busy', 'true');
-    await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
-    await expect(canvas.queryAllByText(m.feed_action_votes_unavailable())).toHaveLength(0);
-    const library = canvasElement.querySelector('[data-slot="feed-library-action"]');
-    await expect(library).toHaveTextContent(m.feed_action_in_library());
-    await expect(library!.closest('[inert]')).not.toBeNull();
-    await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
+    if (previous.length) {
+      const library = canvasElement.querySelector('[data-slot="feed-library-action"]');
+      await expect(library).toHaveTextContent(m.feed_action_in_library());
+      await expect(library!.closest('[inert]')).toBeNull();
+    }
     await expect(
       [...canvasElement.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
     ).toEqual(previous);
@@ -58,16 +56,9 @@ async function advanceHome(canvasElement: HTMLElement) {
     });
     held.release();
     await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
-    await waitFor(() =>
-      expect(canvasElement.ownerDocument.activeElement).toBe(
-        canvas.getByRole('region', { name: m.home_feed_discovery() }),
-      ),
-    );
-    await expect(canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(1);
-    await expect(canvasElement.querySelector('[data-home-outline]')).toBeNull();
-    await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeNull());
-    await expect(canvas.queryByRole('link', { name: 'Letters from B-612' })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.library_next_page() })).toBeNull();
+    await waitFor(() => expect(canvasElement.querySelector('[data-feed-id]:last-child')).toHaveFocus());
+    await expect(canvasElement.querySelectorAll('[data-feed-id]')).toHaveLength(previous.length + 1);
+    await expect(canvas.queryByRole('button', { name: m.home_feed_more() })).toBeNull();
     await expect(held.requests).toHaveLength(1);
   } finally {
     held.release();
@@ -77,6 +68,60 @@ async function advanceHome(canvasElement: HTMLElement) {
 function memberHome() {
   return <ReadingHome visitor="Signed In" path={pagePaths.home} />;
 }
+
+export const Continuous: Story = {
+  name: 'Read beyond the first recommendations and resume after an interruption',
+  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="continuous" />,
+};
+
+export const ContinuousInteraction: Story = {
+  tags: ['!dev', 'interaction'],
+  name: 'Interaction · retry an interruption and keep reading as earlier items roll off',
+  render: Continuous.render!,
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const rows = () => [...canvasElement.querySelectorAll<HTMLElement>('[data-feed-id]')];
+    const first = await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) });
+    const auto = canvas.getByRole('switch', { name: m.home_feed_auto_load() });
+    const paused = auto.getAttribute('aria-checked') === 'false';
+    if (paused) await userEvent.click(auto);
+    try {
+      first.focus({ preventScroll: true });
+      const length = window.history.length;
+      const tail = rows().at(-1)!;
+      tail.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await waitFor(() => expect(rows()).toHaveLength(39));
+      await expect(first).toHaveFocus();
+      await expect(rows()[19]).toBe(tail);
+      await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(39);
+      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const retry = await canvas.findByRole('button', { name: m.library_follow_retry() });
+      await expect(rows()).toHaveLength(39);
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(rows()).toHaveLength(59));
+      await expect(rows()[39]).toHaveFocus();
+      await userEvent.tab();
+      await expect(rows()[39]!.querySelector('a[data-content-item-link="home-activity"]')).toHaveFocus();
+      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await waitFor(() => expect(rows()).toHaveLength(79));
+      const reading = rows().at(-2)!;
+      reading.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const y = reading.getBoundingClientRect().top;
+      await waitFor(() => expect(first.isConnected).toBe(false));
+      await expect(Math.abs(reading.getBoundingClientRect().top - y)).toBeLessThan(1);
+      await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(79);
+      rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await waitFor(() => expect(rows()).toHaveLength(63));
+      await expect(canvas.getByText(m.home_empty_end_title())).toBeVisible();
+      await expect(window.history.length).toBe(length);
+    } finally {
+      if (paused) await userEvent.click(auto);
+    }
+  },
+};
 
 export const SignedIn: Story = {
   name: 'Member reading and recommendations',
@@ -235,7 +280,21 @@ export const ContinuationInteraction: Story = {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeVisible();
     await expect(context.canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
-    await advanceHome(context.canvasElement);
+    const auto = canvas.getByRole('switch', { name: m.home_feed_auto_load() });
+    const enabled = auto.getAttribute('aria-checked') === 'true';
+    if (enabled) {
+      auto.focus();
+      await userEvent.keyboard(' ');
+    }
+    try {
+      await expect(auto).toHaveAttribute('aria-checked', 'false');
+      const more = canvas.getByRole('button', { name: m.home_feed_more() });
+      more.scrollIntoView({ block: 'end', behavior: 'instant' });
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await advanceHome(context.canvasElement);
+    } finally {
+      if (enabled) await userEvent.click(auto);
+    }
   },
 };
 export const SignedOut: Story = {
@@ -707,7 +766,7 @@ export const ExpiredPageRecovery: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.search_close_filters() }));
     const selected = canvas.getByRole('list', { name: m.refinement_selected() });
     await expect(selected).toHaveTextContent(label);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_next_page() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.home_feed_more() }));
     await expect(await canvas.findByText(m.home_feed_cursor())).toBeVisible();
     await expect(m.home_feed_cursor()).not.toMatch(/cursor/i);
     await userEvent.click(canvas.getByRole('button', { name: m.home_feed_restart() }));

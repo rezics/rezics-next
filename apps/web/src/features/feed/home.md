@@ -58,10 +58,30 @@ browser qualification. Whole-request denial, unavailability, expired-page recove
 progress and genuine empty results retain their truthful distinctions. Restart keeps current filters; an
 unavailable selection stays selected until explicitly refreshed or cleared.
 
-Each explicit feed load reads one native page of at most twenty rows, replacing the one displayed page. The native
-examined-candidate bound remains at most 160 with its fixed lanes, deduplication and consumed frontier. No browser
-qualification, refill, parallel feed, hidden enumeration or history scan supplies missing coverage. The producer
-retains its composed authority, witness and indexed-cost obligations.
+## Continuous reading
+
+Home and Following use one ordered list. Downward travel near its end reads one more response in native
+order. Keep the displayed cards interactive and in place during that read. The same control works by
+keyboard and touch. A failed continuation leaves the original rows and offers retry at the reading edge.
+An expired or repeated frontier offers Start again with the same filters. An authority refusal retires
+the reading. Selection and reader changes cancel outstanding work and reject late responses.
+
+The Auto-load switch belongs beside the stream selector. It defaults on and remembers an opt-out for
+both streams in browser storage. When storage is blocked the choice lasts for the tab. Switching modes
+never requests another response. Require fresh downward movement after each read. Stop on a sparse or
+duplicate-only response, partial sources, an open filter panel, active interactions or a failed read.
+The explicit control stays available, including for readers who pause to reach the footer.
+
+Keep at most four responses of twenty cards each. Release the oldest response only when continuing.
+Before automatic release, check again that the outgoing cards are above the viewport and have no
+focus. Preserve the position of the first visible surviving card. Never move focus on automatic
+continuation. Offer Start again above the remaining list. Explicit continuation focuses the first
+new row and Tab reaches its primary link without first covering its neighbors with a preview.
+
+[The feed window](../pages/home-feed-read.ts) serializes the reads. Keep the first occurrence of each
+item ID for display. [Each response](../pages/home-feed-batch.tsx) retains its own original Library,
+Follow, reaction and freshness evidence. Refresh the issuing response after an action. Never join viewer
+facts across responses. The native examined-candidate bound remains 160 per request.
 
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
 [feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
@@ -72,10 +92,12 @@ question point revalidation remain unchanged. Returning to a frozen Following do
 before displaying private rows again. The ordinary same-page navigation shortcut still applies to an unchanged public
 Home selection.
 
-On Home and Following a primary card, Library, author or reviewed Subject link keeps its exact destination.
+On Home and Following a primary card, reply count, Library, author or reviewed Subject link keeps its exact destination.
 Within the same browser visit the Shell remembers the current history key, reader, selection, row ID and
-viewport offset in memory. Home remembers the page order for this one entry. Back still reads the current
-private page. The anonymous seed cannot consume a member return. Only that same surviving card can regain
+viewport offset in memory. Each accepted continuation replaces the current descriptor without adding a
+Back step. Home remembers the order and exact activated request for this one entry. Back reads that request
+again. Where the viewport crossed a boundary it can also read one adjacent response on either side,
+serially, after the same selector validation. The anonymous seed cannot consume a member return. Only that same surviving card can regain
 focus and position through its primary link. A changed reader,
 selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,
 downloads and navigation before hydration remain native links. No activity ID, offset or account is added to the
@@ -102,21 +124,22 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ### Cost: selected mixed-feed page
 
-- Touches: one existing feed request per explicit page, Retry or Restart with the complete exact selection.
-- Bound: one displayed page, at most twenty rows, existing native candidate bound at most 160, fixed
-  lanes/deduplication/consumed frontier and no refill. Realm adds no browser population scan.
+- Each continuation, Retry or Restart sends one request with the exact selection. Detail return reads
+  the activated source and up to two neighbors when needed to recover the viewport.
+- Hold at most 80 rows. Each request retains the twenty-row and 160-candidate limits, fixed lanes,
+  deduplication and consumed frontier. Realm adds no browser population scan.
 - Growth check: authored regression asserts exact selectors, page bounds and cursor retirement/retention, preserving
   existing privacy assertions. Native examined-work/growth and positive default-path proof remain separate.
 
 ## Card and filter composition
 
 Home's Default keeps the [mixed source order](../../../../../docs/feeds.md#page-positions-and-cost).
-Newest and Oldest compare occurrence times on this page, with undated discoveries last in either direction.
-Omit time choices on undated pages. Next page continues the mix, so an earlier page can contain older items.
+Newest and Oldest compare occurrence times within each response, with undated discoveries last in either direction.
+Omit time choices when all mounted items are undated. The native mix can put older items first.
 
 Following starts with Newest first. Keep the supplied order across pages, including ties. Older activity
-continues from the examined position even on a sparse page. Group Oldest and Title under This page and keep
-that scope visible when selected. Selecting Newest first restores native order here. To return to the
+continues from the examined position even on a sparse page. Group Oldest and Title under This page for a single response and
+Per batch for multiple responses. Show that scope for the Home sort and for local Following choices. Selecting Newest first restores native order here. To return to the
 first page with the same filters, select Following again.
 
 Offer the selector beside Filters when two or more rows are present. Title uses the current locale. Keep
@@ -164,11 +187,12 @@ closing the dialog. Keep a single interactive selection list in the open dialog 
 The phone sheet makes the background inert. Closing returns focus to the opener in the toolbar or the sparse result. If
 that result disappears, the toolbar opener takes its place. Long choices wrap inside the selector.
 A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.
-A partial response keeps usable rows and names each affected source. Next retains the current page while pending
-and moves focus to the replacement results unless another selection supersedes it.
+A partial response keeps usable rows and names each affected source. Automatic continuation leaves focus alone.
+After deliberate continuation, focus the first added row if the reader stayed on the control. Tab then reaches
+the primary link without opening its resource preview on arrival.
 
 The routed Home stories cover guest return, member progress and follow state, page jumps, long titles, type
-selection, bounded continuation and expired-page recovery. Their illustrative owner records exercise presentation
+selection, scrolling past a repeated card, retry, manual continuation and expired-page recovery. Their illustrative owner records exercise presentation
 and interaction only. Native delivery still requires separate acceptance.
 
 Public Collection, review and Realm registration, default discovery and the closed transport/client variants must

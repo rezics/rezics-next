@@ -7,7 +7,7 @@ import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-f
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-interface';
 import { bookStoryEntry } from './book-showcase';
-import { book, bookLong, bookShort, bookSummary } from '../fixtures/book-showcase';
+import { book, bookLong, bookShort, bookCover, bookSubjects, bookSummary } from '../fixtures/book-showcase';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
@@ -27,6 +27,7 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 
 export type HomeFeedStory =
   | 'mixed'
+  | 'continuous'
   | 'reading'
   | 'long-reading'
   | 'reading-repeated'
@@ -70,6 +71,7 @@ let revision = 1;
 
 function readingFixture(story: HomeFeedStory) {
   return (
+    story === 'continuous' ||
     story === 'reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
@@ -121,6 +123,7 @@ function readingVotes(id: string, personal: boolean, active: boolean) {
   return { kind, counts };
 }
 
+let interrupted = false;
 let spaceReads = 0;
 let questionCursorFailures = 0;
 let heldFeed: { requests: URL[]; wait: Promise<void>; release: () => void } | undefined;
@@ -147,6 +150,7 @@ export function holdHomeFeedRequest() {
 export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = true) {
   heldFeed?.release();
   selected = state;
+  interrupted = false;
   votesByReader.clear();
   followsByReader.clear();
   revision = 1;
@@ -457,6 +461,37 @@ export function homeFeedStoryPage(
       },
     },
   };
+  if (state === 'continuous' && !kind && !realmId && !ratingQuestionId) {
+    const start = cursor ? Number(cursor.slice('further-'.length)) : 0;
+    const first = readingPage(locale, personal, state, continued);
+    const records = [...first.feedItems];
+    for (const { id, type } of bookSubjects) {
+      if (type !== 'schema:Book' || records.some((item) => item.key.id === id)) continue;
+      const { cover, ...summary } = bookSummary(id, locale);
+      records.push({
+        id: 'discovery:semantic:' + id,
+        source: 'discovery',
+        occurredAt: null,
+        key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+        summary: {
+          ...summary,
+          cover: cover && cover.media !== bookCover ? { ...cover, credit: v.parse(credit, cover.credit) } : null,
+        },
+        destination: { kind: 'subject', id, title: summary.label.value },
+      });
+      if (records.length === 98) break;
+    }
+    // Repeat one boundary occurrence, then open an actual Realm conversation beyond the first response.
+    if (personal) {
+      records.splice(26, 0, ...newestRealmDiscussions.slice(1, 4).map((row) => interfaceDiscussionFeed(row).item));
+      records.splice(84, 0, ...newestRealmDiscussions.slice(4).map((row) => interfaceDiscussionFeed(row).item));
+    }
+    const feedItems = records.slice(start, start + 20);
+    const next = start + 20 < records.length ? 'further-' + (start + (start === 0 ? 19 : 20)) : null;
+    return start === 0
+      ? { ...first, feedItems, next }
+      : { feedItems, next, sources: first.sources, asOf: first.asOf, reactionsAsOf: first.reactionsAsOf ?? null };
+  }
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {
     const page = readingPage(locale, personal, state, continued);
     if (state === 'review-omitted' || state === 'review-selected') {
@@ -803,6 +838,10 @@ export const routes: FakeRoute[] = [
       if (held) {
         held.requests.push(url);
         await held.wait;
+      }
+      if (story === 'continuous' && url.searchParams.get('cursor') === 'further-39' && !interrupted) {
+        interrupted = true;
+        return { status: 503, code: 'overloaded' };
       }
       if (story === 'expired-page' && url.searchParams.has('cursor')) return { status: 409, code: 'invalid_cursor' };
       const locale = request.headers.get('accept-language')?.split(',')[0] ?? 'en';

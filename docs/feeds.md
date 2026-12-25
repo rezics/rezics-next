@@ -171,7 +171,8 @@ optional `excerpt` contains native document plain text, with whitespace collapse
 and cut before a grapheme would cross the cap. Empty or withheld bodies omit the excerpt; missing identities omit
 the author, with no identifier fallback. No row ratings are added. Collection summaries contain its current ID, title and description.
 
-The mounted page cap is 20 rows, and the existing rating-question directory returns at most 20 choices.
+Each response carries at most 20 rows. [Continuous Home reading](../apps/web/src/features/feed/home.md#continuous-reading)
+retains at most four responses in one mounted list. The rating-question directory returns at most 20 choices.
 Realm restoration uses one current Realm point read. The wire has no aggregate disclosed-summary byte cap,
 and its Following Collection description has no `maxLength`. Public Collection, review and Realm summary
 bounds remain producer-owned and Web does not enrich the supplied rows.
@@ -491,7 +492,7 @@ membership are conjunctive on the same primary candidate. The encrypted cursor b
 question's current revision, the complete selection and current viewer authority; a revised
 or unreadable selection cannot resume the old page. Qualification consumes no votes or
 aggregates and never widens a lane's candidate or frontier budget. Failed source lanes
-remain omitted; only a ready lane with a native frontier enables Next, while Retry may
+remain omitted. A ready lane with a native frontier enables continuation. Retry may
 retry a failed lane. The available default sources are bibliographic discovery, recent Following and Continue.
 Public Collection, review and Realm discovery use the native producers above.
 
@@ -499,16 +500,17 @@ Home Realm choice reads retain the resolved Realm identity on point-read failure
 revalidation disables that selection; platform closure remains distinct from access denial.
 
 Selecting an already active stream at its first page leaves the feed and history untouched. While switching
-between Home and Following, filtering by type or moving to another page, keep the applied stream, filter labels,
+between Home and Following or filtering by type, keep the applied stream, filter labels,
 rows, personal facts, sort and outline together. Retained rows and outline are inert when they belong to a
 different request. The reader can switch back before a response arrives. Only the latest request can install
 its page. A timeout or temporary dependency failure keeps the page and offers a retry of the requested selection.
 A changed Realm, question, locale, account or disclosure decision retires the affected content and actions.
 
-Home keeps one applied page per mounted reader. TanStack Query runs cancellable reads in that window outside
-the reusable public page cache and hydration payload. Concurrent Next calls share one completion. The replacement
-page focuses and scrolls to the existing results boundary on desktop and phone. A different selection or a
-refresh of the head cancels a pending Next's focus intent.
+Home holds a [bounded reading window](../apps/web/src/features/feed/home.md#continuous-reading) per mounted
+reader. TanStack Query runs cancellable reads outside the reusable public page cache and hydration payload.
+Concurrent continuations share one completion. An accepted continuation replaces the current descriptor
+without adding a Back step. Explicit continuation moves focus to the first new row. Automatic continuation
+preserves the viewport and focus. An in-app return reads the opener's current source again.
 
 ## Content reaction summaries
 
