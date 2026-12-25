@@ -22,6 +22,15 @@ export function profilePage(
   const page = { ...source, account: { id: source.account, handle: source.handle } } as unknown as SubjectPageData;
   for (const result of Object.values(page.reads)) {
     if (!isRecord(result.body)) continue;
+    // Both profile recordings predate the continuation field on the empty subject list.
+    if (
+      Array.isArray(result.body.collections) &&
+      result.body.collections.length === 0 &&
+      isRecord(result.body.count) &&
+      result.body.count.value === 0
+    ) {
+      result.body.next = null;
+    }
     if (Array.isArray(result.body.accounts)) {
       result.body.accounts = result.body.accounts.map((profile) =>
         isRecord(profile)

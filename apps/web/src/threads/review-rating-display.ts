@@ -12,7 +12,7 @@ export type ReviewRatingQuestionChoice = {
 };
 
 export function citationScore(
-  vote: VoteCitation,
+  vote: Pick<VoteCitation, 'questionId' | 'units'>,
   question: ReviewRatingQuestionChoice | undefined,
   locale: string,
 ): string | undefined {

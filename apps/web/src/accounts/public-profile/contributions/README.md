@@ -30,6 +30,10 @@ page label, and translate Previous in all eight supported locales.
 
 ## Public contribution window navigation
 
+The public profile supplies the author's identity once. Use account initials when no image was supplied.
+Do not repeat a matching author on every contribution. Keep a missing author explicit. The reply title opens
+that reply. Put the whole conversation and exact revision links together below the excerpt.
+
 The overview starts at newest creation and links to the full list even when the preview fits.
 The dedicated route keeps the author and handle next to the actions. Biography and external links stay
 on the overview. Choosing `order=oldest` starts a fresh native window, including a replacing list read

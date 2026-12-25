@@ -62,13 +62,14 @@ test('review subject and historical citation preserve exact keys, destinations a
   for (const locale of locales) {
     const html = renderToStaticMarkup(performanceAmbientTree(app(page, locale)));
     expect(html).toContain('data-profile-contribution-kind="review"');
-    expect(html).toContain('Prepared reviewed work');
+    expect(html).toContain('Letters from B-612');
     expect(html).toContain('prepared-question');
     expect(html).toContain('data-feed-review-question-revision="3"');
     expect(html).toContain('data-feed-review-vote-revision="7"');
     expect(html).toContain(m.profile_contribution_historical_citation({}, { locale }));
     expect(html).toContain(`href="${contributionDestination(row, 'review', locale)}"`);
-    expect(html).not.toContain('Prepared hidden ending');
+    expect(html).toContain('The first letter reads differently');
+    expect(html).toContain('80/100');
     expect(html).not.toContain('csrf');
   }
 });
@@ -83,7 +84,7 @@ test('reply and parent destinations stay separate; hidden text, missing context 
   expect(html).toContain('prepared-parent-revision');
   expect(html).toContain(`href="/en/posts/${row.id}/revisions/${row.revisionId}"`);
   expect(html).toContain(m.rwprofilereply_revision({}, { locale: 'en' }));
-  expect(html).not.toContain('Prepared concealed parent ending');
+  expect(html).not.toContain('The lamp is still burning when the narrator returns.');
   const body = Object.values(page.reads).find((entry) => isRecord(entry.body) && Array.isArray(entry.body.posts))!.body;
   if (!isRecord(body) || !Array.isArray(body.posts) || !isRecord(body.posts[0])) throw new Error('Missing posts');
   delete body.posts[0].parentContext;
@@ -117,7 +118,7 @@ test('sparse reply rows do not infer a parent, and explicit withholding never re
   expect(withheld).toContain('data-feed-parent-context="withheld"');
   expect(withheld).toContain(m.thread_reply_parent_unavailable({}, { locale: 'en' }));
   expect(withheld).not.toContain('prepared-parent');
-  expect(withheld).not.toContain('Prepared concealed parent ending');
+  expect(withheld).not.toContain('The lamp is still burning when the narrator returns.');
   expect(withheld).toContain(`?post=${row.id}#post-${row.id}`);
 });
 
@@ -183,10 +184,10 @@ test('mounted page replacement retires revealed parent text and delayed old-view
     await act(async () => root.render(app(first.page)));
     const parent = window.document.querySelector('[data-feed-parent-context="available"]')!;
     await act(async () => parent.querySelector<HTMLButtonElement>('button')!.click());
-    expect(parent.textContent).toContain('Prepared concealed parent ending');
+    expect(parent.textContent).toContain('The lamp is still burning when the narrator returns.');
     const replacement = pageFor('posts');
     await act(async () => root.render(app(replacement.page)));
-    expect(window.document.body.textContent).not.toContain('Prepared concealed parent ending');
+    expect(window.document.body.textContent).not.toContain('The lamp is still burning when the narrator returns.');
     const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const session = { state: 'signed-in', subject: 'reader', csrfToken: 'credential-one' };
     cache.setQueryData(['session'], session);

@@ -67,17 +67,14 @@ test('the real Search receiver admits historical zero and target identity into m
   expect(calls).toEqual(['http://kernel.local/v1/subjects:search']);
   expect(html.match(/data-discovery-review=/g)).toHaveLength(2);
   for (const id of ids) expect(html).toContain(`/en/subjects/${id}/same-title`);
-  expect(html).toContain('schema:Movie');
+  expect(html).toContain('>Film<');
   expect(html).toContain('>Book<');
   expect(html.match(/@reader/g)).toHaveLength(1);
   expect(html).toContain('Reader');
-  expect(html).toContain('0 units');
-  expect(html).toContain(questionId);
-  expect(html).toContain('revision 3');
-  expect(html).toContain('historical question label and scale are unavailable');
-  expect(html).toContain('<details');
+  expect(html).toContain('0/10');
+  expect(html).toContain('3.5/10');
+  expect(html).not.toContain(questionId);
   expect(html).not.toContain('Your current vote');
-  expect(html).not.toContain('<button');
   if (discovery.status === 'ready') expect(discovery.page.next).toBe('native-sparse-continuation');
 });
 
@@ -101,7 +98,7 @@ test('missing, erased and withheld citations stay distinct and never display a g
     const html = renderToStaticMarkup(
       createElement(DiscoveryResults, { state: { status: 'ready', page: admitted! }, locale: 'en' }),
     );
-    expect(html).not.toContain('0 units');
+    expect(html).not.toContain('data-recorded-rating');
     expect(html).not.toContain('Same title');
     expect(html).not.toContain(`/en/subjects/${ids[0]}`);
     expect(html).not.toContain('@reader');
@@ -157,5 +154,5 @@ test('unavailable current context suppresses an earlier opening excerpt', () => 
     }),
   );
   expect(html).not.toContain('A spoiler observation.');
-  expect(html).not.toContain('0 units');
+  expect(html).not.toContain('data-recorded-rating');
 });

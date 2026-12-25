@@ -196,7 +196,7 @@ export function AuthorOrder({
             className: 'ui-control-sm',
           })}
         >
-          {value ? m.favorites_order_oldest({}, options) : m.favorites_order_newest({}, options)}
+          {value ? m.library_sort_oldest({}, options) : m.library_sort_newest({}, options)}
         </ContributionLink>
       ))}
     </nav>

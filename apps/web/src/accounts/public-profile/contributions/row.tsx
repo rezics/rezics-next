@@ -10,7 +10,6 @@ import { PublicReplyParent, PublicReviewDetails, feedCardTime } from '../../../f
 import { feedConversationActivity, formatConversationReplyCount } from '../../../threads/activity';
 import { threadLocation } from '../../../threads/thread-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
-import { accountHref } from '../../../subject/subject-href';
 import { m } from '../../../paraglide/messages.js';
 import { locales, type Locale } from '../../../paraglide/runtime.js';
 import {
@@ -164,8 +163,6 @@ function ContributionVisit({
       ? threadLocation(locale, threadAddress(item.threadId, thread.title))
       : undefined;
   const author = item.authorId === value.profile?.id ? value.profile : undefined;
-  const authorName =
-    author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
   const created = feedCardTime(typeof readable?.createdAt === 'string' ? readable.createdAt : null, locale);
   const review = kind === 'review' && isRecord(item.reviewContext) ? item.reviewContext : undefined;
   const suppliedParent = kind === 'reply' && isRecord(item.parentContext) ? item.parentContext : undefined;
@@ -223,40 +220,11 @@ function ContributionVisit({
             <span data-profile-contribution-kind={kind} className="font-medium text-foreground">
               {href ? readingLabel(kind, locale) : feedCardKindLabel(kind, locale)}
             </span>
-            {author?.handle ? (
-              <a href={accountHref(locale, author.handle)} className={feedCardLinkClassName}>
-                <bdi>{authorName}</bdi>
-              </a>
-            ) : (
-              <bdi>{authorName}</bdi>
-            )}
+            {!author ? <bdi>{m.thread_author_unknown({}, options)}</bdi> : null}
             {created ? <time dateTime={created.value}>{created.text}</time> : null}
-            {conversation ? (
-              <span data-profile-conversation className="min-w-0 max-w-full">
-                <a
-                  href={conversation}
-                  aria-label={m.profile_contribution_open_thread({ title }, options)}
-                  className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}
-                >
-                  {m.board_feed_open_thread({}, options)}
-                </a>
-              </span>
-            ) : null}
-            {kind === 'reply' && exact ? (
-              <a href={exact} className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}>
-                {m.rwprofilereply_revision({}, options)}
-              </a>
-            ) : null}
           </span>
-          {kind === 'review' ? (
-            <>
-              {review ? <PublicReviewDetails key={disclosure} context={review} locale={locale} /> : null}
-              {review?.citation && isRecord(review.citation) && review.citation.state === 'available' ? (
-                <p className="text-sm text-muted-foreground">
-                  {m.profile_contribution_historical_citation({}, options)}
-                </p>
-              ) : null}
-            </>
+          {kind === 'review' && review ? (
+            <PublicReviewDetails key={disclosure} context={review} locale={locale} />
           ) : null}
           {activity.state === 'current' ? (
             <p data-slot="conversation-activity" className="text-sm text-muted-foreground">
@@ -296,8 +264,28 @@ function ContributionVisit({
               </p>
             ) : null
           ) : null}
+          {conversation || (kind === 'reply' && exact) ? (
+            <div className="flex flex-wrap items-center gap-x-4 text-sm">
+              {conversation ? (
+                <span data-profile-conversation className="min-w-0 max-w-full">
+                  <a
+                    href={conversation}
+                    aria-label={m.profile_contribution_open_thread({ title }, options)}
+                    className={`${feedCardLinkClassName} ui-touch-target min-h-6 text-primary`}
+                  >
+                    {m.board_feed_open_thread({}, options)}
+                  </a>
+                </span>
+              ) : null}
+              {kind === 'reply' && exact ? (
+                <a href={exact} className={`${feedCardLinkClassName} ui-touch-target min-h-6 text-primary`}>
+                  {m.rwprofilereply_revision({}, options)}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
           {kind !== 'reply' && exact ? (
-            <a href={exact} className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}>
+            <a href={exact} className={`${feedCardLinkClassName} ui-touch-target min-h-6 text-sm text-primary`}>
               {m.exact_revision_heading({}, options)}
             </a>
           ) : null}

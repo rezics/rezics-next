@@ -251,11 +251,11 @@ async function openLaterActivity(
     ).toBeVisible();
   }
   if (initial === 'oldest') {
-    const order = first.getByRole('link', { name: m.favorites_order_oldest() });
+    const order = first.getByRole('link', { name: m.library_sort_oldest() });
     order.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(async () =>
-      expect(within(await posts()).getByRole('link', { name: m.favorites_order_oldest() })).toHaveAttribute(
+      expect(within(await posts()).getByRole('link', { name: m.library_sort_oldest() })).toHaveAttribute(
         'aria-current',
         'page',
       ),
@@ -295,9 +295,9 @@ async function openLaterActivity(
   const currentPosts = await posts();
   currentPosts.focus();
   await userEvent.tab();
-  await expect(within(currentPosts).getByRole('link', { name: m.favorites_order_newest() })).toHaveFocus();
+  await expect(within(currentPosts).getByRole('link', { name: m.library_sort_newest() })).toHaveFocus();
   await userEvent.tab();
-  await expect(within(currentPosts).getByRole('link', { name: m.favorites_order_oldest() })).toHaveFocus();
+  await expect(within(currentPosts).getByRole('link', { name: m.library_sort_oldest() })).toHaveFocus();
   await userEvent.tab();
   await expect(
     within(currentPosts).getByRole('link', { name: m.profile_contribution_actions_sign_in() }),
@@ -323,7 +323,6 @@ export const RoutedActivityBack: Story = {
     const returnedPost = await exact();
     await waitFor(() => expect(returnedPost).toHaveFocus());
     checkOrigin();
-    await context.userEvent.tab();
     await context.userEvent.tab();
     const thread = await leave(await conversation());
     expect(thread.searchParams.has('post')).toBe(false);
@@ -417,16 +416,13 @@ export const RecordedContributions: Story = {
       await expect(row.querySelector('[data-content-item-slot="preview"] [data-slot="excerpt"]')).toHaveTextContent(
         post.body.doc.content[0]!.content[0]!.text,
       );
-      await expect(within(row).getAllByRole('link')).toHaveLength(3);
+      await expect(within(row).queryByRole('link', { name: 'Mira Okabe' })).toBeNull();
       if (index === 0) {
-        const author = within(row).getByRole('link', { name: 'Mira Okabe' });
         primary.focus();
         const openPost = fn((event: Event) => event.preventDefault());
         primary.addEventListener('click', openPost, { once: true });
         await userEvent.keyboard('{Enter}');
         await expect(openPost).toHaveBeenCalledOnce();
-        await userEvent.tab();
-        await expect(author).toHaveFocus();
         await userEvent.tab();
         await expect(conversation).toHaveFocus();
         const openConversation = fn((event: Event) => event.preventDefault());
@@ -536,8 +532,7 @@ export const DiscussionAndIndependentExcerpts: Story = {
       await expect(Number(getComputedStyle(link).zIndex)).toBeGreaterThan(0);
       await expect(excerpt.closest('[data-slot="list-row-control"]')).toBeNull();
       await expect(primary.contains(link)).toBe(false);
-      const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe' });
-      beforeExcerpt.focus();
+      primary.focus();
       await userEvent.tab();
       await expect(link).toHaveFocus();
       const openReference = fn((event: Event) => event.preventDefault());
@@ -549,12 +544,19 @@ export const DiscussionAndIndependentExcerpts: Story = {
       const reveal = within(spoilerRow).getByRole('button', { name: m.thread_reveal_spoiler() });
       await expect(reveal.closest('[data-content-item-slot="preview"]')).toBeTruthy();
       await expect(reveal.closest('[data-slot="list-row-control"]')).toBeNull();
-      await expect(getComputedStyle(reveal).zIndex).toBe(getComputedStyle(link).zIndex);
+      await expectPointerTarget(reveal);
       await userEvent.click(reveal);
       await expect(contributionRows(canvasElement, slot)).toHaveLength(rows.length);
     }
   },
 };
+
+async function expectPointerTarget(button: HTMLElement) {
+  button.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const box = button.getBoundingClientRect();
+  const hit = button.ownerDocument.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  await expect(button.contains(hit)).toBe(true);
+}
 
 async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot: string) {
   await contributionsReady(canvasElement);
@@ -578,13 +580,11 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
     await expect(excerpt.scrollHeight).toBeGreaterThan(excerpt.clientHeight);
     await expect(excerpt.closest('[data-slot="list-row-control"]')).toBeNull();
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
-    const paragraph = excerpt.querySelector('p')!;
     const reference = within(excerpt).getByRole('link', { name: 'The asteroid' });
     await expect(getComputedStyle(reference).position).toBe('relative');
     await expect(Number(getComputedStyle(reference).zIndex)).toBeGreaterThan(0);
     await expect(primary.contains(reference)).toBe(false);
-    const beforeExcerpt = post?.conversation ?? within(row).getByRole('link', { name: 'Mira Okabe' });
-    beforeExcerpt.focus();
+    primary.focus();
     await userEvent.tab();
     await expect(reference).toHaveFocus();
     const openReference = fn((event: Event) => event.preventDefault());
@@ -600,13 +600,17 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
       reference.removeEventListener('click', openReference);
     }
     // Hit-test the rendered paragraph, since clicking its DOM node would bypass the stretched anchor.
-    paragraph.scrollIntoView({ block: 'center' });
+    const current = contributionRows(canvasElement, slot)[0]!;
+    const paragraph = current.querySelector<HTMLElement>('[data-slot="excerpt"] p')!;
+    paragraph.scrollIntoView({ block: 'center', behavior: 'instant' });
     const box = paragraph.getBoundingClientRect();
     const point = { x: box.left + Math.min(8, box.width / 2), y: box.top + Math.min(8, box.height / 2) };
     const target = document.elementFromPoint(point.x, point.y)!;
-    await expect(target.closest('a')).toBe(primary);
+    const activePrimary = current.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"]')!;
+    await expect(activePrimary).toHaveAttribute('href', primary.getAttribute('href'));
+    await expect(target.closest('a')).toBe(activePrimary);
     const openThread = fn((event: Event) => event.preventDefault());
-    primary.addEventListener('click', openThread);
+    activePrimary.addEventListener('click', openThread);
     try {
       await userEvent.click(target);
       await userEvent.pointer([
@@ -615,14 +619,16 @@ async function independentClippedExcerpts(canvasElement: HTMLElement, threadSlot
       ]);
       await expect(openThread).toHaveBeenCalledTimes(2);
     } finally {
-      primary.removeEventListener('click', openThread);
+      activePrimary.removeEventListener('click', openThread);
     }
-    const reveal = within(rows[1]!).getByRole('button', { name: m.thread_reveal_spoiler() });
+    const reveal = within(contributionRows(canvasElement, slot)[1]!).getByRole('button', {
+      name: m.thread_reveal_spoiler(),
+    });
     await expect(reveal.closest('[data-slot="list-row-control"]')).toBeNull();
-    await expect(getComputedStyle(reveal).zIndex).toBe(getComputedStyle(reference).zIndex);
+    await expectPointerTarget(reveal);
     reveal.focus();
     await userEvent.keyboard(' ');
-    await expect(within(rows[1]!).getByText('The rose was unique')).toBeVisible();
+    await expect(within(contributionRows(canvasElement, slot)[1]!).getByText('The rose was unique')).toBeVisible();
   }
 }
 

@@ -3,7 +3,9 @@ import { FileText, LayoutGrid } from 'lucide-react';
 import { detailHref } from '../templates/address';
 import { languageName } from '../subject/language';
 import { ReviewContextDetails } from './review-context-details';
-import { localizedLabel, SubjectMeta } from './results';
+import { RecordedRating, ReviewedSubjectLink } from '../threads/review-attribution';
+import { STANDARD_QUESTION_ID } from '../threads/review-vote';
+import { localizedLabel } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
@@ -11,7 +13,7 @@ import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { coverSrc } from '../media/cover-src';
-import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
+import type { SubjectHrefInput } from '../subject/subject-href';
 import { discoveryReviewHref, discoveryRealmHref } from './discovery-public-links';
 import type { PublicDiscoveryHit, PublicReviewSummary, PublicRealmSummary } from './discovery';
 import { CollectionDiscoveryCard } from './public-collection-directory/card';
@@ -49,34 +51,26 @@ function ReviewRow({
     ? target && { id: target.id, title: target.label?.value ?? null }
     : summary.subject;
   const reviewedTitle = reviewedSubject?.title || m.subject_value_unlabelled({}, options(locale));
-  const context = (
-    <div className="min-w-0 space-y-1">
-      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span>{kind}</span>
-        {reviewedSubject ? (
-          <a
-            className="underline underline-offset-4 [overflow-wrap:anywhere]"
-            lang={target?.label?.language}
-            href={
-              subjectHrefFor?.({
-                id: reviewedSubject.id,
-                label: reviewedTitle,
-              }) ?? subjectHref({ id: reviewedSubject.id, label: reviewedTitle }, locale).href
-            }
-          >
-            {reviewedTitle}
-          </a>
-        ) : null}
-      </span>
-      {target ? (
-        <SubjectMeta type={localizedLabel(targetTypes?.[target.type] ?? {}, locale)} year={undefined} locale={locale} />
-      ) : null}
-    </div>
+  const context = reviewedSubject ? (
+    <ReviewedSubjectLink
+      id={reviewedSubject.id}
+      title={reviewedTitle}
+      type={target?.type}
+      language={target?.label?.language}
+      typeLabel={target ? localizedLabel(targetTypes?.[target.type] ?? {}, locale) : undefined}
+      hrefFor={subjectHrefFor}
+      locale={locale}
+    />
+  ) : (
+    <span>{kind === 'review' ? m.home_feed_kind_review({}, options(locale)) : kind}</span>
   );
   const authorName = summary.author?.displayName || (summary.author?.handle ? `@${summary.author.handle}` : undefined);
   const authorHandle = summary.author?.handle ? `@${summary.author.handle}` : undefined;
   const excerpt = !searchContext || searchContext.state === 'available' ? summary.excerpt : undefined;
-  const citation = searchContext?.state === 'available' && searchContext.citation.state === 'available';
+  const citation =
+    searchContext?.state === 'available' && searchContext.citation.state === 'available'
+      ? searchContext.citation.recorded
+      : undefined;
 
   return (
     <ContentItem
@@ -103,14 +97,19 @@ function ReviewRow({
         ) : undefined
       }
       metadata={
-        authorName ? (
-          <span>
-            {authorName}
-            {authorHandle && authorHandle !== authorName ? ` ${authorHandle}` : ''}
-          </span>
-        ) : undefined
+        <>
+          {authorName ? (
+            <span>
+              <bdi>{authorName}</bdi>
+              {authorHandle && authorHandle !== authorName ? <bdi> {authorHandle}</bdi> : null}
+            </span>
+          ) : null}
+          {citation?.questionId === STANDARD_QUESTION_ID ? (
+            <RecordedRating questionId={citation.questionId} units={citation.units} locale={locale} />
+          ) : null}
+        </>
       }
-      actions={citation ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
+      actions={citation && searchContext ? <ReviewContextDetails context={searchContext} locale={locale} /> : null}
       railPlacement="beside"
       preview={
         excerpt ? (

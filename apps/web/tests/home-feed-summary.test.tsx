@@ -233,7 +233,7 @@ test('Collection, review and Realm rows keep native identity and omit missing en
   expect(html[1]).toContain('The reviewed edition');
   expect(html[1]).toContain('Does the ending hold up?');
   expect(html[1]).toContain(questionId);
-  expect(html[1]).toContain('8 units');
+  expect(html[1]).toContain('8/10');
   expect(html[2]).toContain(m.library_following_kind_realm({}, { locale: 'en' }));
   expect(html[2]).toContain('Home Reading Room');
   expect(html[2]).toContain('>home-reading-room<');
