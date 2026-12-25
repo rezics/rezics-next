@@ -642,7 +642,8 @@ test('Subject labels, picker and collection actions retire old continuations whe
     labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 });
     await tick();
   });
-  const restoreLabel = undos[0]!;
+  const undoForm = host.querySelector<HTMLFormElement>('[data-label-undo]')!;
+  const restoreLabel = () => undoForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await act(async () => {
     restoreLabel();
   });
@@ -670,7 +671,9 @@ test('Subject labels, picker and collection actions retire old continuations whe
   });
   await submit('[data-subject-label-picker]');
   expect(labels).toHaveLength(2);
-  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('Propose creating');
+  expect(button(m.library_subject_label_review_apply()).getAttribute('aria-description')).toBe(
+    m.library_subject_label_review_proposed({ name: 'New current label' }),
+  );
   await click(m.library_subject_label_review_apply());
   expect(labels[2]!.data).toEqual({
     intent: 'create-and-assign',

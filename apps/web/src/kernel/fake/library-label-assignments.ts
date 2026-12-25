@@ -1,3 +1,5 @@
+import { pickText } from '@rezics/composition';
+import { unprofiledSubjectRead } from './library-unprofiled-subject';
 import prince from '../recorded/subject.json';
 import { activeLabelStoryLabels, isLabelCatalogueStory } from './library-labels';
 import { labelReadStoryFailure } from './library-labels';
@@ -14,20 +16,22 @@ const labelIds = Array.from(
 const storyNames = ['Reading list', 'Favorites', 'Read later'];
 let subjectCount = 3;
 let shelfCount = 3;
-type ShelfStoryMode = 'classic' | 'default' | 'reading' | 'sparse';
+type ShelfStoryMode = 'classic' | 'default' | 'reading' | 'sparse' | 'subject' | 'unprofiled';
 let shelfStoryMode: ShelfStoryMode = 'default';
 let nextShelfStoryMode: ShelfStoryMode = 'default';
-let nextUnassignFailure = false;
-let unassignFailure = false;
+type Failure = 'assign' | 'unassign';
+let nextFailure: Failure | undefined;
+let failure: Failure | undefined;
 const createdLabels = new Map<string, { id: string; name: string; revision: number }>();
-const addedAssignments = new Map<string, { id: string; labelId: string; subjectId: string; revision: number }>();
+type Assignment = { id: string; labelId: string; subjectId: string; revision: number };
+const addedAssignments = new Map<string, Assignment>();
 const removedAssignments = new Set<string>();
 
 export function resetLabelAssignmentStory(): void {
   shelfStoryMode = nextShelfStoryMode;
   nextShelfStoryMode = 'default';
-  unassignFailure = nextUnassignFailure;
-  nextUnassignFailure = false;
+  failure = nextFailure;
+  nextFailure = undefined;
   removedAssignments.clear();
   addedAssignments.clear();
   createdLabels.clear();
@@ -38,10 +42,10 @@ export function setLibraryLabelStorySizes(input: {
   subject?: number;
   shelf?: number;
   scenario?: ShelfStoryMode;
-  unassignFailure?: boolean;
+  failOnce?: Failure | undefined;
 }): void {
   nextShelfStoryMode = input.scenario ?? 'default';
-  nextUnassignFailure = input.unassignFailure ?? false;
+  nextFailure = input.failOnce;
   if (input.subject !== undefined) {
     const next = Math.max(0, Math.min(32, Math.floor(input.subject)));
     if (next !== subjectCount) {
@@ -74,23 +78,17 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
-function subjectAssignments(targetSubjectId: string): KernelRecording {
-  const initial = Array.from({ length: subjectCount }, (_, index) => {
-    const label = labels()[index % labelIds.length]!;
-    return {
-      id: `0192f3a0-6c1e-7b2a-9d4e-${String(1000 + index).padStart(12, '0')}`,
-      labelId: label.id,
-      subjectId: targetSubjectId,
-      revision: 1,
-      label: { name: label.name },
-    };
-  });
-  const values = [...initial, ...addedAssignments.values()]
-    .filter((row) => row.subjectId === targetSubjectId)
-    .filter((row) => !removedAssignments.has(row.id))
-    .map((row) => ({ ...row, label: { name: labels().find((label) => label.id === row.labelId)?.name ?? '' } }))
+function subjectAssignments(targetSubjectId: string) {
+  const initial = Array.from({ length: subjectCount }, (_, index) => ({
+    id: `0192f3a0-6c1e-7b2a-9d4e-${String(1000 + index).padStart(12, '0')}`,
+    labelId: labelIds[index]!,
+    subjectId: targetSubjectId,
+    revision: 1,
+  }));
+  // An undo of a seeded assignment replaces the old revision under the same identity.
+  return [...initial.filter((row) => !addedAssignments.has(row.id)), ...addedAssignments.values()]
+    .filter((row) => row.subjectId === targetSubjectId && !removedAssignments.has(row.id))
     .sort((left, right) => left.labelId.localeCompare(right.labelId));
-  return { status: 200, assignments: values, next: null };
 }
 
 const readingTitles = ['The Left Hand of Darkness', 'A Wizard of Earthsea', '', 'Piranesi', 'The Dispossessed'];
@@ -100,6 +98,32 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const empty = labelIds[31] === labelIdValue;
   if (!label && !empty) return { status: 404, code: 'not_found' };
   const mode = shelfStoryMode;
+  // A visit that starts on a Subject has one real work. Its shelf reads the same assignments as the picker.
+  if (label && (mode === 'subject' || mode === 'unprofiled')) {
+    const locale = request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
+    const title = pickText(prince.subject.labels, locale);
+    const subject =
+      mode === 'unprofiled'
+        ? unprofiledSubjectRead(request).summary!
+        : { ...prince.summary, label: { language: title.lang ?? 'en', value: title.text } };
+    const assignments = subjectAssignments(subject.id)
+      .filter((row) => row.labelId === label.id)
+      .map((row) => ({
+        ...row,
+        subject,
+        libraryEntry:
+          mode === 'unprofiled'
+            ? null
+            : {
+                subjectId: subject.id,
+                revision: 15,
+                incarnationId: '0192f3a0-6c1e-7b2a-9d4e-000000000099',
+                state: recordedBookState(2),
+                activeProgressSession: null,
+              },
+      }));
+    return { status: 200, assignments, label, next: null };
+  }
   const size = empty ? 0 : shelfCount;
   const url = new URL(request.url);
   const cursor = url.searchParams.get('cursor');
@@ -219,14 +243,20 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     createdLabels.set(label.id, label);
     return {
       status: 201,
-      label,
+      label: { id: label.id, revision: label.revision },
     };
   }
   if (request.method === 'GET' && url.pathname === '/v1/libraryLabelAssignments') {
     const labelIdValue = url.searchParams.get('labelId');
     if (labelIdValue) return labelShelf(labelIdValue, request);
     const targetSubjectId = url.searchParams.get('subjectId');
-    return targetSubjectId ? subjectAssignments(targetSubjectId) : undefined;
+    if (!targetSubjectId) return;
+    const catalogue = labels();
+    const assignments = subjectAssignments(targetSubjectId).map((row) => ({
+      ...row,
+      label: { name: catalogue.find((label) => label.id === row.labelId)?.name ?? '' },
+    }));
+    return { status: 200, assignments, next: null };
   }
   const action = /^\/v1\/libraryLabels\/([^/]+):(assign|unassign|restoreAssignment)$/.exec(url.pathname);
   if (request.method === 'POST' && action?.[1]) {
@@ -235,22 +265,17 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
     if (typeof input.subjectId !== 'string' || !input.subjectId) return;
     const assignmentId = String(input.assignmentId ?? '0192f3a0-6c1e-7b2a-9d4e-000000000999');
     const targetSubjectId = input.subjectId;
-    const current = subjectAssignments(targetSubjectId).assignments as {
-      id: string;
-      labelId: string;
-      subjectId: string;
-      revision: number;
-    }[];
+    const current = subjectAssignments(targetSubjectId);
     if (action[2] === 'unassign') {
-      if (unassignFailure) {
-        unassignFailure = false;
+      if (failure === 'unassign') {
+        failure = undefined;
         return { status: 503, code: 'unavailable' };
       }
       removedAssignments.add(assignmentId);
       return {
         status: 200,
         deleted: true,
-        headers: { 'Library-Label-Assignment-Revision': '2' },
+        headers: { 'Library-Label-Assignment-Revision': String(Number(input.revision) + 1) },
       };
     }
     if (action[2] === 'restoreAssignment') removedAssignments.delete(assignmentId);
@@ -259,7 +284,7 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
       return { status: 409, code: 'library_label_capacity' };
     const assignment =
       action[2] === 'restoreAssignment'
-        ? { id: assignmentId, labelId: id, subjectId: targetSubjectId, revision: 3 }
+        ? { id: assignmentId, labelId: id, subjectId: targetSubjectId, revision: Number(input.revision) + 1 }
         : (existing ?? {
             id: `0192f3a0-6c1e-7b2a-9d4e-${String(1500 + addedAssignments.size).padStart(12, '0')}`,
             labelId: id,
@@ -267,7 +292,12 @@ async function answer({ request }: { request: Request }): Promise<KernelRecordin
             revision: 1,
           });
     if (!current.some((row) => row.id === assignment.id)) addedAssignments.set(assignment.id, assignment);
-    return { status: 200, assignment };
+    // Lose the reply after applying the assignment. A retry must recover this same relationship.
+    if (action[2] === 'assign' && failure === 'assign') {
+      failure = undefined;
+      return { status: 503, code: 'unavailable' };
+    }
+    return { status: 200, assignment: { id: assignment.id, revision: assignment.revision } };
   }
   return undefined;
 }

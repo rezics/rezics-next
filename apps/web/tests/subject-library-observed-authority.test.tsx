@@ -481,7 +481,9 @@ test('Quick updates and Label actions require matching read provenance and indep
     }),
   );
   await submit('[data-subject-label-picker]');
-  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('Propose creating');
+  expect(button(m.library_subject_label_review_apply()).getAttribute('aria-description')).toBe(
+    m.library_subject_label_review_proposed({ name: 'New label' }),
+  );
   await click(m.library_subject_label_review_apply());
   expect(labels.at(-1)!.data).toMatchObject({ intent: 'create-and-assign', name: 'New label', createKey: id(31) });
   expect(labels.at(-1)!.data.idempotencyKey).not.toBe(id(32));
@@ -500,7 +502,7 @@ test('Quick updates and Label actions require matching read provenance and indep
   await act(async () =>
     labels.at(-1)!.resolve({ ok: true, assignment: { id: id(25), revision: 1 }, restoreRevision: 2 }),
   );
-  await act(async () => undos.at(-1)!());
+  await submit('[data-label-undo]');
   expect(labels.at(-1)!.data).toMatchObject({ intent: 'restore', assignmentId: id(25), revision: 2 });
   await act(async () => labels.at(-1)!.resolve({ ok: true, assignment: { id: id(25), revision: 3 } }));
   expect(host.textContent).toContain('New label');

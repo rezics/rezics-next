@@ -807,8 +807,19 @@ Preserve the public member and curator note when the reader changes.
 An existing picker choice opens the same member shelf as its label directory link, using the catalogue ID.
 Proposed names have no shelf. Only a matching received label ID can lead to the existing removal review.
 Keep returns focus to the initiating control. Confirmation still requires the current assignment ID, revision
-and private read. The inline Undo identifies the removed label by its name at confirmation when available.
-That name stays with the private receipt and never selects a restore target.
+and private read. Keep one inline Undo with the private receipt. Its label name identifies the change
+when available and never selects a restore target. If the active control disappears, move focus to the
+resulting label link, Undo or Retry. Keep the review readable within the actual book column.
+
+Creation and assignment have separate outcomes. A lost assignment reply can leave a confirmed label
+with an uncertain membership. Keep that distinction visible and offer only the original command for
+retry. If the assignment is refused at capacity after creation, preserve the draft and refresh its choices
+so the newly created label is discoverable. Do not offer to recreate it from stale results.
+
+Subject label stories use the signed-in request fixture for server function methods and headers. Their
+label chips and member shelves read the same assignments. Verify the ordinary journey with
+DeliberateAssignmentAndRemoval, a lost reply with UncertainAssignment and a refused assignment with
+CapacityRetainsDraft.
 
 ## Label catalogue cursor windows
 

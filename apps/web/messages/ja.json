@@ -9702,6 +9702,7 @@
   "library_subject_label_review_relationship": "「{subject}」から「{name}」を外しますか？",
   "library_subject_label_review_remove": "この対象から外す",
   "library_subject_label_review_stale": "ラベルの選択肢が変わりました。現在の一覧から選び直してください。",
+  "library_subject_label_steps_assignment_unknown": "「{name}」を作成しました。割り当てが完了したか確認できませんでした。",
   "library_subject_label_steps_assign": "選択したラベルは、この対象に割り当てる準備ができています。",
   "library_subject_label_steps_conflict": "この変更は現在のラベルと競合しています。別の変更を始める前に、一覧を確認してください。",
   "library_subject_label_steps_continue": "続ける",

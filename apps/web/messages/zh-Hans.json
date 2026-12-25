@@ -9702,6 +9702,7 @@
   "library_subject_label_review_relationship": "要从“{subject}”移除“{name}”吗？",
   "library_subject_label_review_remove": "从此条目移除",
   "library_subject_label_review_stale": "这些标签选项已更改。请从当前列表重新选择。",
+  "library_subject_label_steps_assignment_unknown": "已创建“{name}”，但无法确认是否已分配。",
   "library_subject_label_steps_assign": "已准备好将所选标签分配给此条目。",
   "library_subject_label_steps_conflict": "这项更改与当前标签冲突。开始下一次更改前，请先查看列表。",
   "library_subject_label_steps_continue": "继续",

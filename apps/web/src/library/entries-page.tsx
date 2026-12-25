@@ -842,9 +842,9 @@ export function LabelShelfPage({
       </header>
       {management !== undefined && (
         <div className="flex flex-wrap items-center justify-between gap-3" data-label-detail-count>
-          <p className="text-sm text-muted-foreground">
+          <h2 className="text-sm text-muted-foreground">
             {m.library_labels_member_page_count({ count: page.entries.length })}
-          </p>
+          </h2>
           {management}
         </div>
       )}
