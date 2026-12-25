@@ -946,6 +946,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             ...pageQuery(),
             ownerManagement: t.Optional(t.Boolean()),
             title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+            destinationType: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
             preview: t.Optional(t.Numeric({ minimum: 3, maximum: 3, multipleOf: 1 })),
           },
           closed,
@@ -977,6 +978,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             {
               ...basicQuery(options),
               ...(query.title === undefined ? {} : { title: query.title }),
+              ...(query.destinationType === undefined ? {} : { destinationType: query.destinationType }),
               ...(query.ownerManagement === undefined ? {} : { ownerManagement: query.ownerManagement }),
             },
             preview === undefined ? undefined : { deadline: job.deadline },
