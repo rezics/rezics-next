@@ -1,3 +1,4 @@
+import { pathManagerHref } from '../../../paths/address';
 import { websiteSignInHref } from '../../../session/return-target';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Trash2, Files, Globe2, Link2, LockKeyhole, Plus, RefreshCw } from 'lucide-react';
@@ -591,6 +592,16 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                         href={zoneLinks.reader}
                       >
                         {m.zones_owner_open({}, options)}
+                      </a>
+                      <a
+                        href={pathManagerHref(locale, { family: 'zone', targetId: zone.id })}
+                        className={cn(
+                          buttonVariants({ variant: 'ghost', size: 'sm' }),
+                          'ui-control-sm min-w-0 text-center',
+                        )}
+                        aria-label={m.paths_heading({}, options) + ' · ' + linkTitle}
+                      >
+                        {m.paths_heading({}, options)}
                       </a>
                       {duplicateLayout && !zone.deletedAt ? (
                         <Button

@@ -1,0 +1,224 @@
+import { paths, PathError } from '@rezics/client';
+import {
+  PATH_FAMILIES,
+  PATH_GRANT_LIMIT,
+  PATH_MAX_BYTES,
+  PATH_POLICIES,
+  ROOT_NAMESPACE_ID,
+  type PathTarget,
+} from '@rezics/operations/paths';
+import { createServerFn } from '@tanstack/react-start';
+import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { env } from 'cloudflare:workers';
+import * as v from 'valibot';
+import { loadInventory } from '../accounts/management/data';
+import { kernelClient, type SessionEnv } from '../kernel/client';
+import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { prepareExpectedReader } from '../session/expected-reader';
+import { selectedTarget, type PathSearch } from './address';
+
+const uuid = v.pipe(v.string(), v.uuid());
+const field = (max: number) => v.pipe(v.string(), v.nonEmpty(), v.maxLength(max));
+const path = field(PATH_MAX_BYTES);
+const page = v.exactOptional(field(4096));
+const family = v.picklist(PATH_FAMILIES);
+const namespaceId = v.exactOptional(uuid);
+const searchFields = v.object({
+  namespaceId,
+  owners: v.exactOptional(v.literal('yes')),
+  ownerId: v.exactOptional(uuid),
+  family: v.exactOptional(family),
+  targetId: v.exactOptional(field(256)),
+  zoneId: v.exactOptional(uuid),
+  prefix: v.exactOptional(path),
+  after: page,
+  rootsAfter: page,
+});
+export function readPathSearch(input: unknown): PathSearch {
+  const search = v.parse(searchFields, input);
+  if (!!search.targetId !== !!search.family || !!search.zoneId !== (search.family === 'zone-page'))
+    throw new Error('Invalid Path target');
+  return search;
+}
+
+async function reader() {
+  const request = getRequest();
+  setResponseHeader('cache-control', 'private, no-store');
+  await prepareSession(request, env as Partial<SessionEnv>);
+  const viewer = sessionSubject(request);
+  const csrfToken = requestCsrfToken(request);
+  const authorization = viewer ? (viewerCredential(request) ?? undefined) : undefined;
+  const client = kernelClient(undefined, authorization);
+  return { api: paths(client), client, authorization, viewer, csrfToken, signal: request.signal };
+}
+
+const status = (error: unknown) => (error instanceof PathError ? error.status : 503);
+
+export const readPaths = createServerFn({ method: 'GET' })
+  .validator((value: PathSearch) => readPathSearch(value))
+  .handler(async ({ data }) => {
+    try {
+      const { api, client, authorization, viewer, csrfToken, signal } = await reader();
+      if (!viewer || !authorization || !csrfToken) return { kind: 'failed' as const, status: 401 };
+      const { ownerId, namespaceId, prefix, after, rootsAfter } = data;
+      if (data.owners) {
+        const result = await loadInventory(client, authorization, after ? { organizationsCursor: after } : {}, signal);
+        if (
+          result.state !== 'ready' ||
+          result.value.viewer.account.id !== viewer ||
+          result.value.organizations.state !== 'ready'
+        )
+          return { kind: 'failed' as const, status: 503 };
+        const { items, next } = result.value.organizations;
+        const organizations = items
+          .filter((item) => item.role === 'owner' && item.navigation?.state === 'admitted')
+          .map((item) => item.account);
+        return { kind: 'organizations' as const, viewer, csrfToken, organizations, next };
+      }
+      const target = selectedTarget(data);
+      const next = after ? { after } : {};
+      const roots = (candidate: PathTarget) =>
+        api
+          .list(
+            {
+              namespaceId: ROOT_NAMESPACE_ID,
+              target: candidate,
+              ...(rootsAfter ? { after: rootsAfter } : {}),
+            },
+            signal,
+          )
+          .catch(() => null);
+      if (namespaceId) {
+        const namespace = await api.get(namespaceId, signal);
+        const [bindings, entrances] = await Promise.all([
+          api.list({ namespaceId, ...(prefix ? { prefix } : {}), ...(target ? { target } : {}), ...next }, signal),
+          roots({ family: 'namespace', id: namespaceId }),
+        ]);
+        return { kind: 'namespace' as const, viewer, csrfToken, namespace, bindings, entrances };
+      }
+      const [namespaces, entrances] = await Promise.all([
+        api.namespaces({ ...(ownerId ? { ownerId } : {}), ...next }, signal),
+        target?.family === 'zone' ? roots(target) : null,
+      ]);
+      return { kind: 'inventory' as const, viewer, csrfToken, namespaces, entrances };
+    } catch (error) {
+      return { kind: 'failed' as const, status: status(error) };
+    }
+  });
+export type PathWorkspace = Exclude<Awaited<ReturnType<typeof readPaths>>, { kind: 'failed' }>;
+
+const number = v.pipe(v.number(), v.integer(), v.minValue(1));
+const properties = { title: field(120), visibility: v.picklist(['private', 'public']) };
+const edit = { namespaceId: uuid, path, revision: number };
+const command = v.variant('action', [
+  v.strictObject({
+    action: v.literal('create'),
+    ownerId: v.exactOptional(uuid),
+    policy: v.picklist(PATH_POLICIES),
+    ...properties,
+  }),
+  v.strictObject({
+    action: v.literal('update'),
+    id: uuid,
+    version: number,
+    ...properties,
+    grants: v.pipe(
+      v.array(v.strictObject({ accountId: uuid, role: v.picklist(['reader', 'editor']) })),
+      v.maxLength(PATH_GRANT_LIMIT),
+    ),
+  }),
+  v.strictObject({
+    action: v.literal('claim'),
+    namespaceId: uuid,
+    path,
+    target: v.strictObject({
+      family,
+      id: field(256),
+      zoneId: v.exactOptional(uuid),
+    }),
+  }),
+  v.strictObject({ action: v.literal('rename'), ...edit, newPath: path }),
+  v.strictObject({ action: v.literal('primary'), ...edit }),
+  v.strictObject({ action: v.literal('retire'), ...edit }),
+]);
+export type PathCommand = v.InferOutput<typeof command>;
+const mutation = v.strictObject({ expectedReader: field(128), expectedCredential: field(256), key: uuid, command });
+
+export const changePath = createServerFn({ method: 'POST' })
+  .validator((value: v.InferInput<typeof mutation>) => v.parse(mutation, value))
+  .handler(async ({ data }) => {
+    const request = getRequest();
+    setResponseHeader('cache-control', 'private, no-store');
+    const authorization = await prepareExpectedReader(request, env as Partial<SessionEnv>, data);
+    if (!authorization || request.headers.get('x-csrf-token') !== data.expectedCredential)
+      return { kind: 'failed' as const, status: 403 };
+    try {
+      const api = paths(kernelClient(undefined, authorization));
+      const { command: input, key } = data;
+      switch (input.action) {
+        case 'create':
+          return { kind: 'created' as const, id: (await api.create(input, key)).id };
+        case 'update':
+          await api.update(input, key);
+          break;
+        case 'claim':
+          await api.claim(input, key);
+          break;
+        case 'rename':
+          await api.rename(input, key);
+          break;
+        case 'primary':
+          await api.setPrimary(input, key);
+          break;
+        case 'retire':
+          await api.retire(input, key);
+          break;
+      }
+      return { kind: 'saved' as const };
+    } catch (error) {
+      return { kind: 'failed' as const, status: status(error) };
+    }
+  });
+
+const lookup = v.strictObject({ namespaceId, path: field(PATH_MAX_BYTES + 72), after: page });
+export const resolvePath = createServerFn({ method: 'GET' })
+  .validator((input: v.InferInput<typeof lookup>) => v.parse(lookup, input))
+  .handler(async ({ data }) => {
+    try {
+      const { api, client, signal, viewer } = await reader();
+      const { after, ...address } = data;
+      const binding = await api.resolve(address, signal);
+      const { target } = binding;
+      const source = { viewer: viewer ?? null, binding };
+      if (target.family === 'namespace') {
+        const [namespace, bindings] = await Promise.all([
+          api.get(target.id, signal),
+          api.list({ namespaceId: target.id, ...(after ? { after } : {}) }, signal),
+        ]);
+        return { ...source, kind: 'namespace' as const, title: namespace.title, bindings };
+      }
+      if (target.family === 'launcher-package') {
+        const pkg = client.launcher.packages({ packageId: target.id });
+        const fetch = { signal, cache: 'no-store', redirect: 'error' } as const;
+        const [project, releases] = await Promise.all([
+          pkg.get({ fetch }),
+          pkg.releases.get({ query: after ? { cursor: after } : {}, fetch }),
+        ]);
+        if (!project.data || project.data.id !== target.id) throw new PathError(project.status);
+        if (!releases.data) throw new PathError(releases.status);
+        return {
+          ...source,
+          kind: 'package' as const,
+          project: project.data,
+          releases: releases.data.items
+            .filter((item) => item.packageId === target.id)
+            .map(({ id, version }) => ({ id, version })),
+          next: releases.data.nextCursor,
+        };
+      }
+      return { ...source, kind: target.family === 'plugin' ? ('plugin' as const) : ('resource' as const) };
+    } catch (error) {
+      if ([400, 401, 403, 404, 410, 422].includes(status(error))) return null;
+      throw error;
+    }
+  });

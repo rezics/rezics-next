@@ -34,6 +34,8 @@ function topics(id: Section, scope: SectionSearchScope): string[] {
         m.settings_profile_avatar(),
         m.settings_profile_biography(),
         m.settings_profile_links(),
+        m.paths_heading(),
+        m.paths_namespaces(),
       ];
     case 'public-activity':
       return [
