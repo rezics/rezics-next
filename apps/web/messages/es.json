@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "No hay capítulos guardados en esta página.",
   "library_hosted_loading": "Cargando capítulos guardados…",
   "library_hosted_refresh": "Actualizar esta página",
+  "library_hosted_return": "Volver a los capítulos guardados",
+  "library_hosted_return_shelf": "Volver a la biblioteca",
   "library_hosted_retry": "Volver a cargar capítulos",
   "library_hosted_signed_out": "Inicia sesión para retomar la lectura.",
   "library_hosted_stale": "Esta página ha caducado. Abre los últimos capítulos guardados.",

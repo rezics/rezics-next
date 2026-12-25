@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "このページに保存した章はありません。",
   "library_hosted_loading": "保存した章を読み込み中…",
   "library_hosted_refresh": "このページを更新",
+  "library_hosted_return": "保存した章に戻る",
+  "library_hosted_return_shelf": "本棚に戻る",
   "library_hosted_retry": "保存した章を再読み込み",
   "library_hosted_signed_out": "ログインして保存した章から読み進めましょう。",
   "library_hosted_stale": "このページの有効期限が切れました。最近保存した章を開いてください。",

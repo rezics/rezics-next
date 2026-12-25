@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "No saved chapters on this page.",
   "library_hosted_loading": "Loading saved chapters…",
   "library_hosted_refresh": "Refresh this page",
+  "library_hosted_return": "Back to saved chapters",
+  "library_hosted_return_shelf": "Back to Library",
   "library_hosted_retry": "Retry saved chapters",
   "library_hosted_signed_out": "Sign in to resume your saved chapters.",
   "library_hosted_stale": "This page has expired. Open the latest saved chapters.",

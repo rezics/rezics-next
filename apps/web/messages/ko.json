@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "이 페이지에는 저장한 장이 없습니다.",
   "library_hosted_loading": "저장한 장을 불러오는 중…",
   "library_hosted_refresh": "이 페이지 새로고침",
+  "library_hosted_return": "저장한 챕터로 돌아가기",
+  "library_hosted_return_shelf": "서재로 돌아가기",
   "library_hosted_retry": "저장한 장 다시 불러오기",
   "library_hosted_signed_out": "로그인하여 저장한 장부터 이어 읽으세요.",
   "library_hosted_stale": "이 페이지가 만료되었습니다. 최근에 저장한 장을 여세요.",

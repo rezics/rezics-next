@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "Aucun chapitre enregistré sur cette page.",
   "library_hosted_loading": "Chargement des chapitres enregistrés…",
   "library_hosted_refresh": "Actualiser cette page",
+  "library_hosted_return": "Retour aux chapitres enregistrés",
+  "library_hosted_return_shelf": "Retour à la bibliothèque",
   "library_hosted_retry": "Recharger les chapitres",
   "library_hosted_signed_out": "Connectez-vous pour reprendre votre lecture.",
   "library_hosted_stale": "Cette page a expiré. Ouvrez les derniers chapitres enregistrés.",

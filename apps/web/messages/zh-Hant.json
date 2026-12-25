@@ -8214,6 +8214,8 @@
   "library_hosted_empty_page": "此頁沒有已儲存的章節。",
   "library_hosted_loading": "正在載入已儲存的章節…",
   "library_hosted_refresh": "重新整理此頁",
+  "library_hosted_return": "返回已儲存的章節",
+  "library_hosted_return_shelf": "返回書架",
   "library_hosted_retry": "重新載入章節",
   "library_hosted_signed_out": "登入後可從儲存的章節繼續閱讀。",
   "library_hosted_stale": "此頁已過期，請開啟最近儲存的章節。",
