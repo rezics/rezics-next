@@ -214,7 +214,7 @@ export const RetrySuggestedWork: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.addon_base_draft_note())).toBeVisible();
     await expect(canvas.getByRole('textbox', {name: m.catalogue_create_label()})).toHaveValue('Northern lights');
-    await userEvent.click(canvas.getByRole('button', {name: m.catalogue_create_submit()}));
+    await userEvent.click(canvas.getByRole('button', {name: m.rw_catalogue_review()}));
     await expect(await canvas.findByText(m.addon_create_review_base_included())).toBeVisible();
   },
 };
@@ -287,7 +287,7 @@ export const IndependentErrorTargets: Story = {
       );
       const row = await add(section, 'schema:inLanguage');
       await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'invalid language');
-      await userEvent.click(within(section).getByRole('button', { name: m.catalogue_create_submit() }));
+      await userEvent.click(within(section).getByRole('button', { name: m.rw_catalogue_review() }));
       const alert = await within(section).findByRole('alert');
       const correction = await within(alert).findByRole('link');
       const field = within(row).getByRole('textbox', { name: m.correction_value() });
@@ -352,7 +352,7 @@ export const RefreshFailureRetainsDraft: Story = {
     await userEvent.type(within(row).getByRole('textbox', { name: m.correction_value() }), 'ja');
     await confirmAddonCreation(canvasElement);
     await expect(canvas.findByText(m.catalogue_create_unavailable())).resolves.toBeVisible();
-    const submit = await canvas.findByRole('button', { name: m.catalogue_create_submit() });
+    const submit = await canvas.findByRole('button', { name: m.rw_catalogue_review() });
     await expect(submit).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
     await waitFor(() => expect(submit).toBeEnabled());

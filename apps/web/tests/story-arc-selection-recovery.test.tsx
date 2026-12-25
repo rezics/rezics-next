@@ -286,6 +286,7 @@ test('refused readings retire markup and callbacks, recovery retains sealed draf
     await decide(m.thread_authoring_stay());
     expect((input as HTMLInputElement).value).toBe('A real arc');
     expect(loads.at(-1)?.id).toBeUndefined();
+    await settle(() => button(m.rw_catalogue_review()).click());
     await settle(() => button(m.catalogue_create_submit()).click());
     const posts = () => fixture.creation.calls.filter((call) => call.method === 'POST').length;
     expect(posts()).toBe(1);

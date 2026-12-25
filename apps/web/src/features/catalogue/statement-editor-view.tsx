@@ -806,7 +806,8 @@ export function StatementFields({
   /** Classification supplies its own property heading, guidance and value. */
   classification?: boolean;
   pendingChoice?: boolean;
-  heading?: 'h2' | 'h4';
+  /** At level three the field names the property. Its citations and qualifiers sit one level below. */
+  heading?: 'h2' | 'h3' | 'h4';
   /** Make the current unsent controls removable, including the URL-first citation placeholder. */
   localDraft?: boolean;
   /** Keep nested control IDs attached to their statement holder as earlier rows are removed. */
@@ -1123,12 +1124,24 @@ export function StatementFields({
               valueControl
             ) : (
               <ContentItemFrame as="div" className="min-w-0 space-y-3">
-                <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
-                  {creation ? m.correction_value({}, o) : m.correction_replacement({}, o)}
-                </ContentItemHeading>
-                <p className="min-w-0 font-medium">
-                  {pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o)}
-                </p>
+                {Heading === 'h3' ? (
+                  <ContentItemHeading
+                    level={3}
+                    className={headingClassName}
+                    lang={pageText(definition?.labels, locale).lang ?? undefined}
+                  >
+                    {pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o)}
+                  </ContentItemHeading>
+                ) : (
+                  <>
+                    <ContentItemHeading level={Heading === 'h2' ? 2 : 4} className={headingClassName}>
+                      {creation ? m.correction_value({}, o) : m.correction_replacement({}, o)}
+                    </ContentItemHeading>
+                    <p className="min-w-0 font-medium">
+                      {pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o)}
+                    </p>
+                  </>
+                )}
                 <DefinitionGuideLink
                   locale={locale}
                   field
@@ -1205,7 +1218,7 @@ export function StatementFields({
             }
           >
             <ContentItemHeading
-              level={Heading === 'h4' ? 4 : 2}
+              level={Heading === 'h2' ? 2 : 4}
               className={classification && !draft.qualifiers?.length ? 'sr-only' : headingClassName}
             >
               {m.correction_qualifiers({}, o)}
@@ -1273,7 +1286,7 @@ export function StatementFields({
         className={`${sectionClassName} space-y-4`}
       >
         <ContentItemHeading
-          level={Heading === 'h4' ? 4 : 2}
+          level={Heading === 'h2' ? 2 : 4}
           className={classification && !draft.references.length ? 'sr-only' : headingClassName}
         >
           {m.correction_references({}, o)}

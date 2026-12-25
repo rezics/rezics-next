@@ -99,7 +99,7 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     await input(urls.at(-1)!, href);
   }
   async function confirm() {
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-addon-create-review]')).not.toBeNull();
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
   }
@@ -180,7 +180,7 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     );
     expect(panel.textContent).toContain(m.facts_reuse_stale());
     await act(async () => user.click(within(panel).getByRole('button', { name: m.candidate_cancel() })));
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(commands).toHaveLength(0);
     const review = host.querySelector('[data-addon-create-review]')!;
     expect(review.textContent).toContain('Reviewed expansion');
@@ -350,7 +350,7 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
     );
   }
   const canvas = () => within(host);
-  const submit = () => canvas().getByRole('button', { name: m.catalogue_create_submit() }) as HTMLButtonElement;
+  const submit = () => (canvas().queryByRole('button', {name:m.rw_catalogue_review()}) ?? canvas().getByRole('button', { name: m.catalogue_create_submit() })) as HTMLButtonElement;
   async function input(element: HTMLElement, value: string) {
     await act(async () => {
       const prototype =

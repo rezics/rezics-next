@@ -157,6 +157,12 @@ for (const readerInterrupted of [false, true]) {
   });
 }
 
+async function chooseKind(group: Element | null, label: string) {
+  const choice = group?.querySelector<HTMLElement>(`[role="radio"][aria-label="${label}"]`);
+  if (!choice) throw new Error('Expected released literary kind ' + label);
+  await act(async () => choice.click());
+}
+
 function button(scope: ParentNode, name: string) {
   const found = [...scope.querySelectorAll<HTMLButtonElement>('button')].find(
     (element) => element.textContent?.trim() === name,
@@ -190,6 +196,12 @@ function propertyControl(panel: HTMLElement, name: string) {
   expect(label.control).toBe(select);
   expect(panel.ownerDocument.getElementById(label.htmlFor)).toBe(select);
   return select;
+}
+
+function queuedAction(control: HTMLButtonElement) {
+  const key = Object.keys(control).find((entry) => entry.startsWith('__reactProps$'))!;
+  const click = Reflect.get(control, key).onClick;
+  return () => click({ type: 'click', currentTarget: control, preventDefault() {} });
 }
 
 function queuedSubmit(form: HTMLFormElement) {
@@ -321,7 +333,7 @@ test('Literary native corrections name only current scalar and citation controls
     };
     await render(h(LiteraryProfile, { locale: 'en', session: 'signed-in', ...fixture }));
     await until(() => !!host.querySelector('#create-type'));
-    await chooseSelect(host.querySelector('#create-type'), release.types['schema:Book']!.labels.en!);
+    await chooseKind(host.querySelector('#create-type'), m.work_franchise_kind_book());
     await input(host.querySelector<HTMLInputElement>('#create-label-0')!, 'Private title');
     const panel = initialPanel(host, m.literary_bibliography());
     const add = async (property: string) => {
@@ -352,7 +364,7 @@ test('Literary native corrections name only current scalar and citation controls
       `${escapedRow.id}-fact-value`,
       `${first.id}-fact-state`,
     ];
-    await click(m.catalogue_create_submit());
+    await click(m.rw_catalogue_review());
     if (host.querySelector('[data-literary-create-review]')) await click(m.catalogue_create_submit());
     await until(() => !!host.querySelector('[role="alert"] code'));
     const links = () => [...host.querySelectorAll<HTMLAnchorElement>('[role="alert"] a[href^="#"]')];
@@ -412,7 +424,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const { m } = await import('../src/paraglide/messages.js');
     const panel = (scope: ParentNode = host) => initialPanel(scope, m.literary_bibliography());
     const row = (scope: ParentNode = host) => factRow(scope)[0]!;
-    const type = (scope: ParentNode = host) => scope.querySelector<HTMLButtonElement>('button[id="create-type"]')!;
+    const type = (scope: ParentNode = host) => scope.querySelector<HTMLElement>('[id="create-type"]')!;
     const props = (fixture: ReturnType<typeof literaryFixture>) => ({
       locale: 'en',
       session: 'signed-in' as const,
@@ -436,7 +448,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       await click(m.correction_add(), panel());
     };
     const enter = async (wordCount = name('schema:wordCount')) => {
-      await chooseSelect(type(), literaryRelease.types['schema:Book']!.labels.en!);
+      await chooseKind(type(), m.work_franchise_kind_book());
       await input(host.querySelector<HTMLInputElement>('input[id="create-language-0"]')!, 'ja');
       await input(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!, '原語の作品名');
       await add(wordCount);
@@ -445,7 +457,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       await chooseSelect(unit, m.correction_unitless());
     };
     const confirm = async (scope: HTMLElement = host) => {
-      await click(m.catalogue_create_submit(), scope);
+      await click(m.rw_catalogue_review(), scope);
       if (scope.querySelector('[data-literary-create-review]')) await click(m.catalogue_create_submit(), scope);
     };
     const cite = 'https://Example.org/Original%2FSource?edition=First&language=ja#' + 'Bibliography'.repeat(25);
@@ -461,9 +473,9 @@ test('mounted Literary creation keeps the complete initial bibliography family a
         h('section', { 'data-create': 'right' }, h(LiteraryProfile, props(right))),
       ),
     );
-    await until(() => host.querySelectorAll('button[id="create-type"]').length === 2);
+    await until(() => host.querySelectorAll('[id="create-type"]').length === 2);
     const mounts = [...host.querySelectorAll<HTMLElement>('[data-create]')];
-    for (const mount of mounts) await chooseSelect(type(mount), literaryRelease.types['schema:Book']!.labels.en!);
+    for (const mount of mounts) await chooseKind(type(mount), m.work_franchise_kind_book());
     const selectors = mounts.map((mount) => propertyControl(panel(mount), m.refinement_property()));
     expect(selectors[0]!.id).not.toBe(selectors[1]!.id);
     expect(left.calls).toHaveLength(2);
@@ -511,8 +523,8 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     expect(labelledInput(replacement(), m.correction_amount()).value).toBe('');
     expect(labelledInput(sibling, m.correction_value()).value).toBe('ja');
     const oldType = queuedInput(labelledInput(replacement(), m.correction_amount()));
-    await chooseSelect(type(), literaryRelease.types['schema:BookSeries']!.labels.en!);
-    await chooseSelect(type(), literaryRelease.types['schema:Book']!.labels.en!);
+    await chooseKind(type(), m.work_franchise_kind_book_series());
+    await chooseKind(type(), m.work_franchise_kind_book());
     await act(async () => oldType('+99999'));
     expect(labelledInput(replacement(), m.correction_amount()).value).toBe('');
     await input(labelledInput(replacement(), m.correction_amount()), '+16000');
@@ -637,13 +649,16 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     const bookId = row().id;
     const offered = async () => (await selectOptions(field())).map((option) => option.textContent);
     expect(await offered()).not.toContain(name('schema:wordCount'));
-    await chooseSelect(type(), literaryRelease.types['schema:BookSeries']!.labels.en!);
+    await chooseKind(type(), m.work_franchise_kind_book_series());
     expect(factRow(panel())).toHaveLength(0);
     expect(await offered()).not.toContain(name('schema:wordCount'));
     await add(name('wdt:P2635'));
     await input(labelledInput(row(), m.correction_amount()), '+6');
     const seriesId = row().id;
-    await chooseSelect(type(), literaryRelease.types['schema:Book']!.labels.en!);
+    const seriesTitle = host.querySelector<HTMLInputElement>('#create-label-0')!;
+    expect(seriesTitle.value).toBe('');
+    await input(seriesTitle, 'Six stories');
+    await chooseKind(type(), m.work_franchise_kind_book());
     expect(row().id).toBe(bookId);
     expect(labelledInput(row(), m.correction_amount()).value).toBe('+12000');
     for (let index = 1; index < 12; index++) await add(name('schema:inLanguage'));
@@ -655,8 +670,9 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     expect(panel().querySelectorAll('section[id^="literary-fact-"]')).toHaveLength(11);
     expect(button(panel(), m.correction_add()).disabled).toBe(false);
     expect(await offered()).toContain(name('schema:wordCount'));
-    await chooseSelect(type(), literaryRelease.types['schema:BookSeries']!.labels.en!);
+    await chooseKind(type(), m.work_franchise_kind_book_series());
     expect(row().id).toBe(seriesId);
+    expect(host.querySelector<HTMLInputElement>('#create-label-0')!.value).toBe('Six stories');
     expect(labelledInput(row(), m.correction_amount()).value).toBe('+6');
     await chooseSelect(
       row().querySelector<HTMLButtonElement>(`button[aria-label="${m.correction_unit()}"]`)!,
@@ -711,11 +727,11 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       client.getQueriesData({ queryKey: ['literary-profile'] }).some(([, data]) => (data as LiteraryRead)?.ok),
     ).toBe(true);
     for (const result of ['refused', 'throw', 'current'] as const) {
-      expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+      expect(button(host, m.rw_catalogue_review()).disabled).toBe(true);
       recovery = result;
       await click(m.correction_reload());
       await until(
-        () => !button(host, result === 'current' ? m.catalogue_create_submit() : m.correction_reload()).disabled,
+        () => !button(host, result === 'current' ? m.rw_catalogue_review() : m.correction_reload()).disabled,
       );
       expect(invalidPosts()).toHaveLength(1); // A definitions retry is read-only.
       expect(row()).toBe(invalidRow);
@@ -724,7 +740,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       expect(labelledInput(invalidRow, m.correction_amount()).value).toBe('+12000');
     }
     await until(() => !host.textContent!.includes(m.catalogue_create_unavailable()));
-    await click(m.catalogue_create_submit());
+    await click(m.rw_catalogue_review());
     expect(invalidPosts()).toHaveLength(1); // The retained fact is rejected against the newly successful release.
 
     // A failed refresh retains the original row; successful removal of its definition shows stale/remove.
@@ -792,7 +808,8 @@ test('mounted Literary creation keeps the complete initial bibliography family a
         expect(panel().disabled).toBe(scenario === 'stale');
       } else {
         expect(host.querySelector('form')).toBeNull();
-        expect(host.querySelector(`a[href*="${literaryWorkId}"]`)).toBeNull();
+        expect(host.querySelector(`a[href*="/subjects/${literaryWorkId}/"]`)).toBeNull();
+        expect(host.querySelector(`a[href*="work=${literaryWorkId}"]`)).not.toBeNull();
         const before = fixture.calls.length;
         await click(m.catalogue_retry_loading_result());
         await until(() => !button(host, m.catalogue_retry_loading_result()).disabled);
@@ -804,8 +821,8 @@ test('mounted Literary creation keeps the complete initial bibliography family a
 
     const signedOut = literaryFixture();
     await show(signedOut, 'signed-out');
-    expect(host.textContent).toContain(m.catalogue_create_signed_out());
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    expect(host.textContent).toContain(m.identity_intake_authority_guest());
+    expect(host.querySelector('#create-subject-submit')).toBeNull();
     expect(signedOut.calls).toHaveLength(2);
     for (const [scenario, message] of [
       ['empty', m.catalogue_create_empty()],
@@ -851,7 +868,7 @@ test('mounted Literary creation keeps the complete initial bibliography family a
         };
       };
       await show(fixture);
-      await chooseSelect(type(), literaryRelease.types['schema:Book']!.labels.en!);
+      await chooseKind(type(), m.work_franchise_kind_book());
       await add(name('schema:wordCount'));
       expect(factRow(panel())).toHaveLength(1);
       expect(traversals).toBe(0);
@@ -887,13 +904,14 @@ test('mounted Literary creation keeps the complete initial bibliography family a
     await reader('00000000-0000-4000-8000-000000000001');
     await until(() => !!type());
     await enter();
-    await click(m.catalogue_create_submit());
+    await click(m.rw_catalogue_review());
     await until(() => !!host.querySelector('[data-literary-create-review]'));
-    const saved = queuedSubmit(host.querySelector('form')!);
+    const confirmButton = button(host, m.catalogue_create_submit());
+    const saved = queuedAction(confirmButton);
     const pendingAmount = queuedInput(labelledInput(row(), m.correction_amount()));
     const pendingCitation = queuedInput(labelledInput(row(), m.correction_url()));
     await act(async () => {
-      void saved({ preventDefault() {} });
+      void saved();
       pendingAmount('+99999');
       pendingCitation('https://stale.test');
     });
@@ -917,11 +935,11 @@ test('mounted Literary creation keeps the complete initial bibliography family a
       });
     });
     await act(async () => {
-      await saved({ preventDefault() {} });
+      await saved();
     });
     expect(writes).toBe(1);
     expect(host.querySelector(`a[href*="${literaryWorkId}"]`)).toBeNull();
-    expect(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!.value).toBe('');
+    expect(host.querySelector('input[id="create-label-0"]')).toBeNull();
   });
 });
 
@@ -1079,7 +1097,7 @@ test('Literary creation uses current parent subject.create observation without i
     const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
     const { allowedCreateAuthority } = await import('../src/features/catalogue/identity-intake');
     const { m } = await import('../src/paraglide/messages.js');
-    const type = () => host.querySelector<HTMLButtonElement>('button[id="create-type"]')!;
+    const type = () => host.querySelector<HTMLElement>('[id="create-type"]')!;
     const posts = (fixture: ReturnType<typeof literaryFixture>) =>
       fixture.calls.filter((call) => call.method === 'POST' && call.path === '/v1/subjects');
     const props = (fixture: ReturnType<typeof literaryFixture>) => ({
@@ -1098,7 +1116,7 @@ test('Literary creation uses current parent subject.create observation without i
       await until(() => !!type());
     };
     const enter = async () => {
-      await chooseSelect(type(), literaryRelease.types['schema:Book']!.labels.en!);
+      await chooseKind(type(), m.work_franchise_kind_book());
       await input(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!, 'Eligible book');
       await chooseSelect(
         propertyControl(initialPanel(host, m.literary_bibliography()), m.refinement_property()),
@@ -1112,16 +1130,17 @@ test('Literary creation uses current parent subject.create observation without i
       );
     };
 
-    const availableTypes = async () => (await selectOptions(type())).map((item) => item.textContent);
+    const availableTypes = () => [...type().querySelectorAll('[role=radio]')].map((item) => item.getAttribute('aria-label'));
     const unavailable = literaryFixture();
     let authority: CreateAuthority = { state: 'unknown', reason: 'unavailable' };
     unavailable.transport.eligibility = async () => authority;
     await show(unavailable);
     await until(() => host.textContent!.includes(m.identity_intake_authority_unknown()));
-    const choices = await availableTypes();
-    expect(choices).toContain(literaryRelease.types['schema:Book']!.labels.en!);
-    expect(choices).toContain(literaryRelease.types['schema:BookSeries']!.labels.en!);
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    const choices = availableTypes();
+    expect(choices).toContain(m.work_franchise_kind_book());
+    expect(choices).toContain(m.work_franchise_kind_book_series());
+    await chooseKind(type(), m.work_franchise_kind_book());
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(true);
     expect(posts(unavailable)).toHaveLength(0);
     await input(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!, 'Kept draft');
     expect(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!.value).toBe('Kept draft');
@@ -1129,20 +1148,21 @@ test('Literary creation uses current parent subject.create observation without i
     await click(m.identity_intake_authority_retry());
     await until(() => host.textContent!.includes(m.identity_intake_authority_allowed()));
     expect(host.querySelector<HTMLInputElement>('input[id="create-label-0"]')!.value).toBe('Kept draft');
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(false);
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(false);
 
     const refused = literaryFixture();
     refused.transport.eligibility = async () => ({ state: 'refused', reason: 'permission' });
     await show(refused);
     await until(() => host.textContent!.includes(m.identity_intake_authority_refused_permission()));
-    expect(await availableTypes()).toContain(literaryRelease.types['schema:Book']!.labels.en!);
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    expect(availableTypes()).toContain(m.work_franchise_kind_book());
+    await chooseKind(type(), m.work_franchise_kind_book());
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(true);
     expect(posts(refused)).toHaveLength(0);
 
     await show(literaryFixture(), 'signed-out');
     expect(host.textContent).toContain(m.identity_intake_authority_guest());
     expect(host.textContent).not.toContain(m.identity_intake_authority_refused_permission());
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    expect(host.querySelector('#create-subject-submit')).toBeNull();
 
     const revoked = literaryFixture();
     let current: CreateAuthority = allowedCreateAuthority;
@@ -1150,7 +1170,7 @@ test('Literary creation uses current parent subject.create observation without i
     await show(revoked);
     await until(() => host.textContent!.includes(m.identity_intake_authority_allowed()));
     await enter();
-    await click(m.catalogue_create_submit());
+    await click(m.rw_catalogue_review());
     await until(() => !!host.querySelector('[data-literary-create-review]'));
     expect(posts(revoked)).toHaveLength(0);
     current = { state: 'refused', reason: 'permission' };
@@ -1170,7 +1190,7 @@ test('Literary creation uses current parent subject.create observation without i
     await show(denied);
     await until(() => host.textContent!.includes(m.identity_intake_authority_allowed()));
     await enter();
-    await click(m.catalogue_create_submit());
+    await click(m.rw_catalogue_review());
     await until(() => !!host.querySelector('[data-literary-create-review]'));
     await click(m.catalogue_create_submit());
     await until(() => host.textContent!.includes(m.catalogue_create_denied()));
@@ -1195,7 +1215,8 @@ test('Literary creation uses current parent subject.create observation without i
       }),
     );
     await until(() => !!type() && pending.length === 1);
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    await chooseKind(type(), m.work_franchise_kind_book());
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(true);
     await render(
       h(CandidateReaderBoundary, {
         observed: observed('00000000-0000-4000-8000-000000000002'),
@@ -1204,12 +1225,13 @@ test('Literary creation uses current parent subject.create observation without i
       }),
     );
     await until(() => !!type() && pending.length === 2);
+    await chooseKind(type(), m.work_franchise_kind_book());
     await act(async () => pending[0]!(allowedCreateAuthority));
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(true);
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(true);
     expect(host.textContent).not.toContain(m.identity_intake_authority_allowed());
     await act(async () => pending[1]!(allowedCreateAuthority));
     await until(() => host.textContent!.includes(m.identity_intake_authority_allowed()));
-    expect(button(host, m.catalogue_create_submit()).disabled).toBe(false);
+    expect(button(host, m.rw_catalogue_review()).disabled).toBe(false);
 
     const existing = literaryFixture('ready', 'en', 'schema:Book', true);
     await render(null);

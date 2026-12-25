@@ -43,9 +43,9 @@ export async function readBookCatalogue<Locale extends string>(
 }
 
 /** Search owns query admission, filtering, native pagination and result rendering. */
-export function bookDiscoveryHref(locale: string, type: BookCatalogueType): string {
+export function bookDiscoveryHref(locale: string, type: BookCatalogueType, query = ''): string {
   return discoverySearchHref(locale, {
-    query: '',
+    query,
     type,
     facets: {},
     cursor: undefined,

@@ -321,6 +321,8 @@ async function mountStoryArcCreate(options: {
     fixture,
     render,
     submit: async () => {
+      const review = canvas().queryByRole('button', {name:m.rw_catalogue_review()});
+      if(review) return act(async () => user.click(review));
       const retry = canvas().queryByRole('button', { name: m.catalogue_create_retry() });
       if (retry) return act(async () => user.click(retry));
       await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -345,7 +347,7 @@ test('refused, unknown and guest Story Arc eligibility keep admitted work descri
     expect(guest.host.textContent).toContain('The actual parent series');
     expect(guest.canvas().getByRole('textbox', { name: guest.m.catalogue_create_label() })).toBeDefined();
     expect(
-      (guest.canvas().getByRole('button', { name: guest.m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (guest.canvas().getByRole('button', { name: guest.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(guest.commands).toHaveLength(0);
   } finally {
@@ -366,7 +368,7 @@ test('refused, unknown and guest Story Arc eligibility keep admitted work descri
       page.user.type(page.canvas().getByRole('textbox', { name: page.m.catalogue_create_label() }), 'Kept draft'),
     );
     expect(
-      (page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(page.commands).toHaveLength(0);
 
@@ -381,7 +383,7 @@ test('refused, unknown and guest Story Arc eligibility keep admitted work descri
       (page.canvas().getByRole('textbox', { name: page.m.catalogue_create_label() }) as HTMLInputElement).value,
     ).toBe('Kept draft');
     expect(
-      (page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(page.commands).toHaveLength(0);
   } finally {
@@ -491,7 +493,7 @@ test('viewer replacement drops a late allowed Story Arc observation', async () =
       page.m.identity_intake_authority_refused_permission(),
     );
     expect(
-      (page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(page.commands).toHaveLength(0);
   } finally {

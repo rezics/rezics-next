@@ -84,7 +84,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
     });
   }
   async function confirm() {
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-screen-create-review]')).not.toBeNull();
     expect(host.textContent).toContain(m.screen_profile_review_membership());
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -124,7 +124,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
     await act(async () => user.click(within(panel).getByRole('checkbox', { name: name('schema:inLanguage') })));
     await act(async () => user.click(within(panel).getByRole('button', { name: m.facts_reuse_apply() })));
     expect(within(languageRow).getAllByRole('group', { name: /Citations/ })).toHaveLength(2);
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
     expect(fixture.creation.calls.some((call) => call.method === 'POST')).toBe(false);
     const reviewed = host.querySelector('[data-screen-create-review]')!;
     expect(reviewed.textContent).toContain('schema:Movie');
@@ -476,6 +476,8 @@ async function mountScreenCreate(options: {
       );
     },
     async submit() {
+      const review = canvas().queryByRole('button', {name:m.rw_catalogue_review()});
+      if(review) return act(async () => user.click(review));
       const retry = canvas().queryByRole('button', { name: m.catalogue_create_retry() });
       if (retry) return act(async () => user.click(retry));
       await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
@@ -652,7 +654,7 @@ test('viewer replacement drops a late allowed Screen observation', async () => {
       page.m.identity_intake_authority_refused_permission(),
     );
     expect(
-      (page.canvas().getByRole('button', { name: page.m.catalogue_create_submit() }) as HTMLButtonElement).disabled,
+      (page.canvas().getByRole('button', { name: page.m.rw_catalogue_review() }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(page.commands).toHaveLength(0);
   } finally {

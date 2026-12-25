@@ -35,7 +35,10 @@ export function CreateAuthorityStatus({
   const options = { locale: locale as never };
   const reasonId = useId();
   const signIn = (
-    <a className="underline" href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`}>
+    <a
+      className="inline-flex font-medium underline underline-offset-4"
+      href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`}
+    >
       {m.account_sign_in({}, options)}
     </a>
   );

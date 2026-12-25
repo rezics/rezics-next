@@ -355,7 +355,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
     expect(gameCreations).toEqual([]);
     const readsBeforeCreate = creation.calls.filter((call) => call.method === 'GET').length;
     expect(readsBeforeCreate).toBe(2);
-    await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(within(host).getByRole('button', { name: m.rw_catalogue_review() })));
     expect(host.querySelector('[data-game-create-review]')).not.toBeNull();
     expect(gameCreations).toEqual([]);
     await act(async () => user.click(within(host).getByRole('button', { name: m.catalogue_create_submit() })));
@@ -1046,17 +1046,17 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(0);
     await chooseSelect(select, fixture.release.types['schema:VideoGame']!.labels.en!);
     const term = host.querySelector<HTMLInputElement>('#create-label-1')!;
-    await click(button(m.catalogue_create_submit()));
+    await click(button(m.rw_catalogue_review()));
     expect(host.querySelector('[data-game-create-review]')).not.toBeNull();
     await click(button(m.catalogue_create_submit()));
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_unavailable()));
     expect(term.isConnected).toBe(true);
     expect(term.value).toBe('灯り');
-    expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(true);
+    expect((button(m.rw_catalogue_review()) as HTMLButtonElement).disabled).toBe(true);
     expect(host.querySelectorAll('[data-slot="game-initial-fact"]')).toHaveLength(2);
     unavailable = false;
     await click(button(m.correction_reload()));
-    await waitFor(() => expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((button(m.rw_catalogue_review()) as HTMLButtonElement).disabled).toBe(false));
     const links = [...host.querySelectorAll<HTMLAnchorElement>('[role="alert"] li a')];
     expect(links).toHaveLength(2);
     expect(links.every((link) => link.textContent?.includes('2'))).toBe(true);
@@ -1075,7 +1075,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
     await type(targets[0]!, 'fr');
     await type(targets[1]!, 'https://example.test/corrected');
     mode = 'conflict';
-    await click(button(m.catalogue_create_submit()));
+    await click(button(m.rw_catalogue_review()));
     await click(button(m.catalogue_create_submit()));
     expect((button(m.catalogue_create_submit()) as HTMLButtonElement).disabled).toBe(true);
     await click(button(m.catalogue_create_review_new()));
@@ -1088,7 +1088,7 @@ test('Game creation recovers rejected multilingual drafts and exact corrections 
           Object.keys(node).find((key) => key.startsWith('__reactProps'))!,
         ).onChange,
     );
-    await click(button(m.catalogue_create_submit()));
+    await click(button(m.rw_catalogue_review()));
     await click(button(m.catalogue_create_submit()));
     const sealed = structuredClone(commands.at(-1));
     for (const pending of [true, false]) {

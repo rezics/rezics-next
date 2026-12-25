@@ -255,7 +255,7 @@ async function fillAndAssertOwnedControls(canvasElement: HTMLElement) {
   return canvas;
 }
 async function reviewAndSubmit(canvas: Canvas) {
-  const submit = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+  const submit = canvas.getByRole('button', { name: m.rw_catalogue_review() });
   submit.focus();
   await userEvent.keyboard('{Enter}');
   const review = await canvas.findByRole('region', { name: m.people_profile_review_title() });

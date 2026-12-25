@@ -132,7 +132,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await act(async () => user.type(within(region).getByRole('textbox', { name: m.catalogue_create_label() }), label));
   }
   async function submit(region = host) {
-    await act(async () => user.click(within(region).getByRole('button', { name: m.catalogue_create_submit() })));
+    await act(async () => user.click(within(region).getByRole('button', { name: m.rw_catalogue_review() })));
     if (region.querySelector('[data-people-create-review]'))
       await act(async () => user.click(within(region).getByRole('button', { name: m.catalogue_create_submit() })));
   }
@@ -394,7 +394,7 @@ test('whole Person and Organization creation families retain exact facts, indepe
       await act(async () => user.type(cite, 'https://example.org/rejected'));
       await submit();
       await waitFor(() => expect(host.textContent).toContain(m.correction_unavailable()));
-      expect(canvas().getByRole('button', { name: m.catalogue_create_submit() }).hasAttribute('disabled')).toBe(true);
+      expect(canvas().getByRole('button', { name: m.rw_catalogue_review() }).hasAttribute('disabled')).toBe(true);
       const link = canvas().getByRole('link', {
         name: new RegExp(`${name(fixture, 'schema:url')}.*${m.correction_url()}`),
       });

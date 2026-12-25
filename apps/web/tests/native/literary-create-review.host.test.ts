@@ -8,7 +8,7 @@ import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 const suite = catalogueCreationSuite('literary-create-review');
 
 async function addFact(page: Page, label: string) {
-  const facts = page.getByRole('group', { name: 'Bibliography and stated quantities' });
+  const facts = page.locator('[data-literary-property]');
   await chooseBrowserSelect(facts.getByRole('combobox', { name: 'Property', exact: true }), label);
   await facts.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
 }
@@ -19,7 +19,7 @@ suite.test('Literary creation reviews grouped evidence, copies a reference, and 
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
   await page.locator('form').waitFor({ state: 'visible' });
-  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'book');
+  await page.getByRole('radio', { name: m.work_franchise_kind_book(), exact: true }).click();
   const token = crypto.randomUUID().slice(0, 8);
   const source = `https://example.org/book-source/${token}`;
   const label = `Native evidenced book ${token}`;
