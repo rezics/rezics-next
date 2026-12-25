@@ -32,6 +32,12 @@ async function start() {
     root.render(<LocalTab />);
     return;
   }
+  const noteId = /^#note=([a-f\d-]{36})$/.exec(route)?.[1];
+  if (noteId) {
+    const { NoteTab } = await import('./NoteTab');
+    root.render(<NoteTab id={noteId} />);
+    return;
+  }
   const id = /^#item=([a-f\d-]{36})$/.exec(route)?.[1];
   if (!id) {
     root.render(<NewTab updates={route === '#updates'} />);
