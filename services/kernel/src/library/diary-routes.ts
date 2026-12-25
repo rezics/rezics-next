@@ -182,6 +182,7 @@ export function diaryRoutes(
               }),
             ),
             cursor: t.Optional(token),
+            startAt: t.Optional(id),
             year: t.Optional(t.Numeric({ minimum: 1, maximum: 9999, multipleOf: 1 })),
             month: t.Optional(
               t.Union([t.Literal('unallocated'), t.Numeric({ minimum: 1, maximum: 12, multipleOf: 1 })]),
@@ -193,7 +194,7 @@ export function diaryRoutes(
           set.headers['cache-control'] = 'private, no-store';
           const query = new URL(request.url).searchParams;
           for (const name of query.keys())
-            if (!['limit', 'cursor', 'year', 'month'].includes(name) || query.getAll(name).length !== 1)
+            if (!['limit', 'cursor', 'startAt', 'year', 'month'].includes(name) || query.getAll(name).length !== 1)
               throw new ProblemError('invalid_request');
         },
         response: { 200: diaryPageSchema, ...failures() },

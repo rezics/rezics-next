@@ -29,8 +29,8 @@ import {
   createDiaryNavigation,
   diaryRows,
   readDiaryNavigation,
-  type DiaryKey,
   type DiaryNavigation,
+  type DiarySeek,
 } from './diary-store.ts';
 
 type Dependencies = {
@@ -289,6 +289,8 @@ export function createDiaryReads(deps: Dependencies) {
       const owner = ownerOf(actor);
       const limit = sizeOf(options);
       const filter = filterOf(options);
+      if (options.startAt !== undefined && (options.cursor !== undefined || routeOf(options.startAt) === null))
+        throw new ProblemError('invalid_request');
       const route = routeOf(owner.accountId)!;
       deadline = Math.min(deadline, deadlineFor(Math.max(1, deadline - Date.now())));
       const alive = () => {
@@ -306,7 +308,7 @@ export function createDiaryReads(deps: Dependencies) {
             deadline,
           }),
         );
-        let after: DiaryKey | null = null;
+        let seek: DiarySeek = options.startAt ? { startAt: options.startAt } : null;
         let navigation: DiaryNavigation | null = null;
         const before = await snapshot(owner, deadline, async (client, epoch, now) => {
           alive();
@@ -315,12 +317,12 @@ export function createDiaryReads(deps: Dependencies) {
             const decoded = decode(owner, options.cursor, now, limit, filter);
             if (decoded.epoch !== epoch || decoded.revision !== revision) throw new ProblemError('stale_cursor');
             navigation = await currentNavigation(client, owner, decoded.id, epoch, now);
-            after = decoded.after;
+            seek = decoded.after;
           }
           return {
             epoch,
             revision,
-            rows: await diaryRows(client, route, owner.accountId, after, limit + 1, filter),
+            rows: await diaryRows(client, route, owner.accountId, seek, limit + 1, filter),
           };
         });
         const shown = before.rows.slice(0, limit);
@@ -340,7 +342,7 @@ export function createDiaryReads(deps: Dependencies) {
         navigation = await snapshot(owner, deadline, async (client, epoch, now) => {
           alive();
           if (epoch !== before.epoch) throw new ProblemError('stale_cursor');
-          const current = await diaryRows(client, route, owner.accountId, after, limit + 1, filter);
+          const current = await diaryRows(client, route, owner.accountId, seek, limit + 1, filter);
           if (filter && (await reportedYearRevision(client, route, owner.accountId)) !== before.revision)
             throw new ProblemError('conflict');
           if (JSON.stringify(current) !== JSON.stringify(before.rows)) throw new ProblemError('conflict');
