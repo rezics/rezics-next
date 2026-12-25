@@ -20,6 +20,10 @@ its reports. A Subject is never converted to a board, thread or post target. An 
 `/moderation/workbench?queue=appeals&place={boardId}&case={appealId}` with the same cursor. Native `inspect` must select that exact ID independently of the pending page, including
 resolved appeals. Missing inspection is unavailable and never triggers scanning or a refill. This report case page does not imply a platform-wide appeal.
 
+A case opened from [Staff tasks](../staff/README.md) returns to that staff visit. A catalogue case opened from
+the workbench returns to the originating catalogue filter, order and page. Bind the return to the adjacent
+history entries and reader. Recheck the list on arrival. Opening an independent link grants no return state.
+
 ## Team coordination
 
 A publication, Realm or exact catalogue case displays the current assignment and the ten most recent internal
