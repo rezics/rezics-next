@@ -6,6 +6,7 @@ import {
   type DeveloperOrganization,
   validDeveloperClaims,
   isDeveloperClientId,
+  isDirectoryAppId,
   developerFeedbackKinds,
   developerPublication,
   type DeveloperPublication,
@@ -79,7 +80,7 @@ function client(value: unknown): value is Client {
   if (!record(value) || Object.keys(value).length !== 9) return false;
   const { app_id, client_id, name, platform, redirect_uri, claims } = value;
   return (
-    identifier(app_id) &&
+    isDirectoryAppId(app_id) &&
     typeof client_id === 'string' &&
     isDeveloperClientId(client_id) &&
     typeof name === 'string' &&

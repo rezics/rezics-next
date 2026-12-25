@@ -1,6 +1,6 @@
 import { directoryAppTarget, type DirectoryApp } from '@rezics/auth-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
-import { ArrowUpRight, Check, Globe, Info, Link2, Monitor, Smartphone, UserRound } from 'lucide-react';
+import { ArrowUpRight, Check, Globe, Info, Link2, Monitor, Smartphone } from 'lucide-react';
 import { useState, type Ref } from 'react';
 import { appDirectoryMessages } from './app-directory-messages';
 import { AppPublisher } from './app-directory-publisher';
@@ -73,14 +73,13 @@ export function AppDetail({ app, locale, headingRef }: Listing & { headingRef: R
         <bdi dir="ltr" className="select-all font-mono text-sm">
           {new URL(app.homepage).origin}
         </bdi>
-        {app.organization ? (
-          <AppPublisher organization={app.organization} locale={locale} />
-        ) : (
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <UserRound size={16} aria-hidden="true" className="shrink-0" />
-            {t.personal}
-          </p>
-        )}
+        <AppPublisher organization={app.organization} locale={locale} />
+        <div className="grid gap-1 text-sm text-muted-foreground">
+          {developerMessages(locale).appId}
+          <code className="text-xs select-all" dir="ltr">
+            {app.app_id}
+          </code>
+        </div>
         <CopyListing app={app} locale={locale} />
       </div>
       <section className="grid gap-3">
