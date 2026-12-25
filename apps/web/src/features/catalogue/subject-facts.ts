@@ -7,6 +7,7 @@ import {
   statementInput,
   validateStatement,
   type EditorRead,
+  type EditorTransport,
   type ProposalCommand,
   type ProposalResult,
   type StatementInput,
@@ -41,7 +42,7 @@ export type ChangedFactView = {
 };
 export type FactOutcomeKind = 'proposed' | 'selected' | 'refused' | 'uncertain' | 'editable';
 export type ChangedSetReview = { status: 'closed' } | { status: 'current' | 'stale'; fingerprint: string };
-export type FactsTransport = {
+export type FactsTransport = Pick<EditorTransport, 'readReports'> & {
   read: () => Promise<EditorRead>;
   propose: (command: FactCommand) => Promise<FactResult>;
 };

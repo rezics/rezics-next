@@ -1,3 +1,4 @@
+import type { SourceUpdatesReadResult } from './source-updates-contract';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import type { BatchStatement } from '@rezics/definitions/bulk';
@@ -37,6 +38,7 @@ export type ProposalResult =
     };
 
 export type EditorTransport = {
+  readReports?: ((signal: AbortSignal) => Promise<SourceUpdatesReadResult>) | undefined;
   read: () => Promise<EditorRead>;
   propose: (command: ProposalCommand) => Promise<ProposalResult>;
 };
