@@ -1,6 +1,6 @@
+import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { ResourceDetails } from '../../resource-details';
-import { FormFields } from '@rezics/ui/form-layout';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
 import { CreateSubjectChoices } from './create-subject-choices';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
@@ -10,9 +10,7 @@ import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } fro
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import {
   useId,
   useLayoutEffect,
@@ -1366,93 +1364,32 @@ function CreateSubjectFormLive({
                         }
                       >
                         {m.catalogue_create_terms({}, options)}
-                        {row.language.trim() && (
-                          <bdi className="ms-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
-                            {row.language}
-                          </bdi>
+                        {rows.length > 1 && (
+                          <span className="ms-2 tabular-nums text-muted-foreground">{index + 1}</span>
                         )}
                       </legend>
-                      <FormFields className="sm:gap-x-6">
-                        {(['label', 'language', 'description', 'aliases'] as const).map((field) => {
-                          const id = `create-${field}-${index}`;
-                          const describedBy =
-                            [
-                              field !== 'description' ? `${id}-help` : undefined,
-                              invalid(id) ? `${id}-error` : undefined,
-                            ]
-                              .filter(Boolean)
-                              .join(' ') || undefined;
-                          const label =
-                            field === 'language'
-                              ? m.catalogue_create_language({}, options)
-                              : field === 'label'
-                                ? titleChoices
-                                  ? m.work_names_label({}, options)
-                                  : m.catalogue_create_label({}, options)
-                                : field === 'description'
-                                  ? m.catalogue_create_description({}, options)
-                                  : m.catalogue_create_aliases({}, options);
-                          return (
-                            <Field key={field} className="min-w-0" data-invalid={invalid(id) || undefined}>
-                              <FieldLabel htmlFor={id}>{label}</FieldLabel>
-                              {field === 'aliases' ? (
-                                <Textarea
-                                  id={id}
-                                  className="min-h-10 text-base sm:text-sm"
-                                  value={row[field]}
-                                  rows={3}
-                                  aria-invalid={invalid(id)}
-                                  aria-describedby={describedBy}
-                                  onChange={(event) => update(index, field, event.target.value)}
-                                />
-                              ) : (
-                                <Input
-                                  id={id}
-                                  className="text-base sm:text-sm"
-                                  value={row[field]}
-                                  maxLength={field === 'language' ? 64 : 250}
-                                  required={field === 'language' || field === 'label'}
-                                  aria-invalid={invalid(id)}
-                                  aria-describedby={describedBy}
-                                  onChange={(event) => update(index, field, event.target.value)}
-                                />
-                              )}
-                              {field === 'label' &&
-                                (titleChoices ? (
-                                  <FieldDescription id={`${id}-help`} className="empty:hidden">
-                                    {titleChoices.lookup(type, row.label.trim())}
-                                  </FieldDescription>
-                                ) : (
-                                  <FieldDescription id={`${id}-help`}>
-                                    {(index !== 0 || !directIdentityIntake) && (
-                                      <>{m.catalogue_create_duplicate_help({}, options)} </>
-                                    )}
-                                    <a
-                                      className="inline-flex items-center text-primary underline underline-offset-4"
-                                      href={`/${locale}/search${row.label.trim() ? `?q=${encodeURIComponent(row.label.trim())}` : ''}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                    >
-                                      {m.catalogue_create_search({}, options)}
-                                      <span className="sr-only"> · {m.guide_new_tab({}, options)}</span>
-                                    </a>
-                                  </FieldDescription>
-                                ))}
-                              {field === 'language' && (
-                                <FieldDescription id={`${id}-help`}>
-                                  {m.catalogue_create_language_help({}, options)}
-                                </FieldDescription>
-                              )}
-                              {field === 'aliases' && (
-                                <FieldDescription id={`${id}-help`}>
-                                  {m.catalogue_create_aliases_help({}, options)}
-                                </FieldDescription>
-                              )}
-                              {invalid(id) && <FieldError id={`${id}-error`}>{guidance(id, field, index)}</FieldError>}
-                            </Field>
-                          );
+                      <CatalogueNameFields
+                        term={row}
+                        locale={locale}
+                        additional={index > 0}
+                        bounded
+                        nameLabel={
+                          titleChoices ? m.work_names_label({}, options) : m.catalogue_create_label({}, options)
+                        }
+                        control={(field) => `create-${field}-${index}`}
+                        feedback={(id, field) => ({
+                          'aria-invalid': invalid(id),
+                          error: invalid(id) ? guidance(id, field, index) : undefined,
                         })}
-                      </FormFields>
+                        onChange={(field, value) => update(index, field, value)}
+                        lookup={
+                          titleChoices ? (
+                            titleChoices.lookup(type, row.label.trim())
+                          ) : (
+                            <CatalogueNameLookup locale={locale} name={row.label} />
+                          )
+                        }
+                      />
                       {rows.length > 1 && (
                         <Button
                           type="button"

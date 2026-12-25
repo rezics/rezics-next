@@ -192,10 +192,12 @@ async function enterOrganization(canvas: Canvas) {
 }
 
 function urlFields(canvas: Canvas) {
-  const group = canvas.getByRole('group', { name: urlLabel() });
+  const group = canvas.getByRole('button', { name: m.people_profile_remove_fact() }).closest('section')!;
   const fact = within(group);
-  const valueSection = fact.getByRole('heading', { name: m.correction_value() }).closest('section')!;
   const reference = fact.getByRole('group', { name: `${m.correction_references()} 1` });
+  const valueSection = fact
+    .getAllByRole('group', { name: m.correction_value() })
+    .find((row) => !reference.contains(row))!;
   return {
     group,
     value: within(valueSection).getByRole('textbox', { name: m.correction_url() }),
@@ -270,7 +272,9 @@ async function reviewAndSubmit(canvas: Canvas) {
   submit.focus();
   await userEvent.keyboard('{Enter}');
   const review = await canvas.findByRole('region', { name: m.people_profile_review_title() });
-  await expect(review).toHaveTextContent('schema:Organization');
+  await expect(review).toHaveTextContent(
+    pickText(definitions.release.types['schema:Organization'].labels, getLocale()).text,
+  );
   await expect(within(review).getByText('Paper Lantern Studio')).toHaveAttribute('lang', 'en');
   await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).not.toBeInTheDocument();
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
@@ -293,7 +297,7 @@ export const Create: Story = {
       'href',
       `/${getLocale()}/subjects/${peopleCreatedId}/paper-lantern-studio`,
     );
-    await expect(canvas.getByText(peopleCreatedId)).toBeVisible();
+    await expect(canvas.getByText('Paper Lantern Studio')).toBeVisible();
     await expect(canvas.findByRole('link', { name: m.relation_title() })).resolves.toBeVisible();
     await expect(canvasElement.querySelectorAll('main#main-content')).toHaveLength(1);
   },
@@ -371,7 +375,7 @@ export const CreatedReadbackUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
-    await expect(canvas.getByText(peopleCreatedId)).toBeVisible();
+    await expect(canvas.getByText('Paper Lantern Studio')).toBeVisible();
   },
 };
 export const CreatedReadbackConcealed: Story = {

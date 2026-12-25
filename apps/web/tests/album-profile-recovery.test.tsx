@@ -254,7 +254,7 @@ test('Album recovery retires every current surface and retains private drafts an
       expect(window.document.activeElement).toBe(
         scenario === 'profile'
           ? within(host).getByRole('link', { name: 'Harbour sessions' })
-          : within(host).getByRole('heading', { level: 1, name: m.album_title() }),
+          : within(host).getByRole('heading', { level: 1, name: m.album_create() }),
       );
       expect(host.querySelector('form')).not.toBeNull();
       const completedLoads = loads;

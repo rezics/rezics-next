@@ -1,3 +1,4 @@
+import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
@@ -7,13 +8,12 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
+import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { albumCreateCorrections, type AlbumCorrection, type AlbumRow } from './album-create-guidance';
@@ -540,61 +540,27 @@ function AlbumProfileCreateLive({
       ) : null}
       {admissionPending && <p role="status">{m.identity_intake_authority_reading({}, o)}</p>}
       {admissionNotice === 'stale' && <p role="status">{m.catalogue_create_review_stale({}, o)}</p>}
-      <a
-        className={buttonVariants({ variant: 'outline', className: actionClassName })}
-        href={`/${locale}/search${terms[0]?.label.trim() ? `?q=${encodeURIComponent(terms[0].label.trim())}` : ''}`}
-      >
-        {m.catalogue_create_search({}, o)}
-      </a>
       <fieldset disabled={locked} className="min-w-0">
         <legend className="sr-only">{m.catalogue_create_terms({}, o)}</legend>
-        <ContentItemFrame as="div" className={panelClassName}>
+        <div className="min-w-0 space-y-4">
           <ContentItemHeading className="text-xl font-semibold">{m.catalogue_create_terms({}, o)}</ContentItemHeading>
           <div data-content-item-slot="preview" className="min-w-0 space-y-5">
             {terms.map((term, index) => (
-              <fieldset key={term.id} id={`${termsId}-${term.id}`} className="grid min-w-0 gap-3 pb-4 sm:grid-cols-2">
+              <fieldset
+                key={term.id}
+                id={`${termsId}-${term.id}`}
+                className="min-w-0 space-y-3 not-first:border-t not-first:pt-5"
+              >
                 <legend className="sr-only">{term.language || m.catalogue_create_language({}, o)}</legend>
-                {(['language', 'label', 'description', 'aliases'] as const).map((field) => {
-                  const label = {
-                    language: m.catalogue_create_language({}, o),
-                    label: m.catalogue_create_label({}, o),
-                    description: m.catalogue_create_description({}, o),
-                    aliases: m.catalogue_create_aliases({}, o),
-                  }[field];
-                  const update = (value: string) => updateTerm(term.id, field, value);
-                  const id = `${termsId}-${field}-${term.id}`;
-                  const issue = issues.find((entry) => entry.target === id);
-                  const feedback = issue ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {};
-                  return (
-                    <Field key={field} className="min-w-0">
-                      <FieldLabel className={labelClassName} htmlFor={id}>
-                        {label}
-                      </FieldLabel>
-                      {field === 'aliases' ? (
-                        <Textarea
-                          className="min-w-0"
-                          id={id}
-                          {...feedback}
-                          value={term[field]}
-                          onChange={(event) => update(event.target.value)}
-                        />
-                      ) : (
-                        <Input
-                          className={inputClassName}
-                          id={id}
-                          {...feedback}
-                          value={term[field]}
-                          onChange={(event) => update(event.target.value)}
-                        />
-                      )}
-                      {issue && (
-                        <FieldDescription id={`${id}-error`} className="text-destructive">
-                          {issue.advice}
-                        </FieldDescription>
-                      )}
-                    </Field>
-                  );
-                })}
+                <CatalogueNameFields
+                  term={term}
+                  locale={locale}
+                  additional={index > 0}
+                  lookup={index === 0 ? <CatalogueNameLookup locale={locale} name={term.label} /> : null}
+                  control={(field) => `${termsId}-${field}-${term.id}`}
+                  onChange={(field, value) => updateTerm(term.id, field, value)}
+                  feedback={(id) => ({ error: issues.find((entry) => entry.target === id)?.advice })}
+                />
                 {index > 0 && (
                   <CreateSubjectLanguageRemove
                     locale={locale}
@@ -635,7 +601,7 @@ function AlbumProfileCreateLive({
               {m.catalogue_create_add_language({}, o)}
             </Button>
           </div>
-        </ContentItemFrame>
+        </div>
       </fieldset>
       <section
         role="group"

@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CorrectionEntry } from './correction-entry';
 import { profileFieldTarget } from './correction-field-address';
 import { AddArtist } from './credit-fields';
@@ -151,12 +152,15 @@ function AlbumProfileLive({
       {!(id && admitted && read?.public && editors) && (
         <header className="space-y-3">
           <PageHeading tabIndex={-1} className="font-sans">
-            {id ? m.album_edit({}, o) : m.album_title({}, o)}
+            {id ? m.album_edit({}, o) : m.album_create({}, o)}
           </PageHeading>
-          {!id && <p className="max-w-prose text-muted-foreground">{m.album_grain({}, o)}</p>}
+
           {read && admitted && !id && (
             <div className="flex flex-wrap items-center gap-3">
-              <DefinitionMeaning values={read.release.types[albumType]?.labels} locale={locale} />
+              <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full text-sm">
+                <p className="max-w-prose">{m.album_grain({}, o)}</p>
+                <p className="max-w-prose">{m.album_scope({}, o)}</p>
+              </NativeDisclosure>
               <DefinitionGuideLink
                 locale={locale}
                 address={{
@@ -168,7 +172,7 @@ function AlbumProfileLive({
           )}
         </header>
       )}
-      {!id && <p className="text-sm text-muted-foreground">{m.album_scope({}, o)}</p>}
+
       {session !== 'signed-in' && ((!id && !transport.eligibility) || session !== 'signed-out') && (
         <p role="status">
           {session === 'signed-out'

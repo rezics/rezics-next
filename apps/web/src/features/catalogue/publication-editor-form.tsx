@@ -23,7 +23,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from '@rezics/ui/utils';
 import { useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { ResourceIdentifier } from '../../resource-identifier';
+import { CorrectionSubject } from './correction-subject';
+import { CorrectionIdentityDetails } from './correction-identity-details';
 import { PageHeading } from '../../shell/page-heading';
 import { discoverySearchHref } from '../../search/search-params';
 import { subjectHref } from '../../subject/subject-href';
@@ -600,18 +601,19 @@ function PublicationEditorLive({
       <header className="space-y-3">
         <PageHeading>{m.publication_add({}, o)}</PageHeading>
         {read && !created && (
-          <div className="space-y-1">
-            <p className="text-sm text-muted-foreground">{m.publication_work({}, o)}</p>
-            <ContentItemHeading className="font-serif text-2xl font-semibold">
-              <a
-                className={cn(linkClassName, 'min-h-11')}
-                href={back}
-                lang={pickText(read.public.subject.labels, locale).lang ?? undefined}
-              >
-                {title || m.subject_value_unlabelled({}, o)}
-              </a>
-            </ContentItemHeading>
-            <ResourceIdentifier value={work} locale={locale} />
+          <CorrectionSubject
+            heading="h2"
+            identity={{
+              id: work,
+              typeId: read.public.subject.type,
+              label: title || m.subject_value_unlabelled({}, o),
+              lang: pickText(read.public.subject.labels, locale).lang ?? undefined,
+              summary: read.public.summary,
+              href: back,
+              type: m.publication_work({}, o),
+            }}
+            actions={<CorrectionIdentityDetails subject={read.public.subject} locale={locale} />}
+          >
             {chooseBookHref && !reviewing && (
               <div className="flex flex-wrap items-center gap-x-3 text-sm">
                 {facts.some(
@@ -625,7 +627,7 @@ function PublicationEditorLive({
                 </a>
               </div>
             )}
-          </div>
+          </CorrectionSubject>
         )}
       </header>
       {created ? (
@@ -726,26 +728,24 @@ function PublicationEditorLive({
           {read && (
             <>
               {currentProfile && !reviewing && (
-                <div className="space-y-1 border-y border-border py-2 text-sm">
-                  <div className="flex flex-wrap items-center gap-x-4">
-                    <a
-                      href={discoverySearchHref(locale, {
-                        query: searchLabel,
-                        type: currentProfile.id,
-                        facets: {},
-                        cursor: undefined,
-                        sort: undefined,
-                      })}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={cn(linkClassName, 'min-h-11 gap-1 font-medium')}
-                    >
-                      {m.publication_search({}, o)}
-                      <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-                    </a>
-                    <p className="text-muted-foreground">{m.publication_duplicate({}, o)}</p>
-                  </div>
-                  <NativeDisclosure label={m.rw_works_scope({}, o)}>
+                <div className="flex flex-wrap items-center gap-x-5 border-b border-border pb-2 text-sm">
+                  <a
+                    href={discoverySearchHref(locale, {
+                      query: searchLabel,
+                      type: currentProfile.id,
+                      facets: {},
+                      cursor: undefined,
+                      sort: undefined,
+                    })}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cn(linkClassName, 'min-h-11 gap-1 font-medium')}
+                  >
+                    {m.publication_search({}, o)}
+                    <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                  </a>
+                  <NativeDisclosure className="open:w-full" label={m.rw_works_scope({}, o)}>
+                    <p>{m.publication_duplicate({}, o)}</p>
                     <p className="max-w-prose text-muted-foreground">{m.publication_intro({}, o)}</p>
                   </NativeDisclosure>
                 </div>

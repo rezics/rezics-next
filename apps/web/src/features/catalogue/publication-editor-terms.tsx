@@ -1,7 +1,5 @@
+import { CatalogueNameFields } from './catalogue-name-fields';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
 import type { TermDraft } from './create-subject';
@@ -10,8 +8,6 @@ import type { PublicationCorrection, PublicationTerm } from './publication-edito
 import { publicationTermControl } from './publication-editor-guidance';
 
 const actionClassName = 'ui-control text-center';
-const inputClassName = 'min-w-0';
-const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 
 export function PublicationTerms({
   id,
@@ -59,72 +55,15 @@ export function PublicationTerms({
               {m.catalogue_create_terms({}, o)}
               {terms.length > 1 && <span className="ms-2 tabular-nums text-muted-foreground">{index + 1}</span>}
             </legend>
-            <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-              {(['label', 'language', 'description', 'aliases'] as const).map((field) => {
-                const control = publicationTermControl(id, field, term.id);
-                const described =
-                  [
-                    field === 'aliases' || field === 'language' ? `${control}-help` : undefined,
-                    invalid(control) ? `${control}-error` : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' ') || undefined;
-                const label =
-                  field === 'language'
-                    ? m.catalogue_create_language({}, o)
-                    : field === 'label'
-                      ? m.catalogue_create_label({}, o)
-                      : field === 'description'
-                        ? m.catalogue_create_description({}, o)
-                        : m.catalogue_create_aliases({}, o);
-                return (
-                  <Field
-                    className={field === 'label' || field === 'language' ? 'min-w-0' : 'min-w-0 sm:col-span-2'}
-                    key={field}
-                    data-invalid={invalid(control) || undefined}
-                  >
-                    <FieldLabel className={labelClassName} htmlFor={control}>
-                      {label}
-                    </FieldLabel>
-                    {field === 'aliases' ? (
-                      <Textarea
-                        className={inputClassName}
-                        id={control}
-                        value={term[field]}
-                        rows={3}
-                        aria-invalid={invalid(control) || undefined}
-                        aria-describedby={described}
-                        onChange={(event) => onChange(term.id, field, event.target.value)}
-                      />
-                    ) : (
-                      <Input
-                        className={inputClassName}
-                        id={control}
-                        value={term[field]}
-                        maxLength={field === 'language' ? 64 : 250}
-                        required={field === 'language' || field === 'label'}
-                        aria-invalid={invalid(control) || undefined}
-                        aria-describedby={described}
-                        onChange={(event) => onChange(term.id, field, event.target.value)}
-                      />
-                    )}
-                    {field === 'language' && (
-                      <FieldDescription id={`${control}-help`} className="text-start">
-                        {m.catalogue_create_language_help({}, o)}
-                      </FieldDescription>
-                    )}
-                    {field === 'aliases' && (
-                      <FieldDescription id={`${control}-help`} className="text-start">
-                        {m.catalogue_create_aliases_help({}, o)}
-                      </FieldDescription>
-                    )}
-                    {invalid(control) && (
-                      <FieldError id={`${control}-error`}>{message(control, field, index)}</FieldError>
-                    )}
-                  </Field>
-                );
-              })}
-            </div>
+            <CatalogueNameFields
+              term={term}
+              locale={locale}
+              additional={index > 0}
+              bounded
+              control={(field) => publicationTermControl(id, field, term.id)}
+              feedback={(target, field) => ({ error: invalid(target) ? message(target, field, index) : undefined })}
+              onChange={(field, value) => onChange(term.id, field, value)}
+            />
             {terms.length > 1 && (
               <CreateSubjectLanguageRemove
                 locale={locale}

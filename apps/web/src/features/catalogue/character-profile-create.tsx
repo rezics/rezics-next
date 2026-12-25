@@ -1,3 +1,5 @@
+import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
+import { CatalogueNameFields } from './catalogue-name-fields';
 import { ResourceDetails } from '../../resource-details';
 import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -6,11 +8,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
@@ -562,12 +562,6 @@ function CharacterProfileCreateLive({
       <p className="text-sm text-muted-foreground">{m.character_create_help({}, o)}</p>
       <fieldset disabled={locked} className="min-w-0 space-y-5">
         <legend className="font-semibold">{m.catalogue_create_terms({}, o)}</legend>
-        <p id={`${termsId}-language-help`} className="text-sm text-muted-foreground">
-          {m.catalogue_create_language_help({}, o)}
-        </p>
-        <p id={`${termsId}-aliases-help`} className="text-sm text-muted-foreground">
-          {m.catalogue_create_aliases_help({}, o)}
-        </p>
         {terms.map((term, index) => (
           <ContentItemFrame
             as="div"
@@ -576,78 +570,26 @@ function CharacterProfileCreateLive({
             className="min-w-0 max-w-full py-3 sm:py-4"
           >
             <fieldset id={`${termsId}-${term.id}`} className="min-w-0 space-y-3">
-              <legend className="mb-3 max-w-full font-medium">
-                {m.character_create_correction_term({ number: index + 1 }, o)}
-                {term.language && <span className="ms-2 text-sm text-muted-foreground">{term.language}</span>}
-              </legend>
-              <FieldGroup className="grid min-w-0 gap-4 sm:grid-cols-2">
-                {(['language', 'label', 'description', 'aliases'] as const).map((key) => (
-                  <Field key={key} className="min-w-0">
-                    <FieldLabel className={labelClassName} htmlFor={`${termsId}-${key}-${term.id}`}>
-                      {
-                        {
-                          language: m.catalogue_create_language({}, o),
-                          label: m.catalogue_create_label({}, o),
-                          description: m.catalogue_create_description({}, o),
-                          aliases: m.catalogue_create_aliases({}, o),
-                        }[key]
-                      }
-                    </FieldLabel>
-                    {key === 'aliases' ? (
-                      <Textarea
-                        className="min-w-0 max-w-full"
-                        id={`${termsId}-${key}-${term.id}`}
-                        {...feedback(`${termsId}-${key}-${term.id}`)}
-                        aria-describedby={
-                          [feedback(`${termsId}-${key}-${term.id}`)['aria-describedby'], `${termsId}-aliases-help`]
-                            .filter(Boolean)
-                            .join(' ') || undefined
-                        }
-                        lang={/^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(term.language) ? term.language : undefined}
-                        dir="auto"
-                        value={term[key]}
-                        onChange={(event) => changeTerm(term.id, key, event.target.value)}
-                      />
-                    ) : (
-                      <Input
-                        className="min-w-0 max-w-full"
-                        id={`${termsId}-${key}-${term.id}`}
-                        {...feedback(`${termsId}-${key}-${term.id}`)}
-                        aria-describedby={
-                          [
-                            feedback(`${termsId}-${key}-${term.id}`)['aria-describedby'],
-                            key === 'language' ? `${termsId}-${key}-help` : undefined,
-                          ]
-                            .filter(Boolean)
-                            .join(' ') || undefined
-                        }
-                        lang={
-                          key !== 'language' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(term.language)
-                            ? term.language
-                            : undefined
-                        }
-                        dir={key === 'language' ? 'ltr' : 'auto'}
-                        aria-required={key === 'label' || undefined}
-                        value={term[key]}
-                        onChange={(event) => changeTerm(term.id, key, event.target.value)}
-                      />
-                    )}
-                  </Field>
-                ))}
-              </FieldGroup>
+              <legend className="sr-only">{term.language || m.catalogue_create_language({}, o)}</legend>
+              <CatalogueNameFields
+                term={term}
+                locale={locale}
+                additional={index > 0}
+                control={(key) => `${termsId}-${key}-${term.id}`}
+                feedback={feedback}
+                onChange={(key, value) => changeTerm(term.id, key, value)}
+              />
               {index > 0 && (
-                <DraftRemoval
+                <CreateSubjectLanguageRemove
                   locale={locale}
-                  label={m.catalogue_create_remove_language({}, o)}
-                  description={`${m.catalogue_create_remove_language({}, o)} · ${m.character_create_correction_term({ number: index + 1 }, o)} · ${term.language}`}
+                  rowId={`${termsId}-${term.id}`}
+                  focusId={terms[index + 1] ? `${termsId}-language-${terms[index + 1]!.id}` : `${termsId}-add`}
                   populated={!!(term.language || term.label || term.description || term.aliases)}
                   disabled={locked}
                   onRemove={() => {
-                    if (!isCurrent() || locked || running.current || pending.current) return;
-                    focusAfterChange.current = terms[index + 1]
-                      ? `${termsId}-language-${terms[index + 1]!.id}`
-                      : `${termsId}-add`;
+                    if (!isCurrent() || locked || running.current || pending.current) return false;
                     setTerms((previous) => previous.filter((row) => row.id !== term.id));
+                    return true;
                   }}
                 />
               )}
