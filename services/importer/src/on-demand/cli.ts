@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { acquireSource, decodeRecord, readRecordFile } from './acquire.ts';
 import { submitImageProposal, type ImageProposal } from './image.ts';
 import { OnDemandInputError } from './input.ts';
-import { lookupEditionsByIsbn } from './lookup.ts';
+import { lookupEditionsByIsbn, inspectSubject, readProposalStatus } from './lookup.ts';
 import { submitPlaceBoundary, submitPlaceProposal } from './place-proposal.ts';
 import { acquireWikidataPlace, readWikidataPlace, type WikidataPlaceRecord } from './wikidata-place.ts';
 import {
@@ -17,18 +17,21 @@ const help = `Usage: bun services/importer/src/on-demand/cli.ts COMMAND [options
   acquire --url HTTPS_URL [--cite HTTPS_URL] [--record-id ID]
   acquire --file PATH --cite HTTPS_URL [--record-id ID]
   lookup  --api ORIGIN --isbn ISBN13
+  inspect --api ORIGIN --subject UUID
   prepare --subject UUID --statement PATH --cite HTTPS_URL --key KEY
   submit  --api ORIGIN --proposal PATH
+  status  --api ORIGIN --receipt PATH
   image-submit --api ORIGIN --request PATH --property schema:image|rezics:galleryImage --key KEY
   place-acquire --item QID [--languages en,ja] [--file PATH]
   place-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
   place-boundary-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
 
 Acquire reads one UTF-8 record up to 1 MiB and returns text, citation, record ID and SHA-256.
-Lookup returns exact Edition choices. Pass the chosen REZICS Subject UUID to prepare.
+Lookup returns Edition choices. Inspect a specific Subject before choosing the target for prepare.
 Prepare reads one native statement JSON file and adds the public URL citation.
 Submit reads the prepared JSON and uses the Account bearer in REZICS_IMPORTER_TOKEN.
 To retry an uncertain submission, submit the same prepared file to the same origin.
+Status reads current review and selection from a saved statement or image receipt.
 Image submit imports a sourced cover or gallery image and proposes it once available.
 For pending or uncertain delivery, repeat the exact command with the same file and key.
 Place acquire reads official Wikidata or a captured Wikibase record with the same item ID.
@@ -39,6 +42,8 @@ Results are JSON. Use --help for this message.
 const commands = {
   acquire: ['url', 'file', 'cite', 'record-id'],
   lookup: ['api', 'isbn'],
+  inspect: ['api', 'subject'],
+  status: ['api', 'receipt'],
   prepare: ['subject', 'statement', 'cite', 'key'],
   submit: ['api', 'proposal'],
   'image-submit': ['api', 'request', 'property', 'key'],
@@ -113,6 +118,18 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
       case 'lookup': {
         const output = await lookupEditionsByIsbn(required('isbn'), { apiOrigin: required('api'), ...requestOptions });
         return json(output, output.kind === 'editions' ? 0 : 1);
+      }
+      case 'inspect': {
+        const output = await inspectSubject(required('subject'), { apiOrigin: required('api'), ...requestOptions });
+        return json(output, output.kind === 'current' ? 0 : 1);
+      }
+      case 'status': {
+        const apiOrigin = required('api');
+        const output = await readProposalStatus(await readJson(required('receipt'), options.signal), {
+          apiOrigin,
+          ...requestOptions,
+        });
+        return json(output, output.kind === 'proposal-status' ? 0 : 1);
       }
       case 'prepare': {
         const subjectId = required('subject');
