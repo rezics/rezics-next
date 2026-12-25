@@ -1,6 +1,8 @@
 import { type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
+import { type AuthoritativeTime } from '../command/command.ts';
 import type { ZoneOwned, ZonePageRequest } from './contract.ts';
+import { type ZonePageTarget } from './resource-projection.ts';
 import { type ZoneHead } from './resource-store.ts';
 import { type ZoneAccessHandle, type ZoneAccountActor, type ZoneActor, type ZoneQueryClient, type ZoneResourceAccessPort, type ZoneResourceRuntimeDependencies } from './resource-access-port.ts';
 export { zonePublic } from './resource-projection.ts';
@@ -23,6 +25,10 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 };
 /** Current metadata, configuration, owner listing and authorized page descriptors. Access is the bound port. */
 export declare function createZoneReads(dependencies: ZoneReadDependencies): {
+    resolvePage: (actor: ZoneActor, zoneId: string, target: ZonePageTarget, deadline: number) => Promise<{
+        id: string;
+        route: string;
+    } | null>;
     metadata: (actor: ZoneActor, id: string, deadline: number) => Promise<{
         zone: {
             id: string;
@@ -191,6 +197,7 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
             }[];
         };
         document: CompositionDocument | null;
+        route: string | null;
         bookContinuation: {
             section: string;
             node: string;
@@ -202,12 +209,13 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
             releaseDigest: string;
             revision: string;
         };
-        time: import("../command/command.ts").AuthoritativeTime;
+        time: AuthoritativeTime;
         component: {
             partition: number;
             epoch: number;
             position: bigint;
         };
     }>;
+    canName: (actor: ZoneActor, id: string, deadline: number) => Promise<boolean>;
 };
 export type { ZoneAccessHandle, ZoneAccountActor, ZoneActor, ZoneQueryClient };

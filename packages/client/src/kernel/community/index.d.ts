@@ -8,3 +8,4 @@ export type { RealmEntryPage, RealmEntryPresentation } from './realm-discovery-e
 /** Native transaction-bound claim custody consumed by Access composition. */
 export { applyRealmClaimApproval, lockRealmClaimApprovalSource, type LockedRealmClaimApproval, type RealmClaimApprovalResult, } from './realm-claim-approval.ts';
 export { readPublication } from './publication.ts';
+export { resolveRealmAddress } from './realm-address.ts';
