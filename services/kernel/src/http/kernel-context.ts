@@ -56,7 +56,8 @@ import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.t
 import { subjectRoutes } from '../semantic/http/subjects.ts';
 import { createApp } from './app.ts';
 import { actionCatalogue, bindKernelActionCatalogue } from './request.ts';
-import { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
+import { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
 import type { KernelDependencies } from './kernel.ts';
 
 /** Bind the native capabilities before constructing a public or private HTTP app.

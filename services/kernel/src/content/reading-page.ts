@@ -1070,22 +1070,24 @@ export async function createContentReadingCardBatch(
   let reactionsAsOf: Readonly<{ epoch: number; position: string }> | null = null;
   if (reactionTargets.length) {
     try {
-      const targetIds = reactionTargets.map((target) => ({ id: target.id }));
-      const personalized = await withViewerReactions(dependencies, actor, targetIds, deadline);
+      const personalized = await withViewerReactions(
+        dependencies, actor, reactionTargets,
+        (target) => target.type === 'content.thread' ? 'thread' : 'post',
+        deadline,
+      );
       const counted = await withReactionCountsAndCoverage(dependencies, personalized, deadline);
       const covered = new Set(counted.targetFreshness.map((target) => target.id));
       if (
         readingPageReactionCoverageState(
-          targetIds.map((target) => target.id),
+          reactionTargets.map((target) => target.id),
           covered,
         ) !== 'current'
       ) {
         reactionState = 'unavailable';
       } else {
         reactionsAsOf = counted.reactionsAsOf;
-        const countedById = new Map(counted.items.map((target) => [target.id, target]));
-        reactionValues = reactionTargets.map((target) => {
-          const value = countedById.get(target.id)!;
+        reactionValues = reactionTargets.map((target, index) => {
+          const value = counted.items[index]!;
           const counts = 'reactions' in value ? value.reactions : undefined;
           const viewerSelection = 'viewerReaction' in value ? value.viewerReaction : undefined;
           return {
@@ -1639,7 +1641,11 @@ export async function readContentReadingPage(
   let reactionsAsOf: Readonly<{ epoch: number; position: string }> | null = null;
   let observedReactions: readonly ((ThreadView | PostEntry) & ReadingReactionFields)[] = [];
   try {
-    const personalized = await withViewerReactions(dependencies, actor, reactionTargets, deadline);
+    const personalized = await withViewerReactions(
+      dependencies, actor, reactionTargets,
+      (target) => 'firstPost' in target ? 'thread' : 'post',
+      deadline,
+    );
     // A confirmed private slot is usable before the first public count exists.
     // Only complete coverage may add totals to this page.
     observedReactions = personalized;

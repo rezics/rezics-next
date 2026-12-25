@@ -145,7 +145,7 @@ export async function prepareFeedSubjectReactions(
       // Native totals retain coverage and source watermarks, including zero rows after
       // a clear. A missing row is unknown; it is never manufactured as a zero map.
       const counted = await withReactionCountsAndCoverage(dependencies, targets, deadline);
-      const viewed = await withViewerReactions(dependencies, actor, counted.items, deadline);
+      const viewed = await withViewerReactions(dependencies, actor, counted.items, 'subject', deadline);
       const coverage = new Map(counted.targetFreshness.map(({ id, source }) => [id, source]));
       const projections = new Map<string, FeedSubjectReactions>();
       for (const target of viewed) {

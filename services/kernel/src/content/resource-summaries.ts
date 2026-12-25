@@ -1,19 +1,16 @@
 import type { CollectionTarget, ResourceSummary } from '@rezics/operations/resource';
 import type { Actor } from '../request/access.ts';
 import { RESOURCE_PAGE_LIMIT } from '../resource/reader.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
-import { withReadTransaction } from '../semantic/read.ts';
 import { CONVERSATION_TITLE_LIMIT, readConversationTitles } from './conversation-reads.ts';
-import { readContentAnchors } from './partition-anchors.ts';
 import {
   ContentNotFoundError,
   readPostMetadata,
+  readPostThreadIds,
   readThreadOpeningMetadata,
   type ContentReadDependencies,
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import postThreads from './resource-post-threads.sql';
 
 type RetainedMetadata = Parameters<RetainContentRead<NativePostMetadata>>[0];
 
@@ -21,21 +18,6 @@ function visible(post: NativePostMetadata | null): post is NativePostMetadata {
   return (
     (post?.kind === 'discussion' || post?.kind === 'review') &&
     (post.visibility === 'published' || post.visibility === 'protected')
-  );
-}
-
-/** A locator identifies the candidate parent only. Content still verifies the exact Post in that Thread. */
-async function readParents(deps: ContentReadDependencies, ids: string[], deadline: number) {
-  if (!ids.length) return new Map<string, string>();
-  const routes = ids.map((id) => routeOf(id)!);
-  return withReadTransaction(
-    deps.pool,
-    async (client) => {
-      await readContentAnchors(client, [...new Set(routes.map(partitionOf))]);
-      const rows = await postThreads.run(client, { ids, routes });
-      return new Map(rows.map(({ id, threadId }) => [id, threadId]));
-    },
-    deadline,
   );
 }
 
@@ -86,12 +68,12 @@ export async function readDiscussionSummaries(
 ): Promise<readonly (ResourceSummary | null)[]> {
   if (targets.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many discussion resources');
   const ids = targets.flatMap(({ family, id }) => (family === 'post' ? [id] : []));
-  const parents = await readParents(deps, ids, deadline);
+  const parents = await readPostThreadIds(deps, ids, deadline);
   const threadIds = targets.map(({ family, id }) => (family === 'thread' ? id : parents.get(id)));
   const openings = new Map<string, Promise<RetainedMetadata | null>>();
   const posts = await mapBounded(targets, async (target, index) => {
     const threadId = threadIds[index];
-    if (!threadId || routeOf(threadId) !== routeOf(target.id)) return null;
+    if (!threadId) return null;
     let opener = openings.get(threadId);
     if (!opener) {
       opener = observe(deps, actor, deadline, threadId);

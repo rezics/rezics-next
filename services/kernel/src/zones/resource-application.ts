@@ -69,4 +69,5 @@ export function requireZoneResourceRuntime(dependencies: ZoneResourceRuntimeDepe
   );
 }
 
+export { pickZoneName } from '@rezics/composition';
 export { bindZoneResourceAccess, zoneResourceAccess, tryZoneResourceAccess };

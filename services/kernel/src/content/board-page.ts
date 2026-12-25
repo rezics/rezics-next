@@ -320,7 +320,7 @@ export async function readBoardInteractionProjection(
 ) {
   const targets = ids.map((id) => ({ id }));
   const counted = await withReactionCountsAndCoverage(dependencies, targets, deadline);
-  const viewers = await withViewerReactions(dependencies, actor, counted.items, deadline);
+  const viewers = await withViewerReactions(dependencies, actor, counted.items, 'thread', deadline);
   const coverage = new Map(counted.targetFreshness.map(({ id, source }) => [id, source]));
   const interactions = new Map<string, BoardOpeningCard['interaction']>(
     viewers.map(({ id, reactions, viewerReaction }) => [

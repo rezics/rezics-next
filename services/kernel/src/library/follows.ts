@@ -1,3 +1,5 @@
+import { sameResource, type Resource } from '@rezics/operations/resource';
+import { FOLLOW_TARGET_FAMILIES, isFollowTargetType } from './contract/index.ts';
 import type { Pool, PoolClient } from 'pg';
 import { commandAccessContext, readAccountCommandState, deadlineClient } from './access-port.ts';
 import { currentCommandWorkAssociation } from '../command/work-context.ts';
@@ -138,19 +140,10 @@ function requireAccount(actor: Actor): AccountActor {
   return actor;
 }
 
-function asTarget(value: FollowTarget): FollowTarget {
-  if (
-    !value ||
-    typeof value.targetId !== 'string' ||
-    (value.targetType !== 'subject' &&
-      value.targetType !== 'collection' &&
-      value.targetType !== 'realm' &&
-      value.targetType !== 'zone' &&
-      value.targetType !== 'realm_category')
-  ) {
+function followResource(target: FollowTarget): Resource<FollowTargetType> {
+  if (!target || typeof target.targetId !== 'string' || !isFollowTargetType(target.targetType))
     throw new LibraryNotFoundError();
-  }
-  return { targetId: value.targetId, targetType: value.targetType };
+  return { family: target.targetType, id: target.targetId };
 }
 
 /** Library follow commands. Follows stay in the follower's partition and are never counted in public. */
@@ -244,11 +237,11 @@ export function createFollowCommands(config: FollowDeps) {
   ): Promise<PreparedFollowTarget> {
     const candidates: FollowTarget[] =
       typeof input === 'string'
-        ? (['collection', 'subject', 'realm', 'zone', 'realm_category'] as const).map((targetType) => ({
+        ? FOLLOW_TARGET_FAMILIES.map((targetType) => ({
             targetId: input,
             targetType,
           }))
-        : [asTarget(input)];
+        : [input];
     for (const target of candidates) {
       const resolved = await readable(actor, target, deadline, attempt);
       if (resolved) return resolved;
@@ -267,7 +260,7 @@ export function createFollowCommands(config: FollowDeps) {
   async function finish(
     run: () => Promise<CommandOutcome<Follow>>,
     accountId: string,
-    targetId: string,
+    resource: Resource<FollowTargetType>,
     deadline = workStepDeadline(),
   ): Promise<FollowWrite> {
     try {
@@ -275,8 +268,9 @@ export function createFollowCommands(config: FollowDeps) {
       return { follow: command.value, changed: !command.replayed, command };
     } catch (error) {
       if (!(error instanceof UnchangedFollow)) throw error;
-      const follow = await load(accountId, targetId, deadline);
+      const follow = await load(accountId, resource.id, deadline);
       if (!follow) throw error;
+      if (!sameResource(followResource(follow), resource)) throw new LibraryNotFoundError();
       return { follow, changed: false, command: null };
     }
   }
@@ -291,18 +285,21 @@ export function createFollowCommands(config: FollowDeps) {
   ): Promise<FollowWrite> {
     const action = intent === 'follow' ? 'follow:create' : 'follow:delete';
     const kind = intent === 'follow' ? 'library.follow' : 'library.unfollow';
-    const targetId = typeof input === 'string' ? input : asTarget(input).targetId;
+    const requested = typeof input === 'string' ? input : followResource(input);
+    const targetId = typeof requested === 'string' ? requested : requested.id;
     if (routeOf(targetId) === null) throw new LibraryNotFoundError();
     const frame = freezeFollowFrame(actor, targetId, requestKey, deadline);
     // Production Access binds identity by reference. The frozen frame is command
     // identity only; Access admission and target reads keep the verified actor.
     const existing = await load(frame.accountId, frame.targetId, frame.deadline);
+    if (typeof requested !== 'string' && existing && !sameResource(requested, followResource(existing)))
+      throw new LibraryNotFoundError();
     const target: Readonly<PreparedFollowTarget> = Object.freeze(
       existing
         ? { targetId: existing.targetId, targetType: existing.targetType }
-        : typeof input === 'string'
-          ? await resolveTarget(actor, input, frame.deadline)
-          : asTarget(input),
+        : typeof requested === 'string'
+          ? await resolveTarget(actor, requested, frame.deadline)
+          : { targetId: requested.id, targetType: requested.family },
     );
     return finish(
       () =>
@@ -333,7 +330,8 @@ export function createFollowCommands(config: FollowDeps) {
             if (!prepared.target) throw new LibraryNotFoundError();
             const route = routeOf(frame.accountId)!;
             const stored = await readStoredFollow(tx, route, frame.accountId, frame.targetId);
-            if (stored && stored.targetType !== prepared.target.targetType) throw new LibraryNotFoundError();
+            if (stored && !sameResource(followResource(stored), followResource(prepared.target)))
+              throw new LibraryNotFoundError();
             if (intent === 'unfollow' && existing && !stored) throw new LibraryNotFoundError();
             const changed = await applyFollow(tx, route, {
               accountId: frame.accountId,
@@ -355,7 +353,7 @@ export function createFollowCommands(config: FollowDeps) {
           },
         ),
       frame.accountId,
-      frame.targetId,
+      followResource(target),
       frame.deadline,
     );
   }
@@ -477,7 +475,7 @@ export function createFollowCommands(config: FollowDeps) {
               },
             ),
           accountId,
-          realmId,
+          { family: 'realm', id: realmId },
           deadline,
         ),
       ),

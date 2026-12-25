@@ -107,7 +107,7 @@ async function mergeActorReaction(
           },
         });
         if (!kept) {
-          await slotStatement.run(tx, {
+          const [inserted] = await slotStatement.run(tx, {
             ...slotFields,
             route: actorRoute,
             actor_id: actorId,
@@ -117,6 +117,7 @@ async function mergeActorReaction(
             kind: merged.kind,
             at,
           });
+          if (!inserted || inserted.targetConflict) throw new Error('Subject reaction survivor slot is unavailable');
           events.push({
             type: 'com.rezics.content.reaction.changed.v1',
             subject: survivorId,

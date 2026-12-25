@@ -1,19 +1,19 @@
+import { resourceKey } from '@rezics/operations/resource';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { communityReportTargetFacts, communityReportReadCheck } from '../community/report-targets.ts';
 import { readRealm } from '../community/realm.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
-import { discloseThreads, readNoticePostContexts, snapshot } from './reads.ts';
+import { discloseThreads, readNoticePostContexts, readPostThreadIds, snapshot } from './reads.ts';
 import { readPublicAccountReportSource } from './access-port.ts';
 import { observeReportedManuscript, type ReportDependencies, type ReportTarget, type ReportView } from './reports.ts';
-import postLocations from './reporter-history-posts.sql';
 
 export type ReporterTargetSummary =
   | Readonly<{ state: 'available'; label: string | null; href: string }>
   | Readonly<{ state: 'unavailable' }>;
 type Context = Readonly<{ actor: Actor; deadline: number }>;
 const unavailable = Object.freeze({ state: 'unavailable' as const });
-const key = (target: ReportTarget) => `${target.kind}:${target.id}`;
+const key = ({ kind: family, id }: ReportTarget) => resourceKey({ family, id });
 type TargetRead = Readonly<{
   summaries: ReadonlyMap<string, ReporterTargetSummary>;
   verify(): Promise<boolean>;
@@ -99,28 +99,12 @@ async function observeTargets(
     tokens: { current: 1, keys: new Map([[1, dependencies.routeKey]]) },
     clock: dependencies.clock,
   };
-  const postHomes = new Map<number, string[]>();
-  for (const target of unique.filter((target) => target.kind === 'post')) {
-    const home = partitionOf(routeOf(target.id)!);
-    const ids = postHomes.get(home) ?? [];
-    ids.push(target.id);
-    postHomes.set(home, ids);
-  }
-  const postThreads = new Map<string, string>();
-  for (const ids of postHomes.values()) {
-    const located = await snapshot(dependencies, ids[0]!, context, async (client) => {
-      const parameters = { keys: JSON.stringify(ids.map((id) => ({ route: routeOf(id), id }))) };
-      return (
-        await client.query<{ post_id: string; thread_id: string }>(
-          postLocations.sql,
-          postLocations.params.map((name) => parameters[name as keyof typeof parameters]),
-        )
-      ).rows;
-    });
-    for (const row of located.value) {
-      if (routeOf(row.post_id) === routeOf(row.thread_id)) postThreads.set(row.post_id, row.thread_id);
-    }
-  }
+  const posts = unique.filter((target) => target.kind === 'post');
+  const postThreads = await readPostThreadIds(
+    dependencies,
+    posts.map(({ id }) => id),
+    context.deadline,
+  );
   const threadIds = [
     ...new Set([
       ...unique.filter((target) => target.kind === 'thread').map((target) => target.id),
@@ -144,20 +128,16 @@ async function observeTargets(
   // ancestor without loading post bodies merely to reuse the thread label.
   const postContexts = await readNoticePostContexts(
     readers,
-    [...postHomes.values()].flatMap((ids) =>
-      ids.flatMap((id) => {
-        const threadId = postThreads.get(id);
-        return threadId ? [{ threadId, postId: id }] : [];
-      }),
-    ),
+    posts.flatMap(({ id }) => {
+      const threadId = postThreads.get(id);
+      return threadId ? [{ threadId, postId: id }] : [];
+    }),
     context,
   );
-  for (const ids of postHomes.values()) {
-    for (const id of ids) {
-      const threadId = postThreads.get(id);
-      const post = threadId ? postContexts.get(`${threadId}/${id}`) : null;
-      if (post) output.set(`post:${id}`, { state: 'available', label: post.threadTitle, href: `/v1/posts/${id}` });
-    }
+  for (const target of posts) {
+    const threadId = postThreads.get(target.id);
+    const post = threadId ? postContexts.get(`${threadId}/${target.id}`) : null;
+    if (post) output.set(key(target), { state: 'available', label: post.threadTitle, href: `/v1/posts/${target.id}` });
   }
   const subjects = unique.filter((target) => target.kind === 'subject');
   if (subjects.length) {

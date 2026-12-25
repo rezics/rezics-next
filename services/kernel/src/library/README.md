@@ -401,7 +401,13 @@ Original and terminal references retain native checks. Final summary disclosure 
 epoch after related reads; a same-terminal epoch change is unavailable. Follow and published-log views withhold a
 changed summary while retaining their private edge or public snapshot; ordinary FULL refuses. BASIC preserves object
 identity and performs no reads. Current account, contribution and Realm observations are checked again before
-embedding; equality cannot grant authority. Realm follow projections retain Community's existing native callback.
+embedding. Realm follow projections retain Community's existing native callback.
+
+FULL groups [Resource](../../../../docs/architecture.md#resource-identity) targets by family and ID.
+A Zone, Subject, Realm and Collection can use the same UUID without sharing a title or destination.
+Follow keeps one original family in each account and target-ID slot. A typed command must match that
+family, including removal. Implied follows preserve any existing slot. An explicit removal by ID can
+still clear the recorded follow after the viewer loses access to the source.
 
 Built-in descriptors and membership remain maintained native truth. The native adapter retains the original private
 account/scopes/authentication fence, state reference and index readiness checks, one canonical Source page and opaque

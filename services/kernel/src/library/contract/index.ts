@@ -319,5 +319,5 @@ export type {
   ViewerPersonalFact,
 } from './viewer-personal-actions.ts';
 
-export { followSupportTargetLimit } from './follow-targets.ts';
+export { FOLLOW_TARGET_FAMILIES, followSupportTargetLimit, isFollowTargetType } from './follow-targets.ts';
 export type { FollowDestination, NativeFollowProjection, NativeFollowTargetAdapter } from './follow-targets.ts';

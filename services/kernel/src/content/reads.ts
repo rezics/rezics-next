@@ -58,7 +58,7 @@ import { withReadConnection } from './read-connection.ts';
 import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { readContentAnchors } from './partition-anchors.ts';
 import { accessExplicitCheck, accessCheck } from './access-port.ts';
-import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
+import type { Access, AccessCheck, AccessClient, Actor, ReadDecisions, Resource as AccessResource } from '../request/access.ts';
 import { prepareReadDecisions } from './access-port.ts';
 import {
   contentPostBenefitForPost,
@@ -98,6 +98,11 @@ import {
   type HistoryPostObservation,
   type NativePostRevisionPage,
 } from './history-page.ts';
+import { resourceKey, type Resource } from '@rezics/operations/resource';
+import type { ReactionFamily } from './reaction-resource.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { RESOURCE_PAGE_LIMIT } from '../resource/reader.ts';
+import postThreads from './resource-post-threads.sql';
 import read from './read-chain.sql';
 import pageCounts from './reaction-count-page.sql';
 import viewerReactions from './reaction-viewer.sql';
@@ -119,7 +124,7 @@ const subjectReactionKinds = REACTION_KINDS;
 const replayedRevision = new AsyncLocalStorage<string>();
 export type RealmDisclosureScope = {
   realmId?: string | null;
-  realmResource?: Resource;
+  realmResource?: AccessResource;
   realmEvidence?: unknown;
   realmEvidencePrepared?: boolean;
   associationCheck?: Promise<boolean>;
@@ -592,6 +597,25 @@ async function batchSnapshot<T>(
   });
 }
 
+/** Locate exact Posts by their native routes. A parent alone never discloses a Post. */
+export async function readPostThreadIds(
+  dependencies: Pick<ContentReadDependencies, 'pool'>,
+  ids: readonly string[],
+  deadline: number,
+): Promise<ReadonlyMap<string, string>> {
+  if (ids.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many Post locators');
+  if (!ids.length) return new Map();
+  const { value } = await batchSnapshot(dependencies, ids, { deadline }, async (client) => {
+    const rows = await nativeSourceQuery(client, postThreads, { ids: [...ids], routes: ids.map(route) });
+    const parents = new Map<string, string>();
+    for (const { id, threadId } of rows) {
+      if (id && threadId && routeOf(id) === routeOf(threadId)) parents.set(id, threadId);
+    }
+    return parents;
+  });
+  return value;
+}
+
 export async function prepareBoardPageDecisions(
   dependencies: ContentReadDependencies,
   context: ReadContext,
@@ -917,7 +941,7 @@ export function readResource(
   opening?: ScopedOpening,
   revisionPubliclyWithheld = false,
   postBenefit?: ContentPostBenefit,
-): Resource {
+): AccessResource {
   const action = `${row.kind}:read`;
   const resource = { route: route(row.id), id: row.id };
   const privateWork = opening && 'kind' in opening ? opening : undefined;
@@ -2629,43 +2653,44 @@ function isPlaceholder(target: { readonly id: string }): target is ErasedPlaceho
 
 /** One partition seek for the account viewer's slots. Anonymous responses omit the field. */
 export async function withViewerReactions<T extends { readonly id: string }>(
-  dependencies: ContentReadDependencies,
+  dependencies: Pick<ContentReadDependencies, 'pool'>,
   actor: Actor,
   targets: readonly T[],
+  family: ReactionFamily | ((target: T) => ReactionFamily),
   deadline: number,
 ): Promise<readonly (T & { viewerReaction?: ViewerReactionKind | null })[]> {
   if (actor.kind !== 'account' || targets.length === 0) return targets;
-  const ids: string[] = [];
-  const seen = new Set<string>();
-  for (const target of targets) {
-    if (isPlaceholder(target) || seen.has(target.id)) continue;
-    seen.add(target.id);
-    ids.push(target.id);
-  }
-  if (ids.length === 0) return targets;
-  if (ids.length > 100) throw new RangeError('At most 100 viewer reaction targets');
+  const unique = new Map<string, Resource<ReactionFamily>>();
+  const keys = targets.map((target) => {
+    if (isPlaceholder(target)) return null;
+    const resource = { family: typeof family === 'string' ? family : family(target), id: target.id };
+    const key = resourceKey(resource);
+    unique.set(key, resource);
+    return key;
+  });
+  if (!unique.size) return targets;
+  if (unique.size > 100) throw new RangeError('At most 100 viewer reaction targets');
   const home = routeOf(actor.accountId);
   if (home === null) throw new TypeError('Invalid content identity');
-  const parameters = { route: home, actor_id: actor.accountId, target_ids: ids };
-  // Query the compiled statement directly. run() probes schema freshness once,
-  // which would add a statement on the first page and nowhere else.
+  const resources = [...unique.values()];
   const rows = await withReadConnection(dependencies.pool, deadline, ({ client }) =>
-    client.query<(typeof viewerReactions)['~reylo']['element']>(
-      viewerReactions.sql,
-      viewerReactions.params.map((name) => parameters[name as keyof typeof parameters]),
-    ),
+    nativeSourceQuery(client, viewerReactions, {
+      route: home,
+      actor_id: actor.accountId,
+      target_ids: resources.map(({ id }) => id),
+      target_kinds: resources.map(({ family }) => family),
+    }),
   );
   const kinds = new Map<string, ViewerReactionKind>();
-  for (const row of rows.rows) {
-    const targetId = row.targetId;
-    const kind = row.kind;
-    if (targetId === null || typeof kind !== 'string' || !reactionKinds().has(kind))
+  for (const { targetId: id, targetKind: family, kind } of rows) {
+    if (!id || !family || typeof kind !== 'string' || !reactionKinds().has(kind))
       throw new TypeError('Invalid reaction kind');
-    kinds.set(targetId, kind as ViewerReactionKind);
+    kinds.set(resourceKey({ family, id }), kind as ViewerReactionKind);
   }
-  return targets.map((target) =>
-    isPlaceholder(target) ? target : { ...target, viewerReaction: kinds.get(target.id) ?? null },
-  );
+  return targets.map((target, index) => {
+    const key = keys[index];
+    return key ? { ...target, viewerReaction: kinds.get(key) ?? null } : target;
+  });
 }
 
 export type ReactionCountFreshness = Readonly<{ epoch: number; position: string }>;

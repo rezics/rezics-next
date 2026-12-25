@@ -120,7 +120,7 @@ test('viewer, count and subject reaction reads discard stalled queries and retry
   } as const;
   const reads = [
     (dependencies: ContentReadDependencies, deadline: number) =>
-      withViewerReactions(dependencies, actor, [{ id }], deadline),
+      withViewerReactions(dependencies, actor, [{ id }], 'post', deadline),
     (dependencies: ContentReadDependencies, deadline: number) => withReactionCounts(dependencies, [{ id }], deadline),
     (dependencies: ContentReadDependencies, deadline: number) =>
       readSubjectReactionCounts({ pool: dependencies.pool }, [id], deadline),

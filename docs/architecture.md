@@ -116,7 +116,10 @@ Book and Video Game are catalogue types. Viewing a Book as a generic Subject kee
 A Post, its Thread and a work discussed in the Post can each change independently. Their keys stay
 distinct even when two owners happen to use the same UUID.
 
-Each action admits its own families and selectors. A live Collection member stores the original
+Each action admits its own families and selectors. Wire fields such as `targetType` on a Follow or
+`targetKind` on a reaction select a family within that action. Viewer action names stay with the
+operation catalogue. Reporter history shares Content's routed Post lookup, then checks disclosure
+and report-specific evidence independently. A live Collection member stores the original
 `{ family, id }`. A Post's containing Thread comes from Content. A published Conversation uses its
 public locator. After a Subject merge the original key survives canonical presentation and can resolve
 independently again after a split. A citation that binds a revision or passage must verify that exact

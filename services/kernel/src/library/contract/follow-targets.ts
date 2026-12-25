@@ -2,7 +2,11 @@ import type { LibraryActor } from './actors.ts';
 import type { CurrentObservation, FollowingRealmDestination, LibraryTargetSummary } from './presentation.ts';
 
 /** Original identities stay native; destinations are disclosed only by their current owner. */
-export type FollowTargetType = 'subject' | 'collection' | 'realm' | 'zone' | 'realm_category';
+export const FOLLOW_TARGET_FAMILIES = ['collection', 'subject', 'realm', 'zone', 'realm_category'] as const;
+export type FollowTargetType = (typeof FOLLOW_TARGET_FAMILIES)[number];
+export function isFollowTargetType(value: unknown): value is FollowTargetType {
+  return FOLLOW_TARGET_FAMILIES.some((family) => family === value);
+}
 /** An exact Realm page is one viewer-home primary-key read. A mixed group
  * retains the smaller bound for Subject identity and terminal support work. */
 export function followSupportTargetLimit(targets: readonly { type: FollowTargetType }[]): 3 | 20 {

@@ -1,4 +1,5 @@
 import type { ResourceReader } from '../resource/reader.ts';
+import { REACTION_TARGET_FAMILIES, type ReactionTarget } from './reaction-resource.ts';
 import { reserveIngressBody } from '../http/body.ts';
 import type { BookReviewStarBand } from '@rezics/composition';
 import { memoizedValue } from '../memoized.ts';
@@ -888,7 +889,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               : read());
             if (!result.value) throw new ProblemError('not_found');
             session.record(sessionComponent(result.anchor));
-            const [thread] = await withViewerReactions(dependencies, actor, [result.value], job.deadline);
+            const [thread] = await withViewerReactions(dependencies, actor, [result.value], 'thread', job.deadline);
             if (!thread) throw new ProblemError('not_found');
             const counted = await withReactionCounts(dependencies, [thread], job.deadline);
             const shown = counted.items[0];
@@ -981,7 +982,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               query.cursor,
               query.limit ?? 20,
               async (entries) => {
-                const posts = await withViewerReactions(dependencies, actor, entries, job.deadline);
+                const posts = await withViewerReactions(dependencies, actor, entries, 'post', job.deadline);
                 counted = await withReactionCountsAndCoverage(dependencies, posts, job.deadline);
               },
             );
@@ -1109,7 +1110,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             );
             session.record(sessionComponent(post.anchor));
             if (!isErasedPlaceholder(post.value)) set.headers.etag = JSON.stringify(post.value.revisionId);
-            const [personal] = await withViewerReactions(dependencies, actor, [post.value], job.deadline);
+            const [personal] = await withViewerReactions(dependencies, actor, [post.value], 'post', job.deadline);
             if (!personal) throw new ProblemError('not_found');
             const counted = await withReactionCounts(dependencies, [personal], job.deadline);
             const shown = counted.items[0];
@@ -2654,17 +2655,7 @@ export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, depe
           position: state.partition.position,
         });
         const viewer = await admission.run('normal', job, () =>
-          withViewerReactions(
-            {
-              pool: dependencies.pool,
-              access: dependencies.access,
-              tokens: dependencies.tokens,
-              clock: dependencies.clock,
-            },
-            actor,
-            [{ id }],
-            job.deadline,
-          ),
+          withViewerReactions(dependencies, actor, [{ id }], 'subject', job.deadline),
         );
         const kind = viewer[0]?.viewerReaction ?? null;
         if (kind !== null && !subjectReactionKinds.has(kind)) throw new TypeError('Invalid subject reaction kind');
@@ -2677,7 +2668,7 @@ export function subjectReactionRoutes(routes: ReturnType<typeof createApp>, depe
 async function writeReaction(
   dependencies: Dependencies,
   actor: Actor,
-  targetKind: 'thread' | 'post' | 'subject',
+  targetKind: ReactionTarget['targetKind'],
   targetId: string,
   kind: ReactionKind | null,
   request: Request,
@@ -2714,7 +2705,7 @@ async function writeReaction(
 export function likeRoutes(routes: ReturnType<typeof createApp>, deps: Dependencies) {
   const closed = { additionalProperties: false };
   const audience = t.Union([t.Literal('private'), t.Literal('public')]);
-  const targetKind = t.Union([t.Literal('subject'), t.Literal('thread'), t.Literal('post')]);
+  const targetKind = t.Enum(REACTION_TARGET_FAMILIES);
   const id = t.String({ format: 'uuid' });
   const cursor = t.String({ minLength: 1, maxLength: 4096 });
   const target = t.Object({ targetKind, id }, closed);

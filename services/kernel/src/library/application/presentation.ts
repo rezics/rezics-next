@@ -1,3 +1,4 @@
+import { resourceKey, sameResource, type Resource } from '@rezics/operations/resource';
 import type {
   LibraryPresentationCapability,
   LibraryEmbedding,
@@ -33,19 +34,20 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
     ) as Record<string, unknown>[];
     const subjectIds = new Set<string>(),
       accountIds = new Set<string>();
-    const targets = new Map<string, string>();
+    const targets = new Map<string, Resource>();
     const realmTargetIds = new Set<string>();
-    const nativeTargets = new Map<string, NativeFollowTargetAdapter>();
+    const nativeTargets = new Map<string, { resource: Resource; adapter: NativeFollowTargetAdapter }>();
     for (const row of rows) {
       if (typeof row.subjectId === 'string') subjectIds.add(row.subjectId);
       if (typeof row.versionSubjectId === 'string') subjectIds.add(row.versionSubjectId);
       for (const key of ['curatorAccountId', 'accountId']) if (typeof row[key] === 'string') accountIds.add(row[key]);
       if (typeof row.targetId === 'string' && typeof row.targetType === 'string') {
+        const resource = { family: row.targetType, id: row.targetId };
         const native = options.nativeFollowTargets?.adapters.find((adapter) => adapter.targetType === row.targetType);
-        if (native) nativeTargets.set(row.targetId, native);
+        if (native) nativeTargets.set(resourceKey(resource), { resource, adapter: native });
         else if (row.targetType === 'subject') subjectIds.add(row.targetId);
         else if (row.targetType === 'realm' && options.followingRealms) realmTargetIds.add(row.targetId);
-        else targets.set(row.targetId, row.targetType);
+        else targets.set(resourceKey(resource), resource);
       }
     }
     const subjects = await capabilities.subjects([...subjectIds]);
@@ -54,17 +56,26 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
       id,
       observation: await capabilities.account(id),
     }));
-    const targetObservations = await mapPresentationBounded([...targets], async ([id, type]) => ({
-      id,
-      observation: await capabilities.target(id, type),
+    const targetObservations = await mapPresentationBounded([...targets], async ([key, resource]) => ({
+      key,
+      resource,
+      observation: await capabilities.target(resource.id, resource.family),
     }));
     const followingRealms = options.followingRealms
       ? await options.followingRealms([...realmTargetIds])
       : new Map<string, FollowingRealmProjection>();
-    const nativeObservations = await mapPresentationBounded([...nativeTargets], async ([id, adapter]) => ({
-      id,
-      observation: await adapter.observe(options.nativeFollowTargets!.actor, id, options.nativeFollowTargets!.deadline),
-    }));
+    const nativeObservations = await mapPresentationBounded(
+      [...nativeTargets],
+      async ([key, { resource, adapter }]) => ({
+        key,
+        resource,
+        observation: await adapter.observe(
+          options.nativeFollowTargets!.actor,
+          resource.id,
+          options.nativeFollowTargets!.deadline,
+        ),
+      }),
+    );
     // Final disclosure occurs after every released related read. No cached allow is authority.
     const subjectsCurrent = await subjects.current();
     if (!subjectsCurrent && !options.withholdChangedSource) throw capabilities.unavailable();
@@ -76,23 +87,32 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
       if (!current && !options.withholdChangedSource) throw capabilities.unavailable();
       currentAccounts.set(id, current ? observation.value : null);
     });
-    const currentTargets = new Map<string, LibraryTargetSummary | null>();
-    await mapPresentationBounded(targetObservations, async ({ id, observation }) => {
+    const matches = (resource: Resource, value: LibraryTargetSummary) =>
+      sameResource(resource, { family: value.type, id: value.id });
+    const currentTargets = new Map<string, LibraryTargetSummary>();
+    await mapPresentationBounded(targetObservations, async ({ key, resource, observation }) => {
       const current = await observation.current();
       if (!current && !options.withholdChangedSource) throw capabilities.unavailable();
-      currentTargets.set(id, current ? observation.value : null);
+      const value = observation.value;
+      if (current && value && matches(resource, value)) currentTargets.set(key, value);
     });
-    const currentNative = new Map<string, NativeFollowProjection | null>();
-    await mapPresentationBounded(nativeObservations, async ({ id, observation }) => {
-      currentNative.set(id, (await observation.current()) ? observation.value : null);
+    const currentNative = new Map<string, NativeFollowProjection>();
+    await mapPresentationBounded(nativeObservations, async ({ key, resource, observation }) => {
+      const current = await observation.current();
+      const value = observation.value;
+      if (current && value && matches(resource, value.target)) currentNative.set(key, value);
     });
     const enrich = (row: Record<string, unknown>) => {
       const realmProjection =
         typeof row.targetId === 'string' && row.targetType === 'realm' && options.followingRealms
           ? followingRealms.get(row.targetId)
           : undefined;
-      const native = typeof row.targetId === 'string' && nativeTargets.has(row.targetId);
-      const nativeProjection = native ? currentNative.get(row.targetId as string) : undefined;
+      const key =
+        typeof row.targetId === 'string' && typeof row.targetType === 'string'
+          ? resourceKey({ family: row.targetType, id: row.targetId })
+          : null;
+      const native = key !== null && nativeTargets.has(key);
+      const nativeProjection = native ? currentNative.get(key) : undefined;
       return {
         ...row,
         ...(typeof row.subjectId === 'string'
@@ -120,7 +140,9 @@ export function createLibraryPresentationApplication<Summary, Attribution>(
                     : null
                   : options.followingRealms && row.targetType === 'realm'
                     ? (realmProjection?.target ?? null)
-                    : (currentTargets.get(row.targetId) ?? null),
+                    : key !== null
+                      ? (currentTargets.get(key) ?? null)
+                      : null,
             }
           : {}),
         ...(native ? { destination: nativeProjection?.destination ?? { kind: 'unavailable' as const } } : {}),

@@ -1,5 +1,6 @@
 import {
   isCollectionTarget,
+  resourceKey,
   sameResource,
   type CollectionTarget,
   type ResourceSummary,
@@ -23,8 +24,6 @@ type ResourceOwners = Readonly<{
   pages: ResourceReader;
 }>;
 
-const key = ({ family, id }: CollectionTarget) => family + '/' + id;
-
 /** Charge the raw page before deduplication. A withheld target occupies its original slot. */
 export function createResourceReader(owners: ResourceOwners): ResourceReader {
   return async (actor, targets, deadline, mode = 'public') => {
@@ -32,25 +31,23 @@ export function createResourceReader(owners: ResourceOwners): ResourceReader {
     const unique = new Map<string, CollectionTarget>();
     const keys = targets.map((target) => {
       if (!isCollectionTarget(target)) return null;
-      const identity = key(target);
+      const identity = resourceKey(target);
       unique.set(identity, { family: target.family, id: target.id });
       return identity;
     });
 
-    // Only discussions share parent resolution. Page summaries accept homogeneous native families
-    // so two families using the same UUID can never alias in an owner's id-keyed map.
-    const groups = Map.groupBy(unique.values(), ({ family }) => (family === 'post' ? 'thread' : family));
+    const groups = Map.groupBy(unique.values(), ({ family }): keyof ResourceOwners =>
+      family === 'post' || family === 'thread' ? 'discussions' : family === 'conversation' ? 'conversations' : 'pages',
+    );
     const byKey = new Map<string, ResourceSummary>();
-    for (const [family, group] of groups) {
-      const read =
-        family === 'thread' ? owners.discussions : family === 'conversation' ? owners.conversations : owners.pages;
-      const rows = await read(actor, group, deadline, mode);
+    for (const [owner, group] of groups) {
+      const rows = await owners[owner](actor, group, deadline, mode);
       if (rows.length !== group.length) throw new ProblemError('dependency_unavailable');
       for (const [index, target] of group.entries()) {
         const row = rows[index];
         if (row === null) continue;
         if (!row || !sameResource(row, target)) throw new ProblemError('dependency_unavailable');
-        byKey.set(key(target), row);
+        byKey.set(resourceKey(target), row);
       }
     }
     return keys.map((identity) => (identity === null ? null : (byKey.get(identity) ?? null)));

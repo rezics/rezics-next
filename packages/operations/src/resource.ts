@@ -50,6 +50,11 @@ export function memberTarget(row: { targetFamily: string; targetId: string }): C
   return target;
 }
 
+/** An in-memory lookup key. Keep the two native fields on the wire and in storage. */
+export function resourceKey({ family, id }: Resource): string {
+  return JSON.stringify([family, id]);
+}
+
 export function sameResource(a: Resource | null | undefined, b: Resource): boolean {
   return !!a && a.family === b.family && a.id === b.id;
 }

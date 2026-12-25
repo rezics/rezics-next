@@ -1,3 +1,4 @@
+import { sameResource } from '@rezics/operations/resource';
 import { limit, orderBy, where } from 'reylo';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -9,6 +10,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { RECORD_WINDOW, recordWindow, type RecordSelection } from '../tokens/record-window.ts';
 import { readPublicViews } from './access-port.ts';
 import likes from './like-page.sql';
+import { reactionResource } from './reaction-resource.ts';
 import type { LikeAudience, ReactionTarget } from './reactions.ts';
 import { requireWatchOwner, watchReadOptions, type WatchDependencies } from './watch-authority.ts';
 
@@ -85,10 +87,10 @@ export async function listLikes(
   if (!page.length) return { entries: [], nextCursor: null };
 
   if (!deps.readResources) throw new ProblemError('dependency_unavailable');
-  const targets = page.map(({ id, targetKind: family }) => {
-    if (family !== 'subject' && family !== 'thread' && family !== 'post')
-      throw new ProblemError('dependency_unavailable');
-    return { family, id } as const;
+  const targets = page.map(({ id, targetKind }) => {
+    const target = reactionResource(targetKind, id);
+    if (!target) throw new ProblemError('dependency_unavailable');
+    return target;
   });
   const summaries = await deps.readResources(viewer, targets, deadline);
   if (summaries.length !== page.length) throw new ProblemError('dependency_unavailable');
@@ -104,7 +106,8 @@ export async function listLikes(
     const { audience } = page[index]!;
     const item = summaries[index];
     if (!item || (audience !== 'private' && audience !== 'public')) continue;
-    if (!current.some((row) => row.id === targetId && row.targetKind === targetKind && row.audience === audience))
+    if (!sameResource(item, targets[index]!)) throw new ProblemError('dependency_unavailable');
+    if (!current.some((row) => row.audience === audience && sameResource({ family: row.targetKind, id: row.id }, item)))
       continue;
     entries.push({
       targetId,

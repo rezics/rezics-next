@@ -8,6 +8,7 @@ import { MEDIA_IMPORT_EVENTS } from './media-import-events.ts';
 import { MEDIA_MODERATION_EVENTS } from './media-moderation-events.ts';
 import { MODERATION_EVENTS } from './moderation-events.ts';
 import { OPERATION_EVENTS } from './operation-events.ts';
+import { REACTION_TARGET_FAMILIES } from './reaction-resource.ts';
 import { REPORT_EVENTS } from './report-events.ts';
 import { SOURCE_FENCE_EVENTS } from './source-fence-events.ts';
 
@@ -175,7 +176,7 @@ export function CONTENT_EVENTS() {
         'com.rezics.content.reaction.changed.v1': Type.Object(
           {
             actorId: UUID,
-            targetKind: Type.Union([Type.Literal('thread'), Type.Literal('post'), Type.Literal('subject')]),
+            targetKind: Type.Enum(REACTION_TARGET_FAMILIES),
             targetId: UUID,
             previousKind: Type.Union([reactionKind, Type.Null()]),
             kind: Type.Union([reactionKind, Type.Null()]),

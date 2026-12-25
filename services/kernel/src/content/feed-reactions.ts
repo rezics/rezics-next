@@ -66,7 +66,13 @@ export async function projectFeedReactions(
     [...targets].map(([id, reactionTarget]) => ({ id, reactionTarget })),
     deadline,
   );
-  const viewed = await withViewerReactions(dependencies, actor, counted.items, deadline);
+  const viewed = await withViewerReactions(
+    dependencies,
+    actor,
+    counted.items,
+    (target) => target.reactionTarget.targetKind,
+    deadline,
+  );
   const byTarget = new Map(viewed.map((target) => [target.id, target]));
   return {
     items: items.map((item) => {

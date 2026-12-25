@@ -56,3 +56,20 @@ test('FULL has one registered owner projection and withholds changes after relat
   );
   expect(hidden.next).toBeNull();
 });
+
+test('one mixed projection binds equal UUIDs to each owner and withholds a substituted Zone', async () => {
+  const full = createLibraryPresentationApplication({
+    subjects: async (ids) => ({
+      value: new Map(ids.map((id) => [id, { id, label: 'Subject' }])),
+      current: async () => true,
+    }),
+    account: async () => ({ value: null, current: async () => true }),
+    attributions: async () => ({ value: new Map(), current: async () => true }),
+    target: async (id, type) => ({ value: { id, type, label: type }, current: async () => true }),
+    unavailable: () => new Error('unavailable'),
+  });
+  const rows = ['realm', 'zone', 'collection', 'subject'].map((targetType) => ({ targetType, targetId: zone.id }));
+  const adapter = createZoneFollowTargetAdapter(async () => ({ ...zone, id: 'different' }));
+  const result = await full('FULL', { rows }, { nativeFollowTargets: { adapters: [adapter], actor, deadline: 123 } });
+  expect(result.rows.map(({ target }) => target?.label ?? null)).toEqual(['realm', null, 'collection', 'Subject']);
+});

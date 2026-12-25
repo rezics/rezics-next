@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { withViewerReactions } from '../../src/content/reads.ts';
 import * as liked from '../../src/content/liked-read.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import { Pool } from 'pg';
@@ -23,8 +24,7 @@ afterAll(async () => {
   await f?.close();
 });
 
-async function subject(): Promise<string> {
-  const id = newId(f.targetRoute);
+async function subject(id = newId(f.targetRoute)): Promise<string> {
   await createSubject(f.db.pool, {
     actor: await f.verified(f.managerId),
     target: { route: f.targetRoute, id },
@@ -88,6 +88,29 @@ test("the Liked version increases on every change of the actor's like and love s
     request(),
   );
   expect(await version()).toBe(before + 5n);
+});
+
+test('a Thread sharing a Subject ID cannot display, change or clear its reaction', async () => {
+  const { thread } = await f.target();
+  const id = await subject(thread);
+  const actor = await f.verified();
+  const deps = { pool: f.db.pool, access: f.access, clock: () => new Date() };
+  await react(id, 'like');
+  const before = await version();
+  await expect(react(id, 'love', f.accountId, 'thread')).rejects.toThrow('Content not found');
+  await commands.clearReaction(deps, actor, { targetKind: 'thread', targetId: id }, request());
+  const cells = await withViewerReactions(
+    deps,
+    actor,
+    [
+      { id, family: 'thread' },
+      { id, family: 'subject' },
+    ] as const,
+    (target) => target.family,
+    Date.now() + 10_000,
+  );
+  expect(cells.map((target) => target.viewerReaction)).toEqual([null, 'like']);
+  expect(await version()).toBe(before);
 });
 
 test('an update that moves a reaction between actors, targets, target kinds or kinds bumps every affected actor', async () => {

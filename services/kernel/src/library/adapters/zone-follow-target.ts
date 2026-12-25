@@ -16,7 +16,7 @@ export function createZoneFollowTargetAdapter(read: ReadFollowableZone): NativeF
     targetType: 'zone' as const,
     async observe(actor: LibraryActor, id: string, deadline: number) {
       const before = await read(actor, id, deadline);
-      const admitted = before !== null && before.visibility !== 'private';
+      const admitted = before?.id === id && before.visibility !== 'private';
       const value: NativeFollowProjection | null = admitted
         ? {
             target: { id: before.id, type: 'zone', label: before.label },
