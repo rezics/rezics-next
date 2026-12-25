@@ -186,7 +186,14 @@ export function collectionPreviewStatements(input: PreviewInput, perParent: numb
       nativePoints: 3 * parents,
       emptySeeks: 3 * parents,
     },
-    jsonBytes({ collectionId: uuid, nativeGeneration: '9'.repeat(19), targetFamily: 'conversation', targetId: uuid, subjectId: uuid, deletionId: uuid }),
+    jsonBytes({
+      collectionId: uuid,
+      nativeGeneration: '9'.repeat(19),
+      targetFamily: 'conversation',
+      targetId: uuid,
+      subjectId: uuid,
+      deletionId: uuid,
+    }),
     Math.max(raw, parents),
   );
   const fences = statement(

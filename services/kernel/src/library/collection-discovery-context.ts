@@ -1,5 +1,5 @@
 /** Public, bounded context for a native Collection card. No saved query or personal facts. */
-import { memberTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import { memberTarget, resourceKey, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import type { ResourceReader } from '../resource/reader.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -189,7 +189,6 @@ export async function prepareCollectionDiscoveryContext(
   ];
   const curators = await readAccountDiscoverySummaries(deps, curatorIds, { languages });
   const targets = sources.flatMap(({ id }) => (members.get(id) ?? []).map(({ target }) => target));
-  const resourceKey = ({ family, id }: CollectionTarget) => family + '/' + id;
   const resources = [
     ...new Map(
       targets.filter((target) => target.family !== 'subject').map((target) => [resourceKey(target), target]),

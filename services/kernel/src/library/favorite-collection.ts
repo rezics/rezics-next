@@ -11,8 +11,11 @@ export type FavoriteCollectionReader = (
 ) => Promise<{ collectionId: string; entries: readonly CollectionMembership[]; nextCursor: string | null }>;
 
 export function isFavoriteCollection(actor: Actor, id: string) {
-  return actor.kind === 'account' && (actor.requestedBy === null || actor.requestedBy === actor.accountId) &&
-    id === builtinCollectionId(actor.accountId, { kind: 'favorites' });
+  return (
+    actor.kind === 'account' &&
+    (actor.requestedBy === null || actor.requestedBy === actor.accountId) &&
+    id === builtinCollectionId(actor.accountId, { kind: 'favorites' })
+  );
 }
 
 export async function readFavoriteCollection(
@@ -26,10 +29,14 @@ export async function readFavoriteCollection(
     throw new ProblemError('not_found');
   if (!read) throw new ProblemError('dependency_unavailable');
   if (options.sort !== undefined || options.filter !== undefined) throw new ProblemError('unsupported_query');
-  const page = await read(actor, {
-    limit: Math.min(options.limit ?? 20, 20),
-    ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
-  }, deadline);
+  const page = await read(
+    actor,
+    {
+      limit: Math.min(options.limit ?? 20, 20),
+      ...(options.cursor === undefined ? {} : { cursor: options.cursor }),
+    },
+    deadline,
+  );
   if (page.collectionId !== id) throw new ProblemError('dependency_unavailable');
   return {
     collection: {
@@ -38,12 +45,24 @@ export async function readFavoriteCollection(
       membershipKind: 'curated' as const,
       builtinKind: 'favorites' as const,
       builtin: { kind: 'favorites' as const },
-      title: null, description: null, visibility: 'private' as const, revision: 0,
-      presentationKind: null, presentationKindSource: 'mixed' as const, cover: null, coverSource: 'none' as const,
-      memberCount: null, orderEpoch: 0,
+      title: null,
+      description: null,
+      visibility: 'private' as const,
+      revision: 0,
+      presentationKind: null,
+      presentationKindSource: 'mixed' as const,
+      cover: null,
+      coverSource: 'none' as const,
+      memberCount: null,
+      orderEpoch: 0,
     },
-    members: page.entries.map(({id, target, resource, subjectId, note, addedAt}) => ({
-      id, target, subjectId, note, addedAt, ...(resource === undefined ? {} : {resource}),
+    members: page.entries.map(({ id, target, resource, subjectId, note, addedAt }) => ({
+      id,
+      target,
+      subjectId,
+      note,
+      addedAt,
+      ...(resource === undefined ? {} : { resource }),
     })),
     next: page.nextCursor,
   };

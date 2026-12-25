@@ -110,7 +110,7 @@ export const LIBRARY_EVENTS = {
       collectionId: id,
       memberId: id,
       target: Type.Object(
-        { family: Type.Union(COLLECTION_TARGET_FAMILIES.map(family => Type.Literal(family))), id },
+        { family: Type.Union(COLLECTION_TARGET_FAMILIES.map((family) => Type.Literal(family))), id },
         { additionalProperties: false },
       ),
     },

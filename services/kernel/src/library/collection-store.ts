@@ -368,7 +368,7 @@ export async function deleteMembers(
       collectionId: row.collectionId,
       id: row.id,
       target: memberTarget(row),
-    subjectId: row.subjectId,
+      subjectId: row.subjectId,
       note: row.note,
       ordinalKey: row.ordinalKey,
       addedAt: iso(row.addedAt),
@@ -385,7 +385,11 @@ export async function readMemberDeletion(client: Client, route: number, collecti
     member_id: memberId,
   });
   if (!row) return row;
-  return { ...row, target: memberTarget(row), deletionRevision: row.deletionRevision === null ? null : BigInt(row.deletionRevision) };
+  return {
+    ...row,
+    target: memberTarget(row),
+    deletionRevision: row.deletionRevision === null ? null : BigInt(row.deletionRevision),
+  };
 }
 
 export async function restoreMember(

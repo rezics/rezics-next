@@ -1,4 +1,4 @@
-import { memberTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import { memberTarget, resourceKey, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import { memberResources, type MemberDependencies } from './member-target.ts';
 import { deadlineClient } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -11,7 +11,12 @@ import type { PresentationDependencies } from './collection-presentation.ts';
 import { collectionPreviewStatements } from './collection-directory-bounds.ts';
 
 export type CollectionPreview = {
-  previewMembers: { target: CollectionTarget; subjectId: string | null; subject?: SubjectSummary; resource?: ResourceSummary }[];
+  previewMembers: {
+    target: CollectionTarget;
+    subjectId: string | null;
+    subject?: SubjectSummary;
+    resource?: ResourceSummary;
+  }[];
   previewStatus: 'ready' | 'pending';
 };
 export type PreviewParent = {
@@ -65,10 +70,17 @@ export async function readCollectionPreviews(
   const display = originals.length
     ? await readCurrentSubjectSummaries({ ...deps, actor, routeKey: deps.routeKey!, deadline }, originals)
     : { summaries: new Map<string, SubjectSummary | null>(), verify: async () => {} };
-  const native = rows.flatMap(row => row.targetFamily && row.targetFamily !== 'subject' && row.targetId && row.deletionId === null
-    ? [{ row, target: memberTarget({ targetFamily: row.targetFamily, targetId: row.targetId }) }]
-    : []);
-  const resources = await memberResources(deps, actor, native.map(item => item.target), deadline);
+  const native = rows.flatMap((row) =>
+    row.targetFamily && row.targetFamily !== 'subject' && row.targetId && row.deletionId === null
+      ? [{ row, target: memberTarget({ targetFamily: row.targetFamily, targetId: row.targetId }) }]
+      : [],
+  );
+  const resources = await memberResources(
+    deps,
+    actor,
+    native.map((item) => item.target),
+    deadline,
+  );
   const byRow = new Map(native.map(({ row, target }, index) => [row, { target, resource: resources[index] }]));
   for (const parent of selected) {
     const prefix = rows.filter((row) => row.collectionId === parent.id);
@@ -80,14 +92,16 @@ export async function readCollectionPreviews(
       if (row.deletionId !== null) continue;
       const item = byRow.get(row);
       if (item) {
-        const key = item.target.family + '/' + item.target.id;
+        const key = resourceKey(item.target);
         if (!item.resource || seen.has(key)) continue;
         seen.add(key);
         members.push({ target: item.target, subjectId: null, resource: item.resource });
       } else {
         const subject = row.subjectId && display.summaries.get(row.subjectId);
-        if (!subject || !row.subjectId || seen.has(subject.id)) continue;
-        seen.add(subject.id);
+        if (!subject || !row.subjectId) continue;
+        const key = resourceKey({ family: 'subject', id: subject.id });
+        if (seen.has(key)) continue;
+        seen.add(key);
         members.push({ target: { family: 'subject', id: row.subjectId }, subjectId: row.subjectId, subject });
       }
       if (members.length === 3) break;
