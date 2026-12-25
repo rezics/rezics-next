@@ -1,9 +1,8 @@
 import { useId } from 'react';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
 import { Exposure } from '../../kernel/exposure';
-import { subjectHref } from '../../subject/subject-href';
 import type { ChecklistRow, ChecklistVisit } from './contract';
 import { checklistActionClass, checklistPrimaryActionClass } from './states';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -32,36 +31,25 @@ function admittedEpisodeName(
   return fact?.label || fact?.ordinal || m.library_progress_episodes_redacted();
 }
 
-export function EpisodeChecklistReadout({
-  visit,
-  work,
-}: {
-  visit: ChecklistVisit;
-  work?: { id: string; label?: string | null };
-}) {
-  const locale = getLocale();
-  const workLink = work ? subjectHref({ id: work.id, label: work.label ?? '' }, locale) : null;
+export function EpisodeChecklistReadout({ visit, embedded = false }: { visit: ChecklistVisit; embedded?: boolean }) {
   return (
     <section className="space-y-3" aria-label={m.library_progress_episodes_heading()}>
-      <h3 className="text-lg font-semibold">{m.library_progress_episodes_heading()}</h3>
+      {!embedded ? <h3 className="text-lg font-semibold">{m.library_progress_episodes_heading()}</h3> : null}
       <p className="text-sm text-muted-foreground">{m.library_progress_episodes_intro()}</p>
-      {visit.binding ? (
+      {!embedded && visit.binding ? (
         <p className="text-sm">{m.library_progress_measures_shared_revision({ revision: visit.binding.revision })}</p>
       ) : null}
       {visit.completeness === 'unavailable' ? (
-        <p className="text-sm text-muted-foreground">{m.library_progress_episodes_completeness_unavailable()}</p>
+        embedded ? null : (
+          <p className="text-sm text-muted-foreground">{m.library_progress_episodes_completeness_unavailable()}</p>
+        )
       ) : (
         <p className="text-sm">{m.library_progress_episodes_completed({ count: visit.completeness })}</p>
       )}
-      {visit.membership === 'unavailable' ? (
+      {visit.membership === 'unavailable' && visit.kind === 'ready' ? (
         <p role="status">{m.library_progress_episodes_membership_unavailable()}</p>
       ) : null}
-      <p className="flex flex-wrap gap-3">
-        {workLink ? (
-          <Link to={workLink.to} params={workLink.params} preload={false} className={checklistActionClass}>
-            {m.library_progress_episodes_return_work()}
-          </Link>
-        ) : null}
+      {!embedded ? (
         <Link
           to="/library/progress"
           search={visit.binding ? { subjectId: visit.binding.subjectId } : {}}
@@ -70,13 +58,14 @@ export function EpisodeChecklistReadout({
         >
           {m.library_progress_episodes_return_library()}
         </Link>
-      </p>
+      ) : null}
     </section>
   );
 }
 
 export function EpisodeChecklistEditor({
   visit,
+  embedded = false,
   busy,
   onToggle,
   onReview,
@@ -84,6 +73,7 @@ export function EpisodeChecklistEditor({
   onContinue,
 }: {
   visit: ChecklistVisit;
+  embedded?: boolean;
   busy: boolean;
   onToggle: (id: string, completed: boolean) => void;
   onReview: () => void;
@@ -92,11 +82,16 @@ export function EpisodeChecklistEditor({
 }) {
   const headingId = useId();
   const dirty = visit.selection.add.length + visit.selection.remove.length > 0;
+  const marked =
+    visit.rows.some((row) => row.completed !== false) ||
+    (typeof visit.completeness === 'number' && visit.completeness > 0);
   return (
-    <section className="space-y-4" aria-labelledby={headingId}>
-      <h3 id={headingId} className="text-lg font-semibold">
-        {m.library_progress_episodes_heading()}
-      </h3>
+    <section className="space-y-4" aria-labelledby={embedded ? undefined : headingId}>
+      {!embedded ? (
+        <h3 id={headingId} className="text-lg font-semibold">
+          {m.library_progress_episodes_heading()}
+        </h3>
+      ) : null}
       {visit.rows.length ? (
         <ul role="list" className="divide-y divide-border">
           {visit.rows.map((row, index) => {
@@ -109,22 +104,25 @@ export function EpisodeChecklistEditor({
               (!row.completed && row.membership !== 'member');
             const checked = id !== null && row.completed !== null ? selected(visit, id, row.completed) : false;
             return (
-              <li key={id ?? `redacted:${index}`} className="min-w-0 py-3">
+              <li key={id ?? `redacted:${index}`} className="min-w-0">
                 {disabled || !id || row.completed === null ? (
-                  <p className="h-auto text-sm [overflow-wrap:anywhere]">
+                  <p className="py-3 text-sm [overflow-wrap:anywhere]">
                     {rowLabel(row, index)}
                     {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
                     {row.membership === 'unavailable' ? ` · ${m.library_progress_episodes_redacted()}` : ''}
                     {row.completed === false ? ` · ${m.library_progress_episodes_unmarked()}` : ''}
                   </p>
                 ) : (
-                  <label className="h-auto flex cursor-pointer items-center gap-3 text-sm [overflow-wrap:anywhere]">
+                  <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm [overflow-wrap:anywhere]">
                     <NativeCheckbox
                       className="shrink-0"
                       checked={checked}
                       disabled={busy}
                       onChange={() => onToggle(id, row.completed === true)}
                     />
+                    {row.label && row.ordinal ? (
+                      <span className="min-w-5 tabular-nums text-muted-foreground">{row.ordinal}</span>
+                    ) : null}
                     <span>
                       {rowLabel(row, index)}
                       {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
@@ -138,26 +136,38 @@ export function EpisodeChecklistEditor({
             );
           })}
         </ul>
-      ) : (
+      ) : visit.membership !== 'unavailable' ? (
         <p>{m.library_progress_episodes_empty()}</p>
-      )}
+      ) : null}
       <div className="flex flex-wrap gap-3">
-        <Exposure operation="progress_session.record">
-          <Button
-            type="button"
-            variant="default"
-            className={checklistPrimaryActionClass}
-            disabled={busy || !dirty}
-            onClick={onReview}
-          >
-            {m.library_progress_episodes_apply()}
-          </Button>
-        </Exposure>
-        <Exposure operation="progress_session.record">
-          <Button type="button" variant="outline" className={checklistActionClass} disabled={busy} onClick={onClear}>
-            {m.library_progress_episodes_clear()}
-          </Button>
-        </Exposure>
+        {!embedded || visit.rows.length || dirty ? (
+          <Exposure operation="progress_session.record">
+            <Button
+              type="button"
+              variant="default"
+              className={checklistPrimaryActionClass}
+              disabled={busy || !dirty}
+              data-checklist-apply
+              onClick={onReview}
+            >
+              {m.library_progress_episodes_apply()}
+            </Button>
+          </Exposure>
+        ) : null}
+        {!embedded || (marked && !dirty) ? (
+          <Exposure operation="progress_session.record">
+            <Button
+              type="button"
+              variant="outline"
+              data-checklist-clear
+              className={checklistActionClass}
+              disabled={busy}
+              onClick={onClear}
+            >
+              {m.library_progress_episodes_clear()}
+            </Button>
+          </Exposure>
+        ) : null}
         {visit.retainedNext && onContinue ? (
           <Button type="button" variant="outline" className={checklistActionClass} disabled={busy} onClick={onContinue}>
             {m.library_progress_episodes_continue()}
@@ -185,28 +195,38 @@ export function EpisodeChecklistReview({
 }) {
   return (
     <section className="space-y-4" aria-label={m.library_progress_episodes_review()}>
-      <h3 className="text-lg font-semibold">{m.library_progress_episodes_review()}</h3>
-      {visit.binding ? (
-        <p className="text-sm">{m.library_progress_measures_shared_revision({ revision: visit.binding.revision })}</p>
-      ) : null}
+      <h3 data-checklist-review tabIndex={-1} className="scroll-mt-20 text-lg font-semibold">
+        {m.library_progress_episodes_review()}
+      </h3>
       {clear ? (
         <p>{m.library_progress_episodes_confirm_clear()}</p>
       ) : (
         <ul className="space-y-2 text-sm">
           {visit.selection.add.map((id) => (
             <li key={`add:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_mark()}: {admittedEpisodeName(visit, episodeFacts, id)}{' '}
-              <code className="break-all text-xs">({id})</code>
+              {m.library_progress_episodes_mark()}: {admittedEpisodeName(visit, episodeFacts, id)}
             </li>
           ))}
           {visit.selection.remove.map((id) => (
             <li key={`remove:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_unmark()}: {admittedEpisodeName(visit, episodeFacts, id)}{' '}
-              <code className="break-all text-xs">({id})</code>
+              {m.library_progress_episodes_unmark()}: {admittedEpisodeName(visit, episodeFacts, id)}
             </li>
           ))}
         </ul>
       )}
+      <details>
+        <LibraryDisclosureSummary className="text-sm">{m.library_progress_details()}</LibraryDisclosureSummary>
+        {visit.binding ? (
+          <p className="text-sm">{m.library_progress_measures_shared_revision({ revision: visit.binding.revision })}</p>
+        ) : null}
+        {!clear
+          ? [...visit.selection.add, ...visit.selection.remove].map((id) => (
+              <p className="text-sm" key={id}>
+                {admittedEpisodeName(visit, episodeFacts, id)} <code className="break-all text-xs">{id}</code>
+              </p>
+            ))
+          : null}
+      </details>
       {visit.pending ? <p role="status">{m.library_progress_episodes_pending()}</p> : null}
       <div className="flex flex-wrap gap-3">
         <Button

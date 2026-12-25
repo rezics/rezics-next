@@ -213,16 +213,23 @@ export function applyReadback(
   revision: number,
   retainedNext: string | null,
 ): ChecklistVisit {
+  // Inspection supplies current membership, order and marks, but no catalogue labels.
+  const labels = new Map<string, string>();
+  for (const row of visit.rows) {
+    if (row.episodeSubjectId && row.membership === 'member' && row.label) labels.set(row.episodeSubjectId, row.label);
+  }
   return {
     ...visit,
     kind: rows.length ? 'ready' : 'empty',
-    rows,
+    rows: rows.map((row) => {
+      if (row.label !== null || row.membership !== 'member' || !row.episodeSubjectId) return row;
+      return { ...row, label: labels.get(row.episodeSubjectId) ?? null };
+    }),
     inspectRevision: revision,
     binding: visit.binding ? { ...visit.binding, revision } : visit.binding,
     retainedNext,
     selection: emptySelection(),
     pending: false,
-    outcome: visit.outcome?.state === 'acknowledged' ? visit.outcome : visit.outcome,
     retry: null,
   };
 }

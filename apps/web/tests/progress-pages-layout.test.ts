@@ -521,7 +521,7 @@ test(
       expect(await header.getByText('Active', { exact: true }).count()).toBe(1);
       expect(await header.getByText('Part 2, chapter 14', { exact: true }).count()).toBe(1);
       expect(await header.getByRole('progressbar').count()).toBe(0);
-      for (const name of ['Session actions', 'Change history', 'Completed units', 'Published logs']) {
+      for (const name of ['Session actions', 'Change history', 'Published logs']) {
         expect(await main(page).getByRole('heading', { level: 2, name, exact: true }).count()).toBe(1);
       }
       expect(await main(page).locator('summary #publish-log-heading').textContent()).toBe('Publish a reading log');
@@ -535,13 +535,8 @@ test(
       expect(await changes.locator('dt').allTextContents()).toEqual(['Locator', 'Position']);
       expect(await changes.locator('dd').allTextContents()).toEqual(['Part 2, chapter 14', '42']);
       expect(await main(page).getByRole('textbox', { name: 'Locator', exact: true }).count()).toBe(0);
-      const empty = main(page).getByRole('region', { name: 'Completed units', exact: true });
-      expect(await empty.innerText()).toContain('No units have been completed yet.');
-      expect(await empty.innerText()).not.toContain('No progress sessions');
-      const gap = await empty.evaluate(
-        (el) => el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().bottom,
-      );
-      expect(gap).toBeGreaterThanOrEqual(16);
+      expect(await main(page).getByRole('region', { name: 'Completed units', exact: true }).count()).toBe(0);
+      expect(await main(page).getByText('Episode checklist', { exact: true }).count()).toBe(0);
       expect(await main(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       const published = main(page).getByRole('region', { name: 'Published logs', exact: true });
       const log = published.getByRole('listitem');

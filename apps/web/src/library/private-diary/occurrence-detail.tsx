@@ -937,7 +937,7 @@ function OccurrenceControls({
       {journal ? <JournalSavedReadout journal={journal} observedOnly={journalCommand !== null} /> : null}
 
       {reopenAllowed || retireAllowed ? (
-        <div className="min-w-0 space-y-3">
+        <div className="min-w-0 space-y-3 border-t pt-3">
           <div className="flex flex-wrap gap-2">
             {reopenAllowed && (session.state === 'completed' || session.state === 'abandoned') ? (
               <Button
@@ -960,8 +960,8 @@ function OccurrenceControls({
             {retireAllowed ? (
               <Button
                 type="button"
-                variant="outline"
-                className="ui-control"
+                variant="ghost"
+                className="ui-control text-muted-foreground"
                 disabled={
                   lifecycleCommand !== null ||
                   lifecycleConflictRevision !== null ||
@@ -1291,6 +1291,16 @@ function JournalDraftReview({
 
 /** Current read values are rendered independently of the captured write and its receipt. */
 function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJournal; observedOnly: boolean }) {
+  // Keep zero, an explicitly empty reflection and a cleared journal distinct from an untouched session.
+  if (
+    !observedOnly &&
+    journal.revision === 0 &&
+    journal.startDate === null &&
+    journal.finishDate === null &&
+    journal.assessment.units === null &&
+    journal.reflection === null
+  )
+    return null;
   const datePrecision = (date: PrivateJournal['startDate']) =>
     date === null
       ? null

@@ -73,7 +73,8 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
     );
   }
   if (entry === 'progress') {
-    return `/${locale}/library/progress/${animeId(500)}`;
+    // The first season is the direct parent of the episodes. The series owns seasons.
+    return `/${locale}/library/progress/${animeId(501)}`;
   }
   return subjectViewHref(identity(entry === 'film' ? animeSpecial.id : anime.id), locale, view, query);
 }
@@ -609,4 +610,15 @@ export const EpisodesWithheld: Story = {
   },
 };
 export const FailedPageRetry: Story = { render: () => <AnimeStory scenario="failure" /> };
-export const MemberProgress: Story = { name: 'Viewing progress', render: () => <AnimeStory entry="progress" /> };
+export const MemberProgress: Story = {
+  name: 'Viewing progress',
+  render: () => <AnimeStory entry="progress" />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByText(m.library_progress_episodes_heading()));
+    const title = (index: number) => animeSummary(animeEpisodes[index]!.id, getLocale()).label.value;
+    await expect(await page.findByRole('checkbox', { name: new RegExp(title(0)) })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: new RegExp(title(1)) })).not.toBeChecked();
+    await expect(page.getByRole('checkbox', { name: new RegExp(title(2)) })).toBeChecked();
+  },
+};

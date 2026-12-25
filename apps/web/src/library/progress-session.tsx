@@ -957,52 +957,59 @@ function ProgressSessionReturnControls({
     : undefined;
   return (
     <nav
-      className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
+      className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-6"
       aria-label={m.library_progress_return_to_progress()}
     >
-      {listable && diary?.focus === session.id ? (
-        <Link
-          to="/library/history"
-          search={diaryRouteSearch(diary)}
-          preload={false}
-          className={returnLink}
-          onClick={(event) => {
-            if (originating && !originating.isCurrent()) event.preventDefault();
-          }}
-        >
-          {m.rwdiaryspot_back({ date: recordedDayLabel(recordedDay(session.startedAt), locale) })}
-        </Link>
-      ) : null}
-      <Link
-        to="/library/progress"
-        search={context ? context.indexSearch : {}}
-        {...(context
-          ? {
-              state: (previous) =>
-                ({ ...previous, ...progressIndexSelectionLocationState(context, session.startedAt) }) as never,
-            }
-          : {})}
-        className={returnLink}
-      >
-        {m.library_progress_return_to_progress()}
-      </Link>
-      <Exposure operation="progress_session.create">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+        {listable && diary?.focus === session.id ? (
+          <Link
+            to="/library/history"
+            search={diaryRouteSearch(diary)}
+            preload={false}
+            className={returnLink}
+            onClick={(event) => {
+              if (originating && !originating.isCurrent()) event.preventDefault();
+            }}
+          >
+            {m.rwdiaryspot_back({ date: recordedDayLabel(recordedDay(session.startedAt), locale) })}
+          </Link>
+        ) : null}
         <Link
           to="/library/progress"
-          search={progressRestartSearch(context, session.subjectId)}
-          {...(subjectReturn && context?.sourceReturnTo
-            ? { state: subjectProgressEntryLocationState(subjectReturn) as never }
+          search={context ? context.indexSearch : {}}
+          {...(context
+            ? {
+                state: (previous) =>
+                  ({ ...previous, ...progressIndexSelectionLocationState(context, session.startedAt) }) as never,
+              }
             : {})}
           className={returnLink}
         >
-          {m.library_progress_new_session()}
+          {m.library_progress_return_to_progress()}
         </Link>
-      </Exposure>
-      {subjectReturn ? (
-        <a href={subjectReturn} className={returnLink}>
-          {m.library_progress_return_to_subject()}
-        </a>
-      ) : null}
+        {subjectReturn ? (
+          <a href={subjectReturn} className={returnLink}>
+            {m.library_progress_return_to_subject()}
+          </a>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&>a]:text-muted-foreground">
+        <Exposure operation="progress_session.create">
+          <Link
+            to="/library/progress"
+            search={progressRestartSearch(context, session.subjectId)}
+            {...(subjectReturn && context?.sourceReturnTo
+              ? { state: subjectProgressEntryLocationState(subjectReturn) as never }
+              : {})}
+            className={returnLink}
+          >
+            {m.library_progress_new_session()}
+          </Link>
+        </Exposure>
+        <Link to="/my/footprints" search={{ progressSessionId: session.id }} className={returnLink}>
+          {m.footprint_title()}
+        </Link>
+      </div>
     </nav>
   );
 }
@@ -1591,10 +1598,7 @@ function SessionEditor({
           headers: commandGuards.record?.headers() ?? csrfHeaders(),
         })
       }
-      work={{
-        id: session.subjectId,
-        label: session.subject ? displayLibraryTitle(session.subject.label, getLocale()).text : null,
-      }}
+      embedded
     />
   );
   const recordForm = (
@@ -1649,7 +1653,6 @@ function SessionEditor({
             unavailable={measuresUnavailable}
           />
         ) : null}
-        {!multi ? checklist : null}
         {!multi &&
         offered &&
         session.state === 'active' &&
@@ -2085,16 +2088,17 @@ function SessionEditor({
 
   const secondary = (
     <>
-      {sessionHasIndependentMeasures(session) && session.state === 'active' ? (
+      {/* Canonical episodes belong to the session's original primary unit, independent of the scalar editor. */}
+      {session.unit === 'episode' && session.state === 'active' ? (
         <Exposure operation="progress_session.record">
           <details
             onToggle={(event) => {
               if (event.currentTarget.open) setEpisodesOpened(true);
             }}
           >
-            <summary className="cursor-pointer py-3 text-sm font-medium">
+            <LibraryDisclosureSummary className="text-base font-semibold">
               {m.library_progress_episodes_heading()}
-            </summary>
+            </LibraryDisclosureSummary>
             {episodesOpened ? checklist : null}
           </details>
         </Exposure>
@@ -2239,19 +2243,22 @@ function SessionEditor({
     <ProgressSessionWorkspace
       identity={identity}
       returnControls={
-        <>
-          <ProgressSessionReturnControls session={session} returnContext={returnContext} originating={originating} />
-          <Link to="/my/footprints" search={{ progressSessionId: session.id }} className={returnLink}>
-            {m.footprint_title()}
-          </Link>
-        </>
+        <ProgressSessionReturnControls session={session} returnContext={returnContext} originating={originating} />
       }
       taskHeading={m.library_progress_discovery_actions()}
       taskStatus={taskStatus}
       taskActions={taskActions}
       secondary={secondary}
       changes={changes}
-      units={units}
+      units={
+        session.mode === 'completed_units' ||
+        session.units.length ||
+        session.completedUnitCount ||
+        positions.units ||
+        session.unitsNext
+          ? units
+          : null
+      }
       logs={children}
       editor={editorContent}
       editing={editing}
