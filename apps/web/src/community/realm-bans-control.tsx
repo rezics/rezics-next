@@ -13,7 +13,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
@@ -228,9 +228,9 @@ function TargetPreview({ target, headingLevel = 3 }: { target: RealmBanTarget; h
   const { account, lookupHandle } = target;
   return (
     <ContentItemFrame as="div" data-slot="realm-ban-target-preview" className="flex min-w-0 items-center gap-3 p-4">
-      <Avatar aria-hidden="true">
-        <AvatarFallback>{initials(account.displayName || account.handle)}</AvatarFallback>
-      </Avatar>
+      <AccountAvatar accountId={account.id} organization={account.kind === 'organization'} size="default">
+        {initials(account.displayName || account.handle)}
+      </AccountAvatar>
       <div className="min-w-0 space-y-1 wrap-anywhere text-sm">
         <ContentItemHeading level={headingLevel} className="break-words font-medium">
           {account.displayName || `@${account.handle}`}

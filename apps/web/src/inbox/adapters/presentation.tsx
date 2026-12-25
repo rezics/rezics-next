@@ -1,4 +1,4 @@
-import { initials } from '../../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { inboxMediaFailure, inboxThreadHref } from './content';
 import type { InboxContentPort } from '../ports/content';

@@ -16,6 +16,9 @@ import { threadLocation, threadCommentsHref } from '../../threads/thread-href';
 import { documentText } from '@rezics/document';
 
 const post = conversationDiscussionReplies[0]!;
+const longTitle =
+  'A very long discussion title about reading together, sharing observations and returning to a work across languages — 一起閱讀的討論';
+const cardTitle = () => conversationDiscussion.title ?? m.threads_untitled();
 const postHref = () => threadLocation(getLocale(), conversationDiscussion, undefined, post.id);
 const discussionHref = () => threadCommentsHref(threadLocation(getLocale(), conversationDiscussion));
 const reader = likeVisit(false);
@@ -39,7 +42,7 @@ function PreparedCard({
   const card = {
     threadId: conversationDiscussion.id,
     postId: post.id,
-    title: conversationDiscussion.title ?? m.threads_untitled(),
+    title: long ? longTitle : cardTitle(),
     href: postHref(),
     reader: signedIn ? reader.accountId : null,
     origin: { key: 'prepared', isCurrent: () => true },
@@ -94,11 +97,7 @@ function PreparedCard({
       <main className="mx-auto max-w-3xl space-y-4 p-4">
         <article className="space-y-3 border-b border-border pb-4">
           <FeedCardHeader menu={<ThreadCardMenu {...card} shareHref={card.href} />}>
-            <h1 className="text-xl font-semibold">
-              {long
-                ? 'A very long discussion title about reading together, sharing observations and returning to a work across languages — 一起閱讀的討論'
-                : card.title}
-            </h1>
+            <h1 className="text-xl font-semibold">{card.title}</h1>
           </FeedCardHeader>
           <p>{documentText(post.body)}</p>
           <FeedActionBar
@@ -162,7 +161,7 @@ export const VoteAndReplyInteraction: Story = {
       discussionHref(),
     );
     await expect(canvas.getByRole('button', { name: m.favorites_save() })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
+    await userEvent.click(canvas.getByRole('button', { name: `${m.report_more()}: ${cardTitle()}` }));
     await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
@@ -221,11 +220,11 @@ export const CopiedLink: Story = {
         },
       });
       const canvas = within(canvasElement);
-      await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
+      await userEvent.click(canvas.getByRole('button', { name: `${m.report_more()}: ${cardTitle()}` }));
       await userEvent.click(await screen.findByText(m.thread_reading_share()));
       await expect(await canvas.findByText(m.report_copy_success())).toHaveTextContent(m.report_copy_success());
       await expect(copied).toBe(new URL(postHref(), location.origin).href);
-      await expect(canvas.getByRole('button', { name: m.report_more() })).toBeEnabled();
+      await expect(canvas.getByRole('button', { name: `${m.report_more()}: ${cardTitle()}` })).toBeEnabled();
     } finally {
       if (share) Object.defineProperty(navigator, 'share', share);
       else Reflect.deleteProperty(navigator, 'share');
@@ -260,7 +259,7 @@ export const KeyboardActions: Story = {
     up.focus();
     await userEvent.keyboard('{Enter}');
     await expect(up).toHaveAttribute('aria-pressed', 'true');
-    const menu = canvas.getByRole('button', { name: m.report_more() });
+    const menu = canvas.getByRole('button', { name: `${m.report_more()}: ${longTitle}` });
     menu.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();

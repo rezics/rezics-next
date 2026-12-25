@@ -9,7 +9,7 @@ import { EntryRemoveForm } from './entry-undo';
 import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { Tombstone } from '@rezics/ui/tombstone';
-import { ItemMenu, ItemMenuTriggerSlot, type ItemMenuEntry } from '@rezics/ui/item-menu';
+import { Menu, MenuTriggerSlot, type MenuEntry } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -164,7 +164,7 @@ function EntryMenu({
   const { entry } = row;
   const title = titleOf(entry, controls.locale).text;
   const subjectId = entry.subject?.id;
-  const entries: ItemMenuEntry[] = [];
+  const entries: MenuEntry[] = [];
   if (
     controls.writeAdmitted &&
     entry.audience === 'private' &&
@@ -255,7 +255,7 @@ function EntryMenu({
   }
   if (!entries.length) return children;
   return (
-    <ItemMenu
+    <Menu
       entries={entries}
       closeOnNavigation
       title={title}
@@ -275,7 +275,7 @@ function EntryMenu({
       }
     >
       {children}
-    </ItemMenu>
+    </Menu>
   );
 }
 function Updated({ entry, locale }: { entry: PersonalLibraryEntry; locale: string }) {
@@ -654,7 +654,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
               menuTrigger={
                 <span className="flex max-w-full flex-wrap items-center justify-center">
                   {readEntry}
-                  <ItemMenuTriggerSlot />
+                  <MenuTriggerSlot />
                 </span>
               }
             />
@@ -1308,7 +1308,7 @@ function LabelShelfTiles({
   const display: ShelfDisplay = { layout, size, ...(columns ? { columns } : {}) };
   const assignmentMenu = (entry: LabelShelfEntry, title: string) =>
     removeAdmitted ? (
-      <ItemMenu
+      <Menu
         title={m.library_entry_actions({ title })}
         backLabel={m.library_menu_back()}
         trigger={

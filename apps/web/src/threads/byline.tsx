@@ -1,15 +1,16 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { ResourcePreview } from '@rezics/ui/resource-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { initials } from './initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import { cn } from '@rezics/ui/utils';
+import { UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import type { PageAuthor } from '../identity/read';
+import type { PageAuthor, PageAuthors } from '../identity/read';
 import { isMentionHandle } from '../kernel/mention-handles';
 import { accountHref } from '../subject/subject-href';
-import { coverSrc } from '../media/cover-src';
+import { avatarSrc } from '../media/cover-src';
 import { fullDateTime, timeText } from './byline-time';
 export { fullDateTime, timeText } from './byline-time';
 
@@ -23,28 +24,53 @@ type BoardBylineAuthor = Readonly<{
 }>;
 type BylineAuthor = PageAuthor | BoardBylineAuthor;
 
+function publicIdentity(author: BylineAuthor | undefined) {
+  if (!author || author.state === 'deleted') return;
+  const handle = isMentionHandle(author.handle) ? author.handle : null;
+  const name = author.displayName?.trim() || (handle && `@${handle}`);
+  if (!name) return;
+  return { name, handle };
+}
+
+export function bylineIdentity(author: BylineAuthor | undefined, peers?: PageAuthors) {
+  const person = publicIdentity(author);
+  if (!person) return;
+  const secondaryHandle = person.handle && person.name !== `@${person.handle}` ? `@${person.handle}` : undefined;
+  const sharedName =
+    secondaryHandle &&
+    peers &&
+    Object.values(peers).some((peer) => peer.id !== author?.id && publicIdentity(peer)?.name === person.name);
+  return { ...person, secondaryHandle, sharedName };
+}
+
 export function BylinePortrait({ author, size }: { author: BylineAuthor | undefined; size: 'default' | 'sm' | 'lg' }) {
-  const handle = isMentionHandle(author?.handle) ? author.handle : null;
-  const unknown = author?.state === 'deleted' || (!author?.displayName && !handle);
-  // Only a summary supplied by the existing identity batch can supply an image. Never read a profile per row.
-  const avatar = !unknown && author && 'avatar' in author ? author.avatar : null;
-  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
+  const person = publicIdentity(author);
+  if (!author || !person) {
+    return (
+      <AccountAvatar accountId={null} size={size}>
+        <UserRound className="size-1/2" />
+      </AccountAvatar>
+    );
+  }
   return (
-    <Avatar aria-hidden="true" size={size}>
-      {avatar && variant ? (
-        <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
-      ) : null}
-      <AvatarFallback>{unknown ? '?' : initials(author?.displayName ?? handle ?? '')}</AvatarFallback>
-    </Avatar>
+    <AccountAvatar
+      accountId={author.id}
+      organization={author.kind === 'organization'}
+      size={size}
+      src={'avatar' in author ? avatarSrc(author.avatar) : undefined}
+    >
+      {initials(person.name)}
+    </AccountAvatar>
   );
 }
 
 const personLink =
-  'ui-touch-target inline-flex max-w-full items-center gap-2.5 rounded-sm align-middle font-medium text-foreground text-start whitespace-normal [overflow-wrap:anywhere] underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-touch-target inline-flex max-w-full items-center gap-2.5 rounded-sm align-middle font-medium text-foreground text-start whitespace-normal [overflow-wrap:anywhere] group/author underline-offset-4 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** The author of a post or thread: avatar with initials, display name and handle linked to the person, and the time. */
 export function Byline({
   author,
+  peers,
   createdAt,
   revisedAt,
   now,
@@ -58,6 +84,8 @@ export function Byline({
   locale = getLocale(),
 }: {
   author: BylineAuthor | undefined;
+  /** Other admitted authors in this window, for distinguishing duplicate display names. */
+  peers?: PageAuthors;
   createdAt: string;
   revisedAt?: string | null | undefined;
   now: string;
@@ -74,17 +102,15 @@ export function Byline({
   const options = { locale: locale as never };
   // A deleted account is known by `state` and `kind` alone; whatever else the read carries is not shown.
   const deleted = author?.state === 'deleted';
-  const handle = showAuthor && !deleted && author && isMentionHandle(author.handle) ? author.handle : null;
-  const unknown = showAuthor && !deleted && !author?.displayName && !handle;
-  const person = handle ? accountHref(locale, handle) : null;
-  const name = handle ? author?.displayName || `@${handle}` : '';
+  const person = showAuthor ? bylineIdentity(author, peers) : undefined;
+  const profile = person?.handle ? accountHref(locale, person.handle) : null;
   const portrait = (size: 'default' | 'sm' | 'lg') => <BylinePortrait author={author} size={size} />;
 
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
-      {showAuthor && !person ? portrait(size) : null}
+      {showAuthor && !profile ? portrait(size) : null}
       <p className={cn('min-w-0 leading-relaxed', !compact && !action && 'flex-1')}>
-        <span className={compact ? 'flex min-w-0 flex-wrap items-center gap-x-2' : 'block min-w-0'}>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
           {showAuthor ? (
             <span className="inline min-w-0 whitespace-normal [overflow-wrap:anywhere]">
               {deleted ? (
@@ -93,36 +119,35 @@ export function Byline({
                     ? m.thread_author_deleted_organization({}, options)
                     : m.thread_author_deleted({}, options)}
                 </span>
-              ) : unknown ? (
+              ) : !person ? (
                 <span>{m.thread_author_unknown({}, options)}</span>
               ) : (
                 <>
-                  {person ? (
-                    <ResourcePreview title={name} subtitle={`@${handle}`} visual={portrait('lg')}>
-                      <a className={personLink} href={person}>
+                  {profile ? (
+                    <ResourcePreview title={person.name} subtitle={person.secondaryHandle} visual={portrait('lg')}>
+                      <a className={personLink} href={profile}>
                         {portrait(size)}
-                        <span className="min-w-0">{name}</span>
+                        <span className="min-w-0 group-hover/author:underline group-focus-visible/author:underline">
+                          <bdi>{person.name}</bdi>
+                          {(!compact || person.sharedName) && person.secondaryHandle ? (
+                            <>
+                              {' '}
+                              <bdi dir="ltr" className="font-normal text-muted-foreground">
+                                {person.secondaryHandle}
+                              </bdi>
+                            </>
+                          ) : null}
+                        </span>
                       </a>
                     </ResourcePreview>
                   ) : (
-                    <span className="font-medium text-foreground">{author?.displayName}</span>
+                    <bdi className="font-medium text-foreground">{person.name}</bdi>
                   )}
-                  {!compact && author?.displayName && handle ? (
-                    <>
-                      {' '}
-                      <span>@{handle}</span>
-                    </>
-                  ) : null}
                   {author && 'automated' in author && author.automated === true ? (
                     <span> · {m.home_card_automated({}, options)}</span>
                   ) : null}
                 </>
               )}
-            </span>
-          ) : null}
-          {showAuthor && showTime && !compact ? (
-            <span aria-hidden="true" className="mx-1.5">
-              ·
             </span>
           ) : null}
           {(showTime || children) && (

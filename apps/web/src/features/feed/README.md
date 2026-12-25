@@ -196,6 +196,11 @@ for the row's disclosed destination. Use the same menu for anonymous and signed-
 the current visit, the admitted share destination and its applicable actions. Copy and Report follow the current
 published feed window. Watch, Favorite, votes and follows also require their own current reader advice.
 
+Pass the visible row title to `ResourceMoreActions` as `contentTitle`, including during reader admission.
+A reply can share its discussion’s title. Include its displayed kind, author and date to distinguish it
+without disclosing the reply or its parent. Keep the shared link and Watch target independent. Copy feedback
+belongs with that card and should leave the More button in place.
+
 Place More at the top trailing edge of each feed card, including books. Put Share beside Copy link there
 when sharing is admitted. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
 For a thread or reply, both the bookmark and More open the same collection picker. A reader chooses

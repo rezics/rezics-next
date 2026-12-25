@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { inboxOpenHref, inboxTargetContext, type InboxPageQuery, type InboxSelection } from './inbox-read';
-import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import { InboxActorLabel, InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
 import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary, noticeDiscussionTitle } from './notice-summary';
 import { inboxNoticeDateFormat } from './notice-time';
@@ -148,14 +148,11 @@ export function InboxNoticeDetailView({
                     fallbackClassName="mt-1 shrink-0 text-muted-foreground"
                     notice={notice}
                   />
-                  <p className="min-w-0 wrap-anywhere font-medium">
-                    <bdi>{actorPresentation.label}</bdi>
-                    {actorPresentation.handle && actorPresentation.label !== `@${actorPresentation.handle}` ? (
-                      <bdi className="ms-2 inline-block text-sm font-normal text-muted-foreground">
-                        @{actorPresentation.handle}
-                      </bdi>
-                    ) : null}
-                    {title ? <span className="ms-2 font-normal">{summary}</span> : null}
+                  <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 wrap-anywhere">
+                    <span>
+                      <InboxActorLabel actor={actorPresentation} />
+                    </span>
+                    {title ? <span className="text-sm text-muted-foreground">{summary}</span> : null}
                   </p>
                 </div>
                 <time className="wrap-anywhere text-sm text-muted-foreground" dateTime={notice.createdAt}>

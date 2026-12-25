@@ -5,7 +5,6 @@ import type { PageAuthor } from '../src/identity/read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale } from '../src/paraglide/runtime.js';
 import { Byline, fullDateTime, timeText } from '../src/threads/byline';
-import { initials } from '../src/threads/initials';
 import { renderedDocument } from './support/rendered-document';
 
 const createdAt = '2026-11-02T11:00:00.000Z';
@@ -44,17 +43,22 @@ function render(props: Partial<ComponentProps<typeof Byline>> = {}) {
 
 describe('Complete readable author bylines', () => {
   test('byline initials respect the visible name and script', () => {
-    expect(initials('Alice Brown')).toBe('AB');
-    expect(initials('alice')).toBe('A');
-    expect(initials('élodie')).toBe('É');
-    expect(initials('陈丹尼')).toBe('陈');
-    expect(initials('김민지')).toBe('김');
-    expect(initials('Daniel Chen 陈丹尼')).toBe('DC');
-    expect(initials('Daniel 陈丹尼')).toBe('D');
-    expect(initials('Lin·Mei')).toBe('LM');
-    expect(initials('  ')).toBe('?');
-    expect(initials('@@')).toBe('?');
-    expect(initials('42')).toBe('4');
+    for (const [displayName, expected] of [
+      ['Alice Brown', 'AB'],
+      ['alice', 'A'],
+      ['élodie', 'É'],
+      ['陈丹尼', '陈'],
+      ['김민지', '김'],
+      ['Daniel Chen 陈丹尼', 'DC'],
+      ['Daniel 陈丹尼', 'D'],
+      ['Lin·Mei', 'LM'],
+      ['  ', 'C'],
+      ['@@', '?'],
+      ['42', '4'],
+    ] as const) {
+      const { body } = render({ author: { ...carol, displayName } });
+      expect(body.querySelector('a [data-slot="avatar-fallback"]')?.textContent).toBe(expected);
+    }
   });
 
   test('long admitted names and handles link to the correct localized profile', () => {
@@ -67,7 +71,7 @@ describe('Complete readable author bylines', () => {
         const links = [...body.querySelectorAll('a')];
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/${locale}/@${encodeURIComponent(handle)}`);
-        expect(links[0]!.textContent).toContain(name ?? `@${handle}`);
+        expect(links[0]!.textContent).toContain(name ? `${name} @${handle}` : `@${handle}`);
         expect(links[0]!.querySelector('[data-slot="avatar"][aria-hidden="true"]')).not.toBeNull();
         expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
       }
@@ -100,7 +104,7 @@ describe('Complete readable author bylines', () => {
       const { body, html } = render({ author });
       expect(body.textContent).toContain(label);
       expect(body.querySelector('a, img, [title]:not(time)')).toBeNull();
-      expect(body.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('?');
+      expect(body.querySelector('[data-slot="avatar-fallback"] svg')).not.toBeNull();
       for (const fragment of [
         poison.displayName,
         poison.handle,

@@ -1179,7 +1179,7 @@ test.each([true, false])(
     const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?realm="]');
     const trigger = () =>
       host.querySelector<HTMLButtonElement>(
-        `[data-slot="community-home-actions"] button[aria-label="${m.report_more()}"]`,
+        `[data-slot="community-home-actions"] button[aria-label="${m.report_more()}: Native Realm"]`,
       );
 
     await paintHome('member');

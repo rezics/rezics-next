@@ -78,7 +78,7 @@ export function PublicViewsCard({
                     <Switch
                       id={`${ids}-${view}`}
                       checked={profile.publicViews[view]}
-                      className="shrink-0"
+                      className="shrink-0 after:inset-x-0"
                       disabled={closed || busy || !profileFieldAdmitted('publicViews', state.editing, view)}
                       onCheckedChange={(checked) => {
                         editor.edit({ publicViews: { ...profile.publicViews, [view]: checked } });
@@ -96,7 +96,7 @@ export function PublicViewsCard({
                     <Switch
                       id={`${ids}-speakers`}
                       checked={profile.speakersListed === true}
-                      className="shrink-0"
+                      className="shrink-0 after:inset-x-0"
                       disabled={closed || busy || !profileFieldAdmitted('speakersListed', state.editing)}
                       onCheckedChange={(checked) => {
                         editor.edit({ speakersListed: checked });

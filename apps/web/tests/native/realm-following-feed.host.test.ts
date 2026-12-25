@@ -90,10 +90,10 @@ async function publish(placeId: string, title: string) {
   return thread;
 }
 
-function realmActions(page: Page) {
+function realmActions(page: Page, title: string) {
   return page
     .locator('[data-slot="community-home-actions"]')
-    .getByRole('button', { name: m.report_more({}, en), exact: true });
+    .getByRole('button', { name: `${m.report_more({}, en)}: ${title}`, exact: true });
 }
 
 nativeTest(
@@ -114,7 +114,7 @@ nativeTest(
         .flatMap(({ follows }) => follows)
         .filter(({ state }) => state === 'following');
     expect(await subscriptions()).toHaveLength(0);
-    const more = realmActions(realmPage);
+    const more = realmActions(realmPage, realm.title);
     const bell = realmPage.getByRole('button', { name: m.realm_follow_notifications({}, en), exact: true });
     await more.click();
     await realmPage.getByRole('menuitem', { name: m.library_follow({}, en), exact: true }).click();
@@ -170,7 +170,7 @@ nativeTest(
       has: home.getByRole('link', { name: title, exact: true }),
     });
     const save = row.locator('button[data-slot="feed-save"]');
-    const cardMenu = row.getByRole('button', { name: 'More actions', exact: true });
+    const cardMenu = row.getByRole('button', { name: `More actions: ${title}`, exact: true });
     const picker = home.getByRole('dialog', { name: m.favorites_save_to({}, en), exact: true });
     const watch = home.getByRole('dialog', { name: 'Watch', exact: true });
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -264,7 +264,7 @@ nativeTest(
     const page = journey.continueOnPage();
     page.setDefaultTimeout(30_000);
     const membership = page.locator('[data-member-state="none"]');
-    const more = realmActions(page);
+    const more = realmActions(page, realm.title);
     const bell = page.getByRole('button', { name: m.realm_follow_notifications({}, en), exact: true });
     await browserExpect(page).toHaveURL(realmUrl);
     await browserExpect(membership).toBeVisible();

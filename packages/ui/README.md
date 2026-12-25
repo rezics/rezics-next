@@ -274,6 +274,15 @@ pending, confirmation or close behavior.
 
 ## Menu
 
+Choose [Menu](src/components/menu.tsx) for a list of commands, such as the Library shelf’s status submenu.
+[ContentActions](src/components/content-actions.tsx) adds the standard content commands and their dialogs.
+In Web, use [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) for a resource with a
+canonical destination and reader permissions. See [Home](../../apps/web/src/features/feed/home-feed-actions.tsx).
+
+For repeated More buttons, pass the row’s visible title as `contentTitle`. The localized action and target name
+the button and its anchored menu. A phone sheet covers the row, so its short action heading has a separate
+target description. Leave the title out when the row discloses no identity. Never infer it from a URL or share payload.
+
 Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry list for items, links, radio groups,
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
 menu defaults to a bottom sheet with a title and rows at least 44 px high. Sidebar navigation uses
@@ -374,8 +383,11 @@ name lookup or fabricated richer fields.
 
 Use `AccountAvatar` beside the supplied name, address or identifier. Pass the same admitted account
 ID across surfaces for a stable local colour and use `initials` on the label available in that context.
-Use a generic icon for missing labels. Two people can share initials and colours. Keep the identifying
-text visible, including the handle or domain that distinguishes similar records.
+Pass `src` only for a portrait already admitted with this identity. Removing the portrait or failing to
+load it restores the same fallback at every size, including `sm` for compact rows. Supply `organization`
+only for a known organization. Use a generic icon for missing labels and a null ID for concealed accounts.
+Two people can share initials and colours. Keep the identifying text visible, including the handle or
+domain that distinguishes similar records.
 
 ### Reviewing similar records
 

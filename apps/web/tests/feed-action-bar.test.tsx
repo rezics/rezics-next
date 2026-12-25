@@ -483,7 +483,7 @@ test('Home keeps Library and sharing bound to the displayed work without inventi
     },
   });
   expect(button(m.report_action())).toBeNull();
-  const trigger = button(m.report_more());
+  const trigger = button(`${m.report_more()}: A book`);
   expect(trigger).not.toBeNull();
   await act(async () => {
     trigger!.focus();
@@ -551,7 +551,7 @@ test.each([true, false])(
         }}
       />,
     );
-    const trigger = button(m.report_more());
+    const trigger = button(`${m.report_more()}: A book`);
     await click(trigger);
     const items = () => [...browser.document.querySelectorAll('[role="menuitem"]')];
     for (let attempt = 0; attempt < 100 && !items().length; attempt++) await act(() => Bun.sleep(10));

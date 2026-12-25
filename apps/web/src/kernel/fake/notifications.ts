@@ -522,6 +522,7 @@ const list: FakeRoute = {
         [
           {
             ...fixtureRows['thread-watch'][0]!,
+            actorId: firstPost.authorId,
             threadId: id,
             postId: firstPost.id,
             threadTitle: title,

@@ -232,12 +232,14 @@ export function ProfileCard({
   writable = true,
   readable,
   previewActive = false,
+  delegated = false,
   content,
 }: {
   editor: ProfileEditor;
   writable?: boolean;
   readable?: boolean;
   previewActive?: boolean;
+  delegated?: boolean;
   content: SettingsContentPort;
 }) {
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -274,7 +276,8 @@ export function ProfileCard({
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const unreadable = !canRead || state.readAuthority !== 'allowed' || state.phase === 'unavailable';
   const closed = !writable || unreadable;
-  const avatar = useProfileAvatarUpload(editor, unreadable, content.avatar);
+  // Media only accepts uploads to the viewer's own container. Profile separately admits removing a saved reference.
+  const avatar = useProfileAvatarUpload(editor, unreadable || delegated, content.avatar);
   useProfileNavigationUpload(avatar.controller);
   const uploading = avatar.blocked;
   const profilePatch =
@@ -371,7 +374,13 @@ export function ProfileCard({
               </Alert>
             ) : null}
             <FormSection>
-              <FormFields className="sm:grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(14rem,2fr)] lg:gap-6">
+              <FormFields
+                className={
+                  !delegated
+                    ? 'sm:grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(14rem,2fr)] lg:gap-6'
+                    : 'sm:grid-cols-1'
+                }
+              >
                 <div className="grid min-w-0 gap-4">
                   <Field className="min-w-0" data-invalid={!!errors.displayName}>
                     <FieldLabel htmlFor={`${ids}-displayName`}>{m.settings_profile_display_name()}</FieldLabel>
@@ -409,24 +418,47 @@ export function ProfileCard({
                     {fieldError('biography')}
                   </Field>
                 </div>
-                <div
-                  id={`${ids}-avatar`}
-                  ref={(control) => {
-                    controls.current.avatar = control;
-                  }}
-                  className="min-w-0 border-t pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0"
-                  onFocusCapture={() => rememberFocus('avatar')}
-                >
-                  <ProfileAvatar
-                    avatar={profile.avatar}
-                    known={state.known?.avatar ?? null}
-                    upload={avatar}
-                    mediaSource={content.coverSrc}
-                    disabled={unreadable || busy || !!state.attempt}
-                    referenceDisabled={closed || busy || !!state.attempt || !admitted('avatar')}
-                    saving={state.phase === 'saving' || state.phase === 'reloading' || state.phase === 'uncertain'}
-                  />
-                </div>
+                {(!delegated || (state.known?.avatar && admitted('avatar'))) && (
+                  <div
+                    id={`${ids}-avatar`}
+                    ref={(control) => {
+                      controls.current.avatar = control;
+                    }}
+                    className={
+                      delegated
+                        ? 'flex min-w-0 flex-wrap items-center gap-3'
+                        : 'min-w-0 border-t pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0'
+                    }
+                    onFocusCapture={() => rememberFocus('avatar')}
+                  >
+                    {delegated ? (
+                      <>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="ui-control"
+                          disabled={closed || busy || !!state.attempt}
+                          onClick={() => editor.edit({ avatar: profile.avatar ? null : (state.known?.avatar ?? null) })}
+                        >
+                          {profile.avatar ? m.settings_profile_remove_avatar() : m.rm_edit_undo()}
+                        </Button>
+                        <span role="status" className="text-sm text-muted-foreground">
+                          {profile.avatar ? null : m.settings_profile_avatar_removal()}
+                        </span>
+                      </>
+                    ) : (
+                      <ProfileAvatar
+                        avatar={profile.avatar}
+                        known={state.known?.avatar ?? null}
+                        upload={avatar}
+                        mediaSource={content.coverSrc}
+                        disabled={unreadable || busy || !!state.attempt}
+                        referenceDisabled={closed || busy || !!state.attempt || !admitted('avatar')}
+                        saving={state.phase === 'saving' || state.phase === 'reloading' || state.phase === 'uncertain'}
+                      />
+                    )}
+                  </div>
+                )}
               </FormFields>
             </FormSection>
             <FormSection
@@ -455,6 +487,8 @@ export function ProfileCard({
             </FormSection>
             {previewActive && profile && !closed ? (
               <ProfilePreview
+                accountId={profile.accountId}
+                kind={profile.kind}
                 displayName={profile.displayName}
                 biography={profile.biography}
                 avatar={profile.avatar}

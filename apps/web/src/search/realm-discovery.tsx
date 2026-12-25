@@ -103,6 +103,7 @@ function SearchRealmDiscoveryPage({
         restart={window.restart}
         renderActions={(realm, href) => (
           <ResourceMoreActions
+            contentTitle={realm.name}
             target={{ kind: 'realm', id: realm.realmId }}
             canonicalHref={href}
             verification={reportVerification.data}

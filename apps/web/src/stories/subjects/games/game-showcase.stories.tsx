@@ -354,7 +354,7 @@ export const ReviewExcerpt: Story = {
       }),
     ).toBeVisible();
     await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
-    const menu = await content.findByRole('button', { name: m.report_more() });
+    const menu = await content.findByRole('button', { name: `${m.report_more()}: ${gameReviewTitles[0]}` });
     const bar = menu.closest('[data-slot="feed-action-bar"]');
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
     await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

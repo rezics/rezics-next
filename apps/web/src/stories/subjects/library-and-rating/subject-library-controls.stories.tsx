@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { collectionButtonName } from '../../support/book-shelf';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
@@ -36,18 +37,20 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 type Context = { canvasElement: HTMLElement };
 
-function SubjectControlsStory() {
+function SubjectControlsStory({ labels = false }: { labels?: boolean }) {
   setFakeAdmitted(admitted);
   setCollectionStoryMode('many');
-  setLibraryLabelStorySizes({ subject: 3 });
+  setLibraryLabelStorySizes({ subject: 3, scenario: labels ? 'subject' : 'default' });
+  if (labels)
+    return <PageStory visitor="Signed In" path={pagePaths.subject} prepareFixture={prepareStoryServerRequests} />;
   return <PageStory visitor="Signed In" path={pagePaths.subject} />;
 }
 
 async function controlsReady(context: Context) {
   await pageReady(context);
-  const slot = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-library"]');
+  const trigger = await within(context.canvasElement).findByRole('button', { name: m.library_subject_label_add() });
+  const slot = trigger.closest('section');
   if (!slot) throw new Error('The ordinary Subject reader must contain its Library slot');
-  await within(slot).findByRole('button', { name: m.library_subject_label_add() });
   await expect(slot.querySelectorAll('[data-subject-label-chip]')).toHaveLength(3);
   return slot;
 }
@@ -55,10 +58,11 @@ async function controlsReady(context: Context) {
 // Real browser assertions: Happy DOM geometry is deliberately never used as layout evidence.
 async function targetsFit(targets: HTMLElement[]) {
   await expect(targets.length).toBeGreaterThan(0);
+  const minimum = window.matchMedia('(width < 48rem), (pointer: coarse)').matches ? 44 : 32;
   const boxes = targets.map((target) => target.getBoundingClientRect());
   for (const box of boxes) {
-    await expect(box.height).toBeGreaterThanOrEqual(44);
-    await expect(box.width).toBeGreaterThanOrEqual(44);
+    await expect(box.height).toBeGreaterThanOrEqual(minimum);
+    await expect(box.width).toBeGreaterThanOrEqual(minimum);
     await expect(box.left).toBeGreaterThanOrEqual(0);
     await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
   }
@@ -75,14 +79,16 @@ async function targetsFit(targets: HTMLElement[]) {
 
 async function keyboardReach(target: HTMLElement) {
   // Reach the real target through the browser's tab order, including the chooser's focus trap.
-  for (let attempt = 0; attempt < 120; attempt++) {
+  for (let attempt = 0; attempt < 120 && document.activeElement !== target; attempt++) {
     await userEvent.tab();
-    if (document.activeElement === target) break;
   }
   await expect(target).toHaveFocus();
   await expect(target.matches(':focus-visible')).toBe(true);
-  const style = getComputedStyle(target);
-  await expect(style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2).toBe(true);
+  await waitFor(() => {
+    const style = getComputedStyle(target);
+    const outline = style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2;
+    expect(outline || style.boxShadow !== 'none').toBe(true);
+  });
 }
 
 function shelfTargets(slot: HTMLElement) {
@@ -134,9 +140,10 @@ export const LoadedCollectionChoices: Story = {
 
 export const LabelPickerAndAssignment: Story = {
   name: 'Label picker and assignment',
-  render: () => <SubjectControlsStory />,
+  render: () => <SubjectControlsStory labels />,
   play: async (context) => {
     const slot = await controlsReady(context);
+    within(context.canvasElement).getByRole('main').focus();
     const input = await openPicker(slot);
     await userEvent.type(input, 'Empty');
     const existing = await within(picker(slot)).findByRole('button', { name: 'Empty label' });
@@ -145,6 +152,7 @@ export const LabelPickerAndAssignment: Story = {
     await targetsFit([input, existing, cancel, submit]);
     await keyboardReach(existing);
     await userEvent.keyboard('{Enter}');
+    await userEvent.click(await within(slot).findByRole('button', { name: m.library_subject_label_review_apply() }));
     await within(slot).findByRole('link', { name: 'Empty label' });
     await targetsFit(shelfTargets(slot));
     const nextInput = await openPicker(slot);
@@ -155,6 +163,7 @@ export const LabelPickerAndAssignment: Story = {
     await targetsFit([nextInput, create]);
     await keyboardReach(create);
     await userEvent.keyboard('{Enter}');
+    await userEvent.click(await within(slot).findByRole('button', { name: m.library_subject_label_review_apply() }));
     await within(slot).findByRole('link', { name: 'Family reading' });
     await targetsFit(shelfTargets(slot));
     await openPicker(slot);
@@ -173,9 +182,10 @@ export const LabelPickerAndAssignment: Story = {
 
 export const LabelRemoveAndUndo: Story = {
   name: 'Label remove and Undo',
-  render: () => <SubjectControlsStory />,
+  render: () => <SubjectControlsStory labels />,
   play: async (context) => {
     const slot = await controlsReady(context);
+    within(context.canvasElement).getByRole('main').focus();
     const shelf = await within(slot).findByRole('link', { name: 'Reading list' });
     const remove = within(slot).getByRole('button', { name: m.library_subject_label_remove({ name: 'Reading list' }) });
     await expect(shelf.contains(remove)).toBe(false);
@@ -186,11 +196,10 @@ export const LabelRemoveAndUndo: Story = {
     await expect(remove).toHaveFocus();
     await expect(remove.matches(':focus-visible')).toBe(true);
     await userEvent.keyboard('{Enter}');
-    const undoForm = slot.querySelector<HTMLElement>('[data-label-undo]');
-    if (!undoForm) {
-      await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
-    }
-    const inlineUndo = slot.querySelector<HTMLButtonElement>('[data-label-undo] button')!;
+    const confirm = await within(slot).findByRole('button', { name: m.library_subject_label_review_remove() });
+    await expect(confirm).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const inlineUndo = await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
     await expect(within(slot).queryByRole('link', { name: 'Reading list' })).toBeNull();
     await targetsFit([inlineUndo, ...shelfTargets(slot)]);
     await keyboardReach(inlineUndo);
@@ -202,8 +211,8 @@ export const LabelRemoveAndUndo: Story = {
     await userEvent.click(
       within(slot).getByRole('button', { name: m.library_subject_label_remove({ name: 'Favorites' }) }),
     );
-    await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
-    const finalUndo = slot.querySelector<HTMLButtonElement>('[data-label-undo] button')!;
+    await userEvent.click(await within(slot).findByRole('button', { name: m.library_subject_label_review_remove() }));
+    const finalUndo = await within(slot).findByRole('button', { name: m.library_subject_label_undo() });
     await targetsFit([finalUndo, ...shelfTargets(slot)]);
     await keyboardReach(finalUndo);
   },

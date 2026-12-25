@@ -464,6 +464,8 @@ function SubjectLibrarySlotView({
   const [labelPending, setLabelPending] = useState(false);
   const [labelNotice, setLabelNotice] = useState<string | undefined>(data.labelResult);
   const labelUndoStatusId = useId();
+  const labelRetryMessageId = useId();
+  const labelResultFocus = useRef<'undo' | 'retry' | { assignmentId: string } | null>(null);
   const [labelUndo, setLabelUndo] = useState<(SubjectLabelUndo & { removedName?: string }) | undefined>(data.labelUndo);
   const [labelUnassignmentReview, setLabelUnassignmentReview] = useState<ReviewedSubjectLabel | null>(null);
   const labelUnassignmentAction = useRef<HTMLButtonElement | null>(null);
@@ -523,6 +525,7 @@ function SubjectLibrarySlotView({
   const [labelDisclosureSource, setLabelDisclosureSource] = useState(labelDisclosureOrigin);
   if (labelDisclosureSource !== labelDisclosureOrigin) {
     setLabelDisclosureSource(labelDisclosureOrigin);
+    labelResultFocus.current = null;
     setLabelUndo(undefined);
     setLabelNotice(undefined);
     labelUndoKeys.current.clear();
@@ -732,6 +735,7 @@ function SubjectLibrarySlotView({
     if (focusLabelUnassignmentAction.current && currentLabelUnassignmentReview) {
       focusLabelUnassignmentAction.current = false;
       labelUnassignmentAction.current?.focus();
+      labelUnassignmentAction.current?.closest('section')?.scrollIntoView?.({ block: 'nearest' });
       return;
     }
     if (!restoreLabelUnassignmentFocus.current || labelUnassignmentReview) return;
@@ -829,6 +833,23 @@ function SubjectLibrarySlotView({
             : labelCreateElement.current;
     target?.focus();
   }, [labelReview, labelPickerOpen, labelQuery, labelChoices, labelReviewDraft]);
+  useLayoutEffect(() => {
+    const focus = labelResultFocus.current;
+    if (!focus || labelPending) return;
+    labelResultFocus.current = null;
+    // Apply, Remove and Retry can lose their trigger. Never take focus back from another control.
+    if (!labelLifetime.current() || document.activeElement !== document.body) return;
+    const slot = slotSection.current;
+    const target =
+      focus === 'undo'
+        ? slot?.querySelector<HTMLButtonElement>('[data-label-undo] button')
+        : focus === 'retry'
+          ? slot?.querySelector<HTMLButtonElement>('[data-subject-label-retry]')
+          : slot?.querySelectorAll<HTMLAnchorElement>('[data-subject-label-chip] a')[
+              labels.findIndex((row) => row.id === focus.assignmentId)
+            ];
+    target?.focus();
+  }, [labelPending, labelLifetime, labels, labelUndo, labelNotice]);
   const result = memberResult ?? actionResult ?? data.result;
   const savedState =
     result === 'saved' &&
@@ -1450,7 +1471,12 @@ function SubjectLibrarySlotView({
     const button = (
       <Button
         type="button"
-        variant="outline"
+        variant="default"
+        aria-description={
+          review.choice.kind === 'proposed'
+            ? m.library_subject_label_review_proposed({ name: review.choice.name })
+            : review.choice.label.name
+        }
         disabled={!labelReviewCanApply(review)}
         className="ui-control"
         onClick={() => applyLabelReview(review)}
@@ -1468,14 +1494,14 @@ function SubjectLibrarySlotView({
     );
   }
 
-  function labelFailure(reason: string, intent?: SubjectLabelMutationInput['intent']) {
+  function labelFailure(reason: string, intent: SubjectLabelMutationInput['intent'], created: boolean) {
     if (!labelLifetime.current()) return;
     if (reason === 'restore-stale') {
       setLabelNotice('label-restore-stale');
       return;
     }
     if (reason === 'conflict') setLabelNotice(intent === 'unassign' ? 'label-unassign-conflict' : 'label-conflict');
-    else if (reason === 'capacity') setLabelNotice('label-capacity');
+    else if (reason === 'capacity') setLabelNotice(created ? 'label-created-capacity' : 'label-capacity');
     else if (reason === 'restore-expired') setLabelNotice('label-restore-expired');
     else if (reason === 'restore-occupied') setLabelNotice('label-restore-occupied');
     else if (reason === 'restore-capacity') setLabelNotice('label-restore-capacity');
@@ -1570,7 +1596,15 @@ function SubjectLibrarySlotView({
           if (input.intent !== 'unassign' && input.intent !== 'restore') {
             const rejectedReview = appliedLabelReview.current;
             appliedLabelReview.current = null;
-            if (rejectedReview && isCurrentLabelReview(rejectedReview)) {
+            if (operation.step?.created) {
+              // The first command succeeded. Retain the draft but retire its pre-create choices.
+              setLabelReviewDraft(null);
+              setLabelChoices([]);
+              setLabelNext(null);
+              setLabelSearchState('idle');
+              searchOrigin.current.sequence++;
+              labelReviewFocus.current = { kind: 'input' };
+            } else if (rejectedReview && isCurrentLabelReview(rejectedReview)) {
               setLabelReviewDraft(rejectedReview.choice);
               updateLabelReview(rejectedReview);
             } else {
@@ -1580,7 +1614,7 @@ function SubjectLibrarySlotView({
         } else if (input.intent !== 'unassign' && input.intent !== 'restore') {
           appliedLabelReview.current = null;
         }
-        labelFailure(response.reason, input.intent);
+        labelFailure(response.reason, input.intent, !!operation.step?.created);
         if (response.reason === 'conflict' && input.intent === 'unassign')
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] }),
@@ -1589,6 +1623,7 @@ function SubjectLibrarySlotView({
         return;
       }
       uncertainLabel.current = null;
+      labelResultFocus.current = input.intent === 'unassign' ? 'undo' : { assignmentId: response.assignment.id };
       if (input.intent === 'unassign') {
         const removedInput = input;
         setLabelUnassignmentReview(null);
@@ -1614,24 +1649,6 @@ function SubjectLibrarySlotView({
           revision,
           ...(operation.label?.name ? { removedName: operation.label.name } : {}),
         });
-        undoToast(
-          m.library_subject_label_removed({ name: operation.label?.name ?? '' }),
-          () => {
-            if (!labelLifetime.current('library_label.assignment_list', 'library_label.assign')) return;
-            void performLabel(
-              {
-                intent: 'restore',
-                subjectId: subject.id,
-                labelId: removedInput.labelId,
-                assignmentId: removedInput.assignmentId,
-                revision,
-                idempotencyKey: labelUndoKeyFor(removedInput.assignmentId, revision),
-              },
-              operation.label,
-            );
-          },
-          { undo: m.library_subject_label_undo() },
-        );
       } else {
         if (input.intent === 'restore') {
           restoredLabelEpisodes.current.add(labelEpisode(input.assignmentId, input.revision));
@@ -1671,6 +1688,7 @@ function SubjectLibrarySlotView({
     } finally {
       operation.running = false;
       if (labelLifetime.current()) {
+        if (uncertainLabel.current === operation) labelResultFocus.current = 'retry';
         labelFlight.current = false;
         setLabelPending(false);
       }
@@ -2504,11 +2522,11 @@ function SubjectLibrarySlotView({
                   <li
                     key={label.id}
                     data-subject-label-chip
-                    className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border bg-muted/60 px-3 py-1 text-sm"
+                    className="inline-flex min-w-0 max-w-full items-center rounded-2xl border bg-muted/60 pe-1 text-sm"
                   >
                     <a
                       href={shelfHref(locale, { label: label.labelId })}
-                      className="min-w-0 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline"
+                      className="ui-control inline-flex min-w-0 items-center rounded-2xl ps-3 pe-2 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {label.name}
                     </a>
@@ -2529,7 +2547,7 @@ function SubjectLibrarySlotView({
                         <input type="hidden" name="subjectId" value={subject.id} />
                         <input type="hidden" name="labelId" value={label.labelId} />
                         <input type="hidden" name="assignmentId" value={label.id} />
-                        <input type="hidden" name="idempotencyKey" value={data.labelRemoveKeys?.[label.id]} />
+                        <input type="hidden" name="idempotencyKey" value={data.labelRemoveKeys?.[label.id] ?? ''} />
                         <input type="hidden" name="revision" value={label.revision} />
                         <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
                         <Button
@@ -2561,6 +2579,7 @@ function SubjectLibrarySlotView({
             >
               <details
                 data-subject-label-picker-details
+                hidden={!!labelOperation}
                 open={labelPickerOpen}
                 onToggle={(event) => {
                   if (hydrated && !labelLifetime.current()) return;
@@ -2634,6 +2653,7 @@ function SubjectLibrarySlotView({
                       <input type="hidden" name="createKey" value={data.labelCreateKey} />
                       <input type="hidden" name="subjectId" value={subject.id} />
                       <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
+                      <p className="text-sm text-muted-foreground">{m.library_labels_private()}</p>
                       <SubjectLabelInput
                         value={labelQuery}
                         issue={labelInputIssue}
@@ -2648,6 +2668,7 @@ function SubjectLibrarySlotView({
                             sequence: searchOrigin.current.sequence + 1,
                           };
                           setLabelNameSubmitted(false);
+                          if (labelNotice === 'label-created-capacity') setLabelNotice(undefined);
                           setLabelChoices([]);
                           setLabelNext(null);
                           setLabelSearchState('idle');
@@ -2802,24 +2823,38 @@ function SubjectLibrarySlotView({
                 ) : null}
               </details>
             </Exposure>
-            {labelRetryCurrent && labelOperation?.step?.created ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.library_subject_label_steps_created()}
-              </p>
-            ) : null}
             {labelWritePendingElsewhere ? (
               <p role="status" data-subject-label-pending-origin className="text-sm text-muted-foreground">
                 {m.library_subject_label_pending_origin()}
               </p>
             ) : null}
-            <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
-            {labelRetryCurrent && labelOperation ? (
+            {labelRetryCurrent && labelPending ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.library_collection_save_pending()}
+              </p>
+            ) : labelRetryCurrent && labelNotice === 'unavailable' ? (
+              <p id={labelRetryMessageId} role="alert" className="text-sm wrap-anywhere text-muted-foreground">
+                {labelOperation.step?.created
+                  ? m.library_subject_label_steps_assignment_unknown({ name: labelOperation.step.name })
+                  : m.library_subject_label_steps_retry()}
+              </p>
+            ) : labelNotice === 'label-created-capacity' ? (
+              <>
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.library_subject_label_steps_created()}
+                </p>
+                <SubjectLabelNotice result="label-capacity" />
+              </>
+            ) : (
+              <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
+            )}
+            {labelRetryCurrent && !labelPending ? (
               <Button
                 type="button"
                 variant="outline"
                 data-subject-label-retry
                 className={labelButtonClass}
-                disabled={labelPending}
+                aria-describedby={labelNotice === 'unavailable' ? labelRetryMessageId : undefined}
                 onClick={() => {
                   if (labelRetryCurrent && uncertainLabel.current === labelOperation)
                     void performLabel(labelOperation.input);
@@ -2840,7 +2875,7 @@ function SubjectLibrarySlotView({
                   if (!labelLifetime.current()) return;
                   void writeLabel({
                     intent: 'restore',
-                    label: { id: labelUndo.labelId, name: '', revision: 1 },
+                    label: { id: labelUndo.labelId, name: labelUndo.removedName ?? '', revision: 1 },
                     assignment: {
                       id: labelUndo.assignmentId,
                       labelId: labelUndo.labelId,
@@ -2869,7 +2904,7 @@ function SubjectLibrarySlotView({
                 </span>
                 <Button
                   type="submit"
-                  variant="link"
+                  variant="outline"
                   disabled={!data.csrfToken || labelActionBlocked}
                   aria-describedby={labelUndoStatusId}
                   className="ui-control"

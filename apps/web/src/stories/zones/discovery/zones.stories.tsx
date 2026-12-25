@@ -138,7 +138,7 @@ export const PublicHome: Story = {
     await expect(tile).toBeVisible();
     await expect(tile).toHaveAttribute('data-discovery-card', 'tile');
     await expect(within(tile).getByRole('link', { name: book })).toBeVisible();
-    await expect(within(tile).getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(within(tile).getByRole('button', { name: `${m.report_more()}: ${book}` })).toBeVisible();
   },
 };
 
@@ -343,7 +343,7 @@ export const LongName: Story = {
     expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
     expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight + 1);
     await userEvent.tab();
-    await expect(card.getByRole('button', { name: m.report_more() })).toHaveFocus();
+    await expect(card.getByRole('button', { name: `${m.report_more()}: ${name}` })).toHaveFocus();
     await userEvent.tab();
     const guide = within(sections).getByRole('link', { name: edition.guide.en });
     await expect(guide).toHaveFocus();

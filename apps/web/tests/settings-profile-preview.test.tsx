@@ -12,6 +12,8 @@ import { performanceAmbientTree } from './performance-ambient';
 const settingsAmbient = createBrowserSettingsAmbient();
 
 const draft: ComponentProps<typeof ProfilePreview> = {
+  accountId: 'profile-preview',
+  kind: 'actor',
   displayName: 'Unsaved name',
   biography: 'Unsaved biography',
   avatar: null,
@@ -143,6 +145,8 @@ test('matching current fields do not mark the local preview as saved while the o
   const html = renderToStaticMarkup(
     performanceAmbientTree(
       createElement(ProfilePreview, {
+        accountId: profileDraft!.accountId,
+        kind: profileDraft!.kind,
         displayName: profileDraft!.displayName,
         biography: profileDraft!.biography,
         avatar: profileDraft!.avatar,

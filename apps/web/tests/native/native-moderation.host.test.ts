@@ -328,10 +328,11 @@ nativeTest(
     try {
       await routeNativeReportVerification(page);
       const header = page.locator('[data-slot="community-home-actions"]');
-      const actions = header.getByRole('button', { name: 'More actions', exact: true }).and(page.locator(':enabled'));
+      const triggerName = 'More actions: Moderation reports Realm';
+      const actions = header.getByRole('button', { name: triggerName, exact: true }).and(page.locator(':enabled'));
       const document = await visitReportRoute(page, realmUrl, actions);
       const label = 'Report this Realm';
-      const reportAction = await openReportTargetMenu(page, 'More actions', label, document, header);
+      const reportAction = await openReportTargetMenu(page, triggerName, label, document, header);
       bunExpect(await page.getByRole('menuitem', { name: 'Report this Space', exact: true }).count()).toBe(0);
       await reportAction.press('Enter');
       const dialog = page.getByRole('dialog', { name: label, exact: true });
@@ -673,7 +674,7 @@ nativeTest(
     );
     bunExpect(post.id).toBe(current.postId);
     const reply = alicePage.locator(`#post-${current.postId}`);
-    await reply.getByRole('button', { name: 'More actions', exact: true }).click();
+    await reply.getByRole('button', { name: /^More actions: Post / }).click();
     await alicePage.getByRole('menuitem', { name: 'Report', exact: true }).click();
     const reportDialog = alicePage.getByRole('dialog', { name: 'Report this content', exact: true });
     await reportDialog.getByRole('radio', { name: 'Other', exact: true }).check();

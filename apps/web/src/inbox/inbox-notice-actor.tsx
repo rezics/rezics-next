@@ -1,7 +1,7 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import { coverSrc } from '../media/cover-src';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { Bell, Flag, Gavel, MapPin, MessageCircleReply } from 'lucide-react';
+import { isMentionHandle } from '../kernel/mention-handles';
+import { avatarSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedInboxPage } from './inbox-read';
 import type { InboxContentPort } from './ports/content';
@@ -22,7 +22,7 @@ export type InboxNoticeActorPresentation = {
   actorId: string | null;
   initials: string;
   handle: string | null;
-  hasAvatar: boolean;
+  src?: string | undefined;
 };
 
 /** Resolve native and retained fixture actor states once for both Inbox views. */
@@ -31,30 +31,43 @@ export function inboxNoticeActorPresentation(
   initialsFor: InboxContentPort['initials'],
 ): InboxNoticeActorPresentation {
   const actor = input.actor;
-  const hiddenLegacy = input.hideLegacy ?? false;
-  const actorId =
-    actor?.state === 'available' ? actor.accountId : actor || hiddenLegacy ? null : (input.actorId ?? null);
-  const label = hiddenLegacy
-    ? m.inbox_actor_unknown()
-    : input.kind === 'geo_subscription'
-      ? m.inbox_kind_geo_subscription()
-      : actor?.state === 'available'
-        ? actor.displayName.trim() || m.inbox_actor_unknown()
-        : actor?.state === 'system' || (!actor && (input.reportId || input.kind === 'moderation_decision'))
-          ? m.inbox_actor_moderation()
-          : actor?.state === 'withheld'
-            ? m.inbox_actor_unknown()
-            : input.actorName || m.inbox_actor_unknown();
-  const available = actor?.state === 'available';
-  const identity = available ? actor.displayName.trim() || label : input.actorName || label;
-  const initialSource = available || actor ? identity : (actorId ?? identity);
+  const anonymous = (label: string): InboxNoticeActorPresentation => ({
+    label,
+    actorId: null,
+    initials: '',
+    handle: null,
+  });
+  if (input.hideLegacy || actor?.state === 'withheld') return anonymous(m.inbox_actor_unknown());
+  if (input.kind === 'geo_subscription') return anonymous(m.inbox_kind_geo_subscription());
+  if (actor?.state === 'system' || (!actor && (input.reportId || input.kind === 'moderation_decision')))
+    return anonymous(m.inbox_actor_moderation());
+
+  const handle = actor && isMentionHandle(actor.handle) ? actor.handle : null;
+  const label = (actor ? actor.displayName : input.actorName)?.trim() || (handle && `@${handle}`);
+  if (!label) return anonymous(m.inbox_actor_unknown());
   return {
     label,
-    actorId,
-    initials: initialsFor(initialSource),
-    handle: available ? actor.handle : null,
-    hasAvatar: available || (!actor && !hiddenLegacy && actorId !== null),
+    actorId: actor ? actor.accountId : (input.actorId ?? null),
+    initials: initialsFor(label),
+    handle: label === `@${handle}` ? null : handle,
+    src: avatarSrc(actor?.avatar),
   };
+}
+
+export function InboxActorLabel({ actor }: { actor: InboxNoticeActorPresentation }) {
+  return (
+    <>
+      <bdi className="font-medium text-foreground">{actor.label}</bdi>
+      {actor.handle && (
+        <>
+          {' '}
+          <bdi dir="ltr" className="text-sm font-normal text-muted-foreground">
+            @{actor.handle}
+          </bdi>
+        </>
+      )}
+    </>
+  );
 }
 
 export function InboxNoticeActorVisual({
@@ -66,22 +79,12 @@ export function InboxNoticeActorVisual({
   presentation: InboxNoticeActorPresentation;
   avatarClassName?: string;
   fallbackClassName?: string;
-  notice: Pick<ResolvedInboxPage['items'][number], 'watch' | 'kind' | 'reportId' | 'actor'>;
+  notice: Pick<ResolvedInboxPage['items'][number], 'watch' | 'kind' | 'reportId'>;
 }) {
-  const avatar =
-    notice.actor?.state === 'available' && notice.actor.accountId === presentation.actorId ? notice.actor.avatar : null;
-  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
-  if (avatar && variant)
-    return (
-      <Avatar aria-hidden="true" size="default" className={avatarClassName}>
-        <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
-        <AvatarFallback>{presentation.initials}</AvatarFallback>
-      </Avatar>
-    );
-  if (presentation.hasAvatar)
+  if (presentation.actorId)
     return (
       <span className={avatarClassName}>
-        <AccountAvatar accountId={presentation.actorId} size="default">
+        <AccountAvatar accountId={presentation.actorId} size="default" src={presentation.src}>
           {presentation.initials}
         </AccountAvatar>
       </span>

@@ -9702,6 +9702,7 @@
   "library_subject_label_review_relationship": "要從「{subject}」移除「{name}」嗎？",
   "library_subject_label_review_remove": "從此條目移除",
   "library_subject_label_review_stale": "這些標籤選項已變更。請從目前的清單再選一次。",
+  "library_subject_label_steps_assignment_unknown": "已建立「{name}」，但無法確認是否已指派。",
   "library_subject_label_steps_assign": "所選標籤已可指派給此條目。",
   "library_subject_label_steps_conflict": "此變更與目前的標籤衝突。請先檢視清單，再開始另一項變更。",
   "library_subject_label_steps_continue": "繼續",

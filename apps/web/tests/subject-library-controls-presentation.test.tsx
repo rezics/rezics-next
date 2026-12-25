@@ -576,7 +576,7 @@ test('Two long Label identities keep their anchors while one exact assignment is
   await act(async () => labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 }));
   expect(host.querySelectorAll('[data-subject-label-chip]')).toHaveLength(1);
   expect(host.textContent).toContain(multiwordLabel);
-  expect(undos).toHaveLength(1);
+  expect(undos).toHaveLength(0);
   const undo = host.querySelector('[data-label-undo]')!;
   const undoFields = fields(undo);
   expect(undo.getAttribute('method')).toBe('post');
@@ -890,7 +890,7 @@ test('Uncertain Label removal retries only its original request and credential, 
   await click(m.library_subject_label_review_remove());
   const original = labels[0]!.data;
   await act(async () => labels[0]!.reject(new Error('Unknown Label outcome')));
-  expect(host.textContent).toContain(m.library_subject_label_unavailable());
+  expect(host.textContent).toContain(m.library_subject_label_steps_retry());
   expect(host.textContent).toContain(longLabel);
   expect(labels).toHaveLength(1);
   await focusOnly([button(m.library_subject_label_retry_original())]);
@@ -898,7 +898,7 @@ test('Uncertain Label removal retries only its original request and credential, 
   expect(labels[1]!.data).toEqual(original);
   expect(labels[1]!.csrf).toBe('csrf-A');
   await act(async () => labels[1]!.resolve({ ok: false, reason: 'unavailable' }));
-  expect(host.textContent).toContain(m.library_subject_label_unavailable());
+  expect(host.textContent).toContain(m.library_subject_label_steps_retry());
   await click(m.library_subject_label_retry_original());
   expect(labels[2]!.data).toEqual(original);
   expect(labels[2]!.csrf).toBe('csrf-A');
@@ -981,11 +981,11 @@ test('Viewer replacement and admission/address ABA retire held choices, remove a
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await act(async () => labels[1]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 }));
-  const oldUndo = undos.at(-1)!;
+  const oldUndo = retained(host.querySelector('[data-label-undo]'));
   await act(async () => {
     await router.navigate({ href: `${canonical}/credits?cursor=next` });
     await router.navigate({ href: canonical });
-    oldUndo();
+    oldUndo.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   });
   expect(labels).toHaveLength(2);
   expect(host.querySelector('[data-label-undo]')).toBeNull();

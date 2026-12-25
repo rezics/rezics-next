@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import owned from '../../../kernel/recorded/thread-owned.json';
 import { ThreadReadingPreview } from './thread-reading-preview';
 import * as Reading from './thread-reading-region.stories';
 
@@ -76,8 +77,9 @@ export const EditDiscardProtection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('textbox', { name: m.thread_reply_label() });
-    const menus = await canvas.findAllByRole('button', { name: m.thread_content_more_actions() });
-    await userEvent.click(menus[0]!);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: `${m.thread_content_more_actions()}: ${owned.thread.title}` }),
+    );
     await userEvent.click(await screen.findByText(m.thread_content_edit(), { exact: true }));
     const editor = await canvas.findByRole('textbox', { name: m.thread_reply_body_label() });
     await userEvent.click(editor);

@@ -9,7 +9,7 @@ import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { initials } from '../../threads/initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import type { RealmDiscoverySectionProps } from './index';
 
 /** The routed directory already names the active order in its controls. Embedded results need a visible heading. */

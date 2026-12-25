@@ -19,6 +19,7 @@ import {
 export type ContributionPresentation = {
   input: ContributionActionsInput;
   row: Record<string, unknown>;
+  contentTitle?: string;
   source: NativeContributionAdvice | undefined;
   reader: string | null;
   locale: Locale;

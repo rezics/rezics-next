@@ -458,7 +458,12 @@ function ActionVisit({
             ? null
             : (activeOverflow ??
               (layout === 'engagement' || !entries.length ? null : (
-                <ContentActionMenu title={m.report_more({}, options)} entries={entries} triggerRef={menuButton} />
+                <ContentActionMenu
+                  title={m.report_more({}, options)}
+                  contentTitle={title}
+                  entries={entries}
+                  triggerRef={menuButton}
+                />
               )))}
           {moderation}
         </div>

@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
+import { initials } from '@rezics/ui/avatar-initials';
 import { MediaImage } from '@rezics/ui/media-image';
 import { m } from '../paraglide/messages.js';
 import type { ProfileValues } from './profile-model';
@@ -30,22 +31,35 @@ function safePreviewLink({ url, valid }: ProfilePreviewLink): boolean {
 }
 
 function PreviewAvatar({
+  accountId,
+  kind,
+  displayName,
   avatar,
   localUrl,
   mediaSource,
-}: {
+}: Pick<ProfileValues, 'accountId' | 'kind' | 'displayName'> & {
   avatar: ProfilePreviewAvatar;
   localUrl: string | null;
   mediaSource: (media: string, format: 'avif' | 'webp', width: number) => string;
 }) {
   if (!localUrl && avatar && 'variants' in avatar) {
     return (
-      <div className="size-16 shrink-0 overflow-hidden rounded-full bg-muted">
+      <div
+        className={
+          kind === 'organization'
+            ? 'size-14 shrink-0 overflow-hidden rounded-lg bg-muted'
+            : 'size-14 shrink-0 overflow-hidden rounded-full bg-muted'
+        }
+      >
         <MediaImage
-          {...avatar}
-          className="rounded-full"
+          media={avatar.media}
+          width={avatar.width}
+          height={avatar.height}
+          placeholder={avatar.placeholder}
+          variants={avatar.variants}
+          className="rounded-[inherit]"
           frame={1}
-          sizes="64px"
+          sizes="56px"
           alt=""
           src={({ media, format, width }) => mediaSource(media, format, width)}
         />
@@ -54,17 +68,16 @@ function PreviewAvatar({
   }
 
   return (
-    <Avatar className="size-16 shrink-0">
-      {localUrl ? <AvatarImage src={localUrl} alt="" /> : null}
-      <AvatarFallback>
-        <UserRound className="size-7" aria-hidden="true" />
-      </AvatarFallback>
-    </Avatar>
+    <AccountAvatar accountId={accountId} organization={kind === 'organization'} size="xl" src={localUrl ?? undefined}>
+      {displayName?.trim() ? initials(displayName) : <UserRound className="size-7" aria-hidden="true" />}
+    </AccountAvatar>
   );
 }
 
 /** A local-only view of the editor's current values; it owns no profile or avatar state. */
 export function ProfilePreview({
+  accountId,
+  kind,
   displayName,
   biography,
   avatar,
@@ -72,8 +85,7 @@ export function ProfilePreview({
   mediaSource,
   links,
   hasUnsavedChanges,
-}: {
-  displayName: string | null;
+}: Pick<ProfileValues, 'accountId' | 'kind' | 'displayName'> & {
   biography: string | null;
   avatar: ProfilePreviewAvatar;
   localAvatarUrl: string | null;
@@ -121,7 +133,14 @@ export function ProfilePreview({
 
           <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4 sm:grid-cols-[5rem_minmax(0,1fr)] sm:gap-x-5">
             <div className="sm:row-span-2">
-              <PreviewAvatar avatar={avatar} localUrl={localAvatarUrl} mediaSource={mediaSource} />
+              <PreviewAvatar
+                accountId={accountId}
+                kind={kind}
+                displayName={displayName}
+                avatar={avatar}
+                localUrl={localAvatarUrl}
+                mediaSource={mediaSource}
+              />
             </div>
             <div className="min-w-0 space-y-2">
               <h4 className="min-w-0 font-sans text-2xl font-semibold tracking-tight wrap-anywhere text-balance">

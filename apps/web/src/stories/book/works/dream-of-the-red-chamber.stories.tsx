@@ -128,7 +128,7 @@ export const Home: Story = {
     const first = within(articles[0]!);
     await expect(first.getByRole('link', { name: openingReview })).toBeVisible();
     await expect(first.getByText(m.disclosure_show_more(), { exact: true })).toBeVisible();
-    await expect(first.getByRole('button', { name: m.report_more() })).toBeVisible();
+    await expect(first.getByRole('button', { name: `${m.report_more()}: ${openingReview}` })).toBeVisible();
     const short = reviews.getByRole('link', { name: 'A slower second reading helped' }).closest('article')!;
     await expect(within(short).getByText(m.disclosure_show_more(), { exact: true })).not.toBeVisible();
     const more = reviews.getByRole('link', { name: m.subject_book_more_reviews() });
@@ -205,7 +205,7 @@ export const ReviewActions: Story = {
     const view = within(context.canvasElement);
     const portal = within(context.canvasElement.ownerDocument.body);
     const review = (await view.findByRole('link', { name: openingReview })).closest('article')!;
-    const menu = within(review).getByRole('button', { name: m.report_more() });
+    const menu = within(review).getByRole('button', { name: `${m.report_more()}: ${openingReview}` });
     const select = async (label: string) => {
       await userEvent.click(menu);
       await userEvent.click(await portal.findByText(label, { exact: true }));

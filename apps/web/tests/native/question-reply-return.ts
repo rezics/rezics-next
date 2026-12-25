@@ -270,7 +270,7 @@ export async function answerQuestionAndReturn({
   stage('B edits the selected Post without changing its Post ID');
   const originalRow = replyRow(responder, reply.id);
   const editStage = (phase: string) => stage(`edit-selected-${phase}`);
-  await activate(originalRow.getByRole('button', { name: 'More actions', exact: true }), (phase) =>
+  await activate(originalRow.getByRole('button', { name: /^More actions: Post / }), (phase) =>
     editStage(`open-actions-${phase}`),
   );
   const editMenuItem = responder.getByRole('menuitem', { name: 'Edit', exact: true });

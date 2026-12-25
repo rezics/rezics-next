@@ -5,6 +5,8 @@ import { useCallback, useId, useRef, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
+import { accountHref } from '../subject/subject-href';
+import { bylineIdentity } from './byline';
 import { exactRevisionHref } from './exact-revision-href';
 import { replyParentExcerpt, type ReplyParentResult } from './reply-parent-read';
 import { threadLocation } from './thread-href';
@@ -127,15 +129,24 @@ export class ReplyParentReader {
 }
 
 /** Uses the page-native identity summary, without thumbnails or profile reads. */
-function ParentAuthor({ author, link = true }: { author: PageAuthor | undefined; link?: boolean }) {
+function ParentAuthor({
+  author,
+  peers,
+  link = true,
+}: {
+  author: PageAuthor | undefined;
+  peers?: PageAuthors;
+  link?: boolean;
+}) {
   if (author?.state === 'deleted')
     return (
       <span>{author.kind === 'organization' ? m.thread_author_deleted_organization() : m.thread_author_deleted()}</span>
     );
-  const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown());
-  return link && author?.handle ? (
+  const identity = bylineIdentity(author, peers);
+  const name = identity?.sharedName ? identity.secondaryHandle : (identity?.name ?? m.thread_author_unknown());
+  return link && identity?.handle ? (
     <a
-      href={`/${getLocale()}/@${encodeURIComponent(author.handle)}`}
+      href={accountHref(getLocale(), identity.handle)}
       className="min-w-0 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {name}
@@ -209,7 +220,7 @@ export function ReplyContext({
           <ReplyIcon aria-hidden="true" className="size-3.5 shrink-0" />
           <span className="sr-only">{label}</span>
           <span className="max-w-[50%] shrink-0 truncate font-medium text-primary">
-            <ParentAuthor author={author} link={false} />
+            <ParentAuthor author={author} peers={authors} link={false} />
           </span>
           {excerpt ? <bdi className="truncate">{excerpt}</bdi> : null}
         </a>
@@ -234,7 +245,11 @@ export function ReplyContext({
           <span>{label}</span>
         )}
         {disclosed ? (
-          <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={!composerTarget} />
+          <ParentAuthor
+            peers={authors}
+            author={parent.authorId ? authors?.[parent.authorId] : undefined}
+            link={!composerTarget}
+          />
         ) : null}
       </p>
       {excerpt ? <p className="line-clamp-2 [overflow-wrap:anywhere]">{excerpt}</p> : null}

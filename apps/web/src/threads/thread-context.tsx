@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
 import { m } from '../paraglide/messages.js';
 import { returnToDiscussionBoard } from './discussion-trail';
-import { initials } from './initials';
+import { initials } from '@rezics/ui/avatar-initials';
 import { ConversationContextBreadcrumb } from './conversation-context-breadcrumb';
 
 export function PublicationContext({
