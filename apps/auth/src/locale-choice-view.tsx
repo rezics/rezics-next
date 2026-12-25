@@ -1,6 +1,6 @@
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Languages } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
+import { Globe } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AuthButton } from './button';
 import { localeNames } from './locale-choice';
@@ -10,16 +10,22 @@ import { isLocale, locales, type Locale } from './paraglide/runtime.js';
 
 export function LocaleChoice() {
   const locale = useInterfaceLocale();
-  const [draft, setDraft] = useState<Locale | undefined>();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Locale>();
   const [feedback, setFeedback] = useState<'saved' | 'temporary' | 'unsupported'>();
-  const select = useRef<HTMLButtonElement>(null);
-  const id = useId();
-  const pending = draft !== undefined && draft !== locale;
+  const trigger = useRef<HTMLButtonElement>(null);
+  const status = useId();
+  const label = m.auth_locale_label();
+  const title = label + ' · ' + localeNames[locale];
 
-  // No selection completion survives page departure or a restored document's newer choice.
+  function changeOpen(next: boolean) {
+    setDraft(undefined);
+    setOpen(next);
+  }
+
   useEffect(() => {
     const clear = () => {
-      setDraft(undefined);
+      changeOpen(false);
       setFeedback(undefined);
     };
     window.addEventListener('pagehide', clear);
@@ -30,76 +36,84 @@ export function LocaleChoice() {
     };
   }, []);
 
-  function cancel() {
-    setDraft(undefined);
-    setFeedback(undefined);
-    select.current?.focus();
-  }
-
   return (
-    <Field className="auth-locale-choice">
-      <FieldLabel htmlFor={id} className="auth-locale-label">
-        <Languages aria-hidden="true" className="size-3.5" />
-        <span className="max-sm:sr-only">{m.auth_locale_label()}</span>
-      </FieldLabel>
-      <Select
-        items={locales.map((value) => ({ value, label: localeNames[value] }))}
-        value={draft ?? locale}
-        onValueChange={(value) => {
-          if (!isLocale(value)) {
-            setFeedback('unsupported');
-            return;
+    <>
+      <Popover open={open} onOpenChange={changeOpen}>
+        <PopoverTrigger
+          render={
+            <AuthButton
+              ref={trigger}
+              variant="ghost"
+              size="icon"
+              className="size-11"
+              aria-label={title}
+              title={title}
+              aria-describedby={status}
+            />
           }
-          setDraft(value);
-          setFeedback(undefined);
-        }}
-      >
-        <SelectTrigger
-          id={id}
-          ref={select}
-          lang={draft ?? locale}
-          aria-describedby={`${id}-status`}
-          className="w-full min-w-0"
         >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {locales.map((value) => (
-              <SelectItem key={value} value={value} lang={value}>
-                {localeNames[value]}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      {pending ? (
-        <div className="auth-locale-actions">
-          <AuthButton
-            onClick={() => {
-              setFeedback(applyDocumentLocale(draft!));
-              setDraft(undefined);
-              select.current?.focus();
+          <Globe aria-hidden="true" className="size-5" />
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          finalFocus={trigger}
+          className="w-72 max-w-[calc(100vw-2rem)] max-h-[var(--available-height)] overflow-y-auto overscroll-contain gap-3"
+        >
+          <PopoverTitle className="flex flex-wrap items-baseline justify-between gap-2">
+            {label}
+            <span lang={locale} className="text-sm text-muted-foreground">
+              {localeNames[locale]}
+            </span>
+          </PopoverTitle>
+          <RadioGroup
+            aria-label={label}
+            value={draft ?? locale}
+            onValueChange={(value) => {
+              if (isLocale(value)) setDraft(value);
             }}
+            className="grid-cols-2 gap-1"
           >
-            {m.auth_locale_apply()}
-          </AuthButton>
-          <AuthButton variant="outline" onClick={cancel}>
-            {m.auth_locale_cancel()}
-          </AuthButton>
-        </div>
-      ) : null}
-      <p id={`${id}-status`} role={feedback === 'unsupported' ? 'alert' : 'status'} className="auth-locale-status">
-        {pending
-          ? m.auth_locale_pending({ language: localeNames[locale] })
-          : feedback === 'temporary'
-            ? m.auth_locale_temporary()
-            : feedback === 'saved'
-              ? m.auth_locale_saved()
-              : feedback === 'unsupported'
-                ? m.auth_locale_unsupported()
-                : null}
+            {locales.map((value) => (
+              <label
+                key={value}
+                lang={value}
+                className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 wrap-anywhere hover:bg-muted has-[[aria-checked=true]]:bg-muted has-[[aria-checked=true]]:font-semibold"
+              >
+                <RadioGroupItem value={value} lang={value} />
+                {localeNames[value]}
+              </label>
+            ))}
+          </RadioGroup>
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
+            <AuthButton variant="ghost" onClick={() => changeOpen(false)}>
+              {m.auth_locale_cancel()}
+            </AuthButton>
+            <AuthButton
+              disabled={!draft || draft === locale}
+              onClick={() => {
+                if (!draft || draft === locale) return;
+                setFeedback(applyDocumentLocale(draft));
+                changeOpen(false);
+              }}
+            >
+              {m.auth_locale_apply()}
+            </AuthButton>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <p
+        id={status}
+        role={feedback === 'unsupported' ? 'alert' : 'status'}
+        className={!feedback || feedback === 'saved' ? 'sr-only' : 'w-full text-end text-sm wrap-anywhere'}
+      >
+        {feedback === 'temporary'
+          ? m.auth_locale_temporary()
+          : feedback === 'saved'
+            ? m.auth_locale_saved()
+            : feedback === 'unsupported'
+              ? m.auth_locale_unsupported()
+              : null}
       </p>
-    </Field>
+    </>
   );
 }

@@ -7,6 +7,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/signup';
@@ -26,7 +27,11 @@ function SignupEntry({ scenario, entry = '/signup' }: { scenario: SignupScenario
         </AuthShell>
       ),
     });
-    const signup = createRoute({ getParentRoute: () => root, path: '/signup', component: Route.options.component! });
+    const signup = createRoute({
+      getParentRoute: () => root,
+      path: '/signup',
+      component: observeLocaleComponent(Route.options.component!),
+    });
     return createRouter({
       history: createMemoryHistory({ initialEntries: [entry] }),
       routeTree: root.addChildren([signup]),

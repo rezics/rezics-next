@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useInterfaceLocale } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { SignupReturnView } from '../../../signup-return-view';
 import type { RegistrationPage } from '../../../registration-page';
@@ -15,6 +16,7 @@ export default {
 type Mode = 'unknown' | 'created' | 'unavailable' | 'checking' | 'current' | 'changed';
 const query = '?return_to=%2Fsecurity';
 function Returned({ mode }: { mode: Mode }) {
+  useInterfaceLocale();
   const [page, setPage] = useState<RegistrationPage>(() =>
     mode === 'unavailable'
       ? { kind: 'unavailable', reason: 'dependency', actions: { register: false, continue: false } }

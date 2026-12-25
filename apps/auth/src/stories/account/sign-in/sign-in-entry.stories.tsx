@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import { Route } from '../../../routes/login';
 import { Route as RecoveryRoute } from '../../../routes/recovery';
+import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
@@ -47,11 +48,15 @@ function Page({ mode }: { mode: Mode }) {
         </AuthShell>
       ),
     });
-    const login = createRoute({ getParentRoute: () => parent, path: '/login', component: Route.options.component! });
+    const login = createRoute({
+      getParentRoute: () => parent,
+      path: '/login',
+      component: observeLocaleComponent(Route.options.component!),
+    });
     const recovery = createRoute({
       getParentRoute: () => parent,
       path: '/recovery',
-      component: RecoveryRoute.options.component!,
+      component: observeLocaleComponent(RecoveryRoute.options.component!),
     });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/login?return_to=%2Fsecurity'] }),

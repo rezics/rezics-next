@@ -1,44 +1,37 @@
-import { useState } from 'react';
-import { AuthPage, AuthShell } from '../../../frame';
-import { observeLocaleComponent } from '../../../locale-observation';
+import { SignedOut } from '../sign-in/sign-in-entry.stories';
 import { m } from '../../../paraglide/messages.js';
-import { button, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Account Site/Language Choice',
   id: 'account-site-language',
 };
 
-const ShellWithDraft = observeLocaleComponent(function ShellWithDraft() {
-  const [draft, setDraft] = useState('reader@example.test');
-  return (
-    <AuthShell>
-      <AuthPage heading={m.auth_login_heading()}>
-        <label htmlFor="language-story-draft">{m.auth_login_email()}</label>
-        <input
-          id="language-story-draft"
-          type="email"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-      </AuthPage>
-    </AuthShell>
-  );
-});
+async function enterDraft(canvasElement: HTMLElement) {
+  const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#login-email'));
+  fill(email, 'reader@example.test');
+  await waitFor(() => email.value === 'reader@example.test');
+  return email;
+}
 
-/** Apply a language to the same mounted page to inspect its retained draft. */
-export const EditableDraft = { render: () => <ShellWithDraft /> };
+export const EditableDraft = {
+  render: SignedOut.render,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await enterDraft(canvasElement);
+  },
+};
 
 export const PendingSelection = {
-  render: () => <ShellWithDraft />,
+  render: SignedOut.render,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    const trigger = await waitFor(() => canvasElement.querySelector<HTMLButtonElement>('[role=combobox]'));
-    const next = trigger.lang === 'ja' ? 'de' : 'ja';
+    const email = await enterDraft(canvasElement);
+    const trigger = await waitFor(() => canvasElement.querySelector<HTMLButtonElement>('header button'));
+    const next = document.documentElement.lang === 'ja' ? 'de' : 'ja';
     trigger.click();
-    const option = await waitFor(() => document.querySelector<HTMLElement>(`[role=option][lang="${next}"]`));
+    const option = await waitFor(() => document.querySelector<HTMLElement>(`[role=radio][lang="${next}"]`));
     option.click();
-    await waitFor(() => button(canvasElement, m.auth_locale_apply()));
-    if (canvasElement.querySelector<HTMLInputElement>('#language-story-draft')?.value !== 'reader@example.test')
+    await waitFor(() => button(document.body, m.auth_locale_apply()));
+    if (!email.isConnected || email.value !== 'reader@example.test')
       throw new Error('A pending selection must preserve the mounted draft.');
   },
 };

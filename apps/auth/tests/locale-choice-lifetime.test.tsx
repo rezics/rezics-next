@@ -91,7 +91,7 @@ async function setup() {
   const choose = (label: string) => flush(() => button(document.body, label)!.click());
   const locale = async (value: string) => {
     await chooseLocale(p.host, value);
-    await flush(() => p.host.querySelector<HTMLButtonElement>('.auth-locale-actions button')!.click());
+    await choose(m.auth_locale_apply());
   };
   const unload = () => {
     const event = new dom.Event('beforeunload', { cancelable: true });
