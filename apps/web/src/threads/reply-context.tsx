@@ -5,7 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
 import { accountHref } from '../subject/subject-href';
-import { bylineIdentity } from './byline';
+import { BylinePortrait, bylineIdentity } from './byline';
 import { exactRevisionHref } from './exact-revision-href';
 import { replyParentExcerpt, type ReplyParentResult } from './reply-parent-read';
 import { threadLocation } from './thread-href';
@@ -188,14 +188,17 @@ export function ReplyContext({
   authors,
   reader,
   composerTarget = false,
+  docked = false,
 }: {
   parentId: string | null;
   parents: ReplyParents;
   authors?: PageAuthors;
   reader?: ReplyParentReader | undefined;
   composerTarget?: boolean;
+  docked?: boolean;
 }) {
   const navigation = useReplyParentNavigation();
+  const targetAuthor = useId();
   if (parentId === null) return null;
   const candidate = parents.get(parentId);
   const parent = candidate?.id === parentId ? candidate : undefined;
@@ -207,6 +210,27 @@ export function ReplyContext({
         : m.thread_reply_parent();
   const disclosed = parent?.availability === 'available' && parent.body && authors !== undefined;
   const excerpt = disclosed ? replyParentExcerpt(parent.body!) : '';
+  if (parent && disclosed && docked) {
+    const author = parent.authorId ? authors?.[parent.authorId] : undefined;
+    return (
+      <a
+        data-slot="reply-context"
+        href={`#post-${parent.id}`}
+        aria-label={label}
+        aria-describedby={targetAuthor}
+        title={excerpt || label}
+        className="flex min-w-0 items-center gap-2 rounded-sm text-sm hover:underline"
+      >
+        <span className="shrink-0 text-muted-foreground">{m.conversation_reply()}</span>
+        <span aria-hidden className="shrink-0">
+          <BylinePortrait size="sm" author={author} />
+        </span>
+        <bdi id={targetAuthor} className="truncate font-semibold">
+          <ParentAuthor author={author} peers={authors} link={false} />
+        </bdi>
+      </a>
+    );
+  }
   if (parent && disclosed && !composerTarget) {
     const author = parent.authorId ? authors?.[parent.authorId] : undefined;
     return (

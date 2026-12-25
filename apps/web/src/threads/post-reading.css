@@ -644,8 +644,29 @@ details[data-menu-tool]:not([open]) {
   container: post-actions / inline-size;
 }
 
-/* A deep branch can leave less room than the four guest controls need. */
-@container post-actions (width < 15.5rem) {
+/* On small phones the score fits between the two 44px vote targets. */
+@container conversation (width < 21rem) {
+  [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
+    margin-inline-end: -0.75rem;
+  }
+
+  [data-reply-parent] .reply-node:not(:has(> .reply-toggle)) [data-slot='post-conversation-actions'] {
+    margin-inline-start: -0.75rem;
+  }
+
+  [data-conversation-part='opening'] [data-slot='feed-action-bar'] {
+    column-gap: 0.125rem;
+  }
+
+  [data-conversation-part] [data-slot='vote-control'] output {
+    pointer-events: none;
+    min-width: 1.5rem;
+    margin-inline: -0.75rem;
+  }
+}
+
+/* Deeper branches can leave less room than six touch targets need. */
+@container post-actions (width < 16.5rem) {
   [data-slot='feed-reaction-cluster'] {
     flex-basis: 100%;
   }
@@ -654,4 +675,64 @@ details[data-menu-tool]:not([open]) {
 .post-reading-header time {
   display: inline-block;
   max-width: 100%;
+}
+
+/* A phone keeps the writer in the shell's bottom slot while the discussion scrolls independently. */
+@media (width < 48rem) {
+  .conversation-tree:has(> [data-reply-dock]) {
+    z-index: auto;
+  }
+
+  [data-reply-dock] {
+    --dock-limit: calc(var(--phone-viewport-height, 100dvh) - env(safe-area-inset-top, 0px) - 0.5rem);
+    position: fixed;
+    z-index: 41;
+    inset-inline: 0;
+    bottom: var(--phone-bottom-inset, 0px);
+    box-sizing: border-box;
+    max-height: var(--dock-limit);
+    scroll-padding-block-end: 3.5rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--background);
+    padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+    padding-block-end: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--phone-bottom-inset, 0px)));
+    border-top: 1px solid var(--border);
+  }
+
+  [data-reply-dock='writing'] {
+    border-radius: 1.25rem 1.25rem 0 0;
+    box-shadow: 0 -0.25rem 1.25rem rgb(0 0 0 / 0.08);
+  }
+
+  [data-reply-dock] [data-slot='editor-utility-actions'] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  [data-reply-dock] .rezics-editor[data-reply-mode]:has(.tiptap:focus-visible) {
+    outline: none;
+  }
+
+  [data-reply-dock] .rezics-editor[data-reply-mode='quick'] .ProseMirror {
+    padding-inline-end: 3.25rem;
+  }
+
+  [data-reply-dock] .rezics-editor[data-reply-mode] > [data-editor-surface] {
+    max-height: clamp(4rem, calc(var(--dock-limit) - 11rem), 12rem);
+    overscroll-behavior: contain;
+  }
+
+  [data-reply-dock] .rezics-editor[data-reply-mode='full'] > [data-editor-surface] {
+    max-height: max(5rem, calc(var(--dock-limit) - 19rem));
+  }
+
+  [data-reply-dock] .rezics-editor[data-reply-mode='full'] .ProseMirror {
+    min-height: max(5rem, calc(var(--dock-limit) - 19rem));
+  }
+
+  [data-reply-dock] [data-reply-mode] .ProseMirror {
+    font-size: max(1rem, var(--editor-text-size));
+    scroll-margin-block: 0;
+  }
 }

@@ -28,6 +28,7 @@ import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
 import { ConversationPostVisible, ConversationRowControls } from './conversation-visibility';
+import { PhoneBarRef } from '../shell/phone-navigation-clearance';
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
 import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
@@ -145,6 +146,7 @@ export function ConversationBranches({
   commentHeader?: (firstAnchor?: string) => ReactNode;
   replyComposer?: {
     parentId: string | null;
+    docked: boolean;
     trigger: ReactNode;
     editor: ReactNode;
     receipt: ReactNode;
@@ -154,6 +156,7 @@ export function ConversationBranches({
   pollReturn?: string | undefined;
   subjectReturn?: string | undefined;
 }) {
+  const phoneBar = useContext(PhoneBarRef);
   const tools = useId();
   const toolId = (row: ConversationRow) => (menuTools && row.readable ? tools + '-' + row.id : undefined);
   const returnNavigation = useRef<HTMLElement>(null);
@@ -641,17 +644,19 @@ export function ConversationBranches({
       target && target !== openingRow && target.readable
         ? tree.findIndex(({ row, hidden }) => row === target && !hidden)
         : -1;
-    const branch = tree[index];
+    const branch = replyComposer.docked ? undefined : tree[index];
     const slot = (
       <li
         key="reply-composer"
-        data-reply-entry={!branch && trigger && !expanded && !receipt ? '' : undefined}
+        ref={replyComposer.docked ? phoneBar : null}
+        data-reply-dock={replyComposer.docked ? (expanded ? 'writing' : 'rest') : undefined}
+        data-reply-entry={!replyComposer.docked && !branch && trigger && !expanded && !receipt ? '' : undefined}
         role="presentation"
         className={cn('min-w-0', branch && 'reply-composer-target')}
         style={branch ? ({ '--reply-depth': branch.depth } as CSSProperties) : undefined}
         onClick={(event) => follow(event)}
       >
-        {!branch ? receipt : null}
+        {!branch && !(replyComposer.docked && expanded) ? receipt : null}
         <div className={cn('grid min-w-0', !branch && trigger && 'min-h-15')}>
           {!branch && !expanded ? trigger : null}
           {editor}

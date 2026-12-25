@@ -1,14 +1,18 @@
 import { useSetToastBottomInset } from '@rezics/ui/toaster';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+
+// A page with its own phone bar can occupy the navigation slot without moving its controls out of their owner.
+export const PhoneBarRef = createContext<((bar: HTMLElement | null) => void) | null>(null);
 
 /** Keeps phone content and keyboard focus clear of the shell's measured chrome. */
 export function PhoneNavigationClearance({ children }: { children: ReactNode }) {
   const setToastBottomInset = useSetToastBottomInset();
+  const [replacement, setReplacement] = useState<HTMLElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const element = root.current!;
-    const navigation = element.querySelector<HTMLElement>('[data-phone-navigation]')!;
+    const navigation = replacement ?? element.querySelector<HTMLElement>('[data-phone-navigation]')!;
     const header = element.querySelector<HTMLElement>('[data-shell-header]')!;
     const phone = window.matchMedia('(max-width: 767px)');
     const standalone = window.matchMedia('(display-mode: standalone)');
@@ -19,15 +23,30 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
     const update = () => {
       const browserStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true;
       const isStandalone = standalone.matches || browserStandalone;
+      const viewport = window.visualViewport;
+      const inset =
+        replacement && viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      if (replacement) {
+        replacement.style.setProperty('--phone-viewport-height', `${viewport?.height ?? window.innerHeight}px`);
+        replacement.style.setProperty('--phone-bottom-inset', `${inset}px`);
+      }
       const navigationHeight =
-        !phone.matches || isStandalone ? '0px' : `${Math.ceil(navigation.getBoundingClientRect().height)}px`;
+        !phone.matches || (isStandalone && !replacement)
+          ? '0px'
+          : `${Math.ceil(navigation.getBoundingClientRect().height + inset)}px`;
       const headerHeight = `${Math.ceil(header.getBoundingClientRect().height)}px`;
       if (isStandalone) element.dataset.standalone = 'true';
       else delete element.dataset.standalone;
       if (navigationHeight !== previousNavigation) {
+        // Keep the final row above an expanding writer when already reading at the end.
+        const atEnd =
+          replacement &&
+          window.scrollY > 0 &&
+          document.documentElement.scrollHeight - window.scrollY - window.innerHeight <= 1;
         previousNavigation = navigationHeight;
         setToastBottomInset(navigationHeight);
         element.style.setProperty('--bottom-nav-height', navigationHeight);
+        if (atEnd) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
       }
       if (headerHeight !== previousHeader) {
         previousHeader = headerHeight;
@@ -88,6 +107,11 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
     });
     observer.observe(navigation);
     observer.observe(header);
+    if (replacement) {
+      window.visualViewport?.addEventListener('resize', update);
+      window.visualViewport?.addEventListener('scroll', update);
+      window.addEventListener('resize', update);
+    }
     phone.addEventListener('change', update);
     standalone.addEventListener('change', update);
     document.addEventListener('keydown', revealAfterTab, true);
@@ -95,6 +119,13 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
 
     return () => {
       observer.disconnect();
+      if (replacement) {
+        window.visualViewport?.removeEventListener('resize', update);
+        window.visualViewport?.removeEventListener('scroll', update);
+        window.removeEventListener('resize', update);
+        replacement.style.removeProperty('--phone-viewport-height');
+        replacement.style.removeProperty('--phone-bottom-inset');
+      }
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
       document.removeEventListener('keydown', revealAfterTab, true);
@@ -105,15 +136,16 @@ export function PhoneNavigationClearance({ children }: { children: ReactNode }) 
       element.style.removeProperty('--shell-header-height');
       delete element.dataset.standalone;
     };
-  }, [setToastBottomInset]);
+  }, [setToastBottomInset, replacement]);
 
   return (
     <div
       ref={root}
       data-phone-navigation-clearance
+      data-phone-bar={replacement ? '' : undefined}
       className="contents [--shell-header-height:3.5rem] md:[--shell-header-height:4rem]"
     >
-      {children}
+      <PhoneBarRef.Provider value={setReplacement}>{children}</PhoneBarRef.Provider>
     </div>
   );
 }

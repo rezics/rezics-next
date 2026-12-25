@@ -592,6 +592,11 @@ export const ResumeDraftInteraction: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
+    if (editor.closest('[data-reply-dock]')) {
+      await userEvent.click(
+        within(editor.closest('#reply') as HTMLElement).getByRole('button', { name: m.action_cancel(), exact: true }),
+      );
+    }
     const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
     const field = await canvas.findByRole('searchbox', { name: m.gapreplysearch_title() });
     await expect(tools.queryByRole('search', { name: m.gapreplysearch_title() })).toBeNull();

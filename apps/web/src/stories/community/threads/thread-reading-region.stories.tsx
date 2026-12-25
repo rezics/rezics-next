@@ -137,7 +137,12 @@ async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
   const editor = await mountedReplyEditor(canvas);
   await waitFor(() => expect(editor).toHaveFocus());
   const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
-  await expect(parent.closest('[data-conversation-row]')?.nextElementSibling).toContainElement(composer);
+  const phone = canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches;
+  if (phone) {
+    await expect(composer.closest('[data-reply-dock]')).toHaveStyle({ position: 'fixed' });
+  } else {
+    await expect(parent.closest('[data-conversation-row]')?.nextElementSibling).toContainElement(composer);
+  }
   await within(composer).findByRole('button', { name: m.thread_reply_cancel_target() });
   await userEvent.keyboard(selectedReply);
   // Blur flushes the native snapshot before target cancellation or another query render.
@@ -151,7 +156,7 @@ async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
     `#post-${parentId}`,
   );
   await expect(canvas.getAllByRole('textbox', { name: m.thread_reply_label() })).toHaveLength(1);
-  return { canvas, editor, composer, reply };
+  return { canvas, editor, composer, reply, phone };
 }
 export const SelectedParent: Story = {
   tags: ['interaction'],
@@ -162,11 +167,12 @@ export const SelectedParent: Story = {
 export const CancelledParent: Story = {
   tags: ['interaction'],
   play: async (context) => {
-    const { canvas, editor, composer, reply } = await selectParent(context);
+    const { canvas, editor, composer, reply, phone } = await selectParent(context);
     await userEvent.click(within(composer).getByRole('button', { name: m.action_cancel(), exact: true }));
-    await expect(reply).toHaveFocus();
+    const resume = canvas.getByRole('button', { name: m.conversation_resume_reply() });
+    await expect(phone ? resume : reply).toHaveFocus();
     await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.conversation_resume_reply() }));
+    await userEvent.click(resume);
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(editor).toHaveTextContent(selectedReply);
     await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(

@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { replacePreviewUploads } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { sessionCsrfToken, sessionQueryKey, type BrowserSession } from '../reader/lifetime/index';
@@ -760,6 +761,7 @@ type PostComposerProps<T, Context> = {
   replyTargetId?: string | null;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
+  docked?: boolean;
   onCollapse?: (hasDraft: boolean) => void;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
   focusRequest?: number;
@@ -803,6 +805,7 @@ function PostComposerContent<T, Context = undefined>({
   replyTargetId,
   quoteReplyRef,
   replyContext,
+  docked = false,
   onCollapse,
   slowModeAdvice,
   focusRequest = 0,
@@ -1148,7 +1151,7 @@ function PostComposerContent<T, Context = undefined>({
     cancelPendingFocus();
     editor.focus({ preventScroll: true });
     // Immediate typing can interrupt a smooth scroll before the caret clears the bottom navigation.
-    editor.scrollIntoView({ block: onCollapse ? 'nearest' : 'center', behavior: 'instant' });
+    if (!docked) editor.scrollIntoView({ block: onCollapse ? 'nearest' : 'center', behavior: 'instant' });
   }
 
   function requestComposerFocus(request: number) {
@@ -1184,7 +1187,7 @@ function PostComposerContent<T, Context = undefined>({
     deliverPendingFocus();
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const state = focusDelivery.current;
     if (state.caller !== focusCaller || state.parentId !== replyTargetId) {
       cancelPendingFocus();
@@ -1648,6 +1651,7 @@ function PostComposerContent<T, Context = undefined>({
               ? {
                   placeholder: m.thread_reply_placeholder(),
                   replyControls: {
+                    docked,
                     mode: replyMode,
                     onModeChange: setReplyMode,
                     fullEditor: m.thread_reply_full_editor(),
@@ -1668,11 +1672,12 @@ function PostComposerContent<T, Context = undefined>({
                     <Button
                       type="button"
                       variant="ghost"
-                      className={authoringActionClassName}
+                      className={cn(authoringActionClassName, 'max-md:size-11 max-md:p-0')}
                       disabled={submitting}
                       onClick={() => onCollapse(bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved)}
                     >
-                      {m.action_cancel()}
+                      <ChevronDownIcon aria-hidden className="md:hidden" />
+                      <span className="max-md:sr-only">{m.action_cancel()}</span>
                     </Button>
                   ) : null}
                   {send}
