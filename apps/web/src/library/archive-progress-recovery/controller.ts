@@ -21,6 +21,7 @@ export type Snapshot<Choices = unknown> = {
   result: Result | null;
   busy: boolean;
   pending: boolean;
+  pendingApply: boolean;
   cancelled: boolean;
   removing: boolean;
   removed: number;
@@ -61,6 +62,7 @@ const empty = <Choices>(): Snapshot<Choices> => ({
   result: null,
   busy: false,
   pending: false,
+  pendingApply: false,
   cancelled: false,
   removing: false,
   removed: 0,
@@ -105,7 +107,11 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     if (!this.#live()) return empty<Choices>();
     if (!this.#state.removing && this.#state.upload && Date.now() >= Date.parse(this.#state.upload.expiresAt))
       this.#expire();
-    return { ...this.#state, hasOriginalArchive: this.#original !== null };
+    return {
+      ...this.#state,
+      pendingApply: unresolved.get(this.binding)?.kind === 'apply',
+      hasOriginalArchive: this.#original !== null,
+    };
   }
   #expire() {
     Object.assign(this.#state, {

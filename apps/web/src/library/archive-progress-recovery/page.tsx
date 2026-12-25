@@ -117,7 +117,18 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     if (!trigger || !snap.selected) return;
     opening.current = null;
     if (document.activeElement === trigger || document.activeElement === document.body) planFocus.current?.focus();
-  }, [snap.selected]);
+  }, [snap.selected, snap.application]);
+  const resultFocus = useRef<HTMLDivElement>(null);
+  const resultTrigger = useRef<HTMLButtonElement | null>(null);
+  const submitted = snap.pendingApply || !!snap.application;
+  useEffect(() => {
+    const trigger = resultTrigger.current;
+    if (!trigger || snap.busy) return;
+    resultTrigger.current = null;
+    if (document.activeElement === trigger || document.activeElement === document.body) {
+      resultFocus.current?.focus();
+    }
+  }, [snap.busy, submitted, snap.result, snap.notice]);
   const [consent, setConsent] = useState('');
   const locked = snap.busy || snap.pending;
   useLoadingFeedback(snap.busy);
@@ -266,7 +277,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
                       variant="outline"
                       className={action}
                       disabled={locked || snap.cancelled}
-                      aria-pressed={snap.selected?.session_id === evidence.session_id}
+                      aria-pressed={!submitted && snap.selected?.session_id === evidence.session_id}
                       onClick={(event) => {
                         opening.current = event.currentTarget;
                         setConsent('');
@@ -290,7 +301,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </section>
     ) : null;
   const plan =
-    snap.selected && !snap.cancelled ? (
+    snap.selected && !snap.cancelled && !submitted ? (
       <div
         ref={planFocus}
         tabIndex={-1}
@@ -303,7 +314,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </div>
     ) : null;
   const applyAction =
-    snap.review?.applicable && !snap.application && !snap.cancelled ? (
+    snap.review?.applicable && !submitted && !snap.cancelled ? (
       <div className="space-y-3 border-t pt-4">
         <label className="flex items-center gap-3">
           <NativeCheckbox
@@ -316,31 +327,14 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         <Button
           className={action}
           disabled={locked || consent !== snap.review.reviewId}
-          onClick={() => {
+          onClick={(event) => {
+            resultTrigger.current = event.currentTarget;
             setConsent('');
             void journey.confirm(snap.review!.reviewId);
           }}
         >
           {m.library_archive_progress_confirm()}
         </Button>
-      </div>
-    ) : null;
-  const operation =
-    snap.upload && !snap.removing && (snap.refusal || retryable || applyAction || snap.application || snap.result) ? (
-      <div className="min-w-0 space-y-4">
-        {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
-        {retryable ? (
-          <Button variant="outline" className={action} disabled={snap.busy} onClick={() => void journey.retry()}>
-            {m.library_archive_progress_retry()}
-          </Button>
-        ) : null}
-        {applyAction}
-        <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
-        {snap.application && snap.review && !snap.pending ? (
-          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
-            {m.library_archive_progress_readback()}
-          </Button>
-        ) : null}
       </div>
     ) : null;
   const restoredSession =
@@ -356,6 +350,42 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
         </a>
         <p className="text-sm text-muted-foreground">{m.books_catalogue_new_tab()}</p>
       </section>
+    ) : null;
+  const operation =
+    snap.upload && !snap.removing && (snap.refusal || retryable || applyAction || snap.application || snap.result) ? (
+      <div
+        ref={resultFocus}
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {snap.refusal ? <EvidenceDetails value={{ status: snap.refusal }} /> : null}
+        {retryable ? (
+          <Button
+            variant="outline"
+            className={action}
+            disabled={snap.busy}
+            onClick={(event) => {
+              if (snap.pendingApply) resultTrigger.current = event.currentTarget;
+              void journey.retry();
+            }}
+          >
+            {m.library_archive_progress_retry()}
+          </Button>
+        ) : null}
+        {applyAction}
+        <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
+        {restoredSession}
+        {snap.application && snap.review && !snap.pending ? (
+          <Button variant="outline" className={action} disabled={locked} onClick={() => void journey.readResult()}>
+            {m.library_archive_progress_readback()}
+          </Button>
+        ) : null}
+        {submitted && snap.review && snap.operands ? (
+          <NativeDisclosure label={m.library_archive_progress_review()}>
+            <RecoveryReview review={snap.review} operands={snap.operands} />
+          </NativeDisclosure>
+        ) : null}
+      </div>
     ) : null;
   const archiveActions = snap.upload ? (
     <section
@@ -421,7 +451,7 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
           occurrenceBrowser={occurrenceBrowser}
           plan={plan}
           operation={operation}
-          restoredSession={restoredSession}
+          outcomeFirst={submitted || retryable}
           archiveActions={archiveActions}
         />
       ) : null}
