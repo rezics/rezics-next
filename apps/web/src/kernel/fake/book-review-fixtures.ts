@@ -386,9 +386,9 @@ export function bookReviewReaderAuthor(id: string) {
   return person ? [{ id, handle: person.handle, displayName: person.displayName, avatar: null }] : [];
 }
 
-export function bookThreadReadingPage(
+export function workThreadReadingPage(
   thread: Thread,
-  book: { id: string; type: string; label: { value: string; language: string } },
+  work: { id: string; type: string; label: { value: string; language: string } },
 ) {
   const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
   if (thread.kind === 'review') {
@@ -415,7 +415,7 @@ export function bookThreadReadingPage(
     });
     page.reviewContext = {
       source: { threadId: thread.id, postId, revisionId },
-      target: { state: 'available', subject: { id: book.id, kind: book.type, label: book.label } },
+      target: { state: 'available', subject: { id: work.id, kind: work.type, label: work.label } },
       citations: {
         state: 'current',
         items: [
