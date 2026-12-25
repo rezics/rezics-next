@@ -99,7 +99,7 @@ export function SiteControl({ site, denied, active }: { site: string; denied: bo
   );
 }
 
-function AddException({ sites, added }: { sites: string[]; added: (site: string) => void }) {
+function AddException({ sites, added }: { sites: readonly string[]; added: (site: string) => void }) {
   const client = useClient();
   const [input, setInput] = useState('');
   const [review, setReview] = useState('');

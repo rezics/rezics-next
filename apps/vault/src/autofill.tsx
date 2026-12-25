@@ -209,7 +209,7 @@ function Choose({
   edit: (draft: Draft) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<Purpose>(retry ? 'signup' : undefined);
+  const [open, setOpen] = useState<Purpose | undefined>(retry ? 'signup' : undefined);
   useEffect(() => {
     if (!restore || open) return;
     // Wait until the closing dialog has restored its own focus.
