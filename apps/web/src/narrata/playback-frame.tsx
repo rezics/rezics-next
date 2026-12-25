@@ -17,7 +17,10 @@ export function PlaybackFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto grid min-w-0 max-w-5xl grid-cols-1 gap-4 py-3 sm:py-5" lang={locale}>
+    <div
+      className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-3 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-[calc(env(safe-area-inset-bottom)+2rem)] sm:gap-4 sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+1.25rem)]"
+      lang={locale}
+    >
       <nav
         aria-label={m.book_reader_navigation({}, { locale })}
         className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center justify-between gap-x-4 border-b pb-1"

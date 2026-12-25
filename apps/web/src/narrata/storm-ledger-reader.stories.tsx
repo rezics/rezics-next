@@ -1,66 +1,138 @@
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from '@tanstack/react-router';
+import {
+  hostedBookAddressHref,
+  hostedBookSearch,
+  parseHostedBookSearch,
+  pinnedBookSelection,
+} from '../books/reader/address';
+import { HostedBookReader } from '../books/reader/hosted-book-reader';
+import { createIllustrativeHostedBook, illustrativeBookIds as ids } from '../books/reader/illustrative-source';
+import { parseSearch, stringifySearch } from '../router-search';
+import { bindPreviewNavigation } from '../stories/support/preview-navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { NarrataLanguage } from './book';
+import { narrataPlayHref, type NarrataLanguage } from './book';
 import { narrataReaderCopy } from './reader-copy';
 import { NarrataReaderView, ReadingMaps } from './reader-view';
 import { PlaybackFrame } from './playback-frame';
-import { playReadingLinks } from './reading-address';
-import { getLocale } from '../paraglide/runtime.js';
+import { parsePlaySearch, playReadingLinks } from './reading-address';
+import { getLocale, deLocalizeUrl, localizeUrl } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/app-shell';
 import { PatternStory } from '../stories/page';
-import { catalogueStressId } from '../kernel/fixtures/book-catalogue-stress';
 import { harborLightsMap, stormHiddenEndingTitle } from './map/harbor-lights-map-fixture';
 import { NarrataMap } from './map/narrata-map';
 import { openStormLedger } from './storm-ledger-reader-fixture';
 
-const catalogueId = catalogueStressId(970_410);
-const release = catalogueStressId(970_411);
+const { catalogue: catalogueId, release } = ids;
+type Preview = { fromChapter?: boolean; interrupted?: boolean };
 
-function StormLedgerPreview() {
+type PreviewVisit = { entry: string; reader: ReturnType<typeof openStormLedger> };
+
+function StoryPassages({ reader }: Pick<PreviewVisit, 'reader'>) {
   const locale = getLocale();
-  const [language, setLanguage] = useState<NarrataLanguage>('en');
-  const [reader, setReader] = useState<ReturnType<typeof openStormLedger>>();
-  const copy = useMemo(() => narrataReaderCopy(locale), [locale]);
-  useEffect(() => {
-    const opened = openStormLedger();
-    setReader(opened);
-    return () => opened.controller.dispose();
-  }, []);
-  return (
-    <PatternStory visitor="Signed In" path={`/books/${catalogueId}/play?release=${release}`}>
-      <AppShell communities={null}>
-        <PlaybackFrame locale={locale} links={playReadingLinks(catalogueId, locale, { release })}>
-          {reader ? (
-            <>
-              <NarrataReaderView {...reader} language={language} onLanguage={setLanguage} locale={locale} copy={copy} />
-              <ReadingMaps copy={copy} route={null} full={null} />
-            </>
-          ) : (
-            <p role="status">{copy.messages.loading}</p>
-          )}
-        </PlaybackFrame>
-        <nav aria-label="Storybook previews" className="mx-auto mt-8 flex max-w-3xl flex-wrap gap-2 border-t py-3">
-          <a
-            className={buttonVariants({ variant: 'outline' })}
-            href="/?path=/story/book-reader-interactive-map-harbor-lights--thousand-chapter-atlas"
-            target="_top"
-          >
-            {language === 'en' ? 'Thousand-chapter atlas' : '千章地图'}
-          </a>
-          <a
-            className={buttonVariants({ variant: 'ghost' })}
-            href="/?path=/story/connected-studio-narrata-choices--large-interactive-book"
-            target="_top"
-          >
-            {language === 'en' ? 'Edit choices' : '编辑选项'}
-          </a>
-        </nav>
-      </AppShell>
-    </PatternStory>
+  const [language, setLanguage] = useState<NarrataLanguage>(() =>
+    reader.controller.getSnapshot().screen?.context.languages?.[0] === 'zh-Hans' ? 'zh-Hans' : 'en',
   );
+  const copy = useMemo(() => narrataReaderCopy(locale), [locale]);
+  return (
+    <>
+      <NarrataReaderView {...reader} language={language} onLanguage={setLanguage} locale={locale} copy={copy} />
+      <ReadingMaps copy={copy} route={null} full={null} />
+    </>
+  );
+}
+
+// Use displayed play and read matches so the shell and reader exits change together.
+function StormLedgerPreview({ fromChapter = false, interrupted = false }: Preview) {
+  const locale = getLocale();
+  const [book] = useState(() => createIllustrativeHostedBook('nested', true, 'Harbor Lights'));
+  const [visit, setVisit] = useState<PreviewVisit>();
+  useEffect(() => {
+    let active = true;
+    const reader = openStormLedger(interrupted);
+    void book.harborChapter().then((chapter) => {
+      const source = fromChapter ? hostedBookSearch(chapter, book.contents(ids.secondPart)) : {};
+      if (active) setVisit({ reader, entry: narrataPlayHref(catalogueId, release, locale, source) });
+    });
+    return () => {
+      active = false;
+      reader.controller.dispose();
+    };
+  }, [book, fromChapter, interrupted, locale]);
+  const router = useMemo(() => {
+    if (!visit) return;
+    const { entry, reader } = visit;
+    const root = createRootRoute({
+      component: () => (
+        <AppShell communities={null}>
+          <Outlet />
+        </AppShell>
+      ),
+    });
+    const play = createRoute({
+      getParentRoute: () => root,
+      path: '/books/$id/play',
+      validateSearch: parsePlaySearch,
+      component: function Play(): ReactElement {
+        const search = play.useSearch();
+        return (
+          <PlaybackFrame locale={locale} links={playReadingLinks(catalogueId, locale, search)}>
+            <StoryPassages reader={reader} />
+          </PlaybackFrame>
+        );
+      },
+    });
+    const read = createRoute({
+      getParentRoute: () => root,
+      path: '/books/$id/read',
+      validateSearch: parseHostedBookSearch,
+      component: function Read(): ReactElement {
+        const search = read.useSearch();
+        const origin = book.contents(search.returnParent, search.returnCursor);
+        const contents = book.contents(search.parent, search.cursor);
+        const selection = pinnedBookSelection(search);
+        return (
+          <HostedBookReader
+            address={
+              selection && search.view === 'chapter'
+                ? { kind: 'chapter', publication: origin.publication, selection }
+                : { ...contents, selection: selection ?? null }
+            }
+            source={book.source}
+            readingIdentity={book}
+            locale={locale}
+            contentsReturn={origin}
+            hrefForAddress={(target, back) => hostedBookAddressHref(target, locale, back ?? contents)}
+          />
+        );
+      },
+    });
+    return createRouter({
+      routeTree: root.addChildren([play, read]),
+      history: createMemoryHistory({ initialEntries: [entry] }),
+      parseSearch,
+      stringifySearch,
+      rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
+    });
+  }, [book, visit, locale]);
+  useEffect(() => {
+    if (!router) return;
+    return bindPreviewNavigation({ router, document, deLocalizeUrl, onLocation: () => {}, onLimitation: () => {} });
+  }, [router]);
+  return router && visit ? (
+    <PatternStory visitor="Signed In" path={visit.entry}>
+      <RouterProvider router={router} />
+    </PatternStory>
+  ) : null;
 }
 
 const meta = {
@@ -73,6 +145,47 @@ type Story = StoryObj<typeof meta>;
 
 export const StormLedger: Story = {};
 
+export const ReturnToEnding: Story = {
+  args: { fromChapter: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const copy = narrataReaderCopy(getLocale());
+    const press = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    const history = async () => {
+      await press(copy.visits);
+      return within(await page.findByRole('dialog', { name: copy.visits }));
+    };
+    await press('Read the storm ledger');
+    await press('Return to the signal desk');
+    await press('Relay the corrected course');
+    await press(copy.messages.previous);
+    await press('Inspect the flooded rail switch');
+    await press('Close the causeway for the night');
+    const options = await history();
+    await waitFor(() => expect(options.getByText('The closed causeway')).toBeVisible());
+    const ending = await options.findByRole('button', { name: /The harbor answered/ });
+    ending.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('heading', { name: 'The harbor answered' })).toHaveFocus());
+    const revisited = await history();
+    await waitFor(() => expect(revisited.getByRole('button', { name: /The closed causeway/ })).toBeVisible());
+    await expect(revisited.getAllByRole('listitem')).toHaveLength(6);
+  },
+};
+
+export const ProgressChanged: Story = {
+  args: { interrupted: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('button', { name: 'Read the storm ledger' }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(copy.messages.superseded);
+    await expect(canvas.getByRole('button', { name: 'Inspect the flooded rail switch' })).toBeDisabled();
+    await waitFor(() => expect(canvas.getByRole('button', { name: copy.messages.reload })).toHaveFocus());
+  },
+};
+
 export const ExploresDetoursAndReturns: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -80,7 +193,7 @@ export const ExploresDetoursAndReturns: Story = {
     await expect(await canvas.findByRole('heading', { name: 'The signal desk at high tide' })).toBeVisible();
     const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
     await expect(contents).toHaveAttribute('href', playReadingLinks(catalogueId, getLocale(), { release }).contents);
-    await expect(canvas.getByRole('button', { name: copy.route })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: copy.route })).toBeNull();
     await expect(canvas.queryByRole('button', { name: copy.full })).toBeNull();
     const appearance = canvas.getByText(m.book_reader_display_settings()).closest('summary')!;
     await userEvent.click(appearance);

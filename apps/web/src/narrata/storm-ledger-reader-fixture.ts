@@ -43,7 +43,7 @@ const scenes = {
 type Scene = keyof typeof scenes;
 type Localized = Readonly<Record<NarrataLanguage, string>>;
 type Save = { scene: Scene; readLedger: boolean };
-type Step = { id: string; parent: string | null; save: Save };
+type Step = { id: string; parent: string | null; depth: number; save: Save };
 const ref = (key: string) => ({ provider: 'storm-ledger', key });
 const product = { id: 'harbor-lights', title: ref('book') };
 const graph = { package: 'harbor-lights', graph: 'storm-ledger' };
@@ -75,9 +75,10 @@ function transitions(save: Save): { id: string; to: Scene; enabled: boolean }[] 
   return [];
 }
 
-export function openStormLedger() {
-  const steps: Step[] = [{ id: 'step-0', parent: null, save: { scene: 'signal', readLedger: false } }];
+export function openStormLedger(interrupted = false) {
+  const steps: Step[] = [{ id: 'step-0', parent: null, depth: 0, save: { scene: 'signal', readLedger: false } }];
   let current = steps[0]!;
+  let updated: Step | undefined;
   const book = {
     async inspect(): Promise<BookView> {
       const { id, save } = current;
@@ -100,7 +101,7 @@ export function openStormLedger() {
               ...(enabled ? {} : { reason: ref('correction') }),
             })),
           };
-      const history: HistoryView[] = steps.map(({ id: stepId, parent, save }, depth) => ({
+      const history: HistoryView[] = steps.map(({ id: stepId, parent, save, depth }) => ({
         id: stepId,
         parent,
         depth,
@@ -139,10 +140,18 @@ export function openStormLedger() {
       const next = transitions(current.save).find(({ enabled, id }) => enabled && id === options[0]);
       if (!next || options.length !== 1 || expected !== current.id || point !== `choice.${current.save.scene}`)
         throw new Error('The preview selection no longer matches this chapter.');
+      if (interrupted) {
+        // Simulate another tab choosing its own path before this first decision was accepted.
+        interrupted = false;
+        const scene = next.to === 'rail' ? 'ledger' : 'rail';
+        updated = { id: 'step-1', parent: current.id, depth: 1, save: { scene, readLedger: scene === 'ledger' } };
+        throw new Error('stale_input: progress changed in another tab');
+      }
       const id = `step-${steps.length}`;
       current = {
         id,
         parent: current.id,
+        depth: current.depth + 1,
         save: { scene: next.to, readLedger: current.save.readLedger || next.to === 'ledger' },
       };
       steps.push(current);
@@ -150,9 +159,15 @@ export function openStormLedger() {
     },
     async checkout(commit: string) {
       const step = steps.find(({ id }) => id === commit);
-      if (step) current = step;
+      if (!step) throw new Error('Unknown visit');
+      current = step;
     },
-    async reload() {},
+    async reload() {
+      if (!updated) return;
+      steps.push(updated);
+      current = updated;
+      updated = undefined;
+    },
     async nextContentUnits() {
       return [];
     },
