@@ -7,11 +7,12 @@ connection ends. Successful replacement of the existing session cache advances t
 replacement has the same account and token; observed away/back transitions cannot restore the old caller.
 
 The lifetime observes only the existing `['session']` cache. It adds no session request, credential fallback or
-retry. The review vote read checks the selected subject, current visit and connection before invocation and after
-completion. A stale result cannot publish a private preview or citation. Discussion selections keep their existing
+retry. [ReviewRating](./review-rating.tsx) binds the fixed work to the current visit and the personal reader
+lease. Only a confirmed score with a revision can receive consent. A stale result cannot publish a private
+preview or citation. Discussion selections keep their existing
 ordered zero-to-128 reference contract and are admitted only while the route visit is current and unlocked.
-An unavailable current-vote read shows localized recovery and retries only on request; an explicit no-vote result is
-shown separately, and a refreshed vote still requires an explicit citation choice.
+An unavailable rating offers a retry. An unrated work offers the rating dialog. Saving a new rating
+always leaves it out of the review until the author selects it.
 
 The departure owner decides before navigation to a different pathname or preset subject can commit. Stay preserves
 the caller and any immutable uncertain intent; Leave unmounts the old editor and creates a fresh usable visit for the

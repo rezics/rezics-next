@@ -38,7 +38,7 @@ export type SubjectPublicationPageResult = {
   readerSubject: string;
   destination: ThreadComposerDestination;
   publication: ThreadPublication & { subjectId: string };
-  subject: { id: string; label: string | null; artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'> };
+  subject: Pick<ThreadSubject, 'id' | 'label' | 'labels'> & { artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'> };
   place: CommunityDisplayContext['place'];
 };
 
@@ -85,7 +85,7 @@ export async function loadSubjectPublicationPage(
   if (!presentation || !isRecord(sourcePresentation)) throw notFound();
   const sourceCommunity = { realmId, community: sourcePresentation.community };
   const community = boardCommunitySource(sourceCommunity);
-  // The public cover can illustrate an admitted target, never redirect or authorize it.
+  // Only the admitted work can supply a localized title and cover. Its public read grants no authority.
   const [work] = kind === 'review' ? await readThreadSubjects(client, [subjectId]) : [];
   return {
     destination: {
@@ -104,6 +104,7 @@ export async function loadSubjectPublicationPage(
     subject: {
       id: region.context.subjectId,
       label: region.context.subjectLabel,
+      labels: work?.id === subjectId ? work.labels : {},
       ...(work?.id === subjectId && work.cover
         ? { artwork: { id: work.id, cover: work.cover, types: work.types } }
         : {}),

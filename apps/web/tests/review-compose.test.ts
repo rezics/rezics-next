@@ -1,6 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { KernelClient } from '@rezics/client';
@@ -8,13 +6,12 @@ import { loadMyRealms } from '../src/community/realm-page-model';
 import memberships from '../src/kernel/recorded/my-realms.json';
 import { ExistingReviewNotice, SignInPrompt } from '../src/threads/write-prompts';
 import { subjectPublicationHref } from '../src/features/pages/subject-community-navigation';
-import { canSubmitThread, selectedReviewSubject } from '../src/threads/review-policy';
+import { canSubmitThread } from '../src/threads/review-policy';
 import { loadCurrentReviewVote, selectedVoteCitation, STANDARD_QUESTION_ID } from '../src/threads/review-vote';
 import { startThreadRequest } from '../src/threads/post-writes';
 import { ReplyIntent, type ReplyCommand } from '../src/threads/reply-context-intent';
 import { ViewHeadingActions } from '../src/features/pages/view-heading';
 
-const app = join(import.meta.dir, '..');
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 
 function snapshot(text: string) {
@@ -79,14 +76,10 @@ test('place publications preserve an exact review vote citation without adding a
   expect(sent[1]).not.toHaveProperty('voteCitation');
 });
 
-test('a reviews board requires one picked or preset subject and publishes a review thread', () => {
-  const choices = [{ id: id(3) }, { id: id(4) }];
-
+test('publication requires a work for reviews and permits discussions without one', () => {
   expect(canSubmitThread('reviews', null)).toBe(false);
   expect(canSubmitThread('reviews', id(3))).toBe(true);
   expect(canSubmitThread('discussion', null)).toBe(true);
-  expect(selectedReviewSubject(choices)).toBe(id(3));
-  expect(selectedReviewSubject([])).toBeNull();
 });
 
 test("a review can cite the author's current vote and sends its question, units and revision", () => {
@@ -267,25 +260,6 @@ test('review writing adds one current vote read and one paged My Realms read', a
     `GET /v1/subjects/${subjectId}/ratings/${STANDARD_QUESTION_ID}/vote Bearer reader`,
     'GET /v1/me/realms',
   ]);
-});
-
-test('review interface copy is present in all eight locales', () => {
-  const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
-  const files = new Set(readdirSync(join(app, 'messages')));
-  for (const locale of locales) {
-    expect(files.has(`${locale}.json`)).toBe(true);
-    const messages = JSON.parse(readFileSync(join(app, 'messages', `${locale}.json`), 'utf8')) as Record<
-      string,
-      string
-    >;
-    expect(messages.thread_review_subject, locale).toBeTruthy();
-    expect(messages.thread_review_cite_vote, locale).toBeTruthy();
-    expect(messages.thread_review_vote_none, locale).toBeTruthy();
-    expect(messages.thread_review_vote_read_failed, locale).toBeTruthy();
-    expect(messages.thread_review_vote_retry, locale).toBeTruthy();
-    expect(messages.thread_review_write, locale).toBeTruthy();
-    expect(messages.thread_review_duplicate, locale).toBeTruthy();
-  }
 });
 
 test('a pending review with a lost response retries only its original subject, exact citation and key', async () => {

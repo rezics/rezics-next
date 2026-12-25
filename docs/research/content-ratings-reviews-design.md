@@ -74,10 +74,9 @@ Web paths below are relative to `apps/web/src/`; kernel paths to `services/kerne
   frozen prior and bounded republication. `search/indexer.ts` consumes figure events through the rated subject source;
   `search/public-figures.ts` enriches kept hits with `figure: PublicFigure`. Web `search/results.tsx` instead expects
   `publicRating.score`, without count, while the subject headline bypasses `/figure`: actual consumer mismatches.
-- **Review author:** the subject review route's `WriteReviewAction` offers Realm boards from only the first
-  membership page. A known board works through `routes/boards/$id_.new.tsx`: `ReviewFields` reads the author's vote;
-  `threads/post-writes.ts` POSTs `/v1/threads` with `kind: review`, one subject and optional citation, retaining the
-  composer idempotency key. Native `thread:create` applies; 409 may identify the author's existing review.
+- [Writing a work review](../../apps/web/src/threads/README.md#writing-a-work-review) owns the current authoring
+  route, destination and score consent. Web submits one work and the selected citations with the original
+  idempotency key. A conflict can identify the author's existing review.
   [content/commands.ts](../../services/kernel/src/content/commands.ts) validates citation units/revision against the
   current vote in the transaction. Thread/posts/immutable `content.revision.vote_citation` live on the author route;
   [content/schema.sql](../../services/kernel/db/content/schema.sql) enforces the live-review slot.

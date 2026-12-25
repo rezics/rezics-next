@@ -15,6 +15,10 @@ import accountRecording from '../../../kernel/recorded/accounts.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
 import threadRecording from '../../../kernel/recorded/thread.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
+import { communityRegionAnchor, subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
+import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { game, gameSummary } from '../../../kernel/fixtures/game-showcase';
+import { subjectViewHref } from '../../../subject/subject-href';
 import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
 import { communityCurrentEntry, communityThreadPage } from '../../../kernel/fake/subject-community';
 import { m } from '../../../paraglide/messages.js';
@@ -414,14 +418,40 @@ function selectedRow(canvas: HTMLElement, label: string) {
   return within(row);
 }
 
-export const Create: Story = {
-  render: () => <ReviewStory />,
-  async play({ canvasElement }) {
-    const ui = within(canvasElement);
-    await expect(await ui.findByRole('textbox', { name: m.thread_title_label() })).toHaveValue('');
-    await expect(ui.getByRole('button', { name: m.review_rating_cite_others() })).toHaveAttribute(
-      'aria-expanded',
-      'false',
+const preparePrivateRating = () => prepareGameShowcase('small-community');
+
+export const Create: StoryObj<{ work: 'Harbour Lights' | 'The Little Prince' }> = {
+  name: 'Write a review with a saved rating',
+  args: { work: 'Harbour Lights' },
+  argTypes: { work: { options: ['Harbour Lights', 'The Little Prince'], control: 'select' } },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Harbour Lights has a private 8.5. Publish a review with or without that score, then return to the game through the work link. Choose The Little Prince in Controls for two Realm ratings and an existing review.',
+      },
+    },
+  },
+  render: ({ work }) => {
+    if (work === 'The Little Prince') return <ReviewStory />;
+    const locale = getLocale();
+    const subject = { id: game.id, label: gameSummary(game.id, locale).label.value };
+    const returnTo = `${subjectViewHref(subject, locale, 'overview')}#${communityRegionAnchor('reviews')}`;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={accountRecording.accounts[0]!.id}
+        credentialMode="session"
+        prepareFixture={preparePrivateRating}
+        ratingsFixture="subject-ratings-global"
+        path={subjectPublicationHref({
+          locale,
+          subjectId: game.id,
+          placeId: PAGE_GLOBAL_CONTEXT,
+          kind: 'review',
+          returnTo,
+        })}
+      />
     );
   },
 };

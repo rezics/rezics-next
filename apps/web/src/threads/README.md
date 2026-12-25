@@ -30,11 +30,13 @@ preserves the original hydration and editing assertions while preventing timed-o
 
 ## Writing a work review
 
-The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
-the current work, publication place and return region. Guests authenticate with that composer as their
-destination. The composer reads fresh publication advice before showing the work and editor. Authors can
-change from Global to a joined Realm or back. Keep the current place and any selected ratings beside Publish
-while the heading is out of view. Leave private answers out of that reminder until explicitly selected.
+[ReviewSection](../features/pages/review-section.tsx) links to the
+[Subject publication route](../routes/subjects/$id_.publish.$placeId.$kind.tsx) with the work, place and return
+region. Guests authenticate with that composer as their destination. The route verifies publication access and
+mounts [NewThreadComposition](./new-thread-composition.tsx) for one fixed work. The public title in the reader's
+language and the cover can appear only for that same work. Authors can change from Global to a joined Realm or back.
+Keep the current place and any selected ratings beside Publish while the heading is out of view.
+Leave private answers out of that reminder until explicitly selected.
 Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
@@ -47,10 +49,11 @@ Never transfer theme choices, rating citations, posting authority or submission 
 on arrival, show any browser preview before the fields, and wait for Restore. Keep the original reading
 return address across the change.
 
-Group optional ratings above the title. The author can save a ten-point rating without leaving the
-editor. The personal rating dialog uses the work question, reader lease, audience preference and
-revision-checked save. Publication waits for a pending save. Only **Show in review** includes the
-confirmed answer and its revision. Readers can see that score even if the personal rating is private.
+[ReviewRating](./review-rating.tsx) lets the author save a ten-point rating above the title without leaving the
+[editor](../stories/book/works/review-composer.stories.tsx). The personal rating dialog uses the work
+question, reader lease, audience preference and revision-checked save. Publication waits for a pending save.
+Only **Show in review** includes the confirmed answer and its revision. Before selection, a screen reader
+can announce the score and explain that the review will show it even if the rating is private.
 A changed rating needs fresh consent.
 
 **Other ratings** offers saved answers from Global or a joined Realm. Choosing a source keeps the
