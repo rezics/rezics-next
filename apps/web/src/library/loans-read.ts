@@ -10,13 +10,12 @@ export type LoanWriteFailure = {
 };
 export type LoanSaved = { ok: true; loan: Loan; boundary: LoanMutation['boundary'] };
 export type LoanWriteResult = LoanSaved | LoanWriteFailure;
-export type LoanHoldingSummary = Pick<import('./copies-read').CopyItem, 'subject' | 'location' | 'note'>;
 export type LoansPageData = LoansFilters & {
   signedIn: boolean;
   requestedCursor: string | null;
   inventoryState?: 'forbidden' | 'unavailable';
   boundary: LoanPage['boundary'] | null;
-  items: Array<LoanPage['items'][number] & { holding?: LoanHoldingSummary }>;
+  items: LoanPage['items'];
   next: string | null;
   csrfToken?: string | null;
 };
@@ -153,7 +152,8 @@ export async function loadLoansPage(
       return { signedIn: true, ...provenance, inventoryState: 'unavailable', boundary: null, items: [], next: null };
     if (
       result.data.filter !== filter ||
-      result.data.items.some(({ loan }) => {
+      result.data.items.some(({ loan, copy }) => {
+        if (loan.viewer?.state !== 'owner' || copy?.id !== loan.copyId) return true;
         if (direction && loan.direction !== direction) return true;
         if (loan.state === 'voided')
           return filter !== 'history' || loan.returnedOn !== null || !loanCalendarDay(loan.voidedOn);

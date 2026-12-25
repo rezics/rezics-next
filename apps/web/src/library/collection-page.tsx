@@ -37,7 +37,7 @@ import {
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
 import { CollectionSavedLinks } from '../favorites/collection-links';
-import type { CollectionPageOrder } from './collection-page-order';
+import { useCollectionReadingView } from './collection-reading-view';
 import { savedQueryReturnTo } from './saved-query-management/return-to';
 import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
@@ -262,12 +262,33 @@ export function CollectionPage(props: CollectionPageProps) {
   }
   const returnOwner = useRef<CollectionAdmission['owner'] | undefined>(admission.owner);
   if (returnOwner.current !== admission.owner) returnOwner.current = undefined;
+  // Layout can renew command admission. The reader's display choices belong to this window,
+  // independently of any editor draft or permission episodes.
+  const currentHref = useLocation({ select: (location) => location.publicHref });
+  const hash = useLocation({ select: (location) => location.hash });
+  const ready = (page.memberState ?? 'ready') === 'ready';
+  const rows = ready ? (page.filteredMembers ?? page.members) : [];
+  const readPageKey = collectionReadingPageKey(
+    currentHref,
+    collectionViewAddress(page.id, props.layout ?? 'list', props.cursor, props.search),
+    page.revision,
+    rows,
+  );
+  const reading = useCollectionReadingView(
+    page.provenance?.viewerId ?? null,
+    readPageKey,
+    hash,
+    rows,
+    returnOwner.current === admission.owner && ready,
+  );
   // Permission renewals retire callbacks; the owning viewer/address alone owns drafts and uncertain keys.
   return (
     <CollectionPageLifetime
       key={admission.owner}
       {...props}
       current={current}
+      reading={reading}
+      readPageKey={readPageKey}
       admission={admission}
       admitInitialComparisonReturn={returnOwner.current === admission.owner}
     />
@@ -289,10 +310,14 @@ function CollectionPageLifetime({
   isCurrent: sourceCurrent,
   current,
   admission,
+  reading,
+  readPageKey,
   admitInitialComparisonReturn,
 }: CollectionPageProps & {
   current: (operation?: CollectionOperation) => boolean;
   admission: CollectionAdmission;
+  reading: ReturnType<typeof useCollectionReadingView>;
+  readPageKey: string;
   admitInitialComparisonReturn: boolean;
 }) {
   const router = useRouter();
@@ -365,11 +390,6 @@ function CollectionPageLifetime({
   const [validationAttempt, setValidationAttempt] = useState(0);
   const draftList = useRef<HTMLElement>(null);
   const confirmDeparture = useRef<() => Promise<boolean>>(null);
-  const [pageOrder, setPageOrder] = useState<{ source: EditableCollectionPage; value: CollectionPageOrder }>();
-  const order = pageOrder?.source === page ? pageOrder.value : 'original';
-  useEffect(() => {
-    if (pageOrder && pageOrder.source !== page) setPageOrder(undefined);
-  }, [page, pageOrder]);
   const readingHeading = useRef<HTMLHeadingElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const pageLinks = useRef<HTMLElement>(null);
@@ -1676,12 +1696,6 @@ function CollectionPageLifetime({
     { firstPage: page.firstPage, cursor: cursor ?? page.cursor },
     collectionPageIsFiltered(page, search),
   );
-  const readPageKey = collectionReadingPageKey(
-    currentHref,
-    collectionViewAddress(page.id, layout, cursor, search),
-    page.revision,
-    readMembers,
-  );
   const filteredOccurrenceActions = (
     <>
       {ownerCurrent && isCurrent('collection_member.batch_remove') && admission.current('library_operation.preview') ? (
@@ -2156,8 +2170,8 @@ function CollectionPageLifetime({
             order={
               readPageReady && readMembers.length > 1
                 ? {
-                    value: order,
-                    change: (value) => setPageOrder({ source: page, value }),
+                    value: reading.order,
+                    change: reading.changeOrder,
                   }
                 : undefined
             }
@@ -2552,7 +2566,8 @@ function CollectionPageLifetime({
                       : undefined
                   }
                   presentationLabel={page.presentationLabel}
-                  order={order}
+                  order={reading.order}
+                  typeSelection={reading.typeSelection}
                   layout={layout}
                   pageReady={readPageReady}
                   pageKey={readPageKey}
@@ -2560,7 +2575,10 @@ function CollectionPageLifetime({
                   currentHref={currentHref}
                   returnSource={page}
                   admitInitialReturn={admitInitialComparisonReturn}
-                  onReferenceNavigate={() => setSelectedIds(new Set())}
+                  onReferenceNavigate={(anchor) => {
+                    reading.depart(anchor);
+                    setSelectedIds(new Set());
+                  }}
                   viewerProjection={viewerProjection}
                   presentationKind={page.presentationKind}
                   typeRatios={page.typeRatios}

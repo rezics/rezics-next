@@ -2,6 +2,7 @@ import type { KernelClient, Loan, LoanPage, LoanWrite } from '@rezics/client';
 import { loanCalendarDay } from '../../library/loans-query';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId, storyViewerId } from './identities';
+import { blueBinding, readingGroupCopy } from './copies-page-stories';
 import inventory from '../recorded/library-copies.json';
 
 /** Illustrative contracts, not recorded native acceptance or a second loan implementation. */
@@ -77,20 +78,21 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
   ];
   if (mode === 'paired') {
     const original = inventory.copies[0]!;
-    const pair = [original.id, '01a17a3b-7065-7048-8c7f-f4ccfae1f400'].map((copyId, index) => {
-      const row = item(
-        illustrativeLoan({ id: index ? id(4) : id(1), copyId }),
-        original.subject.label,
-        original.revision,
-      );
+    const pair = [original, blueBinding].map(({ id: copyId, subject, revision, note, location }, index) => {
+      const row = item(illustrativeLoan({ id: index ? id(4) : id(1), copyId }), subject.label, revision);
+      row.copy.holding = { subject, note, location };
       row.copy.context = {
-        state: 'available',
-        work: [{ id: original.subjectId, labels: { en: original.subject.label } }],
+        state: 'unsupported',
         facts: { 'schema:author': [{ kind: 'item', id: id(102), labels: { en: 'Antoine de Saint-Exupéry' } }] },
       };
       return row;
     });
-    items = [...pair, ...items.slice(1)];
+    const borrowed = items[1]!;
+    const { subject, location, note, revision } = readingGroupCopy;
+    borrowed.copy.revision = revision;
+    borrowed.copy.context = { state: 'unsupported', facts: {} };
+    borrowed.copy.holding = { subject, location, note };
+    items = [...pair, borrowed, ...items.slice(2)];
   } else if (mode === 'history') {
     const returned = illustrativeLoan({
       returnedOn: '2026-11-13',
@@ -158,11 +160,20 @@ let lost = false;
 let conflicted = false;
 const receipts = new Map<string, { body: string; loan: Loan }>();
 
-export function updateStoryLoanCopy(copy: { id: string; revision: number }) {
+export function updateStoryLoanCopy(
+  copy: Pick<typeof blueBinding, 'id' | 'revision' | 'location' | 'note' | 'subject'>,
+) {
   if (!page) return;
   page.items = page.items.map((item) =>
     item.copy.id === copy.id && item.copy.state === 'available'
-      ? { ...item, copy: { ...item.copy, revision: copy.revision } }
+      ? {
+          ...item,
+          copy: {
+            ...item.copy,
+            revision: copy.revision,
+            holding: { subject: copy.subject, note: copy.note, location: copy.location },
+          },
+        }
       : item,
   );
 }

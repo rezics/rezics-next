@@ -10,7 +10,12 @@ export type FavoriteEntry = SavedCopy & {
   createdAt: string;
   updatedAt: string;
   target:
-    | { threadId: string; postId: string | null; title: string | null }
+    | {
+        threadId: string;
+        postId: string | null;
+        title: string | null;
+        post?: { authorId: string; createdAt: string; isReply: boolean };
+      }
     | (FavoritePageKey & { title: string | null })
     | null;
 };

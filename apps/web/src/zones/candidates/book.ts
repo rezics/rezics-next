@@ -48,10 +48,17 @@ type CandidateRead =
     }
   | { kind: 'decline' };
 
-const shelf: [string, string, string][] = [
+type ShelfEntry = [title: string, synopsis: string, format: string, editionNote?: string];
+
+const shelf: ShelfEntry[] = [
   ['The Archive of Quiet Stars', 'A night archivist maps messages found between constellations.', 'Pocket edition'],
   ['Salt Beneath the Orchard', 'Each generation of a coastal family keeps a different map.', 'Second edition'],
-  ['The Mapmaker’s Winter', 'A cartographer redraws the roads after the first snow.', 'Illustrated edition'],
+  [
+    'The Mapmaker’s Winter',
+    'A cartographer redraws the roads after the first snow.',
+    'Illustrated edition (2023)',
+    'This printing includes twelve full-page watercolours and a revised route map.',
+  ],
   ['A House in Transit', 'A carpenter travels north with the last house in a flooded village.', 'Large print'],
   ['Birds of the Inland Sea', 'A diary of the spring migration, kept from a ferry deck.', 'Field edition'],
   ['Collected Night Letters', 'Two sisters trade letters during a winter apart.', 'Bilingual edition'],
@@ -71,12 +78,15 @@ const shelf: [string, string, string][] = [
 ];
 
 function catalogue(edition: boolean): BookCandidateSubject[] {
-  return shelf
-    .map(([work, description, format], index) => ({
+  const rows: ShelfEntry[] = edition
+    ? [...shelf, ['The Mapmaker’s Winter', 'The original text with a folding route map.', 'Paperback (2017)']]
+    : shelf;
+  return rows
+    .map(([work, description, format, note], index) => ({
       id: `0193c${edition ? '2' : '1'}00-0002-7000-8000-${String(index + 1).padStart(12, '0')}`,
       type: edition ? ('bf:Instance' as const) : ('schema:Book' as const),
       labels: { en: edition ? `${work} · ${format}` : work },
-      descriptions: { en: description },
+      descriptions: { en: edition && note ? note : description },
       aliases: {},
       statements: {},
     }))

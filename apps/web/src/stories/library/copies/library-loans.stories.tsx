@@ -39,17 +39,26 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function LoansStory({ mode, copy = false }: { mode: LoansStoryMode; copy?: boolean }) {
+function LoansStory({
+  mode,
+  copy = false,
+  denied = false,
+}: {
+  mode: LoansStoryMode;
+  copy?: boolean;
+  denied?: boolean;
+}) {
   const prepareFixture = useCallback(() => {
     const release = prepareStoryServerRequests();
     setLoansStoryMode(mode);
     if (copy) setCopiesStoryMode('one');
+    if (mode === 'paired') setCopiesStoryMode(denied ? 'denied-detail' : 'loan-window');
     return () => {
       resetLoansStoryMode();
-      if (copy) setCopiesStoryMode('many');
+      if (copy || mode === 'paired') setCopiesStoryMode('many');
       release();
     };
-  }, [mode, copy]);
+  }, [mode, copy, denied]);
   return (
     <PageStory
       visitor="Signed In"
@@ -68,6 +77,11 @@ function prepareChangedCopy() {
     release();
   };
 }
+
+export const HoldingUnavailable: Story = {
+  name: 'Copy access lost between loan list and review',
+  render: () => <LoansStory mode="paired" denied />,
+};
 
 export const ChangedCopy: Story = {
   name: 'Copy edited between loan list and review',
@@ -101,7 +115,7 @@ export const OpenDueUndated: Story = {
     docs: {
       description: {
         story:
-          'Camille borrowed two copies of The Little Prince on the same day. Review the blue cloth copy, check its binding, then go Back or record the return and reopen it in History.',
+          'Camille borrowed two copies of The Little Prince on the same day. The blue cloth copy is on the next inventory page. Review it, check its binding, then go Back or record the return and reopen it in History.',
       },
     },
   },

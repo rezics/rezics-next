@@ -7568,13 +7568,18 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                             createdAt: string;
                             updatedAt: string;
                             target: {
-                                threadId: string;
-                                postId: string | null;
-                                title: string | null;
-                            } | {
                                 resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                 resourceId: string;
                                 title: string | null;
+                            } | {
+                                threadId: string;
+                                postId: string | null;
+                                title: string | null;
+                                post?: {
+                                    authorId: string;
+                                    createdAt: string;
+                                    isReply: boolean;
+                                };
                             } | null;
                         }[];
                         nextCursor: string | null;
@@ -7684,13 +7689,18 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                                 audience: "private" | "public";
                                 savedAt: string;
                                 target: {
-                                    threadId: string;
-                                    postId: string | null;
-                                    title: string | null;
-                                } | {
                                     resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                     resourceId: string;
                                     title: string | null;
+                                } | {
+                                    threadId: string;
+                                    postId: string | null;
+                                    title: string | null;
+                                    post?: {
+                                        authorId: string;
+                                        createdAt: string;
+                                        isReply: boolean;
+                                    };
                                 } | null;
                                 destination: {
                                     kind: "favorites";

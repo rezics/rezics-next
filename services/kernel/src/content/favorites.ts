@@ -49,7 +49,10 @@ export const FAVORITE_NOTE_LIMIT = 1000;
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
 type FavoriteTarget = { threadId: string; postId: string | null };
 type FavoriteReference = FavoriteTarget & { id: string };
-type FavoritePresentation = FavoriteTarget & { title: string | null };
+type FavoritePresentation = FavoriteTarget & {
+  title: string | null;
+  post?: Pick<NativePostMetadata, 'authorId' | 'createdAt' | 'isReply'>;
+};
 type FavoriteUpdate =
   | { audience: RecordAudience; note?: never; expectedNote?: never; moveToFirst?: never }
   | { note: string | null; expectedNote: string | null; moveToFirst?: true }
@@ -123,8 +126,9 @@ export async function discloseFavoriteTargets(
   actor: Actor,
   deadline: number,
   targets: readonly FavoriteTarget[],
-  includeReviews = false,
+  mode: 'link' | 'owner' | 'like' = 'link',
 ): Promise<(FavoritePresentation | null)[]> {
+  const includeReviews = mode === 'like';
   const openings = new Map<string, Promise<RetainedMetadata | null>>();
   const retainedPosts: (RetainedMetadata | null)[] = [];
   const window = 4;
@@ -144,14 +148,13 @@ export async function discloseFavoriteTargets(
     retainedPosts.push(...selections);
   }
 
-  const currentPosts: boolean[] = [];
+  const currentPosts: (NativePostMetadata | null)[] = [];
   for (let start = 0; start < targets.length; start += window) {
     currentPosts.push(
       ...(await Promise.all(
-        targets.slice(start, start + window).map(async (target, offset) => {
-          if (target.postId === null) return true;
-          const post = retainedPosts[start + offset];
-          return !!post && canSave((await post()).value, includeReviews);
+        retainedPosts.slice(start, start + window).map(async (finish) => {
+          const post = finish ? (await finish()).value : null;
+          return canSave(post, includeReviews) ? post : null;
         }),
       )),
     );
@@ -160,7 +163,11 @@ export async function discloseFavoriteTargets(
   // Refresh each common opening after the final reply checks. A lost opening
   // withholds the title and destination for its entire group.
   const currentOpenings = new Map<string, NativePostMetadata>();
-  const threadIds = [...new Set(targets.flatMap((target, index) => (currentPosts[index] ? [target.threadId] : [])))];
+  const threadIds = [
+    ...new Set(
+      targets.flatMap((target, index) => (target.postId === null || currentPosts[index] ? [target.threadId] : [])),
+    ),
+  ];
   for (let start = 0; start < threadIds.length; start += window) {
     await Promise.all(
       threadIds.slice(start, start + window).map(async (threadId) => {
@@ -173,9 +180,14 @@ export async function discloseFavoriteTargets(
   }
   return targets.map((target, index) => {
     const metadata = currentOpenings.get(target.threadId);
-    return metadata && currentPosts[index]
-      ? { threadId: target.threadId, postId: target.postId, title: metadata.title }
-      : null;
+    if (!metadata) return null;
+    const link = { threadId: target.threadId, postId: target.postId, title: metadata.title };
+    if (target.postId === null) return link;
+    const post = currentPosts[index];
+    if (!post || post.id !== target.postId || post.threadId !== target.threadId) return null;
+    if (mode !== 'owner') return link;
+    const { authorId, createdAt, isReply } = post;
+    return { ...link, post: { authorId, createdAt, isReply } };
   });
 }
 
@@ -247,6 +259,7 @@ async function presentFavorites(
   actor: Actor,
   page: readonly { targetKind: string; targetId: string; postId: string | null }[],
   deadline: number,
+  mode: 'link' | 'owner',
 ) {
   const discussions = page.flatMap((row) =>
     row.targetKind === 'thread' ? [{ threadId: row.targetId, postId: row.postId }] : [],
@@ -255,7 +268,7 @@ async function presentFavorites(
     row.targetKind === 'thread' ? [] : [savedPageKey(row.targetKind, row.targetId)],
   );
   const [threads, pages] = await Promise.all([
-    discloseFavoriteTargets(deps, actor, deadline, discussions),
+    discloseFavoriteTargets(deps, actor, deadline, discussions, mode),
     discloseSavedPages(deps, actor, deadline, resources),
   ]);
   let threadIndex = 0;
@@ -325,7 +338,7 @@ async function favoriteRecordWindow(
       );
     },
   );
-  const targets = await presentFavorites(deps, actor, page.page, deadline);
+  const targets = await presentFavorites(deps, actor, page.page, deadline, owner ? 'owner' : 'link');
   const current = owner ? null : new Set((await page.refresh()).map((row) => row.id));
   return {
     page,
@@ -453,7 +466,7 @@ export async function listFavorites(
   );
 
   const page = rows.slice(0, limit);
-  const targets = await presentFavorites(deps, actor, page, deadline);
+  const targets = await presentFavorites(deps, actor, page, deadline, 'owner');
   const last = page.at(-1);
   const nextCursor =
     last && rows.length > limit

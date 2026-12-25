@@ -59,6 +59,8 @@ export type LoanNativeRow = QueryResultRow & {
     copyStatus: string | null;
     copyDisposedOn: string | null;
     copyDeletionId: string | null;
+    copyLocation: string | null;
+    copyNote: string | null;
 };
 export type LoanPageInput = Readonly<{
     route: number;

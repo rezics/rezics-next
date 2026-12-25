@@ -14,7 +14,7 @@ import { loansFilterCopy } from './loans-filter-copy';
 import { loanVoidCopy } from './loans-void-copy';
 import type { LoansOrigin } from './loan-intent';
 import { LoanControls } from './loan-controls';
-import { LoanFacts, LoanIdentity, loanButton, loanQuiet, type LoanItem } from './loan-reading';
+import { LoanFacts, LoanIdentity, LoanReferences, loanButton, loanQuiet, type LoanItem } from './loan-reading';
 import { CalendarDayField } from './calendar-day-field';
 export type { LoansOrigin } from './loan-intent';
 
@@ -35,6 +35,10 @@ export function LoansPage({
 }) {
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
+  const [invalidCopies, setInvalidCopies] = useState<ReadonlySet<string>>(() => new Set());
+  const invalidateHolding = useCallback(({ copy }: LoanItem) => {
+    setInvalidCopies((previous) => (previous.has(copy.id) ? previous : new Set(previous).add(copy.id)));
+  }, []);
   const [locked, setLocked] = useState(false);
   const listId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -62,6 +66,7 @@ export function LoansPage({
   const current = originating.isCurrent();
   if (source.page !== page || source.address !== address || source.guard !== originating.isCurrent) {
     setSource({ page, address, guard: originating.isCurrent });
+    setInvalidCopies(new Set());
     setSelected(null);
     setLocked(false);
   }
@@ -238,7 +243,15 @@ export function LoansPage({
           {page.items.map((item, index) => (
             <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
               <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
-                <LoanIdentity item={item} id={`${listId}-identity-${index}`} />
+                {invalidCopies.has(item.copy.id) ? (
+                  <LoanReferences loan={item.loan} id={`${listId}-identity-${index}`} />
+                ) : (
+                  <LoanIdentity
+                    item={item}
+                    reviewed={selected?.item === item && selected.expanded && originating.isCurrent('copy.get')}
+                    id={`${listId}-identity-${index}`}
+                  />
+                )}
                 <div className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden">
                   <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
                 </div>
@@ -288,6 +301,7 @@ export function LoansPage({
                   today={page.boundary?.today ?? null}
                   onRefresh={refreshCurrent}
                   refreshing={refreshing}
+                  onInvalidHolding={invalidateHolding}
                   onLockChange={lockChanged}
                 />
               ) : null}
@@ -399,6 +413,7 @@ function SelectedLoan({
   today,
   onRefresh,
   refreshing,
+  onInvalidHolding,
   onLockChange,
 }: {
   panelId: string;
@@ -409,6 +424,7 @@ function SelectedLoan({
   originating: LoansOrigin;
   today: string | null;
   onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
+  onInvalidHolding: (item: LoanItem) => void;
   onLockChange: (locked: boolean) => void;
   refreshing: boolean;
 }) {
@@ -465,6 +481,7 @@ function SelectedLoan({
         originating={originating}
         onRefresh={onRefresh}
         disabled={refreshing}
+        onInvalidHolding={onInvalidHolding}
         onLockChange={onLockChange}
       />
     </section>

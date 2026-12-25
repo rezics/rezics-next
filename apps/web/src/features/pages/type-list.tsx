@@ -33,6 +33,7 @@ export const TypeListContext = createContext<{
   target?: TypeListTarget;
   full?: string;
   wrapPreview?: boolean;
+  editionRows?: boolean;
   cursor?: string;
   listHref?: (node: string, cursor?: string) => string | undefined;
   memberHref?: (subject: { id: string; label: string }) => string;
@@ -50,7 +51,7 @@ export function TypeList({
   ...props
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
-  const { target, full, cursor, listHref, memberHref, wrapPreview } = useContext(TypeListContext);
+  const { target, full, cursor, listHref, memberHref, wrapPreview, editionRows } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
@@ -194,6 +195,7 @@ export function TypeList({
           label={title.text}
           preview={!isFull && !wrapPreview && props.paged !== true}
           fixedDensity={!!wrapPreview}
+          editionRows={!!editionRows}
           nextHref={next}
           nextLabel={m.library_next_page({}, options)}
           mapSourceKey={
@@ -341,7 +343,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
 
 type TypeListResultProps = Pick<
   ComponentProps<typeof CoverList>,
-  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit'
+  'items' | 'label' | 'preview' | 'fixedDensity' | 'itemVisit' | 'editionRows'
 > & {
   value: OverviewValue;
   page: NativeTypeListPage;

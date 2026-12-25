@@ -12128,6 +12128,50 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 } | {
                                     state: "unavailable";
                                 };
+                                holding?: {
+                                    subject?: {
+                                        id: string;
+                                        type: string;
+                                        types: string[];
+                                        label: {
+                                            value: string;
+                                            language: string;
+                                        } | null;
+                                        creativeWork: boolean;
+                                        cover: {
+                                            media: string;
+                                            width: number;
+                                            height: number;
+                                            placeholder: {
+                                                thumbhash: string;
+                                                color: string;
+                                            };
+                                            variants: {
+                                                format: "avif" | "webp";
+                                                width: number;
+                                            }[];
+                                            focalPoint: {
+                                                x: number;
+                                                y: number;
+                                            } | null;
+                                            credit: {
+                                                rightsHolder: string;
+                                                via: {
+                                                    name: string;
+                                                    url: string;
+                                                };
+                                                license: string;
+                                                obligations: string[];
+                                            };
+                                        } | null;
+                                    } | {
+                                        id: string;
+                                        type: string;
+                                        label: string;
+                                    } | null;
+                                    location: string | null;
+                                    note: string | null;
+                                };
                             };
                         }[];
                         nextCursor: string | null;
@@ -12524,6 +12568,50 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                         state: "missing";
                                     } | {
                                         state: "unavailable";
+                                    };
+                                    holding?: {
+                                        subject?: {
+                                            id: string;
+                                            type: string;
+                                            types: string[];
+                                            label: {
+                                                value: string;
+                                                language: string;
+                                            } | null;
+                                            creativeWork: boolean;
+                                            cover: {
+                                                media: string;
+                                                width: number;
+                                                height: number;
+                                                placeholder: {
+                                                    thumbhash: string;
+                                                    color: string;
+                                                };
+                                                variants: {
+                                                    format: "avif" | "webp";
+                                                    width: number;
+                                                }[];
+                                                focalPoint: {
+                                                    x: number;
+                                                    y: number;
+                                                } | null;
+                                                credit: {
+                                                    rightsHolder: string;
+                                                    via: {
+                                                        name: string;
+                                                        url: string;
+                                                    };
+                                                    license: string;
+                                                    obligations: string[];
+                                                };
+                                            } | null;
+                                        } | {
+                                            id: string;
+                                            type: string;
+                                            label: string;
+                                        } | null;
+                                        location: string | null;
+                                        note: string | null;
                                     };
                                 };
                             };
@@ -13866,6 +13954,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 reason: "explicit" | "library" | "membership";
                                 updatedAt: string;
                                 ownerId: string;
+                                accountHandle?: string;
                                 destination?: {
                                     kind: "realm";
                                     realmId: string;
@@ -14163,6 +14252,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>, import("typebox").TObject<{
                     displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
                 }>, import("typebox").TNull]>]>>;
+                accountHandle: import("typebox").TOptional<import("typebox").TString>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;
@@ -14344,6 +14434,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 reason: "explicit" | "library" | "membership";
                 updatedAt: string;
                 ownerId: string;
+                accountHandle?: string;
                 destination?: {
                     kind: "realm";
                     realmId: string;
@@ -14505,6 +14596,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 reason: "explicit" | "library" | "membership";
                 updatedAt: string;
                 ownerId: string;
+                accountHandle?: string;
                 destination?: {
                     kind: "realm";
                     realmId: string;
@@ -14696,6 +14788,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                     }>, import("typebox").TObject<{
                         displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
                     }>, import("typebox").TNull]>]>>;
+                    accountHandle: import("typebox").TOptional<import("typebox").TString>;
                     destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                         kind: import("typebox").TLiteral<"realm">;
                         realmId: import("typebox").TString;
@@ -14802,7 +14895,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     } & {
         destination?: import("./contract/follow-targets.ts").FollowDestination;
         actions?: import("./following-realm-contract.ts").FollowingRealmActions;
-    })[] | (Omit<{
+    })[] | ((Omit<{
         targetId: string;
         targetType: import("./follow-model.ts").FollowTargetType;
         state: import("./follow-model.ts").FollowState;
@@ -14815,8 +14908,27 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
         destination?: import("./contract/follow-targets.ts").FollowDestination;
         actions?: import("./following-realm-contract.ts").FollowingRealmActions;
     }, "target"> & {
-        target: import("../access/contribution-attribution.ts").LiveContributionAttribution | null;
-    })[];
+        target: null;
+    }) | (Omit<{
+        targetId: string;
+        targetType: import("./follow-model.ts").FollowTargetType;
+        state: import("./follow-model.ts").FollowState;
+        reason: import("./follow-model.ts").FollowReason;
+        updatedAt: string;
+        ownerId: string;
+    } & object & {
+        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
+    } & {
+        destination?: import("./contract/follow-targets.ts").FollowDestination;
+        actions?: import("./following-realm-contract.ts").FollowingRealmActions;
+    }, "target"> & {
+        target: {
+            id: string;
+            kind: 'actor' | 'organization';
+            displayName: string | null;
+        };
+        accountHandle?: string;
+    }))[];
 }>, {
     query: import("typebox").TObject<{
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
@@ -14979,6 +15091,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 }>, import("typebox").TObject<{
                     displayName: import("typebox").TUnion<[import("typebox").TLiteral<"Deleted account">, import("typebox").TLiteral<"Deleted organization">]>;
                 }>, import("typebox").TNull]>]>>;
+                accountHandle: import("typebox").TOptional<import("typebox").TString>;
                 destination: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
                     kind: import("typebox").TLiteral<"realm">;
                     realmId: import("typebox").TString;

@@ -41,18 +41,27 @@ const target = t.Union([
   t.Object({ threadId: id, postId: t.Optional(id), ...saveFields }, closed),
   t.Object({ ...resource, ...saveFields }, closed),
 ]);
-const targetPresentation = t.Object(
-  { threadId: id, postId: t.Union([id, t.Null()]), title: t.Union([t.String({ maxLength: 512 }), t.Null()]) },
-  closed,
-);
+const discussionLink = {
+  threadId: id,
+  postId: t.Union([id, t.Null()]),
+  title: t.Union([t.String({ maxLength: 512 }), t.Null()]),
+};
+const pageLink = t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed);
+const publicTarget = t.Union([t.Object(discussionLink, closed), pageLink, t.Null()]);
 const savedTarget = t.Union([
-  targetPresentation,
-  t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed),
+  t.Object(
+    {
+      ...discussionLink,
+      post: t.Optional(t.Object({ authorId: id, createdAt: date, isReply: t.Boolean() }, closed)),
+    },
+    closed,
+  ),
+  pageLink,
   t.Null(),
 ]);
 const publicRecords = t.Object(
   {
-    entries: t.Array(t.Object({ target: savedTarget }, closed), { maxItems: FAVORITE_PAGE_LIMIT }),
+    entries: t.Array(t.Object({ target: publicTarget }, closed), { maxItems: FAVORITE_PAGE_LIMIT }),
     next: t.Union([cursor, t.Null()]),
   },
   closed,

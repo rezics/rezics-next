@@ -452,6 +452,7 @@ function BookList(props: Record<string, unknown>) {
       <TypeListContext.Provider
         value={{
           ...parent,
+          editionRows: props.paged === true && props.types.length === 1 && props.types[0] === 'bf:Instance',
           memberHref: (subject) => workHref(context, node, subject.id),
           listHref: (id, cursor) => (cursor ? zoneVisitHref({ ...visit, cursor, focus: id }) : parent.listHref?.(id)),
         }}

@@ -172716,6 +172716,28 @@
                               {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "post": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "authorId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "createdAt": {
+                                        "format": "date-time",
+                                        "type": "string"
+                                      },
+                                      "isReply": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "authorId",
+                                      "createdAt",
+                                      "isReply"
+                                    ],
+                                    "type": "object"
+                                  },
                                   "postId": {
                                     "format": "uuid",
                                     "type": [
@@ -173504,6 +173526,28 @@
                               {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "post": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "authorId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "createdAt": {
+                                        "format": "date-time",
+                                        "type": "string"
+                                      },
+                                      "isReply": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "authorId",
+                                      "createdAt",
+                                      "isReply"
+                                    ],
+                                    "type": "object"
+                                  },
                                   "postId": {
                                     "format": "uuid",
                                     "type": [
@@ -192805,6 +192849,233 @@
                                   }
                                 ]
                               },
+                              "holding": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "location": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "note": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "subject": {
+                                    "anyOf": [
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "cover": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "credit": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "license": {
+                                                    "type": "string"
+                                                  },
+                                                  "obligations": {
+                                                    "items": {
+                                                      "type": "string"
+                                                    },
+                                                    "type": "array"
+                                                  },
+                                                  "rightsHolder": {
+                                                    "type": "string"
+                                                  },
+                                                  "via": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "name": {
+                                                        "type": "string"
+                                                      },
+                                                      "url": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "name",
+                                                      "url"
+                                                    ],
+                                                    "type": "object"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "rightsHolder",
+                                                  "via",
+                                                  "license",
+                                                  "obligations"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "focalPoint": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "x": {
+                                                    "type": "number"
+                                                  },
+                                                  "y": {
+                                                    "type": "number"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "x",
+                                                  "y"
+                                                ],
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ]
+                                              },
+                                              "height": {
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              },
+                                              "media": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "placeholder": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "color": {
+                                                    "type": "string"
+                                                  },
+                                                  "thumbhash": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "thumbhash",
+                                                  "color"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "variants": {
+                                                "items": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "format": {
+                                                      "enum": [
+                                                        "avif",
+                                                        "webp"
+                                                      ],
+                                                      "type": "string"
+                                                    },
+                                                    "width": {
+                                                      "minimum": 1,
+                                                      "type": "integer"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "format",
+                                                    "width"
+                                                  ],
+                                                  "type": "object"
+                                                },
+                                                "type": "array"
+                                              },
+                                              "width": {
+                                                "minimum": 1,
+                                                "type": "integer"
+                                              }
+                                            },
+                                            "required": [
+                                              "media",
+                                              "width",
+                                              "height",
+                                              "placeholder",
+                                              "variants",
+                                              "focalPoint",
+                                              "credit"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "creativeWork": {
+                                            "type": "boolean"
+                                          },
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "label": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "language": {
+                                                "type": "string"
+                                              },
+                                              "value": {
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "value",
+                                              "language"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "type": {
+                                            "type": "string"
+                                          },
+                                          "types": {
+                                            "items": {
+                                              "type": "string"
+                                            },
+                                            "type": "array"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "type",
+                                          "types",
+                                          "label",
+                                          "creativeWork",
+                                          "cover"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "label": {
+                                            "type": "string"
+                                          },
+                                          "type": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "type",
+                                          "label"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "location",
+                                  "note"
+                                ],
+                                "type": "object"
+                              },
                               "id": {
                                 "type": "string"
                               },
@@ -195368,6 +195639,233 @@
                                   "type": "object"
                                 }
                               ]
+                            },
+                            "holding": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "location": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "note": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "subject": {
+                                  "anyOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "cover": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "credit": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "license": {
+                                                  "type": "string"
+                                                },
+                                                "obligations": {
+                                                  "items": {
+                                                    "type": "string"
+                                                  },
+                                                  "type": "array"
+                                                },
+                                                "rightsHolder": {
+                                                  "type": "string"
+                                                },
+                                                "via": {
+                                                  "additionalProperties": false,
+                                                  "properties": {
+                                                    "name": {
+                                                      "type": "string"
+                                                    },
+                                                    "url": {
+                                                      "type": "string"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "name",
+                                                    "url"
+                                                  ],
+                                                  "type": "object"
+                                                }
+                                              },
+                                              "required": [
+                                                "rightsHolder",
+                                                "via",
+                                                "license",
+                                                "obligations"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "focalPoint": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "x": {
+                                                  "type": "number"
+                                                },
+                                                "y": {
+                                                  "type": "number"
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ],
+                                              "type": [
+                                                "object",
+                                                "null"
+                                              ]
+                                            },
+                                            "height": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "media": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            },
+                                            "placeholder": {
+                                              "additionalProperties": false,
+                                              "properties": {
+                                                "color": {
+                                                  "type": "string"
+                                                },
+                                                "thumbhash": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "required": [
+                                                "thumbhash",
+                                                "color"
+                                              ],
+                                              "type": "object"
+                                            },
+                                            "variants": {
+                                              "items": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "format": {
+                                                    "enum": [
+                                                      "avif",
+                                                      "webp"
+                                                    ],
+                                                    "type": "string"
+                                                  },
+                                                  "width": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "format",
+                                                  "width"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "type": "array"
+                                            },
+                                            "width": {
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "media",
+                                            "width",
+                                            "height",
+                                            "placeholder",
+                                            "variants",
+                                            "focalPoint",
+                                            "credit"
+                                          ],
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ]
+                                        },
+                                        "creativeWork": {
+                                          "type": "boolean"
+                                        },
+                                        "id": {
+                                          "format": "uuid",
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "language": {
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "value",
+                                            "language"
+                                          ],
+                                          "type": [
+                                            "object",
+                                            "null"
+                                          ]
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        },
+                                        "types": {
+                                          "items": {
+                                            "type": "string"
+                                          },
+                                          "type": "array"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "type",
+                                        "types",
+                                        "label",
+                                        "creativeWork",
+                                        "cover"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "id": {
+                                          "type": "string"
+                                        },
+                                        "label": {
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "id",
+                                        "type",
+                                        "label"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "location",
+                                "note"
+                              ],
+                              "type": "object"
                             },
                             "id": {
                               "type": "string"
@@ -250709,6 +251207,11 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "accountHandle": {
+                            "maxLength": 64,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "actions": {
                             "anyOf": [
                               {
@@ -252695,6 +253198,11 @@
                     "follow": {
                       "additionalProperties": false,
                       "properties": {
+                        "accountHandle": {
+                          "maxLength": 64,
+                          "minLength": 1,
+                          "type": "string"
+                        },
                         "actions": {
                           "anyOf": [
                             {

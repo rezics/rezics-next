@@ -8,6 +8,7 @@ export type CopiesStoryMode =
   | 'none'
   | 'one'
   | 'many'
+  | 'loan-window'
   | 'long'
   | 'unavailable'
   | 'error'
@@ -43,14 +44,25 @@ export const exactCopyStoryFixture = {
 };
 const exactStoryCopies = () => (storyAccountId() === storyViewerId ? [exactCopyStoryFixture] : []);
 
+export const blueBinding = {
+  ...base[0]!,
+  id: '01a17a3b-7065-7048-8c7f-f4ccfae1f400',
+  location: 'Reading room, shelf B',
+  note: 'Blue cloth binding, gold star on the spine.',
+};
+
+export const readingGroupCopy = {
+  ...base[1]!,
+  id: '0192f3a0-6c1e-7b2a-9d4e-000000000012',
+  kind: 'physical',
+  location: 'Reading bag',
+  source: null,
+  note: 'Library stamp inside the front cover.',
+};
+
 const many = [
   ...base,
-  ...base.slice(0, 1).map((copy) => ({
-    ...copy,
-    id: '01a17a3b-7065-7048-8c7f-f4ccfae1f400',
-    location: 'Reading room, shelf B',
-    note: 'Blue cloth binding, gold star on the spine.',
-  })),
+  blueBinding,
   ...base.slice(1, 2).map((copy) => ({
     ...copy,
     id: '01a17a3b-7065-7048-8c7f-f4ccfae1f401',
@@ -159,6 +171,11 @@ export const routes: FakeRoute[] = [
         return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
       if (mode === 'error')
         return { status: 500, type: 'https://rezics.com/problems/internal_error', code: 'internal_error' };
+      if (mode === 'loan-window') {
+        const later = new URL(request.url).searchParams.get('cursor') === 'next-holding';
+        if (later) return { status: 200, copies: [blueBinding, readingGroupCopy], next: null };
+        return { status: 200, copies: base, next: 'next-holding' };
+      }
       if (mode === 'long') {
         const template = many[0]!;
         const copies = Array.from({ length: 12 }, (_, index) => ({
@@ -199,6 +216,7 @@ export const routes: FakeRoute[] = [
         const copy = storyAccountId() === storyViewerId ? platformCopies.find((copy) => copy.id === id) : undefined;
         return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
       }
+      if (mode === 'loan-window' && id === readingGroupCopy.id) return { status: 200, copy: readingGroupCopy };
       const copy = (mode === 'exact-copy' ? exactStoryCopies() : many).find((copy) => copy.id === id);
       const result = copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
       if (mode === 'exact-copy' && id) exactCopyRead = { accountId: storyAccountId(), id, status: result.status };
