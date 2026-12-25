@@ -69,6 +69,7 @@ import {
   openingPostLocation,
   matchingBookReviews,
   withBookReviewAuthor,
+  ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
 import { recordedBookState } from './library-entry-states';
@@ -252,7 +253,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const author = kind === 'review' ? (id === book.id && index < 2 ? 1 - index : index) : 0;
       // The followed author has one unscored review beyond the first public window.
       const slot = privateExample ? (index === 11 ? 2 : author % 5 === 2 ? 3 : author) : author;
-      const base = withBookReviewAuthor(communityThread(kind, false, subject), slot);
+      const base = withBookReviewAuthor(communityThread(kind, false, subject), slot, id === book.id && slot === 0);
       const example = kind === 'review' ? examples[index] : undefined;
       const addedId = index < atlasReviewExamples.length ? undefined : 3000 + index * 3;
       const threadId = bookId(addedId ?? (kind === 'review' ? 1000 : 1100) + index);
@@ -817,6 +818,7 @@ function summaryManager(request: Request) {
 }
 
 export const routes: FakeRoute[] = [
+  ownReviewRoute((id) => (!isBookShowcase(id) ? undefined : id === book.id ? currentBookReviews(id, true) : [])),
   {
     method: 'GET',
     path: summaryPath,

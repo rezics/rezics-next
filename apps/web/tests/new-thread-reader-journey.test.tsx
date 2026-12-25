@@ -110,6 +110,9 @@ async function preparePage(
       const request = new Request(input, init);
       calls.push(request);
       const url = new URL(request.url);
+      if (subject?.kind === 'review' && url.pathname === `/v1/accounts/${preparedSubject}/threads`) {
+        return Response.json({ threads: [], next: null });
+      }
       if (subject?.kind === 'review' && url.pathname === `/v1/subjects/${subject.id}`) {
         return new Response(null, { status: 404 });
       }
@@ -558,10 +561,18 @@ test.each(['discussion', 'review'] as const)(
         expect(write.data).toMatchObject({ kind, voteCitation: vote });
         expect(write.data).not.toHaveProperty('subjectIds');
       }
-      expect(calls).toHaveLength(kind === 'review' ? 2 : 1);
+      expect(calls).toHaveLength(kind === 'review' ? 3 : 1);
       if (kind === 'review') {
-        expect(new URL(calls[1]!.url).pathname).toBe(`/v1/subjects/${subject.id}`);
-        expect(calls[1]!.headers.has('authorization')).toBe(false);
+        const cover = calls.find((call) => new URL(call.url).pathname === `/v1/subjects/${subject.id}`);
+        expect(cover?.headers.has('authorization')).toBe(false);
+        const mine = calls.find((call) => new URL(call.url).pathname === `/v1/accounts/${ownerA.subject}/threads`)!;
+        expect(mine.headers.get('authorization')).toBe(`Bearer server-access-${ownerA.subject}`);
+        expect(Object.fromEntries(new URL(mine.url).searchParams)).toEqual({
+          kind: 'review',
+          reviewSubjectId: subject.id,
+          reviewPlaceId: placeId,
+          limit: '1',
+        });
       }
       expect(sessionReads).toBe(1);
       await act(async () => {

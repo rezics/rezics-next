@@ -8,6 +8,7 @@ import { composedCommunityRegion, type CommunityDisplayContext } from '../featur
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readThreadSubjects, type ThreadSubject } from './subjects';
+import { ownWorkReviews, type OwnWorkReview } from './own-work-reviews';
 import type { SubjectPublicationScope } from './publication-scope';
 
 export type SubjectPublicationInput = SubjectPublicationScope & {
@@ -40,6 +41,7 @@ export type SubjectPublicationPageResult = {
   publication: ThreadPublication & { subjectId: string };
   subject: Pick<ThreadSubject, 'id' | 'label' | 'labels'> & { artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'> };
   place: CommunityDisplayContext['place'];
+  existingReview?: OwnWorkReview;
 };
 
 async function prepareThreadReader(request: Request, sessionEnv: Partial<SessionEnv>, expectedReaderSubject: string) {
@@ -86,7 +88,16 @@ export async function loadSubjectPublicationPage(
   const sourceCommunity = { realmId, community: sourcePresentation.community };
   const community = boardCommunitySource(sourceCommunity);
   // Only the admitted work can supply a localized title and cover. Its public read grants no authority.
-  const [work] = kind === 'review' ? await readThreadSubjects(client, [subjectId]) : [];
+  // A failed hint cannot deny an admitted writer. A concurrent publication still resolves through create's conflict.
+  const [[work], existingReview] = await Promise.all([
+    kind === 'review' ? readThreadSubjects(client, [subjectId]) : [],
+    kind === 'review'
+      ? ownWorkReviews(client, authorization, readerSubject, subjectId, request.signal, { placeId })
+          .then((page) => page.rows[0])
+          .catch(() => undefined)
+      : undefined,
+  ]);
+  request.signal.throwIfAborted();
   return {
     destination: {
       id: place.id,
@@ -110,6 +121,7 @@ export async function loadSubjectPublicationPage(
         : {}),
     },
     place,
+    ...(existingReview ? { existingReview } : {}),
   };
 }
 

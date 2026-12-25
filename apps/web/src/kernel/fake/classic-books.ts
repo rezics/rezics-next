@@ -45,6 +45,7 @@ import {
   chamberReviewExamples,
   matchingBookReviews,
   withBookReviewAuthor,
+  ownReviewRoute,
 } from './book-review-fixtures';
 import { storyAccountId } from './identities';
 import { QUESTION, standardRatingQuestion } from './ratings';
@@ -698,6 +699,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 export const routes: FakeRoute[] = [
+  ownReviewRoute((id) => (isClassicBookSubject(id) ? openingThreads : undefined)),
   ...bookFollowRoutes(isClassicBookSubject, () => selectedVisit.follows),
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,

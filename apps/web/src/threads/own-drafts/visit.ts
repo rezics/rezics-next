@@ -99,7 +99,7 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
           ...data,
           title: input.title,
           visibility: input.action === 'publish' ? 'published' : 'draft',
-          readCurrentDiscussionTitle: true,
+          readCurrentOpeningTitle: 'discussion',
         },
         headers: { 'X-CSRF-Token': csrfToken },
         signal,
