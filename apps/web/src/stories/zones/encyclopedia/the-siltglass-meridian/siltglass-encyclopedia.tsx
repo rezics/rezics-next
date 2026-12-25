@@ -1139,7 +1139,7 @@ export function SiltglassEncyclopedia({
   onReady?: (context: PageStoryContext) => void | (() => void);
   visitor?: 'Signed In' | 'Signed Out';
   prepareFixture?: PreparePageFixture;
-  previewNewTabs?: boolean;
+  previewNewTabs?: import('../../../support/preview-navigation').PreviewNewTabs;
 }) {
   const prepare = useMemo(() => {
     const setup = prepareFixture ?? (catalogueSearch ? prepareArchiveCatalogueSearch : undefined);

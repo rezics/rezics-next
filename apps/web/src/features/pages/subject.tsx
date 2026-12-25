@@ -101,6 +101,7 @@ import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
   createContext,
+  Fragment,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -423,6 +424,8 @@ function catalogueTypeIsA(
   seen.add(type);
   return (definitions.types[type]?.bases ?? []).some((parent) => catalogueTypeIsA(definitions, parent, base, seen));
 }
+
+const reviewLink = buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' });
 
 const expectedGameKinds = {
   platform: ['schema:gamePlatform'],
@@ -1007,15 +1010,6 @@ export function SubjectPage({
         )
       : undefined;
   const factsContext = read ? (page.context?.id ?? read.subject.context) : undefined;
-  const contextReview =
-    overview && workAddress && factsContext ? (
-      <a
-        className={`${linkClass} ${linkColor}`}
-        href={`${subjectUrlForView(workAddress, 'context-review')}?${new URLSearchParams({ context: factsContext, ...(realm ? { realm } : {}) })}`}
-      >
-        {m.context_title({}, { locale: locale as never })}
-      </a>
-    ) : null;
   const factsRealm = page.context?.population.kind === 'realm' ? page.context.population.id : undefined;
   const factsOrigin =
     read && !page.account && factsContext
@@ -2021,20 +2015,31 @@ export function SubjectPage({
           : {})}
       />
     ) : null;
+  // Standalone links serve templates without the standard actions and Realm overviews without Contribute.
+  const standaloneReview = overview && !(readingLayout && editorialActions);
+  const contextReview =
+    standaloneReview && workAddress && factsContext ? (
+      <a
+        className={reviewLink}
+        href={`${subjectUrlForView(workAddress, 'context-review')}?${new URLSearchParams({ context: factsContext, ...(realm ? { realm } : {}) })}`}
+      >
+        {m.context_title({}, { locale: locale as never })}
+      </a>
+    ) : null;
+  const relationEdit =
+    standaloneReview && workAddress && read?.subject.context === candidateContext && !realm ? (
+      <a className={reviewLink} href={subjectUrlForView(workAddress, 'relation-edit')}>
+        {m.relation_title({}, { locale: locale as never })}
+      </a>
+    ) : null;
   const editorialReview = (
     <>
       {curation}
-      {contextReview}
-      {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
-        <a
-          className={`${linkClass} ${linkColor}`}
-          href={subjectUrlForView(
-            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
-            'relation-edit',
-          )}
-        >
-          {m.relation_title({}, { locale: locale as never })}
-        </a>
+      {(contextReview || relationEdit) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {contextReview}
+          {relationEdit}
+        </div>
       )}
     </>
   );
@@ -2133,14 +2138,76 @@ export function SubjectPage({
       </div>
     );
   function renderDetailPanels(gameBody?: ReactNode, gameTools?: ReactNode): ReactNode {
+    // The first preference read can retire spoiler-sensitive content while a contributor
+    // already has a menu open. Keep the tools mounted for the same reader and Subject.
+    const overviewTools = readingLayout ? (
+      <>
+        <ReadingOverviewTools
+          locale={locale}
+          discovery={(open) => (
+            <Fragment key={panelScope}>
+              {gameTools}
+              {discoveryLinks(open)}
+            </Fragment>
+          )}
+        >
+          <Fragment key={panelScope}>
+            {!software && !peopleFamily && !readingOverview && (
+              <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
+            )}
+            {detailLead && read && (
+              <SubjectCoverCorrection read={read} title={subjectPageTitle(page, locale)} locale={locale} />
+            )}
+            {!bookOverview && supplementaryActions}
+            {detailLead && !detailLead.showLibrary && existingActions}
+            {bookParts && (
+              <CompositionRender
+                document={bookParts.related}
+                definitions={pageDefinitions}
+                components={pageComponents(framed)}
+                root={PageRoot}
+              />
+            )}
+            {detailTop && citationExport}
+            {detailTop && read && (
+              <SubjectPurchaseSlot
+                context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
+                region={detailLead && !detailLead.showLibrary ? 'both' : 'private'}
+              />
+            )}
+            {literarySubject && (
+              <LiteraryOverviewGaps
+                work={literarySubject}
+                related={read!.related}
+                catalogue={page.catalogue}
+                reader={reader ?? defaultReader}
+                locale={locale}
+              />
+            )}
+
+            {!tagDestination && !peopleFamily && overviewTags}
+          </Fragment>
+          {subjectContextNavigation}
+          {realm ? literaryCorrection && <div className="min-w-0 py-2">{literaryCorrection}</div> : editorialActions}
+          {editorialReview}
+        </ReadingOverviewTools>
+        <SubjectSources key={panelScope} />
+      </>
+    ) : null;
     return (
       <SubjectDetailTabs
         // Profiles have no private detail panels. Keep navigation and retry mounted while the response
         // scope resets each cover, spoiler and media disclosure.
         key={
-          page.account ? JSON.stringify([page.account.id, page.account.handle, locale, view, page.subject]) : panelScope
+          page.account
+            ? JSON.stringify([page.account.id, page.account.handle, locale, view, page.subject])
+            : readingLayout && detailTop
+              ? detailScope
+              : panelScope
         }
         overview={page}
+        overviewTools={overviewTools}
+        panelScope={panelScope}
         navigation={detailTop ? tabNavigation : undefined}
         bar={bar}
         classification={classification}
@@ -2589,62 +2656,15 @@ export function SubjectPage({
           />
         )}
         {readingLayout && workTitles}
-        {readingLayout ? (
-          <ReadingOverviewTools
-            locale={locale}
-            discovery={(open) => (
-              <>
-                {gameTools}
-                {discoveryLinks(open)}
-              </>
-            )}
-          >
-            {!software && !peopleFamily && !readingOverview && (
-              <CharacterAssociationBridge source={page}>{connections}</CharacterAssociationBridge>
-            )}
-            {detailLead && read && (
-              <SubjectCoverCorrection read={read} title={subjectPageTitle(page, locale)} locale={locale} />
-            )}
-            {!bookOverview && supplementaryActions}
-            {detailLead && !detailLead.showLibrary && existingActions}
-            {bookParts && (
-              <CompositionRender
-                document={bookParts.related}
-                definitions={pageDefinitions}
-                components={pageComponents(framed)}
-                root={PageRoot}
-              />
-            )}
-            {detailTop && citationExport}
-            {detailTop && read && (
-              <SubjectPurchaseSlot
-                context={{ subjectId: read.subject.id, subjectType: read.subject.type, locale }}
-                region={detailLead && !detailLead.showLibrary ? 'both' : 'private'}
-              />
-            )}
-            {literarySubject && (
-              <LiteraryOverviewGaps
-                work={literarySubject}
-                related={read!.related}
-                catalogue={page.catalogue}
-                reader={reader ?? defaultReader}
-                locale={locale}
-              />
-            )}
-
-            {!tagDestination && !peopleFamily && overviewTags}
-            {subjectContextNavigation}
-            {realm ? literaryCorrection && <div className="min-w-0 py-2">{literaryCorrection}</div> : editorialActions}
-            {editorialReview}
-          </ReadingOverviewTools>
-        ) : (
+        {!readingLayout && (
           <>
             {discoveryLinks(true)}
             {!software && editorialReview}
+            {(overview || view === 'details') && (software || !placesType(page.document.content, 'Sources')) && (
+              <SubjectSources />
+            )}
           </>
         )}
-        {(overview || view === 'details') &&
-          (readingLayout || software || !placesType(page.document.content, 'Sources')) && <SubjectSources />}
       </SubjectDetailTabs>
     );
   }

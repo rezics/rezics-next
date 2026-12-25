@@ -48,16 +48,30 @@ function ZoneFollow({ entry, following, visibility, openOptions }: FollowActionP
 export function ZoneHeaderActions({
   zoneId,
   name,
-  home,
+  shareHref,
+  shareTitle = name,
+  visibility,
   followTargetId,
 }: {
   zoneId: string;
   name: string;
-  home: string;
+  shareHref: string | undefined;
+  shareTitle?: string;
+  visibility?: 'private' | 'public' | 'unlisted';
   followTargetId?: string | undefined;
 }) {
   const opener = useRef<HTMLButtonElement>(null);
-  const resource = { target: { kind: 'zone' as const, id: zoneId }, canonicalHref: home, shareTitle: name };
+  const audience =
+    visibility === 'private'
+      ? m.zones_owner_private()
+      : visibility === 'unlisted'
+        ? m.zones_owner_unlisted()
+        : undefined;
+  const resource = {
+    target: { kind: 'zone' as const, id: zoneId },
+    ...(shareHref ? { canonicalHref: shareHref, shareTitle } : { showCopyLink: false }),
+    contentTitle: audience ? [shareTitle, audience].join(' · ') : shareTitle === name ? undefined : shareTitle,
+  };
   if (!followTargetId) return <ResourceMoreActions {...resource} />;
   return (
     <FollowTargetControl

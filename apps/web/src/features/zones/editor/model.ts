@@ -12,6 +12,7 @@ import type {
   ZonePageResponse,
   ZonePublishInput,
 } from '../../../zones/appearance';
+import { zoneRouteHref } from '../../../zones/destinations';
 import { hasValidOwnerCsrfToken, type OwnerReadObservation } from './owner-lifetime';
 
 export type { ZoneConfigurationResponse, ZoneConfigureInput, ZoneOwned, ZonePageResponse };
@@ -50,7 +51,8 @@ export type LifecycleMutation = {
   operation: 'delete' | 'restore';
 };
 export type Preview =
-  | Result<ZonePageResponse>
+  | (Result<ZonePageResponse> & { guest?: 'open' | 'missing' | 'unconfirmed' })
+  | { kind: 'changed'; ownerObservation?: OwnerReadObservation }
   | { kind: 'preparing'; retryAfter: string; ownerObservation?: OwnerReadObservation };
 export type Transport = {
   load(): Promise<Loaded>;
@@ -75,12 +77,14 @@ export function configurationErrors(draft: ZoneConfigureInput, filters: Readonly
 }
 
 export function readerHref(id: string, route: string, locale: string): string {
-  return `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(id)}${route ? `/${route.split('/').map(encodeURIComponent).join('/')}` : ''}`;
+  return zoneRouteHref(locale, id, route);
 }
 
 export function savedReaderHref(saved: ZoneConfigurationResponse, route: string, locale: string) {
   const page = saved.configuration.pages.find((item) => item.route === route);
-  return page ? readerHref(saved.zone.id, page.route, locale) : undefined;
+  return page && saved.zone.navigation.some((entry) => entry.route === route)
+    ? readerHref(saved.zone.id, page.route, locale)
+    : undefined;
 }
 
 export type EditorState = {
@@ -91,7 +95,7 @@ export type EditorState = {
   failure?: Failure | undefined;
   violations: CompositionViolation[];
   conflict?: Loaded | undefined;
-  preview?: Preview | { kind: 'changed' } | undefined;
+  preview?: Preview | undefined;
   notice?: 'saved' | 'published' | 'refreshed' | undefined;
   generation: number;
 };
@@ -143,7 +147,7 @@ export class ZoneEditorSession {
     return this.current();
   }
   clearPreview() {
-    if (!this.current()) return;
+    if (!this.current() || this.state.preview?.kind === 'changed') return;
     this.update({ preview: undefined });
   }
   private update(patch: Partial<EditorState>) {
@@ -182,7 +186,7 @@ export class ZoneEditorSession {
       draft: structuredClone(draft),
       failure: undefined,
       violations: [],
-      preview: undefined,
+      preview: this.state.preview?.kind === 'changed' ? this.state.preview : undefined,
       notice: undefined,
     });
   }
@@ -372,6 +376,7 @@ export class ZoneEditorSession {
       this.state.busy ||
       this.state.conflict ||
       this.dirty() ||
+      this.state.preview?.kind === 'changed' ||
       !saved?.configuration.pages.some((page) => page.route === route)
     )
       return;

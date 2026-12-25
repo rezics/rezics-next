@@ -142,9 +142,9 @@ seeded store for subsequent Web fixes.
 
 ### Fast preflight for focused Kernel checks
 
-Check prerequisites on the exact candidate before reserving a performance host. Run the Kernel migration guard
-from the candidate root when changing migrations, especially before a generic prepared check with a shell command.
-It opens no database and shares the validator used by Kernel check and recognized worker-check commands.
+Kernel check, typecheck and client generation validate migration versions and headers before reserving
+a host. For a generic prepared shell command that bypasses those entry points, run the same guard on
+the exact candidate first. It opens no database.
 
 ```sh
 bun services/kernel/scripts/migration-versions.ts

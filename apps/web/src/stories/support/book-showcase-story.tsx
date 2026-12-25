@@ -3,7 +3,13 @@ import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { openBookShelf } from './book-shelf';
 import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
-import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
+import { prepareReplyVisit } from './linked-replies';
+import {
+  bookDiscussionIds,
+  bookStorySubject,
+  prepareBookShowcase,
+  type BookScenario,
+} from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
 import { openResourceDetails } from './resource-details';
 import { chooseSelectOptionByName } from './select-option';
@@ -15,6 +21,17 @@ import { atlasShowcaseReviewer } from '../../kernel/fake/book-review-fixtures';
 import { SubjectReviewProfileStory } from './subject-review-profile-story';
 
 type Context = { canvasElement: HTMLElement };
+
+export function prepareBookVisit(state: BookScenario, member: boolean) {
+  const release = prepareBookShowcase(state);
+  if (!member || state !== 'rich') return release;
+  const { id, handle, displayName } = accounts.accounts[0]!;
+  const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, bookDiscussionIds);
+  return () => {
+    releaseReplies();
+    release();
+  };
+}
 
 export function BookStory({
   state = 'rich',
@@ -32,7 +49,7 @@ export function BookStory({
   reviewQuery?: string;
 }) {
   const locale = getLocale();
-  const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
+  const prepareFixture = useCallback(() => prepareBookVisit(state, member && !realm), [state, member, realm]);
   const identity =
     subject === 'edition'
       ? { id: bookEditions[2]!.id, label: bookEditions[2]!.labels.en! }

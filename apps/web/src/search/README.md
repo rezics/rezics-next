@@ -189,6 +189,11 @@ Optional `conditions` supply `id`, `label`, `active` and `onSelect(text)`. The r
 conditions from the focus panel and remove active badges in the field. The callback receives the
 trimmed draft so the owner can keep the other conditions and restart from the first matching row.
 
+For an in-place lookup such as [reply search](../threads/README.md#search-replies-in-this-discussion),
+`list.results` keeps the composer open on submit and displays the owner's scrollable results.
+The owner uses `onDraftChange` to cancel stale reads. Switching tabs to read a result keeps this
+visit open. Dismissing the panel restores the committed value even on an outside click.
+
 Use the badge’s remove button or a single Backspace or Delete with empty text. Keyboard deletion removes
 the last condition before the scope and ignores held keys and composition. Leaving a list opens a separate global draft on the same input. The first visit
 starts blank. While the composer stays open, explicitly switching back resumes that field’s own text and

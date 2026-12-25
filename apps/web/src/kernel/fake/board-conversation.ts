@@ -857,9 +857,12 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/accounts',
     story: ({ request }) => {
-      if (storyAccountId() !== discussionReaderId) return;
       const query = new URL(request.url).searchParams;
       const ids = query.get('ids');
+      // The public revision reader asks for one byline independently of the conversation.
+      const author = profiles.find((profile) => profile.id === ids);
+      if (author && (!request.headers.has('authorization') || position)) return { status: 200, accounts: [author] };
+      if (storyAccountId() !== discussionReaderId) return;
       if (ids && savedDiscussionCopies(conversationDiscussion.id)) {
         const requested = new Set(ids.split(','));
         const accounts = authors
@@ -867,8 +870,6 @@ export const routes: FakeRoute[] = [
           .map((author) => ({ ...author, state: 'active', kind: 'actor', automated: false, operatorId: null }));
         if (accounts.length) return { status: 200, accounts, next: null };
       }
-      if (position && ids && profiles.some((profile) => profile.id === ids))
-        return { status: 200, accounts: profiles.filter((profile) => profile.id === ids) };
       const handle = query.get('handle');
       const profile = profiles.find((item) => item.handle === handle);
       if (profile) return { status: 200, accounts: [profile] };
@@ -964,7 +965,11 @@ export const routes: FakeRoute[] = [
         questionConcealment.concealed = true;
         return { status: 404, code: 'not_found' };
       }
-      const post = questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
+      const index = largeReplyIndex(match?.[1] ?? '');
+      const post =
+        index >= 0 && index < largeThreadReplyCount
+          ? largeThreadReply(index)
+          : questionThreads.flatMap(publicQuestionReplies).find(({ id }) => id === match?.[1]);
       if (!post) return;
       return post.revisionId === match?.[2]
         ? { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } }
