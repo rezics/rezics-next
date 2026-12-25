@@ -14,18 +14,19 @@ import type { SoftwareCurrent, SoftwareDestination, SoftwareFact, SoftwareFacts,
 const textLink = 'font-medium underline underline-offset-4 [overflow-wrap:anywhere]';
 const pageLink = buttonVariants({ variant: 'outline' });
 type Text = SoftwareFacts['labels']['license'];
-type Reading = { locale: string; realm?: string | undefined };
+type Reading = { locale: string; realm?: string | undefined; returnTo?: string | undefined };
 
 function SubjectLink({
   destination,
+  row,
   locale,
   realm,
   returnTo,
-}: Reading & { destination: SoftwareDestination; returnTo?: string }) {
+}: Reading & { destination: SoftwareDestination; row?: boolean }) {
   const href = subjectHref({ id: destination.id, label: destination.label }, locale).href;
   return (
     <a
-      className={returnTo ? `ui-touch-target flex items-center py-2 ${textLink}` : textLink}
+      className={row ? `ui-touch-target flex items-center py-2 ${textLink}` : textLink}
       href={withSubjectVisitReturn(contextHref(href, realm), returnTo ?? '', locale)}
       lang={destination.lang}
     >
@@ -104,6 +105,7 @@ export function SoftwareApplicationFacts({
   fields,
   current,
   historyHref,
+  returnTo,
   locale,
   realm,
 }: Reading & { fields: SoftwareFacts; current?: SoftwareCurrent | undefined; historyHref?: string | undefined }) {
@@ -134,7 +136,7 @@ export function SoftwareApplicationFacts({
         <FactRows>
           {current?.state === 'current' && (
             <SoftwareFactRow label={fields.labels.current}>
-              <SubjectLink destination={current.release} locale={locale} realm={realm} />
+              <SubjectLink destination={current.release} returnTo={returnTo} locale={locale} realm={realm} />
               {current.version?.value.type === 'value' && current.version.value.content !== current.release.label && (
                 <p className="text-muted-foreground">
                   <StringValue fact={current.version} locale={locale} />
@@ -163,14 +165,14 @@ export function SoftwareApplicationFacts({
   );
 }
 
-export function SoftwareReleaseFacts({ fields, locale, realm }: Reading & { fields: SoftwareFacts }) {
+export function SoftwareReleaseFacts({ fields, locale, realm, returnTo }: Reading & { fields: SoftwareFacts }) {
   if (fields.kind !== 'release' || (!fields.application && !fields.version && !fields.date && !fields.licenses.length))
     return null;
   return (
     <FactRows data-slot="software-release-facts" className="max-w-3xl">
       {fields.application && (
         <SoftwareFactRow label={fields.labels.application}>
-          <SubjectLink destination={fields.application} locale={locale} realm={realm} />
+          <SubjectLink destination={fields.application} returnTo={returnTo} locale={locale} realm={realm} />
         </SoftwareFactRow>
       )}
       {fields.version && (
@@ -246,13 +248,15 @@ export function SoftwareReleaseHistory({
   return (
     <div id="software-releases" data-slot="software-release-history" className={workReadingSectionClass}>
       {history.partial && (
-        <p role="status" className="text-sm text-muted-foreground">{m.software_history_partial({}, o)}</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.software_history_partial({}, o)}
+        </p>
       )}
       {history.rows.length ? (
         <ul className="divide-y divide-border">
           {history.rows.map(({ statement, release }) => (
             <li className="min-w-0" key={statement}>
-              <SubjectLink destination={release} locale={locale} realm={realm} returnTo={returnTo} />
+              <SubjectLink row destination={release} locale={locale} realm={realm} returnTo={returnTo} />
             </li>
           ))}
         </ul>

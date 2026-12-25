@@ -7,14 +7,11 @@ license never fills in missing release rights. A declared license identifier, ex
 Content, catalogue sources, media and Launcher distribution artifacts retain their own rights and identity.
 Release subjects and association statements use the ordinary Semantic editor and candidate review.
 
-## Integration
+## Reading and return
 
-Move the existing `SoftwareApplication` class from `packages/definitions/catalogue/core.yaml` to the new
-`packages/definitions/catalogue/software.yaml` (the complete replacement is already in that file). Add
-`software` to the imports in `packages/definitions/catalogue/rezics.yaml`. The eight
-`packages/definitions/presentation/software/*.yaml` files are discovered automatically. Run the definitions
-release generator once alongside the other lanes. The existing application labels remain in the core
-presentation files.
+The current release and its application open in the same tab. Both links carry the admitted localized
+Subject origin and its Realm when selected. A release opened from history returns to the originating
+Releases node and native cursor. Inspecting an earlier release keeps its own cited terms visible.
 
 | Subject                      | Released properties                                                                                                                                                                                                                      |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -40,19 +37,3 @@ application in the same disclosure context. The application's current statement 
 The designation uses a single native statement slot so replacing it is one compare-and-set adoption.
 History membership uses the native per-target relation slots. An ambiguous application selection on an
 exact release prevents the current-release display and the release-overview application link.
-
-The manager's Subject loader can call `projectSoftwareFacts(read, definitions, locale)` with the ordinary
-`SubjectRead` and effective definitions. For an Application Overview, call
-`readSoftwareCurrentRelease(client, read, definitions, locale, { headers, signal })` and mount
-`SoftwareApplicationFacts({ fields, current, historyHref, locale, realm })`. The exact Software Release Overview
-mounts `SoftwareReleaseFacts({ fields, locale, realm })`. On Application Releases, call
-`readSoftwareReleaseHistory(client, read, definitions, locale, { headers, signal, cursor })` and mount
-`SoftwareReleaseHistory({ history, firstHref, cursor, locale, realm })`. Supply the mounted subject and native
-reader authorization, the canonical same-Context release-history href without a cursor, and the existing realm
-address when applicable. Keep the tab/view heading in composition.
-
-A built-in paged inverse RelationGroups host can use
-`projectSoftwareReleaseHistory(section.body, { definitions, application, status, cursor, limit })` for each
-initial and continued window. Pass the native response body and the composed node's actual bound (12).
-The direct reader uses the same projection. The host can keep its installed node-bound cursor, heading,
-navigation and retry controls.

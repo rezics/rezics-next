@@ -19,13 +19,17 @@ export function useMusicLocationReading(input: {
   snapshot: MusicLocationAddress;
   initial?: MusicLocationRead | undefined;
   restoreStream?: string | undefined;
+  restoreCursor?: string | undefined;
   transport: MusicLocationTransport;
   current: () => boolean;
   refresh?: ((stream?: string) => Promise<void>) | undefined;
 }) {
   const [state, setState] = useState<State>(() => {
     const request: Request = {
-      address: { ...input.snapshot, ...(input.restoreStream ? { stream: input.restoreStream } : {}) },
+      address: {
+        ...input.snapshot,
+        ...(input.restoreStream ? { stream: input.restoreStream, cursor: input.restoreCursor } : {}),
+      },
       intent: 'open',
     };
     const navigation = input.initial?.ok ? accept(emptyNavigation(), request, input.initial) : emptyNavigation();
