@@ -65,6 +65,7 @@ export type SearchResultsRegionProps = {
   windowNavigation?: SearchWindowNavigation | undefined;
   hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
   formAction?: string | undefined;
+  subjectRestricted?: boolean;
   standalone?: boolean;
   share?: ReactNode;
   save?: ReactNode;
@@ -101,6 +102,7 @@ export function SearchResultsRegion({
   windowNavigation,
   hrefForState,
   formAction,
+  subjectRestricted = false,
   standalone = false,
   share,
   save,
@@ -173,7 +175,8 @@ export function SearchResultsRegion({
   return (
     <>
       <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
-        {data?.queryState && !result && (
+        {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
+        {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
           <ResultKindNavigation
             kinds={discoveryPage?.kinds}
             state={data.queryState}
@@ -185,7 +188,7 @@ export function SearchResultsRegion({
         <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end">
           <NativeDisclosure
             data-search-order
-            className="open:w-full"
+            className={subjectRestricted ? 'open:w-full sm:me-auto' : 'open:w-full'}
             open={Boolean(retryState?.ratingPopulation)}
             label={
               <span className="inline-flex max-w-full items-center gap-1.5">
@@ -287,6 +290,7 @@ export function SearchResultsRegion({
           <div inert>
             {pendingWindow.discovery ? (
               <DiscoveryResults
+                headingLevel={standalone ? 2 : 3}
                 state={pendingWindow.discovery}
                 locale={locale}
                 yearProperties={pendingWindow.yearProperties}
@@ -314,6 +318,7 @@ export function SearchResultsRegion({
               recovery &&
               data?.queryState && (
                 <SearchRecovery
+                  headingLevel={standalone ? 2 : 3}
                   state={recovery}
                   retryHref={hrefFor(retryState ?? data.queryState)}
                   restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
@@ -326,6 +331,7 @@ export function SearchResultsRegion({
             {(!recovery || retainedRows) &&
               (data?.discovery ? (
                 <DiscoveryResults
+                  headingLevel={standalone ? 2 : 3}
                   state={data.discovery}
                   renderPersonal={personal?.renderPersonal}
                   locale={locale}
@@ -337,7 +343,7 @@ export function SearchResultsRegion({
                   emptyAction={bookRecoveryAction}
                 />
               ) : result?.subjects.length === 0 ? (
-                <ResultEmptyState locale={locale} actions={bookRecoveryAction} />
+                <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
               ) : (
                 <ResultList
                   hits={result?.subjects ?? []}

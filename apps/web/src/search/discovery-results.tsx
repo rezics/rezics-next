@@ -147,6 +147,7 @@ function CreditMatchRow({
 }
 
 export function DiscoveryResults({
+  headingLevel = 3,
   state,
   locale,
   yearProperties = [],
@@ -158,6 +159,7 @@ export function DiscoveryResults({
   creditRoleLabels,
   emptyAction,
 }: {
+  headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
@@ -175,11 +177,11 @@ export function DiscoveryResults({
     return (
       <div className="space-y-2">
         {state.status === 'ready' ? (
-          <ResultEmptyState locale={locale} actions={emptyAction} />
+          <ResultEmptyState headingLevel={headingLevel} locale={locale} actions={emptyAction} />
         ) : (
           <EmptyState
             title={discoveryMessage(state.status, locale)}
-            headingLevel={3}
+            headingLevel={headingLevel}
             density="compact"
             role={
               ['unavailable', 'restart', 'closed', 'invalid', 'unsupported', 'denied'].includes(state.status)
