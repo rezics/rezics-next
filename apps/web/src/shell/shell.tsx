@@ -42,6 +42,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -348,6 +349,7 @@ export function AccountMenu({
   const locale = getLocale();
   const lifecycle = useMemo(() => ({}), [session, subject, csrfToken, readIssuer]);
   const [security, setSecurity] = useState<{ lifecycle: object; href: string | null } | null>(null);
+  const accountTrigger = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [account, setAccount] = useState<{ lifecycle: object; value: MenuIdentity } | null>(null);
   const identity = account?.lifecycle === lifecycle && account.value.id === subject ? account.value : null;
@@ -385,13 +387,14 @@ export function AccountMenu({
     <div className="mt-1 space-y-1 border-t border-border pt-1">
       {session !== 'signed-in' && settingsLink}
       {session === 'signed-in' && <ReadingToolsSlot />}
-      <AppearanceControls menu />
+      <AppearanceControls accountTrigger={accountTrigger} />
       <FeedBrowsingMenu />
     </div>
   );
   const trigger = phone ? (
     <Button
       id="phone-account-menu-button"
+      ref={accountTrigger}
       aria-controls={session === 'signed-in' ? 'phone-account-menu' : undefined}
       aria-label={m.shell_you()}
       aria-describedby={session === 'signed-in' ? undefined : 'phone-account-state'}
@@ -456,6 +459,7 @@ export function AccountMenu({
           trigger ?? (
             <Button
               id="account-menu-button"
+              ref={accountTrigger}
               className="ui-touch-target"
               variant="ghost"
               size="icon"
@@ -607,6 +611,7 @@ export function AccountMenu({
         trigger ?? (
           <Button
             data-shell-guest-menu
+            ref={accountTrigger}
             variant="ghost"
             size="icon"
             className="ui-touch-target"

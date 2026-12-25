@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { Alert, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Menu } from '@rezics/ui/menu';
+import { dismissMenuForNavigation, Menu } from '@rezics/ui/menu';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { cn } from '@rezics/ui/utils';
-import { Check, ChevronDown, Globe, Monitor, Moon, Sun } from 'lucide-react';
+import { CircleAlert, Check, ChevronDown, Globe, Monitor, Moon, Sun } from 'lucide-react';
 import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
@@ -178,7 +179,11 @@ export function ThemeControl({ menu = false }: { menu?: boolean } = {}) {
     />
   );
 }
-export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
+type LanguageProps = { accountTrigger?: RefObject<HTMLButtonElement | null> | undefined };
+
+export function LanguageControl({ accountTrigger }: LanguageProps = {}) {
+  const menu = !!accountTrigger;
+  const trigger = useRef<HTMLButtonElement>(null);
   const hydrated = useHydrated();
   const nonce = useShellStyleNonce();
   const navigation = useLocaleNavigation();
@@ -193,14 +198,18 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
   };
   const destinations = deriveLocaleDestinations(location, hydrated);
   const [status, setStatus] = useState<
-    | { kind: 'pending'; id: number; locale: Locale; source: LocaleNavigationLocation; reached: boolean }
-    | { kind: 'failed'; locale: Locale; source: LocaleNavigationLocation; recovery: LocaleDestination }
+    | { kind: 'pending'; locale: Locale }
+    | {
+        kind: 'failed';
+        locale: Locale;
+        source: LocaleNavigationLocation;
+        recovery: LocaleDestination;
+        selection: Element | null;
+      }
     | null
   >(null);
   const sequence = useRef(0);
   const pending = useRef<{
-    id: number;
-    locale: Locale;
     source: LocaleNavigationLocation;
     destination: LocaleDestination;
     reached: boolean;
@@ -211,7 +220,7 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
     const current = navigation.location;
     const active = pending.current;
     if (active) {
-      if (isDestinationVisit(current, { ...active.destination, locale: active.locale })) {
+      if (isDestinationVisit(current, active.destination)) {
         active.reached = true;
         return;
       }
@@ -237,29 +246,32 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
     const next = locales.find((candidate) => candidate === value);
     if (!next || next === locale || !navigation || pending.current) return;
     const source = navigation.readCurrentLocation();
-    const destination = deriveLocaleDestinations(source, true).find((candidate) => candidate.locale === next);
+    const choices = deriveLocaleDestinations(source, true);
+    const destination = choices.find((candidate) => candidate.locale === next);
     if (!destination) return;
 
     const id = ++sequence.current;
-    pending.current = { id, locale: next, source, destination, reached: false };
-    setStatus({ kind: 'pending', id, locale: next, source, reached: false });
+    const selection = document.activeElement;
+    const fail = () => {
+      if (sequence.current !== id) return;
+      pending.current = null;
+      const recovery = choices.find((candidate) => candidate.locale === source.locale)!;
+      setStatus({ kind: 'failed', locale: next, source, recovery, selection });
+    };
+    pending.current = { source, destination, reached: false };
+    setStatus({ kind: 'pending', locale: next });
     try {
-      const result = await navigation.navigate(destination.href);
+      const result = await navigation.navigate(destination.href, accountTrigger?.current ?? trigger.current);
       if (sequence.current !== id) return;
       if (!isDestinationVisit(result, destination)) {
         if (isSameLocaleVisit(result, source)) {
           pending.current = null;
           setStatus(null);
+          // The phone account sheet can otherwise remain over the draft after Stay.
+          if (accountTrigger) dismissMenuForNavigation(trigger.current);
           return;
         }
-        pending.current = null;
-        setStatus({
-          kind: 'failed',
-          locale: next,
-          source,
-          recovery: deriveLocaleDestinations(source, true).find((candidate) => candidate.locale === source.locale)!,
-        });
-        return;
+        return fail();
       }
 
       // The URL strategy now resolves `next`; the normal runtime call commits its cookie without a second navigation.
@@ -269,21 +281,25 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
       setStatus(null);
       void navigation.revalidate().catch(() => undefined);
     } catch {
-      if (sequence.current !== id) return;
-      pending.current = null;
-      setStatus({
-        kind: 'failed',
-        locale: next,
-        source,
-        recovery: deriveLocaleDestinations(source, true).find((candidate) => candidate.locale === source.locale)!,
-      });
+      fail();
     }
   };
+
+  useLayoutEffect(() => {
+    if (status?.kind !== 'failed') return;
+    const frame = requestAnimationFrame(() => {
+      // The closing menu option can still own focus during its exit animation.
+      if (document.activeElement === document.body || document.activeElement === status.selection)
+        trigger.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [status]);
 
   const pendingLocale = status?.kind === 'pending' ? status.locale : null;
   const label = m.shell_language({}, { locale });
   const name = `${label}: ${names[locale]}`;
   const triggerProps = {
+    ref: trigger,
     'aria-label': menu ? undefined : name,
     title: name,
     disabled: !hydrated || pendingLocale !== null,
@@ -297,10 +313,10 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
     ? m.shell_language_page_fallback({}, { locale })
     : null;
   return (
-    <div className="min-w-0" aria-busy={pendingLocale !== null}>
+    <div className={menu ? 'min-w-0' : 'contents'} aria-busy={pendingLocale !== null}>
       <div data-language-js className="contents">
         <Menu
-          closeOnNavigation={menu}
+          closeOnNavigation
           title={label}
           entries={[
             {
@@ -346,12 +362,36 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
         </p>
       ) : null}
       {status?.kind === 'failed' ? (
-        <p role="alert" className="mt-1 max-w-56 break-words text-xs text-destructive">
-          {m.shell_language_switch_failed({ language: names[status.locale] }, { locale })}{' '}
-          <a className="underline underline-offset-2" href={status.recovery.href}>
-            {m.shell_language_recovery({ language: names[status.source.locale] }, { locale })}
-          </a>
-        </p>
+        <Alert
+          className={cn('min-w-0 gap-y-2 text-start wrap-anywhere', menu ? 'mt-1 max-w-sm' : 'order-last basis-full')}
+        >
+          <CircleAlert aria-hidden="true" className="text-destructive" />
+          <AlertTitle>{m.shell_language_switch_failed({ language: names[status.locale] }, { locale })}</AlertTitle>
+          <div className="col-start-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <Button
+              type="button"
+              className="ui-control-sm"
+              size="sm"
+              variant="outline"
+              onClick={() => void change(status.locale)}
+            >
+              {m.settings_retry({}, { locale })}
+            </Button>
+            <a
+              className="ui-touch-target inline-flex min-w-0 items-center underline underline-offset-2"
+              href={status.recovery.href}
+              onClick={(event) => {
+                if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                if (!navigation || !isDestinationVisit(navigation.readCurrentLocation(), status.recovery)) return;
+                event.preventDefault();
+                setStatus(null);
+                trigger.current?.focus();
+              }}
+            >
+              {m.shell_language_recovery({ language: names[status.source.locale] }, { locale })}
+            </a>
+          </div>
+        </Alert>
       ) : null}
       <noscript>
         <details className="group/language">
@@ -381,13 +421,14 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
   );
 }
 
-export type AppearanceControlsProps = { className?: string; menu?: boolean };
+export type AppearanceControlsProps = LanguageProps & { className?: string };
 /** Reusable display region for Settings and the phone You sheet. Uses the existing preference protocol. */
-export function AppearanceControls({ className, menu = false }: AppearanceControlsProps) {
+export function AppearanceControls({ className, accountTrigger }: AppearanceControlsProps) {
+  const menu = !!accountTrigger;
   return (
     <section aria-label={m.shell_appearance()} className={cn('space-y-3', className)}>
       <div className={menu ? 'grid min-w-0 gap-1' : 'flex min-w-0 flex-wrap items-start gap-3'}>
-        <LanguageControl menu={menu} />
+        <LanguageControl accountTrigger={accountTrigger} />
         <ThemeControl menu={menu} />
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import {
@@ -152,12 +153,19 @@ function RouterDeparture({
   leaving: MutableCell<boolean>;
   setOpen: (open: boolean) => void;
 }) {
+  const leavingForLocale = useLocaleDeparture();
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
-      if (!latest.current.active || !latest.current.dirty || current.pathname === next.pathname) return false;
+      if (
+        !latest.current.active ||
+        !latest.current.dirty ||
+        (!leavingForLocale() && current.pathname === next.pathname)
+      )
+        return false;
       if (resolve.current) return true;
       return new Promise<boolean>((done) => {
-        returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        returnFocus.current =
+          leavingForLocale()?.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
         leaving.current = false;
         resolve.current = done;
         setOpen(true);

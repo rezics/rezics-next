@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import {
@@ -25,9 +26,14 @@ type State = {
 function RouterBlocker({ state }: { state: State }) {
   const latest = useRef(state);
   latest.current = state;
+  const leavingForLocale = useLocaleDeparture();
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
-      if (current.pathname === next.pathname && JSON.stringify(current.search) === JSON.stringify(next.search))
+      if (
+        !leavingForLocale() &&
+        current.pathname === next.pathname &&
+        JSON.stringify(current.search) === JSON.stringify(next.search)
+      )
         return false;
       const currentState = latest.current;
       if (!currentState.authorized || (!currentState.dirty && !currentState.locked)) return false;

@@ -117,6 +117,7 @@ async function withReader(run: (fixture: ReaderFixture) => Promise<void>, produc
     useRouterState,
   } = await import('@tanstack/react-router');
   const { deriveLocaleDestinations } = await import('../src/shell/locale-navigation/routing');
+  const { useLocaleDeparture } = await import('../src/router-departure');
   const { LocaleNavigationProvider } = await import('../src/shell/locale-navigation/context');
   const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
   const { AppearanceControls } = await import('../src/shell/appearance-controls');
@@ -159,10 +160,11 @@ async function withReader(run: (fixture: ReaderFixture) => Promise<void>, produc
 
   function SubjectReader() {
     const [dirty, updateDirty] = useState(false);
+    const leavingForLocale = useLocaleDeparture();
     setDraft = updateDirty;
     useBlocker({
-      shouldBlockFn: () => {
-        if (!dirty) return false;
+      shouldBlockFn: ({ current, next }) => {
+        if (!dirty || (!leavingForLocale() && current.pathname === next.pathname)) return false;
         confirmCount++;
         return !window.confirm('Leave this page?');
       },

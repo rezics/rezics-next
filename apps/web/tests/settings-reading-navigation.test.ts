@@ -27,7 +27,7 @@ import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
 const settingsAmbient = createBrowserSettingsAmbient();
 
-test('clean reading and same settings pathname query/hash changes navigate without a decision', () => {
+test('same-path changes keep the reading draft in place unless the document is leaving', async () => {
   const fixture = readingFixture();
   const state = { known: fixture.initial, draft: fixture.initial, pending: null };
   const navigation = new SettingsNavigationDrafts();
@@ -37,6 +37,10 @@ test('clean reading and same settings pathname query/hash changes navigate witho
   // useBlocker supplies pathnames without search/hash; those changes keep the same mounted card.
   expect(navigation.block('/settings', '/settings')).toBe(false);
   expect(navigation.blocked).toBe(false);
+  const changeLanguage = navigation.block('/settings', '/settings', true);
+  expect(navigation.blocked).toBe(true);
+  navigation.stay();
+  expect(await changeLanguage).toBe(true);
   remove();
   expect(navigation.block('/settings', '/')).toBe(false);
 });

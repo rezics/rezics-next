@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from 'react';
+import { navigateLocaleDocument } from '../../router-departure';
 import { isNotFound, useRouter, useRouterState } from '@tanstack/react-router';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import type { PagePaths } from '../head';
 import { isSameLocaleVisit, type Locale, type LocaleNavigationLocation } from './routing';
 
-type LocaleDepartureBlocker = () => boolean | Promise<boolean>;
+type LocaleDepartureBlocker = (opener: HTMLElement | null) => boolean | Promise<boolean>;
 
 type RouterSnapshot = {
   location: {
@@ -26,7 +27,7 @@ type RouterSnapshot = {
 export type LocaleNavigationContextValue = Readonly<{
   location: LocaleNavigationLocation;
   readCurrentLocation: () => LocaleNavigationLocation;
-  navigate: (href: string) => Promise<LocaleNavigationLocation>;
+  navigate: (href: string, opener?: HTMLElement | null) => Promise<LocaleNavigationLocation>;
   revalidate: () => Promise<void>;
   commitLocale?: (locale: Locale) => Promise<void> | void;
   registerDepartureBlocker?: (blocker: LocaleDepartureBlocker) => () => void;
@@ -80,17 +81,17 @@ function RouterLocaleNavigationProvider({ children }: { children: ReactNode }) {
     };
   }, []);
   const navigate = useCallback(
-    async (href: string) => {
+    async (href: string, opener: HTMLElement | null = null) => {
       const source = readCurrentLocation();
       for (const blocker of departureBlockers.current) {
-        const blocked = await blocker();
+        const blocked = await blocker(opener);
         const current = readCurrentLocation();
         if (blocked || !isSameLocaleVisit(source, current)) return current;
       }
 
       // SPA rewrites would strip the requested locale and restore the current one.
       // Document navigation retains the public URL and the router's leave-page blockers.
-      await router.navigate({ href, reloadDocument: true });
+      await navigateLocaleDocument(router, href, opener);
       return readCurrentLocation();
     },
     [readCurrentLocation, router],
