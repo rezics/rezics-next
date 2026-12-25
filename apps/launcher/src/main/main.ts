@@ -254,6 +254,8 @@ async function start() {
       return { ok: false, error: 'This request is unavailable from the current window.' };
     }
     if (closing) return { ok: false, error: 'The Launcher host is closing.' };
+    if (name === 'startCreativeTool' && quitRequest?.confirmed)
+      return { ok: false, error: 'Quit is scheduled. Cancel it before opening a tool.' };
     if ((name === 'launch' || name === 'launchProtectedGame') && quitRequest?.confirmed) {
       return { ok: false, error: 'Quit is scheduled. Cancel it from the Launcher tray to start another game.' };
     }

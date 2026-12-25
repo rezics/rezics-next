@@ -1,5 +1,7 @@
 # The local game workbench
 
+See [Creative tools](creative-tools.md) for installed desktop applications outside the game library.
+
 Players should be able to bring a new game to Launcher, describe a missing feature to their agent and
 share the resulting improvement. A second player should be able to use it without installing a compiler,
 opening the REZICS source tree or running an AI model.

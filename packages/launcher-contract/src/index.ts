@@ -845,3 +845,4 @@ export function parseOverlayOutput(frame: string): OverlayOutput | undefined {
   }
 }
 export * from './release-activation.ts';
+export * from './creative-tools.ts';

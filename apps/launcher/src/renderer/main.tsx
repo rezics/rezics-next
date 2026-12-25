@@ -14,6 +14,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
 import {
+  PanelsTopLeft,
   Download,
   FolderKanban,
   Heart,
@@ -40,6 +41,7 @@ import {
 } from '../plugins/builtin-plugins';
 import { MinecraftPreparationActivity, useMinecraftPreparations } from '../plugins/minecraft/preparation';
 import { Failure, Pending, useAction } from './actions';
+import { CreativeTools, ToolRail, useCreativeTools } from '../plugins/creative-tools';
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
@@ -94,6 +96,7 @@ type View =
   | { type: 'support'; instanceId?: string }
   | { type: 'archive' }
   | { type: 'settings' }
+  | { type: 'tools' }
   | { type: 'collections' }
   | { type: 'create'; kind: string; destination?: string };
 
@@ -133,6 +136,8 @@ function Launcher({ account }: { account: ReactNode }) {
   }, [view]);
   const api = window.launcher;
   const library = useLibraryState(api, openInstalled);
+  const tools = useCreativeTools(view.type === 'tools' ? api : undefined);
+  const openTools = () => setView({ type: 'tools' });
   const instances = library.index.all;
   const reloadInstances = library.reload;
   useEffect(() => {
@@ -275,7 +280,7 @@ function Launcher({ account }: { account: ReactNode }) {
         <Button
           className="rail-toggle"
           variant="ghost"
-          aria-label="Library sidebar"
+          aria-label={view.type === 'tools' ? 'Tools sidebar' : 'Library sidebar'}
           aria-controls="library-rail"
           aria-expanded={railOpen}
           onClick={() => setRailOpen(!railOpen)}
@@ -306,6 +311,10 @@ function Launcher({ account }: { account: ReactNode }) {
           >
             <Layers3 aria-hidden="true" />
             Collections
+          </Button>
+          <Button variant="ghost" aria-current={view.type === 'tools' ? 'page' : undefined} onClick={openTools}>
+            <PanelsTopLeft aria-hidden="true" />
+            Tools
           </Button>
           <Button
             variant="ghost"
@@ -355,25 +364,29 @@ function Launcher({ account }: { account: ReactNode }) {
         </div>
       </header>
       <aside className="rail" id="library-rail">
-        <GameSidebar
-          index={library.index}
-          matched={library.matched}
-          filter={library.filter}
-          change={library.change}
-          active={game?.id}
-          playing={session?.instanceId}
-          groupId={inCollection ? library.current?.id : undefined}
-          home={() => library.browse()}
-          isHome={installed && !inCollection}
-          save={() => library.setDialog({ type: 'new', filter: library.filter })}
-          create={() => library.setDialog({ type: 'new' })}
-          open={(instance) => {
-            if (library.current && !library.current.members.has(instance.id)) library.browse();
-            openGame(instance);
-          }}
-          openGroup={(id) => library.browse(id)}
-          add={() => setView({ type: 'create', kind: 'local' })}
-        />
+        {view.type === 'tools' ? (
+          <ToolRail tools={tools} close={() => setRailOpen(false)} />
+        ) : (
+          <GameSidebar
+            index={library.index}
+            matched={library.matched}
+            filter={library.filter}
+            change={library.change}
+            active={game?.id}
+            playing={session?.instanceId}
+            groupId={inCollection ? library.current?.id : undefined}
+            home={() => library.browse()}
+            isHome={installed && !inCollection}
+            save={() => library.setDialog({ type: 'new', filter: library.filter })}
+            create={() => library.setDialog({ type: 'new' })}
+            open={(instance) => {
+              if (library.current && !library.current.members.has(instance.id)) library.browse();
+              openGame(instance);
+            }}
+            openGroup={(id) => library.browse(id)}
+            add={() => setView({ type: 'create', kind: 'local' })}
+          />
+        )}
         {session && (
           <section className="session" aria-label="Active game">
             <Badge variant="secondary">
@@ -402,8 +415,10 @@ function Launcher({ account }: { account: ReactNode }) {
         {account}
       </aside>
       <main className="content" data-library={localSection} ref={content}>
-        <LibraryNotice library={library} />
-        {view.type === 'collections' ? (
+        {view.type !== 'tools' && <LibraryNotice library={library} />}
+        {view.type === 'tools' ? (
+          <CreativeTools tools={tools} api={api} />
+        ) : view.type === 'collections' ? (
           <CollectionPage library={library} />
         ) : view.type === 'downloads' ? (
           <>
@@ -627,6 +642,7 @@ function Launcher({ account }: { account: ReactNode }) {
         openCollection={(id) => library.browse(id)}
         destinations={[
           { id: 'library', title: 'Library', keywords: 'all games', open: () => library.browse() },
+          { id: 'tools', title: 'Creative tools', keywords: 'ComfyUI desktop applications studio', open: openTools },
           { id: 'collections', title: 'Collections', open: openCollections },
           { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
           {
