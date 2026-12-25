@@ -4737,7 +4737,7 @@
   "following_mix_no_match": "本頁沒有符合篩選條件的討論串。",
   "following_mix_rule": "{realm} 的篩選條件",
   "following_navigation_previous": "上一頁",
-  "following_navigation_recover_removal": "請先完成或重試目前的取消追蹤，再更換追蹤頁面。",
+  "following_navigation_recover_removal": "請先完成或重試目前的變更，再切換頁面。",
   "following_navigation_unavailable": "因為此頁面連結已不再有效，無法開啟下一頁追蹤。",
   "following_reading_close": "關閉查看",
   "following_reading_collection_id": "已追蹤的收藏集 ID",

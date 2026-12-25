@@ -4737,7 +4737,7 @@
   "following_mix_no_match": "Keine Diskussion auf dieser Seite entspricht deinen Filtern.",
   "following_mix_rule": "Filter für {realm}",
   "following_navigation_previous": "Vorherige Seite",
-  "following_navigation_recover_removal": "Schließe das aktuelle Entfolgen ab oder wiederhole es, bevor du die Following-Seiten wechselst.",
+  "following_navigation_recover_removal": "Schließe die aktuelle Änderung ab oder versuche es erneut, bevor du die Seite wechselst.",
   "following_navigation_unavailable": "Die nächste Following-Seite ist nicht verfügbar, weil dieser Seitenlink nicht mehr gültig ist.",
   "following_reading_close": "Details schließen",
   "following_reading_collection_id": "Gefolgte Collection-ID",

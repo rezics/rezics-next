@@ -4737,7 +4737,7 @@
   "following_mix_no_match": "本页没有符合筛选条件的讨论。",
   "following_mix_rule": "{realm} 的筛选条件",
   "following_navigation_previous": "上一页",
-  "following_navigation_recover_removal": "请先完成或重试当前的取消关注，再切换关注页面。",
+  "following_navigation_recover_removal": "请先完成或重试当前更改，再切换页面。",
   "following_navigation_unavailable": "下一页关注不可用，因为此页面链接已不再有效。",
   "following_reading_close": "关闭查看",
   "following_reading_collection_id": "已关注的 Collection ID",
