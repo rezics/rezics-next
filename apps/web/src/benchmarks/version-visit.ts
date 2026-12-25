@@ -12,7 +12,7 @@ export type VersionChoices = {
   filters: Filters;
   selected: string[];
   order: RankingOrder;
-  page: number;
+  anchor: string | undefined;
   task: number;
   answers: Map<string, AnswerChoice>;
   pages: EvidencePages;
@@ -26,6 +26,7 @@ type Visit = {
   revision: number;
   choices: VersionChoices;
   run: string | undefined;
+  ranking: string | undefined;
 };
 
 // Only coordinates survive a detour. Resolve the IDs against a new authorized read.
@@ -70,12 +71,14 @@ export function leaveVersion(
   if (!href?.startsWith('/' + getLocale() + '/') || !key || router.state.resolvedLocation?.state.__TSR_key !== key)
     return;
   event.preventDefault();
+  const ranking = anchor.closest<HTMLElement>('[data-ranking-key]')?.dataset.rankingKey;
   visits.set(router, {
     key,
     href: current.href,
     accountId,
     locale: getLocale(),
-    choices,
+    choices: ranking ? { ...choices, anchor: ranking } : choices,
+    ranking,
     revision: browserSessionOwner.getSnapshot().revision,
     run: anchor.closest<HTMLElement>('[data-answer-id]')?.dataset.answerId,
   });

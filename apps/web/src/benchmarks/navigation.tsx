@@ -7,7 +7,7 @@ import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import type { Selection } from './selection';
 import { href, link } from './shared';
 
-type Choices = { history: string[]; query: string; selected: Selection[] };
+type Choices = { history: string[]; query: string; selected: Selection[]; indexAnchor: string | undefined };
 type Visit = {
   revision: number;
   accountId: string | null;

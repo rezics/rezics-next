@@ -1050,8 +1050,9 @@ function ResourceAccessEditor({
               ) : (
                 <GrantList
                   key={accessAuthority(page)}
-                  pagination={
+                  pagination={(footer) => (
                     <GrantPages
+                      footer={footer}
                       position={state.position}
                       hasNext={page.next !== null}
                       busy={state.busy}
@@ -1064,7 +1065,7 @@ function ResourceAccessEditor({
                         })
                       }
                     />
-                  }
+                  )}
                   page={page}
                   initialFilter={staff?.recipient}
                   locked={state.busy || !!state.pending}

@@ -85,7 +85,8 @@ test('Orders use shared items with captured historical money and distinct settle
     expect(unknownPrice.textContent).toContain(m.commerce_tax_unknown());
 
     const continuation = window.document.querySelector(`nav[aria-label="${m.orders_pagination()}"] a`)!;
-    expect(continuation.textContent).toBe(m.buyer_history_next());
+    expect(continuation.getAttribute('rel')).toBe('next');
+    expect(continuation.textContent).toBe('2');
     expect(continuation.getAttribute('href')).toBe(`/${locale}/orders?cursor=${encodeURIComponent(cursor)}`);
     expect(new URL(continuation.getAttribute('href')!, window.location.href).searchParams.get('cursor')).toBe(cursor);
     // Even repeated attempts with matching short references keep distinct, private links.

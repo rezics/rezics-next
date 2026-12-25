@@ -1,9 +1,16 @@
+import { VisitedPageNavigation } from '../search/visited-page-navigation';
+import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
+import { useRouter } from '@tanstack/react-router';
 import { FullOfferTitle } from './full-offer-title';
-import { distinctOfferTitle, offerScope } from './offer-identity';
+import { distinctOfferTitle, offerScope, historyReference } from './offer-identity';
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { CreatorOfferDraftNavigation, CreatorOfferDraftState } from './creator-offer-draft-navigation';
+import {
+  CreatorOfferDraftNavigation,
+  CreatorOfferDraftState,
+  useCreatorOfferDraftNavigation,
+} from './creator-offer-draft-navigation';
 import { creatorPreviewGuard, useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-origin';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -33,6 +40,7 @@ const OfferJourney = createContext<{
   retain(offer: CreatorOffer): void;
   release(id: string): void;
   confirmOffer: (() => Promise<CreatorOffersPageData | null>) | undefined;
+  reference?(offer: CreatorOffer): string | undefined;
   registerManagement(id: string, focus: () => void): () => void;
 }>({ retain() {}, release() {}, confirmOffer: undefined, registerManagement: () => () => {} });
 
@@ -112,7 +120,7 @@ function OfferCommands({
     `${offer.id}-sender`,
   );
   const [resume] = useState(memory.value);
-  const { retain, release, confirmOffer, registerManagement } = useContext(OfferJourney);
+  const { retain, release, confirmOffer, registerManagement, reference } = useContext(OfferJourney);
   // Keep the observed row and original command stable while a write's outcome is uncertain.
   const [draft, setDraft] = useState(resume);
   const observed = draft?.observed ?? offer;
@@ -302,10 +310,12 @@ function OfferCommands({
         variant="outline"
         aria-expanded={expanded}
         aria-controls={controlsId}
-        aria-label={m.creator_offer_controls_manage_offer({ title: observed.title })}
+        aria-label={m.creator_offer_controls_manage_offer({
+          title: [observed.title, reference?.(observed)].filter(Boolean).join(' · '),
+        })}
         aria-disabled={keepOpen}
         aria-describedby={keepOpen ? `${controlsId}-retained` : undefined}
-        className="ui-control text-start"
+        className="ui-control text-center"
         onClick={() => {
           if (!keepOpen) setOpen((value) => !value);
         }}
@@ -424,8 +434,56 @@ export function creatorOffersHref(locale: string, cursor?: string): string {
   return `/${locale}/creator/offers${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
 }
 
+export type OfferPositions = {
+  accepted?: { cursor: string | undefined; next: string | null; trail: PageTrail };
+};
+
+function OfferPages({
+  cursor,
+  next,
+  trail,
+  locale,
+  footer = false,
+}: {
+  cursor: string | undefined;
+  next: string | null;
+  trail: PageTrail;
+  locale: string;
+  footer?: boolean;
+}) {
+  const navigate = useCreatorOfferDraftNavigation();
+  const router = useRouter({ warn: false });
+  return (
+    <VisitedPageNavigation
+      current={cursor}
+      offered={next}
+      section={m.creator_offers_pagination({}, { locale: locale as Locale })}
+      trail={trail}
+      locale={locale}
+      footer={footer}
+      href={(target) => creatorOffersHref(locale, target)}
+      onMove={(event) => {
+        if (
+          !router ||
+          !navigate ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.shiftKey
+        )
+          return;
+        event.preventDefault();
+        void navigate(event.currentTarget.getAttribute('href')!);
+      }}
+    />
+  );
+}
+
 export function CreatorOffersPage({
   page: suppliedPage,
+  positions,
   data,
   locale,
   cursor,
@@ -436,6 +494,7 @@ export function CreatorOffersPage({
   refreshing = false,
 }: {
   page?: CreatorOffersData;
+  positions?: OfferPositions;
   data?: CreatorOffersPageData;
   locale: string;
   cursor?: string;
@@ -465,6 +524,17 @@ export function CreatorOffersPage({
     setRetained(next);
   }
   const page = data?.page ?? suppliedPage ?? { kind: 'unavailable' as const };
+  const prior = positions?.accepted;
+  const trail = !prior
+    ? startTrail(cursor)
+    : prior.cursor === cursor
+      ? prior.trail
+      : advanceTrail(prior.trail, prior.cursor, cursor, prior.next === cursor ? 'next' : 'previous');
+  useLayoutEffect(() => {
+    if (!positions || !guard?.isCurrent() || page.kind !== 'ready') return;
+    positions.accepted = { cursor, next: page.next, trail };
+    if (prior && prior.cursor !== cursor) document.getElementById('creator-offers-heading')?.focus();
+  }, [positions, page, cursor, guard]);
   const reading = useCreatorOfferReading({ page, locale, cursor, guard });
   const offers =
     page.kind === 'ready'
@@ -473,6 +543,13 @@ export function CreatorOffersPage({
           ...Object.values(retained).filter((offer) => !page.offers.some((current) => current.id === offer.id)),
         ]
       : [];
+  function reference(offer: CreatorOffer) {
+    if (offers.some((peer) => peer.id !== offer.id && peer.title === offer.title && peer.state === offer.state))
+      return historyReference(
+        offer.id,
+        offers.map((peer) => peer.id),
+      );
+  }
   const activeOffers = offers.filter((offer) => offer.state === 'active');
   const href = creatorOffersHref(locale, cursor);
   const notice =
@@ -494,7 +571,9 @@ export function CreatorOffersPage({
         <section className="min-w-0 space-y-5 text-foreground" aria-labelledby="creator-offers-heading">
           {page.kind === 'ready' && <CreatorCommerceNavigation section="offers" locale={locale} sectionHref={href} />}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <PageHeading id="creator-offers-heading">{m.creator_offers_heading()}</PageHeading>
+            <PageHeading id="creator-offers-heading" tabIndex={-1}>
+              {m.creator_offers_heading()}
+            </PageHeading>
             <div className="flex min-w-0 flex-wrap gap-2">
               {page.kind === 'ready' && data?.selling && (
                 <a href={`/${locale}/creator/offers/new`} className={buttonVariants({ className: 'ui-control' })}>
@@ -530,6 +609,7 @@ export function CreatorOffersPage({
             </CreatorOfferWorkspacePanel>
           ) : (
             <>
+              <OfferPages cursor={cursor} next={page.next} trail={trail} locale={locale} />
               <div
                 className={
                   reading.observed
@@ -551,6 +631,7 @@ export function CreatorOffersPage({
                         release,
                         confirmOffer: onConfirm,
                         registerManagement: reading.registerManagement,
+                        reference,
                       }}
                     >
                       <CreatorOfferWorkspacePanel className="space-y-3">
@@ -561,7 +642,11 @@ export function CreatorOffersPage({
                               data-offer-state={offer.state}
                               title={offer.title}
                               {...(activeOffers.some((other) => other.id !== offer.id && other.title === offer.title)
-                                ? { primaryLinkLabel: distinctOfferTitle(offer, activeOffers) }
+                                ? {
+                                    primaryLinkLabel: [distinctOfferTitle(offer, activeOffers), reference(offer)]
+                                      .filter(Boolean)
+                                      .join(' · '),
+                                  }
                                 : {})}
                               headingLevel={2}
                               {...(offer.state === 'active' &&
@@ -582,6 +667,12 @@ export function CreatorOffersPage({
                                   <span id={`${revisionPrefix}-${offer.id}`}>
                                     {m.offer_terms_revision({ revision: String(offer.revision) })}
                                   </span>
+                                  {reference(offer) && (
+                                    <span>
+                                      {m.creator_offers_offer_id()}{' '}
+                                      <span className="font-mono text-xs">{reference(offer)}</span>
+                                    </span>
+                                  )}
                                 </span>
                               }
                               metadata={
@@ -616,7 +707,7 @@ export function CreatorOffersPage({
                                   role="group"
                                   aria-label={distinctOfferTitle(offer, activeOffers)}
                                   aria-describedby={`${revisionPrefix}-${offer.id}`}
-                                  className="flex w-full min-w-0 flex-wrap items-stretch gap-2 [&>button]:min-w-0 [&>button]:flex-[1_1_9rem] [&>section]:basis-full"
+                                  className="flex w-full min-w-0 flex-wrap gap-2 @min-[40rem]/content-item:justify-end [&>button]:min-w-0 [&>button]:grow @min-[40rem]/content-item:[&>button]:grow-0 [&>section]:basis-full"
                                 >
                                   <CreatorOfferInspectionTrigger offer={offer} reading={reading} />
                                   {retained[offer.id] && (
@@ -642,31 +733,15 @@ export function CreatorOffersPage({
                 <CreatorOfferInspection
                   reading={reading}
                   locale={locale}
+                  reference={reading.observed ? reference(reading.observed) : undefined}
                   restartHref={creatorOffersHref(locale)}
                   retained={reading.observed ? retained[reading.observed.id] : undefined}
                   managementAvailable={!!data}
                   offerPageAvailable={offerPageAvailable}
                 />
               </div>
-              {(cursor || page.next) && (
-                <nav aria-label={m.creator_offers_pagination({}, messageOptions)} className="flex flex-wrap gap-3">
-                  {cursor && (
-                    <a
-                      href={creatorOffersHref(locale)}
-                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                    >
-                      {m.creator_offers_restart({}, messageOptions)}
-                    </a>
-                  )}
-                  {page.next && (
-                    <a
-                      href={creatorOffersHref(locale, page.next)}
-                      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-                    >
-                      {m.creator_offers_next({}, messageOptions)}
-                    </a>
-                  )}
-                </nav>
+              {offers.length >= 5 && (
+                <OfferPages cursor={cursor} next={page.next} trail={trail} locale={locale} footer />
               )}
             </>
           )}

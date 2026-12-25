@@ -111,6 +111,32 @@ export const LongIndex: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + comparison} prepareFixture={extended} />,
 };
 
+export const VersionBelowIndex: Story = {
+  ...LongIndex,
+  name: 'Return to a version below a long comparison',
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    const picker = { name: m.benchmark_index() + ' · ' + m.catalogue_page_jump() };
+    await userEvent.selectOptions(await page.findByRole('combobox', picker), '5');
+    await userEvent.click(page.getByRole('button', { name: m.benchmark_versions() }));
+    const version = { name: 'Timetable extraction · 1.0' };
+    await userEvent.click(page.getByRole('link', version));
+    await page.findByRole('tab', { name: m.benchmark_rankings() });
+    const view = canvasElement.ownerDocument.defaultView!;
+    view.history.back();
+    // The version can receive focus while the results above it are still loading.
+    await waitFor(() => {
+      expect(page.getByRole('combobox', picker)).toHaveValue('5');
+      const link = page.getByRole('link', version);
+      expect(link).toHaveFocus();
+      const { top, bottom } = link.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(bottom).toBeLessThanOrEqual(view.innerHeight);
+    });
+  },
+};
+
 // The sign-in destination carries the immutable task and requested action only.
 export const ResumeTask: Story = {
   render: () => (

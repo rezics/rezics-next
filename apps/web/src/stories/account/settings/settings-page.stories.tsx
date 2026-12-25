@@ -533,6 +533,18 @@ export const SavedVisibility: Story = {
   render: () => <PageStory visitor="Signed In" path="/settings" />,
 };
 
+export const Display: Story = {
+  name: 'Appearance and feed browsing',
+  render: () => <PageStory visitor="Signed In" path="/settings#display" />,
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    await view.findByRole('heading', { name: m.feed_browsing() });
+    await expect(view.getByRole('button', { name: m.feed_browsing_continuous() })).toBeVisible();
+    await expect(view.getByRole('button', { name: m.feed_browsing_pages() })).toBeVisible();
+  },
+};
+
 export const CollectionsClosed: Story = {
   name: 'Owner, Collections closed',
   parameters: { admitted: ['personal_library', 'reading_progress'] },

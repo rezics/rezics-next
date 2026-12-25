@@ -1,3 +1,4 @@
+import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import { prepareDirectories } from '../../discover/browse-directories';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import { homeKindDescriptions } from '../../../features/pages/home-kind-descriptions';
@@ -128,6 +129,13 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
   );
 }
 const meta = {
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   title: 'Feeds/Home/Feed Filters',
   id: 'pages-discovery-home-filter-context',
   render: (args) => <PreparedContext {...args} />,

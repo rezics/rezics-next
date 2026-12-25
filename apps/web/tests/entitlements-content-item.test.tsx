@@ -55,13 +55,19 @@ test('Entitlement shared summaries preserve supplied identity and honest histori
   };
   const cursor = 'signed+/cursor=%2F';
   const show = (page: BuyerEntitlementsPage, continuation = false) => {
-    host.innerHTML = renderToString(<EntitlementsPage page={page} locale="en" continuation={continuation} />);
+    host.innerHTML = renderToString(
+      <EntitlementsPage
+        page={page}
+        locale="en"
+        history={continuation ? { entitlementsCursor: 'signed-current' } : {}}
+      />,
+    );
   };
   try {
     show({ kind: 'ready', data: { entitlements: [supplied, revoked, unknown], next: cursor } });
     expect(host.querySelector('h1')?.textContent).toBe(m.entitlements_heading());
     expect(host.querySelector('header a')?.getAttribute('href')).toBe('/en/orders');
-    const rows = [...host.querySelectorAll('ul > li')];
+    const rows = [...host.querySelectorAll('li[data-entitlement-id]')];
     expect(rows).toHaveLength(3);
     for (const [index, record] of [supplied, revoked, unknown].entries()) {
       const row = rows[index]!;

@@ -23,7 +23,10 @@ use the unfiltered version.
   A manual answer opens its evidence when the refreshed page contains one newly seen matching owned
   sample. The version receipt alone cannot identify a sample.
 - In **Rankings**, open **Evidence** for one result or select **Compare** and choose a second result.
-  Match the release, provider, origin, temperature and token limit of each selected result. The picker
+  Jump to a numbered range above the results or choose a page below them. Each number gives the
+  position in the current order, including ties and incomplete results. Match the release, provider,
+  origin, temperature and token limit of each selected result. On long rankings use A or B above
+  the rows to return to either condition across pages. The picker
   offers tasks with answers from both selections. When only one side appears, the workspace rereads
   the last page visited for the other side and identifies both pages. A missing match keeps
   the selection while paging or retrying. Each sample keeps its own score, time and source. If a
@@ -43,6 +46,9 @@ use the unfiltered version.
   public comparison of all releases. The link carries only the selected version IDs and
   integer weights from 1 to 100. Each recipient sees current results under their own access grants.
   Withdrawn or inaccessible versions prevent a partial index from replacing the requested one.
+  On a long index, **Versions** next to the range picker jumps to the directory. Submitting a
+  scoped header search brings the matching versions into view. Opening a score and returning
+  follows its condition and version even when the model name and score repeat.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
 the same payload and request key for retry. Changing account, locale or address retires the local
@@ -56,7 +62,11 @@ responses are persisted in browser storage.
 
 Sort rankings by score, coverage, mean cost, duration or throughput. Filter by evidence origin and
 set a cost or latency ceiling to exclude unmeasured rows. Score sorting puts complete coverage first.
-Filters apply to rankings and their identified evidence. Changing filters in Rankings clears the prior selection.
+Filters apply to rankings and their identified evidence. A new ranking order or filter follows
+the selected condition if still present. Filtered-out conditions leave the comparison. With
+no selection, a new order or filter starts with its first result. Changing pages alone keeps
+both selections. Only the complete ranking and index support numbered jumps. Evidence and
+version lists use the cursors returned by Kernel.
 **Best value by budget** filters to the price frontier within each evidence source.
 The weighted index always uses the underlying version data.
 The second selection brings the comparison into view. Use **Edit versions and weights** to change
@@ -72,6 +82,8 @@ and private execution settings stay out of the file.
 Storybook **Pages / Discover / Benchmarks** uses fictional examples. **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.
+**Long Rankings** and **Long Index** show 76 conditions over seven pages. Compare the last
+self-reported result with the first measured result under the same release name.
 **Split Evidence** brings measured runs and an external report together from different pages.
 **Retry Evidence** follows an external claim across a failed page read. **Weighted Versions** opens a
 shared comparison in which one perfect claim covers only a single task.

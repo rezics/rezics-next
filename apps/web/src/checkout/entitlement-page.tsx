@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
@@ -126,6 +127,9 @@ export function EntitlementPage({
               <h2 className="text-xl font-semibold leading-snug">{title}</h2>
             )}
           </div>
+          <p className="text-xs text-muted-foreground">
+            {m.order_reference()} <span className="font-mono">{shortenIdentifier(record.orderId)}</span>
+          </p>
           {subject.href && <BuyerLink href={subject.href}>{m.entitlements_subject_link()}</BuyerLink>}
         </div>
       </div>

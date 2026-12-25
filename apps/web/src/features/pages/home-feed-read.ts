@@ -1,3 +1,4 @@
+import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
 import { hashKey, QueryClient } from '@tanstack/react-query';
 import type { FeedPage as InstalledFeedPage, KernelClient } from '@rezics/client';
 import { parseDiscoveryFilter } from '@rezics/filter';
@@ -117,8 +118,8 @@ export function loadPublicHomeFeed(
   );
 }
 
-/** Only the adjacent requests needed to reconstruct a viewport that crosses a response boundary. */
-export type FeedNeighbors = { before?: FeedInput; after?: boolean };
+/** Re-read the selected page on return. Continuous reading may span two adjacent responses. */
+export type FeedPosition = { before?: FeedInput; after?: boolean; trail?: PageTrail };
 export type FeedBatch = {
   result: Extract<HomeFeedResult, { state: 'ready' }>;
   input: FeedInput;
@@ -127,6 +128,8 @@ export type FeedBatch = {
 // One rolling window owns both the rendered cards and their private authority.
 export const HOME_FEED_BATCHES = 4;
 export type FeedWindow = {
+  trail?: PageTrail;
+  requestedTrail?: PageTrail;
   earlier?: readonly FeedBatch[];
   appending?: true;
   refreshing?: FeedBatch;
@@ -195,6 +198,28 @@ export function createHomeFeedWindow(
       };
     },
     clear: () => replace(seed, head),
+    keepPage(before: FeedWindow, batch: FeedBatch) {
+      if (
+        snapshot !== before ||
+        before.busy ||
+        before.appending ||
+        before.refreshing ||
+        before.refreshFailure ||
+        before.retryBatches?.length ||
+        !(before.result === batch.result || before.earlier?.includes(batch))
+      )
+        return false;
+      const trail = before.trail ?? startTrail(before.input.cursor);
+      publish({
+        ...batch,
+        busy: false,
+        trail:
+          before.result === batch.result
+            ? trail
+            : advanceTrail(trail, before.input.cursor, batch.input.cursor, 'previous'),
+      });
+      return true;
+    },
     append(cursor: string, beforeAutomaticCommit?: () => boolean): Promise<void> {
       const before = snapshot;
       if (before.appending) return completion!;
@@ -240,6 +265,7 @@ export function createHomeFeedWindow(
           result,
           busy: false,
           earlier,
+          trail: advanceTrail(before.trail ?? startTrail(before.input.cursor), before.input.cursor, cursor, 'next'),
           ...(omitted.length ? { omitted } : {}),
           ...(stalled ? { appendFailure: { state: 'cursor', code: 'stalled_cursor' } } : {}),
         });
@@ -295,7 +321,7 @@ export function createHomeFeedWindow(
       const { cursor: _cursor, ...selection } = input;
       replace(result, selection);
     },
-    load(input: FeedInput, background = false, neighbors?: FeedNeighbors): Promise<void> {
+    load(input: FeedInput, background = false, neighbors?: FeedPosition): Promise<void> {
       input = { ...input };
       const queryKey = ['home-feed', input];
       const sameRequest = hashKey(queryKey) === hashKey(['home-feed', snapshot.input]);
@@ -307,7 +333,10 @@ export function createHomeFeedWindow(
         snapshot.result.state === 'ready' &&
         applied.realmId === input.realmId &&
         applied.ratingQuestionId === input.ratingQuestionId;
+      const trail = neighbors?.trail ?? (sameRequest ? (snapshot.requestedTrail ?? snapshot.trail) : undefined);
       const pending: FeedWindow = {
+        ...(retain && snapshot.trail ? { trail: snapshot.trail } : {}),
+        ...(trail ? { requestedTrail: trail } : {}),
         result: retain ? snapshot.result : loading,
         ...(retain && snapshot.earlier ? { earlier: snapshot.earlier } : {}),
         ...(retain && snapshot.omitted ? { omitted: snapshot.omitted } : {}),
@@ -321,7 +350,9 @@ export function createHomeFeedWindow(
         if (snapshot !== pending) return;
         const failure = refreshFailure(result);
         if (retain && failure) return publish({ ...pending, busy: false, refreshFailure: failure });
-        if (!neighbors || result.state !== 'ready') return publish({ result, busy: false, input });
+        if (result.state !== 'ready') return publish({ result, busy: false, input });
+        if (!neighbors?.before && !neighbors?.after)
+          return publish({ result, busy: false, input, ...(trail ? { trail } : {}) });
         // No stored rows or traversal from the head. A refused neighbor retires the whole reading.
         const earlier: FeedBatch[] = [];
         if (neighbors.before) {
@@ -338,10 +369,16 @@ export function createHomeFeedWindow(
           if (refused(following)) return replace(following, input);
           if (following.state === 'ready') {
             earlier.push({ input, result });
-            return publish({ result: following, input: after, earlier, busy: false });
+            return publish({
+              result: following,
+              input: after,
+              earlier,
+              busy: false,
+              trail: advanceTrail(trail ?? startTrail(input.cursor), input.cursor, after.cursor, 'next'),
+            });
           }
         }
-        publish({ result, input, earlier, busy: false });
+        publish({ result, input, earlier, busy: false, ...(trail ? { trail } : {}) });
       });
       // Subscribers can synchronously join a pending read.
       completion = done;

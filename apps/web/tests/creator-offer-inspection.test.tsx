@@ -111,6 +111,7 @@ describe('exact owned offer and captured terms inspection', () => {
       for (const [index, offer] of rows.entries()) {
         const row = page.rows()[index]!;
         const trigger = page.button(m.creator_inspect_open(), row);
+        expect(trigger.getAttribute('aria-label')).toContain(trigger.textContent!);
         await act(async () => user.click(trigger));
         const panel = page.inspect()!;
         expect(panel.querySelector('h2')?.textContent).toBe(sameTitle);
@@ -159,7 +160,7 @@ describe('exact owned offer and captured terms inspection', () => {
         expect(document.activeElement).toBe(trigger);
       }
       expect(page.rows().map((row) => row.querySelector('h2')?.textContent)).toEqual(rows.map((row) => row.title));
-      expect(page.host.querySelector('nav a:last-child')?.getAttribute('href')).toBe(
+      expect(page.host.querySelector('nav a[rel=next]')?.getAttribute('href')).toBe(
         '/en/creator/offers?cursor=unread-next',
       );
     } finally {

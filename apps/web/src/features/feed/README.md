@@ -40,7 +40,7 @@ The caller projects its existing owner result to `FeedResultsResult<T>`:
   renderer does not fetch, merge, sort, filter, deduplicate, accumulate, or interpret them.
 
 A continuous stream can pass `rows` with the same `ContentItem` elements grouped under their original
-response providers. [Home](home.md#continuous-reading) owns that grouping and its lifetime.
+response providers. [Home](home.md#feed-browsing) owns that grouping and its lifetime.
 
 The owner keeps `busy`, retry/restart callbacks, and the actual continuation control. `nextControl` is an existing button,
 Router `Link`, or anchor, so its original cursor, scope, sort, disabled state, and browser navigation behaviour stay

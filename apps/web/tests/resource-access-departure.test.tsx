@@ -39,6 +39,7 @@ const user = userEvent.setup({ document: window.document as unknown as Document 
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
 const click = async (element: HTMLElement) => act(async () => user.click(element));
 const type = async (element: HTMLElement, text: string) => act(async () => user.type(element, text));
+const nextGrantPage = () => `${m.search_window_current({ number: '2' })} · ${m.access_next_page()}`;
 const button = (name: string, scope: HTMLElement = document.body) =>
   within(scope).getByRole('button', { name, exact: true });
 const blocked = () => {
@@ -144,10 +145,10 @@ test('changed grant draft survives Stay; paging and deliberate Leave retire it t
       node.getAttribute('role') === 'combobox' ? node.textContent : (node as HTMLInputElement).value,
     ),
   ).toEqual(draft);
-  await click(button(m.access_next_page()));
+  await click(button(nextGrantPage()));
   await stay();
   expect(io.read).toHaveBeenCalledTimes(0);
-  await click(button(m.access_next_page()));
+  await click(button(nextGrantPage()));
   await discard();
   expect(io.read).toHaveBeenCalledWith('next-grants', expect.any(AbortSignal));
   expect(host.querySelector('#access-handle')).toBeNull();
@@ -184,7 +185,7 @@ test('Stay and return retain the exact unresolved command; Leave never cancels o
   await click(link);
   await stay();
   expect(commands).toHaveLength(1);
-  const pager = button(m.access_next_page(), host);
+  const pager = button(nextGrantPage(), host);
   expect(pager.disabled).toBe(true);
   await click(button(m.access_retry_operation()));
   expect(commands[1]).toEqual(commands[0]);
@@ -258,7 +259,7 @@ test('an equal source replacement while Leave is open retires the pending pager 
   await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
   await click(button(m.access_add_grant()));
   await type(within(host).getByLabelText(m.access_handle()), 'private draft');
-  await click(button(m.access_next_page()));
+  await click(button(nextGrantPage()));
   expect(decision()).toBeTruthy();
 
   const replacementPage = structuredClone(page);
@@ -289,7 +290,7 @@ test('a retired read cannot publish rows or return keyboard focus to a replaced 
   const io = ioFor(page);
   io.read = mock(() => deferred.promise);
   await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
-  const next = button(m.access_next_page(), host);
+  const next = button(nextGrantPage(), host);
   next.focus();
   const oldHeading = within(host).getByRole('heading', { name: m.access_current_grants() });
   await act(async () => user.keyboard('{Enter}'));
@@ -318,7 +319,7 @@ test('a ready keyboard page movement returns focus to the current grants heading
   page.next = 'keyboard-window';
   const io = ioFor(page);
   await mount({ status: 'ready', page }, io);
-  const next = button(m.access_next_page(), host);
+  const next = button(nextGrantPage(), host);
   next.focus();
 
   await act(async () => {
