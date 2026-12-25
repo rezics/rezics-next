@@ -277,7 +277,18 @@ and keeps a large commit together even when it needs its own page.
 
 When a browser hides the page or a mobile WebView reports suspension, cover the manager and its
 dialogs and remask revealed values. Check the five-minute idle deadline before uncovering the page.
-A brief switch can preserve an unsaved draft in the running app. Locking discards open editors.
+A brief switch can preserve an unsaved draft in the running app. In an item or password
+editor, warn during the last idle minute. User interaction renews the idle window. Layout
+scrolling, the warning itself and returning from suspension cannot renew it. A website
+request always retains its separate deadline.
+
+Locking discards open editors and website requests. Even when already locked, a native
+device-lock signal resets unfinished unlock fields and cancels a pending website request.
+On return to the same profile in the same running manager, explain an interrupted edit
+or website request. Keep only the interruption category in memory. Never reopen an item,
+retain a draft or reuse confirmation. Discard the notice if the local profile, installation
+or delegated identity changes.
+
 Android Overview can display a live window. Cover it on focus loss, even while the app is running.
 On Android 13 and later also [disable saved task snapshots](https://developer.android.com/reference/android/app/Activity#setRecentsScreenshotEnabled(boolean)).
 Leave manual screenshots available. Other systems can capture a preview before the app receives

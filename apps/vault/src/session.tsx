@@ -32,7 +32,7 @@ import { browserClient, updateVaultTitle } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { VaultProfile, useProfileDestination } from './vault-profile';
-import { EditorActivity } from './editor-activity';
+import { EditorActivity, LockSoon, type EditorKind } from './editor-activity';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
 import { liveFolder } from './folders';
@@ -96,7 +96,16 @@ function Manager({
   backups,
   routing,
   login,
-}: SessionOptions & { state: State; login: SiteRequest }) {
+  editing,
+  interrupted,
+  dismissInterruption,
+}: SessionOptions & {
+  state: State;
+  login: SiteRequest;
+  editing?: EditorKind;
+  interrupted?: EditorKind | 'request';
+  dismissInterruption: () => void;
+}) {
   const client = useClient();
   const workspaceError = useWorkspaceLinks(client, state);
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
@@ -116,7 +125,6 @@ function Manager({
   const [page, navigate] = useState<Page>(() => (routing || direction ? destination : initialPage));
   // Browser commands can retarget this tab while an editor owns an unsaved draft.
   // Follow the latest fragment when the editor closes. Lock still unmounts the manager.
-  const [editing, setEditing] = useState(false);
   const [requested, request] = useState(false);
   useEffect(() => {
     if (!routing) return;
@@ -262,6 +270,35 @@ function Manager({
           </p>
         )}
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
+        {interrupted && (interrupted !== 'request' || !login.site) && (
+          <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
+            <div role="status" className="min-w-0 flex-1 basis-64">
+              {interrupted !== 'request' && (
+                <>
+                  <p className="font-semibold">Vault locked while you were editing.</p>
+                  <p>Unsaved changes were cleared. Check the saved version before trying again.</p>
+                </>
+              )}
+              {(interrupted === 'site' || interrupted === 'request') && !login.site && (
+                <p>The website request ended. Open Vault from the website again to fill a login.</p>
+              )}
+            </div>
+            {view && active !== 'logins' && interrupted !== 'item' && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setPage('logins');
+                  dismissInterruption();
+                }}
+              >
+                Open logins
+              </Button>
+            )}
+            <Button variant="ghost" onClick={dismissInterruption}>
+              Dismiss notice
+            </Button>
+          </div>
+        )}
         <SiteLogins state={state} view={view} createVault={() => setCreate('new')} {...login} />
       </header>
       <div className={cn('grid min-h-0 min-w-0', view && 'lg:grid-cols-[15.5rem_minmax(0,1fr)]')}>
@@ -383,93 +420,91 @@ function Manager({
             </nav>
           </aside>
         )}
-        <EditorActivity value={setEditing}>
-          <main
-            key={active === 'totp' || active === 'logins' ? active : view?.directory.id}
-            className="min-h-0 min-w-0 lg:overflow-y-auto"
-          >
-            {active === 'settings' ? (
-              <Settings state={state} openVault={switchVault} backupStatus={backup} />
-            ) : !view && state.signedIn && !state.lastSync ? (
-              <EmptyState
-                title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
-                description={text.syncDetail}
-                icon={<RefreshCw className={state.status === 'syncing' ? 'motion-safe:animate-spin' : undefined} />}
-                headingLevel={1}
-                role="status"
-                busy={state.status === 'syncing'}
-                actions={
-                  state.status !== 'syncing' && (
-                    <Button disabled={pending} onClick={() => run(() => client.sync())}>
-                      {text.resumeSync}
-                    </Button>
-                  )
-                }
-              />
-            ) : !view ? (
-              <EmptyState
-                title={text.empty}
-                description={text.emptyDetail}
-                headingLevel={1}
-                icon={<KeyRound />}
-                actions={
-                  <Button onClick={() => setCreate('new')}>
-                    <Plus />
-                    {text.newVault}
+        <main
+          key={active === 'totp' || active === 'logins' ? active : view?.directory.id}
+          className="min-h-0 min-w-0 lg:overflow-y-auto"
+        >
+          {active === 'settings' ? (
+            <Settings state={state} openVault={switchVault} backupStatus={backup} />
+          ) : !view && state.signedIn && !state.lastSync ? (
+            <EmptyState
+              title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
+              description={text.syncDetail}
+              icon={<RefreshCw className={state.status === 'syncing' ? 'motion-safe:animate-spin' : undefined} />}
+              headingLevel={1}
+              role="status"
+              busy={state.status === 'syncing'}
+              actions={
+                state.status !== 'syncing' && (
+                  <Button disabled={pending} onClick={() => run(() => client.sync())}>
+                    {text.resumeSync}
                   </Button>
-                }
-              />
-            ) : active === 'logins' ? (
-              <LoginLibrary
-                fillPlatform={login.site ? undefined : fillPlatform}
-                state={state}
-                current={view}
-                selectVault={setVault}
-                createVault={() => setCreate('new')}
-              />
-            ) : active === 'totp' ? (
-              <AuthenticatorPage
-                initialFolder={codeFolder}
-                vaults={state.vaults}
-                profile={profile}
-                preferred={view.directory.id}
-                selectVault={setVault}
-              />
-            ) : active === 'workspace' ? (
-              direction && (
-                <BrowserWorkspace
-                  key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
-                  view={view}
-                  profile={profile}
-                  direction={direction}
-                  close={() => setPage('all')}
-                />
-              )
-            ) : active === 'history' ? (
-              <History
-                key={view.directory.id + '/' + view.directory.epoch}
+                )
+              }
+            />
+          ) : !view ? (
+            <EmptyState
+              title={text.empty}
+              description={text.emptyDetail}
+              headingLevel={1}
+              icon={<KeyRound />}
+              actions={
+                <Button onClick={() => setCreate('new')}>
+                  <Plus />
+                  {text.newVault}
+                </Button>
+              }
+            />
+          ) : active === 'logins' ? (
+            <LoginLibrary
+              fillPlatform={login.site ? undefined : fillPlatform}
+              state={state}
+              current={view}
+              selectVault={setVault}
+              createVault={() => setCreate('new')}
+            />
+          ) : active === 'totp' ? (
+            <AuthenticatorPage
+              initialFolder={codeFolder}
+              vaults={state.vaults}
+              profile={profile}
+              preferred={view.directory.id}
+              selectVault={setVault}
+            />
+          ) : active === 'workspace' ? (
+            direction && (
+              <BrowserWorkspace
+                key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
                 view={view}
                 profile={profile}
-                devices={state.devices}
+                direction={direction}
+                close={() => setPage('all')}
               />
-            ) : active === 'access' ? (
-              <Access view={view} connected={state.signedIn} />
-            ) : (
-              <Browse
-                key={active}
-                filter={active}
-                view={view}
-                profile={profile}
-                title={folder?.value.title ?? current.title}
-                openFolder={openFolder}
-                showCodes={(folder) => {
-                  setCodeFolder(view.directory.id + '/' + folder);
-                  setPage('totp');
-                }}
-              />
-            )}
-          </main>
-        </EditorActivity>
+            )
+          ) : active === 'history' ? (
+            <History
+              key={view.directory.id + '/' + view.directory.epoch}
+              view={view}
+              profile={profile}
+              devices={state.devices}
+            />
+          ) : active === 'access' ? (
+            <Access view={view} connected={state.signedIn} />
+          ) : (
+            <Browse
+              key={active}
+              filter={active}
+              view={view}
+              profile={profile}
+              title={folder?.value.title ?? current.title}
+              openFolder={openFolder}
+              showCodes={(folder) => {
+                setCodeFolder(view.directory.id + '/' + folder);
+                setPage('totp');
+              }}
+            />
+          )}
+        </main>
       </div>
       {create && (
         <NewVault
@@ -490,14 +525,28 @@ function Manager({
 }
 
 const idleLimit = 5 * 60 * 1000;
+const warningWindow = 60 * 1000;
 
-function useIdleLock(client: Client, locked: boolean) {
+function useIdleLock(client: Client, locked: boolean, dismissLogin: () => void) {
+  const [soon, warn] = useState(false);
+  const [gate, resetGate] = useState(0);
+  const interrupt = useEffectEvent((leaving: boolean) => {
+    // A second lock signal can arrive while someone is typing on the locked screen.
+    // In that case there is no unlocked-to-locked transition to clear the request.
+    if (client.snapshot().locked) {
+      resetGate((id) => id + 1);
+      dismissLogin();
+    }
+    void client.lock(leaving);
+  });
   useLayoutEffect(() => {
     const listeners = new AbortController();
     const { signal } = listeners;
     const root = document.documentElement;
     let deadline = Date.now() + idleLimit;
     let timer: ReturnType<typeof setTimeout>;
+    let warning = false;
+    warn(false);
 
     function lock() {
       // lock() publishes its empty, locked snapshot before awaiting native key disposal.
@@ -509,20 +558,25 @@ function useIdleLock(client: Client, locked: boolean) {
       return true;
     }
     function tick() {
-      if (!check()) timer = setTimeout(tick, deadline - Date.now());
+      clearTimeout(timer);
+      if (locked || check()) return;
+      const remaining = deadline - Date.now();
+      warning = remaining <= warningWindow;
+      warn(warning);
+      timer = setTimeout(tick, warning ? remaining : remaining - warningWindow);
     }
     function suspend() {
       root.setAttribute('data-vault-covered', '');
     }
     function resume() {
-      check();
+      tick();
       root.removeAttribute('data-vault-covered');
     }
     function activity(event: Event) {
-      if (document.hidden) return;
+      if (document.hidden || !event.isTrusted) return;
       if (root.hasAttribute('data-vault-covered')) {
         // A transient system prompt can interrupt a WebView without a matching foreground event.
-        if (event.isTrusted && event.type !== 'scroll') {
+        if (event.type === 'keydown' || event.type === 'pointerdown') {
           event.preventDefault();
           event.stopImmediatePropagation();
           window.dispatchEvent(new Event('vault:resume'));
@@ -532,15 +586,25 @@ function useIdleLock(client: Client, locked: boolean) {
       if (check()) {
         event.preventDefault();
         event.stopImmediatePropagation();
-      } else deadline = Date.now() + idleLimit;
+      } else if (!locked) {
+        deadline = Date.now() + idleLimit;
+        // Keep the target still until click. Removing the warning on pointerdown
+        // moves the pressed button away before pointerup can activate it.
+        if (warning && event.type !== 'pointerdown') {
+          if (event.type === 'pointerup') {
+            clearTimeout(timer);
+            timer = setTimeout(tick, 400); // A drag can end without a click.
+          } else tick();
+        }
+      }
     }
 
-    if (!locked) timer = setTimeout(tick, idleLimit);
+    if (!locked) timer = setTimeout(tick, idleLimit - warningWindow);
     observeLifecycle(signal, suspend, resume);
-    window.addEventListener('pagehide', () => void client.lock(true), { signal });
+    window.addEventListener('pagehide', () => flushSync(() => interrupt(true)), { signal });
     // Native hosts distinguish screen lock from an app switch for pairing.
     // Browsers may deliver only a visibility change when the device locks.
-    window.addEventListener('vault:device-lock', () => flushSync(() => void client.lock()), { signal });
+    window.addEventListener('vault:device-lock', () => flushSync(() => interrupt(false)), { signal });
     document.addEventListener(
       'visibilitychange',
       () => {
@@ -548,7 +612,8 @@ function useIdleLock(client: Client, locked: boolean) {
       },
       { signal },
     );
-    for (const name of ['keydown', 'pointerdown', 'scroll']) {
+    // Layout changes and focus restoration can scroll a dialog without user input.
+    for (const name of ['keydown', 'pointerdown', 'pointerup', 'pointercancel', 'click', 'input', 'wheel']) {
       document.addEventListener(name, activity, { capture: true, signal });
     }
     return () => {
@@ -556,6 +621,7 @@ function useIdleLock(client: Client, locked: boolean) {
       clearTimeout(timer);
     };
   }, [client, locked]);
+  return { soon, gate };
 }
 
 export function Session(options: SessionOptions) {
@@ -567,15 +633,31 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
-  useIdleLock(client, state.locked);
+  const { soon, gate } = useIdleLock(client, state.locked, login.dismiss);
+  const [editing, setEditing] = useState<EditorKind>();
+  const [interrupted, setInterrupted] = useState<EditorKind | 'request'>();
+  useEffect(() => {
+    if (!state.locked && (editing || login.site)) setInterrupted(undefined);
+  }, [editing, login.site, state.locked]);
+  const endSession = useEffectEvent((sameProfile: boolean) => {
+    setRecovery('');
+    setEditing(undefined);
+    // Keep only a generic interruption category in this mounted session.
+    setInterrupted(sameProfile ? (editing ?? (login.site ? 'request' : undefined)) : undefined);
+    login.dismiss();
+  });
   const dismissLogin = useEffectEvent(login.dismiss);
   // Both code reviews temporarily replace the manager. Keep the original deadline
   // and revoke on a real session boundary, even between two batched renders.
   useLayoutEffect(() => {
-    let { locked, profileId } = client.snapshot();
+    let { locked, profileId, device, delegation } = client.snapshot();
     const stop = client.subscribe(() => {
       const next = client.snapshot();
-      if ((!locked && next.locked) || (profileId && profileId !== next.profileId)) dismissLogin();
+      const changed =
+        profileId && (profileId !== next.profileId || device !== next.device || delegation !== next.delegation);
+      if (changed || (!locked && next.locked)) endSession(!!profileId && !changed);
+      device = next.device;
+      delegation = next.delegation;
       locked = next.locked;
       profileId = next.profileId;
     });
@@ -591,6 +673,7 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   if (state.locked || !state.profileId)
     return (
       <Gate
+        key={gate}
         profileId={state.profileId}
         trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}
@@ -601,5 +684,19 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
       />
     );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
-  return <Manager key={state.profileId} login={login} state={state} {...options} />;
+  return (
+    <EditorActivity value={setEditing}>
+      <LockSoon value={soon}>
+        <Manager
+          key={JSON.stringify([state.profileId, state.device, state.delegation])}
+          login={login}
+          state={state}
+          editing={editing}
+          interrupted={interrupted}
+          dismissInterruption={() => setInterrupted(undefined)}
+          {...options}
+        />
+      </LockSoon>
+    </EditorActivity>
+  );
 }

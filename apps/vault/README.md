@@ -232,6 +232,14 @@ window when it loses focus. On Android 13 and later it asks the system to use a 
 saved Overview previews. You can still take a screenshot manually. Other platforms may capture
 the screen before Vault receives the suspension signal.
 
+## When an edit is interrupted
+
+After four idle minutes, the editor warns that Vault is about to lock. Keep editing or
+save before the five-minute limit. Locking clears the draft. Unlock the same profile
+and check the saved item before starting again, especially if you already changed a
+password on a website. For a browser login, open Vault again from the original site.
+A new request and confirmation are required. The warning does not extend website access.
+
 ## Device lock
 
 Choose **Use my device lock** to create a profile without a master password. Complete the
