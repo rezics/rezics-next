@@ -150,6 +150,22 @@ const interfaceRealmReplies = [
   parentId: thread.firstPost.id,
   body: fromPlainText(text, 'blocks'),
 }));
+export const realmProfilePost = {
+  ...interfaceRealmReplies[2]!,
+  parentContext: {
+    kind: 'reply',
+    parent: {
+      state: 'available',
+      id: thread.firstPost.id,
+      revisionId: thread.firstPost.revisionId,
+      excerpt: documentText(thread.firstPost.body),
+      spoiler: false,
+      language: 'en',
+      author,
+    },
+  },
+  thread: { id: thread.id, title: thread.title },
+};
 function discussionComments(threadId: string) {
   return threadId === thread.id
     ? {
@@ -213,8 +229,13 @@ export function interfaceDiscussionFeed(
   return { item, reactionsAsOf: voteSource() };
 }
 
+function readOnlyParticipant() {
+  return participationFixture?.access === 'read-only' && storyAccountId() === participationAccountId;
+}
+
 function discussionEngagement(threadId: string, signedIn: boolean): Pick<DiscussionCard, 'interaction' | 'actions'> {
   const { reactions, viewerReaction } = voteSummary(threadId, signedIn);
+  const access = !signedIn ? 'sign-in' : readOnlyParticipant() ? 'denied' : 'allowed';
   return {
     interaction: {
       target: { kind: 'thread', id: threadId },
@@ -222,8 +243,8 @@ function discussionEngagement(threadId: string, signedIn: boolean): Pick<Discuss
       viewer: signedIn ? { state: 'current', reaction: viewerReaction } : { state: 'not-applicable' },
     },
     actions: {
-      reply: signedIn ? 'allowed' : 'sign-in',
-      react: signedIn ? 'allowed' : 'sign-in',
+      reply: access,
+      react: access,
       share: 'available',
     },
   };
@@ -738,7 +759,7 @@ export const routes: FakeRoute[] = [
       }
       page.reactionsAsOf = voteSource();
       page.viewer = signedIn && voter ? { kind: 'account', id: voter } : { kind: 'anonymous' };
-      const state = signedIn ? 'available' : 'sign_in_required';
+      const state = !signedIn ? 'sign_in_required' : readOnlyParticipant() ? 'denied' : 'available';
       page.actions = {
         state: 'current',
         retryable: false,
@@ -766,6 +787,7 @@ export const routes: FakeRoute[] = [
       const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
+      if (readOnlyParticipant()) return { status: 403 };
       const { kind } = (await request.json()) as { kind?: unknown };
       if (kind !== 'upvote' && kind !== 'downvote') return { status: 400, code: 'invalid' };
       const voters = fixtureVotes.get(selected.id) ?? new Map<string, Vote>();
@@ -782,6 +804,7 @@ export const routes: FakeRoute[] = [
       const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
+      if (readOnlyParticipant()) return { status: 403 };
       fixtureVotes.get(selected.id)?.delete(storyAccountId());
       votePosition++;
       return { status: 200, targetKind: 'thread', targetId: selected.id, kind: null };

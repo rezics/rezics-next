@@ -2,6 +2,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { isRecord } from '../../../features/pages/shared';
+import { realmProfilePost } from '../../../kernel/fake/realm-home-interface';
 import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
 import recordedProfile from '../../../kernel/recorded/agent-page-reader.json';
 import recordedPosts from '../../../kernel/recorded/thread-posts.json';
@@ -38,7 +39,7 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 export function installActivityReturnFixture(initial: 'populated' | 'sparse' | 'withheld' = 'populated') {
   // The older activity recording predates the UUID checks on the personal account read.
   const account =
-    initial === 'withheld' ? { ...recordedAccount, id: '0192f3a0-6c1e-7b2a-9d4e-000000000813' } : recordedAccount;
+    initial === 'withheld' ? { ...recordedAccount, id: realmProfilePost.authorId } : recordedAccount;
   const overview = profilePage({ accountOnly: initial === 'withheld' });
   const posts = contributionPage('posts', initial === 'withheld');
   if (initial === 'withheld') {
@@ -64,7 +65,7 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
   for (const read of postPages.flatMap((page) => Object.values(page.reads))) {
     if (isRecord(read.body) && Array.isArray(read.body.posts))
       read.body = {
-        posts: initial === 'sparse' ? [] : initial === 'withheld' ? [later] : [first],
+        posts: initial === 'sparse' ? [] : initial === 'withheld' ? [realmProfilePost] : [first],
         next: initial === 'withheld' ? null : activityReturnCursor,
       };
   }
@@ -169,7 +170,7 @@ export function installActivityReturnFixture(initial: 'populated' | 'sparse' | '
     }
     if (request.method === 'GET') {
       if (pathname === feedPath) {
-        if (initial === 'withheld') return Response.json({ posts: [{ ...later, authorId: account.id }], next: null });
+        if (initial === 'withheld') return Response.json({ posts: [realmProfilePost], next: null });
         if (searchParams.get('order') === 'oldest') {
           const cursor = searchParams.get('cursor');
           if (!cursor) return Response.json({ posts: [survivor], next: 'oldest/next' });
