@@ -51,10 +51,7 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       mean: 8.4,
       score: 7.9,
     },
-    figures: [
-      global,
-      ...Array.from({ length: 6 }, (_, index) => ({ population: String(index), count: 10, mean: 16 })),
-    ],
+    figures: [global, ...Array.from({ length: 6 }, (_, index) => ({ population: String(index), count: 10, mean: 16 }))],
     realms: Array.from({ length: 6 }, (_, index) => ({ id: String(index), name: `Realm ${index}` })),
     statistics: [
       {
@@ -148,10 +145,7 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
       const comparisons = disclosure('rating-comparisons', m.subject_ratings_comparisons({}, options));
       const more = comparisons.querySelector<HTMLButtonElement>('button')!;
       expect(more.textContent).toBe(m.subject_ratings_more_comparisons({ count: number(1) }, options));
-      const reviews = host.querySelector<HTMLAnchorElement>('[data-slot="see-reviews"]')!;
-      expect(reviews.getAttribute('href')).toBe(`/${locale}/subjects/subject%20%2F%20%E4%B8%AD%E6%96%87/reviews`);
-      expect(reviews.textContent).toBe(m.subject_ratings_reviews({}, options));
-      expect(reviews.closest('details')).toBeNull();
+      expect(host.querySelector('[data-slot="see-reviews"]')).toBeNull();
       expect(reads).toBe(0);
     }
 
@@ -237,19 +231,10 @@ test('Mounted Subject ratings keep accessible disclosures and move revision meta
     );
 
     await paint(null, 'de');
-    const retry = host.querySelector<HTMLAnchorElement>('[data-slot="retry"]')!;
-    const reviews = host.querySelector<HTMLAnchorElement>('[data-slot="see-reviews"]')!;
     expect(host.querySelector('[data-state="failed"] [role="status"]')?.textContent).toBe(
       m.subject_section_failed({}, { locale: 'de' }),
     );
-    expect(retry.getAttribute('href')).toBe('/de/subjects/subject%20%2F%20%E4%B8%AD%E6%96%87');
-    expect(reviews.getAttribute('href')).toBe('/de/subjects/subject%20%2F%20%E4%B8%AD%E6%96%87/reviews');
-    expect(host.querySelectorAll('a')).toHaveLength(2);
-    for (const action of [retry, reviews]) {
-      action.focus();
-      expect(window.document.activeElement).toBe(action);
-      expect(action.closest('a')?.querySelector('button, a')).toBeNull();
-    }
+    expect(host.querySelectorAll('a')).toHaveLength(0);
 
     // Mount the actual distribution independently too; never substitute a copied predicate.
     for (const figure of [

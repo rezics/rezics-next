@@ -159,22 +159,19 @@ export const RatingControlContext = createContext<{
 } | null>(null);
 
 /** Only the admitted page identity supplies navigation; source retries keep their own callbacks. */
-export function useRatingNavigation(subject: string, locale: string) {
+export function useRatingNavigation(subject: string) {
   const page = useContext(OverviewContext);
-  if (page) {
-    return {
-      reviewsHref: viewHref(page, 'reviews') ?? undefined,
-      retryHref: viewHref(page, page.pageTarget?.view ?? 'overview') ?? undefined,
-    };
-  }
-  // Standalone previews have no page address or selected Realm.
-  const base = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(subject)}`;
-  return { reviewsHref: `${base}/reviews`, retryHref: base };
+  if (!page || page.subject !== subject) return {};
+  const view = page.readingView ?? page.pageTarget?.view ?? 'overview';
+  return {
+    reviewsHref: view === 'reviews' ? undefined : (viewHref(page, 'reviews') ?? undefined),
+    retryHref: page.currentHref ?? viewHref(page, view) ?? undefined,
+  };
 }
 
 function RatingsFailure({ id, subject, locale }: { id: string; subject: string; locale: string }) {
   const options = { locale: locale as never };
-  const { reviewsHref, retryHref } = useRatingNavigation(subject, locale);
+  const { reviewsHref, retryHref } = useRatingNavigation(subject);
   return (
     <OverviewSection
       data-slot="rating-summary"
@@ -185,14 +182,20 @@ function RatingsFailure({ id, subject, locale }: { id: string; subject: string; 
       <p role="status" className="text-sm text-muted-foreground">
         {m.subject_section_failed({}, options)}
       </p>
-      <div className="flex flex-wrap gap-5">
-        <a data-slot="retry" href={retryHref} className={linkClass}>
-          {m.subject_section_retry({}, options)}
-        </a>
-        <a data-slot="see-reviews" href={reviewsHref} className={linkClass}>
-          {m.subject_ratings_reviews({}, options)}
-        </a>
-      </div>
+      {(retryHref || reviewsHref) && (
+        <div className="flex flex-wrap gap-5">
+          {retryHref && (
+            <a data-slot="retry" href={retryHref} className={linkClass}>
+              {m.subject_section_retry({}, options)}
+            </a>
+          )}
+          {reviewsHref && (
+            <a data-slot="see-reviews" href={reviewsHref} className={linkClass}>
+              {m.subject_ratings_reviews({}, options)}
+            </a>
+          )}
+        </div>
+      )}
     </OverviewSection>
   );
 }
@@ -225,7 +228,7 @@ export function RatingsView({
   const options = { locale: locale as never };
   const recovery = useContext(RatingsRecoveryContext);
   const title = m.subject_ratings({}, options);
-  const { reviewsHref } = useRatingNavigation(subject, locale);
+  const { reviewsHref } = useRatingNavigation(subject);
   if (!data) return <RatingsFailure id={id} subject={subject} locale={locale} />;
   const supplied = 'figures' in data ? data : undefined;
   const sources = 'figures' in data ? suppliedRatingSources(data) : data;
@@ -351,9 +354,11 @@ export function RatingsView({
         ) : null}
       </div>
       <RatingEvidence id={id} subject={subject} locale={locale} data={data} control={control ?? null} />
-      <a data-slot="see-reviews" className={linkClass} href={reviewsHref}>
-        {m.subject_ratings_reviews({}, options)}
-      </a>
+      {reviewsHref && (
+        <a data-slot="see-reviews" className={linkClass} href={reviewsHref}>
+          {m.subject_ratings_reviews({}, options)}
+        </a>
+      )}
     </OverviewSection>
   );
 }
@@ -415,7 +420,7 @@ export function RatingEvidence({
           {m.sources_open_detail({}, options)}
         </Link>
       )}
-      {populations}
+      {!supplied && populations}
       {supplied && (
         <RatingComparisons
           key={`${subject}:${supplied.question.id}:${supplied.question.revision}`}
