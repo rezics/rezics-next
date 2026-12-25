@@ -41,7 +41,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Read page states. Review these same IDs at phone390 and desktop1280, all launch locale globals and light/dark theme globals. UnlistedVisitor is a required signed-out unlisted browse state. LongNotesSparseContinuation joins long mixed-script identity, document-derived notes, duplicate occurrences and continuable empty slices. Overflow, keyboard and target-size remain unmeasured until admitted capture; canonical IDs come from the admitted index. Web story review and Root screenshot review PENDING. Social actions await their native producers; rows render only supplied FULL facts.',
+          'Read the same collection as a visitor and its owner. Compare the list and cover grid, inspect the owner menu or follow a long reading list across pages.',
       },
     },
   },
@@ -185,13 +185,8 @@ function variantStory(variant: (typeof variants)[keyof typeof variants]): Story 
   };
 }
 
-export const SignedIn: Story = {
-  name: 'Signed In',
-  play: compactCollectionReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths['library-collection']} />,
-};
 export const SignedOut: Story = {
-  name: 'Signed Out',
+  name: 'Read a public collection',
   play: async (context) => {
     await libraryCollectionReady(context);
     const hero = context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-hero"]')!;
@@ -202,7 +197,13 @@ export const SignedOut: Story = {
   },
   render: () => <PageStory visitor="Signed Out" path={pagePaths['library-collection']} />,
 };
+export const SignedIn: Story = {
+  name: 'Manage your collection',
+  play: compactCollectionReady,
+  render: () => <PageStory visitor="Signed In" path={pagePaths['library-collection']} />,
+};
 export const PublicItemListExport: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Public ItemList export',
   render: () => <PageStory visitor="Signed Out" path={pagePaths['library-collection']} />,
   play: async (context) => {
@@ -295,18 +296,21 @@ async function exportUnavailable(context: { canvasElement: HTMLElement }, title:
 }
 
 export const PublicItemListExportOwnerUnavailable: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Public ItemList export — owner view unavailable',
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.CuratorPrivateEmpty.id}`} />,
   play: (context) => exportUnavailable(context, variants.CuratorPrivateEmpty.title),
 };
 
 export const PublicItemListExportIncomplete: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Public ItemList export — incomplete public view',
   render: () => <PageStory visitor="Signed Out" path={`/collections/${variants.ReaderPublicMany.id}`} />,
   play: (context) => exportUnavailable(context, variants.ReaderPublicMany.title),
 };
 
 export const CuratorPublicMany: Story = {
+  name: 'Manage a collection across pages',
   ...variantStory(variants.CuratorPublicMany),
   play: async (context) => {
     await variantReady(context, variants.CuratorPublicMany.title);
@@ -317,7 +321,7 @@ export const CuratorPublicMany: Story = {
   },
 };
 export const GridLayout: Story = {
-  name: 'Grid Layout',
+  name: 'Browse the cover grid',
   play: async (context) => {
     await collectionReadyWithHover(context);
     await bookRowFactsReady(context);
@@ -401,6 +405,7 @@ export const PageOrderAndReturn: Story = {
 };
 
 export const ReaderPublicMany: Story = {
+  name: 'Read across pages',
   ...variantStory(variants.ReaderPublicMany),
   play: async (context) => {
     await variantReady(context, variants.ReaderPublicMany.title);
@@ -413,9 +418,14 @@ export const ReaderPublicMany: Story = {
     ).toBeNull();
   },
 };
-export const CuratorPrivateEmpty = variantStory(variants.CuratorPrivateEmpty);
-export const ReaderPrivate = variantStory(variants.ReaderPrivate);
-export const CuratorPublicOnePage = variantStory(variants.CuratorPublicOnePage);
+export const CuratorPrivateEmpty: Story = {
+  ...variantStory(variants.CuratorPrivateEmpty),
+  name: 'Start a private collection',
+};
+export const CuratorPublicOnePage: Story = {
+  ...variantStory(variants.CuratorPublicOnePage),
+  tags: ['!dev'],
+};
 
 export const OwnerMenu: Story = {
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.CuratorPublicMany.id}`} />,
@@ -455,7 +465,7 @@ function prepareCollectionCount() {
 
 export const CollectionFollowerCount: Story = {
   name: 'Open the collection follower count and return to the same occurrence',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -500,6 +510,7 @@ export const CollectionFollowerCount: Story = {
 };
 
 export const DestinationOverflow: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Library destinations in Collection overflow',
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-collection']} />,
   play: async (context) => {
@@ -546,6 +557,7 @@ export const DestinationOverflow: Story = {
 };
 
 export const MixedTypes: Story = {
+  name: 'Different kinds of work',
   render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.mixed}`} />,
   play: async (context) => {
     await variantReady(context, 'A collection across many kinds of work');
@@ -563,46 +575,6 @@ export const MixedTypes: Story = {
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
     await expect(detail).not.toBeInTheDocument();
-  },
-};
-
-export const MembersPreparing: Story = {
-  name: 'Members preparing',
-  render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.preparing}`} />,
-  play: async (context) => {
-    await variantReady(context, 'A collection across many kinds of work');
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
-    await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
-    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
-    await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.library_collection_export_download() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.library_collection_export_copy() })).toBeNull();
-  },
-};
-
-export const Unavailable: Story = {
-  render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.unavailable}`} />,
-  play: async (context) => {
-    await variantReady(context, 'A collection across many kinds of work');
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
-    await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
-    await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
-  },
-};
-
-export const Error: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`/collections/${collectionReadStoryIds.error}`} />,
-  play: async (context) => {
-    await pageReady(context);
-    const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('heading', { name: m.dependency_unavailable_heading() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
-    await expect(within(context.canvasElement).queryByText(m.library_collection_empty())).toBeNull();
   },
 };
 
@@ -651,6 +623,7 @@ export const ReaderStatus: Story = {
 };
 
 export const AnotherReader: Story = {
+  name: 'Visit another member’s collection',
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.ReaderPublicMany.id}`} />,
   play: async (context) => {
     await variantReady(context, variants.ReaderPublicMany.title);
@@ -668,6 +641,8 @@ export const AnotherReader: Story = {
 
 export const AnotherReaderGrid: Story = {
   ...AnotherReader,
+  tags: ['!dev', 'interaction'],
+  name: 'Another reader’s grid',
   render: () => <PageStory visitor="Signed In" path={`/collections/${variants.ReaderPublicMany.id}?layout=grid`} />,
   play: async (context) => {
     await AnotherReader.play?.(context);
@@ -678,6 +653,7 @@ export const AnotherReaderGrid: Story = {
 };
 
 export const MixedTypesGrid: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.mixed}?layout=grid`} />,
   play: async (context) => {
     await variantReady(context, 'A collection across many kinds of work');
@@ -710,6 +686,7 @@ const illustratedPresentation = parseListPresentation(
 )!;
 
 export const SuppliedBookFactsIllustrative: Story = {
+  tags: ['!dev'],
   name: 'Supplied Book facts — illustrative DTO',
   parameters: {
     docs: {
@@ -1050,6 +1027,52 @@ export const RestartAfterEpochChange: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await view.findByRole('link', { name: 'Snow Country' });
+  },
+};
+
+export const ReaderPrivate: Story = {
+  ...variantStory(variants.ReaderPrivate),
+  name: 'A private collection as a visitor',
+};
+export const MembersPreparing: Story = {
+  name: 'Members preparing',
+  render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.preparing}`} />,
+  play: async (context) => {
+    await variantReady(context, 'A collection across many kinds of work');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
+    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+    await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_collection_export_download() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_collection_export_copy() })).toBeNull();
+  },
+};
+
+export const Unavailable: Story = {
+  name: 'Retry missing items',
+  render: () => <PageStory visitor="Signed In" path={`/collections/${collectionReadStoryIds.unavailable}`} />,
+  play: async (context) => {
+    await variantReady(context, 'A collection across many kinds of work');
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
+    await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
+    await expect(await canvas.findByText(m.library_dynamic_unavailable())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.rwshelfspot_page_links() })).toBeNull();
+  },
+};
+
+export const Error: Story = {
+  name: 'Retry opening the collection',
+  render: () => <PageStory visitor="Signed Out" path={`/collections/${collectionReadStoryIds.error}`} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('heading', { name: m.dependency_unavailable_heading() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
+    await expect(within(context.canvasElement).queryByText(m.library_collection_empty())).toBeNull();
   },
 };
 

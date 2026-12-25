@@ -216,7 +216,10 @@ appeal belongs in Moderation, the applicant's verification in Account and local 
 
 Organize a full page around its reader or editor task. A Zone catalogue may contain a Type List. Give the complete
 catalogue to the Zone and its reusable configured list to Lists. Give the public Collection directory to Discover, Collection reading to Lists and
-the signed-in collection workspace to Library. A catalogue correction belongs with Catalogue,
+the signed-in collection workspace to Library. Start Lists with Collection Visit, where a reader can follow
+a work and return to the list. Collection Page compares visitor and owner views. Start Library collections
+with a populated directory and keep Collection Editor beside it. Export checks and pin-count permutations
+keep their direct URLs outside the sidebar. A catalogue correction belongs with Catalogue,
 the affected book belongs with Book and a generic Subject reference belongs with Subjects. Link journeys across
 these areas.
 
