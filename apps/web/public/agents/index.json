@@ -9,6 +9,12 @@
       "href": "/agents/skills/rezics-api/SKILL.md"
     },
     {
+      "topic": "feeds",
+      "name": "rezics-feeds",
+      "description": "Curate Home or Following with your own model using a read-only page of previews and native destinations.",
+      "href": "/agents/skills/rezics-feeds/SKILL.md"
+    },
+    {
       "topic": "subjects",
       "name": "rezics-subjects",
       "description": "Resolve a Subject by evidence, create a missing identity or propose a sourced Wiki statement.",

@@ -7,7 +7,8 @@ description: Discover the tools available to a REZICS agent, look up a Kernel op
 
 Start with `rezics_capabilities({})` when the MCP host is connected. It reports tool names and their
 access levels for this session. Use `rezics_guide` with one `topic` for a workflow. Choose `subjects`
-for identities and sourced Wiki edits, `conversations` for transcripts and `knowledge` for documents.
+for identities and sourced Wiki edits, `feeds` for Home or Following, `benchmarks` for evaluation
+evidence, `conversations` for transcripts and `knowledge` for documents.
 If working from a website, follow the same topics in [the skill index](/agents/index.json).
 
 ## Look up one contract

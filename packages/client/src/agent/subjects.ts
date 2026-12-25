@@ -3,9 +3,8 @@ import { pickText } from '@rezics/composition';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
 import { parseFilter } from '@rezics/filter';
 import type { KernelClient, SubjectRead } from '../index.ts';
-import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
+import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 
-const language = t.String({ pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$', maxLength: 35 });
 const offset = t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }));
 const term = t.String({ pattern: '^\\S(?:.*\\S)?$', maxLength: 250 });
 const curie = t.String({ pattern: '^[a-z][a-z0-9_]*:[A-Za-z0-9_.-]+$', maxLength: 256 });
