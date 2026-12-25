@@ -10,6 +10,7 @@ import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import type { StudioFailure } from './contract';
 import { sameHostedTarget, type HostedDocumentTarget } from './hosted-contract';
+import { StudioDraftPreview } from './draft-preview';
 import { manuscriptNative } from './manuscript-actions';
 import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
 import type { ManuscriptBinding } from './manuscript-editor-visit';
@@ -166,13 +167,13 @@ export function ManuscriptList(props: Listing) {
       if (!active()) return;
       if (failure.kind === 'denied' || failure.kind === 'withdrawn') return denied();
       setError(failure);
-      if (!target || failure.kind === 'unavailable') setPage(undefined);
+      if (!target || (documentId && failure.kind === 'unavailable')) setPage(undefined);
     };
     const address = { catalogueId, expectedViewer: viewer, locale };
     async function load() {
-      if (target && documentId) {
+      if (target) {
         const result = await manuscriptNative.readDocument(
-          { ...address, documentId, revisionId: target.revisionId },
+          { ...address, documentId: target.documentId, revisionId: target.revisionId },
           signal,
         );
         if (!active()) return;
@@ -210,8 +211,17 @@ export function ManuscriptList(props: Listing) {
     return () => controller.abort();
   }, [request, navigation, cursor, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
   useEffect(() => {
-    if (exact) preview.current?.focus();
-  }, [exact]);
+    if (documentId) {
+      if (exact) preview.current?.focus();
+      return;
+    }
+    if (loading || !request.target || !current()) return;
+    const focused = document.activeElement;
+    if (focused !== document.body && focused !== opener.current && focused?.isConnected) return;
+    const panel = exact ? preview.current : notice.current;
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView?.({ block: 'start' });
+  }, [exact, documentId, loading, request, current]);
 
   const expired = !request.target && cursor !== null && error?.kind === 'stale';
   const missing = page && request.focusChapter && !page.items.some((item) => item.documentId === request.focusChapter);
@@ -240,9 +250,18 @@ export function ManuscriptList(props: Listing) {
     load({ navigation: { ...from, staged }, ...(focusChapter ? { focusChapter } : {}) });
   }
   function inspect(target: HostedDocumentTarget, button: HTMLButtonElement) {
-    if (target.catalogueId !== catalogueId || target.documentId !== documentId) return;
+    if (target.catalogueId !== catalogueId) return;
+    // A draft list can inspect only one of its own admitted rows. History may also read the outline pin.
+    if (documentId ? target.documentId !== documentId : !page?.items.some((item) => item === target)) return;
     opener.current = button;
     load({ navigation: page?.navigation ?? navigation, target });
+  }
+  const chapterPreview = !documentId && request.target;
+  const chapterImage = useManuscriptImages(binding, chapterPreview ? exact ?? null : null, current);
+  function closeChapterPreview() {
+    setExact(undefined);
+    setError(undefined);
+    opener.current?.focus();
   }
   const listId = useId();
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
@@ -261,7 +280,7 @@ export function ManuscriptList(props: Listing) {
           {m.studio_book_history_pinned({}, options)}
         </Button>
       ) : null}
-      {loading ? (
+      {loading && !chapterPreview ? (
         <div role="status">
           {request.target
             ? m.studio_workspace_reading_version({}, options)
@@ -271,7 +290,7 @@ export function ManuscriptList(props: Listing) {
           {!page ? <Skeleton className="mt-2 h-5 w-2/3" /> : null}
         </div>
       ) : null}
-      {error ? (
+      {error && !chapterPreview ? (
         <div role="alert" className="studio-stack" ref={notice} tabIndex={-1}>
           <p>
             {expired
@@ -287,7 +306,7 @@ export function ManuscriptList(props: Listing) {
           ) : null}
         </div>
       ) : null}
-      {exact && current() ? (
+      {documentId && exact && current() ? (
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
           {head &&
@@ -362,33 +381,84 @@ export function ManuscriptList(props: Listing) {
               </time>
             );
             const description = `${listId}-${item.revisionId}`;
-            if (props.kind === 'chapters')
+            if (props.kind === 'chapters') {
+              const selected = chapterPreview === item;
+              const expanded = selected && !!(exact || error || loading);
+              const edit = () => props.open({
+                navigation: page.navigation,
+                documentId: item.documentId,
+                revisionId: item.revisionId,
+              });
               return (
-                <li key={item.revisionId} className="py-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-auto w-full justify-between gap-3 px-2 py-3 text-start whitespace-normal"
-                    aria-label={m.studio_book_edit_chapter({ title: item.title }, options)}
-                    aria-describedby={description}
-                    disabled={loading}
-                    ref={item.documentId === request.focusChapter ? chapterButton : undefined}
-                    onClick={() =>
-                      props.open({
-                        navigation: page.navigation,
-                        documentId: item.documentId,
-                        revisionId: item.revisionId,
-                      })
-                    }
-                  >
-                    <span className="grid min-w-0 gap-1 wrap-anywhere">
-                      <span className="text-base font-semibold">{item.title}</span>
-                      <span id={description}>{updated}</span>
-                    </span>
-                    <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-                  </Button>
+                <li key={item.documentId} className="min-w-0 max-w-[42rem] py-1">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-auto min-w-0 flex-1 justify-between gap-2 px-2 py-3 text-start whitespace-normal"
+                      aria-label={m.studio_book_edit_chapter({ title: item.title }, options)}
+                      aria-describedby={description}
+                      disabled={loading}
+                      ref={item.documentId === request.focusChapter ? chapterButton : undefined}
+                      onClick={edit}
+                    >
+                      <span className="grid min-w-0 gap-1 wrap-anywhere">
+                        <span id={description + '-title'} className="text-base font-semibold">{item.title}</span>
+                        <span id={description}>{updated}</span>
+                      </span>
+                      <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                    </Button>
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      variant="outline"
+                      aria-describedby={description + '-title'}
+                      aria-expanded={expanded}
+                      disabled={loading}
+                      onClick={(event) => expanded ? closeChapterPreview() : inspect(item, event.currentTarget)}
+                    >
+                      {expanded ? m.studio_workspace_preview_close({}, options) : m.studio_workspace_preview({}, options)}
+                    </Button>
+                  </div>
+                  {selected && loading ? <p role="status">{m.studio_workspace_reading_version({}, options)}</p> : null}
+                  {selected && error ? (
+                    <div ref={notice} tabIndex={-1} role="alert" className="studio-action-row outline-offset-4">
+                      <p>{m.studio_book_chapter_unavailable({}, options)}</p>
+                      <Button className="ui-control" variant="outline" type="button" onClick={() => load({ ...request })}>
+                        {m.own_drafts_retry_selection({}, options)}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {selected && exact && current() ? (
+                    <div
+                      ref={preview}
+                      tabIndex={-1}
+                      className="studio-stack mb-3 max-w-[42rem] rounded-md bg-muted/40 p-4 outline-offset-4"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+                          event.preventDefault();
+                          closeChapterPreview();
+                        }
+                      }}
+                    >
+                      <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
+                        <DocumentBody
+                          renderExtension={previewBookAtlas}
+                          document={exact.body}
+                          renderImage={chapterImage}
+                          locale={locale}
+                          visitKey={exact.revisionId}
+                        />
+                      </StudioDraftPreview>
+                      {exact.headRevisionId !== exact.revisionId ? <p role="status">{m.studio_draft_changed({}, options)}</p> : null}
+                      <Button type="button" className="ui-control w-fit" onClick={edit}>
+                        {m.studio_release_edit_draft({}, options)}
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               );
+            }
             return (
               <li key={item.revisionId} className="studio-section-heading py-3 wrap-anywhere">
                 <div className="min-w-0" id={description}>
@@ -413,7 +483,7 @@ export function ManuscriptList(props: Listing) {
         </ol>
       ) : null}
       <div className="studio-action-row">
-        {cursor || (error && request.target) ? (
+        {cursor || (documentId && error && request.target) ? (
           <Button className="ui-control" type="button" variant="outline" disabled={loading} onClick={() => move('first')}>
             {documentId ? m.studio_book_history_newest({}, options) : m.arc_entry_books_restart({}, options)}
           </Button>

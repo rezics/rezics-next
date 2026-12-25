@@ -62,6 +62,7 @@ async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
+  let interruptedPreview = scenario === 'conflict';
   let changed = scenario === 'changed-outline';
   const items: HostedOutlineWindowPage['items'] = [];
   const versions = new Map<string, ManuscriptView[]>();
@@ -293,6 +294,10 @@ async function manuscriptResponses(scenario: Scenario) {
       if (method === 'GET' && pathname === `${documents}/${documentId}/revisions`) return page(history);
       if (pathname !== `${documents}/${documentId}`) return missing();
       if (method === 'GET') {
+        if (interruptedPreview && documentId === id(76) && searchParams.has('revisionId')) {
+          interruptedPreview = false;
+          return Response.json({}, { status: 503 });
+        }
         const selected = searchParams.get('revisionId') ?? head.revisionId;
         const view = history.find((version) => version.revisionId === selected);
         if (!view) return missing();
