@@ -127,6 +127,12 @@ prompt. Members use the live Follow control. When opening a Subject from a colle
 Back to collection link above the work, including on companion views. On return visibly mark the exact
 focused item for touch and keyboard.
 
+On mixed pages, show the available media and counts directly for up to four types. Use a selector for
+larger sets. Count occurrences on this page after hiding finished works. Narrowing and title order affect
+only the reader's view. Keep both through List/Grid and an in-tab return to the same available occurrence
+with the same viewer, locale, page address, revision and ordered identities. A new cursor starts in the
+curator's order with all types. Never encode a local narrowing in public links or native membership reads.
+
 Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 

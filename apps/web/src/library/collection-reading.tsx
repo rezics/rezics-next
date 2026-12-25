@@ -98,6 +98,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   returnSource,
   admitInitialReturn,
   onReferenceNavigate,
+  typeSelection,
   viewerProjection,
   collection,
   shareMembers,
@@ -129,7 +130,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   memberReturnHref?: (member: Member) => string | undefined;
   returnSource?: object | undefined;
   admitInitialReturn?: boolean | undefined;
-  onReferenceNavigate?: (() => void) | undefined;
+  onReferenceNavigate?: ((anchor: HTMLAnchorElement) => void) | undefined;
+  typeSelection?: { type: string; change: (type: string) => void };
   viewerProjection?: CollectionViewerProjection;
   collection?: { builtinKind?: string | null };
   shareMembers?: CollectionMemberShare | undefined;
@@ -215,17 +217,21 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     source: object | undefined;
     type: string;
   }>();
-  const pageType =
+  const localType =
     pageReady && typeChoice?.pageKey === pageKey && typeChoice.members === members && typeChoice.source === returnSource
       ? typeChoice.type
       : '';
   useEffect(() => {
-    if (!pageType) setTypeChoice(undefined);
-  }, [pageType]);
-  const pageTypes = [
-    { value: 'all', label: m.library_subject_chooser_all_types() },
-    ...Array.from(types, ([value, label]) => ({ value, label })),
-  ];
+    if (!localType) setTypeChoice(undefined);
+  }, [localType]);
+  const selectedType = typeSelection?.type ?? localType;
+  const pageType = types.size > 1 && types.has(selectedType) ? selectedType : '';
+  function chooseType(value: string) {
+    const type = types.has(value) ? value : '';
+    if (typeSelection) typeSelection.change(type);
+    else setTypeChoice(type ? { pageKey, members, source: returnSource, type } : undefined);
+    setSelection(undefined);
+  }
   const homogeneous =
     presentationKind &&
     presentationLabel &&
@@ -233,14 +239,20 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   const labels = members.map(({ subject }) =>
     subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined,
   );
-  const positions = collectionPagePositions(
+  const available = collectionPagePositions(
     labels.map((label) => label?.text),
     order,
     locale,
-  ).filter(
-    (index) =>
-      (!hideFinished || !completedPositions.has(index)) && (!pageType || members[index]?.subject?.type === pageType),
-  );
+  ).filter((index) => !hideFinished || !completedPositions.has(index));
+  const pageTypes = [
+    { value: 'all', label: m.library_subject_chooser_all_types(), count: available.length },
+    ...Array.from(types, ([value, label]) => ({
+      value,
+      label,
+      count: available.filter((index) => members[index]?.subject?.type === value).length,
+    })),
+  ];
+  const positions = pageType ? available.filter((index) => members[index]?.subject?.type === pageType) : available;
   const visibleMemberCount = positions.length;
   const showPositionScope = positionScope !== 'first' || order !== 'original' || hideFinished || !!pageType;
   const matches = find
@@ -302,7 +314,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             showNote={!exactOccurrence}
             onReferenceNavigate={(anchor) => {
               admitReferenceReturn(anchor);
-              onReferenceNavigate?.();
+              onReferenceNavigate?.(anchor);
             }}
           />
         </MemberReadingDetail>
@@ -387,10 +399,18 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 
   const onReadNavigate = (event: MouseEvent<HTMLElement>) => {
     const anchor = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-    if (anchor && new URL(anchor.href).searchParams.has('via')) {
+    if (
+      anchor &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      event.button === 0 &&
+      new URL(anchor.href).searchParams.has('via')
+    ) {
       // The compact item owns the exact occurrence anchor independently of its opened detail.
       admitReferenceReturn(anchor);
-      onReferenceNavigate?.();
+      onReferenceNavigate?.(anchor);
     }
   };
 
@@ -484,18 +504,45 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 has-[>.sr-only:only-child]:contents">
           <p
             data-slot="collection-reading-position-scope"
-            className={showPositionScope ? 'text-xs leading-relaxed text-muted-foreground' : 'sr-only'}
+            className={showPositionScope ? 'text-xs leading-relaxed text-muted-foreground sm:order-last' : 'sr-only'}
           >
             {collectionPositionScopeMessage(positionScope)}
           </p>
-          {types.size > 1 && (
+          {!showPositionScope && types.size > 1 && (
+            <span aria-hidden className="order-last hidden text-xs text-muted-foreground sm:inline">
+              {m.library_subject_chooser_types()}
+            </span>
+          )}
+          {types.size > 1 && types.size <= 4 && (
+            <div
+              role="group"
+              aria-label={m.library_subject_chooser_types()}
+              className="flex max-w-full flex-wrap items-center gap-1"
+            >
+              {pageTypes.map(({ value, label, count }) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="sm"
+                  variant={(pageType || 'all') === value ? 'default' : 'ghost'}
+                  className="ui-control-sm max-w-full gap-1 whitespace-normal wrap-anywhere px-2"
+                  data-page-type={value}
+                  aria-pressed={(pageType || 'all') === value}
+                  onClick={() => chooseType(value)}
+                >
+                  {value === 'all' ? m.library_state_all() : label}{' '}
+                  <span className="tabular-nums opacity-75">{count}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+          {types.size > 4 && (
             <Select
               value={pageType || 'all'}
               items={pageTypes}
               onValueChange={(value) => {
                 if (!value) return;
-                setTypeChoice(types.has(value) ? { pageKey, members, source: returnSource, type: value } : undefined);
-                setSelection(undefined);
+                chooseType(value);
               }}
             >
               <SelectTrigger
@@ -506,9 +553,9 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
               </SelectTrigger>
               <SelectContent align="end" alignItemWithTrigger={false}>
                 <SelectGroup>
-                  {pageTypes.map(({ value, label }) => (
+                  {pageTypes.map(({ value, label, count }) => (
                     <SelectItem key={value} value={value}>
-                      {label}
+                      {label} · {count}
                     </SelectItem>
                   ))}
                 </SelectGroup>
