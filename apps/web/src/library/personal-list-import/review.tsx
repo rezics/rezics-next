@@ -119,7 +119,12 @@ export function VndbReviewPage({
             <li key={`${snap.uploadId}:${row.ordinal}`}>
               <VndbRowReview
                 row={row}
-                busy={busy || snap.cancelled || row.decision?.status === 'applying'}
+                busy={
+                  busy ||
+                  snap.cancelled ||
+                  row.decision?.status === 'applying' ||
+                  row.scoreDecision?.status === 'applying'
+                }
                 {...(scoreNotice ? { scoreNotice } : {})}
                 onReview={onReview}
               />

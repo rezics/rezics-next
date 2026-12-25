@@ -88,6 +88,7 @@ type Scenario =
   | 'library'
   | 'signed-out'
   | 'cleanup-unknown'
+  | 'refused-review'
   | 'cleanup-missing'
   | 'cleanup-unavailable';
 function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
@@ -103,7 +104,7 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
     const matched =
       scenario === 'changed'
         ? vndbLifecycleChangedRow()
-        : scenario === 'score' || scenario === 'results' || scenario === 'jump'
+        : scenario === 'refused-review' || scenario === 'score' || scenario === 'results' || scenario === 'jump'
           ? vndbLifecycleReviewedRow()
           : vndbLifecyclePreviewRow();
     const zero = vndbLifecycleZeroClearRow();
@@ -121,11 +122,19 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
       };
     }
     const page = vndbLifecyclePage([matched, zero, { ...vndbLifecycleUnmatchedRow(), ordinal: 2 }]);
+    let firstReview = true;
     let firstApply = true;
     let firstCleanup = true;
     const base = vndbLifecyclePort(page);
     return {
       ...base,
+      async review(command) {
+        if (scenario === 'refused-review' && firstReview) {
+          firstReview = false;
+          return { kind: 'unavailable', status: 503 };
+        }
+        return base.review(command);
+      },
       async apply(command) {
         if (firstApply) {
           firstApply = false;
@@ -160,6 +169,12 @@ function VndbImportStory({ scenario = 'upload' }: { scenario?: Scenario }) {
   return (
     <PatternStory path="/library/import-vndb" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <aside className="mx-auto max-w-5xl space-y-2 border-b p-4 text-sm">
+        {scenario === 'refused-review' ? (
+          <p>
+            Change the first row’s vote or Library status. The first replacement fails. Refresh the page to inspect what
+            remains selected, then save a new choice.
+          </p>
+        ) : null}
         {scenario.startsWith('cleanup-') ? (
           <p>
             Choose Replace XML export and submit the sample. The first removal is not acknowledged. Retry that removal,
@@ -325,3 +340,5 @@ export const OtherViewer: Story = { args: { scenario: 'signed-out' } };
 export const ReplacementCleanupMissing: Story = { args: { scenario: 'cleanup-missing' } };
 export const ReplacementCleanupUnknown: Story = { args: { scenario: 'cleanup-unknown' } };
 export const ReplacementCleanupUnavailable: Story = { args: { scenario: 'cleanup-unavailable' } };
+
+export const RefusedReplacementReview: Story = { args: { scenario: 'refused-review' } };

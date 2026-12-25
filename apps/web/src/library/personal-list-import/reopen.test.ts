@@ -301,3 +301,51 @@ test('an explicit match refreshes the native target and vote without replacing t
   expect(snap.page?.rows[0]?.decision?.progress).toBeNull();
   expect(snap.selectedEffects).toBe(1);
 });
+
+test('refused VNDB replacement cannot restore its former vote from the same upload', async () => {
+  const { vndbLifecycleReviewedRow } = await import('./lifecycle');
+  const row = vndbLifecycleReviewedRow();
+  const { journey } = setup([row]);
+  expect((await journey.reopen(address)).selectedEffects).toBe(2);
+  const refused = await journey.review({
+    ordinal: 0,
+    action: 'score',
+    targetId,
+    questionId: row.nativeScore.question!.id,
+    questionRevision: row.nativeScore.question!.revision,
+    selection: { kind: 'vote', units: 0 },
+    consent: 'adopt-native-vote',
+  });
+  expect(refused.notice?.kind).toBe('unavailable');
+  expect((await journey.loadPage(0)).page?.rows[0]?.scoreDecision).toBeNull();
+  const current = await journey.reopen(address);
+  expect(current.unattemptedEffects.map((effect) => effect.kind)).toEqual(['entry-state']);
+  expect(row.scoreDecision?.status).toBe('reviewed');
+  await journey.review({ ordinal: 0, action: 'skip' });
+  expect((await journey.loadPage(0)).selectedEffects).toBe(0);
+});
+
+test('a changed match does not keep the former target or vote while its page is unavailable', async () => {
+  const { vndbLifecycleReviewedRow } = await import('./lifecycle');
+  const row = vndbLifecycleReviewedRow();
+  const next = { ...row.decision!, targetId: crypto.randomUUID(), reviewId: crypto.randomUUID() };
+  let refreshed = false;
+  const { journey, page } = setup([row], {
+    review: async () => ({ kind: 'reviewed', value: next }),
+    page: async () => {
+      if (refreshed) return { kind: 'unavailable', status: 503 };
+      refreshed = true;
+      return { kind: 'page', value: page };
+    },
+  });
+  await journey.reopen(address);
+  const current = await journey.review({
+    ordinal: 0,
+    action: 'state',
+    targetId: next.targetId,
+    state: 'playing',
+    replace: false,
+  });
+  expect(current.page?.rows[0]).toMatchObject({ target: null, scoreDecision: null, decision: next });
+  expect(current.unattemptedEffects.map((effect) => effect.targetId)).toEqual([next.targetId]);
+});
