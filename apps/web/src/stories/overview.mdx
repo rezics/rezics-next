@@ -1,5 +1,6 @@
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import './overview.css';
+import { OverviewFilter } from './overview-filter';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
 
@@ -8,6 +9,8 @@ import { BuildMetadata } from './build-metadata';
 # Storybook catalogue
 
 Choose a task. Change the language in the toolbar. Use Back to return here.
+
+<OverviewFilter>
 
 <nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-directory" aria-label="Catalogue examples">
   <div className="catalogue-labels" aria-hidden="true">
@@ -240,6 +243,8 @@ Reset **Tag filters** if an example is missing.
 
 In **Account home**, set **identity** to **recovers-on-retry** in Controls and choose **Retry account check**.
 The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/development/page-stories.md) tracks implemented and pending outcomes.
+
+</OverviewFilter>
 
 ## Review and share a state
 
