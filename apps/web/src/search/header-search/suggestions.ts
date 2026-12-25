@@ -15,12 +15,16 @@ export type HeaderSuggestionLoader = (
   fields?: readonly [string, string][],
 ) => Promise<SuggestionResult>;
 
-/** The prefix operation can express one exact Book catalogue type and ordered display languages. */
-export function admittedBookSuggestionType(fields: readonly [string, string][] = []): string | undefined {
+/** Only combine one supported type with display languages and an independently checked resource. */
+export function admittedSuggestionType(fields: readonly [string, string][], scoped: boolean): string | undefined {
   let type: string | undefined;
   for (const [key, value] of fields) {
-    if (key === 'syntax' || key === 'language') continue;
-    if (key !== 'type' || type !== undefined || !BOOK_CATALOGUE_TYPES.some((admitted) => admitted === value))
+    if (key === 'syntax' || key === 'language' || (scoped && key === 'filter')) continue;
+    if (
+      key !== 'type' ||
+      type !== undefined ||
+      (value !== 'schema:Person' && !BOOK_CATALOGUE_TYPES.some((admitted) => admitted === value))
+    )
       return undefined;
     type = value;
   }
@@ -52,7 +56,19 @@ function suggestionUrl(
   const params = new URLSearchParams({ q: query, locale });
   const filters = (fields ?? []).filter(([key]) => key === 'filter').map(([, value]) => value);
   if (includeFilter && filters.length > 1) throw problem(400, 'invalid_request', 'Use one complete search filter');
-  if (includeFilter && filters.length === 1) params.set('filter', filters[0]!);
+  const filter = includeFilter ? filters[0] : undefined;
+  if (fields?.some(([key]) => key === 'type')) {
+    const type = admittedSuggestionType(fields, includeFilter);
+    if (!type) throw problem(422, 'unsupported_query', 'This typeahead query is unavailable');
+    const predicate = { type: { in: [type] } };
+    if (filter) {
+      if (!parseSearchResourceScope(filter).scope)
+        throw problem(503, 'scoped_suggestions_unavailable', 'Scoped suggestions are unavailable');
+      const document = JSON.parse(filter);
+      // Keep the resource a direct conjunct for exact scope admission.
+      params.set('filter', JSON.stringify({ and: [...(document.and ?? [document]), predicate] }));
+    } else params.set('filter', JSON.stringify(predicate));
+  } else if (filter) params.set('filter', filter);
   for (const [key, value] of fields ?? []) if (key === 'language') params.append('language', value);
   return params;
 }
@@ -80,11 +96,6 @@ async function requestSuggestions(signal: AbortSignal, params: URLSearchParams):
 export const loadGlobalHeaderSuggestions: HeaderSuggestionLoader = async (query, locale, signal, scope, fields) => {
   if (scope) throw new Error('Scoped suggestions are unavailable');
   const params = suggestionUrl(query, locale, fields, false);
-  if (fields?.some(([key]) => key === 'type')) {
-    const type = admittedBookSuggestionType(fields);
-    if (!type) throw problem(422, 'unsupported_query', 'This typeahead query is unavailable');
-    params.set('filter', JSON.stringify({ type: { in: [type] } }));
-  }
   return requestSuggestions(signal, params);
 };
 

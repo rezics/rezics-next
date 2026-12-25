@@ -88,9 +88,10 @@ New header text queries use that preference on routes that accept Search syntax.
 history and authored text presets carry their existing syntax. Structured route filters and scopes remain independent.
 Ordinary prefixes keep their admitted suggestions in either mode. An operator expression skips the plain-text
 prefix loader, and unsuccessful submission shows the shared grammar diagnosis beside the query.
-An unscoped draft with one exact Book catalogue type sends that type as a native suggestion filter through the
-same reader-bound BFF. Extra predicates, repeated types and types outside the Book catalogue skip this typed
-prefix path. The existing owner retires suggestions when the type or the reader changes.
+Book catalogue types and Person can narrow a prefix on their own or within a Realm or Collection.
+Send one filter containing the type and every scoped clause. Keep the verified resource as a direct
+conjunct. Repeated types, unsupported types and fields the prefix operation cannot represent suppress
+that read. The suggestion owner retires results when the type, scope or reader changes.
 
 Native suggestion pages are admitted whole before BFF truncation or type-label enrichment; invalid native data is
 dependency-unavailable, with no partial ready page. Header suggestion ownership follows query, locale, the full value of
@@ -204,7 +205,9 @@ when the workspace reader changes, and never mount a public fallback for a pendi
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
 properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared
-Avatar for the scope identity. Bound the visible return action to two lines, keep both ends of long names
+Avatar for the scope identity. Keep the scope next to a nonempty query in the phone trigger, reserving
+room for both. Without a current name, show the localized resource kind and a short ID. The exact ID
+stays in the applied predicate and Search options. Bound the visible return action to two lines, keep both ends of long names
 and preserve the full accessible name. Entering a page seeds its draft. A committed result URL, including browser
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 

@@ -147,6 +147,7 @@ export const ScopedAccessibleNaming: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toBeVisible());
     const queryName = trigger.innerText.replace(/\s+/gu, ' ').trim();
+    await expect(queryName).toBe(`${scope.name} · Scoped draft`);
     await expect(trigger).toHaveAccessibleName(queryName);
     await expect(trigger).toHaveAttribute('aria-label', queryName);
     await expect(trigger).toHaveAccessibleDescription(m.header_search_keyboard_help());
