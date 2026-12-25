@@ -1820,6 +1820,27 @@ the statement and appeal deadline, but not the decider identity. An unrelated ac
 marks the target's open reports `actioned`; a moderator can instead mark an open report `dismissed`. A report
 receives at most one outcome and one outcome notice. A later takedown does not replace an already dismissed outcome.
 
+### Reports about one Post revision
+
+For a pending Post report, exact inspection offers `canRestrictRevision` only with current takedown advice
+and a readable, matching revision without a live restriction. The moderator can restrict that version through
+`posts/{id}:restrictRevision`. A public restriction leaves independent read grants in force. A hard restriction
+also blocks those readers. The command checks authority and the exact Post and revision under the Post lock.
+A whole-Post takedown still uses the separately reviewed current revision.
+
+An exact restriction marks only matching Post reports submitted by decision time as `actioned`. It leaves reports without a
+revision, reports of other versions and Thread reports open. The committed effect uses the existing bounded
+target pages and per-decision checkpoint. A delayed Post projection reads one submitted reference and seeks the
+newest whole-Post and matching revision decision separately through `post_report_decisions`. The report home
+rechecks applicability before settlement. A reversal leaves this historical disposition intact.
+
+The affected author's receipt, moderator history and appeal review carry the original `revisionId` and
+`postRestriction` mode through reversal. The existing source queries join one retained restriction by routed
+decision key. These fields describe the original decision only. The current Post and any individual version
+remain subject to independent disclosure.
+
+### Exact decision reads
+
 Decision: a source change during an exact read retires that read; reopen the same decision ID to observe the current appeal or placement.
 
 Decision: the exact GET retains its top-level decision fields and adds closed `viewer` advice plus `targetContext`;

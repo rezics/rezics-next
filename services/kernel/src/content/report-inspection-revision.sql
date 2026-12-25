@@ -1,7 +1,11 @@
 WITH selected AS (
   SELECT :target_kind::text AS target_kind, :target_id::uuid AS target_id
 )
-SELECT revision.post_id, revision.thread_id
+SELECT revision.post_id, revision.thread_id,
+       NOT EXISTS (
+         SELECT FROM content.post_revision_restriction r
+         WHERE r.route=revision.route AND r.revision_id=revision.revision_id AND r.lifted_at IS NULL
+       ) AS unrestricted
 FROM content.revision AS revision
 CROSS JOIN selected
 WHERE revision.route = :route::integer
