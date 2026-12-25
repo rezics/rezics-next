@@ -38,29 +38,43 @@ member window and link destination. Equal levels retain explicit reveal consent.
 including a revealed member now admitted by preferences, keeps the same mounted child and native read.
 Keyboard return uses the surviving visible link or current heading, and intervening focus/pointer activity
 cancels that intent. Shared SpoilerBlur keeps the same visible child mounted when preferences lift the gate.
-The arc checks its current reading on activation and retires the selected member on concealment.
+The arc checks its current reading on activation. A reader can hide a revealed row again. Hiding a work
+unmounts its appearances, including any revealed character and related sources.
 
-Decision: public destinations open in a new tab, retaining the originating work or arc's exact mounted window;
-keyboard return restores its still-meaningful link or the reader heading. Only one member appearance window is
-open at a time, and its Back action restores the member control. Existing correction/classification owners retain
-all edits, ballot state, unknown-command and review recovery. Current Character destinations retain their owners.
+The arc overview leads with Works in this arc. A member work leads back through Story arcs. Other selections
+use their released labels. Pair the title with a range only for a single unambiguous text value at each end.
+An open, repeated or unknown endpoint keeps the original separate facts. Positions follow the supplied data.
+Never reinterpret a part as an available chapter or a route to the reader. The destination work owns reading
+and Contents. Public links open in a new tab so the originating work or arc keeps the exact mounted page and
+reveals. Keyboard return restores the surviving link or the reader heading.
 
-Decision: Previous reads the most recently admitted prior address again; Start clears the trail on success.
-Fresh stream discovery deliberately drops a rejected stream/cursor and asks the current native Subject for its
-released streams, preserving the exact arc filter for a member window. It never clears whole-reading retirement.
+Characters opens only the appearances filtered to this work and this arc. Connection details opens the holder,
+direction, remaining qualifiers and grouped references separately. Each action closes the other panel. Close
+or Escape returns to the same Characters control. Each accepted replacement resets selection, disclosure and
+child state even for an equal response. Changing stream closes the child immediately. Existing correction and
+classification owners retain edits, ballot state, unknown-command and review recovery.
 
-Each disclosed row shows the stated position and range. Inspection shows the named holder, direction,
-remaining qualifiers and grouped references. Opening a member selects that same assertion. Each accepted replacement,
-even an equal response, clears selection, reveal consent and child state. Changing stream closes the child at
-once. Previous and Start remain deliberate recovery choices after unavailable continuation; the alert names the failed
-action and marks the retained page. Retry reuses the exact address without exposing opaque cursors. Withheld/invalid results remove rows and
-all row targets, leaving exact Retry, current-stream discovery and the current Subject loader.
+On a multipage list show all admitted rows before Next. Use local expansion only for a single page.
+Previous rereads the last accepted address. Offer Start when it leads further back than Previous or when the
+first page is still catching up. Start clears the trail on success. Paging returns focus to the list heading
+unless the reader has moved on. Keep alternative relations after the paging controls.
+
+Choose one recovery for the failed read.
+
+- An interruption retains the current page when present. Identify the failed action and keep Retry bound to
+  its exact address. Ordinary navigation through earlier admitted pages remains available.
+- A refused or invalid listing removes all rows and targets. Both native listing endpoints report a rejected
+  cursor as HTTP 400. Open the current list asks the Subject for the available streams again, without the
+  rejected cursor or stream. It preserves the exact arc filter in a member window.
+- If the base read itself is refused, offer the current Subject loader or let the reader close the child.
+  Unsupported definitions lead to the existing Details path. A retired reading can only reload its Subject.
 
 Keyboard opening focuses the child only while the original opener still has focus; pointer opening and read
 settlement do not move focus. Close checks the original child lease before changing selection or restoring its
 current opener. Hiding its spoiler gate retires that child. Removed current content can fall back to the current
 heading only while focus remains unclaimed. Tab-return intent is cancelled by intervening focus/pointer activity.
-The installed browser observation/cache subscription and retiring address lease fence equal-success session,
+The cache observer records authority changes in-stack and publishes to React after that stack.
+The address lease fences equal-success session,
 exposure, source, prepared-settings, Context, Realm, locale and page-departure replacements. Retired readings offer a fresh
 Subject load; they cannot be revived by Retry or a matching payload.
 
@@ -81,10 +95,10 @@ plus object overhead); no prior row bodies, source objects or reveal consent are
 input; normalized JS objects and transport overhead add to these serialized bounds. Projection and rendering
 are O(admitted bytes + rows), independent of total arc size.
 
-Authored stories exercise the disclosed journey, unsupported definitions and unavailable continuation. They are
-source examples, not native publication or rendered passes. Focused tests use generated native client seams and
-mounted keyboard/spoiler/retirement journeys. Wrapping shell components, theme tokens and all eight
-existing locales support phone390/desktop1280. Native/browser acceptance remains deferred to integration.
+The routed Manga visit follows The Observatory Line to an exact volume and character in separate tabs.
+Recovery stories split those volumes into two native-shaped pages and interrupt the first continuation once.
+The isolated reader exercises independent spoiler gates and missing configuration. These are synthetic reads.
+Focused tests use generated native client seams and mounted keyboard, spoiler and retirement journeys.
 
 Preparation regressions extend `story-arc-reader-view.test.tsx` (first default/non-default settings, equal observations,
 visible child identity, concealment, keyboard return, pending continuation and later A/B/A retirement) and

@@ -171,6 +171,18 @@ type ChapterBody = {
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
 
+// Short excerpts follow the eight repeating chapter titles of After the Last Tram.
+const tramExcerpts = [
+  'The last tram was heading north. Nao checked the map again. Until tonight every line had ended at the river.',
+  'In the margin, in the same small hand that had numbered the stations, someone had written Kiri’s name.',
+  'They took the long way through town so that Nao could count the lights in the windows. One went out each time the conductor rang the bell.',
+  'At first light the tracks turned silver. Kiri held the photograph up to the window and watched the rails meet their reflection.',
+  'At the end of the line Kiri stepped onto the platform and held out a hand. “Wait,” Nao said. In the photograph they were both still on the tram.',
+  'Beyond the old crossing stood a row of signal lamps. Nao could hear the clicking of a camera as each one lit up.',
+  'The rain drummed on the station roof. Kiri spread the damp timetable across the bench and traced a message in the running ink.',
+  'The map of the outer district had one more fold. Behind it Nao found a pencilled path from the last stop to the observatory.',
+];
+
 function chapterBody(series: Catalogue['series'], number: number): Promise<ChapterBody> {
   const key = `${series.kind}:${number}`;
   const existing = generatedChapters.get(key);
@@ -192,7 +204,7 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
     const text =
       series.kind === 'classic'
         ? `Reading sample for chapter ${number}. In the courtyard, a breeze turned the pages of an open book. A petal settled between the leaves and kept the reader’s place.`
-        : `This is generated chapter ${number} of ${series.label}, a catalogue stress-test fixture.`;
+        : tramExcerpts[(number - 1) % tramExcerpts.length]!;
     const canonical = serializeDocument({
       version: documentVersion,
       profile: 'text',

@@ -1,33 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { mangaSubjects, prepareNarrativeShowcase } from '../../../kernel/fake/a-narrative-showcase';
-import accounts from '../../../kernel/recorded/accounts.json';
-import { getLocale } from '../../../paraglide/runtime.js';
-import { subjectViewHref } from '../../../subject/subject-href';
-import { PageStory } from '../../page';
-
-function MangaShowcase({
-  entry = 'series',
-  view = 'overview',
-  member = false,
-}: {
-  entry?: keyof typeof mangaSubjects;
-  view?: 'overview' | 'contents';
-  member?: boolean;
-}) {
-  const subject = mangaSubjects[entry];
-  return (
-    <PageStory
-      path={subjectViewHref({ id: subject.id, label: subject.labels.en! }, getLocale(), view)}
-      visitor={member ? 'Signed In' : 'Signed Out'}
-      {...(member ? { accountId: accounts.accounts[0]!.id } : {})}
-      credentialMode={member ? 'session' : 'anonymous'}
-      previewNewTabs
-      prepareFixture={prepareNarrativeShowcase}
-      audienceFixture="manga"
-      ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
-    />
-  );
-}
+import { MangaShowcase } from './manga-showcase';
 
 const meta = {
   title: 'Subjects/Manga/Overview',

@@ -4,9 +4,10 @@ import { catalogueExamples } from './catalogue-showcase';
 
 // Reuse the published catalogue fixture so each volume opens its own twelve chapters.
 // Only these stories enrich its otherwise sparse Subject records with art and credits.
-let visit: object | undefined;
-export function prepareNarrativeShowcase() {
-  const current = {};
+export type ArcInterruption = 'invalid' | 'withheld' | 'unavailable';
+let visit: { interruption: ArcInterruption | undefined; interrupted: boolean } | undefined;
+export function prepareNarrativeShowcase(interruption?: ArcInterruption) {
+  const current = { interruption, interrupted: false };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -91,22 +92,33 @@ const artwork = new Map([
   [arc.id, 5],
   ...volumes.map((volume, index) => [volume.id, [5, 1, 8, 10, 3, 9, 2, 7][index]!] as const),
 ]);
+const items = [
+  series,
+  sparse,
+  arc,
+  ...volumes,
+  item(21, 'schema:Person', 'Rei Miyata'),
+  item(22, 'schema:Person', 'Noa Hara'),
+  item(23, 'schema:Organization', 'Lantern Press'),
+  item(24, 'skos:Concept', 'Fantasy'),
+  item(25, 'skos:Concept', 'Night trains'),
+  item(26, 'skos:Concept', 'Time travel'),
+  item(27, 'wd:Q95074', 'Nao'),
+  item(28, 'wd:Q95074', 'Kiri'),
+];
+export const mangaSubjectIds = new Set(items.map((item) => item.id));
 export const routes = catalogueRoutes({
   active: () => !!visit,
-  items: [
-    series,
-    sparse,
-    arc,
-    ...volumes,
-    item(21, 'schema:Person', 'Rei Miyata'),
-    item(22, 'schema:Person', 'Noa Hara'),
-    item(23, 'schema:Organization', 'Lantern Press'),
-    item(24, 'skos:Concept', 'Fantasy'),
-    item(25, 'skos:Concept', 'Night trains'),
-    item(26, 'skos:Concept', 'Time travel'),
-    item(27, 'wd:Q95074', 'Nao'),
-    item(28, 'wd:Q95074', 'Kiri'),
-  ],
+  items,
+  // Recovery visits split the same disclosed works across two pages and interrupt only the first continuation.
+  listing: (subject, query) => {
+    if (!visit?.interruption || subject !== arc || query.get('property') !== 'rezics:storyArc') return;
+    if (query.has('cursor') && !visit.interrupted) {
+      visit.interrupted = true;
+      return { status: visit.interruption === 'invalid' ? 400 : visit.interruption === 'withheld' ? 404 : 503 };
+    }
+    return { limit: 2 };
+  },
   cover: (subject) => {
     const number = artwork.get(subject.id);
     return number ? discoveryArtwork(`0193c100-0001-7000-8000-${String(number).padStart(12, '0')}`, '#214053') : null;

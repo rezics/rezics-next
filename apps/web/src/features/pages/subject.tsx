@@ -2306,6 +2306,7 @@ export function SubjectPage({
           (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
           (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
           <StoryArcOverview
+            arcSubject={read.subject.type === 'wd:Q2620972'}
             source={page}
             reader={page.requestedReader ?? null}
             settings={reader}

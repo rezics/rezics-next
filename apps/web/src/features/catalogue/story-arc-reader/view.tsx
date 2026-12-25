@@ -1,20 +1,10 @@
-import {
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { Cover } from '@rezics/ui/cover';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
-import { OverviewContext } from '../../pages/overview-context';
-import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
+import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { countFromLinks } from '../../count';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -35,7 +25,7 @@ import type { ArcAddress, ArcRead, ArcStream, ArcTransport } from './model';
 const action = 'ui-control justify-start text-start';
 const detailAction = cn(
   buttonVariants({ variant: 'ghost', size: 'sm' }),
-  'ui-control-sm min-h-11 text-start text-muted-foreground aria-expanded:bg-accent',
+  'ui-control-sm min-h-11 scroll-mt-32 scroll-mb-20 text-start text-muted-foreground aria-expanded:bg-accent',
 );
 const button = cn(buttonVariants({ variant: 'outline' }), action);
 const linkClassName = cn(buttonVariants({ variant: 'link' }), action, 'underline');
@@ -50,6 +40,7 @@ type Props = {
   reader: string | null;
   settings?: Reader | undefined;
   initial?: ArcRead;
+  arcSubject?: boolean;
 };
 
 export function StoryArcReader(props: Props) {
@@ -80,13 +71,31 @@ export function StoryArcReader(props: Props) {
       heading.current?.focus();
   }, [reading.key, reading.available]);
   const o = { locale: props.locale as never };
+  const renderHeading = (page?: Ready) => {
+    const stream = page?.stream;
+    const membership = stream?.property === 'rezics:storyArc';
+    const works = stream ? membership && stream.direction === 'inverse' : props.arcSubject;
+    const other = stream && !membership ? stream.label : undefined;
+    return (
+      <OverviewHeading
+        headingId={headingId}
+        title={other?.text || (works ? m.arc_reader_works({}, o) : m.arc_reader_title({}, o))}
+        titleLang={other?.lang ?? undefined}
+        headingProps={{ ref: heading, tabIndex: -1 }}
+        headingClassName="scroll-mt-32"
+        count={
+          page &&
+          stream && <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={props.locale} />
+        }
+      />
+    );
+  };
   return (
-    <OverviewSection
+    <section
       ref={section}
       data-slot="story-arc-reader"
-      headingId={headingId}
-      title={m.arc_reader_title({}, o)}
-      headingProps={{ ref: heading, tabIndex: -1 }}
+      aria-labelledby={headingId}
+      className={sectionClass}
       onFocusCapture={(event) => {
         focused.current = event.target;
       }}
@@ -96,16 +105,20 @@ export function StoryArcReader(props: Props) {
           key={reading.key}
           {...props}
           settings={settings}
+          renderHeading={renderHeading}
           current={reading.current}
           focusHeading={() => heading.current?.focus()}
         />
       ) : (
-        <div className="space-y-3" role="status">
-          <p>{m.arc_reader_unavailable({}, o)}</p>
-          <SubjectRecovery {...props} />
-        </div>
+        <>
+          {renderHeading()}
+          <div className="space-y-3" role="status">
+            <p>{m.arc_reader_unavailable({}, o)}</p>
+            <SubjectRecovery {...props} />
+          </div>
+        </>
       )}
-    </OverviewSection>
+    </section>
   );
 }
 
@@ -119,6 +132,7 @@ function SubjectRecovery({ id, locale, realm }: Pick<Props, 'id' | 'locale' | 'r
 
 type WindowProps = Omit<Props, 'source' | 'reader'> & {
   arc?: string;
+  renderHeading?: (page?: Ready) => ReactNode;
   current: () => boolean;
   focusHeading: () => void;
 };
@@ -141,6 +155,7 @@ function ArcWindow({
   settings = defaultReader,
   initial,
   arc,
+  renderHeading,
   current,
   focusHeading,
 }: WindowProps) {
@@ -150,6 +165,7 @@ function ArcWindow({
   const memberRef = useRef<Member | null>(null);
   const origin = useRef<{ target: HTMLAnchorElement | null; lease: AddressLease } | null>(null);
   const focusAfter = useRef<Element | null>(null);
+  const pageOpener = useRef<HTMLButtonElement | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const beforeReplace = () => {
     // Restore only focus which actually belonged to removed content; later interaction cancels it.
@@ -163,7 +179,6 @@ function ArcWindow({
   };
   const base: ArcAddress = { id, context, ...(arc ? { arc } : {}) };
   const rowId = useId();
-  const inSubject = useContext(OverviewContext)?.subject === id;
   const windowRead = useArcWindow({ base, initial, transport, current, beforeReplace });
   const { page, failure, busy, version, episode } = windowRead;
   const kindLabel = (kind: ArcStream['kind']) =>
@@ -196,12 +211,23 @@ function ArcWindow({
         return m.arc_reader_discover({}, o);
     }
   };
-  const restart = windowRead.accepted?.address.cursor || failure || !page?.caughtUp;
+  // At the second page Previous already leads to the start of this stream.
+  const restart =
+    windowRead.previous?.cursor || (!windowRead.previous && (windowRead.accepted?.address.cursor || !page?.caughtUp));
   const isCurrent = () => current() && episode.current();
   const callbacks = useRef({ current: isCurrent, focusHeading });
   callbacks.current = { current: isCurrent, focusHeading };
   useLayoutEffect(() => {
     if (origin.current && !origin.current.target?.isConnected) origin.current.target = null;
+    // Paging can leave the same button mounted below an entirely different list.
+    if (!busy && pageOpener.current) {
+      const opener = pageOpener.current;
+      pageOpener.current = null;
+      if (isCurrent() && (document.activeElement === opener || document.activeElement === document.body)) {
+        focusAfter.current = null;
+        focusHeading();
+      }
+    }
     const removed = focusAfter.current;
     if (removed && !removed.isConnected) {
       focusAfter.current = null;
@@ -222,6 +248,8 @@ function ArcWindow({
         callbacks.current.focusHeading();
     };
     const cancel = (event: Event) => {
+      if (event.type === 'pointerdown' || (event.target !== pageOpener.current && event.target !== document.body))
+        pageOpener.current = null;
       if (event.type === 'pointerdown' || (event.target instanceof Node && !container.current?.contains(event.target)))
         focusAfter.current = null;
       if (
@@ -250,8 +278,9 @@ function ArcWindow({
   };
   const Link: PageLink = (props) => <a {...props} target="_blank" rel="noopener" onClick={returnFocus} />;
   const href = (target: string, label: string) => contextHref(subjectHref({ id: target, label }, locale).href, realm);
-  const operate = (operation: () => Promise<void> | undefined) => () => {
+  const operate = (operation: () => Promise<void> | undefined) => (event: MouseEvent<HTMLButtonElement>) => {
     if (!isCurrent() || busy) return;
+    pageOpener.current = event.currentTarget;
     void operation();
   };
   const closeMember = (opened: Member) => {
@@ -293,7 +322,7 @@ function ArcWindow({
       lease: addressLease(() => current() && episode.current()),
     };
     memberRef.current = opened;
-    setSelected(key);
+    setSelected(null);
     setMember(opened);
   };
   return (
@@ -302,10 +331,11 @@ function ArcWindow({
       onFocusCapture={(event) => {
         focusAfter.current = event.target;
       }}
-      className="min-w-0 space-y-4"
+      className={arc ? 'min-w-0' : 'min-w-0 space-y-4'}
       aria-busy={busy}
       data-slot={arc ? 'arc-appearance-window' : 'arc-outer-window'}
     >
+      {renderHeading?.(page)}
       {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
       {failure && (
         <div role="alert" className="space-y-3 rounded-lg border border-border p-4">
@@ -323,38 +353,22 @@ function ArcWindow({
               {failedAction()} · {m.arc_reader_prior_page({}, o)}
             </p>
           )}
-          <div className="flex flex-wrap gap-3">
+          {failure.reason === 'unavailable' ? (
             <button type="button" className={button} disabled={busy} onClick={operate(windowRead.retry)}>
               {m.subject_section_retry({}, o)}
             </button>
+          ) : windowRead.pending?.address.stream ? (
             <button type="button" className={button} disabled={busy} onClick={operate(windowRead.discover)}>
               {m.arc_reader_discover({}, o)}
             </button>
+          ) : !arc ? (
             <SubjectRecovery {...{ id, locale, realm }} />
-          </div>
+          ) : null}
         </div>
       )}
       {page && !page.stream && <p role="status">{m.arc_reader_unsupported({}, o)}</p>}
       {page?.stream && (
         <>
-          <div
-            className={
-              page.stream.key === 'forward:rezics:storyArc'
-                ? 'sr-only'
-                : 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1'
-            }
-          >
-            {page.stream.key === 'inverse:rezics:storyArc' ? (
-              <span className="font-medium">{m.subject_works({}, o)}</span>
-            ) : (
-              !arc && (
-                <span className="font-medium" lang={page.stream.label.lang ?? undefined}>
-                  {page.stream.label.text || kindLabel(page.stream.kind)}
-                </span>
-              )
-            )}
-            <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
-          </div>
           <div
             role="status"
             className={page.caughtUp && page.rows.length ? 'sr-only' : 'text-sm text-muted-foreground'}
@@ -369,7 +383,7 @@ function ArcWindow({
             key={version}
             locale={locale}
             count={page.rows.length}
-            limit={5}
+            limit={page.next || windowRead.accepted?.address.cursor ? page.rows.length : 5}
             fullHref={undefined}
             label={page.stream.label.text || kindLabel(page.stream.kind)}
           >
@@ -399,9 +413,9 @@ function ArcWindow({
                     summary;
                   const content = (
                     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                      <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center">
                         {summary && image && (
-                          <span className="shrink-0">
+                          <span className="row-span-2 pt-1 sm:row-span-1 sm:pt-0">
                             <Cover
                               subject={{ id: summary.id, title: summary.label?.value ?? '', types: [summary.type] }}
                               cover={image}
@@ -412,11 +426,12 @@ function ArcWindow({
                             />
                           </span>
                         )}
-                        <div className="min-w-0 flex-1 basis-48 space-y-1">
+                        <div className={cn('min-w-0', !image && 'col-span-2')}>
                           <h3 id={headingId} className="font-medium">
                             {summary ? (
                               <a
-                                className="ui-touch-target inline-flex items-center gap-2 underline-offset-4 hover:underline"
+                                title={m.arc_reader_return({}, o)}
+                                className="ui-touch-target inline-flex scroll-mt-32 scroll-mb-20 items-center gap-2 underline-offset-4 hover:underline"
                                 lang={summary.label?.language}
                                 href={href(summary.id, summary.label?.value ?? '')}
                                 target="_blank"
@@ -432,23 +447,14 @@ function ArcWindow({
                               m.work_parts_unresolved({}, o)
                             )}
                           </h3>
-                          <ArcFacts
-                            {...{ row, page, locale }}
-                            link={Link}
-                            values={row.statement.qualifiers.filter(inlineFact)}
-                          />
+                          <ArcRange {...{ row, page, locale }} link={Link} />
                         </div>
-                        <div className="ms-auto flex flex-wrap gap-1">
-                          <button
-                            type="button"
-                            className={detailAction}
-                            aria-describedby={headingId}
-                            aria-expanded={inspected}
-                            disabled={busy}
-                            onClick={() => inspect(key)}
-                          >
-                            {m.arc_reader_inspect({}, o)}
-                          </button>
+                        <div
+                          className={cn(
+                            '-ms-3 flex flex-wrap gap-1 sm:ms-auto sm:max-w-72 sm:justify-end',
+                            image ? 'col-start-2 sm:col-start-3' : 'col-span-2 sm:col-span-1 sm:col-start-3',
+                          )}
+                        >
                           {memberWork && (
                             <button
                               type="button"
@@ -461,6 +467,16 @@ function ArcWindow({
                               {m.arc_reader_characters({}, o)}
                             </button>
                           )}
+                          <button
+                            type="button"
+                            className={detailAction}
+                            aria-describedby={headingId}
+                            aria-expanded={inspected}
+                            disabled={busy}
+                            onClick={() => inspect(key)}
+                          >
+                            {m.arc_reader_inspect({}, o)}
+                          </button>
                         </div>
                       </div>
                       {inspected && (
@@ -511,8 +527,31 @@ function ArcWindow({
               </ul>
             )}
           </SubjectListPreview>
+          {(windowRead.previous || (page.next && !failure) || restart) && (
+            <nav className="flex flex-wrap items-center gap-3" aria-label={m.arc_reader_pages({}, o)}>
+              {windowRead.previous && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.back)}>
+                  {m.arc_reader_previous({}, o)}
+                </button>
+              )}
+              {page.next && !failure && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.more)}>
+                  {m.work_parts_more({}, o)}
+                </button>
+              )}
+              {!page.next && page.caughtUp && !failure && windowRead.accepted?.address.cursor && !!page.rows.length && (
+                <p role="status">{m.arc_reader_complete({}, o)}</p>
+              )}
+              {restart && (
+                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.start)}>
+                  {m.work_parts_restart({}, o)}
+                </button>
+              )}
+            </nav>
+          )}
+          {windowRead.evicted && <p className="text-sm text-muted-foreground">{m.arc_reader_history_limit({}, o)}</p>}
           {page.streams.length > 1 && (
-            <NativeDisclosure label={m.subject_relations_more({}, o)}>
+            <NativeDisclosure key={page.stream.key} label={m.subject_relations_more({}, o)}>
               <nav className="space-y-3" aria-label={m.work_parts_relation({}, o)}>
                 {[...new Set(page.streams.map((stream) => stream.kind))].map((kind) => (
                   <div key={kind} className="space-y-1">
@@ -538,32 +577,9 @@ function ArcWindow({
               </nav>
             </NativeDisclosure>
           )}
-          {(windowRead.previous || page.next || restart) && (
-            <nav className="flex flex-wrap items-center gap-3" aria-label={m.arc_reader_pages({}, o)}>
-              {windowRead.previous && (
-                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.back)}>
-                  {m.arc_reader_previous({}, o)}
-                </button>
-              )}
-              {page.next && !failure && (
-                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.more)}>
-                  {m.work_parts_more({}, o)}
-                </button>
-              )}
-              {!page.next && page.caughtUp && !failure && windowRead.accepted?.address.cursor && !!page.rows.length && (
-                <p role="status">{m.arc_reader_complete({}, o)}</p>
-              )}
-              {restart && (
-                <button type="button" className={button} disabled={busy} onClick={operate(windowRead.start)}>
-                  {m.work_parts_restart({}, o)}
-                </button>
-              )}
-            </nav>
-          )}
-          {windowRead.evicted && <p className="text-sm text-muted-foreground">{m.arc_reader_history_limit({}, o)}</p>}
         </>
       )}
-      {page && (!inSubject || !page.stream) && (
+      {page && !page.stream && (
         <div className="flex flex-wrap items-center gap-x-3">
           <a
             className={linkClassName}
@@ -574,13 +590,7 @@ function ArcWindow({
           >
             {m.subject_details({}, o)}
           </a>
-          {!arc && <span className="text-sm text-muted-foreground">{m.arc_reader_return({}, o)}</span>}
         </div>
-      )}
-      {page && !failure && !page.stream && (
-        <button type="button" className={button} disabled={busy} onClick={operate(windowRead.discover)}>
-          {m.arc_reader_discover({}, o)}
-        </button>
       )}
     </div>
   );
@@ -614,6 +624,7 @@ function ArcDisclosure({
       label={m.subject_spoiler_show({}, o)}
       hideLabel={m.subject_spoiler_hide({}, o)}
       defer
+      allowRehide
       canReveal={current}
       onOpenChange={(open) => {
         if (!open) onConceal();
@@ -643,14 +654,36 @@ function MemberAppearances(
   }, []);
   const o = { locale: props.locale as never };
   return (
-    <section aria-label={m.arc_reader_characters({}, o)} className="min-w-0 space-y-4 border-t border-border pt-4">
-      <h4 ref={heading} tabIndex={-1} className="font-semibold focus-visible:outline-2 focus-visible:outline-ring">
-        {m.arc_reader_appearances({}, o)}
-        {props.label && ` · ${props.label}`}
-      </h4>
-      <button type="button" className={button} onClick={props.closeMember}>
-        {m.arc_reader_back({}, o)}
-      </button>
+    <section
+      aria-label={m.arc_reader_characters({}, o)}
+      className="min-w-0 border-s-2 border-border ps-3"
+      onKeyDown={(event) => {
+        if (!event.defaultPrevented && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          props.closeMember();
+        }
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h4
+          ref={heading}
+          tabIndex={-1}
+          className="scroll-mt-32 font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.arc_reader_appearances({}, o)}
+          {props.label && <span className="sr-only">{` · ${props.label}`}</span>}
+        </h4>
+        <button
+          type="button"
+          className={cn(detailAction, 'min-w-11 justify-center')}
+          title={m.arc_reader_back({}, o)}
+          onClick={props.closeMember}
+        >
+          <X className="size-4" aria-hidden />
+          <span className="sr-only">{m.arc_reader_back({}, o)}</span>
+        </button>
+      </div>
       <ArcWindow {...props} focusHeading={() => heading.current?.focus()} />
     </section>
   );
@@ -660,6 +693,29 @@ type Facts = NonNullable<PartRow['statement']>['qualifiers'];
 type EvidenceProps = { row: PartRow; page: Ready; locale: string; link: PageLink };
 const inlineFact = (snak: Facts[number]) =>
   ['schema:position', 'rezics:firstPart', 'rezics:lastPart', 'wdt:P3831'].includes(snak.property.id);
+
+function ArcRange(props: EvidenceProps) {
+  const values = props.row.statement!.qualifiers.filter(inlineFact);
+  const endpoint = (property: string) => {
+    const matches = values.filter((snak) => snak.property.id === property);
+    const value = matches[0]?.value;
+    return matches.length === 1 && value?.type === 'value' && typeof value.content === 'string'
+      ? value.content
+      : undefined;
+  };
+  const first = endpoint('rezics:firstPart');
+  const last = endpoint('rezics:lastPart');
+  if (!first || !last) return <ArcFacts {...props} values={values} />;
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <span className="tabular-nums">{m.arc_reader_range({ first, last }, { locale: props.locale as never })}</span>
+      <ArcFacts
+        {...props}
+        values={values.filter((snak) => !['rezics:firstPart', 'rezics:lastPart'].includes(snak.property.id))}
+      />
+    </div>
+  );
+}
 
 function ArcFacts({ values, row, page, locale, link }: EvidenceProps & { values: Facts }) {
   if (!values.length) return null;

@@ -45,7 +45,7 @@ test('Previous keeps eight accepted addresses, rereads them, evicts oldest, and 
   }
 });
 
-test('failed frontier is distinct from prior page; exact Retry, Previous, Start and fresh discovery remain deliberate', async () => {
+test('failed continuation retains exact Retry and Previous while rejected pages require fresh discovery', async () => {
   const mounted = await ui();
   try {
     const fixture = arcExample();
@@ -70,7 +70,7 @@ test('failed frontier is distinct from prior page; exact Retry, Previous, Start 
     expect(mounted.host.textContent).not.toContain('frontier-2');
     expect(mounted.host.textContent).toContain('Later title');
     expect(button(mounted.host, m.arc_reader_previous()).disabled).toBe(false);
-    expect(button(mounted.host, m.work_parts_restart()).disabled).toBe(false);
+    expect(button(mounted.host, m.work_parts_restart())).toBeUndefined();
     await mounted.click(m.arc_reader_inspect());
     const inspection = mounted.host.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]');
     await mounted.render({ ...props, settings: { spoilerLevel: 2, suitability: 'show' } });
@@ -86,9 +86,14 @@ test('failed frontier is distinct from prior page; exact Retry, Previous, Start 
     await mounted.click(m.work_parts_more());
     expect(mounted.host.querySelectorAll('[data-slot=story-arc-row]')).toHaveLength(0);
     expect(mounted.host.textContent).not.toContain('Later title');
-    expect(mounted.host.querySelectorAll('a')).toHaveLength(1);
+    expect(mounted.host.querySelectorAll('a')).toHaveLength(0);
+    expect(button(mounted.host, m.subject_section_retry())).toBeUndefined();
+    failure = undefined;
+    await mounted.click(m.arc_reader_discover());
+    expect(addresses.at(-1)).toEqual(arcAddress);
     failure = 'invalid';
-    await mounted.click(m.subject_section_retry());
+    await mounted.click(m.work_parts_more());
+    expect(button(mounted.host, m.subject_section_retry())).toBeUndefined();
     expect(mounted.host.textContent).toContain(m.arc_reader_invalid());
     failure = undefined;
     await mounted.click(m.arc_reader_discover());
@@ -100,7 +105,7 @@ test('failed frontier is distinct from prior page; exact Retry, Previous, Start 
   }
 });
 
-test('member excursion preserves parent assertion and exact arc filter through Previous, Retry, Start and fresh recovery', async () => {
+test('member excursion preserves the parent opener and exact arc filter through Previous and fresh recovery', async () => {
   const mounted = await ui();
   try {
     const fixture = arcExample();
@@ -114,13 +119,14 @@ test('member excursion preserves parent assertion and exact arc filter through P
       return { ...page, next: address.cursor ? null : 'child-next' };
     };
     await mounted.render({ ...arcAddress, locale: 'en', realm: 'realm', source: {}, reader: null, initial, transport });
-    const opener = await mounted.click(m.arc_reader_characters());
-    expect(document.activeElement?.tagName).toBe('H4');
-    expect(opener.getAttribute('aria-expanded')).toBe('true');
-    // Parent inspection follows the exact inverse membership holder, not the character assertion.
+    await mounted.click(m.arc_reader_inspect());
     const inspection = mounted.host.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]')!;
     expect(inspection.textContent).toContain('Later title');
     expect(inspection.closest('li')?.querySelector('h3 a')?.getAttribute('href')).toContain(initial.rows[0]!.holder);
+    const opener = await mounted.click(m.arc_reader_characters());
+    expect(document.activeElement?.tagName).toBe('H4');
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+    expect(inspection.isConnected).toBe(false);
     await mounted.click(m.subject_spoiler_show(), child(mounted.host));
     await mounted.click(m.arc_reader_inspect(), child(mounted.host));
     expect(child(mounted.host).textContent).toContain('原典の範囲');
@@ -134,21 +140,19 @@ test('member excursion preserves parent assertion and exact arc filter through P
     expect(addresses.at(-1)?.cursor).toBeUndefined();
     failure = true;
     await mounted.click(m.work_parts_more(), child(mounted.host));
-    const failed = addresses.at(-1);
-    expect(child(mounted.host).querySelectorAll('a')).toHaveLength(1);
-    await mounted.click(m.subject_section_retry(), child(mounted.host));
-    expect(addresses.at(-1)).toEqual(failed);
+    expect(child(mounted.host).querySelectorAll('a')).toHaveLength(0);
+    expect(button(child(mounted.host), m.subject_section_retry())).toBeUndefined();
     failure = false;
     await mounted.click(m.arc_reader_discover(), child(mounted.host));
     expect(addresses.at(-1)?.stream).toBeUndefined();
     await mounted.click(m.work_parts_more(), child(mounted.host));
-    await mounted.click(m.work_parts_restart(), child(mounted.host));
+    await mounted.click(m.arc_reader_previous(), child(mounted.host));
     expect(addresses.every((address) => address.arc === arcId)).toBe(true);
     expect(addresses.at(-1)?.stream).toBe('forward:schema:character');
     await mounted.click(m.arc_reader_back());
     expect(document.activeElement).toBe(opener);
     expect(child(mounted.host)).toBeNull();
-    expect(inspection.isConnected).toBe(true);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
   } finally {
     await mounted.close();
   }
