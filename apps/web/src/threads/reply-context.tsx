@@ -1,4 +1,3 @@
-import { AccountActionDialog } from '../session/account-action-dialog';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ExternalLinkIcon, ReplyIcon } from 'lucide-react';
 import { useCallback, useId, useRef, useSyncExternalStore } from 'react';
@@ -347,39 +346,5 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
         </section>
       ) : null}
     </>
-  );
-}
-
-export function OpeningPostReply({
-  disabled,
-  onReply,
-  guestReply,
-}: {
-  disabled: boolean;
-  onReply: () => void;
-  guestReply?: { returnTo: string; target: string } | undefined;
-}) {
-  const trigger = (
-    <Button
-      className="ui-control-sm rounded-full"
-      type="button"
-      variant="ghost"
-      size="sm"
-      aria-label={m.thread_reply_to_post()}
-      disabled={!guestReply && disabled}
-      onClick={guestReply ? undefined : onReply}
-    >
-      <ReplyIcon aria-hidden className="size-4" />
-      <span className="@max-[21rem]/feed-actions:sr-only">{m.thread_reply_label()}</span>
-    </Button>
-  );
-  return guestReply ? (
-    <AccountActionDialog
-      action={{ label: m.thread_reply_to_post(), target: guestReply.target }}
-      returnTo={guestReply.returnTo}
-      trigger={trigger}
-    />
-  ) : (
-    trigger
   );
 }

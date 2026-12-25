@@ -1,10 +1,18 @@
 import { installDomGlobals } from './support/dom-globals.ts';
-import { afterAll, expect, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ThreadActivity } from '../src/threads/thread-activity/view';
 import { m } from '../src/paraglide/messages.js';
+
+mock.module('cloudflare:workers', () => ({ env: {} }));
+const { useThreadActivity } = await import('../src/threads/thread-activity/view');
+const { FeedActionBar } = await import('../src/features/feed/action-bar');
+
+function ThreadActivity(props: Omit<Parameters<typeof useThreadActivity>[0], 'revision'> & { revision?: string }) {
+  const actions = useThreadActivity({ revision: 'initial', ...props });
+  return <FeedActionBar locale="en" title="Discussion" layout="detail" signedIn={false} {...actions('post-first')} />;
+}
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/threads/example/title?cursor=opaque' });
@@ -48,7 +56,9 @@ test('mounted activity retires on cache fetch, invalidation and equal session re
       const publication = {};
       client.setQueryData(queryKey, publication);
       await render(publication);
-      expect(host.textContent).toContain('Replies: 41');
+      const jump = () => host.querySelector('a[data-slot="community-activity"]');
+      expect(jump()?.textContent).toBe('41');
+      expect(jump()?.getAttribute('aria-label')).toBe('Replies: 41');
       await act(async () => {
         if (transition === 'fetch') {
           const query = client.getQueryCache().find({ queryKey, exact: true })!;
@@ -61,7 +71,8 @@ test('mounted activity retires on cache fetch, invalidation and equal session re
           client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
         }
       });
-      expect(host.textContent).not.toContain('Replies: 41');
+      expect(jump()?.textContent).toBe('');
+      expect(jump()?.getAttribute('href')).toBe('#post-first');
       expect(host.querySelector('button')?.disabled).toBe(false);
     }
   } finally {
@@ -109,7 +120,7 @@ test('mounted activity retry keeps the reader request and retires late UI on rep
     await act(async () =>
       root.render(
         <ThreadActivity
-          key="replacement"
+          revision="replacement"
           activity={{ state: 'current', count: { kind: 'exact', value: 17 }, lastActivityAt: null }}
           current
           onRetry={async () => {}}
@@ -118,7 +129,7 @@ test('mounted activity retry keeps the reader request and retires late UI on rep
       ),
     );
     await act(async () => finish());
-    expect(host.textContent).toContain('Replies: 17');
+    expect(host.querySelector('[data-slot="community-activity"]')?.getAttribute('aria-label')).toBe('Replies: 17');
     expect(host.querySelector('button')).toBeNull();
   } finally {
     await act(async () => root.unmount());

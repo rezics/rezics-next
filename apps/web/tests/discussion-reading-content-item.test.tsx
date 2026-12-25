@@ -126,7 +126,8 @@ test('the production discussion composition keeps full canonical documents, shar
   expect(item).not.toContain(m.conversation_post_details());
   expect(item).not.toContain(m.exact_revision_heading());
   expect(item).toContain(m.thread_reading_share());
-  expect(item).toContain(m.thread_reply_to_post());
+  expect(item).toContain('data-slot="community-activity"');
+  expect(item).not.toContain(m.thread_reply_to_post());
   expect(item).toContain(m.thread_content_more_actions());
   expect(item).not.toContain('data-slot="list-row-link"');
   expect(item).not.toMatch(/<a\b[^>]*>(?:(?!<\/a>).)*<(?:button|input|select|textarea)\b/s);

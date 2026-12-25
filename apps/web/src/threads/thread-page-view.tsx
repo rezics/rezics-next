@@ -6,7 +6,8 @@ import { ThreadPublicationPin } from '../community/realm-community/publication-c
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
-import { OpeningPostReply, ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
+import type { OpeningActions } from './thread-activity/view';
+import { ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
 import { draftFetch, InlinePostEditor } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
@@ -954,6 +955,7 @@ export function ThreadReadingPost({
   acceptedAnswerAction,
   acceptedAnswerFeedback,
   readerTools,
+  openingActions,
   subjects,
   currentVote,
   review,
@@ -1000,6 +1002,7 @@ export function ThreadReadingPost({
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
   readerTools?: ReactNode;
+  openingActions?: OpeningActions | undefined;
   subjects: ThreadSubject[];
   currentVote: VoteCitation | undefined;
   review: boolean;
@@ -1030,7 +1033,8 @@ export function ThreadReadingPost({
   const [existingReviewId, setExistingReviewId] = useState<string>();
   const [, updateIntent] = useState(0);
   const [removedMinHeight, setRemovedMinHeight] = useState<number>();
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const localMenu = useRef<HTMLButtonElement>(null);
+  const menuButton = openingActions?.menuButton ?? localMenu;
   const itemElement = useRef<HTMLLIElement>(null);
   const editOwner = useRef<{ lifetime: PostCommandLifetime; ticket: number; key: string } | undefined>(undefined);
   const queryClient = useContext(QueryClientContext);
@@ -1431,6 +1435,7 @@ export function ThreadReadingPost({
         anchorId={anchorId}
         itemRef={itemElement}
         menuButton={menuButton}
+        openingActions={openingActions}
         {...(removedMinHeight !== undefined ? { minHeight: removedMinHeight } : {})}
         restoreError={feedbackLifetime.current === lifetime ? restoreError : ''}
         existingReviewId={feedbackLifetime.current === lifetime ? existingReviewId : undefined}
@@ -1457,18 +1462,19 @@ export function ThreadReadingPost({
           .filter(Boolean)
           .join(' · ')
       : (threadTitle ?? undefined);
-  const guestReply = guestReplyHref
-    ? {
-        returnTo: guestReplyHref,
-        target: [
-          target.kind === 'post' ? m.thread_branch_position({ position: pageIndex + 1 }) : null,
-          author && author.id === authorId && author.state !== 'deleted' ? author.displayName : null,
-          threadTitle ?? m.threads_untitled(),
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      }
-    : undefined;
+  const guestReply =
+    target.kind === 'post' && guestReplyHref
+      ? {
+          returnTo: guestReplyHref,
+          target: [
+            m.thread_branch_position({ position: pageIndex + 1 }),
+            author && author.id === authorId && author.state !== 'deleted' ? author.displayName : null,
+            threadTitle ?? m.threads_untitled(),
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        }
+      : undefined;
   return (
     <PostReadingFrame
       anchorId={anchorId}
@@ -1511,6 +1517,7 @@ export function ThreadReadingPost({
           postId={post.id}
           search={historyOrigin.search}
           triggerRef={menuButton}
+          extraEntry={openingActions?.erasureEntry}
           readerTools={target.kind === 'thread' && sessionKnown ? readerTools : undefined}
           details={
             editing ? null : (
@@ -1594,10 +1601,11 @@ export function ThreadReadingPost({
                     }
                   : undefined
               }
-              replyUnavailable={replyUnavailable}
+              replyCount={openingActions?.replyCount}
+              replyUnavailable={target.kind === 'post' && replyUnavailable}
               reply={
                 target.kind === 'thread'
-                  ? undefined
+                  ? openingActions?.reply
                   : {
                       onReply,
                       disabled: replyPending || !personalReady,
@@ -1652,15 +1660,6 @@ export function ThreadReadingPost({
                 )
               }
             >
-              {target.kind === 'thread' && (signedIn || guestReplyHref) && !editing ? (
-                <OpeningPostReply
-                  guestReply={guestReply}
-                  disabled={replyPending || !personalReady}
-                  onReply={() => {
-                    if (current()) onReply();
-                  }}
-                />
-              ) : null}
               {editing ? null : acceptedAnswerAction}
               {editing ? null : (
                 <FavoriteButton

@@ -1,6 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, createRef, type ReactNode } from 'react';
+import type { OpenAuthorErasure } from '../src/threads/author-erasure-entry';
 import type { ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
 
 test('erasure requires confirmation, retries the same operation and withholds counters on refusal', async () => {
@@ -87,8 +88,13 @@ test('erasure requires confirmation, retries the same operation and withholds co
       intents.push(intent);
       return intents.length === 1 ? ({ kind: 'uncertain' } as const) : ({ kind: 'accepted', operationId } as const);
     };
+    const openRef = createRef<OpenAuthorErasure>();
+    const opener = window.document.createElement('button');
+    window.document.body.append(opener);
+    const open = () => act(async () => openRef.current!({ current: opener as unknown as HTMLButtonElement }));
     await render(
       createElement(AuthorErasureEntry, {
+        openRef,
         threadId,
         viewerId: authorId,
         readAdmission: async () => {
@@ -102,12 +108,10 @@ test('erasure requires confirmation, retries the same operation and withholds co
         },
       }),
     );
-    await click(m.author_erasure_action());
+    await open();
 
-    const opener = button(m.author_erasure_action());
-    const confirmation = window.document.getElementById(opener.getAttribute('aria-controls')!)!;
+    const confirmation = host.querySelector('[data-slot="content-item-frame"]')!;
     const heading = confirmation.querySelector('h2')!;
-    expect(opener.getAttribute('aria-expanded')).toBe('true');
     expect(confirmation.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(window.document.activeElement).toBe(heading);
     expect(heading.textContent).toBe(m.author_erasure_confirm_title());
@@ -133,10 +137,9 @@ test('erasure requires confirmation, retries the same operation and withholds co
       await Promise.resolve();
     });
     expect(confirmation.isConnected).toBe(false);
-    expect(opener.getAttribute('aria-expanded')).toBe('false');
     expect(window.document.activeElement).toBe(opener);
     expect(intents).toHaveLength(0);
-    await click(m.author_erasure_action());
+    await open();
     const reopenedCheckbox = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     expect(reopenedCheckbox.checked).toBe(true);
     await click(m.author_erasure_confirm());

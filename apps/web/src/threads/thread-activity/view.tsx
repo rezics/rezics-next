@@ -1,25 +1,28 @@
-import { ArrowDownIcon, RefreshCwIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { RefreshCwIcon } from 'lucide-react';
+import { useMemo, useState, type RefObject } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ContentActionMenu } from '@rezics/ui/content-actions';
+import type { MenuEntry } from '@rezics/ui/menu';
+import { FeedActionBar } from '../../features/feed/action-bar';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { formatConversationReplyCount, type ConversationActivityDisplay } from '../activity';
+import type { ConversationActivityDisplay } from '../activity';
 import type { LoadedThreadPage } from '../thread-page';
 import { useThreadActivityCurrent } from './current';
 
 /** Presentation only: the existing page reader owns admission, session retirement and refresh. */
-export function ThreadActivity({
+export function useThreadActivity({
   activity,
   replyAccess,
-  firstAnchor,
+  revision,
   current,
   onRetry,
   isCurrent,
   queryKey,
   publication,
 }: {
-  firstAnchor?: string | undefined;
+  revision: string;
   activity: ConversationActivityDisplay | undefined;
   replyAccess?: 'denied' | 'unavailable' | undefined;
   current: boolean;
@@ -28,9 +31,11 @@ export function ThreadActivity({
   queryKey?: QueryKey | undefined;
   publication?: Partial<Pick<LoadedThreadPage, 'thread' | 'posts'>>;
 }) {
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const inFlight = useRef(false);
+  // Keep the observation and retry slot outside post menus and action-bar remounts.
+  const visit = useMemo(() => ({ inFlight: false }), [revision]);
+  const [retryState, setRetryState] = useState<{ visit: typeof visit; failed: boolean }>();
+  const pending = retryState?.visit === visit && !retryState.failed;
+  const failed = retryState?.visit === visit && retryState.failed;
   const locale = getLocale();
   const options = { locale };
   const activityCurrent = useThreadActivityCurrent(publication ?? activity, queryKey);
@@ -50,88 +55,57 @@ export function ThreadActivity({
   // Only a current page can request this recovery. Its activity may belong to a different viewer.
   const canRetry = current || !!replyAccess;
   async function retry() {
-    if (inFlight.current || !canRetry || !isCurrent()) return;
-    inFlight.current = true;
-    setPending(true);
-    setFailed(false);
+    if (visit.inFlight || !canRetry || !isCurrent()) return;
+    visit.inFlight = true;
+    setRetryState({ visit, failed: false });
     try {
       await onRetry();
+      if (isCurrent()) setRetryState(undefined);
     } catch {
-      if (isCurrent()) setFailed(true);
+      if (isCurrent()) setRetryState({ visit, failed: true });
     } finally {
-      inFlight.current = false;
-      if (isCurrent()) setPending(false);
+      visit.inFlight = false;
     }
   }
 
   const count = visible?.state === 'current' ? visible.count : undefined;
-  const label = count ? (
-    <>
-      <span aria-hidden={count.kind === 'lower-bound'}>
-        {m.board_thread_replies({ count: formatConversationReplyCount(count, locale) }, options)}
-      </span>
-      {count.kind === 'lower-bound' && (
-        <span className="sr-only">
-          {m.board_thread_replies_lower_bound({ count: new Intl.NumberFormat(locale).format(count.value) }, options)}
-        </span>
-      )}
-    </>
-  ) : (
-    m.thread_posts_heading()
-  );
-  const jump =
-    firstAnchor && current ? (
-      <a
-        className="ui-touch-target inline-flex items-center gap-1 rounded-sm text-base font-semibold text-foreground tabular-nums underline-offset-4 hover:underline"
-        href={`#${firstAnchor}`}
-        aria-description={m.rw_discussion_first_reply()}
-        title={m.rw_discussion_first_reply()}
-      >
-        {label}
-        <ArrowDownIcon className="size-4" aria-hidden />
-      </a>
-    ) : null;
-  return (
+  const lastActivityAt = visible?.state === 'current' ? visible.lastActivityAt : null;
+  const feedback = (
     <div
       data-slot="thread-activity"
       data-state={visible?.state ?? 'unavailable'}
-      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 text-sm text-muted-foreground"
+      className={
+        pending || replyAccess || visible?.state !== 'current'
+          ? 'order-last flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'
+          : 'contents'
+      }
     >
-      <div role="status" aria-atomic="true" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        {pending && canRetry ? (
-          m.thread_activity_refreshing({}, options)
-        ) : visible?.state === 'current' ? (
-          <>
-            {jump ?? <span className="text-base font-semibold text-foreground tabular-nums">{label}</span>}
-            {visible.lastActivityAt !== null ? (
-              <time dateTime={visible.lastActivityAt} className="sr-only">
-                {m.board_thread_last_activity(
-                  {
-                    time: new Intl.DateTimeFormat(locale, {
-                      dateStyle: 'medium',
-                      timeStyle: 'long',
-                      timeZone: 'UTC',
-                    }).format(new Date(visible.lastActivityAt)),
-                  },
-                  options,
-                )}
-              </time>
-            ) : null}
-          </>
-        ) : (
-          <>
-            {jump}
-            {current || !replyAccess ? m.board_thread_activity_unavailable({}, options) : null}
-          </>
-        )}
-        {!pending && replyAccess ? (
-          <span>
-            {replyAccess === 'denied'
-              ? m.thread_reading_reply_denied({}, options)
-              : m.thread_reading_participation_unavailable({}, options)}
-          </span>
-        ) : null}
-      </div>
+      {lastActivityAt ? (
+        <time dateTime={lastActivityAt} className="sr-only">
+          {m.board_thread_last_activity(
+            {
+              time: new Intl.DateTimeFormat(locale, {
+                dateStyle: 'medium',
+                timeStyle: 'long',
+                timeZone: 'UTC',
+              }).format(new Date(lastActivityAt)),
+            },
+            options,
+          )}
+        </time>
+      ) : null}
+      {pending && canRetry
+        ? m.thread_activity_refreshing({}, options)
+        : !count && (current || !replyAccess)
+          ? m.board_thread_activity_unavailable({}, options)
+          : null}
+      {!pending && replyAccess ? (
+        <span>
+          {replyAccess === 'denied'
+            ? m.thread_reading_reply_denied({}, options)
+            : m.thread_reading_participation_unavailable({}, options)}
+        </span>
+      ) : null}
       {visible?.state !== 'current' || canRecheckPage || replyAccess ? (
         <Button
           type="button"
@@ -141,12 +115,63 @@ export function ThreadActivity({
           title={m.thread_answer_refresh({}, options)}
           aria-busy={pending}
           disabled={!canRetry || pending}
-          onClick={() => void retry()}
+          onClick={(event) => {
+            // A replacement can remove Refresh. Preserve focus on its owning post or empty-page region.
+            const control = event.currentTarget;
+            if (control.ownerDocument.activeElement === control) {
+              control.closest<HTMLElement>('[tabindex="-1"]')?.focus({ preventScroll: true });
+            }
+            void retry();
+          }}
         >
           <RefreshCwIcon aria-hidden="true" className="size-4" />
           <span className={replyAccess ? undefined : 'sr-only'}>{m.thread_answer_refresh({}, options)}</span>
         </Button>
       ) : null}
     </div>
+  );
+  return (firstAnchor?: string) => ({
+    replyCount: count,
+    reply: { public: true as const, href: firstAnchor && current ? `#${firstAnchor}` : undefined, activity: feedback },
+  });
+}
+
+export type OpeningActions = ReturnType<ReturnType<typeof useThreadActivity>> & {
+  erasureEntry: MenuEntry | undefined;
+  menuButton: RefObject<HTMLButtonElement | null>;
+};
+
+/** A sparse page or a removed opening still owns the same activity and recovery. */
+export function UnavailableOpeningActions({
+  actions,
+  signedIn,
+  onCopyLink,
+}: {
+  actions: OpeningActions;
+  signedIn: boolean;
+  onCopyLink?: (() => void) | undefined;
+}) {
+  const entries: MenuEntry[] = [];
+  if (onCopyLink) entries.push({ type: 'item', label: m.thread_content_copy_link(), onSelect: onCopyLink });
+  if (actions.erasureEntry) entries.push(actions.erasureEntry);
+  return (
+    <FeedActionBar
+      locale={getLocale()}
+      title={m.threads_untitled()}
+      signedIn={signedIn}
+      layout="detail"
+      reply={actions.reply}
+      replyCount={actions.replyCount}
+      overflow={
+        entries.length ? (
+          <ContentActionMenu
+            title={m.thread_content_more_actions()}
+            triggerRef={actions.menuButton}
+            entries={entries}
+            closeOnNavigation
+          />
+        ) : null
+      }
+    />
   );
 }

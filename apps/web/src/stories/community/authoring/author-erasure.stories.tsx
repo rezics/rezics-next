@@ -26,12 +26,29 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function openErasure(canvasElement: HTMLElement) {
+  const trigger = await waitFor(() => {
+    const menu = canvasElement.querySelector<HTMLButtonElement>(
+      '[data-slot="conversation-opening"] [data-slot="content-action-trigger"]',
+    );
+    if (!menu) throw new Error('Waiting for the opening post menu');
+    return menu;
+  });
+  await userEvent.click(trigger);
+  const entry = await within(canvasElement.ownerDocument.body).findByText(m.author_erasure_action(), {
+    selector: '[data-slot="menu-entry-label"]',
+  });
+  await userEvent.click(entry);
+  const heading = await within(canvasElement).findByRole('heading', { name: m.author_erasure_confirm_title() });
+  await waitFor(() => expect(heading).toHaveFocus());
+  return trigger;
+}
+
 export const CurrentAdmissionUnavailable: Story = {
   args: { state: 'unavailable-entry' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText(m.thread_content_more_actions()));
-    await userEvent.click(await canvas.findByRole('button', { name: m.author_erasure_action() }));
+    await openErasure(canvasElement);
     await expect(canvas.queryByRole('button', { name: m.author_erasure_confirm() })).toBeNull();
     await expect(canvas.getByText(m.author_erasure_admission_unavailable())).toBeVisible();
   },
@@ -40,6 +57,7 @@ export const EnqueueLostResponse: Story = {
   args: { state: 'lost-response' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.thread_reply_placeholder() }));
     const editor = await waitFor(async () => {
       const current = canvas.getByRole('textbox', { name: m.thread_reply_label() });
       await expect(current).toHaveClass('ProseMirror');
@@ -48,8 +66,7 @@ export const EnqueueLostResponse: Story = {
     await userEvent.click(editor);
     await userEvent.keyboard('Keep the seedlings in partial shade.');
     await userEvent.tab();
-    await userEvent.click(await canvas.findByText(m.thread_content_more_actions()));
-    await userEvent.click(await canvas.findByRole('button', { name: m.author_erasure_action() }));
+    await openErasure(canvasElement);
     await expect(await canvas.findByRole('button', { name: m.author_erasure_confirm() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('checkbox', { name: m.author_erasure_confirmation() }));
     await userEvent.click(canvas.getByRole('button', { name: m.author_erasure_confirm() }));
@@ -57,8 +74,8 @@ export const EnqueueLostResponse: Story = {
     await expect(canvas.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
     await expect(editor).toHaveTextContent('Keep the seedlings in partial shade.');
     await expect(canvas.getAllByRole('textbox', { name: m.thread_reply_label() })).toHaveLength(1);
-    await userEvent.click(canvas.getByText(m.thread_content_more_actions()));
-    await userEvent.click(canvas.getByText(m.thread_content_more_actions()));
+    await userEvent.click(canvas.getByRole('button', { name: m.author_erasure_close() }));
+    await openErasure(canvasElement);
     await expect(canvas.getByRole('alert')).toHaveTextContent(m.author_erasure_uncertain());
     await userEvent.click(canvas.getByRole('button', { name: m.author_erasure_retry() }));
     await expect(await canvas.findByRole('heading', { name: m.author_erasure_queued() })).toBeVisible();
@@ -101,19 +118,19 @@ export const CurrentAdmissionAvailable: Story = {
   args: { state: 'available-entry' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText(m.thread_content_more_actions()));
-    await userEvent.click(await canvas.findByRole('button', { name: m.author_erasure_action() }));
+    const trigger = await openErasure(canvasElement);
     await expect(await canvas.findByRole('button', { name: m.author_erasure_confirm() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('checkbox', { name: m.author_erasure_confirmation() }));
     await expect(canvas.getByRole('button', { name: m.author_erasure_confirm() })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.author_erasure_close() }));
+    await expect(trigger).toHaveFocus();
   },
 };
 export const CurrentAdmissionDenied: Story = {
   args: { state: 'denied-entry' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByText(m.thread_content_more_actions()));
-    await userEvent.click(await canvas.findByRole('button', { name: m.author_erasure_action() }));
+    await openErasure(canvasElement);
     await expect(canvas.queryByRole('button', { name: m.author_erasure_confirm() })).toBeNull();
     await expect(canvas.getByText(m.author_erasure_forbidden())).toBeVisible();
   },

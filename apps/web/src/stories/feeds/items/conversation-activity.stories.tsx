@@ -48,9 +48,9 @@ export const PopulatedLowerBound: Story = {
     link.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() =>
-      expect(canvasElement.querySelector('[data-slot="thread-activity"]')).toHaveTextContent(
-        m.board_thread_replies({ count: '4' }),
-      ),
+      expect(
+        canvasElement.querySelector('[data-slot="conversation-opening"] [data-slot="community-activity"]'),
+      ).toHaveAccessibleName(m.board_thread_replies({ count: '4' })),
     );
   },
 };

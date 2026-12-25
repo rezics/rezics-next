@@ -86,7 +86,8 @@ export const ReadAndReply: Story = {
       expect(context.canvasElement.querySelector('#thread-posts-heading')?.parentElement).toHaveFocus(),
     );
     const reply = await waitFor(() => {
-      const action = canvas.getAllByRole('button', { name: m.thread_reply_to_post() })[1]!;
+      const first = context.canvasElement.querySelector<HTMLElement>('[data-slot="conversation-reply"]')!;
+      const action = within(first).getByRole('button', { name: m.thread_reply_to_post() });
       expect(action).toBeEnabled();
       return action;
     });

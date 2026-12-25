@@ -1,4 +1,4 @@
-import { ArrowDownIcon, GitBranchIcon } from 'lucide-react';
+import { ArrowDownIcon, GitBranchIcon, LinkIcon } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ConversationFindPage } from './conversation-find';
@@ -66,8 +66,7 @@ export function ConversationPath({
   const [open, setOpen] = useState(false);
   return (
     <ConversationTool
-      position={row.index + 1}
-      label={m.conversation_reply_path()}
+      label={`#${row.index + 1} ${m.conversation_reply_path()}`}
       icon={GitBranchIcon}
       onOpenChange={setOpen}
     >
@@ -88,11 +87,16 @@ export function ConversationPath({
             ) : null}
             {nextRoot ? <PathLink row={nextRoot} page={page} next /> : null}
           </nav>
-          {page && row.readable ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
-              <SaveDiscussionPosition postId={row.id} />
-            </div>
-          ) : null}
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <a
+              href={`#${row.anchorId}`}
+              className="ui-touch-target inline-flex min-h-9 items-center gap-1 text-xs text-muted-foreground hover:underline"
+            >
+              <LinkIcon aria-hidden className="size-4" />
+              {m.thread_branch_position({ position: row.index + 1 })}
+            </a>
+            {page && row.readable ? <SaveDiscussionPosition postId={row.id} /> : null}
+          </div>
         </>
       ) : null}
     </ConversationTool>

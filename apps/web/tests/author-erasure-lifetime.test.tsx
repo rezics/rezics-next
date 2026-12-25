@@ -1,6 +1,7 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, createRef, type ReactNode } from 'react';
+import type { OpenAuthorErasure } from '../src/threads/author-erasure-entry';
 import type { ErasureIntent, ErasureEnqueue, ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
 import type { AuthorErasureAdmission } from '../src/threads/author-erasure-admission';
 import type { AuthorErasureTransport } from '../src/threads/author-erasure-lifetime';
@@ -72,6 +73,8 @@ async function createUi() {
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const openRef = createRef<OpenAuthorErasure>();
+  const open = () => act(async () => openRef.current!({ current: null }));
   const { AuthorErasureEntry } = await import('../src/threads/author-erasure-entry');
   const { AuthorErasureOperationPage } = await import('../src/threads/author-erasure-operation');
   const { sessionQuery } = await import('../src/session/query');
@@ -133,6 +136,8 @@ async function createUi() {
     setSession,
     close,
     m,
+    openRef,
+    open,
     AuthorErasureEntry,
     AuthorErasureOperationPage,
     dispatchAuthorErasure,
@@ -199,6 +204,7 @@ test('The complete author erasure caller retires private admission command callb
     };
     const renderEntry = (threadId: string) =>
       createElement(ui.AuthorErasureEntry, {
+        openRef: ui.openRef,
         threadId,
         viewerId: authorA,
         readAdmission,
@@ -209,7 +215,7 @@ test('The complete author erasure caller retires private admission command callb
       });
 
     await ui.render(renderEntry(threadA));
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     expect(admissionReads).toBe(1);
     await act(async () => {
       ui.setSession({ state: 'signed-in', subject: authorB, csrfToken: 'csrf-b' });
@@ -254,7 +260,7 @@ test('The complete author erasure caller retires private admission command callb
     await ui.flush();
     expect(ui.host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     await ui.click(ui.m.author_erasure_close());
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.flush();
     expect(ui.host.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     await ui.click(ui.m.author_erasure_retry());
@@ -264,7 +270,7 @@ test('The complete author erasure caller retires private admission command callb
     expect(callbacks).toBe(1);
 
     await ui.render(renderEntry(threadB));
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.flush();
     await ui.confirm();
     await ui.click(ui.m.author_erasure_confirm());
@@ -275,7 +281,7 @@ test('The complete author erasure caller retires private admission command callb
     expect(callbacks).toBe(1);
 
     await ui.render(renderEntry(threadC));
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.flush();
     await ui.confirm();
     await ui.click(ui.m.author_erasure_confirm());
@@ -297,7 +303,7 @@ test('The complete author erasure caller retires private admission command callb
     await ui.render(null);
     ui.setSession({ state: 'signed-in', subject: authorA, csrfToken: 'csrf-a-replaced' });
     await ui.render(renderEntry(threadC));
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.flush();
     await ui.confirm();
     await ui.click(ui.m.author_erasure_confirm());
@@ -328,6 +334,7 @@ for (const replacement of ['equal', 'invalidate', 'fetch'] as const) {
       const accepted: string[] = [];
       await ui.render(
         createElement(ui.AuthorErasureEntry, {
+          openRef: ui.openRef,
           threadId: threadA,
           viewerId: authorA,
           readAdmission: async () =>
@@ -345,7 +352,7 @@ for (const replacement of ['equal', 'invalidate', 'fetch'] as const) {
           },
         }),
       );
-      await ui.click(ui.m.author_erasure_action());
+      await ui.open();
       await replace();
       admission.resolve({ kind: 'current', authorId: authorA, mayErase: true });
       await ui.flush();
@@ -366,7 +373,7 @@ for (const replacement of ['equal', 'invalidate', 'fetch'] as const) {
       expect(sent).toHaveLength(2);
       expect(sent[1]).toEqual(sent[0]);
       await ui.click(ui.m.author_erasure_close());
-      await ui.click(ui.m.author_erasure_action());
+      await ui.open();
       await ui.click(ui.m.author_erasure_retry());
       expect(sent[2]).toEqual(sent[0]);
       expect(accepted).toEqual([operationA]);
@@ -401,6 +408,7 @@ test('browser away/back retires a queued entry import and a progress read withou
     let transported = 0;
     await ui.render(
       createElement(ui.AuthorErasureEntry, {
+        openRef: ui.openRef,
         threadId: threadA,
         viewerId: authorA,
         admission: { kind: 'current', authorId: authorA, mayErase: true },
@@ -416,7 +424,7 @@ test('browser away/back retires a queued entry import and a progress read withou
         ui.window.history.pushState(null, '', original);
         ui.window.dispatchEvent(new ui.window.PopStateEvent('popstate'));
       });
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.confirm();
     await ui.click(ui.m.author_erasure_confirm());
     await departAndReturn();
@@ -463,13 +471,14 @@ test('current accepted author erasure navigates once to the exact operation in t
     };
     await ui.render(
       createElement(ui.AuthorErasureEntry, {
+        openRef: ui.openRef,
         threadId: threadA,
         viewerId: authorA,
         admission: { kind: 'current', authorId: authorA, mayErase: true },
         send: async () => ({ kind: 'accepted', operationId: operationA }),
       }),
     );
-    await ui.click(ui.m.author_erasure_action());
+    await ui.open();
     await ui.confirm();
     await ui.click(ui.m.author_erasure_confirm());
     const destination = `/${getLocale()}/operations/${operationA}`;
@@ -490,6 +499,7 @@ for (const departure of ['client', 'locale', 'locale resolver'] as const) {
         destinations.push(String(url));
       };
       const entry = createElement(ui.AuthorErasureEntry, {
+        openRef: ui.openRef,
         threadId: threadA,
         viewerId: authorA,
         admission: { kind: 'current', authorId: authorA, mayErase: true },
@@ -507,7 +517,7 @@ for (const departure of ['client', 'locale', 'locale resolver'] as const) {
       const otherClient = ui.newClient();
       try {
         await ui.render(entry);
-        await ui.click(ui.m.author_erasure_action());
+        await ui.open();
         await ui.confirm();
         await ui.click(ui.m.author_erasure_confirm());
         if (departure === 'client') {
