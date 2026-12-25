@@ -95,6 +95,22 @@ export declare function continuePageSchema<Summary extends TSchema>(summary: Sum
                     recording: import("./continue.ts").ContinueProgressRecording;
                 }>>>;
             }>>>;
+            presentation: t.TOptional<t.TUnsafe<Readonly<{
+                meaning: 'known' | 'unknown' | 'unavailable';
+                unitLabel?: string;
+                unitLabelLanguage?: string;
+                unitCountForms?: Readonly<{
+                    other: string;
+                    zero?: string;
+                    one?: string;
+                    two?: string;
+                    few?: string;
+                    many?: string;
+                }>;
+                dimension?: string;
+                structure: 'unverified';
+                recording: import("./continue.ts").ContinueProgressRecording;
+            }>>>;
         }>, t.TNull]>;
         subject: t.TOptional<t.TUnion<[Summary, t.TNull]>>;
     }>>;

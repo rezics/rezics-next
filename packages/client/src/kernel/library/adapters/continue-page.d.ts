@@ -46,6 +46,22 @@ export declare function continuePageSchema(): import("typebox").TObject<{
                     recording: import("../contract/continue.ts").ContinueProgressRecording;
                 }>>>;
             }>>>;
+            presentation: import("typebox").TOptional<import("typebox").TUnsafe<Readonly<{
+                meaning: 'known' | 'unknown' | 'unavailable';
+                unitLabel?: string;
+                unitLabelLanguage?: string;
+                unitCountForms?: Readonly<{
+                    other: string;
+                    zero?: string;
+                    one?: string;
+                    two?: string;
+                    few?: string;
+                    many?: string;
+                }>;
+                dimension?: string;
+                structure: 'unverified';
+                recording: import("../contract/continue.ts").ContinueProgressRecording;
+            }>>>;
         }>, import("typebox").TNull]>;
         subject: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
             id: import("typebox").TString;
