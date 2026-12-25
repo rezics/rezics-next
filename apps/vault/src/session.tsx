@@ -107,6 +107,7 @@ function Manager({
   dismissInterruption: () => void;
 }) {
   const client = useClient();
+  const siteControls = !state.delegation && (import.meta.env.MODE === 'extension' || !!fillPlatform);
   const workspaceError = useWorkspaceLinks(client, state);
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
   useEffect(() => backups?.(client, setBackup), [client, backups, state.device]);
@@ -425,7 +426,7 @@ function Manager({
           className="min-h-0 min-w-0 lg:overflow-y-auto"
         >
           {active === 'settings' ? (
-            <Settings state={state} openVault={switchVault} backupStatus={backup} />
+            <Settings siteControls={siteControls} state={state} openVault={switchVault} backupStatus={backup} />
           ) : !view && state.signedIn && !state.lastSync ? (
             <EmptyState
               title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
@@ -458,6 +459,8 @@ function Manager({
           ) : active === 'logins' ? (
             <LoginLibrary
               fillPlatform={login.site ? undefined : fillPlatform}
+              siteControls={siteControls}
+              requestSite={login.site}
               state={state}
               current={view}
               selectVault={setVault}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { State } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ProfileIdentity } from './vault-profile';
 import { exceptionOrigin } from './site-origin';
 import { useItemList } from './item-list';
 import { CancelPrompt, Failure, Field, Prompt, useClient, useTask } from './ui';
@@ -13,35 +14,44 @@ export function blocked(state: State, site: string) {
   return state.siteExceptions === null || !!state.siteExceptions?.includes(site);
 }
 
-function BlockReview({
+function SiteReview({
+  allow = false,
   site,
   close,
   confirm,
   pending,
   error,
 }: {
+  allow?: boolean;
   site: string;
   close: () => void;
   confirm: () => void;
   pending: boolean;
   error: string;
 }) {
+  const client = useClient();
   return (
     <Prompt
-      title="Block logins for this site?"
-      description="In this browser profile, Vault will stop offering to add or fill logins for this site. Your saved logins will stay in Vault."
+      title={allow ? 'Allow logins for this site?' : 'Block logins for this site?'}
+      description={
+        allow
+          ? 'Vault can offer to add or fill logins when you request it from this site. Filling still requires confirmation.'
+          : 'Vault will stop offering to add or fill logins for this site. Your saved logins will stay in Vault.'
+      }
       close={close}
     >
       <div className="grid gap-4">
+        <ProfileIdentity state={client.snapshot()} />
         <bdi className="break-all font-semibold">{site}</bdi>
         <p className="text-sm">
-          This applies to every page at this address. Other subdomains and ports stay unchanged.
+          This applies to every account at this address in this browser profile on this device. Other subdomains and
+          ports stay unchanged.
         </p>
         <Failure message={error} />
         <div className="flex justify-end gap-2">
           <CancelPrompt />
           <Button disabled={pending} onClick={confirm}>
-            Block logins
+            {allow ? 'Allow logins' : 'Block logins'}
           </Button>
         </div>
       </div>
@@ -49,51 +59,68 @@ function BlockReview({
   );
 }
 
-export function SiteControl({ site, denied, active }: { site: string; denied: boolean; active: () => boolean }) {
+export function SiteControl({
+  site,
+  denied,
+  active,
+  reviewAllow = false,
+}: {
+  site: string;
+  denied: boolean;
+  active: () => boolean;
+  reviewAllow?: boolean;
+}) {
   const client = useClient();
   const control = useRef<HTMLButtonElement>(null);
-  const [review, setReview] = useState(false);
+  const [review, setReview] = useState<boolean>();
   const { run, error, pending, clearError } = useTask();
   const restore = useRef(false);
   useEffect(() => {
-    if (denied) setReview(false);
+    setReview(undefined);
+  }, [denied, site]);
+  useEffect(() => {
     if (!pending && restore.current) {
       restore.current = false;
       const frame = requestAnimationFrame(() => control.current?.focus());
       return () => cancelAnimationFrame(frame);
     }
-  }, [pending, denied]);
+  }, [pending]);
   function change() {
     if (document.hidden || document.documentElement.hasAttribute('data-vault-covered') || !active()) return;
     run(async () => {
+      const state = client.snapshot();
+      if (state.locked || state.delegation || state.siteExceptions === null || denied !== blocked(state, site))
+        throw Error('Site access changed. Review blocked sites in Settings.');
       await client.setSiteException(site, !denied);
-      setReview(false);
+      setReview(undefined);
       restore.current = true;
     });
   }
-  if (denied)
-    return (
-      <>
-        <Button ref={control} variant="outline" disabled={pending} onClick={change}>
-          Allow logins
-        </Button>
-        <Failure message={error} />
-      </>
-    );
   return (
     <>
       <Button
         ref={control}
-        variant="ghost"
+        variant={denied || reviewAllow ? 'outline' : 'ghost'}
+        disabled={pending}
         onClick={() => {
           clearError();
-          setReview(true);
+          if (denied && !reviewAllow) change();
+          else setReview(denied);
         }}
       >
-        Block site
+        {denied ? 'Allow logins' : 'Block site'}
       </Button>
-      {review && (
-        <BlockReview site={site} close={() => setReview(false)} confirm={change} pending={pending} error={error} />
+      {review === denied ? (
+        <SiteReview
+          allow={denied}
+          site={site}
+          close={() => setReview(undefined)}
+          confirm={change}
+          pending={pending}
+          error={error}
+        />
+      ) : (
+        <Failure message={error} />
       )}
     </>
   );
@@ -141,7 +168,7 @@ function AddException({ sites, added }: { sites: readonly string[]; added: (site
         Review site
       </Button>
       {review && (
-        <BlockReview
+        <SiteReview
           site={review}
           close={() => setReview('')}
           error={error}
@@ -170,15 +197,25 @@ export function SiteExceptions({ state }: { state: State }) {
   const [added, setAdded] = useState('');
   const list = useItemList(6);
   const searchable = (sites?.length ?? 0) > 6 || !!list.query;
-  const query = /[^\x00-\x7f]/.test(list.query) ? exceptionOrigin(list.query)?.slice(8) : undefined;
-  const matches = (sites ?? []).filter((site) => site.includes(list.query) || (query && site.includes(query)));
+  // Full addresses narrow to one exact origin. Partial host and port searches
+  // still find all matching sites, including internationalized host names.
+  const address = exceptionOrigin(list.query);
+  const exact = /[/?#]/.test(list.query);
+  const host = /[^\x00-\x7f]/.test(list.query) ? address?.slice(8) : undefined;
+  const matches = (sites ?? []).filter((site) =>
+    exact ? site === address : site.includes(list.query) || (host && site.includes(host)),
+  );
   return (
     <NativeDisclosure
       ref={details}
       label={sites === null ? 'Blocked sites unavailable' : `Blocked sites (${sites?.length ?? 0})`}
     >
       <div className="grid gap-3 text-sm">
-        <p>Skip login suggestions and filling on these sites in this browser profile. Saved logins stay in Vault.</p>
+        <ProfileIdentity state={state} />
+        <p>
+          Skip login suggestions and filling for every account on these sites. This list stays on this device. Saved
+          logins stay in Vault.
+        </p>
         {sites === null && (
           <>
             <Failure message={exceptionsUnavailable} />
@@ -191,6 +228,7 @@ export function SiteExceptions({ state }: { state: State }) {
                 description="This removes every site exception in this browser profile. Opening Vault from any supported site will offer logins again. Filling still requires confirmation."
                 close={() => setReset(false)}
               >
+                <ProfileIdentity state={state} />
                 <Failure message={error} />
                 <div className="flex justify-end gap-2">
                   <CancelPrompt />
@@ -235,7 +273,7 @@ export function SiteExceptions({ state }: { state: State }) {
             Blocked logins for <bdi className="break-all">{added}</bdi>
           </p>
         )}
-        {searchable && list.input('Search blocked sites', 'Search by host or port')}
+        {searchable && list.input('Search blocked sites', 'Host, port or HTTPS address')}
         {list.query && !matches.length && <p role="status">No matching blocked sites.</p>}
         {list.slice(matches).map((site) => (
           <div key={site} className="flex flex-wrap items-center justify-between gap-2">

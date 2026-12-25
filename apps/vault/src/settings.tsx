@@ -198,10 +198,12 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
 }
 
 export function Settings({
+  siteControls,
   state,
   openVault,
   backupStatus,
 }: {
+  siteControls: boolean;
   state: State;
   openVault: (id: string) => void;
   backupStatus?: BackupStatus | null;
@@ -214,7 +216,7 @@ export function Settings({
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">
-          {import.meta.env.MODE === 'extension' ? text.settings : text.backupAndSync}
+          {siteControls || import.meta.env.MODE === 'extension' ? text.settings : text.backupAndSync}
         </h1>
         <Button
           variant="outline"
@@ -227,7 +229,7 @@ export function Settings({
           Backups
         </Button>
       </div>
-      {import.meta.env.MODE === 'extension' && !state.delegation && <SiteExceptions state={state} />}
+      {siteControls && <SiteExceptions state={state} />}
       <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">

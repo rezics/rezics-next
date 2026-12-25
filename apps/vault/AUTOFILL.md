@@ -163,11 +163,21 @@ choose **Block site**, check the exact origin and confirm **Block logins**. This
 accounts and stops adding, editing, restoring and filling from the site panel. You can still manage the
 saved items directly in Vault. Subdomains and different ports have their own settings.
 
-You can also block a site without opening it. Under **Settings → Blocked sites**, enter a host
+To check a saved login without opening the site, open **Logins**. Search for the account or
+type `site blocked` to find affected entries. Open a login with a complete HTTPS address and
+choose **Block site** or **Allow logins**. Check the address and Vault profile, then confirm.
+If a website request is already open for that address, use its controls at the top of Vault.
+
+The choice applies to all accounts on that exact origin across your vaults. You can change your
+local preference even for a read-only login. This leaves shared items and other members’ settings
+unchanged. Blocking ends any pending sign-up shortcut. Allowing again gives you ordinary login
+choices without reviving the previous sign-up review.
+
+To block a site with no saved login, under **Settings → Blocked sites**, enter a host
 or HTTPS address and choose **Review site**. Check the exact HTTPS origin, including any
 non-default port, before choosing **Block logins**. Paths, queries and fragments are discarded.
 A bare host here means HTTPS. Stored logins still require an explicit HTTPS address for matching.
-Search longer lists by host or port.
+Search longer lists by host or port. Paste an HTTPS page address to find just its origin.
 
 Choose **Allow logins** on the blocked panel or open **Settings → Blocked sites** in Vault to
 remove an exception without visiting the website. Allowing a site never fills it. Choose an
