@@ -10,7 +10,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
-import { useState, useMemo, useCallback, useRef, type MouseEventHandler } from 'react';
+import { useState, useMemo, useCallback, useRef, type MouseEventHandler, type Ref } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
@@ -278,6 +278,7 @@ function CompareVersions({
 }
 
 export function Directory({
+  pageStart,
   returned,
   history,
   initialComparison,
@@ -286,6 +287,7 @@ export function Directory({
   canPublish,
   accountId,
 }: {
+  pageStart: Ref<HTMLElement>;
   returned: ReturnType<typeof returnedChoices>;
   history: string[];
   initialComparison: string | undefined;
@@ -363,7 +365,12 @@ export function Directory({
         </div>
       )}
       {initialComparison && comparisonView}
-      <section className="grid min-w-0 gap-2">
+      <section
+        ref={pageStart}
+        tabIndex={-1}
+        aria-label={m.benchmark_versions()}
+        className="grid min-w-0 gap-2 scroll-mt-24"
+      >
         <div className={row + ' justify-between'}>
           {!query.subjectId && (!initialComparison || comparison.length > 0) && (
             <h2 className={heading}>{m.benchmark_versions()}</h2>

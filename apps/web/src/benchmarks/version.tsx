@@ -14,7 +14,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { defaults, filterLabel, rankingRows, Rankings, type RankingOrder } from './rankings';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
@@ -273,6 +273,7 @@ export function useResultSelection(cohort: string | undefined, saved: VersionCho
 }
 
 export function Version({
+  pageStart,
   accountId,
   history,
   visit,
@@ -286,6 +287,7 @@ export function Version({
   send,
   locked,
 }: Actions & {
+  pageStart: Ref<HTMLButtonElement>;
   accountId: string | null;
   history: string[];
   visit: ReturnType<typeof versionReturn>;
@@ -472,7 +474,9 @@ export function Version({
             <TabsTrigger value="rankings" ref={rankingTab}>
               {m.benchmark_rankings()}
             </TabsTrigger>
-            <TabsTrigger value="evidence">{arena ? m.benchmark_arena() : m.authored_evidence()}</TabsTrigger>
+            <TabsTrigger value="evidence" ref={pageStart} className="scroll-mt-24">
+              {arena ? m.benchmark_arena() : m.authored_evidence()}
+            </TabsTrigger>
             <TabsTrigger value="tasks">{m.benchmark_tasks()}</TabsTrigger>
           </TabsList>
         </div>
