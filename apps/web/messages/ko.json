@@ -4775,6 +4775,7 @@
   "following_reading_refresh": "이 페이지 새로 고침",
   "following_reading_remove_meaning": "팔로우를 취소해도 커뮤니티에서 탈퇴하거나 라이브러리 항목을 삭제하거나 스레드 지켜보기를 변경하지 않습니다.",
   "following_reading_retired": "이 커뮤니티는 여기서 더 이상 볼 수 없습니다. 팔로우는 유지됩니다.",
+  "following_reading_return_missing": "열었던 항목이 더 이상 이 페이지에 없습니다.",
   "following_reading_return_preparing": "다음 페이지를 열기 전에 이 페이지를 업데이트하는 중…",
   "following_reading_subject_id": "팔로우한 Subject ID",
   "following_reading_unavailable": "이 커뮤니티의 현재 정보를 불러오지 못했습니다. 준비되면 다시 시도하세요.",

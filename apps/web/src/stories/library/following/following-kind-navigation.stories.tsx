@@ -37,7 +37,15 @@ async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }
   await expect(canvas.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
   await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
   const kinds = canvas.getByRole('navigation', { name: m.following_kind_label() });
-  await expect(kinds.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  const picker = within(kinds).queryByRole('button', { expanded: false });
+  if (picker) {
+    await userEvent.click(picker);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.following_kind_label(),
+    });
+    await expect(dialog.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+  } else await expect(kinds.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
 }
 
 export const PreviousAvailable: Story = {

@@ -391,7 +391,7 @@ function FollowControlState({
           <Button
             ref={menuTrigger}
             className="ui-touch-target"
-            variant="ghost"
+            variant="secondary"
             size="icon-sm"
             aria-label={menuTitle}
             disabled={disabled}

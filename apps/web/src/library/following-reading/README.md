@@ -1,6 +1,9 @@
 # Following target reading
 
-The title opens the supplied destination. Inspection, removal and page refresh stay independent. Show the most specific
+The title opens the supplied destination. Keep titles in one column across mixed kinds. Use the
+admitted account avatar or small cover in a 48px column, a kind icon for missing media and a neutral
+unavailable marker for withheld identities. The kind or handle with its info icon opens inspection.
+Keep More as the only trailing action for visibility and removal. Inspection, removal and page refresh stay independent. Show the most specific
 kind once. On account rows keep the handle beside the name and leave the native kind and source
 in inspection. Other named follows from the Library or a membership show their origin beside the kind.
 Direct follows keep that detail in inspection. A missing identity gets no extra origin line.
@@ -57,6 +60,9 @@ made private. A visitor gets the [public projection](../../../../../services/ker
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
 
 ## Finding and saving a follow
+
+On phones show the selected kind as one button beside the page order. Its popover contains the
+same destination links as the desktop row. A new kind always starts at its first page.
 
 The name finder uses the [header list preset](../../search/README.md#page-presets) when mounted and
 a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
@@ -176,7 +182,8 @@ the browser keeps the requested cursor address. Ordinary left-click on a supplie
 and target on this Following history entry (`followingReturn` in `history.state`) for the current session; modified
 clicks leave no private frontier. Page hide retires inspection, and a restored browser document
 requests a current page reread before a new inspection, then focuses the original row when that frontier still
-matches. A fresh list can replace shell focus on the main region while leaving deliberate focus on any control alone.
+matches. If the exact target is missing on the newly admitted page, say so without naming it,
+claiming it was removed or choosing a similar row. A fresh list can replace shell focus on the main region while leaving deliberate focus on any control alone.
 Return focus locates the inspection control by its stable row marker, independently of its translated
 accessible name. Until a fresh page arrives, inspection and target links stay
 suspended, with a readable updating state; the current trigger remains focusable. Retry focuses the inspection heading

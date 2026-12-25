@@ -4775,6 +4775,7 @@
   "following_reading_refresh": "Actualizar esta página",
   "following_reading_remove_meaning": "Dejar de seguir no abandona la comunidad, no borra entradas de la biblioteca ni cambia la vigilancia de hilos.",
   "following_reading_retired": "Esta comunidad ya no se puede ver aquí. Tu seguimiento se conserva.",
+  "following_reading_return_missing": "El elemento que abriste ya no está en esta página.",
   "following_reading_return_preparing": "Actualizando esta página antes de abrir la siguiente…",
   "following_reading_subject_id": "ID del Subject seguido",
   "following_reading_unavailable": "No se pudo cargar la identidad de esta comunidad. Vuelve a intentarlo cuando estés listo.",

@@ -4775,6 +4775,7 @@
   "following_reading_refresh": "Diese Seite aktualisieren",
   "following_reading_remove_meaning": "Das Entfolgen verlässt keine Community, löscht keinen Bibliothekseintrag und ändert keine Thread-Beobachtung.",
   "following_reading_retired": "Diese Community kann hier nicht mehr angesehen werden. Dein Folgen bleibt erhalten.",
+  "following_reading_return_missing": "Der geöffnete Eintrag ist nicht mehr auf dieser Seite.",
   "following_reading_return_preparing": "Diese Seite wird aktualisiert, bevor die nächste geöffnet wird…",
   "following_reading_subject_id": "Gefolgte Eintrags-ID",
   "following_reading_unavailable": "Die Identität dieser Community konnte nicht geladen werden. Versuche es erneut, wenn du bereit bist.",

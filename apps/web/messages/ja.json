@@ -4775,6 +4775,7 @@
   "following_reading_refresh": "このページを更新",
   "following_reading_remove_meaning": "フォローを解除してもコミュニティからの退会、ライブラリ項目の削除、スレッドのウォッチ変更は行われません。",
   "following_reading_retired": "このコミュニティは、ここではもう表示できません。フォローは保持されています。",
+  "following_reading_return_missing": "開いた項目はこのページに表示されなくなりました。",
   "following_reading_return_preparing": "次を開く前に、このページを更新しています…",
   "following_reading_subject_id": "フォロー中の Subject ID",
   "following_reading_unavailable": "このコミュニティの情報を読み込めませんでした。準備ができたら、もう一度お試しください。",
