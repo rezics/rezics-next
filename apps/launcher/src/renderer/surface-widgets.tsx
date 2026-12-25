@@ -4,6 +4,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { useCallback, useEffect } from 'react';
 import { MinecraftAccount, type MinecraftAccountApi } from '../plugins/minecraft/account';
 import { MinecraftPreparationPanel, type ReadPreparationApi } from '../plugins/minecraft/preparation';
+import { sessionSetupName } from '../plugins/visual-novel/presets';
 import { ReadingProgress } from '../plugins/visual-novel/reading-progress';
 import { InspectionSummary } from '../plugins/visual-novel/inspection';
 import type { DesktopApi } from '../shared/desktop';
@@ -110,6 +111,7 @@ function SaveHistory({ api, instance: { id } }: WidgetHost) {
                       snapshot.label && date.format(new Date(snapshot.createdAt)),
                       snapshot.files === 1 ? '1 file' : snapshot.files + ' files',
                       snapshot.minecraft?.version,
+                      snapshot.visualNovelSession && sessionSetupName(snapshot.visualNovelSession),
                     ]}
                   />
                 </div>

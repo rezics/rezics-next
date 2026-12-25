@@ -43,13 +43,17 @@ export interface VisualNovelPresetsApi {
   editVisualNovelPresets(id: string, change: VisualNovelPresetChange, revision: string): Promise<VisualNovelPresets>;
 }
 
+export function isPresetText(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.trim().length <= 60 &&
+    !/[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(value)
+  );
+}
+
 export function presetText(value: unknown, field: string) {
-  if (
-    typeof value !== 'string' ||
-    !value.trim() ||
-    value.trim().length > 60 ||
-    /[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]/u.test(value)
-  ) {
+  if (!isPresetText(value)) {
     throw new Error('Enter a ' + field + ' of 1 to 60 characters.');
   }
   return value.trim();

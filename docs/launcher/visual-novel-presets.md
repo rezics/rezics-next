@@ -69,6 +69,10 @@ saved game inside the game.
 [Ren’Py save configuration](https://www.renpy.org/doc/html/config.html#var-config.save_directory)
 explains how a game chooses its own storage on each platform.
 
+After exit, [Save history](saves.md#recognize-visual-novel-backups) keeps the setup labels from that
+session with its automatic backup, even if you later edit or remove the preset. Restoring files leaves
+the current choice for Play in place.
+
 **Track game process** expects the chosen process to stay open for the entire session. For a patcher that
 starts another program, choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
 beside Play. Tracking applies to the current selection, including a named preset. Windows presets require

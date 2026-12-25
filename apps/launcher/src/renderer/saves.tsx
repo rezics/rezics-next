@@ -35,6 +35,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
+import { RestoreSetup, sessionSetupName } from '../plugins/visual-novel/presets';
 import { MinecraftWorldTransfers } from './world-transfers';
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -350,6 +351,12 @@ export function Saves({
                   Restored from {status.snapshot.label && <strong>{status.snapshot.label} · </strong>}
                   {date.format(new Date(status.snapshot.createdAt))}
                 </p>
+                {status.snapshot.visualNovelSession && (
+                  <p>
+                    Setup at exit · <bdi>{sessionSetupName(status.snapshot.visualNovelSession)}</bdi>. Your launch setup
+                    is unchanged.
+                  </p>
+                )}
                 {status.minecraftVersionRisk ? (
                   <p>
                     {status.minecraftVersionRisk.source === 'world' ? 'World saved in' : 'Backup from'} Minecraft{' '}
@@ -485,7 +492,10 @@ export function Saves({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
             <AlertDialogDescription>
-              {deleting ? backupTitle(deleting) : 'This backup'} will be removed from the save history.
+              {deleting
+                ? backupTitle(deleting) + (deleting.label ? ' · ' + date.format(new Date(deleting.createdAt)) : '')
+                : 'This backup'}{' '}
+              will be removed from the save history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Failure error={action.error} />
@@ -564,6 +574,7 @@ export function RestoreReview({
     >
       <h3>Restore destinations</h3>
       <SnapshotDetails snapshot={preview.snapshot} />
+      {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">
         Restore to{' '}
         <strong>
@@ -710,7 +721,8 @@ export function RestoreReview({
 }
 
 function backupTitle(snapshot: Snapshot) {
-  return snapshot.label || date.format(new Date(snapshot.createdAt));
+  const name = snapshot.label || date.format(new Date(snapshot.createdAt));
+  return snapshot.visualNovelSession ? name + ' · ' + sessionSetupName(snapshot.visualNovelSession) : name;
 }
 
 export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
@@ -718,7 +730,9 @@ export function SnapshotDetails({ snapshot }: { snapshot: Snapshot }) {
   return (
     <div className="row-text">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <strong>{backupTitle(snapshot)}</strong>
+        <strong className="wrap-anywhere">
+          <bdi>{backupTitle(snapshot)}</bdi>
+        </strong>
         {snapshot.pinned && <Badge variant="secondary">Pinned</Badge>}
       </div>
       <MetaLine

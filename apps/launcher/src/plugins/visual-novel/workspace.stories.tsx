@@ -1,4 +1,4 @@
-import { bundledSurfaces, type WorkbenchSurface } from '@rezics/launcher-contract';
+import { bundledSurfaces, type Snapshot, type WorkbenchSurface } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
@@ -200,18 +200,44 @@ export const MovedInstallation: Story = {
   },
 };
 
-export const SharedSaves: Story = {
-  beforeEach: withDesktop('copies', () => {
+function sharedBackups(afterPlay = false) {
+  return withDesktop('copies', () => {
     const library = structuredClone(libraryFor('copies'));
     const other = library.instances.find((game) => game.id === 'game-night-train-archive')!;
     other.installSource = { platform: 'steam' };
     const path = 'D:/Shared/Night Train/saves';
     const presets = presetFixture();
-    const snapshots = [
-      { id: 'chapter', label: 'Harbor · Standalone', createdAt: '2026-05-12T10:00:00Z', files: 3, bytes: 500 },
-    ];
+    const snapshots: Snapshot[] = afterPlay
+      ? [
+          {
+            id: 'translation',
+            label: 'Automatic backup',
+            createdAt: '2026-05-13T20:21:00Z',
+            files: 3,
+            bytes: 500,
+            visualNovelSession: {
+              kind: 'preset',
+              id: 'fede4729-ec74-4817-a80b-f68167671e50',
+              label: 'Coastal edition',
+              language: 'English',
+              patch: 'Harbor 1.3',
+            },
+          },
+          {
+            id: 'original',
+            label: 'Automatic backup',
+            createdAt: '2026-05-13T20:11:00Z',
+            files: 3,
+            bytes: 500,
+            visualNovelSession: { kind: 'direct' },
+          },
+        ]
+      : [{ id: 'chapter', label: 'Harbor · Standalone', createdAt: '2026-05-12T10:00:00Z', files: 3, bytes: 500 }];
     let current = { files: 5, bytes: 830 };
     return {
+      async editVisualNovelPresets(id, change, revision) {
+        return { ...(await presets.editVisualNovelPresets(id, change, revision)), saveDirectory: path };
+      },
       readGameLibrary: async () => structuredClone(library),
       readVisualNovelPresets: async (id) => ({ ...(await presets.readVisualNovelPresets(id)), saveDirectory: path }),
       async readVisualNovelSettings(id) {
@@ -226,6 +252,13 @@ export const SharedSaves: Story = {
         };
       },
       readSnapshotHistory: async (id) => ({ snapshots: id === 'game-night-train' ? [...snapshots] : [], issues: [] }),
+      async setSnapshotPinned(_, id, pinned) {
+        snapshots.find((row) => row.id === id)!.pinned = pinned;
+      },
+      async deleteSnapshot(_, id) {
+        const index = snapshots.findIndex((row) => row.id === id);
+        if (index >= 0) snapshots.splice(index, 1);
+      },
       previewRestore: async (_, id, choices = [{ sourceId: 'selected', targetId: 'selected' }]) => {
         const snapshot = snapshots.find((row) => row.id === id)!;
         const selected = choices[0]?.targetId === 'selected';
@@ -263,7 +296,23 @@ export const SharedSaves: Story = {
         current = { files: snapshot.files, bytes: snapshot.bytes };
       },
     };
-  }),
+  });
+}
+
+export const BackupBySetup: Story = {
+  beforeEach: sharedBackups(true),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    await expect(
+      await canvas.findByText(/Automatic backup · Coastal edition · English · Patch Harbor 1.3/),
+    ).toBeVisible();
+    await expect(await canvas.findByText(/Automatic backup · Direct launch/)).toBeVisible();
+  },
+};
+
+export const SharedSaves: Story = {
+  beforeEach: sharedBackups(),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));

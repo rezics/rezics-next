@@ -56,7 +56,10 @@ The Host CLI reads automatic backup status for a batch of installed games. A row
 failed with a recovery message, or an invalid instance. A caller can retry an automatic backup for a closed
 game and read its resulting checkpoint. The retry updates the same status and history shown in Save history.
 Automatic backup reuses the preceding automatic snapshot for that instance when the save roots, their contents
-and the Minecraft version, loader and enabled mods still match. Launcher reads both the live and stored files
+and game context still match. For Minecraft, context includes the version, loader and enabled mods.
+For a visual novel, a direct launch and each named preset have distinct contexts. The preset ID, name,
+language and patch labels come from the setup resolved at launch. Changing any of those labels creates
+another automatic checkpoint even when files match. Launcher reads both the live and stored files
 before reusing a snapshot. It creates a new checkpoint when the preceding backup is missing or damaged.
 Manual backups always record a new checkpoint. Automatic backup leaves earlier checkpoints available for restore.
 Restore requires the game to be closed and creates a recovery
@@ -76,6 +79,23 @@ and appears with its ID and issue alongside the readable backups. Records with f
 remain readable. History reads only metadata and remains available while a live restore journal needs
 attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
 both the records and their issues.
+
+## Recognize visual novel backups
+
+**Saves** identifies automatic backups by the setup used when the game ran. Compare the two setups in
+**Preview restore** before replacing shared files. A renamed, changed or deleted preset keeps its earlier
+labels in the backup. Restore replaces the selected save folders and keeps your current launch selection.
+To play with a different patch, review **Launch presets** before starting the game.
+
+These labels describe the session ending at backup time. They cannot prove which program created a
+save, whether a patch was active or whether a different setup can read it. A failed exit can also leave
+an automatic backup. Manual backups, explicit retries, **Before restore** copies and imported backups
+do not infer a session from the current selection.
+
+Local history and restore previews can return `visualNovelSession` with `kind` of `direct` or `preset`.
+A preset includes its local ID, name and optional language and patch labels. Launcher excludes executable
+paths, working folders and arguments from this field. The field stays out of portable and cloud backup
+manifests. The save files themselves still contain whatever the game wrote.
 
 ## Interrupted restores
 

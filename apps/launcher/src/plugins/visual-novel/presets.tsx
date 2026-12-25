@@ -5,6 +5,7 @@ import {
   visualNovelPresetLimit,
   type Instance,
   type VisualNovelPreset,
+  type VisualNovelSession,
   type VisualNovelPresetChange,
   type VisualNovelPresets,
   type VisualNovelPresetsApi,
@@ -61,8 +62,42 @@ type LaunchState = ReturnType<typeof useVisualNovelLaunch>;
 
 export const LaunchPresetContext = createContext<LaunchState | null>(null);
 
-function identity(preset: VisualNovelPreset | Save) {
+function identity(preset: Pick<VisualNovelPreset | Save, 'label' | 'language' | 'patch'>) {
   return [preset.label, preset.language, preset.patch && 'Patch ' + preset.patch].filter(Boolean).join(' · ');
+}
+
+export function sessionSetupName(session: VisualNovelSession) {
+  return session.kind === 'direct' ? 'Direct launch' : identity(session);
+}
+
+export function RestoreSetup({ session }: { session: VisualNovelSession }) {
+  const launch = useContext(LaunchPresetContext);
+  if (!launch || launch.read.pending || launch.read.error || !launch.read.data || launch.read.data.damaged)
+    return <p>Restoring saves leaves the launch setup unchanged. Review it before playing.</p>;
+  const active = launch.active;
+  const same =
+    session.kind === 'direct'
+      ? !active
+      : active?.id === session.id &&
+        active.label === session.label &&
+        active.language === session.language &&
+        active.patch === session.patch;
+  if (same) return <p className="muted">Restoring saves leaves the launch setup unchanged.</p>;
+  const previous = session.kind === 'preset' && launch.read.data.presets.find((item) => item.id === session.id);
+  return (
+    <p>
+      {session.kind === 'preset' &&
+        (!previous
+          ? 'The previous preset is no longer saved. '
+          : identity(previous) !== identity(session)
+            ? 'The preset details have changed. '
+            : '')}
+      Restoring saves keeps the current setup ·{' '}
+      <strong>
+        <bdi>{active ? identity(active) : 'Direct launch'}</bdi>
+      </strong>
+    </p>
+  );
 }
 
 export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) {
