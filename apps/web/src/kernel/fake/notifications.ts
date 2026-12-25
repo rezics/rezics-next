@@ -664,4 +664,21 @@ const noticeSeen: FakeRoute = {
   fixture: () => ({ status: 204 }),
 };
 
-export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen];
+// Muting takes effect but loses its receipt. Checking reads back the actual choice.
+const mutePath = /^\/v1\/accounts\/[^/]+\/notification-mutes\/([^/]+)$/;
+let muted = false;
+const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
+  method,
+  path: mutePath,
+  story: async ({ request, match }) => {
+    if (storyFixture(request) !== 'mixed' || match?.[1] !== recordedReply.threadId) return;
+    if (method === 'PUT') {
+      const choice = (await request.json()) as { muted: boolean };
+      muted = choice.muted;
+      if (muted) return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-mute' };
+    }
+    return { status: 200, muted };
+  },
+}));
+
+export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen, ...discussionMute];

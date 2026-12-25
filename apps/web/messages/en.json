@@ -5492,7 +5492,6 @@
   "inbox_check_access": "Check Inbox access",
   "inbox_closed": "Your inbox is currently closed. Try again later.",
   "inbox_conversation_mute": "Mute discussion",
-  "inbox_conversation_mute_help": "Mute stops new notifications for this discussion. Moderation notices still arrive.",
   "inbox_conversation_mute_loading": "Checking discussion notifications…",
   "inbox_conversation_mute_options": "Discussion notifications",
   "inbox_conversation_mute_unavailable": "Couldn’t confirm the mute status. Check it again before making a change.",

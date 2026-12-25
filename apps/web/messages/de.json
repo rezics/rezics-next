@@ -5492,7 +5492,6 @@
   "inbox_check_access": "Zugriff auf den Posteingang prüfen",
   "inbox_closed": "Dein Posteingang ist derzeit geschlossen. Versuche es später erneut.",
   "inbox_conversation_mute": "Diskussion stummschalten",
-  "inbox_conversation_mute_help": "Die Stummschaltung pausiert neue Benachrichtigungen zu dieser Diskussion. Moderationsmitteilungen kommen weiterhin an.",
   "inbox_conversation_mute_loading": "Benachrichtigungen zur Diskussion werden geprüft…",
   "inbox_conversation_mute_options": "Benachrichtigungen zur Diskussion",
   "inbox_conversation_mute_unavailable": "Die Stummschaltung konnte nicht bestätigt werden. Prüfe den Status erneut, bevor du ihn änderst.",

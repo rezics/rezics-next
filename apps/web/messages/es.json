@@ -5492,7 +5492,6 @@
   "inbox_check_access": "Comprobar el acceso a la bandeja de entrada",
   "inbox_closed": "La bandeja de entrada está cerrada. Inténtalo más tarde.",
   "inbox_conversation_mute": "Silenciar la conversación",
-  "inbox_conversation_mute_help": "Al silenciar esta conversación, se pausan sus nuevas notificaciones. Los avisos de moderación seguirán llegando.",
   "inbox_conversation_mute_loading": "Comprobando las notificaciones de la conversación…",
   "inbox_conversation_mute_options": "Notificaciones de la conversación",
   "inbox_conversation_mute_unavailable": "No se pudo confirmar si la conversación está silenciada. Vuelve a comprobarlo antes de hacer un cambio.",

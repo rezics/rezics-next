@@ -70,8 +70,9 @@ The header's general notification settings link uses the same private same-tab r
 After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
 Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
-runs only when a control is expanded. Muting gates future optional delivery without acknowledging an existing
-notice or changing the account's unread summary calculation.
+runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
+only a fresh read can offer another change. Muted discussions opens Settings for inventory management.
+Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
 
