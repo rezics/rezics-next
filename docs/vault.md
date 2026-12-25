@@ -292,7 +292,12 @@ Use a fresh installation for an end-to-end restore. Keep an independent older co
 archive to a user-selected directory on desktop, Android, iOS and browsers with directory permissions.
 Keep the schedule and folder grant on the installation. Start disabled, save immediately on opt-in
 and catch up once when the visible unlocked manager resumes. Keep older copies on permission or
-write failure. The user controls retention and replication outside Vault. Exports contain no pairing
+write failure. Compare each explicit action with the displayed schedule after acquiring the
+installation lock and reading storage. A late picker result cannot restart a disabled schedule
+or replace a different manager’s selection. Refresh after a missed change or cancellation.
+On a folder change keep only the prior successful save time until the first new copy succeeds.
+Never fall back to writing to the old folder. A failed picker leaves the current plan unchanged.
+The user controls retention and replication outside Vault. Exports contain no pairing
 tickets, trusted-device keys, folder permissions or server authority. Restoring sync service data
 requires the [separate database and journal procedure](../services/vault/README.md#recover-the-service).
 

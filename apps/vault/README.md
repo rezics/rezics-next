@@ -391,6 +391,15 @@ edits. As with **Export backup**, restore the JSON file with **Import backup** o
 This schedule starts off on each installation. It runs independently of Vault sync while the
 manager is open, visible and unlocked. An overdue backup runs once on return or unlock.
 **Back up now** starts a new interval. **Turn off automatic backups** removes the local schedule.
+If another window changes the schedule or saves a copy while you choose a folder, Vault
+shows the current settings and skips the stale request. Review them before choosing again.
+Canceling or failing to open the picker leaves the existing schedule in place.
+
+After you select a different folder, Vault stops writing to the previous one. If the first
+save fails, the schedule shows the last confirmed time before the change. Keep that earlier
+file, check access to the selected folder and retry. A failed selection offers another folder
+choice. A failed write offers a retry in the selected folder.
+
 Earlier files remain in the folder, including after password changes or permanent erasure.
 Manage retention and free space there. Periodically test an import on an empty installation.
 

@@ -11,7 +11,7 @@ type PreviewProps = {
   /** Initial destination in the real Vault manager. */
   page?: Page;
   /** In-memory folder and schedule. No picker or file system access. */
-  backups?: 'unavailable' | 'off' | 'scheduled' | 'permission';
+  backups?: 'unavailable' | 'off' | 'scheduled' | 'permission' | 'replace' | 'changed' | 'picker';
 };
 
 /** Explore a single Vault session without a device store or sync connection. */
@@ -23,15 +23,16 @@ function previewSchedule(mode: PreviewProps['backups']): StartBackups | undefine
   if (mode === 'unavailable') return;
   const hour = 3_600_000;
   const now = Date.UTC(2026, 10, 12, 19);
-  const name = 'Studio archive';
-  let error: BackupStatus['error'] = mode === 'permission' ? mode : undefined;
+  const name = mode === 'replace' ? 'New backup drive' : 'Studio archive';
+  let error: BackupStatus['error'] = mode === 'permission' ? mode : mode === 'replace' ? 'write' : undefined;
   let plan: BackupStatus['plan'] =
-    mode === 'off'
+    mode === 'off' || mode === 'changed'
       ? undefined
       : {
           name,
           hours: 24,
-          saved: now - (error ? 24 : 2) * hour,
+          beforeSwitch: mode === 'replace' ? now - 2 * hour : undefined,
+          saved: mode === 'replace' ? undefined : now - (error ? 24 : 2) * hour,
           next: now + (error ? 300_000 : 22 * hour),
         };
   return (_, update) => {
@@ -42,7 +43,7 @@ function previewSchedule(mode: PreviewProps['backups']): StartBackups | undefine
       plan = action === 'stop' ? undefined : { name, hours, saved: now, next: now + hours * hour };
       update({ plan, error, pending: false, run });
     };
-    update({ plan, error, pending: false, run });
+    update({ plan, error, notice: mode === 'changed' || mode === 'picker' ? mode : undefined, pending: false, run });
     return () => {};
   };
 }

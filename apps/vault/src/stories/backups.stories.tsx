@@ -22,6 +22,26 @@ export const LostFolderAccess: Story = {
   args: { page: 'settings', backups: 'permission' },
   play: showBackup(automatic.permission),
 };
+export const ReplacementFailed: Story = {
+  name: 'First save failed in the new folder',
+  args: { page: 'settings', backups: 'replace' },
+  play: showBackup(automatic.write),
+};
+export const PickerRejected: Story = {
+  name: 'Current folder retained when selection fails',
+  args: { page: 'settings', backups: 'picker' },
+  play: async ({ canvas }) => {
+    const feedback = await canvas.findByText(automatic.unchanged);
+    feedback.scrollIntoView({ block: 'center' });
+    await expect(canvas.getByRole('button', { name: automatic.allow })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: 'Try again' })).toBeNull();
+  },
+};
+export const StaleFolder: Story = {
+  name: 'Another window turned off backups',
+  args: { page: 'settings', backups: 'changed' },
+  play: showBackup(automatic.changed),
+};
 export const ManualBackupOnly: Story = {
   name: 'Manual backup only',
   args: { page: 'settings', backups: 'unavailable' },

@@ -10,6 +10,8 @@ export type Plan = {
   folder: Folder;
   hours: number;
   saved?: number;
+  // Keep just the time, never the previous name, handle or grant.
+  beforeSwitch?: number;
   failure?: { at: number; reason: 'permission' | 'archive' | 'write' };
 };
 
