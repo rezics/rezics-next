@@ -1,12 +1,7 @@
 import type { SelectedContext } from '@rezics/composition';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 
-const recoveryLinkClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control min-w-0 text-start',
-);
+const recoveryLinkClass = 'inline-flex min-h-10 min-w-0 items-center font-medium underline underline-offset-4';
 
 /** Keep subject navigation in its population and reset continuation when changing selection. */
 export function contextHref(href: string, realm?: string, options: { resetSelection?: boolean } = {}): string {
@@ -39,18 +34,24 @@ export function ContextNavigation({
     <nav
       data-slot="page-context"
       aria-label={m.subject_context_navigation({}, o)}
-      className="min-w-0 space-y-3 border-t border-border pt-4 text-sm"
+      className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm wrap-anywhere"
     >
-      <p className="font-medium break-words">
-        {selected ? m.subject_context_selected({ title: selected.title }, o) : m.subject_context_global({}, o)}
-      </p>
-      {!selected && <p className="text-muted-foreground">{m.subject_context_fallback({}, o)}</p>}
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:flex sm:flex-wrap">
-        {selected && (
-          <a className={recoveryLinkClass} href={`/${locale}/realms/${selected.id}`}>
-            {m.subject_context_return({ title: selected.title }, o)}
-          </a>
-        )}
+      {selected ? (
+        <a
+          className={recoveryLinkClass}
+          href={`/${locale}/realms/${selected.id}`}
+          title={m.subject_context_return({ title: selected.title }, o)}
+        >
+          {m.subject_context_selected({ title: selected.title }, o)}
+        </a>
+      ) : (
+        <p className="text-muted-foreground">
+          <strong className="font-medium text-foreground">{m.subject_context_global({}, o)}</strong>
+          {' · '}
+          <span>{m.subject_context_fallback({}, o)}</span>
+        </p>
+      )}
+      <div className="flex min-w-0 flex-wrap gap-x-4">
         <a className={recoveryLinkClass} href={contextHref(href, undefined, { resetSelection: true })}>
           {m.subject_context_switch_global({}, o)}
         </a>

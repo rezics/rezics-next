@@ -10,6 +10,7 @@ import {
 } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
 import myRealms from '../recorded/my-realms.json';
+import club from '../recorded/realm.json';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { Fixtures, KernelRecording } from '../fake';
 import { fromPlainText } from '@rezics/document';
@@ -26,11 +27,22 @@ import { storyAccountId } from './identities';
 export const communitySubject = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4', label: 'The Little Prince' };
 export const communityCharacter = { id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e5', label: 'The fox' };
 
+type ClubVisit = { title?: string; fallback?: boolean; refuseReviews?: boolean };
+let clubVisit: ClubVisit | undefined;
+
+export function prepareNovelClubReading(options: ClubVisit = {}) {
+  const visit = { ...options };
+  clubVisit = visit;
+  return () => {
+    if (clubVisit === visit) clubVisit = undefined;
+  };
+}
+
 export function isCommunityPageTarget(target: unknown): boolean {
   return (
     isRecord(target) &&
     target.subject === communitySubject.id &&
-    !target.realm &&
+    (!target.realm || (clubVisit !== undefined && target.realm === club.realm.realmId)) &&
     (target.view === undefined ||
       target.view === 'overview' ||
       target.view === 'reviews' ||
@@ -325,9 +337,65 @@ function communityContinuation(sort?: SubjectThreadSort) {
   return sort ? `community-next-${sort}` : 'community-next';
 }
 
-const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
+// This opening belongs to the club. Its author, citation and post also identify the reading page.
+async function clubReview() {
+  const { withBookReviewAuthor } = await import('./book-review-fixtures');
+  const thread = withBookReviewAuthor(communityThread('review'), 1);
+  const threadId = id('71');
+  const boardId = id('70');
+  return {
+    ...thread,
+    id: threadId,
+    boardId,
+    placeId: club.realm.realmId,
+    title: 'Why the fox asks for four o’clock',
+    firstPost: {
+      ...thread.firstPost,
+      id: id('72'),
+      revisionId: id('73'),
+      threadId,
+      boardId,
+      voteCitation: { questionId: BOOK_REVIEW_QUESTION_ID, units: 17, revision: 2 },
+      body: fromPlainText(
+        'We read the fox’s chapter aloud twice. The second time I noticed that the pleasure of a four o’clock visit begins an hour before the prince arrives.',
+        'blocks',
+      ),
+    },
+  };
+}
+
+async function clubReviews(request: Request, query?: SubjectReviewQuery, sort?: SubjectThreadSort) {
+  const { matchingBookReviews } = await import('./book-review-fixtures');
+  const place = club.realm.realmId;
+  const entry = communityCurrentEntry(
+    'review',
+    communitySubject,
+    place,
+    request.headers.has('authorization') ? 'allowed' : 'sign-in',
+  );
+  const rows = matchingBookReviews([await clubReview()], query, sort);
+  return {
+    ...communityThreadPage('review', communitySubject, rows, null, place, entry, clubVisit?.title ?? club.realm.title),
+    ...(sort ? { sort } : {}),
+    ...(query ? { reviewQuery: query } : {}),
+  };
+}
+
+const subjectThreads: FakeRoute['story'] = async ({ request, match }) => {
   const query = new URL(request.url).searchParams;
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
+  if (
+    clubVisit &&
+    subject === communitySubject &&
+    query.get('place') === club.realm.realmId &&
+    query.get('kind') === 'review'
+  ) {
+    const { bookFixtureReviewQuery, bookFixtureSort } = await import('./book-review-fixtures');
+    return {
+      status: 200,
+      ...(await clubReviews(request, bookFixtureReviewQuery('review', query), bookFixtureSort(query))),
+    };
+  }
   // The signed-in review chooser reads this membership. Its entry can be admitted even
   // when the secondary community presentation is missing.
   const realm = myRealms.items.find((item) => item.realmId === query.get('place'));
@@ -394,12 +462,24 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
     continuation?: PageContinuation;
   };
   if (!isCommunityPageTarget(input.target) || subjectSourcesPage(input)) return;
+  const visit = input.target?.realm === club.realm.realmId ? clubVisit : undefined;
+  const context =
+    visit &&
+    (visit.fallback
+      ? { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' as const } }
+      : {
+          id: club.realm.contextId,
+          population: { kind: 'realm' as const, id: club.realm.realmId, title: visit.title ?? club.realm.title },
+        });
+  // A repeat selection can recover independently of a refused review leaf.
+  if (visit?.fallback) visit.fallback = false;
   const { pageRead } = await import('../fake');
   const response = await pageRead(demoFixtures as unknown as Fixtures, request.clone() as Request);
   const page = (await response.json()) as SubjectPageData;
   if (response.status !== 200) return { status: response.status, __responseBody: page };
   const plan = planReads(platformRegistry, page.document as CompositionDocument, {
     subject: communitySubject.id,
+    ...(context ? { context } : {}),
     ...(input.target?.sort ? { sort: input.target.sort } : {}),
     ...(input.target?.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
     ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -407,13 +487,39 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
   for (const [key, read] of Object.entries(plan.reads)) {
     const book = read.kind === 'subject' && labelStoryBookRead(read.id);
-    if (book) page.reads[key] = { status: 200, body: book };
+    if (book)
+      page.reads[key] = {
+        status: 200,
+        body: context ? { ...book, subject: { ...book.subject, context: context.id } } : book,
+      };
     else if (
       selected &&
       key !== selected &&
       (read.kind === 'links' || read.kind === 'relations' || read.kind === 'subjectThreads')
     ) {
       page.reads[key] = { status: 204, body: {} };
+    } else if (read.kind === 'subjectThreads' && visit && read.place === club.realm.realmId) {
+      if (read.threadKind === 'review') {
+        if (visit.refuseReviews) {
+          visit.refuseReviews = false;
+          page.reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
+        } else {
+          page.reads[key] = { status: 200, body: await clubReviews(request, read.reviewQuery, read.sort) };
+        }
+      } else {
+        page.reads[key] = {
+          status: 200,
+          body: communityThreadPage(
+            read.threadKind,
+            communitySubject,
+            [],
+            null,
+            read.place,
+            undefined,
+            visit.title ?? club.realm.title,
+          ),
+        };
+      }
     } else if (read.kind === 'subjectThreads') {
       const { matchingBookReviews } = await import('./book-review-fixtures');
       const rows = matchingBookReviews(
@@ -453,6 +559,7 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   return {
     status: 200,
     ...page,
+    ...(context ? { context } : {}),
     ...(input.continuation ? { continuation: input.continuation } : {}),
   } as KernelRecording;
 };
@@ -464,11 +571,12 @@ export const routes: FakeRoute[] = [
     story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
   })),
   ...(['discussion', 'review'] as const).flatMap((kind) =>
-    [false, true].map((later): FakeRoute => ({
+    (kind === 'review' ? [false, true, 'club' as const] : [false, true]).map((later): FakeRoute => ({
       method: 'GET',
-      path: `/v1/threads/${communityPageThread(kind, later).id}/reading-page`,
+      path: `/v1/threads/${later === 'club' ? id('71') : communityPageThread(kind, later).id}/reading-page`,
       story: async ({ request }) => {
-        const thread = communityPageThread(kind, later);
+        if (later === 'club' && !clubVisit) return;
+        const thread = later === 'club' ? await clubReview() : communityPageThread(kind, later);
         const replies =
           kind === 'discussion' && !later
             ? foxReplies.map(({ authorId, text, createdAt }, index) => ({

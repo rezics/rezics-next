@@ -541,9 +541,6 @@ async function selectedCharacter(
     expect(await nav.count()).toBe(0);
     return;
   }
-  // The reading overview keeps Context controls and Sources in its native Details disclosure.
-  const closed = page.locator('details[data-slot="reading-overview-tools"]:not([open])').filter({ has: nav });
-  if (await closed.count()) await closed.locator(':scope > summary').click();
   await visible(nav);
   const selected = status === 'active';
   await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));

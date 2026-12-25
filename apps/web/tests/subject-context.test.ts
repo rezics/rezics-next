@@ -124,7 +124,7 @@ test('Make selected Realm and Global fallback recovery usable on phones', async 
       if ('title' in state) {
         expect(nav).toContain(m.subject_context_selected({ title: state.title }, o));
         expect(links).toEqual([
-          { href: `/${locale}/realms/${realm}`, text: m.subject_context_return({ title: state.title }, o) },
+          { href: `/${locale}/realms/${realm}`, text: m.subject_context_selected({ title: state.title }, o) },
           { href: resetHref, text: m.subject_context_switch_global({}, o) },
         ]);
       } else {
