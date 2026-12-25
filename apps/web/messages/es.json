@@ -4586,6 +4586,8 @@
   "facts_uncertain": "La entrega es incierta. Reintentar envía de nuevo el mismo cambio.",
   "facts_unchanged": "Sin cambios; no se enviará ninguna propuesta.",
   "favorites_choose_destination": "Elige dónde guardar este enlace.",
+  "favorites_copy_links": "Copiar enlaces ({count})",
+  "favorites_select": "Seleccionar",
   "favorites_subject_reference": "Guardar el enlace no cambia tu estantería ni los elementos de la colección.",
   "favorites_action_failed": "No se pudo confirmar el cambio. Inténtalo de nuevo.",
   "favorites_add_note": "Añadir nota",

@@ -6,6 +6,7 @@ import { m } from '../src/paraglide/messages.js';
 
 const entry: FavoriteEntry = {
   id: 'saved-1',
+  audience: 'private',
   note: 'Compare editions at the next reading group.',
   createdAt: '2026-12-02T00:00:00Z',
   updatedAt: '2026-12-10T00:00:00Z',
@@ -32,19 +33,22 @@ function render(entries: FavoriteEntry[], { manual = false, edit = false, remove
   );
 }
 
-test('a withheld favorite keeps the private note and no source destination, with independently granted actions', () => {
+test('a withheld favorite keeps the private note and groups only admitted management actions at rest', () => {
   const html = render([entry], { remove: true });
   expect(html).toContain(entry.note!);
   expect(html).toContain(m.favorites_content_unavailable());
   expect(html).toContain(m.saved_manage_audience());
   expect(html.match(/<li\b[\s\S]*?<\/li>/)?.[0]).not.toContain('href=');
   expect(html).not.toContain(m.favorites_edit_note());
-  expect(html).toContain(m.favorites_remove());
+  expect(html).toContain(m.library_copy_more_actions());
+  expect(html).not.toContain(m.favorites_remove());
   expect(html).not.toContain(m.rw_personal_confirm());
   const editable = render([entry], { edit: true });
   expect(editable).toContain(entry.note!);
   expect(editable).not.toContain('<textarea');
-  expect(editable).toContain(m.favorites_edit_note());
+  expect(editable).toContain(m.library_copy_more_actions());
+  expect(editable).not.toContain(m.favorites_edit_note());
+  expect(render([entry])).not.toContain(m.library_copy_more_actions());
   expect(editable).not.toContain(m.favorites_remove());
 });
 

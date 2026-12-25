@@ -4586,6 +4586,8 @@
   "facts_uncertain": "Delivery is uncertain. Retry sends the same change again.",
   "facts_unchanged": "Unchanged; no proposal will be sent.",
   "favorites_choose_destination": "Choose where to save this link.",
+  "favorites_copy_links": "Copy links ({count})",
+  "favorites_select": "Select",
   "favorites_subject_reference": "Saving leaves your shelf and the collection’s items unchanged.",
   "favorites_action_failed": "The change could not be confirmed. Try again.",
   "favorites_add_note": "Add note",

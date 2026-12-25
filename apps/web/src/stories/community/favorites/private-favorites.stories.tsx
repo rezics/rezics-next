@@ -198,6 +198,9 @@ export const HideUnavailableLink: Story = {
     const note = 'Compare the earlier translation.';
     const row = () => within(page.getByText(note).closest('li')!);
     await page.findByText(note);
+    await userEvent.click(
+      row().getByRole('button', { name: (name) => name.startsWith(m.library_copy_more_actions()) }),
+    );
     const edit = row().getByRole('button', {
       name: [
         m.library_visibility_public(),
@@ -208,6 +211,7 @@ export const HideUnavailableLink: Story = {
     });
     await userEvent.click(edit);
     await userEvent.click(await body.findByRole('radio', { name: m.library_visibility_private() }));
+    await expect(row().queryByRole('button', { name: m.favorites_remove() })).toBeNull();
     await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
     await waitFor(() => expect(row().getByText(m.library_visibility_private())).toBeVisible());
     await expect(row().queryByRole('link')).toBeNull();
@@ -238,6 +242,11 @@ export const KeepPrivateFilter: Story = {
     await expect(field()).toHaveValue('translation');
     await expect(canvas.getByRole('button', { name: m.favorites_previous() })).toBeVisible();
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    await userEvent.click(
+      within(canvas.getByText('Read the translation aloud.').closest('li')!).getByRole('button', {
+        name: (name) => name.startsWith(m.library_copy_more_actions()),
+      }),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_edit_note() }));
     await expect(field()).toBeDisabled();
     await expect(scope()).toBeDisabled();
@@ -302,6 +311,10 @@ export const ManagePrivateNote: Story = {
     await expect(ownEntry.queryByRole('link')).toBeNull();
     await expect(ownEntry.getByText('Review my notes next week.')).toBeVisible();
 
+    const actions = () =>
+      ownEntry.getByRole('button', { name: (name) => name.startsWith(m.library_copy_more_actions()) });
+    await expect(ownEntry.queryByRole('button', { name: m.favorites_remove() })).toBeNull();
+    await userEvent.click(actions());
     const edit = ownEntry.getByRole('button', { name: m.favorites_edit_note() });
     await userEvent.click(edit);
     const note = await ownEntry.findByRole('textbox', { name: m.favorites_private_note() });
@@ -330,6 +343,7 @@ export const ManagePrivateNote: Story = {
       'href',
       post.getAttribute('href'),
     );
+    await userEvent.click(actions());
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_remove() }));
     await userEvent.click(ownEntry.getByRole('button', { name: m.rw_personal_undo() }));
     await expect(ownEntry.getByRole('button', { name: m.favorites_remove() })).toHaveFocus();

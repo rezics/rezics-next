@@ -4586,6 +4586,8 @@
   "facts_uncertain": "送达情况不确定。重试会再次发送相同的更改。",
   "facts_unchanged": "未更改；不会发送提案。",
   "favorites_choose_destination": "请选择链接的收藏位置。",
+  "favorites_copy_links": "复制链接（{count}）",
+  "favorites_select": "选择",
   "favorites_subject_reference": "收藏链接不会更改书架状态或收藏集里的条目。",
   "favorites_action_failed": "无法确认更改，请重试。",
   "favorites_add_note": "添加备注",
