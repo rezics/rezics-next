@@ -108,7 +108,7 @@ export function CategoryShelf({
     >
       {identity ? (
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-2 empty:hidden">
-          <Follow targetId={identity.id} />
+          <Follow targetId={identity.id} panelTarget={m.rwcatfollow_name({ realm: realm.title, category: title })} />
           {confirmed() ? <CategoryReference category={category} path={returnTo} current={confirmed} /> : null}
         </div>
       ) : null}

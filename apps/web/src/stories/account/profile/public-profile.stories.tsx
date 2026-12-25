@@ -167,7 +167,7 @@ export const FollowReadback: Story = {
   render: () => linkedProfile(true),
   play: async ({ canvasElement }) => {
     const view = await profileShellReady(canvasElement, 'Mira Okabe');
-    const visibility = () => view.findByRole('button', { name: m.library_follow_visibility() });
+    const visibility = () => view.findByRole('button', { name: m.library_following() });
     await userEvent.click(
       await view.findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_public()}` }),
     );
@@ -183,7 +183,7 @@ export const FollowReadback: Story = {
     await expect((await panel.findAllByRole('radio'))[0]!).toHaveAttribute('aria-checked', 'true');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(opener).toHaveFocus());
-    await expect(view.getByRole('button', { name: m.library_follow_unfollow() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: m.library_following() })).toBeEnabled();
   },
 };
 export const Owner: Story = {

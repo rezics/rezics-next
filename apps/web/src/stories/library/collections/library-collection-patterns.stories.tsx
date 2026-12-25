@@ -97,7 +97,7 @@ export const FollowingEnabled: Story = {
     });
     await userEvent.click(follow);
     await view.findByText(m.library_following(), { exact: true });
-    await expect(view.getByRole('button', { name: m.library_follow_unfollow() })).toBeVisible();
+    await expect(view.getByRole('button', { name: m.library_following() })).toBeVisible();
   },
   render: () => renderCollection('public-reader'),
 };
