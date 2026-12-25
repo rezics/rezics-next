@@ -6,6 +6,7 @@ import type { SessionEnv } from '../../session/client';
 import { createSubjectRecord } from './create-subject-request';
 import {
   initialTerms,
+  mergeCreationErrors,
   type CreateResult,
   type CreatedReader,
   type InitialSubject,
@@ -182,11 +183,7 @@ export function publicationDraft(
     (statements[prepared.property.id] ??= []).push(prepared);
   }
   const item: PublicationItem = { ...initial.item, statements };
-  // Initial terms and the complete Subject both check the language rows.
-  const errors = [...initial.errors];
-  for (const error of validatePublication(read, item, relation)) {
-    if (!initial.errors.some((term) => term.pointer === error.pointer && term.code === error.code)) errors.push(error);
-  }
+  const errors = mergeCreationErrors(initial.errors, validatePublication(read, item, relation));
   if (!independent) errors.push({ pointer: '/independent', code: 'required' });
   return { item, errors };
 }

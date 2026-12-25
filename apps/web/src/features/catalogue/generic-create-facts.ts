@@ -3,7 +3,7 @@ import { RELEASE_LIMITS } from '@rezics/definitions/contract';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
 import type { CreateType, InitialSubject, TermDraft } from './create-subject';
-import { initialTerms } from './create-subject';
+import { initialTerms, mergeCreationErrors } from './create-subject';
 import {
   creationStatement,
   editableScalar,
@@ -248,11 +248,8 @@ export function prepareGenericCreate(
   if (Object.keys(statements).length) item.statements = statements;
   const read = genericCreateRead(descriptor);
   const checked = checkSubjectInput(item, read);
-  const seen = new Set(errors.map((error) => `${error.pointer}:${error.code}`));
-  for (const error of checked.violations) {
-    if (!seen.has(`${error.pointer}:${error.code}`)) errors.push(error);
-  }
-  return { item, errors: errors.slice(0, 16), read, factTargets, unsupported, withdrawn };
+  const distinct = mergeCreationErrors(errors, checked.violations);
+  return { item, errors: distinct.slice(0, 16), read, factTargets, unsupported, withdrawn };
 }
 
 export function updateGenericFact(

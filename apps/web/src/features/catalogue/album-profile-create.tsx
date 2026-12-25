@@ -9,7 +9,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -268,6 +269,13 @@ function AlbumProfileCreateLive({
   const updateTerm = (id: number, field: keyof TermDraft, value: string) => {
     const admitted = () => termEditingAdmitted.current() && termIds.current.has(id);
     if (!admitted()) return;
+    if (failure?.reason === 'invalid' && !pending.current) {
+      const remaining = corrections.filter((entry) => entry.target !== `${termsId}-${field}-${id}`);
+      if (remaining.length !== corrections.length) {
+        setCorrections(remaining);
+        if (!remaining.length) setFailure(undefined);
+      }
+    }
     replaceTerms((previous) => {
       if (!admitted() || !previous.some((row) => row.id === id)) return previous;
       return previous.map((row) => (row.id === id ? { ...row, [field]: value } : row));
@@ -506,6 +514,8 @@ function AlbumProfileCreateLive({
       </section>
     );
 
+  const issues = failure ? corrections : [];
+
   return (
     <form
       ref={formRef}
@@ -536,7 +546,7 @@ function AlbumProfileCreateLive({
       >
         {m.catalogue_create_search({}, o)}
       </a>
-      <fieldset id="album-terms" disabled={locked} className="min-w-0">
+      <fieldset disabled={locked} className="min-w-0">
         <legend className="sr-only">{m.catalogue_create_terms({}, o)}</legend>
         <ContentItemFrame as="div" className={panelClassName}>
           <ContentItemHeading className="text-xl font-semibold">{m.catalogue_create_terms({}, o)}</ContentItemHeading>
@@ -552,25 +562,35 @@ function AlbumProfileCreateLive({
                     aliases: m.catalogue_create_aliases({}, o),
                   }[field];
                   const update = (value: string) => updateTerm(term.id, field, value);
+                  const id = `${termsId}-${field}-${term.id}`;
+                  const issue = issues.find((entry) => entry.target === id);
+                  const feedback = issue ? { 'aria-invalid': true, 'aria-describedby': `${id}-error` } : {};
                   return (
                     <Field key={field} className="min-w-0">
-                      <FieldLabel className={labelClassName} htmlFor={`${termsId}-${field}-${term.id}`}>
+                      <FieldLabel className={labelClassName} htmlFor={id}>
                         {label}
                       </FieldLabel>
                       {field === 'aliases' ? (
                         <Textarea
                           className="min-w-0"
-                          id={`${termsId}-${field}-${term.id}`}
+                          id={id}
+                          {...feedback}
                           value={term[field]}
                           onChange={(event) => update(event.target.value)}
                         />
                       ) : (
                         <Input
                           className={inputClassName}
-                          id={`${termsId}-${field}-${term.id}`}
+                          id={id}
+                          {...feedback}
                           value={term[field]}
                           onChange={(event) => update(event.target.value)}
                         />
+                      )}
+                      {issue && (
+                        <FieldDescription id={`${id}-error`} className="text-destructive">
+                          {issue.advice}
+                        </FieldDescription>
                       )}
                     </Field>
                   );
@@ -617,7 +637,11 @@ function AlbumProfileCreateLive({
           </div>
         </ContentItemFrame>
       </fieldset>
-      <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label={m.album_initial_facts({}, o)}>
+      <section
+        role="group"
+        className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+        aria-label={m.album_initial_facts({}, o)}
+      >
         <ContentItemHeading className="text-xl font-semibold">{m.album_initial_facts({}, o)}</ContentItemHeading>
         <p className="text-sm text-muted-foreground">{m.album_initial_help({}, o)}</p>
         {rows.map((row) => (
@@ -657,7 +681,7 @@ function AlbumProfileCreateLive({
         ))}
         <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
           <InitialFieldChoice
-            id="album-field"
+            id={`${termsId}-field`}
             fieldLabel={(id) => (id === 'schema:contributor' ? m.relation_credit_artist({}, o) : undefined)}
             groups={[{ properties: choices }]}
             release={release}
@@ -717,7 +741,7 @@ function AlbumProfileCreateLive({
                     ? m.catalogue_create_signed_out({}, o)
                     : m.catalogue_create_uncertain({}, o)}
           </p>
-          {corrections.map((correction, index) => (
+          {issues.map((correction, index) => (
             <p key={index}>
               {metadataReady &&
               correction.target &&
@@ -745,13 +769,15 @@ function AlbumProfileCreateLive({
                         setFailure({ ...failure });
                       });
                     }
-                    const target = document.getElementById(correction.target!);
+                    const target = event.currentTarget.ownerDocument.getElementById(correction.target!);
                     const input = target?.matches('input,textarea,select')
                       ? target
                       : target?.querySelector<HTMLElement>(
                           'input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[role="combobox"]',
                         );
-                    (input ?? target)?.focus();
+                    const control = input ?? target;
+                    control?.focus({ preventScroll: true });
+                    control?.scrollIntoView?.({ block: 'center' });
                   }}
                 >
                   {correction.label}: {correction.advice}
@@ -761,11 +787,17 @@ function AlbumProfileCreateLive({
                   {correction.label}: {correction.advice}
                 </span>
               )}
-              <code className="block break-all" dir="ltr">
-                {correction.pointer} ({correction.code})
-              </code>
             </p>
           ))}
+          {issues.length > 0 && (
+            <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)}>
+              {issues.map((issue, index) => (
+                <code key={index} className="block break-all" dir="ltr">
+                  {issue.pointer} ({issue.code})
+                </code>
+              ))}
+            </NativeDisclosure>
+          )}
           {pending.current && definiteFailure && (
             <Button
               className={actionClassName}

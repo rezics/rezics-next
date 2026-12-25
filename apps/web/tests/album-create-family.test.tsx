@@ -185,11 +185,11 @@ test('Album creation composes complete terms and initial facts while preserving 
       expect.stringContaining('/v1/definitions/releases/'),
     ]);
     expect(scope.querySelectorAll('fieldset[id^="album-row-"]')).toHaveLength(0);
-    frame(scope.querySelector('#album-terms')!, 2);
+    const terms = within(scope).getByRole('group', { name: m.catalogue_create_terms() });
+    frame(terms, 2);
     expect(within(scope).getByRole('heading', { level: 2, name: m.album_initial_facts() })).toBeDefined();
     const beforeEdit = structuredClone(fixture.calls);
     await fillTerms(scope);
-    const terms = scope.querySelector<HTMLElement>('#album-terms')!;
     const originalLanguage = textbox(terms, m.catalogue_create_language());
     const addLanguage = within(terms).getByRole('button', { name: m.catalogue_create_add_language() });
     const label = terms.querySelector<HTMLLabelElement>(`label[for="${originalLanguage.id}"]`)!;
@@ -389,7 +389,9 @@ test('Album creation composes complete terms and initial facts while preserving 
     const empty = await add(removalPanel, name(removal, 'schema:contributor'));
     await click(empty, m.recipe_remove_field());
     expect(empty.isConnected).toBe(false);
-    expect(window.document.activeElement?.id).toBe('album-field');
+    expect(window.document.activeElement).toBe(
+      within(removalPanel).getByRole('combobox', { name: m.character_add_fact() }),
+    );
     const complete = await add(removalPanel, name(removal, 'schema:contributor'));
     await chooseTarget(complete, name(removal, 'schema:contributor'), 'Harbour', /Harbour Ensemble/);
     await addQualifier(complete, name(removal, 'wdt:P1932'));
@@ -431,7 +433,9 @@ test('Album creation composes complete terms and initial facts while preserving 
       await click(row, m.recipe_remove_field());
       expect(row.isConnected).toBe(false);
     }
-    expect(window.document.activeElement?.id).toBe('album-field');
+    expect(window.document.activeElement).toBe(
+      within(removalPanel).getByRole('combobox', { name: m.character_add_fact() }),
+    );
     const sealed = await add(removalPanel, name(removal, 'schema:contributor'));
     await chooseTarget(sealed, name(removal, 'schema:contributor'), 'Harbour', /Harbour Ensemble/);
     await click(sealed, m.recipe_remove_field());

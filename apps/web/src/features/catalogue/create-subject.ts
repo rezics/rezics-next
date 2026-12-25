@@ -85,6 +85,17 @@ export function createTypes(
     .sort((a, b) => a.label.localeCompare(b.label, locale));
 }
 
+/** Term checks and the complete Subject check may report the same input. Preserve the first occurrence. */
+export function mergeCreationErrors(terms: readonly Violation[], subject: readonly Violation[]): Violation[] {
+  const seen = new Set<string>();
+  return [...terms, ...subject].filter(({ pointer, code }) => {
+    const key = `${code}:${pointer}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function initialTerms(type: string, rows: TermDraft[]): { item: InitialSubject; errors: Violation[] } {
   const labels: Record<string, string> = Object.create(null);
   const descriptions: Record<string, string> = Object.create(null);
