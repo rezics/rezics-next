@@ -7,13 +7,11 @@ import { useWorkPublicationStatements } from '../pages/work-publication';
 import { ReadingOverviewContext } from '../pages/reading-overview';
 import { FactRows, FactRow, FactValue } from '../pages/fact-rows';
 import { SubjectListPreview } from '../pages/subject-list-preview';
-import { MusicFact, MusicList } from './music-overview';
-import { contextHref } from '../pages/context-navigation';
-import { ListRow, ListRowLink } from '@rezics/ui/list-row';
+import { MusicFact } from './music-overview';
+import { MusicEditionRows } from './music-edition-rows';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from '../pages/data';
 import { fieldLabel, PlainLink, type PageLink, type Stmt } from '../pages/shared';
 import { loadAlbumEditions } from './album-profile-actions';
@@ -269,47 +267,12 @@ function EditionList({
       ) : !editions?.ok ? null : !editions.admitted ? (
         <p role="status">{m.album_tracks_unconfigured({}, o)}</p>
       ) : editions.rows.length ? (
-        <MusicList
+        <MusicEditionRows
           key={navigation?.window.address.cursor ?? ''}
           rows={editions.rows}
-          label={m.subject_editions({}, o)}
           locale={locale}
-          limit={3}
-        >
-          {(row) => {
-            const label = row.summary
-              ? row.summary.label?.value || row.label || m.subject_value_unlabelled({}, o)
-              : undefined;
-            return (
-              <ListRow
-                key={`${row.subject}:${row.statement}`}
-                className="flex min-h-12 min-w-0 items-center justify-between gap-3 py-3 [overflow-wrap:anywhere]"
-              >
-                {label ? (
-                  <>
-                    <ListRowLink
-                      href={contextHref(subjectHref({ id: row.subject, label }, locale).href, overview?.realm)}
-                      className="inset-0"
-                      target="_blank"
-                      rel="noopener"
-                      lang={row.summary?.label?.language}
-                    >
-                      {label}
-                    </ListRowLink>
-                    <span className="font-medium" aria-hidden="true" lang={row.summary?.label?.language}>
-                      {label}
-                    </span>
-                    <span aria-hidden="true" className="shrink-0 text-muted-foreground">
-                      ↗
-                    </span>
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">{m.work_parts_unresolved({}, o)}</span>
-                )}
-              </ListRow>
-            );
-          }}
-        </MusicList>
+          address={navigation?.window.address}
+        />
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
           {m.music_context_empty_page({}, o)}

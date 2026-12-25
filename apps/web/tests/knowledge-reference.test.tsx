@@ -275,3 +275,42 @@ test('selected inspection retains only one result and retires late results on lo
     }
   }
 });
+
+test('editing a private inspection address retires the read even when the same address is retyped', async () => {
+  const page = await harness();
+  const saved = head();
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => { finish = resolve; });
+  const requests: (string | null)[] = [];
+  try {
+    const view = await page.mount(address, operations(() => saved, {
+      inspectReference: async ({ notebookId }) => {
+        requests.push(notebookId);
+        if (!notebookId) return { state: 'unavailable' };
+        await pending;
+        return {
+          state: 'ready', documentId: theoremDocumentId, revisionId: revisionA,
+          sha256: 'a'.repeat(64), title: 'Previous notebook result', body: saved.body,
+        };
+      },
+    }));
+    await view.findText('Original exact theorem');
+    await view.click(view.button('Inspect target'));
+    const field = await view.findInput('Private target notebook ID');
+    field.closest('details')!.open = true;
+    await view.setInput(field, notebookId);
+    await view.click(view.button('Private inspection'));
+    await view.setInput(field, revisionC);
+    await view.setInput(field, notebookId);
+    finish();
+    await page.flush();
+    view.expectMissingText('Previous notebook result');
+    expect(requests).toEqual([null, notebookId]);
+    await view.click(view.button('Private inspection'));
+    await view.findText('Previous notebook result');
+    await view.setInput(field, revisionC);
+    view.expectMissingText('Previous notebook result');
+  } finally {
+    await page.close();
+  }
+});

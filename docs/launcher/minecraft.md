@@ -94,7 +94,10 @@ reviewed source version and loader for both operations. A changed source require
 In offline mode use **Load online versions** to request the catalogue. Choosing a different release
 or loader reveals **Reset to current version**. Reset clears the draft and its Java and world choices.
 Copy and apply actions appear once the new selection is complete. Neither choosing nor resetting a
-draft changes the installation.
+draft changes the installation. Without a network connection you can still review or reset the
+draft. Preparing a copy or applying a different selection needs a connection. Resetting a draft cannot
+undo a published version change. A world backup contains saves and the recorded setup, without game
+or loader binaries.
 
 A version change prepares and verifies the exact requested selection before publication. Failed or cancelled
 work leaves the previous instance available. Applying the selection to the same instance requires an instance
@@ -201,3 +204,24 @@ pack, mods and worlds stay available. The new instance carries the source accoun
 Minecraft determines which copied worlds its target version can open.
 A portable export carries the exact versions, pack references and original client overrides. Exports keep
 the user's local changes and saves outside the archive.
+
+## Recover launch profiles offline
+
+If **Play** reports a missing or damaged game or loader profile, choose **Open installation**.
+**Overview** and **Version** check the profiles of the installed release even when the version
+catalogue is unavailable. The check reads local descriptors only. It does not run Java, sign in or
+verify other installation files.
+
+If **Restore launch profiles** appears, check the release and loader shown and choose that action.
+Launcher restores the matching copies to the shared cache, then checks the profile chain again.
+Instances using the exact same profiles can reuse them. Version selection, Java choice, worlds,
+mods and version drafts stay unchanged. Retry **Play** to check the rest of the installation.
+The previous failure remains in Logs until another launch.
+
+The host requires the recorded SHA-256 of each normalized descriptor and a valid inheritance chain.
+It checks all replacement sources before writing, binds the reviewed repair to the instance, selection,
+profile digests and affected files, and rechecks under the shared Minecraft resource lock. Each cache
+entry is written by atomic replacement. If interrupted, choose **Check again** to identify the remaining
+files. A changed or absent local source cannot supply a replacement. Use **Review full repair** on
+Version to reach **Verify and repair** once connected. An installation without recorded checksums also
+needs an online verification to record them.

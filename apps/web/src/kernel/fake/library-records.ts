@@ -1,3 +1,4 @@
+import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 import entries from '../recorded/library-entries.json';
 import { subject } from '../recorded/subject.json';
@@ -8,11 +9,18 @@ let visit:
       fail: boolean;
       interrupt: boolean;
       audience: string;
+      hidden: string;
       statuses: Map<string, { audience: string; revision: number }>;
     }
   | undefined;
 export function prepareRecords(fail: boolean) {
-  const current: NonNullable<typeof visit> = { fail, interrupt: fail, audience: 'private', statuses: new Map() };
+  const current: NonNullable<typeof visit> = {
+    fail,
+    interrupt: fail,
+    hidden: 'public',
+    audience: 'private',
+    statuses: new Map(),
+  };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -69,19 +77,42 @@ export const routes: FakeRoute[] = [
             audience: visit.audience,
             target: { resourceKind: 'subject', resourceId: subject.id, title: subject.labels.en },
           },
-          { id: profileId, transactionId, audience: 'public', target: null },
+          { id: profileId, transactionId, audience: visit.hidden, target: null },
+          { id: '01a17a3a-20f5-72aa-9f14-f4cc56678187', transactionId, audience: 'private', target: null },
         ].filter((row) => !filter || filter === row.audience),
         next: null,
       };
     },
   },
   {
+    method: 'GET',
+    path: '/v1/follows/' + profileId,
+    story: () => {
+      if (visit)
+        return {
+          status: 200,
+          follow: {
+            targetId: profileId,
+            ownerId: storyAccountId(),
+            transactionId,
+            audience: visit.hidden,
+            state: 'following',
+          },
+        };
+    },
+  },
+  {
     method: 'PATCH',
-    path: '/v1/follows/' + subject.id,
+    path: new RegExp('^/v1/follows/(' + subject.id + '|' + profileId + ')$'),
     story: async ({ request }) => {
       if (!visit) return;
       const body = (await request.json()) as { transactionId: string; audience: string };
       if (body.transactionId !== transactionId) return { status: 409 };
+      if (new URL(request.url).pathname.endsWith(profileId)) {
+        visit.hidden = body.audience;
+        // The edit took effect but the response was lost and the public-only list no longer contains it.
+        return { status: 503 };
+      }
       if (visit.interrupt) {
         visit.interrupt = false;
         return { status: 503 };

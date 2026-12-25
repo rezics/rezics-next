@@ -1,5 +1,6 @@
 import { CreatorCommerceAccess } from './creator-commerce-navigation';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
 import { useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-origin';
@@ -206,7 +207,15 @@ function StatementsRead({
       page: query.data.kind === 'accepted' ? query.data.value.page : { kind: 'unavailable' },
     });
   }
+  const router = useRouter({ warn: false });
   useLayoutEffect(() => windows.mount(), [windows]);
+  useLayoutEffect(
+    () =>
+      router?.subscribe('onBeforeNavigate', ({ toLocation }) => {
+        windows.observeReturn(address, display.page, sourceToken, toLocation.publicHref, origin.isReadCurrent());
+      }),
+    [router, address, display.page, sourceToken, origin, windows],
+  );
   useLayoutEffect(() => {
     if (!origin.isCurrent()) {
       windows.reset();
@@ -214,7 +223,11 @@ function StatementsRead({
     }
     if (display.observed?.kind === 'accepted') {
       const focus = windows.admit(address, sourceToken, display.page, origin.isReadCurrent());
-      if (focus) document.getElementById(focus)?.focus();
+      if (focus) {
+        const target = document.getElementById(focus);
+        const link = target?.querySelector<HTMLAnchorElement>('a[data-content-item-link="statement"]');
+        (link ?? target)?.focus();
+      }
     } else if (display.observed?.kind === 'failed') windows.failed(address, sourceToken, origin.isCurrent());
   }, [address, display, origin, sourceToken, windows]);
   if (hydrated && !origin.isCurrent()) return <StatementPresentation address={address} page={{ kind: 'preparing' }} />;

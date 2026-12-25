@@ -275,7 +275,7 @@ try {
     installation.launchMetadata.map(({ id }: { id: string }) => id),
     [installation.versionId, metadata.id],
   );
-  for (const { sha256 } of installation.launchMetadata) {
+  for (const { id: profileId, sha256 } of installation.launchMetadata) {
     const profile = join(gameResources, 'launch-metadata', `${sha256}.json`);
     const original = await readFile(profile, 'utf8');
     const originalClass = JSON.parse(original).mainClass as string;
@@ -283,8 +283,19 @@ try {
     assert.notEqual(original, damaged);
     await writeFile(profile, damaged);
     await expectsRepair(/Minecraft version or loader profile is missing or damaged/);
-    await preparation.start(id, 'repair');
-    await expectState('ready');
+    if (profileId === metadata.id) {
+      await preparation.start(id, 'repair');
+      await expectState('ready');
+    } else {
+      const selection = { version: metadata.id, loader: 'fabric' as const, fabricVersion };
+      const count = requests.length;
+      const plan = await minecraft.launchProfiles(id, selection, installation);
+      assert(plan.state === 'repairable');
+      assert.deepEqual(plan.profiles, ['loader']);
+      await minecraft.launchProfiles(id, selection, installation, plan.revision);
+      await assert.rejects(minecraft.launchProfiles(id, selection, installation, plan.revision), /changed/);
+      assert.equal(requests.length, count);
+    }
     assert.equal(await readFile(profile, 'utf8'), original);
   }
 

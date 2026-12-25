@@ -422,3 +422,73 @@ export const FailedInPlaceChange: Story = {
   beforeEach: withDesktop('returning', () => failedVersion(false)),
   play: async (context) => VersionAndLoader.play!(context),
 };
+
+function profileFixture(available: boolean): Partial<DesktopApi> {
+  let restored = false;
+  const last = {
+    state: 'failed',
+    finishedAt: Date.UTC(2026, 4, 12),
+    exitCode: null,
+    issue: 'installation',
+    action: 'repair',
+  } as const;
+  return {
+    readMinecraftPreparation: async (id) => ({
+      id: 'installed',
+      instanceId: id,
+      mode: 'install',
+      state: 'ready',
+      phase: 'verify',
+      updatedAt: last.finishedAt - 80000,
+      cancellable: false,
+    }),
+    readLastLaunchFailure: async (id) => (id === 'game-river' ? last : null),
+    readLaunchReport: async () => ({
+      state: 'failed',
+      exitCode: null,
+      signal: null,
+      output: '',
+      truncated: false,
+      issue: {
+        kind: 'installation',
+        action: 'repair',
+        summary: 'The Minecraft version or loader profile is missing or damaged.',
+      },
+      terminalSummaries: [last],
+    }),
+    readMinecraftLaunchProfiles: async () =>
+      restored
+        ? { state: 'ready' }
+        : available
+          ? {
+              state: 'repairable',
+              selection: { loader: 'fabric', version: '1.21.1', fabricVersion: '0.16.10' },
+              revision: 'f'.repeat(64),
+              profiles: ['loader', 'game'],
+            }
+          : { state: 'unavailable', reason: 'source' },
+    restoreMinecraftLaunchProfiles: async (id, revision) => {
+      if (id !== 'game-river' || revision !== 'f'.repeat(64) || !available) throw Error('Check the profiles again.');
+      restored = true;
+    },
+    startMinecraftPreparation: async () => {
+      throw Error('This offline example cannot download game files.');
+    },
+  };
+}
+
+export const OfflineProfileRepair: Story = {
+  beforeEach: withDesktop('returning', () => profileFixture(true)),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open installation' }));
+    await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
+  },
+};
+export const MissingProfileSource: Story = {
+  beforeEach: withDesktop('returning', () => profileFixture(false)),
+  play: async (context) => {
+    await VersionAndLoader.play!(context);
+    await expect(await context.canvas.findByRole('button', { name: 'Review full repair' })).toBeVisible();
+  },
+};

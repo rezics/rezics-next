@@ -98,6 +98,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
 
   let active = true;
+  const ownerList = fixture.ownerPageCursor || fixture.created;
   let firstOwnerRead = true;
   let deletedAt: string | null = null;
   let restoreUntil: string | null = null;
@@ -109,24 +110,26 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       const pathname = url.pathname;
       const method = request.method;
       const owner = request.headers.get('authorization') === ownerAuthorization;
-      if (fixture.ownerPageCursor && pathname === '/v1/zones' && method === 'GET') {
+      if (ownerList && pathname === '/v1/zones' && method === 'GET') {
         if (!owner) return problem(404, 'not_found');
         if (url.searchParams.get('deleted') === 'true') {
           const zones = saved && deletedAt ? [{ ...saved.zone, ...owned, deletedAt, restoreUntil }] : [];
           return Response.json({ zones, next: null });
         }
-        const cursor = url.searchParams.get('cursor');
-        if (!cursor) return Response.json({ zones: [], next: fixture.ownerPageCursor });
-        if (cursor !== fixture.ownerPageCursor) return problem(409, 'stale_cursor');
-        if (firstOwnerRead) {
-          firstOwnerRead = false;
-          return problem(503, 'dependency_unavailable');
+        if (fixture.ownerPageCursor) {
+          const cursor = url.searchParams.get('cursor');
+          if (!cursor) return Response.json({ zones: [], next: fixture.ownerPageCursor });
+          if (cursor !== fixture.ownerPageCursor) return problem(409, 'stale_cursor');
+          if (firstOwnerRead) {
+            firstOwnerRead = false;
+            return problem(503, 'dependency_unavailable');
+          }
         }
         const state = await current(request);
         return Response.json({ zones: deletedAt ? [] : [{ ...state.zone, ...owned }], next: null });
       }
       if (
-        fixture.ownerPageCursor &&
+        ownerList &&
         ((pathname === zonePath && method === 'DELETE') || (pathname === zonePath + ':restore' && method === 'POST'))
       ) {
         if (!owner) return problem(404, 'not_found');

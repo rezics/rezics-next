@@ -44,6 +44,7 @@ export function ImportGame({
   const [subjectId, setSubjectId] = useState('');
   const [showBatch, setShowBatch] = useState(batchMode ?? false);
   const action = useAction();
+  const [picker, setPicker] = useState<Picker>();
   const { executable } = paths;
   const localImport = bundledLocalImports.find(({ kind }) => kind === kindOfGame);
   const ImportFields = localImport?.Fields;
@@ -56,6 +57,7 @@ export function ImportGame({
 
   function pick(field: Picker) {
     void action.run(async () => {
+      setPicker(field);
       const value = await api.pickPath(field);
       if (!value) return;
       setPaths((previous) => ({ ...previous, [field]: value }));
@@ -68,6 +70,7 @@ export function ImportGame({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void action.run(async () => {
+      setPicker(undefined);
       const subject = subjectId.trim() || undefined;
       if (!paths.executable) throw new Error('Choose the game executable first.');
       const input: LocalInstanceInput = {
@@ -157,6 +160,7 @@ export function ImportGame({
             disabled={action.pending}
             pick={() => pick('executable')}
           />
+          {picker === 'executable' && <Failure reveal error={action.error} />}
           <PathField
             name="Working folder (optional)"
             path={paths.workingDirectory}
@@ -164,6 +168,7 @@ export function ImportGame({
             pick={() => pick('workingDirectory')}
             clear={() => setPaths(({ workingDirectory: _, ...rest }) => rest)}
           />
+          {picker === 'workingDirectory' && <Failure reveal error={action.error} />}
           <PathField
             name="Save folder (optional)"
             path={paths.saveDirectory}
@@ -171,6 +176,7 @@ export function ImportGame({
             pick={() => pick('saveDirectory')}
             clear={() => setPaths(({ saveDirectory: _, ...rest }) => rest)}
           />
+          {picker === 'saveDirectory' && <Failure reveal error={action.error} />}
           <InstallSourceField
             search={api.searchInstallPlatforms}
             value={source}
@@ -197,7 +203,7 @@ export function ImportGame({
               disabled={action.pending}
             />
           )}
-          <Failure error={action.error} />
+          {!picker && <Failure reveal error={action.error} />}
           {action.pending && <Pending>Working…</Pending>}
           <div className="actions">
             <Button type="submit" disabled={action.pending || !name.trim() || !paths.executable}>

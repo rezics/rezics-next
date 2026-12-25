@@ -345,7 +345,12 @@ test('A missing initial CSRF token preserves the seeded request through an expli
   await click(m.library_follow_unfollow());
   expect(writes).toHaveLength(1);
   const rejected = writes[0]!;
-  expect(rejected.input).toEqual({ targetId: firstTarget, following: false, idempotencyKey: firstKey });
+  expect(rejected.input).toEqual({
+    expectedReader: 'viewer-one',
+    targetId: firstTarget,
+    following: false,
+    idempotencyKey: firstKey,
+  });
   expect(rejected.csrfToken).toBe('csrf-ready');
   await settle(rejected, { ok: false, reason: 'conflict' });
 

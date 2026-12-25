@@ -92,7 +92,7 @@ export const InspectAndBack: Story = {
     await expect(await view.findByRole('heading', { name: m.statements_detail_heading() })).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.statements_back() }));
     await expect(await view.findByRole('heading', { name: m.statements_heading() })).toBeVisible();
-    await expect(await view.findByRole('link', { name })).toBeVisible();
+    await waitFor(() => expect(view.getByRole('link', { name })).toHaveFocus());
     await expect(view.getByText(m.statements_paid())).toBeVisible();
   },
 };

@@ -2,6 +2,7 @@ import { pagePositions, type PageOrder } from '../../features/page-order';
 import { m } from '../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../paraglide/runtime.js';
 import type { MineFollow, MineFollowingPage } from '../mine-following';
+import { followReferences } from '../follow-references';
 import { displayLibraryTitle } from '../title';
 import { suppliedDestination, type FollowingDestination } from './destinations';
 
@@ -71,7 +72,12 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
           };
         })
     : [];
-  return { rows, byId: new Map(rows.map((row) => [row.follow.targetId, row])) };
+  const references = followReferences(rows.map((row) => ({ id: row.follow.targetId, name: row.actionTitle })));
+  const named = rows.map((row, index) => {
+    const reference = references[index];
+    return { ...row, reference, actionTitle: reference ? row.actionTitle + ' · ' + reference : row.actionTitle };
+  });
+  return { rows: named, byId: new Map(named.map((row) => [row.follow.targetId, row])) };
 }
 export type FollowingRow = ReturnType<typeof prepareFollowing>['rows'][number];
 

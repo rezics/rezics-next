@@ -133,35 +133,43 @@ export function editLibrary(library: GameLibrary, change: LibraryEdit) {
   return next;
 }
 
-export function journalsFor(library: GameLibrary, conflict: boolean): VisualNovelJournalDesktopApi {
+export function journalsFor(
+  library: GameLibrary | (() => GameLibrary),
+  conflict: boolean,
+): VisualNovelJournalDesktopApi {
   const journals = new Map<string, VisualNovelJournal & { updatedAt: string }>();
   const updatedAt = '2026-05-12T10:15:00Z';
-  for (const game of library.instances) {
-    if (game.kind !== 'visual-novel') continue;
-    const reading = game.id === nightTrain.id;
-    journals.set(game.id, {
-      instanceId: game.id,
-      status: reading ? 'reading' : game.id === 'game-bell' ? 'completed' : 'plan',
-      rating: reading ? 8 : null,
-      notes: reading ? 'Return to the platform before Mira boards the last carriage.' : '',
-      routes: reading
-        ? [
-            { name: 'Mira at the station', completed: true },
-            { name: 'The signal keeper', completed: false },
-            { name: 'Dawn at the coast', completed: false },
-          ]
-        : [],
-      revision: '1',
-      updatedAt,
-    });
+  function includeImports() {
+    for (const game of (typeof library === 'function' ? library() : library).instances) {
+      if (journals.has(game.id)) continue;
+      if (game.kind !== 'visual-novel') continue;
+      const reading = game.id === nightTrain.id;
+      journals.set(game.id, {
+        instanceId: game.id,
+        status: reading ? 'reading' : game.id === 'game-bell' ? 'completed' : 'plan',
+        rating: reading ? 8 : null,
+        notes: reading ? 'Return to the platform before Mira boards the last carriage.' : '',
+        routes: reading
+          ? [
+              { name: 'Mira at the station', completed: true },
+              { name: 'The signal keeper', completed: false },
+              { name: 'Dawn at the coast', completed: false },
+            ]
+          : [],
+        revision: '1',
+        updatedAt,
+      });
+    }
   }
   function read(id: string) {
+    includeImports();
     const journal = journals.get(id);
     if (!journal) throw new Error('This novel is no longer installed.');
     return journal;
   }
   return {
     async listVisualNovelJournals() {
+      includeImports();
       return [...journals.values()].map(({ instanceId, status, rating, routes, updatedAt }) => ({
         instanceId,
         status,

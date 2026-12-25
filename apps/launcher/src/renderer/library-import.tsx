@@ -152,6 +152,7 @@ export function LibraryImport({
   const [page, setPage] = useState(0);
   const [review, setReview] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [sourcePicker, setSourcePicker] = useState<LibraryImportSource>();
   const heading = useRef<HTMLHeadingElement>(null);
   const selected = rows.flatMap(({ selected: id, name, game }) => {
     if (id === undefined) return [];
@@ -183,6 +184,7 @@ export function LibraryImport({
     void action.run(async () => {
       const id = crypto.randomUUID();
       request.current = id;
+      setSourcePicker(source);
       setScanning(true);
       try {
         const result = await api.scanGameFolder(source, id);
@@ -294,6 +296,7 @@ export function LibraryImport({
               <FolderOpen aria-hidden="true" />
               Choose games folder
             </Button>
+            {sourcePicker === 'folder' && <Failure reveal error={action.error} />}
           </div>
           <div className="grid gap-2">
             <h2>Steam library</h2>
@@ -310,6 +313,7 @@ export function LibraryImport({
               <LibraryBig aria-hidden="true" />
               Choose steamapps
             </Button>
+            {sourcePicker === 'steam' && <Failure reveal error={action.error} />}
           </div>
           {scanning ? (
             <div className="actions">
@@ -483,7 +487,7 @@ export function LibraryImport({
           </div>
         </>
       )}
-      <Failure error={action.error} />
+      {preview && <Failure reveal error={action.error} />}
     </section>
   );
 }

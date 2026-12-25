@@ -437,12 +437,14 @@ export const RemoveUnavailableTarget: Story = {
     await expect(within(row).queryByRole('link')).toBeNull();
     await userEvent.click(
       within(row).getByRole('button', {
-        name: m.library_follow_more_actions({ title: m.library_subject_unavailable() }),
+        name: m.library_follow_more_actions({
+          title: m.library_subject_unavailable() + ' · …' + followingStoryCollectionId.slice(-6),
+        }),
       }),
     );
     const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
     const body = within(canvasElement.ownerDocument.body);
-    const remove = await body.findByRole(sheet ? 'button' : 'menuitem', { name });
+    const remove = await body.findByRole(sheet ? 'button' : 'menuitem', { name: m.library_follow_unfollow() });
     await userEvent.click(remove);
     await expect(await canvas.findByText(m.library_follow_removed())).toBeVisible();
     await expect(row).not.toBeInTheDocument();
@@ -641,3 +643,5 @@ export const SameCursorRetry: Story = {
     });
   },
 };
+
+export const Ambiguous: Story = { render: () => FollowingStory('ambiguous') };

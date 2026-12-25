@@ -782,6 +782,22 @@ export function createLauncher(options: LauncherOptions): Launcher {
     });
   }
 
+  function launchProfiles(id: string, revision?: string) {
+    return locks.run(instanceLock(id), async () => {
+      const instance = await requireMinecraft(id);
+      const { installation } = instance;
+      if (!installation || !instance.minecraft.prepared)
+        throw new Error('Prepare Minecraft before checking launch profiles.');
+      const selection = parseMinecraftUpgradeSelection(instance.minecraft);
+      if (preparation.hasActiveJobs()) throw new Error(preparationInProgress);
+      return locks.run('minecraft-resources', async () => {
+        if (revision !== undefined && minecraftProcess)
+          throw new Error('Close Minecraft before restoring launch profiles.');
+        return minecraft.launchProfiles(id, selection, installation, revision);
+      });
+    });
+  }
+
   async function settleInstanceFiles(id: string) {
     await modrinthPacks.recover(instances.directory(id), instances.gamePath(id));
     await modStore(id).recover();
@@ -1282,6 +1298,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
           },
         });
       });
+    },
+    readMinecraftLaunchProfiles: (id) => launchProfiles(id),
+    async restoreMinecraftLaunchProfiles(id, revision) {
+      if (!revision) throw new Error('Check the launch profiles before restoring.');
+      await launchProfiles(id, revision);
     },
     checkMinecraftJava(id) {
       return locks.run(instanceLock(id), async () => {

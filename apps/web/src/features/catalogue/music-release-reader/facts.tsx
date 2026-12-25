@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { fieldLabel } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
-import { workQuantity } from '../../pages/work-quantity';
+import { EditionValue } from './edition-value';
 import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
@@ -17,7 +17,7 @@ import { ValueExplanationEntry } from '../value-explanation-entry';
 import { historicalStatement } from '../release-fidelity/model';
 import { profileSourceRecords } from '../music-reader';
 import type { NativeOperationAvailability } from '../../../subject/candidate-contract';
-import { musicReleaseDate, type MusicReleaseRead } from './model';
+import type { MusicReleaseRead } from './model';
 import { musicReleaseLinkHref, musicReleaseReturnHref, type MusicReleaseReturn } from './navigation';
 
 type Ready = Extract<MusicReleaseRead, { ok: true }>;
@@ -126,26 +126,15 @@ export function MusicReleaseFacts({
             >
               {(visible) =>
                 fact.statements.slice(0, visible).map((statement) => {
-                  const date = fact.kind === 'date' ? musicReleaseDate(statement, page.digest, locale) : undefined;
-                  const value = date ? (
-                    <p data-date-kind={date.kind}>
-                      {date.kind === 'tba'
-                        ? m.release_fidelity_date_tba({}, o)
-                        : date.kind === 'none'
-                          ? m.release_fidelity_date_none({}, o)
-                          : date.kind === 'unknown'
-                            ? m.subject_value_unknown({}, o)
-                            : date.text}
-                    </p>
-                  ) : statement.property.data_type === 'wikibase-item' &&
-                    statement.value.type === 'value' &&
-                    typeof statement.value.content === 'string' &&
-                    !Object.values(page.public.related[statement.value.content]?.labels ?? {}).some(Boolean) ? (
-                    <p>{m.work_parts_unresolved({}, o)}</p>
-                  ) : (
-                    (workQuantity(statement, locale) ?? (
-                      <CandidateValue snak={statement} related={page.public.related} locale={locale} link={Link} />
-                    ))
+                  const value = (
+                    <EditionValue
+                      statement={statement}
+                      digest={page.digest}
+                      date={fact.kind === 'date'}
+                      locale={locale}
+                      related={page.public.related}
+                      link={Link}
+                    />
                   );
                   const historical = historicalStatement(statement, page.digest);
                   return (

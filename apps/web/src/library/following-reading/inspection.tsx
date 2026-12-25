@@ -164,6 +164,9 @@ export function FollowingInspection({
               className="scroll-mt-[calc(var(--shell-header-height,4rem)+5rem)] text-xl leading-snug font-semibold wrap-anywhere outline-offset-4 sm:text-2xl"
             >
               {title.text}
+              {selection.row.reference && (
+                <bdi className="ms-2 font-mono text-sm text-muted-foreground">{selection.row.reference}</bdi>
+              )}
             </h2>
             <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
               <span id="following-inspection-kind" className="font-medium">

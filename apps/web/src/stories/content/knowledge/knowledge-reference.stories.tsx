@@ -8,7 +8,10 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AppShell } from '../../../shell/app-shell';
 import { fromPlainText } from '@rezics/document';
+import { KnowledgeDocumentPage } from '../../../knowledge/page';
 import { knowledgeExactHref } from '../../../knowledge/public-read';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
 import { ReferenceRepairVisit } from '../../../knowledge/reference-repair';
@@ -20,6 +23,8 @@ import { m } from '../../../paraglide/messages.js';
 import { referenceCopy } from '../../../knowledge/reference-copy';
 import {
   knowledgeAuthorId,
+  knowledgeAdmitted,
+  knowledgeExactRequest,
   knowledgeDocumentId,
   knowledgeOtherRevisionId,
   knowledgePublicationId,
@@ -83,7 +88,7 @@ const meta = {
   component: Authoring,
   parameters: { viewport: { options: knowledgeViewports }, layout: 'padded' },
   decorators: [
-    (Story) => (
+    (Story, context) => context.parameters.layout === 'fullscreen' ? <Story /> : (
       <main className="mx-auto min-w-0 max-w-3xl p-4">
         <Story />
       </main>
@@ -117,11 +122,11 @@ export const IllustrativeProblem: Story = {
   },
 };
 
-function readingExample() {
+function readingExample(long = false) {
   const body = structuredClone(fromPlainText(
     Array.from({ length: 8 }, (_, index) => [
       'At the landing',
-      `Entry ${index + 1}. Mara sees the same lighthouse each time the ferry turns. The captain waits until the light returns before leaving the dock.`,
+      `Mara sees the same lighthouse each time the ferry turns. The captain waits until the light returns before leaving the dock. Entry ${index + 1}.`,
       'The signal lasts only a moment. What changes between crossings is the promise she made to her sister.',
     ]).flat().join('\n'),
     'blocks',
@@ -132,8 +137,17 @@ function readingExample() {
     block.type = 'heading';
     block.attrs = { ...block.attrs, level: 2 };
   });
-  const source = fromPlainText('The logbook\nThree passengers waited for the first light.\nMara promised to return before winter.', 'blocks');
-  const cited = source.doc.content![2]!;
+  const entries = long ? Array.from({ length: 18 }, (_, i) =>
+    `December ${i + 1}. Three passengers waited for the first light. A north wind delayed the ferry until the fog lifted and the keeper waved us across.`
+  ) : [];
+  const source = fromPlainText([
+    'The logbook', 'Three passengers waited for the first light.', ...entries,
+    'Mara promised to return before winter.' + (long
+      ? entries.slice(0, 7).map((entry) => ' ' + entry).join('')
+      : ''),
+    ...entries.map((entry) => entry.replace('December', 'January')),
+  ].join('\n'), 'blocks');
+  const cited = source.doc.content![entries.length + 2]!;
   const target = {
     kind: 'revision' as const,
     documentId: knowledgeDocumentId,
@@ -151,8 +165,8 @@ function readingExample() {
   return { draft, source, target };
 }
 
-function ReadingExample({ owner = false }: { owner?: boolean }) {
-  const [{ draft, source, target }] = useState(readingExample);
+function ReadingExample({ owner = false, long = false }: { owner?: boolean; long?: boolean }) {
+  const [{ draft, source, target }] = useState(() => readingExample(long));
   const inspect: ReferenceInspector = async (request) => {
     if (request.target.kind !== 'revision' || request.target.revisionId !== target.revisionId) return { state: 'denied' };
     if (owner && request.notebookId !== '0192f3a0-6c1e-7b2a-9d4e-000000000091') return { state: 'unavailable' };
@@ -174,6 +188,56 @@ function ReadingExample({ owner = false }: { owner?: boolean }) {
 
 export const RepeatedPassages: Story = { render: () => <ReadingExample /> };
 export const OwnSource: Story = { render: () => <ReadingExample owner /> };
+
+function LongInspection() {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { enabled: false } } }));
+  const [router] = useState(() => {
+    const root = createRootRoute({
+      component: () => (
+        <AppShell communities={null} notifications={null}>
+          <article className="mx-auto max-w-3xl px-4 py-6">
+            <ReadingExample long />
+          </article>
+        </AppShell>
+      ),
+    });
+    return createRouter({ routeTree: root, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  });
+  return <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>;
+}
+
+export const LongInspectionInShell: Story = {
+  parameters: { layout: 'fullscreen' },
+  render: () => <LongInspection />,
+};
+
+function Reattach() {
+  const [draft, setDraft] = useState(() => readingExample().draft);
+  return (
+    <KnowledgeReferenceAuthoring
+      draft={draft}
+      locale={getLocale()}
+      disabled={false}
+      onChange={setDraft}
+      onEditingChange={() => undefined}
+    />
+  );
+}
+
+export const ReattachToPassage: Story = { render: () => <Reattach /> };
+
+function CiteRepeatedPassage() {
+  const [{ draft }] = useState(readingExample);
+  return (
+    <KnowledgeDocumentPage
+      request={{ ...knowledgeExactRequest, locale: getLocale() }}
+      page={{ state: 'ready', document: knowledgeAdmitted(draft) }}
+      clipboard={null}
+    />
+  );
+}
+
+export const CiteRepeated: Story = { render: () => <CiteRepeatedPassage /> };
 
 function CitingAPassage() {
   const [draft, setDraft] = useState<ReferenceDraft>(() => ({
