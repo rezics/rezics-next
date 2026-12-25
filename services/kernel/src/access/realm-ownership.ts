@@ -34,18 +34,14 @@ import read from './realm-ownership-read.sql';
 import lock from './realm-ownership-lock.sql';
 import holders from './realm-ownership-holders.sql';
 import erasureSource from './realm-ownership-erasure-source.sql';
+import erasurePage from './realm-ownership-erasure-page.sql';
 import roleMutation from './role-grant-mutate.sql';
 
 export const REALM_OWNER_ROLE = 'community.realm.owner';
 
-// This ordering is container data. It changes neither role actions nor the Access formula.
-const roles = [
-  REALM_OWNER_ROLE,
-  'community.realm.administrator',
-  'community.realm.moderator',
-  'community.realm.member',
-  'community.realm.standing',
-] as const;
+// Private reads also report participation roles. Only direct governance roles can succeed an owner.
+const successionRoles = [REALM_OWNER_ROLE, 'community.realm.administrator', 'community.realm.moderator'] as const;
+const roles = [...successionRoles, 'community.realm.member', 'community.realm.standing'] as const;
 
 type Input = { resource: Resource; accountId: string; at: AuthoritativeTime };
 type RoleReadInput = Input & {
@@ -302,6 +298,39 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
   const consumed = new WeakSet<CommandTransaction>();
   const completed = new WeakSet<CommandTransaction>();
 
+  // A creator, transferee or claimant need never have joined. These keys only
+  // schedule work. Qualification and command authorization recheck the source.
+  async function readErasureOwnerPage(accountId: string, after: string | null, context: Readonly<{ deadline: number }>) {
+    const route = routeOf(accountId);
+    const cursor = after === null ? null : /^owner:([0-9]{1,5}):([1-9][0-9]{0,18})$/.exec(after);
+    if (
+      route === null ||
+      !Number.isFinite(context.deadline) ||
+      (after !== null && (!cursor || Number(cursor[1]) > 65535))
+    )
+      throw new ResourceAccessWriteDeniedError();
+    const rows = await within(context.deadline, () =>
+      withConnection(config.pool, (client) =>
+        erasurePage.run(deadlineClient(client, context.deadline), {
+          route,
+          account_id: accountId,
+          after_route: cursor ? Number(cursor[1]) : -1,
+          after_key: cursor?.[2] ?? '0',
+        }),
+      ),
+    );
+    // A covered empty page has one null row. Missing root or coverage cannot prove absence.
+    if (!rows.length) throw new ResourceAccessWriteDeniedError();
+    const resources: Resource[] = [];
+    for (const row of rows.slice(0, 50)) {
+      if (!row.realmId) continue;
+      if (row.route === null || routeOf(row.realmId) !== row.route) throw new ResourceAccessWriteDeniedError();
+      resources.push({ route: row.route, id: row.realmId });
+    }
+    const last = rows[49];
+    return { resources, next: rows.length > 50 && last ? `owner:${last.route}:${last.key}` : null };
+  }
+
   async function qualifyErasureSuccession(
     input: RealmErasureSuccessionInput,
     context: Readonly<{ deadline: number }>,
@@ -523,7 +552,8 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
     if (!row.same_episode) throw new ResourceAccessWriteDeniedError();
     const installed = resourceRoleCatalogue(config.access);
     if (!installed?.roles.has(REALM_OWNER_ROLE)) return pause('role-source');
-    const eligibleRoles = roles.filter((role) => installed.roles.has(role));
+    const eligibleRoles = successionRoles.filter((role) => installed.roles.has(role));
+    const rank = (role: string) => eligibleRoles.findIndex((eligible) => eligible === role);
     const after: CurrentResourceRoleAfter | null =
       row.frontier &&
       row.cursor_role &&
@@ -552,6 +582,9 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
       );
       return pause('role-source');
     }
+    // A pending checkpoint may predate this catalogue or eligibility rule.
+    // A settled decision above is immutable, even if its role has since changed.
+    if (best && (!after || rank(best.role) < 0)) return reset();
     const page = await readCurrentResourceRolePage(tx, {
       resource,
       roles: eligibleRoles,
@@ -571,6 +604,7 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
     for (const candidate of page.rows) {
       if (candidate.subjectKind !== 'identity' || candidate.subjectRole !== '' || candidate.subjectId === accountId)
         continue;
+      if (rank(candidate.grantRole) < 0) return reset();
       const account = await tx.query<{ state: string; fenced: boolean }>(
         'SELECT state,authn_fenced AS fenced FROM access.account WHERE route=$1 AND account_id=$2 FOR SHARE',
         [routeOf(candidate.subjectId), candidate.subjectId],
@@ -589,16 +623,8 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
         valid: candidate.valid,
         intervalKey: candidate.intervalKey,
       };
-      const rank = (role: string) =>
-        role === REALM_OWNER_ROLE
-          ? 4
-          : role === 'community.realm.administrator'
-            ? 3
-            : role === 'community.realm.moderator'
-              ? 2
-              : 1;
-      let better = !best || rank(next.role) > rank(best.role);
-      if (best && rank(best.role) === rank(next.role)) {
+      let better = !best || rank(next.role) < rank(best.role);
+      if (best && best.role === next.role) {
         // PostgreSQL orders the actual native interval bounds at full precision, including
         // unbounded starts, then the identity UUID. JavaScript Date loses microseconds.
         const order = await tx.query<{ better: boolean }>(
@@ -669,8 +695,8 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
     await tx.query(
       `DELETE FROM access.resource_role_grant WHERE route=$1 AND resource_id=$2
       AND subject_kind='identity' AND subject_id=$3 AND subject_role='' AND grant_role=$4
-      AND valid @> $5::timestamptz`,
-      [...key, REALM_OWNER_ROLE, at],
+      AND (valid @> $5::timestamptz OR valid @> $6::timestamptz)`,
+      [...key, REALM_OWNER_ROLE, source.at, at],
     );
     const state = best ? 'owned' : 'orphaned';
     const saved = await tx.query<{ orphanedAt: string | null; claimEligibleAt: string | null }>(
@@ -732,6 +758,7 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
   }
 
   return {
+    readErasureOwnerPage,
     qualifyErasureSuccession,
     prepareErasureSuccession,
     applyErasureSuccession,

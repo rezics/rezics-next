@@ -30,7 +30,7 @@ export async function createRegisteredSuccessionFixture() {
       key: JSON.stringify(crypto.randomUUID()),
       body,
     });
-    const value: unknown = await response.json();
+    const value: unknown = response.status === 204 ? null : await response.json();
     expect(statuses, JSON.stringify(value)).toContain(response.status);
     return value as T;
   }
@@ -136,11 +136,11 @@ export async function createRegisteredSuccessionFixture() {
       await call(selected.owner.account, `/v1/realms/${selected.id}/members`, { accountId: account.id }, [202, 204]);
       await driver.settle();
     },
-    async moderator(selected: Realm, account: Account) {
+    async grantRole(selected: Realm, account: Account, role: 'community.realm.member' | 'community.realm.moderator') {
       await call(selected.owner.account, '/v1/roleGrants', {
         resource: { route: selected.route, id: selected.id },
         subject: { kind: 'account', id: account.id },
-        role: 'community.realm.moderator',
+        role,
         valid: '(,)',
       });
       await driver.settle();
