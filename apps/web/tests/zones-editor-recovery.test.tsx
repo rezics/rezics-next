@@ -127,7 +127,11 @@ test('Zone draft navigation stays with the exact edits, allows a deliberate leav
     await router.load();
     await act(async () => root.render(<RouterProvider router={router} />));
     const edited = structuredClone(session.snapshot().draft!);
-    edited.configuration.pages.push({ route: 'guide', document: { root: { props: {} }, content: [] } });
+    edited.configuration.pages.push({
+      id: '832d783a-0b9d-4ae2-998e-224b17fc5395',
+      route: 'guide',
+      document: { root: { props: {} }, content: [] },
+    });
     edited.configuration.scope = ['books/fiction'];
     edited.mounts = [
       fixture.initial.options.collections.kind === 'ready'
@@ -183,6 +187,7 @@ test('Zone configuration validation identifies a readable field and reachable co
   draft.configuration.labels.de = '';
   draft.configuration.scope = ['unavailable/filter'];
   draft.configuration.pages.push({
+    id: '715879f8-a281-4112-96d7-6380d64f15b5',
     route: 'subjects/guide',
     document: {
       root: { props: {} },
@@ -342,7 +347,11 @@ test('correction preserves a conflict and cannot focus a removed page or a repla
   };
   const session = new ZoneEditorSession(transport, fixture.initial);
   const draft = structuredClone(session.snapshot().draft!);
-  draft.configuration.pages.push({ route: 'guide', document: { root: { props: {} }, content: [] } });
+  draft.configuration.pages.push({
+    id: '3bfe8137-ece4-4055-9f75-9b3fbd4ec8a7',
+    route: 'guide',
+    document: { root: { props: {} }, content: [] },
+  });
   session.edit(draft);
   fixture.externalChange();
   await session.save();
@@ -397,7 +406,11 @@ test('removing a page before mounted correction focus never selects another page
   const fixture = zoneEditorFixture();
   const session = new ZoneEditorSession(fixture.transport, fixture.initial);
   const draft = structuredClone(session.snapshot().draft!);
-  draft.configuration.pages.push({ route: 'subjects/guide', document: { root: { props: {} }, content: [] } });
+  draft.configuration.pages.push({
+    id: '8cf54594-bf23-4068-8aca-414080c375ce',
+    route: 'subjects/guide',
+    document: { root: { props: {} }, content: [] },
+  });
   session.edit(draft);
   await session.save();
   await mounted(session, async (host) => {

@@ -47,7 +47,7 @@ export function catalogueIndexZoneConfiguration({
           'zh-Hant': sinceYear + ' 年起發售',
         };
   const published = { statement: { property: 'schema:datePublished', range: { gte: sinceYear } } };
-  function page(route: string, sort: 'name' | 'collections', recentOnly: boolean) {
+  function page(id: string, route: string, sort: 'name' | 'collections', recentOnly: boolean) {
     const ranked = sort === 'collections';
     const sortRoute = ranked ? (recentOnly ? 'recent' : 'titles') : recentOnly ? 'recent/popular' : 'popular';
     const yearRoute = recentOnly ? (ranked ? 'popular' : 'titles') : ranked ? 'recent/popular' : 'recent';
@@ -101,6 +101,7 @@ export function catalogueIndexZoneConfiguration({
         });
     }
     return {
+      id,
       route,
       document: {
         root: { props: { appearance: { cover: 'portrait', density: 'compact', headingScale: 'lg' } } },
@@ -113,10 +114,15 @@ export function catalogueIndexZoneConfiguration({
     primaryLanguage,
     scope: [source.scope],
     pages: [
-      page('', 'name', false),
-      page('titles', 'name', false),
-      page('popular', 'collections', false),
-      ...(recent ? [page('recent', 'name', true), page('recent/popular', 'collections', true)] : []),
-    ],
+      page('91d45451-64a3-4d8f-b0c0-036ff6f9d633', '', 'name', false),
+      page('6cdedbdf-8652-46b3-8c26-6ff2bdeaca03', 'titles', 'name', false),
+      page('c4faed6e-522a-497e-b596-77b37381c8ca', 'popular', 'collections', false),
+      ...(recent
+        ? [
+            page('a71e3eb7-1c02-4bcd-9035-2215b6191939', 'recent', 'name', true),
+            page('d273a2a9-abf2-4d6c-a514-95b81dd12c24', 'recent/popular', 'collections', true),
+          ]
+        : []),
+    ].sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0)),
   });
 }

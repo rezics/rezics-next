@@ -11,7 +11,7 @@ import {
 const configuration = (): ZoneConfiguration => ({
   primaryLanguage: 'ja',
   labels: { ja: '私の本棚' },
-  pages: [{ route: '', document: { root: { props: {} }, content: [] } }],
+  pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: { root: { props: {} }, content: [] } }],
   scope: [],
 });
 const validate = (value: unknown) => validateZoneConfiguration(platformRegistry, value, { filters: new Set() });

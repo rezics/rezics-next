@@ -38,8 +38,9 @@ function list(id: string, title: Copy, types: string[], terms: string[], limit =
   };
 }
 
-function page(route: string, content: CompositionNode[]) {
+function page(id: string, route: string, content: CompositionNode[]) {
   return {
+    id,
     route,
     document: {
       root: {
@@ -112,7 +113,7 @@ export function topicEncyclopediaConfiguration({
     primaryLanguage: 'zh-Hant',
     scope: ['book/all', 'manga/all', 'game/all', 'character/all', 'catalogue/concepts'],
     pages: [
-      page('', [
+      page('2dd6be6c-bda1-4b6c-b1f0-fb6adc31b3e5', '', [
         heading(name),
         paragraph('intro', intro),
         links('browse', sections),
@@ -148,7 +149,7 @@ export function topicEncyclopediaConfiguration({
         list('works', works, workTypes, terms, 12),
         ...(broader.length ? [links('more', broader)] : []),
       ]),
-      page('characters', [
+      page('00e6a191-f4e2-4341-bead-a4cfba2af83a', 'characters', [
         heading(people),
         paragraph(
           'intro',
@@ -162,14 +163,14 @@ export function topicEncyclopediaConfiguration({
         list('guides', guides, roles, [ghostId]),
         index('characters'),
       ]),
-      page('works', [
+      page('19150569-72d9-497f-87d0-2c9421504795', 'works', [
         heading(works),
         list('books', copy('Novels', '小説', '小說'), ['schema:Book'], terms),
         list('comics', copy('Manga', 'マンガ', '漫畫'), ['schema:ComicSeries'], terms),
         list('games', copy('Games', 'ゲーム', '遊戲'), ['schema:VideoGame'], terms),
         index('works'),
       ]),
-      page('glossary', [
+      page('6630781b-fe41-4779-8507-8657cf72853b', 'glossary', [
         heading(glossary),
         paragraph(
           'intro',
@@ -182,7 +183,7 @@ export function topicEncyclopediaConfiguration({
         list('entries', glossary, ['skos:Concept'], [schemeId]),
         index('glossary'),
       ]),
-      page('station', [
+      page('8247e8c5-008f-47a8-bb38-82bf57fe939f', 'station', [
         heading(station),
         paragraph(
           'rule',
@@ -204,6 +205,6 @@ export function topicEncyclopediaConfiguration({
         list('guides', guides, roles, [ghostId]),
         index('station'),
       ]),
-    ],
+    ].sort((a, b) => (a.route < b.route ? -1 : a.route > b.route ? 1 : 0)),
   });
 }

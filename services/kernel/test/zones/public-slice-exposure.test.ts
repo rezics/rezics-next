@@ -70,7 +70,9 @@ function notReady(answer: Awaited<ReturnType<ResourceFixture['call']>>) {
 test('native static configured pages are public while direct targets and source-dependent lists require explicit platform grants', async () => {
   const body = createBody();
   body.configuration.scope = [];
-  body.configuration.pages = [{ route: '', document: page('Public static page') }];
+  body.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Public static page') },
+  ];
   const staticZone = await published(body);
   const dynamicZone = await published();
   const before = {

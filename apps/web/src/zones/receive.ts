@@ -1,5 +1,5 @@
 import type { BookFilter, CompositionDocument, View, ZoneImage } from '@rezics/composition';
-import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode } from '@rezics/composition';
+import { APPEARANCE, UI_LOCALES, VIEWS, isZoneHeaderMode, isZoneRoute, MAX_ZONE_PAGES } from '@rezics/composition';
 import type { ZonePublic } from './appearance.ts';
 import { readBookSelection, validZoneCursor } from './visit.ts';
 
@@ -82,13 +82,12 @@ function receiveZoneImage(value: unknown): ZoneImage | undefined {
 }
 
 function navigation(value: unknown): ZonePublic['navigation'] | undefined {
-  if (!Array.isArray(value) || value.length > 16) return;
+  if (!Array.isArray(value) || value.length > MAX_ZONE_PAGES) return;
   const routes: ZonePublic['navigation'] = [];
   const seen = new Set<string>();
   for (const item of value) {
-    if (!isRecord(item) || Object.keys(item).join() !== 'route' || typeof item.route !== 'string') return;
-    if (item.route !== '' && !/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*$/.test(item.route)) return;
-    if (item.route.split('/')[0] === 'subjects' || seen.has(item.route)) return;
+    if (!isRecord(item) || Object.keys(item).join() !== 'route' || !isZoneRoute(item.route) || seen.has(item.route))
+      return;
     seen.add(item.route);
     routes.push({ route: item.route });
   }
@@ -189,6 +188,7 @@ function classifications(value: unknown): BookClassification[] | undefined {
 export type ReceivedZonePage = {
   profile: string;
   template: PageTemplate;
+  alias?: string;
   document: CompositionDocument;
   reads: Record<string, ReceivedRead>;
   zone: ZonePublic;
@@ -210,6 +210,12 @@ export function receiveZonePage(value: unknown): ReceivedZonePage | undefined {
   if (
     !zone ||
     !pageTemplate ||
+    (value.alias !== undefined &&
+      (!isZoneRoute(value.alias) ||
+        !value.alias ||
+        pageTemplate.scope !== 'route' ||
+        !zone.navigation.some(({ route }) => route === pageTemplate.key) ||
+        zone.navigation.some(({ route }) => route === value.alias))) ||
     (value.classifications !== undefined && !terms) ||
     !document ||
     typeof value.profile !== 'string' ||
@@ -234,6 +240,7 @@ export function receiveZonePage(value: unknown): ReceivedZonePage | undefined {
   return {
     profile: value.profile,
     template: pageTemplate,
+    ...(typeof value.alias === 'string' ? { alias: value.alias } : {}),
     document,
     reads,
     zone,

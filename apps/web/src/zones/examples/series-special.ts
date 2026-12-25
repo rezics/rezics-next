@@ -88,6 +88,7 @@ export function seriesSpecialZoneConfiguration({
     scope: [],
     pages: [
       {
+        id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
         route: '',
         document: {
           root: {
@@ -166,6 +167,7 @@ export function seriesSpecialZoneConfiguration({
         },
       },
       {
+        id: 'c2455ce7-18dc-479d-98a0-4403976baf43',
         route: 'manga',
         document: {
           root: { props: {} },
@@ -187,6 +189,7 @@ export function seriesSpecialZoneConfiguration({
         },
       },
       {
+        id: 'ceb60219-79bc-4a9b-98a0-cdb64175b9b7',
         route: 'sample',
         document: {
           root: { props: { appearance: { surface: 'flat', density: 'comfortable', headingScale: 'md' } } },
@@ -240,6 +243,7 @@ export function seriesSpecialZoneConfiguration({
         },
       },
       {
+        id: '6fab76fa-5a73-44b3-b8e1-c2984e9637eb',
         route: 'volumes',
         document: {
           root: { props: {} },

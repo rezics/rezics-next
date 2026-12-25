@@ -65,6 +65,7 @@ export const ConcurrentEdit = {
   ...settingsStory({
     ...tideglass,
     concurrentPage: {
+      id: '455ac1ad-192d-40dd-84fd-ce4dc9c9067d',
       route: 'tide-log',
       document: {
         root: { props: {} },
@@ -212,6 +213,7 @@ export const UnsavedPathReturn = {
     );
     await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+    await userEvent.click(pages.getByText(m.zone_editor_paths(), { selector: 'summary' }));
     const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
     await userEvent.type(path, '-draft');
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));

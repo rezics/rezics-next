@@ -73,6 +73,7 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
     scope: [],
     pages: [
       {
+        id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
         route: '',
         document: document([
           stack('intro', [
@@ -97,6 +98,7 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
         ]),
       },
       {
+        id: '4a5b883c-5a3f-47e6-8ba6-cc3d79131d6a',
         route: 'communities',
         document: document([
           stack('section', [
@@ -114,6 +116,7 @@ export function exploreZoneConfiguration(): ZoneConfiguration {
         ]),
       },
       {
+        id: 'a3630598-43d7-47c5-938f-5ff812391f8a',
         route: 'works',
         document: document([
           stack('section', [

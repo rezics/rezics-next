@@ -24,8 +24,8 @@ test('resource validation uses immutable saved-filter IDs and the composition ad
       configuration: {
         ...valid.configuration,
         pages: [
-          { route: '', document: page('Home') },
-          { route: 'subjects', document: page('Shadow') },
+          { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Home') },
+          { id: 'c8190b5d-c9ff-4359-b890-27ea215a41aa', route: 'subjects', document: page('Shadow') },
         ],
       },
     },
@@ -34,18 +34,25 @@ test('resource validation uses immutable saved-filter IDs and the composition ad
       configuration: {
         ...valid.configuration,
         pages: [
-          { route: '', document: page('Home') },
-          { route: 'subjects/hidden', document: page('Shadow') },
+          { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Home') },
+          { id: '70f7b329-3b0b-4bac-9024-e8906b6a0571', route: 'subjects/hidden', document: page('Shadow') },
         ],
       },
     },
-    { ...valid, configuration: { ...valid.configuration, pages: [{ route: '', document: page('x'.repeat(70_000)) }] } },
+    {
+      ...valid,
+      configuration: {
+        ...valid.configuration,
+        pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('x'.repeat(70_000)) }],
+      },
+    },
     {
       ...valid,
       configuration: {
         ...valid.configuration,
         pages: [
           {
+            id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
             route: '',
             document: { root: { props: {} }, content: [{ type: 'Execute', props: { id: 'bad', script: 'alert(1)' } }] },
           },
