@@ -17,7 +17,7 @@ export type DiaryRow = Pick<
   | 'reportedDates'
   | 'assessment'
 >;
-export type DiaryKey = { recordedStartedAt: string; id: string };
+export type DiarySeek = { recordedStartedAt: string; id: string } | { startAt: string } | null;
 export type DiaryNavigation = {
   id: string;
   epoch: number;
@@ -63,12 +63,12 @@ function occurrenceRows(rows: StoredDiaryRow[]): DiaryRow[] {
   }));
 }
 
-/** Separate initial/continuation statements keep the tuple seek in the index condition. */
+/** Separate initial, addressed and continuation statements keep the tuple seek in the index condition. */
 export async function diaryRows(
   client: Client,
   route: number,
   accountId: string,
-  after: DiaryKey | null,
+  seek: DiarySeek,
   limit: number,
   filter: DiaryFilter | null = null,
 ): Promise<DiaryRow[]> {
@@ -92,44 +92,38 @@ export async function diaryRows(
     ${dates} AS "reportedDates", ${assessment} AS assessment,
     to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recordedStartedAt",
     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "recordedCompletedAt"`;
-  // Literal query shapes put the exact year/bucket and tuple boundary in the index range.
+  const parameters: unknown[] = [route, accountId];
+  const conditions = ['route=$1', 'account_id=$2'];
   if (filter) {
     const bucket = filter.month === 'unallocated' ? 13 : filter.month;
-    const parameters: unknown[] = [route, accountId, filter.year];
-    const conditions = [
-      'route=$1',
-      'account_id=$2',
+    parameters.push(filter.year);
+    conditions.push(
       "state='completed'",
       'library.reported_finish_valid(journal_finish_year,journal_finish_month,journal_finish_day)',
       'journal_finish_year=$3',
-    ];
+    );
     if (bucket !== undefined) {
       parameters.push(bucket);
       conditions.push(`COALESCE(journal_finish_month,13)=$${parameters.length}`);
     }
-    if (after) {
-      parameters.push(after.recordedStartedAt, after.id);
-      conditions.push(`(started_at,session_id) < ($${parameters.length - 1}::timestamptz,$${parameters.length}::uuid)`);
-    }
-    parameters.push(limit);
-    return occurrenceRows(
-      (
-        await client.query<StoredDiaryRow>(
-          `SELECT ${columns} FROM library.progress_session
-      WHERE ${conditions.join(' AND ')} ORDER BY started_at DESC,session_id DESC LIMIT $${parameters.length}`,
-          parameters,
-        )
-      ).rows,
-    );
+  } else conditions.push("state <> 'retired'");
+  if (seek && 'startAt' in seek) {
+    // One owner-scoped primary-key lookup supplies the exact timestamp, including microseconds.
+    // Missing, retired and moved anchors yield no rows, never the next older reading.
+    parameters.push(seek.startAt);
+    const id = `$${parameters.length}::uuid`;
+    const start = `SELECT started_at FROM library.progress_session WHERE ${conditions.join(' AND ')} AND session_id=${id}`;
+    conditions.push(`(started_at,session_id) <= ((${start}),${id})`);
+  } else if (seek) {
+    parameters.push(seek.recordedStartedAt, seek.id);
+    conditions.push(`(started_at,session_id) < ($${parameters.length - 1}::timestamptz,$${parameters.length}::uuid)`);
   }
-  const parameters = after ? [route, accountId, after.recordedStartedAt, after.id, limit] : [route, accountId, limit];
+  parameters.push(limit);
   return occurrenceRows(
     (
       await client.query<StoredDiaryRow>(
         `SELECT ${columns} FROM library.progress_session
-     WHERE route=$1 AND account_id=$2 AND state <> 'retired'
-     ${after ? 'AND (started_at, session_id) < ($3::timestamptz, $4::uuid)' : ''}
-     ORDER BY started_at DESC, session_id DESC LIMIT $${after ? 5 : 3}`,
+         WHERE ${conditions.join(' AND ')} ORDER BY started_at DESC,session_id DESC LIMIT $${parameters.length}`,
         parameters,
       )
     ).rows,

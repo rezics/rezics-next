@@ -31,9 +31,17 @@ metadata only and allocates no native slot by itself.
 
 ## Installed methods for the existing Web diary
 
-The typed Eden client exposes `client.v1.libraryDiary.get({ query: { limit, cursor, year, month } })` and
+The typed Eden client exposes `client.v1.libraryDiary.get({ query: { limit, cursor, startAt, year, month } })` and
 `client.v1.libraryDiary.$cancel.post({ continuation })`. `GET /v1/libraryDiary` defaults to 20 rows and accepts
-1–25. Omit `cursor` for a fresh first page. Pass `next` unchanged with the same limit for a continuation. The reply is:
+1–25. Omit both `cursor` and `startAt` for the latest window. Pass `next` unchanged as `cursor` with the same limit
+and period for a continuation.
+
+A fresh visit may send `startAt` with one native session UUID. Each owner observation looks up that one key under the
+same account, retention and period conditions as the page. It seeks inclusively from the exact recording timestamp
+and UUID, returning the requested reading first and then older entries. A missing, foreign, retired or moved reading
+yields an empty window. Combining `startAt` with `cursor` is invalid. Continuations use their own exclusive boundary.
+
+The reply is:
 
 ```ts
 {

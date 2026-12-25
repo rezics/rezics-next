@@ -96,6 +96,13 @@ test('native owner pages across subjects and separate repeats, then reopens exac
   expect(third.next).toBeNull();
   const rows = [...first.occurrences, ...second.occurrences, ...third.occurrences];
   expect(rows.map((item) => item.id)).toEqual(expected);
+  const address = `/v1/libraryDiary?limit=2&startAt=${expected[2]}`;
+  const anchored: DiaryPage = await json(await send('GET', address));
+  expect(anchored.occurrences).toEqual(second.occurrences);
+  expect((await page(anchored.next!)).occurrences).toEqual(third.occurrences);
+  await cancel(anchored.continuation!);
+  expect((await json(await send('GET', address, undefined, other.bearer))).occurrences).toEqual([]);
+  await json(await send('GET', `${address}&cursor=${encodeURIComponent(first.next!)}`), 400);
   expect(rows.filter((item) => item.subjectId === a)).toHaveLength(3);
   expect(new Set(rows.map((item) => item.state))).toEqual(new Set(['active', 'completed', 'abandoned']));
   for (const row of rows) {
@@ -346,13 +353,14 @@ test('reported year and explicit buckets page exact completed IDs and reject cha
       );
     }) as typeof fetch,
   });
-  const open = async (month?: number | 'unallocated', cursor?: string) => {
+  const open = async (month?: number | 'unallocated', cursor?: string, startAt?: string) => {
     const result = await client.libraryDiary.get({
       query: {
         year: 2020,
         limit: 1,
         ...(month === undefined ? {} : { month }),
         ...(cursor === undefined ? {} : { cursor }),
+        ...(startAt === undefined ? {} : { startAt }),
       },
     });
     expect(result.error).toBeNull();
@@ -429,6 +437,10 @@ test('reported year and explicit buckets page exact completed IDs and reject cha
     (await client.libraryDiary.get({ query: { year: 2020, month: 2, limit: 1, cursor: first.next! } })).error?.status,
   ).toBe(409);
   expect((await open(2)).occurrences.map((row) => row.id)).toEqual([dated[1]!]);
+  expect((await open(2, undefined, dated[0]!)).occurrences).toEqual([]);
+  const moved = await open(3, undefined, dated[0]!);
+  expect(moved.occurrences[0]?.id).toBe(dated[0]);
+  if (moved.continuation) await cancel(moved.continuation, identity.bearer);
   const beforeRetire = await open();
   await native.pool.query("UPDATE library.progress_session SET state='retired' WHERE route=$1 AND session_id=$2", [
     routeOf(identity.actor.accountId),
