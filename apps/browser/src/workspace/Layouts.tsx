@@ -11,7 +11,8 @@ import {
   canSplit,
   compatible,
   layoutLimit,
-  layoutLink,
+  layoutItems,
+  type LayoutItem,
   openTargets,
   PartialOpen,
   removeLayout,
@@ -19,7 +20,7 @@ import {
   supportsSplit,
   type Target,
 } from './pairing';
-import type { Item, Layout, Workspace } from './store';
+import type { Layout, Workspace } from './store';
 
 type WindowProps = { space: Workspace; tabs: chrome.tabs.Tab[] };
 type Close = { close: () => void };
@@ -39,28 +40,32 @@ function useOpenTargets() {
   return { open, partial };
 }
 
-function detail(item: Item) {
+function detail(item: LayoutItem) {
+  if (item.kind === 'note') return 'Research note';
   return item.kind === 'site' ? item.url : describeLink(item);
 }
 
-function ItemLabel({ item }: { item: Item }) {
+function ItemLabel({ item, pair }: { item: LayoutItem; pair?: boolean }) {
   return (
     <span className="min-w-0">
       <bdi className="block font-medium wrap-anywhere">{item.name}</bdi>
       <small className="block wrap-anywhere" dir="ltr">
         {detail(item)}
+        {pair && item.kind === 'note' && ' · Saved version'}
       </small>
     </span>
   );
 }
 
-function OpenNotice({ items }: { items: Item[] }) {
+function OpenNotice({ items }: { items: LayoutItem[] }) {
   if (!items.length) return null;
   return (
     <p>
+      {items.some((i) => i.kind === 'note') && 'Note references stay closed. '}
       {items.some((i) => i.kind === 'site') && 'Sites open with your existing sign-ins. '}
-      {items.some(isLocal) && 'Open local files or folders in their tabs to check read access. '}
-      {items.some(isServer) && 'Servers wait for you to connect.'}
+      {items.some((i) => i.kind !== 'note' && isLocal(i)) &&
+        'Open local files or folders in their tabs to check read access. '}
+      {items.some((i) => i.kind !== 'note' && isServer(i)) && 'Servers wait for you to connect.'}
     </p>
   );
 }
@@ -69,7 +74,7 @@ function tabDetail(tab: chrome.tabs.Tab) {
   const source = tab.url?.startsWith('http')
     ? siteLabel(tab.url)
     : tab.url?.includes('#note=')
-      ? 'Note'
+      ? 'Research note'
       : 'Workspace link';
   return 'Tab ' + (tab.index + 1) + ' · ' + source;
 }
@@ -103,7 +108,7 @@ function Choices<T extends Target>({
           value={query}
           onChange={(event) => search(event.target.value)}
           aria-label="Filter choices"
-          placeholder={pair ? 'Find a tab or link' : 'Find a saved link'}
+          placeholder={pair ? 'Find a tab, link or note' : 'Find a saved link or note'}
         />
       )}
       {!visible.length && term && <p role="status">No matches. Try a different name or address.</p>}
@@ -114,7 +119,7 @@ function Choices<T extends Target>({
             index < 0 &&
             (selected.length >= layoutLimit || (pair && selected.some((target) => !compatible(target, item))));
           return (
-            <Label key={item.id} className="grid min-w-0 gap-2 leading-snug">
+            <Label key={item.id} className="grid min-w-0 gap-2 leading-snug has-aria-disabled:opacity-50">
               <Checkbox
                 checked={index >= 0}
                 disabled={disabled}
@@ -125,7 +130,7 @@ function Choices<T extends Target>({
               />
               <span className="flex min-w-0 items-center justify-between gap-2">
                 {'kind' in item ? (
-                  <ItemLabel item={item} />
+                  <ItemLabel item={item} pair={pair} />
                 ) : (
                   <span className="grid min-w-0 gap-0.5">
                     <bdi className="truncate">{item.title || 'Untitled tab'}</bdi>
@@ -154,15 +159,16 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
       space,
       preset,
       tabs: preset ? [preset, ...available.filter((tab) => tab !== preset)] : available,
-      items: space.items.filter(layoutLink),
+      items: [...layoutItems(space).values()],
     };
   });
   const [selected, select] = useState<Target[]>(snapshot.preset ? [snapshot.preset] : []);
   const { open, partial } = useOpenTargets();
-  const items = selected.filter((v): v is Item => 'kind' in v);
+  const items = selected.filter((v): v is LayoutItem => 'kind' in v);
   const ready = selected.length === 2;
   const live = selected.find((target) => !('kind' in target));
-  const separateGroups = live && snapshot.tabs.some((tab) => tab.id !== live.id && !compatible(tab, live));
+  const separateGroups =
+    live && snapshot.tabs.some((tab) => tab.groupId !== live.groupId || tab.pinned !== live.pinned);
   return (
     <Dialog
       title="Split view"
@@ -173,20 +179,20 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
     >
       {!ready && (
         <p>
-          {selected.length ? 'Choose the right tab.' : 'Choose a left tab, then a right tab.'} Saved links open in new
+          {selected.length ? 'Choose the right tab.' : 'Choose a left tab, then a right tab.'} Saved items open in new
           tabs.
         </p>
       )}
       <Choices targets={[...snapshot.tabs, ...snapshot.items]} selected={selected} select={select} pair />
       {snapshot.tabs.length + snapshot.items.length < 2 ? (
-        <p>Open another tab or save a link in this workspace first.</p>
+        <p>Open another tab or save a link or note in this workspace first.</p>
       ) : (
         separateGroups && !ready && <p>Open tabs need the same group and pin status.</p>
       )}
       {ready && (
         <p>
           {items.length
-            ? 'Saved links open in new tabs.'
+            ? 'Saved items open in new tabs.'
             : 'The right tab moves next to the left tab. Both keep their contents.'}
         </p>
       )}
@@ -198,10 +204,11 @@ export function SplitDialog({ space, tabs, first, close }: WindowProps & Close &
 function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Layout } & Close) {
   const [snapshot] = useState(space);
   const name = useRef<HTMLInputElement>(null);
-  const links = snapshot.items.filter(layoutLink);
-  const [selected, select] = useState(() => layout?.itemIds.flatMap((id) => links.filter((i) => i.id === id)) ?? []);
+  const available = layoutItems(snapshot);
+  const items = [...available.values()];
+  const [selected, select] = useState(() => layout?.itemIds.flatMap((id) => available.get(id) ?? []) ?? []);
   const [split, setSplit] = useState(layout?.split ?? supportsSplit());
-  const missing = layout?.itemIds.some((id) => !links.some((item) => item.id === id));
+  const missing = layout?.itemIds.some((id) => !available.has(id));
   return (
     <Dialog
       title={layout ? 'Edit layout' : 'New layout'}
@@ -221,19 +228,19 @@ function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Lay
         Layout name
         <Input ref={name} name="name" defaultValue={layout?.name} required maxLength={60} />
       </Label>
-      {missing && <p role="alert">A link is unavailable. Choose a replacement or save without it.</p>}
-      {links.length < 2 ? (
+      {missing && <p role="alert">An item is unavailable. Choose a replacement or save without it.</p>}
+      {items.length < 2 ? (
         <p>
-          Save at least two links in this workspace first. Use HTTPS sites without queries or fragments, files, folders
-          or servers.
+          Save at least two items first. Choose notes, files, folders, servers or HTTPS sites without queries or
+          fragments.
         </p>
       ) : (
         <>
           <p>
-            Choose 2–{layoutLimit} saved links in opening order.
-            {links.length > filterThreshold && ' ' + selected.length + ' selected.'}
+            Choose 2–{layoutLimit} links or notes in opening order.
+            {items.length > filterThreshold && ' ' + selected.length + ' selected.'}
           </p>
-          <Choices targets={links} selected={selected} select={select} />
+          <Choices targets={items} selected={selected} select={select} />
           {supportsSplit() && (
             <Label className="min-h-11">
               <Checkbox checked={split} onCheckedChange={setSplit} />
@@ -249,7 +256,8 @@ function LayoutEditor({ space, layout, close }: { space: Workspace; layout?: Lay
 export function RestoreLayout({ space, layout, close }: { space: Workspace; layout: Layout } & Close) {
   const [snapshot] = useState(space);
   const { open, partial } = useOpenTargets();
-  const items = layout.itemIds.flatMap((id) => snapshot.items.filter((item) => item.id === id && layoutLink(item)));
+  const available = layoutItems(snapshot);
+  const items = layout.itemIds.flatMap((id) => available.get(id) ?? []);
   if (items.length !== layout.itemIds.length) return <LayoutEditor space={snapshot} layout={layout} close={close} />;
   const split = layout.split && supportsSplit();
   return (
@@ -267,8 +275,8 @@ export function RestoreLayout({ space, layout, close }: { space: Workspace; layo
         {split
           ? 'The first two tabs open side by side.'
           : layout.split
-            ? 'Split view is unavailable here. Each link opens in a separate tab.'
-            : 'Each link opens in a new tab.'}{' '}
+            ? 'Split view is unavailable here. Each item opens in a separate tab.'
+            : 'Each item opens in a new tab.'}{' '}
         Existing tabs stay open.
       </p>
       <ol className="grid gap-3">
@@ -294,7 +302,7 @@ export function Layouts({ space, tabs }: WindowProps) {
     setAction(undefined);
     if (action?.kind === 'remove' && !layouts.some((layout) => layout.id === action.layout.id)) create.current?.focus();
   }
-  const available = new Set(space.items.filter(layoutLink).map((item) => item.id));
+  const available = layoutItems(space);
   return (
     <section id="layouts">
       <div className="section-head">
@@ -313,7 +321,7 @@ export function Layouts({ space, tabs }: WindowProps) {
         </div>
       </div>
       {!layouts.length ? (
-        <p className="empty">Save a set of links to open together.</p>
+        <p className="empty">Save links and notes to open together.</p>
       ) : (
         <ul className="rows">
           {layouts.map((layout) => {
@@ -330,7 +338,7 @@ export function Layouts({ space, tabs }: WindowProps) {
                     <bdi>{layout.name}</bdi>
                     <small>
                       {missing
-                        ? 'Link unavailable · Edit layout'
+                        ? 'Item unavailable · Edit layout'
                         : layout.itemIds.length + ' tabs' + (split ? ' · Split view' : '')}
                     </small>
                   </span>
@@ -372,7 +380,7 @@ export function Layouts({ space, tabs }: WindowProps) {
           save={() => removeLayout(space, action.layout)}
         >
           <p>
-            Remove <bdi>{action.layout.name}</bdi> from this workspace? Your links and tabs stay in place.
+            Remove <bdi>{action.layout.name}</bdi> from this workspace? Your notes, links and tabs stay in place.
           </p>
         </Dialog>
       )}

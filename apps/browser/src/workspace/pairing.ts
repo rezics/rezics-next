@@ -1,10 +1,13 @@
 import { pageUrl } from '../agent/page';
 import { changed, errorText, isLocal, isServer } from './library';
+import type { ResearchNote } from './note-library';
 import { edit, readLibrary, workspace, type Item, type Layout, type Library, type Workspace } from './store';
 import { assertWorkspaceTab, createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
 
 type Tab = chrome.tabs.Tab;
-export type Target = Item | Tab;
+type NoteLink = Pick<ResearchNote, 'id' | 'name' | 'updated'> & { kind: 'note' };
+export type LayoutItem = Item | NoteLink;
+export type Target = LayoutItem | Tab;
 export const layoutLimit = 16;
 
 export function supportsSplit() {
@@ -35,10 +38,23 @@ export function canSplit(tab: Tab) {
   );
 }
 
-export function layoutLink(item: Item) {
-  return (
-    /^[a-f\d-]{36}$/.test(item.id) && (item.kind === 'site' ? !!pageUrl(item.url) : isLocal(item) || isServer(item))
-  );
+// A layout stores only opaque IDs. Exclude ambiguous IDs so list order cannot redirect an existing layout.
+export function layoutItems(space: Workspace) {
+  const items = new Map<string, LayoutItem>();
+  const seen = new Set<string>();
+  function add(item: LayoutItem) {
+    if (!/^[a-f\d-]{36}$/.test(item.id)) return;
+    if (seen.has(item.id)) {
+      items.delete(item.id);
+      return;
+    }
+    seen.add(item.id);
+    if (item.kind === 'note' || (item.kind === 'site' ? !!pageUrl(item.url) : isLocal(item) || isServer(item)))
+      items.set(item.id, item);
+  }
+  for (const item of space.items) add(item);
+  for (const { id, name, updated } of space.notes ?? []) add({ id, name, updated, kind: 'note' });
+  return items;
 }
 
 function currentSpace(data: Library, space: Workspace, layout?: Layout) {
@@ -50,11 +66,16 @@ function currentSpace(data: Library, space: Workspace, layout?: Layout) {
   return current;
 }
 
-function checkLinks(current: Workspace, links: Item[]) {
-  for (const item of links) {
-    const latest = current.items.find((link) => link.id === item.id);
-    if (!layoutLink(item) || changed(item, latest))
+function checkItems(current: Workspace, items: LayoutItem[]) {
+  const available = layoutItems(current);
+  for (const item of items) {
+    const latest = available.get(item.id);
+    if (item.kind === 'note') {
+      if (latest?.kind !== 'note' || latest.updated !== item.updated || latest.name !== item.name)
+        throw new Error('A research note changed or was removed. Review the destinations again.');
+    } else if (latest?.kind === 'note' || changed(item, latest)) {
       throw new Error('A link changed or was removed. Review the destinations again.');
+    }
   }
 }
 
@@ -62,7 +83,7 @@ function validOrder(ids: string[]) {
   return ids.length >= 2 && ids.length <= layoutLimit && new Set(ids).size === ids.length;
 }
 
-export function saveLayout(space: Workspace, name: string, items: Item[], split: boolean, original?: Layout) {
+export function saveLayout(space: Workspace, name: string, items: LayoutItem[], split: boolean, original?: Layout) {
   return edit((data) => {
     const current = currentSpace(data, space, original);
     const layouts = (current.layouts ??= []);
@@ -70,8 +91,8 @@ export function saveLayout(space: Workspace, name: string, items: Item[], split:
     if (!name || name.length > 60) throw new Error('Enter a layout name of up to 60 characters.');
     if (layouts.some((l) => l.id !== original?.id && l.name.toLowerCase() === name.toLowerCase()))
       throw new Error('Choose a different layout name.');
-    if (!validOrder(itemIds)) throw new Error('Choose 2–16 different links.');
-    checkLinks(current, items);
+    if (!validOrder(itemIds)) throw new Error('Choose 2–16 different items.');
+    checkItems(current, items);
     const layout = { id: original?.id ?? crypto.randomUUID(), name, itemIds, split };
     if (original) layouts[layouts.findIndex((l) => l.id === original.id)] = layout;
     else layouts.push(layout);
@@ -109,42 +130,51 @@ export async function separate(spaceId: string, tab: Tab) {
   await chrome.tabs.unsplit(id);
 }
 
+function noteId(target: Target) {
+  if ('kind' in target) return target.kind === 'note' ? target.id : undefined;
+  const id = target.url?.split('#note=')[1];
+  if (id && target.url === chrome.runtime.getURL('index.html#note=' + id)) return id;
+}
+
 export function compatible(a: Target, b: Target) {
+  const note = noteId(a);
+  if (note && note === noteId(b)) return false;
   return (
     a.id !== b.id &&
     ('kind' in a || 'kind' in b || (a.windowId === b.windowId && a.pinned === b.pinned && a.groupId === b.groupId))
   );
 }
 
-function destination(item: Item) {
+function destination(item: LayoutItem) {
+  if (item.kind === 'note') return chrome.runtime.getURL('index.html#note=' + item.id);
   if (item.kind === 'site') return pageUrl(item.url)!.href;
   return chrome.runtime.getURL('index.html' + (isLocal(item) ? '?review' : '') + '#item=' + item.id);
 }
 
 export class PartialOpen extends Error {}
 
-// Only split actions take live tabs. Layouts always create fresh tabs from reviewed workspace links.
+// Only split actions take live tabs. Layouts always create fresh tabs from reviewed workspace items.
 export async function openTargets(space: Workspace, targets: Target[], split: boolean, layout?: Layout) {
   const self = await chrome.tabs.getCurrent();
   if (!self || self.incognito) throw new Error('Use a regular browser window.');
   if (split && !supportsSplit()) throw new Error('Split view is unavailable. Choose separate tabs.');
-  const links = targets.filter((target): target is Item => 'kind' in target);
+  const saved = targets.filter((target): target is LayoutItem => 'kind' in target);
   if (layout) {
     if (
       !validOrder(layout.itemIds) ||
-      targets.length !== links.length ||
-      links.length !== layout.itemIds.length ||
-      links.some((item, i) => item.id !== layout.itemIds[i])
+      targets.length !== saved.length ||
+      saved.length !== layout.itemIds.length ||
+      saved.some((item, i) => item.id !== layout.itemIds[i])
     )
-      throw new Error('A link is unavailable. Edit the layout first.');
+      throw new Error('An item is unavailable. Edit the layout first.');
   } else if (targets.length !== 2 || !split || !compatible(targets[0]!, targets[1]!)) {
-    throw new Error('Choose two different tabs or links that can open together.');
+    throw new Error('Choose two different tabs or saved items that can open together.');
   }
 
   const live = await Promise.all(targets.filter((t): t is Tab => !('kind' in t)).map((t) => checkedTab(space, t)));
   if (live.some((tab) => !canSplit(tab) || tab.windowId !== self.windowId || tab.id === self.id))
     throw new Error('Choose available tabs in this window.');
-  const review = async () => checkLinks(currentSpace(await readLibrary(), space, layout), links);
+  const review = async () => checkItems(currentSpace(await readLibrary(), space, layout), saved);
   await review();
 
   let [first, second] = live;
@@ -158,12 +188,12 @@ export async function openTargets(space: Workspace, targets: Target[], split: bo
 
   let opened = 0;
   try {
-    for (const link of links) {
+    for (const item of saved) {
       if (opened) await review();
       const properties: chrome.tabs.CreateProperties = {
         windowId: self.windowId,
         active: false,
-        url: destination(link),
+        url: destination(item),
       };
       if (split && first && opened + live.length === 1) {
         properties.splitWithTabId = first.id;
@@ -185,7 +215,7 @@ export async function openTargets(space: Workspace, targets: Target[], split: bo
       'Opened ' +
         opened +
         ' of ' +
-        links.length +
+        saved.length +
         ' new tabs. ' +
         errorText(error) +
         ' Check the tab strip before opening more.',
