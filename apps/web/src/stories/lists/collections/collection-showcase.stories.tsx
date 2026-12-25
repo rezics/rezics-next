@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { collectionReviewCursor } from '../../../kernel/fake/a-collection-review';
-import { expect, userEvent, within } from 'storybook/test';
-import { reviewBooks, reviewGenres } from '../../../kernel/fixtures/collection-showcase';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { reviewBooks, reviewGenres, reviewId } from '../../../kernel/fixtures/collection-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { CollectionVisit } from './collection-visit-fixture';
 import { m } from '../../../paraglide/messages.js';
@@ -30,6 +30,34 @@ export const Books: Story = {
 export const MixedMedia: Story = {
   name: 'Mixed books, games and animation',
   render: () => <CollectionVisit key={getLocale()} />,
+};
+export const GameReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <CollectionVisit key={getLocale()} />,
+  play: async (context) => {
+    await pageReady(context);
+    const root = context.canvasElement;
+    const canvas = within(root);
+    const games = () => root.querySelector<HTMLButtonElement>('[data-page-type="schema:VideoGame"]')!;
+    const rows = () => [...root.querySelectorAll<HTMLElement>('[data-collection-member-id]')];
+    await waitFor(() => expect(games()).toBeVisible());
+    await userEvent.click(games());
+    await userEvent.click(canvas.getByRole('combobox', { name: m.library_layout() }));
+    await userEvent.click(
+      await within(root.ownerDocument.body).findByRole('option', { name: m.library_layout_grid() }),
+    );
+    await waitFor(() => expect(root.querySelector('[data-collection-layout="grid"]')).toBeVisible());
+    await expect(rows()).toHaveLength(2);
+    await userEvent.click(within(rows()[1]!).getByRole('link'));
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_collections_back() }));
+    await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(505)}`)).toHaveFocus());
+    await expect(games()).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows()).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('link', { name: m.library_collection_more() }));
+    await waitFor(() => expect(root.querySelector(`#collection-member-${reviewId(513)}`)).toBeVisible());
+    await expect(games()).toHaveAttribute('aria-pressed', 'false');
+    await expect(rows()).toHaveLength(8);
+  },
 };
 export const Member: Story = {
   render: () => <CollectionVisit key={getLocale()} member />,
