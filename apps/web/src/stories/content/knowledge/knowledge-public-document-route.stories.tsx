@@ -88,3 +88,27 @@ export const WithdrawnPublication: Story = {
     await expect(withdrawn.reads).toContainEqual({ revisionId: knowledgeRevisionId, authorized: false, status: 404 });
   },
 };
+
+const passage = knowledgePublicDocumentFixture();
+export const FollowGuestPassage: Story = {
+  render: () => <PageStory visitor="Signed Out" path={livePath} prepareFixture={passage.prepare} />,
+  play: async ({ canvas, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    await userEvent.click(await main.findByText(m.knowledge_block_citation_heading()));
+    const select = await main.findByRole('combobox', { name: m.knowledge_block_citation_choose() });
+    const option = within(select).getByRole('option', { name: new RegExp(knowledgePublicationText) });
+    await userEvent.selectOptions(select, option);
+    const link = main.getByRole<HTMLAnchorElement>('link', { name: m.knowledge_block_citation_link() });
+    const url = new URL(link.href);
+    const id = url.searchParams.get('blockId');
+    await expect(id).toBeTruthy();
+    await userEvent.click(link);
+    await expect(await main.findByText(m.knowledge_exact_kind())).toBeVisible();
+    await expect(await main.findByText(knowledgePublicationText)).toHaveAttribute('data-block-id', id!);
+    await expect(main.getByText(knowledgePublicationText)).toHaveFocus();
+    const reuse = within(await main.findByRole('region', { name: m.knowledge_transfer_heading() }));
+    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_private_sign_in() });
+    await expect(new URL(signIn.href).searchParams.get('return_to')).toBe(url.pathname + url.search);
+    await expect(passage.reads).toContainEqual({ revisionId: knowledgeRevisionId, authorized: false, status: 200 });
+  },
+};
