@@ -23,7 +23,7 @@ function detailDocuments(release: CatalogueDetailRelease | undefined, type: stri
   const definition = release?.types[type];
   if (!definition) return documents;
   const { bases, properties } = definition;
-  if (properties.includes('rezics:galleryImage') || properties.includes('rezics:galleryVideo')) {
+  if (['rezics:galleryImage', 'rezics:galleryVideo', 'rezics:galleryArtwork'].some((id) => properties.includes(id))) {
     documents.gallery = readSubject('gallery');
   }
   const gameReleaseProperties = release?.types[gameRelease]?.properties ?? [];

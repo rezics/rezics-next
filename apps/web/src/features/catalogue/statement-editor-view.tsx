@@ -1647,7 +1647,7 @@ function StatementEditorLive({
   const href = subject ? subjectHref({ id: subject.id, label }, locale).href : undefined;
   const original = address.current?.source;
   const galleryHref =
-    href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id)
+    href && original && original.property.id === 'rezics:galleryImage'
       ? galleryItemHref(`${href}/gallery`, original.id)
       : cleared
         ? undefined
@@ -1682,7 +1682,7 @@ function StatementEditorLive({
           <PartValue part={draft} read={current} locale={locale} />
         )}
       </div>
-      {(galleryImage || draft.property.id === 'rezics:galleryVideo') &&
+      {galleryImage &&
         draft.qualifiers?.map((part, index) => (
           <div key={index} className="text-sm">
             <span className="me-2 text-muted-foreground">

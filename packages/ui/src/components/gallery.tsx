@@ -14,6 +14,8 @@ import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
 export type GalleryInspection = MediaPosition & { panel: HTMLDivElement | null };
 
 export type GalleryOptions = {
+  /** An independently catalogued work can be opened even when no image or playback is available. */
+  renderWork?: (entry: Extract<GalleryEntry, { kind: 'work' }>, stage: boolean, cue: { seconds: number }) => ReactNode;
   /** Render only admitted thumbnails. A numbered tile remains if its image is unavailable. */
   renderThumbnail?: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
   captionAction?: ReactNode;
@@ -23,6 +25,7 @@ export type GalleryOptions = {
   closeInspector?: string;
   expandVideo?: string;
 };
+export { GalleryVideoPlayer };
 export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
 
 type MediaEntry = {
@@ -33,6 +36,7 @@ type MediaEntry = {
 
 export type GalleryEntry =
   | (MediaEntry & { kind: 'image'; purpose?: 'screenshot' })
+  | (MediaEntry & { kind: 'work'; medium: 'video' | 'artwork' })
   | (MediaEntry & { kind: 'video'; purpose?: 'trailer'; source: GalleryVideoSource; credit?: string });
 
 export type GalleryMessages = GalleryVideoMessages & {
@@ -93,7 +97,9 @@ export function Gallery({
   // Keep the admitted image reader alive while its inspection surface moves into the dialog.
   // A selected trailer has exactly one mounted player.
   const video =
-    entry.kind === 'video' ? (
+    entry.kind === 'work' ? (
+      options.renderWork?.(entry, staged || open, cue)
+    ) : entry.kind === 'video' ? (
       <GalleryVideoPlayer
         key={galleryVideoKey(entry.source)}
         stage={staged || open}
@@ -113,7 +119,10 @@ export function Gallery({
     </div>
   );
   const expandVideo =
-    entry.kind === 'video' && entry.source.provider === 'youtube' && options.closeInspector && options.expandVideo ? (
+    ((entry.kind === 'video' && entry.source.provider === 'youtube') ||
+      (entry.kind === 'work' && entry.medium === 'video')) &&
+    options.closeInspector &&
+    options.expandVideo ? (
       <DialogTrigger aria-label={options.expandVideo} render={<MediaButton type="button" className="shrink-0" />}>
         <Maximize aria-hidden />
       </DialogTrigger>

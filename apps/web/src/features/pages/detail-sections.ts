@@ -131,7 +131,13 @@ const topics = {
     'schema:copyrightNotice',
     'schema:acquireLicensePage',
   ],
-  gallery: ['schema:image', 'rezics:galleryImage', 'rezics:galleryVideo', 'schema:associatedMedia'],
+  gallery: [
+    'schema:image',
+    'rezics:galleryImage',
+    'rezics:galleryVideo',
+    'rezics:galleryArtwork',
+    'schema:associatedMedia',
+  ],
   other: [],
   identifiers: ['schema:isbn', 'schema:gtin', 'schema:catalogNumber', 'schema:identifier', 'schema:sameAs'],
   links: [

@@ -24,7 +24,11 @@ export type SoftwareOverviewReading = {
   title: Text;
   description: Text;
   artwork: Field;
-  gallery?: { subject: ComposedRead['subject']; definitions: NonNullable<SubjectPageData['catalogue']>['definitions'] };
+  gallery?: {
+    subject: ComposedRead['subject'];
+    related: ComposedRead['related'];
+    definitions: NonNullable<SubjectPageData['catalogue']>['definitions'];
+  };
   links: Field[];
   quickFacts: { label: Text; value: string; dateTime?: string; dateValue?: unknown }[];
   website: string | undefined;
@@ -60,10 +64,10 @@ export function softwareOverviewReading(
   // If labels are unavailable, the exact base type still has the existing standard image and URL projections.
   const baseField = (property: string, datatype: string) =>
     allowed(property, datatype) || (!type && subject.type === application);
-  const galleryImages = projectSubjectGallery({ subject, definitions, reader, locale }).filter(
-    (entry) => entry.kind === 'image',
+  const galleryImages = projectSubjectGallery({ subject, related, definitions, reader, locale }).filter(
+    (entry) => entry.kind === 'image' || entry.medium === 'artwork',
   );
-  const mediaIds = new Set(galleryImages.map(({ mediaId }) => mediaId));
+  const mediaIds = new Set(galleryImages.flatMap((entry) => (entry.kind === 'image' ? [entry.mediaId] : [])));
   const media = baseField(image, 'media')
     ? bestRank(subject.statements[image] ?? []).filter(
         (statement) =>
@@ -126,7 +130,7 @@ export function softwareOverviewReading(
     title: pageText(subject.labels, locale, original),
     description: pageText(subject.descriptions, locale, original),
     artwork: { property: image, label: label(image), statements: media },
-    ...(galleryImages.length ? { gallery: { subject, definitions } } : {}),
+    ...(galleryImages.length ? { gallery: { subject, related, definitions } } : {}),
     quickFacts,
     links: [...websites, ...field(sameAs)],
     website:

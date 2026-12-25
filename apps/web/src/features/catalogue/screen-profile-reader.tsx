@@ -418,6 +418,7 @@ function ScreenGalleryPreview({
 }) {
   const props = {
     subject: read.subject,
+    related: read.related,
     definitions: release,
     locale,
     reader: { ...defaultReader, spoilerLevel: spoilerLevel as typeof defaultReader.spoilerLevel, suitability },
@@ -644,7 +645,7 @@ export function ScreenProfileReader({
     ({ field, statements }) =>
       statements.length > 0 &&
       field.label.text !== field.property &&
-      !['rezics:galleryImage', 'rezics:galleryVideo'].includes(field.property) &&
+      !['rezics:galleryImage', 'rezics:galleryVideo', 'rezics:galleryArtwork'].includes(field.property) &&
       release?.properties[field.property]?.datatype !== 'document',
   );
   function fullGroup(group: (typeof groups)[number]) {

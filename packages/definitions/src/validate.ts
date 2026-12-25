@@ -383,11 +383,11 @@ export function checkSubjectRelease(
   const type = catalogueOnly ? undefined : release.types![input.type as string]!;
   if (!record(input.statements)) return result;
 
-  const sourceUrl = (content: unknown, httpsOnly = false): boolean => {
+  const sourceUrl = (content: unknown): boolean => {
     if (typeof content !== 'string' || !/^https?:\/\//iu.test(content) || /[\u0000-\u0020\u007f-\u009f]/u.test(content))
       return false;
     const url = URL.parse(content);
-    return url !== null && !url.username && !url.password && (!httpsOnly || url.protocol === 'https:');
+    return url !== null && !url.username && !url.password;
   };
   const checkValue = (
     raw: Record<string, unknown>,
@@ -427,9 +427,12 @@ export function checkSubjectRelease(
       add(pointer, 'invalid_format');
       return;
     }
-    if (id === 'rezics:galleryVideo' && (!sourceUrl(content, true) || String(content).length > 1500)) {
-      add(pointer, 'invalid_format');
-      return;
+    if (id === 'rezics:watchUrl') {
+      const watch = catalogueWebUrl(content);
+      if (watch?.protocol !== 'https:' || watch.port || String(content).length > 1500) {
+        add(pointer, 'invalid_format');
+        return;
+      }
     }
     if (authored && record(content)) {
       if (!record(content.document) || !checkDocument(content.document)) add(`${pointer}/document`, 'invalid_format');

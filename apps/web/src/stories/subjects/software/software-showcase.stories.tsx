@@ -339,7 +339,7 @@ export const GalleryVideoSelection: Story = {
       gallery.getByRole('option', { name: 'Fieldnotes desktop walkthrough' }),
     );
     await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
-    await expect(gallery.getByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(
+    await expect(await gallery.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=FNPreview24',
     );

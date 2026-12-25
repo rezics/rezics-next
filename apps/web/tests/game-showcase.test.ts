@@ -242,13 +242,16 @@ test('a reusable model publishes terms only for its exact version and public pre
   expect(model.video).toEqual([
     {
       '@type': 'VideoObject',
-      url: 'https://north-quay.example/previews/lantern',
+      '@id': 'https://rezics.com/id/' + gameId(931),
+      url: expect.stringContaining('/en/subjects/' + gameId(931) + '/lantern-turntable'),
+      caption: 'Lantern turntable',
       name: 'Lantern turntable',
       creditText: 'North Quay Studio',
     },
   ]);
   expect(metadata).not.toContain(gameGallery[0]!.id);
-  expect(metadata).not.toContain('previews/ending');
+  expect(metadata).not.toContain(gameId(932));
+  expect(metadata).not.toContain('north-quay.example/previews');
   const identity = model['https://rezics.com/vocab/versionOfAsset']['@id'].split('/').at(-1);
   const parent = JSON.parse(subjectPageJsonLd(gameShowcasePage(identity), 'en')!)['@graph'][0];
   expect(parent.name).toBe('North Quay lantern');
