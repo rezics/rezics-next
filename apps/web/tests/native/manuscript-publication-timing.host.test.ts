@@ -112,8 +112,8 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   });
   const form = editor(page);
   const open = form.getByRole('link', { name: 'Open book', exact: true });
-  const inventory = page.getByRole('region', { name: 'Your hosted books', exact: true });
-  await inventory.getByRole('link', { name: 'Open hosted books', exact: true }).click();
+  const inventory = page.getByRole('region', { name: 'Your books', exact: true });
+  await inventory.getByRole('link', { name: 'Manage books', exact: true }).click();
   const start = (await stack.sampleKernelRequests()).length;
   await button(inventory, 'New book').click();
   await form.getByLabel('Book title', { exact: true }).fill(opening);

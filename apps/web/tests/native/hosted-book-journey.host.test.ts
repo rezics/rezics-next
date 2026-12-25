@@ -2299,7 +2299,7 @@ nativeTest(
           'reopen the Book, explicitly select exact versions again, and activate the new candidate',
           async () => {
             await page.getByRole('link', { name: 'Return to your Books', exact: true }).click();
-            const books = page.getByRole('region', { name: 'Your hosted books', exact: true });
+            const books = page.getByRole('region', { name: 'Your books', exact: true });
             await books.getByRole('link', { name: seed!.opening.title, exact: true }).click();
             await page.waitForURL((url) => url.searchParams.get('catalogueId') === catalogueId);
             await hydrate(page);

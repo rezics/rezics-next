@@ -238,7 +238,11 @@ export const Overview: Story = {
       'href',
       expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
     );
-    await expect(canvasElement.querySelector('header a[href$="/insights/studio"]')).toBeVisible();
+    const chapters = canvasElement.querySelector('a[href$="&chapter=drafts"]');
+    await expect(chapters).toHaveAttribute(
+      'href',
+      expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
+    );
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
   },
 };
@@ -271,6 +275,7 @@ export const SectionMenu: Story = {
     }
     const nav = within(await body.findByRole('region', { name: m.studio_title() }));
     await expect(nav.getByRole('link', { name: m.rw_studio_overview() })).toHaveAttribute('aria-current', 'page');
+    await expect(nav.getByRole('link', { name: m.rw_insights_title() })).toBeVisible();
     await userEvent.click(nav.getByRole('link', { name: m.nav_drafts() }));
     await waitFor(() => expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
     await expect(await page.findByRole('heading', { name: m.nav_drafts(), level: 1 })).toBeVisible();
@@ -309,7 +314,7 @@ export const DraftsUnavailable: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const section = within(await canvas.findByRole('region', { name: m.own_drafts_title() }));
+    const section = within(await canvas.findByRole('region', { name: m.rw_studio_discussion_drafts() }));
     await expect(section.getByRole('alert')).toHaveTextContent(m.rw_studio_drafts_unavailable());
     const book = await canvas.findByRole('link', { name: titles[0]! });
     const retry = section.getByRole('button', { name: m.rw_studio_retry_drafts() });
@@ -334,7 +339,9 @@ export const NewDraft: Story = {
     await expect(composer.getByRole('textbox', { name: m.studio_account_body() })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: workbenchCopy[getLocale()].returnToDocument })).toBeNull();
     await expect(composer.queryByRole('textbox', { name: m.studio_account_board() })).toBeNull();
-    await expect(composer.getByText(m.studio_account_review_destination(), { exact: false })).toHaveTextContent(m.ctxw_global());
+    await expect(composer.getByText(m.studio_account_review_destination(), { exact: false })).toHaveTextContent(
+      m.ctxw_global(),
+    );
   },
 };
 
