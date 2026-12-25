@@ -22,6 +22,27 @@ async function seed(home) {
   await click(page, "New item")
   const form = dialog(page)
   await field(form, "Title").fill(title)
+  // A native menu return must focus the same editor, even with another
+  // Vault task open in front of it. The menu grants no site access.
+  stage = "manager"
+  const started = await page.evaluate(() => performance.timeOrigin)
+  const destination = vault + "#authenticator"
+  const [codes] = await Promise.all([
+    page.context().waitForEvent("page"),
+    page.evaluate(async url => { await chrome.tabs.create({ url, active: true }) }, destination)
+  ])
+  await codes.waitForURL(destination)
+  await codes.waitForFunction(() => !document.hidden)
+  assert.ok(await page.evaluate(() => document.hidden))
+  console.log("workspace")
+  await home.waitForFunction(() => !document.hidden, null, { timeout: 60000 })
+  console.log(stage)
+  await page.waitForFunction(() => !document.hidden, null, { timeout: 60000 })
+  assert.equal(await page.evaluate(() => performance.timeOrigin), started)
+  assert.equal(codes.url(), destination)
+  assert.equal(page.context().pages().length, 3)
+  assert.ok((await field(form, "Title").inputValue()) === title)
+  await codes.close()
   await field(form, "Username or email").fill(account)
   await field(form, "Secret").fill(secret)
   await field(form, "Website or host").fill(site)

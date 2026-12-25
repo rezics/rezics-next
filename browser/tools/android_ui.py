@@ -62,6 +62,7 @@ def screen(xml):
 
 def activate_vault(adb, phase):
     """Act only on identified REZICS controls for the expected offline fixture."""
+    menu = {"workspace": "REZICS Workspace", "manager": "REZICS Vault"}.get(phase)
     host = "other.example.invalid" if phase == "other" else "login.example.invalid"
     toolbar = "extensions_menu_button"
     toggle = "extensions_menu_site_settings_toggle"
@@ -83,7 +84,11 @@ def activate_vault(adb, phase):
                            and (text is None or n.get("text") == text)]
                 return matches[0] if len(matches) == 1 else None
 
-            if resource == toolbar:
+            if menu:
+                # Only the app menu can return to a draft without requesting site access.
+                if resource == "menu_item_text" and find(resource, "REZICS Account") is None:
+                    continue
+            elif resource == toolbar:
                 address = find("url_bar")
                 url = address.get("text", "") if address is not None else ""
                 if url.removeprefix("https://").removesuffix(". Connection is not secure") != host + "/signin":
@@ -96,7 +101,8 @@ def activate_vault(adb, phase):
                     continue
                 if resource == item and find(reload_button) is not None:
                     continue
-            target = find(resource, "REZICS Vault" if resource == item else None)
+            label = "REZICS Vault" if resource == item else menu if resource == "menu_item_text" else None
+            target = find(resource, label)
             if target is None or target.get("enabled") != "true":
                 continue
             point = center(target)
@@ -105,6 +111,10 @@ def activate_vault(adb, phase):
                 return
         raise RuntimeError(f"No unique native {resource} for {phase}")
 
+    if menu:
+        tap("menu_button")
+        tap("menu_item_text")
+        return
     tap(toolbar)
     if phase == "block":
         tap(toggle, allowed=True)

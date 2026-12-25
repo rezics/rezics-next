@@ -161,7 +161,7 @@ def check_fill(adb, tag):
         with subprocess.Popen([node, script, port, WORKSPACE_PAGE, VAULT_PAGE], text=True,
                               stdout=subprocess.PIPE, env=child) as helper:
             try:
-                for phase in ("other", "block", "reload", "confirm"):
+                for phase in ("workspace", "manager", "other", "block", "reload", "confirm"):
                     if helper.stdout.readline().strip() != phase:
                         raise RuntimeError(f"Vault fixture did not reach {phase}")
                     print(f"Android Vault action · {phase}", flush=True)
