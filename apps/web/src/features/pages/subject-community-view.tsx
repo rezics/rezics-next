@@ -94,7 +94,7 @@ import {
 import { ReadingDomainContext } from './reading-overview';
 import { OverviewContext } from './overview-context';
 import { PublicRatingFigure } from './public-rating-figure';
-import { BookRatingAverage } from './book-rating-stars';
+import { WorkRatingSummary } from './work-rating-summary';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 
 function exactReviewCount(value: number, locale: string) {
@@ -319,8 +319,6 @@ function ReviewRatings({
   }
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
-  const options = { locale: locale as never };
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
@@ -335,21 +333,11 @@ function ReviewRatings({
     ) : null;
   return status(
     'figure',
-    <div
-      id="work-ratings"
-      data-slot="work-ratings"
-      data-presentation="book-community"
-      className="flex w-full scroll-mt-24 flex-wrap items-center gap-3 sm:gap-8 [&>[data-source=global]]:min-w-0 [&>[data-source=global]]:flex-[1_1_32rem]"
-    >
-      <div className="flex max-w-full flex-col items-start gap-1 sm:max-w-56">
-        <BookRatingAverage single mean={headline.mean} locale={locale} />
-        <p className="text-xs wrap-anywhere text-muted-foreground tabular-nums sm:text-sm">
-          {m.work_rating_count({ count: number.format(headline.count) }, options)}
-          {reviewCount && ` · ${reviewCount}`}
-        </p>
-      </div>
-      {question && status('global', distribution)}
-      {!question && retryPage && status('question')}
+    <div id="work-ratings" data-slot="work-ratings" data-presentation="book-community" className="scroll-mt-24">
+      <WorkRatingSummary mean={headline.mean} count={headline.count} reviewCount={reviewCount} locale={locale}>
+        {question && status('global', distribution)}
+        {!question && retryPage && status('question')}
+      </WorkRatingSummary>
     </div>,
   );
 }
