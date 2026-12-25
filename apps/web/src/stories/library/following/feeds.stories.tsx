@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { readFeedBrowsing, setFeedBrowsing, type FeedBrowsing } from '../../../features/feed/browsing';
+import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Fixtures } from '../../../kernel/fake';
 import definitions from '../../../kernel/fixtures.json';
 import recording from '../../../kernel/recorded/subject.json';
@@ -305,23 +305,16 @@ export const Reading: StoryObj<typeof meta> = {
   ),
 };
 
-function browsing(mode: FeedBrowsing) {
-  return () => {
-    const previous = readFeedBrowsing();
-    setFeedBrowsing(mode);
-    const restore = () => {
-      window.removeEventListener('pagehide', restore);
-      if (readFeedBrowsing() === mode) setFeedBrowsing(previous);
-    };
-    window.addEventListener('pagehide', restore);
-    return restore;
-  };
-}
-
 export const Pagination: StoryObj<typeof meta> = {
   tags: ['interaction'],
   name: 'Book club · retry page three',
-  beforeEach: browsing('pages'),
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="pages">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   render: Reading.render!,
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
@@ -346,7 +339,13 @@ export const Pagination: StoryObj<typeof meta> = {
 };
 
 export const MoreSources: StoryObj<typeof meta> = {
-  beforeEach: browsing('continuous'),
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
   tags: ['interaction'],
   render: Activity.render!,
   play: async ({ canvasElement }) => {
