@@ -6,6 +6,7 @@ import {
   creationJson,
   creationPosts,
   creationReadStatuses,
+  inspectCreatedSubjectId,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -174,9 +175,9 @@ suite.test('unknown delivery retries the same bytes and key; a known acknowledgm
     body: '{"title":"Reader temporarily unavailable"}',
   });
   await reviewAndCreate(page, m.music_context_create_review_title());
-  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const outcome = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
-  const recoveredId = (await outcome.locator('code').innerText()).trim();
+  const recoveredId = await inspectCreatedSubjectId(outcome);
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
   expect(await creationReadStatuses(stack, recoveredId)).toEqual([503]);

@@ -7,6 +7,7 @@ import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-selec
 import {
   creationPosts,
   creationReadStatuses,
+  inspectCreatedSubjectId,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -86,7 +87,7 @@ suite.test('creating a story arc keeps parent linking, read recovery, and select
   await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   await playExpect(page.getByRole('region', { name: m.story_arc_create_review_title() })).toBeVisible();
   await create.click();
-  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const outcome = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await playExpect(outcome.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
 
   const created = await creationPosts(fixture.stack, arcLabel);
@@ -99,7 +100,7 @@ suite.test('creating a story arc keeps parent linking, read recovery, and select
   expect(body).not.toHaveProperty('statements');
   expect(body).not.toHaveProperty('source');
   expect(body).not.toHaveProperty('sourceRecords');
-  const arcId = (await outcome.locator('code').innerText()).trim();
+  const arcId = await inspectCreatedSubjectId(outcome);
   expect(arcId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationReadStatuses(fixture.stack, arcId)).toEqual([503]);
   expect(await readPublicStatements(fixture.stack, fixture.parent.id, storyArcProperty)).toEqual([]);
@@ -328,9 +329,9 @@ suite.test('revoked Story Arc eligibility refuses a stale review, then exact-key
     body: '{"title":"Reader temporarily unavailable"}',
   });
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
-  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const outcome = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await playExpect(outcome.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
-  const createdId = (await outcome.locator('code').innerText()).trim();
+  const createdId = await inspectCreatedSubjectId(outcome);
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
   const created = await creationPosts(fixture.stack, arcLabel);
   expectExactCreationRetry(created);

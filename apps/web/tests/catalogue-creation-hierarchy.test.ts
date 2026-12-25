@@ -717,7 +717,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
           expect(canvas.getByRole('link', { name: m.account_sign_in() }).getAttribute('href')).toContain('return_to=');
       } else {
         expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-        expect(canvas.getByRole('status').textContent).toContain(m.catalogue_create_created());
+        expect(canvas.getByText(m.catalogue_create_created()).getAttribute('role')).toBe('status');
         recovery.setScenario('ready');
         await act(async () => {
           await user.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));

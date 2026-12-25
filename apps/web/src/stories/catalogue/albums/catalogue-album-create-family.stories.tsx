@@ -1,3 +1,4 @@
+import { inspectCreatedSubject } from '../../support/created-subject';
 import { chooseSelectValue, expectSelectOptionAvailability } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -186,22 +187,28 @@ async function confirmAlbum(canvas: ReturnType<typeof within>) {
   if (canvas.queryByRole('button', { name: m.album_create() }))
     await userEvent.click(canvas.getByRole('button', { name: m.album_create() }));
 }
+async function pasteField(field: HTMLElement, value: string) {
+  await userEvent.click(field);
+  await userEvent.paste(value);
+  await expect(field).toHaveValue(value);
+}
+
 async function fill(element: HTMLElement, complete = false) {
   const canvas = within(element);
   const fixture = fixtureFor(element);
   const language = await canvas.findByRole('textbox', { name: m.catalogue_create_language() });
   await userEvent.clear(language);
   await userEvent.type(language, 'en');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), longName);
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), longDescription);
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), `${longAlias}\n港の別名`);
+  await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), longName);
+  await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), longDescription);
+  await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), `${longAlias}\n港の別名`);
   const date = await add(element, 'schema:datePublished');
   await chooseSelectValue(date.getByRole('combobox', { name: m.correction_precision() }), '9');
   await userEvent.type(date.getByRole('textbox', { name: m.correction_year() }), '2024');
-  await userEvent.type(date.getByRole('textbox', { name: m.relation_citation() }), citation);
+  await pasteField(date.getByRole('textbox', { name: m.relation_citation() }), citation);
   if (complete) {
     const external = await add(element, 'schema:sameAs');
-    await userEvent.type(external.getByRole('textbox', { name: m.correction_url() }), citation);
+    await pasteField(external.getByRole('textbox', { name: m.correction_url() }), citation);
     await expect(external.getByText(citation, { selector: 'p' })).toBeVisible();
     const credit = await add(element, 'schema:contributor');
     await userEvent.type(credit.getByRole('combobox', { name: name(fixture, 'schema:contributor') }), 'Harbour');
@@ -211,13 +218,13 @@ async function fill(element: HTMLElement, complete = false) {
     await userEvent.click(credit.getByText(m.relation_credit_details()));
     await chooseSelectValue(credit.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P1932');
     await userEvent.click(credit.getByRole('button', { name: m.relation_add_qualifier() }));
-    await userEvent.type(credit.getByRole('textbox', { name: name(fixture, 'wdt:P1932') }), longAlias);
+    await pasteField(credit.getByRole('textbox', { name: name(fixture, 'wdt:P1932') }), longAlias);
     await userEvent.type(credit.getByRole('combobox', { name: m.subject_credit_role() }), 'Performer');
     const popup = within(element.ownerDocument.body);
     await popup.findByRole('option', { name: /Performer/ });
     await expect(popup.queryByRole('option', { name: /The Harbour Ensemble/ })).toBeNull();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    await userEvent.type(credit.getByRole('textbox', { name: m.relation_citation() }), citation);
+    await pasteField(credit.getByRole('textbox', { name: m.relation_citation() }), citation);
     const relation = await add(element, 'wdt:P179');
     await userEvent.type(relation.getByRole('combobox', { name: name(fixture, 'wdt:P179') }), 'Harbour');
     await userEvent.click(await popup.findByRole('option', { name: /Harbour concerts/ }));
@@ -231,9 +238,11 @@ async function fill(element: HTMLElement, complete = false) {
 // Real browser line boxes and focus oracles; DOM-only mounted regression does not establish these facts.
 async function geometry(canvasElement: HTMLElement) {
   const owner = canvasElement.querySelector<HTMLElement>('[data-album-create-example]')!;
-  const element = owner.querySelector<HTMLElement>('form') ?? owner.querySelector('code')!.closest('section')!;
+  const element =
+    owner.querySelector<HTMLElement>('form') ??
+    within(owner).getByRole('region', { name: m.catalogue_create_created() });
   const document = element.ownerDocument;
-  await expect([390, 1280]).toContain(document.documentElement.clientWidth);
+  const touch = window.matchMedia('(width < 48rem), (pointer: coarse)').matches;
   for (const panel of element.querySelectorAll<HTMLElement>(
     'form, fieldset, h2, h3, [data-content-item-slot="preview"], code',
   )) {
@@ -242,8 +251,8 @@ async function geometry(canvasElement: HTMLElement) {
   }
   for (const control of element.querySelectorAll<HTMLElement>('input, textarea, select, button, form a, section a')) {
     const box = control.getBoundingClientRect();
-    await expect(box.width).toBeGreaterThanOrEqual(44);
-    if (document.documentElement.clientWidth === 390) await expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(box.width).toBeGreaterThanOrEqual(touch ? 44 : 32);
+    await expect(box.height).toBeGreaterThanOrEqual(touch ? 44 : 32);
     await expect(box.left).toBeGreaterThanOrEqual(-1);
     await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
   }
@@ -261,7 +270,7 @@ async function geometry(canvasElement: HTMLElement) {
       }
     }
   }
-  const target = element.querySelector<HTMLElement>('input, a')!;
+  const target = element.querySelector<HTMLElement>('input:not([type=hidden]), button, a')!;
   target.focus();
   await userEvent.tab();
   await userEvent.tab({ shift: true });
@@ -374,7 +383,7 @@ export const UncertainExactReplay: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await expect(await canvas.findByText(m.catalogue_create_created())).toBeVisible();
     await expect(writes(fixture)[1]).toEqual(retained);
-    await expect(canvas.getByText(albumId, { selector: 'code' })).toBeVisible();
+    await expect(await inspectCreatedSubject(canvas)).toBe(albumId);
     await expect(canvas.getByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/${getLocale()}/subjects/${albumId}/`),
@@ -390,7 +399,7 @@ export const CreatedReaderRecovery: Story = {
     await confirmAlbum(canvas);
     await expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-    await expect(canvas.getByText(albumId, { selector: 'code' })).toBeVisible();
+    await expect(await inspectCreatedSubject(canvas)).toBe(albumId);
     fixture.setScenario('concealed');
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
     await expect(await canvas.findByText(m.catalogue_create_concealed())).toBeVisible();

@@ -335,7 +335,9 @@ test('Album creation composes complete terms and initial facts while preserving 
     expect(fixture.receipts.size).toBe(1);
     const created = within(scope).getByText(albumId, { selector: 'code' });
     frame(created.closest('section')!, 2);
-    expect(created.textContent).toBe(albumId);
+    expect(created.hidden).toBe(true);
+    await act(async () => user.click(within(scope).getByRole('button', { name: new RegExp(m.resource_id_inspect()) })));
+    expect(created.hidden).toBe(false);
     expect(within(scope).getByRole('link', { name: m.catalogue_create_open() }).getAttribute('href')).toContain(
       `/en/subjects/${albumId}/`,
     );
