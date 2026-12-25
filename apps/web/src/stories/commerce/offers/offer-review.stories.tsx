@@ -1,3 +1,4 @@
+import { preparePurchasedReader } from '../entitlements/purchased-reader';
 import { prepareCredit, visitCredit } from '../../account/profile/credit-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -12,7 +13,6 @@ import {
   offerPageReady,
 } from '../../page';
 import type { AcquisitionProblem } from '../../../checkout/offer-recovery';
-import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
 import { acquisitionProblems, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
@@ -206,13 +206,12 @@ export const MappedFixedEdition: Story = {
 function recoveryStory(problem: AcquisitionProblem): Story {
   return {
     beforeEach() {
+      if (problem.code === 'benefit_already_owned') return preparePurchasedReader();
       setMappedOrderStory(true);
       setReceiptMoneyStory(true);
-      setEntitlementStoryMode('mapped');
       return () => {
         setMappedOrderStory(false);
         setReceiptMoneyStory(false);
-        setEntitlementStoryMode('active');
       };
     },
     render: buyer,

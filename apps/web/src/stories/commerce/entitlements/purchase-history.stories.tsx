@@ -1,3 +1,5 @@
+import { preparePurchasedReader, prepareSimilarPurchases } from './purchased-reader';
+import { editionText } from '../../content/editions/content-edition-fixtures';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { EntitlementsPage } from '../../../checkout/entitlements-page';
@@ -11,7 +13,6 @@ import {
 } from '../../../kernel/fake/entitlements';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { setMappedOrderStory, setReceiptMoneyStory, similarPurchases } from '../../../kernel/fake/checkout';
 import { PageStory } from '../../page';
 import recordedReceipt from '../../../kernel/recorded/order-paid.json';
 
@@ -135,6 +136,7 @@ export const LongTitlesContinuation: Story = {
   play: ready,
 };
 export const MappedFixedEdition: Story = {
+  beforeEach: preparePurchasedReader,
   render: () => <EntitlementsStory mode="mapped" />,
   async play(context) {
     await ready(context);
@@ -151,15 +153,7 @@ export const MappedFixedEdition: Story = {
 export const InspectAccessAndReturn: Story = {
   name: 'From a later access page to its receipt and back',
   tags: ['interaction'],
-  beforeEach() {
-    setMappedOrderStory(true);
-    setReceiptMoneyStory(true);
-    return () => {
-      setMappedOrderStory(false);
-      setReceiptMoneyStory(false);
-      setEntitlementStoryMode('active');
-    };
-  },
+  beforeEach: preparePurchasedReader,
   render: () => <EntitlementsStory mode="mapped" path="/entitlements?cursor=access-window&ordersCursor=order-window" />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -169,7 +163,13 @@ export const InspectAccessAndReturn: Story = {
     entry.focus();
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
-    await expect(canvas.getByRole('link', { name: m.benefit_open_reader() })).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: m.benefit_open_reader() }));
+    await canvas.findByText(editionText);
+    const returns = await canvas.findAllByRole('link', { name: m.content_edition_return_entitlement() });
+    await expect(returns).toHaveLength(2);
+    for (const link of returns) await expect(link).toHaveAttribute('href', entry.getAttribute('href'));
+    await userEvent.click(returns[1]!);
+    await canvas.findByRole('heading', { name: m.rw_buyer_access_history() });
     const receipt = canvas.getByRole('link', { name: m.order_receipt() });
     await expect(receipt).toHaveAttribute('href', `/${getLocale()}/orders/${activeEntitlement.orderId}${suffix}`);
     await userEvent.click(receipt);
@@ -247,6 +247,6 @@ export const MixedAccessRecords: Story = {
 };
 
 export const SimilarPurchases: Story = {
-  beforeEach: similarPurchases,
+  beforeEach: prepareSimilarPurchases,
   render: () => <PageStory visitor="Signed In" credentialMode="session" path="/entitlements" />,
 };
