@@ -90,7 +90,9 @@ import { atlasExplorationRoutes } from '../application-data/atlas.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
-export { createKernelAccessResolver, KernelAccessCompositionError, realmAwareContentAccess } from './kernel-access.ts';
+import { realmAwareContentAccess } from '../resource/content-access.ts';
+export { createKernelAccessResolver, KernelAccessCompositionError } from './kernel-access.ts';
+export { realmAwareContentAccess };
 export type KernelDependencies = Parameters<typeof createApp>[0] & {
     routeKey: Uint8Array;
     rating?: RatingCapabilities;

@@ -7553,7 +7553,6 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 body: unknown;
                 params: {};
                 query: {
-                    collectionId?: string;
                     sort?: "manual" | "newest" | "oldest";
                     limit?: string | number;
                     cursor?: string;
@@ -7561,21 +7560,23 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 headers: unknown;
                 response: {
                     200: {
-                        collectionId?: string;
+                        collectionId: string;
                         entries: {
                             id: string;
                             audience: "private" | "public";
                             note: string | null;
-                            createdAt: string;
+                            addedAt: string;
                             updatedAt: string;
                             target: {
-                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
-                                resourceId: string;
+                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                id: string;
+                            } | null;
+                            subjectId: string | null;
+                            resource: {
+                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                id: string;
                                 title: string | null;
-                            } | {
-                                threadId: string;
-                                postId: string | null;
-                                title: string | null;
+                                threadId?: string;
                                 post?: {
                                     authorId: string;
                                     createdAt: string;
@@ -7690,25 +7691,15 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                                 audience: "private" | "public";
                                 savedAt: string;
                                 target: {
-                                    resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
-                                    resourceId: string;
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
                                     title: string | null;
-                                } | {
-                                    threadId: string;
-                                    postId: string | null;
-                                    title: string | null;
+                                    threadId?: string;
                                     post?: {
                                         authorId: string;
                                         createdAt: string;
                                         isReply: boolean;
                                     };
-                                } | null;
-                                destination: {
-                                    kind: "favorites";
-                                } | {
-                                    kind: "collection";
-                                    id: string;
-                                    title: string;
                                 } | null;
                             }[];
                             next: string | null;
@@ -7815,14 +7806,11 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     200: {
                         entries: {
                             target: {
-                                threadId: string;
-                                postId: string | null;
+                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                id: string;
                                 title: string | null;
-                            } | {
-                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
-                                resourceId: string;
-                                title: string | null;
-                            } | null;
+                                threadId?: string;
+                            };
                         }[];
                         next: string | null;
                     };
@@ -7920,46 +7908,22 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     body: unknown;
                     params: {};
                     query: {
-                        collectionId?: string;
-                        threadId?: string;
-                        resourceKind?: "collection" | "conversation" | "realm" | "subject" | "zone";
-                        resourceId?: string;
-                        copies?: string;
+                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                        id: string;
                         postIds?: string;
                     };
                     headers: unknown;
                     response: {
                         200: {
-                            collectionId?: string;
                             available: boolean;
-                            copies?: {
-                                selected: {
-                                    id: string;
-                                    audience: "private" | "public";
-                                } | null;
-                                entries: {
-                                    id: string;
-                                    audience: "private" | "public";
-                                    destination: {
-                                        kind: "favorites";
-                                    } | {
-                                        kind: "collection";
-                                        id: string;
-                                        title: string;
-                                    } | null;
-                                }[];
-                                next: string | null;
-                            };
-                            resource?: {
-                                resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
-                                resourceId: string;
-                                favoriteId: string | null;
-                            };
-                            threadId: string | null;
-                            threadFavoriteId: string | null;
+                            favorite: {
+                                id: string;
+                                audience: "private" | "public";
+                            } | null;
                             posts: {
                                 postId: string;
                                 favoriteId: string;
+                                audience: "private" | "public";
                             }[];
                         };
                         400: Response | {
@@ -8055,15 +8019,10 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             target: {
                 put: {
                     body: {
-                        collectionId?: string;
-                        audience?: "private" | "public";
-                        threadId: string;
-                        postId?: string;
-                    } | {
-                        resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
-                        resourceId: string;
-                        collectionId?: string;
-                        audience?: "private" | "public";
+                        target: {
+                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                            id: string;
+                        };
                     };
                     params: {};
                     query: unknown;
@@ -8372,6 +8331,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
     headers: import("typebox").TObject<{
         "idempotency-key": import("typebox").TString;
     }>;
+    query: import("typebox").TObject<{
+        removeNote: import("typebox").TOptional<import("typebox").TLiteral<"true">>;
+    }>;
     response: {
         400: import("typebox").TObject<{
             type: import("typebox").TSchema;
@@ -8518,6 +8480,20 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 "rezics-session-token": import("typebox").TString;
             };
         };
+        409: import("typebox").TObject<{
+            type: import("typebox").TSchema;
+            title: import("typebox").TSchema;
+            status: import("typebox").TLiteral<number>;
+            code: import("typebox").TSchema;
+            retryable: import("typebox").TSchema;
+            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+            request_id: import("typebox").TString;
+            detail?: import("typebox").TOptional<import("typebox").TString>;
+            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                pointer: import("typebox").TString;
+                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+            }>>>;
+        }>;
     };
     detail: {
         operationId: string;
@@ -8530,7 +8506,7 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
         'x-body-limit'?: number;
         'x-rate-limit'?: Readonly<import("../http/rate-limit.ts").RateLimitDeclaration>;
     };
-}, {}, "/v1/contentFavorites/:id">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, admission, job, params, headers, session, set }: {
+}, {}, "/v1/contentFavorites/:id">, import("elysia/types").MergeScopedSchemas<{}, {}, {}>>, {}, ({ actor, admission, job, params, headers, query, session, set }: {
     server: import("elysia").Server | null;
     redirect: import("elysia").redirect;
     set: {
@@ -8651,6 +8627,17 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             errors: unknown;
         };
         200: object;
+        409: {
+            type: unknown;
+            title: unknown;
+            status: number;
+            code: unknown;
+            retryable: unknown;
+            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+            request_id: string;
+            detail: unknown;
+            errors: unknown;
+        };
     }>;
     problem: import("elysia").SelectiveProblem<{
         400: {
@@ -8764,6 +8751,17 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
             errors: unknown;
         };
         200: object;
+        409: {
+            type: unknown;
+            title: unknown;
+            status: number;
+            code: unknown;
+            retryable: unknown;
+            effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+            request_id: string;
+            detail: unknown;
+            errors: unknown;
+        };
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
@@ -8771,6 +8769,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
         }>;
         headers: import("typebox").TObject<{
             "idempotency-key": import("typebox").TString;
+        }>;
+        query: import("typebox").TObject<{
+            removeNote: import("typebox").TOptional<import("typebox").TLiteral<"true">>;
         }>;
         response: {
             400: import("typebox").TObject<{
@@ -8918,6 +8919,20 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     "rezics-session-token": import("typebox").TString;
                 };
             };
+            409: import("typebox").TObject<{
+                type: import("typebox").TSchema;
+                title: import("typebox").TSchema;
+                status: import("typebox").TLiteral<number>;
+                code: import("typebox").TSchema;
+                retryable: import("typebox").TSchema;
+                effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+                request_id: import("typebox").TString;
+                detail?: import("typebox").TOptional<import("typebox").TString>;
+                errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                    pointer: import("typebox").TString;
+                    code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+                }>>>;
+            }>;
         };
         detail: {
             operationId: string;
@@ -8956,7 +8971,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
     request: Request;
     store: {};
     body: unknown;
-    query: Record<string, string | undefined>;
+    query: {
+        removeNote?: "true";
+    };
     params: {
         id: string;
     };
@@ -8986,6 +9003,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
     }>;
     headers: import("typebox").TObject<{
         "idempotency-key": import("typebox").TString;
+    }>;
+    query: import("typebox").TObject<{
+        removeNote: import("typebox").TOptional<import("typebox").TLiteral<"true">>;
     }>;
     response: {
         400: import("typebox").TObject<{
@@ -9133,6 +9153,20 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 "rezics-session-token": import("typebox").TString;
             };
         };
+        409: import("typebox").TObject<{
+            type: import("typebox").TSchema;
+            title: import("typebox").TSchema;
+            status: import("typebox").TLiteral<number>;
+            code: import("typebox").TSchema;
+            retryable: import("typebox").TSchema;
+            effect_status: import("typebox").TLiteral<"not_applied"> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">]> | import("typebox").TUnion<[import("typebox").TLiteral<"not_applicable">, import("typebox").TLiteral<"not_applied">, import("typebox").TLiteral<"applied">, import("typebox").TLiteral<"unknown">]>;
+            request_id: import("typebox").TString;
+            detail?: import("typebox").TOptional<import("typebox").TString>;
+            errors?: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+                pointer: import("typebox").TString;
+                code: import("typebox").TUnion<import("typebox").TLiteral<import("../http/problem-error.ts").FieldErrorCode>[]>;
+            }>>>;
+        }>;
     };
     detail: {
         operationId: string;

@@ -104,7 +104,7 @@ export interface StandardQuery {
  *           created_at::text AS "createdAt", updated_at::text AS "updatedAt", transaction_id AS "transactionId";
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const entryStoreCopyDelete: Query<{
     time: string;

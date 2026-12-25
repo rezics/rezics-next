@@ -1,6 +1,7 @@
 import { createNativeBuiltinRuntime } from './builtin-runtime.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { Access, Actor, AccessContext } from '../../request/access.ts';
+import type { ResourceReader } from '../../resource/reader.ts';
 import type { AccessWorkAccounting } from '../../access/work.ts';
 import type { KernelClock } from '../../clock.ts';
 import type { AuthoritativeTime } from '../../command/command.ts';
@@ -11,6 +12,7 @@ import type { LibrarySemanticObservationCapability, LibrarySemanticSummaryObserv
 import type { createResourcePublicEligibility } from '../../access/adapters/index.ts';
 import type { CurrentAccountEligibilityCapability, CurrentObservation, LibraryAccountSummary, LibraryTargetSummary, FollowingRealmProjection, LibraryCursorCapability, SubjectIdentityCapability, SubjectReferenceObservation, WorkDimensions } from '../contract/index.ts';
 export type LibraryPresentationDependencies = {
+    readResources?: ResourceReader;
     routeKey: Uint8Array;
     pool: Pool;
     access: Access;
@@ -62,7 +64,7 @@ export declare function createNativeLibraryPresentation(ports: NativeLibraryPres
     builtins: (config: Parameters<typeof createNativeBuiltinRuntime>[1]) => {
         read: (actor: Actor, id: string, scope?: "collection:delete" | "collection:read" | "collection:update", deadline?: number, forMembers?: boolean) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView | null>;
         discover: (actor: Actor, after?: string | null, limit?: number) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView[]>;
-        resolve: (actor: Actor, key: Exclude<import("../builtin-identity.ts").BuiltinCollectionKey, {
+        resolve: (actor: Actor, key: Exclude<import("../builtin-identity.ts").DynamicBuiltinCollectionKey, {
             kind: 'liked';
         }>, deadline?: number) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView | null>;
         members: (actor: import("./authorization.ts").LibraryActor, id: string, options?: import("../contract/builtin-presentation.ts").BuiltinMemberOptions<{

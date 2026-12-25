@@ -118,7 +118,7 @@ export interface StandardQuery {
  * WHERE deletion_id IS NULL AND route = :route AND copy_id = :copy_id AND account_id = :account_id;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const copyStoreRead: Query<{
     route: number;

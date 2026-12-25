@@ -15341,7 +15341,9 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15541,6 +15543,7 @@ export declare function knowledgeCollaborationRoutes(app: ReturnType<typeof know
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {

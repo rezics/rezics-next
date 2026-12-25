@@ -39,7 +39,7 @@ export interface StandardQuery {
  * WHERE p.route=:route AND p.notebook_id=:notebook_id;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const knowledgeSiblings: Query<{
     route: number;

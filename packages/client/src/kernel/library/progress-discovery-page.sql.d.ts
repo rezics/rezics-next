@@ -256,7 +256,7 @@ export interface StandardQuery {
  * LIMIT (SELECT page_limit FROM args);
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const progressDiscoveryPage: Query<{
     route: number;

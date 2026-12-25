@@ -1,3 +1,4 @@
+import type { ResourceReader } from '../resource/reader.ts';
 import type { Pool } from 'pg';
 import type { TSchema } from 'typebox';
 import type { Access } from '../request/access.ts';
@@ -5,6 +6,7 @@ import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { KernelClock } from '../clock.ts';
 export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<typeof definitionRoutes>, deps: {
+    readResources?: ResourceReader;
     pool: Pool;
     access: () => Access;
     tokens: KeyRing;
@@ -8173,6 +8175,10 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
                                         } | null;
                                         occurrences: {
                                             sourceOccurrenceId: string;
+                                            sourceTarget: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                            };
                                             sourceSubjectId: string | null;
                                             note: string | null;
                                             notePresent: boolean;
@@ -8366,6 +8372,7 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
                                     completeOrder: boolean;
                                     completeMembership: boolean;
                                     selectedOccurrences: number;
+                                    unavailableOccurrenceIds: string[];
                                     mappings: {
                                         sourceSubjectId: string;
                                         targetSubjectId: string | null;
@@ -8727,7 +8734,15 @@ export declare function libraryArchiveCollectionRecoveryRoutes(app: ReturnType<t
                                 } | null;
                                 outcomes: {
                                     sourceOccurrenceId: string;
+                                    sourceTarget: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    };
                                     sourceSubjectId: string | null;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    } | null;
                                     targetSubjectId: string | null;
                                     nativeMemberId: string | null;
                                     note: string | null;

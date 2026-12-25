@@ -7618,7 +7618,7 @@ export declare function pinRoutes(app: ReturnType<typeof definitionRoutes>, deps
                                 generation?: string;
                                 subjectIds?: string[];
                                 revision: number;
-                                memberCount: number;
+                                memberCount: number | null;
                                 orderEpoch: number;
                                 createdAt: string;
                                 updatedAt: string;

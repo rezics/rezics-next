@@ -1,13 +1,17 @@
+import { type FavoriteCollectionReader } from './favorite-collection.ts';
 export { strict } from './collection-schema-validation.ts';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
 import type { Access } from '../request/access.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import type { ViewerPersonalActionsPage, ViewerPersonalActionsReader } from './viewer-personal-actions.ts';
 type Dependencies = {
+    readFavorites?: FavoriteCollectionReader;
+    readResources?: ResourceReader;
     pool: Pool;
     access: () => Access;
     tokens: KeyRing;
@@ -65,7 +69,7 @@ export declare function collectionSchema(): import("typebox").TObject<{
     generation: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     revision: import("typebox").TInteger;
-    memberCount: import("typebox").TInteger;
+    memberCount: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
     orderEpoch: import("typebox").TInteger;
     createdAt: import("typebox").TString;
     updatedAt: import("typebox").TString;
@@ -118,7 +122,7 @@ export declare function collectionReadSchema(): import("typebox").TUnion<[import
     generation: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     revision: import("typebox").TInteger;
-    memberCount: import("typebox").TInteger;
+    memberCount: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
     orderEpoch: import("typebox").TInteger;
     createdAt: import("typebox").TString;
     updatedAt: import("typebox").TString;
@@ -267,7 +271,7 @@ export declare function collectionResourceSchema(): import("typebox").TUnion<[im
     generation: import("typebox").TOptional<import("typebox").TString>;
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     revision: import("typebox").TInteger;
-    memberCount: import("typebox").TInteger;
+    memberCount: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
     orderEpoch: import("typebox").TInteger;
     createdAt: import("typebox").TString;
     updatedAt: import("typebox").TString;
@@ -8291,7 +8295,11 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             200: {
                                 outcomes: {
                                     ordinal: string;
-                                    subjectId: string;
+                                    subjectId: string | null;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    };
                                     memberId: string | null;
                                     state: "applied" | "cancelled" | "conflict" | "denied" | "failed" | "no_effect" | "pending" | "reconciling";
                                     reason: "authority_lost" | "cancel_requested" | "collection_full" | "deadline" | "dependency_unavailable" | "evidence_missing" | "execution_expired" | "incarnation_mismatch" | "invalid_subject" | "missing_target" | "revision_mismatch" | "target_denied" | null;
@@ -9218,7 +9226,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                 };
                                 members: {
                                     id: string;
-                                    subjectId: string;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    };
+                                    subjectId: string | null;
+                                    resource?: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                        title: string | null;
+                                        threadId?: string;
+                                        post?: {
+                                            authorId: string;
+                                            createdAt: string;
+                                            isReply: boolean;
+                                        };
+                                    } | null;
                                 }[];
                                 previewSha256: string;
                             };
@@ -9376,7 +9399,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             visibility: import("./collection-model.ts").CollectionVisibility;
                             membershipKind: 'curated';
                             revision: number;
-                            memberCount: number;
+                            memberCount: number | null;
                             orderEpoch: number;
                             createdAt: string;
                             updatedAt: string;
@@ -9406,7 +9429,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             visibility: import("./collection-model.ts").CollectionVisibility;
                             membershipKind: 'curated';
                             revision: number;
-                            memberCount: number;
+                            memberCount: number | null;
                             orderEpoch: number;
                             createdAt: string;
                             updatedAt: string;
@@ -9462,7 +9485,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             generation?: string;
                             subjectIds?: string[];
                             revision: number;
-                            memberCount: number;
+                            memberCount: number | null;
                             orderEpoch: number;
                             createdAt: string;
                             updatedAt: string;
@@ -9696,13 +9719,17 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             generation?: string;
                             subjectIds?: string[];
                             revision: number;
-                            memberCount: number;
+                            memberCount: number | null;
                             orderEpoch: number;
                             createdAt: string;
                             updatedAt: string;
                             previewMembers?: {
-                                subjectId: string;
-                                subject: {
+                                target: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                };
+                                subjectId: string | null;
+                                subject?: {
                                     id: string;
                                     type: string;
                                     types: string[];
@@ -9738,6 +9765,17 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         };
                                     } | null;
                                 };
+                                resource?: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                    title: string | null;
+                                    threadId?: string;
+                                    post?: {
+                                        authorId: string;
+                                        createdAt: string;
+                                        isReply: boolean;
+                                    };
+                                } | null;
                             }[];
                             previewStatus?: "pending" | "ready";
                         } | {
@@ -9771,8 +9809,12 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             cover: null;
                             coverSource: "none" | "pending";
                             previewMembers?: {
-                                subjectId: string;
-                                subject: {
+                                target: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                };
+                                subjectId: string | null;
+                                subject?: {
                                     id: string;
                                     type: string;
                                     types: string[];
@@ -9808,6 +9850,17 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         };
                                     } | null;
                                 };
+                                resource?: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                    title: string | null;
+                                    threadId?: string;
+                                    post?: {
+                                        authorId: string;
+                                        createdAt: string;
+                                        isReply: boolean;
+                                    };
+                                } | null;
                             }[];
                             previewStatus?: "pending" | "ready";
                         } | {
@@ -9863,8 +9916,12 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             subjectIds?: string[];
                             revision: number;
                             previewMembers?: {
-                                subjectId: string;
-                                subject: {
+                                target: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                };
+                                subjectId: string | null;
+                                subject?: {
                                     id: string;
                                     type: string;
                                     types: string[];
@@ -9900,6 +9957,17 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         };
                                     } | null;
                                 };
+                                resource?: {
+                                    family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                    id: string;
+                                    title: string | null;
+                                    threadId?: string;
+                                    post?: {
+                                        authorId: string;
+                                        createdAt: string;
+                                        isReply: boolean;
+                                    };
+                                } | null;
                             }[];
                             previewStatus?: "pending" | "ready";
                             membershipKind: "dynamic";
@@ -10062,7 +10130,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     generation?: string;
                                     subjectIds?: string[];
                                     revision: number;
-                                    memberCount: number;
+                                    memberCount: number | null;
                                     orderEpoch: number;
                                     createdAt: string;
                                     updatedAt: string;
@@ -10254,6 +10322,24 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     response: {
                         200: {
                             collection: {
+                                id: string;
+                                curatorAccountId: string;
+                                membershipKind: "curated";
+                                builtinKind: "favorites";
+                                builtin: {
+                                    kind: "favorites";
+                                };
+                                title: null;
+                                description: null;
+                                visibility: "private";
+                                revision: 0;
+                                presentationKind: null;
+                                presentationKindSource: "mixed";
+                                cover: null;
+                                coverSource: "none";
+                                memberCount: null;
+                                orderEpoch: 0;
+                            } | {
                                 curator?: {
                                     id: string;
                                     handle: string | null;
@@ -10306,7 +10392,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                 generation?: string;
                                 subjectIds?: string[];
                                 revision: number;
-                                memberCount: number;
+                                memberCount: number | null;
                                 orderEpoch: number;
                                 createdAt: string;
                                 updatedAt: string;
@@ -11300,7 +11386,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     generation?: string;
                                     subjectIds?: string[];
                                     revision: number;
-                                    memberCount: number;
+                                    memberCount: number | null;
                                     orderEpoch: number;
                                     createdAt: string;
                                     updatedAt: string;
@@ -11536,7 +11622,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                 generation?: string;
                                 subjectIds?: string[];
                                 revision: number;
-                                memberCount: number;
+                                memberCount: number | null;
                                 orderEpoch: number;
                                 createdAt: string;
                                 updatedAt: string;
@@ -11866,7 +11952,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     generation?: string;
                                     subjectIds?: string[];
                                     revision: number;
-                                    memberCount: number;
+                                    memberCount: number | null;
                                     orderEpoch: number;
                                     createdAt: string;
                                     updatedAt: string;
@@ -12152,7 +12238,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         label: string;
                                     } | null;
                                     id: string;
-                                    subjectId: string;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    } | null;
+                                    subjectId: string | null;
+                                    resource?: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                        title: string | null;
+                                        threadId?: string;
+                                        post?: {
+                                            authorId: string;
+                                            createdAt: string;
+                                            isReply: boolean;
+                                        };
+                                    } | null;
                                     note: string | null;
                                     addedAt: string;
                                     facts?: Record<string, ({
@@ -12270,7 +12371,10 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                 members: {
                     post: {
                         body: {
-                            subjectId: string;
+                            target: {
+                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                id: string;
+                            };
                             expectedVisibility?: "private" | "public" | "unlisted";
                             note?: string | null;
                             after?: string | null;
@@ -12286,7 +12390,11 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             200: {
                                 member: {
                                     id: string;
-                                    subjectId: string;
+                                    target: Readonly<{
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    }>;
+                                    subjectId: string | null;
                                     note: string | null;
                                     addedAt: string;
                                 };
@@ -12294,7 +12402,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                             201: {
                                 member: {
                                     id: string;
-                                    subjectId: string;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    } | null;
+                                    subjectId: string | null;
+                                    resource?: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                        title: string | null;
+                                        threadId?: string;
+                                        post?: {
+                                            authorId: string;
+                                            createdAt: string;
+                                            isReply: boolean;
+                                        };
+                                    } | null;
                                     note: string | null;
                                     addedAt: string;
                                 };
@@ -12451,7 +12574,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         generation?: string;
                                         subjectIds?: string[];
                                         revision: number;
-                                        memberCount: number;
+                                        memberCount: number | null;
                                         orderEpoch: number;
                                         createdAt: string;
                                         updatedAt: string;
@@ -12618,7 +12741,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         generation?: string;
                                         subjectIds?: string[];
                                         revision: number;
-                                        memberCount: number;
+                                        memberCount: number | null;
                                         orderEpoch: number;
                                         createdAt: string;
                                         updatedAt: string;
@@ -12671,14 +12794,29 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         generation?: string;
                                         subjectIds?: string[];
                                         revision: number;
-                                        memberCount: number;
+                                        memberCount: number | null;
                                         orderEpoch: number;
                                         createdAt: string;
                                         updatedAt: string;
                                     };
                                     members: {
                                         id: string;
-                                        subjectId: string;
+                                        target: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                        } | null;
+                                        subjectId: string | null;
+                                        resource?: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                            title: string | null;
+                                            threadId?: string;
+                                            post?: {
+                                                authorId: string;
+                                                createdAt: string;
+                                                isReply: boolean;
+                                            };
+                                        } | null;
                                         note: string | null;
                                         addedAt: string;
                                     }[];
@@ -12791,10 +12929,25 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     };
                                     member: {
                                         id: string;
-                                        subjectId: string;
+                                        target: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                        } | null;
+                                        subjectId: string | null;
+                                        resource?: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                            title: string | null;
+                                            threadId?: string;
+                                            post?: {
+                                                authorId: string;
+                                                createdAt: string;
+                                                isReply: boolean;
+                                            };
+                                        } | null;
                                         note: string | null;
                                         addedAt: string;
-                                        subject: {
+                                        subject?: {
                                             id: string;
                                             type: string;
                                             types: string[];
@@ -12830,7 +12983,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                                 };
                                             } | null;
                                         };
-                                        facts: Record<string, ({
+                                        facts?: Record<string, ({
                                             kind: "item";
                                             id: string;
                                             labels: Record<string, string>;
@@ -12959,10 +13112,25 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                         anchorMemberId: string;
                                         members: {
                                             id: string;
-                                            subjectId: string;
+                                            target: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                            } | null;
+                                            subjectId: string | null;
+                                            resource?: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                                title: string | null;
+                                                threadId?: string;
+                                                post?: {
+                                                    authorId: string;
+                                                    createdAt: string;
+                                                    isReply: boolean;
+                                                };
+                                            } | null;
                                             note: string | null;
                                             addedAt: string;
-                                            subject: {
+                                            subject?: {
                                                 id: string;
                                                 type: string;
                                                 types: string[];
@@ -12998,7 +13166,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                                     };
                                                 } | null;
                                             };
-                                            facts: Record<string, ({
+                                            facts?: Record<string, ({
                                                 kind: "item";
                                                 id: string;
                                                 labels: Record<string, string>;
@@ -13230,7 +13398,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     200: {
                                         members: {
                                             id: string;
-                                            subjectId: string;
+                                            target: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                            } | null;
+                                            subjectId: string | null;
+                                            resource?: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                                title: string | null;
+                                                threadId?: string;
+                                                post?: {
+                                                    authorId: string;
+                                                    createdAt: string;
+                                                    isReply: boolean;
+                                                };
+                                            } | null;
                                             note: string | null;
                                             addedAt: string;
                                         }[];
@@ -13566,7 +13749,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                 200: {
                                     member: {
                                         id: string;
-                                        subjectId: string;
+                                        target: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                        } | null;
+                                        subjectId: string | null;
+                                        resource?: {
+                                            family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                            id: string;
+                                            title: string | null;
+                                            threadId?: string;
+                                            post?: {
+                                                authorId: string;
+                                                createdAt: string;
+                                                isReply: boolean;
+                                            };
+                                        } | null;
                                         note: string | null;
                                         addedAt: string;
                                     };
@@ -13785,7 +13983,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     200: {
                                         member: {
                                             id: string;
-                                            subjectId: string;
+                                            target: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                            } | null;
+                                            subjectId: string | null;
+                                            resource?: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                                title: string | null;
+                                                threadId?: string;
+                                                post?: {
+                                                    authorId: string;
+                                                    createdAt: string;
+                                                    isReply: boolean;
+                                                };
+                                            } | null;
                                             note: string | null;
                                             addedAt: string;
                                         };
@@ -13899,7 +14112,22 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                                     200: {
                                         member: {
                                             id: string;
-                                            subjectId: string;
+                                            target: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                            } | null;
+                                            subjectId: string | null;
+                                            resource?: {
+                                                family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                id: string;
+                                                title: string | null;
+                                                threadId?: string;
+                                                post?: {
+                                                    authorId: string;
+                                                    createdAt: string;
+                                                    isReply: boolean;
+                                                };
+                                            } | null;
                                             note: string | null;
                                             addedAt: string;
                                         };

@@ -1,3 +1,4 @@
+export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
 import { type AccessWorkAccounting } from '../work.ts';
 import type { Pool } from 'pg';
 import { type CommandAuthorization, type AuthoritativeTime, type CommandOutcome } from '../../command/command.ts';
@@ -11,8 +12,6 @@ export declare const CHECKIN_REALM_XP_GATE = "checkin_realm_xp";
 export declare const KNOWLEDGE_COLLABORATION_GATE = "knowledge_collaboration";
 export declare const KNOWLEDGE_PORTABILITY_GATE = "knowledge_portability";
 export declare const PAYMENT_METHODS_GATE = "payment_methods";
-export declare const DEVICE_AUTHORIZATION_GATE = "device_authorization";
-export declare const DEVICE_AUTHORIZATION_GATE_ACTION: "gate:device_authorization";
 export declare const LAUNCHER_RELEASE_HANDOFF_GATE = "launcher_release_handoff";
 export declare const GEO_READ_GATE = "geo_read";
 export declare const GEO_IMPORT_GATE = "geo_import";

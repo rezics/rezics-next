@@ -7786,7 +7786,7 @@ export declare function libraryExportRoutes(app: ReturnType<typeof definitionRou
                                 exportId: string;
                                 state: "cancelled" | "collecting" | "expired" | "limit" | "ready" | "stale";
                                 records: ({
-                                    section: "assignments" | "bangumiEvidence" | "bangumiUploads" | "collectionPins" | "collections" | "entries" | "history" | "holdings" | "labels" | "malEvidence" | "malImports" | "occurrences" | "sessions" | "units";
+                                    section: "assignments" | "bangumiEvidence" | "bangumiUploads" | "collectionPins" | "collections" | "entries" | "history" | "holdings" | "labels" | "malEvidence" | "malImports" | "sessions" | "units";
                                 } | {
                                     section: "annotations";
                                     accountId: string;
@@ -7944,6 +7944,23 @@ export declare function libraryExportRoutes(app: ReturnType<typeof definitionRou
                                     revision: string;
                                     changed_at: string;
                                     target_document_id: string;
+                                } | {
+                                    section: "occurrences";
+                                    member_id: string;
+                                    collection_id: string;
+                                    target: {
+                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                        id: string;
+                                    };
+                                    subject_id: string | null;
+                                    subject_id_reference?: {
+                                        id: string;
+                                        href: string;
+                                    };
+                                    note: string | null;
+                                    ordinal_key: string;
+                                    member_revision: string;
+                                    added_at: string;
                                 })[];
                                 next: string | null;
                                 manifest: {

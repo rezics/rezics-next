@@ -20,7 +20,7 @@ export type ShelfSort = {
     direction: (typeof SHELF_SORT_DIRECTIONS)[number];
 };
 export type Shelf = {
-    recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>>;
+    recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
     layouts?: Record<string, ShelfLayout>;
     sorts?: Partial<Record<ShelfTab, ShelfSort>>;
     gridSize?: (typeof SHELF_GRID_SIZES)[number];
@@ -28,7 +28,7 @@ export type Shelf = {
 };
 /** A JSON Merge Patch (RFC 7396) over {@link Shelf}: `null` removes, an array replaces. */
 export type ShelfPatch = {
-    recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>>;
+    recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
     layouts?: Record<string, ShelfLayout | null> | null;
     sorts?: Partial<Record<ShelfTab, {
         field?: ShelfSort['field'] | null;

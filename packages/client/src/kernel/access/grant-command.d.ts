@@ -1,11 +1,13 @@
 import type { Pool } from 'pg';
 import { type CommandTransaction } from '../command/command.ts';
 import { type Access, type AccessContext, type Actor, type Resource } from './check.ts';
+import { type AdminReview } from './platform-admin-review.ts';
 /** Only kernel-authenticated actor objects belong in this context; request JSON
  * supplies the command input, never this context or an authorization decision.
  */
 export type GrantCommandContext = AccessContext & {
     actor: Actor;
+    adminReview?: AdminReview;
 };
 export declare function validResource(resource: Resource): boolean;
 export declare function validActions(actions: readonly string[]): boolean;

@@ -2,11 +2,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
 import type { Access, AccountActor } from '../request/access.ts';
-import { type BuiltinCollectionKey } from './builtin-identity.ts';
+import { type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import type { CollectionChanges } from './collection-model.ts';
 import type { SavedCollectionRule } from './collection-rules.ts';
 type Client = Pick<PoolClient, 'query'>;
-type Key = Exclude<BuiltinCollectionKey, {
+type Key = Exclude<DynamicBuiltinCollectionKey, {
     kind: 'liked';
 }>;
 export type BuiltinPublicationRule = Readonly<{

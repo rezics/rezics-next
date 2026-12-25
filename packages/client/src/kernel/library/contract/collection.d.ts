@@ -1,3 +1,4 @@
+import type { CollectionTarget } from '@rezics/operations/resource';
 export type CollectionVisibility = 'private' | 'unlisted' | 'public';
 export type CollectionState = 'active' | 'deleted';
 /** Database projection for a Collection, including its partition and transaction identity. */
@@ -40,7 +41,8 @@ export type CollectionMemberRow = {
     route: number;
     collectionId: string;
     memberId: string;
-    subjectId: string;
+    target: CollectionTarget;
+    subjectId: string | null;
     note: string | null;
     ordinalKey: string;
     addedAt: string;
@@ -52,13 +54,13 @@ export type CollectionMemberRow = {
     deletedOrdinalKey?: string | null;
     memberRevision?: number;
 };
-/** Member view; subject IDs are deliberately not unique within a Collection. */
+/** Member view; a target may appear more than once. */
 export type CollectionMember = Omit<CollectionMemberRow, 'route' | 'memberId' | 'transactionId'> & {
     id: string;
 };
 export type CollectionMemberDraft = {
     id: string;
-    subjectId: string;
+    target: CollectionTarget;
     note: string | null;
     ordinalKey: string;
 };

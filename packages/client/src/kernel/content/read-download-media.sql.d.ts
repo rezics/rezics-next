@@ -159,7 +159,7 @@ export interface StandardQuery {
  *   AND v.format = i.format AND v.width = i.width;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const readDownloadMedia: Query<{
     route: number;

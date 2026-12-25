@@ -1341,7 +1341,7 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.content.reaction.changed.v1': import("typebox").TObject<{
         actorId: import("typebox").TString;
-        targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">, import("typebox").TLiteral<"subject">]>;
+        targetKind: import("typebox").TEnum<["thread", "post", "subject"]>;
         targetId: import("typebox").TString;
         previousKind: import("typebox").TUnion<[import("typebox").TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, import("typebox").TNull]>;
         kind: import("typebox").TUnion<[import("typebox").TEnum<["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"]>, import("typebox").TNull]>;
@@ -1564,7 +1564,10 @@ export declare function EVENT_TYPES(): Readonly<{
     readonly 'com.rezics.library.collection.member.changed.v1': import("typebox").TObject<{
         collectionId: import("typebox").TString;
         memberId: import("typebox").TString;
-        subjectId: import("typebox").TString;
+        target: import("typebox").TObject<{
+            family: import("typebox").TUnion<import("typebox").TLiteral<"collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone">[]>;
+            id: import("typebox").TString;
+        }>;
     }>;
     readonly 'com.rezics.library.collection.member.purged.v1': import("typebox").TObject<{
         memberId: import("typebox").TString;

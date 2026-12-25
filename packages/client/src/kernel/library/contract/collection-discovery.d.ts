@@ -1,3 +1,4 @@
+import type { ResourceSummary } from '@rezics/operations/resource';
 import type { LibraryCoverSummary } from './capabilities.ts';
 /** Values shared by Library's public Collection card and its native producer. */
 export type CollectionCurator = Readonly<{
@@ -10,6 +11,9 @@ export type CollectionCurator = Readonly<{
     reason: 'deidentified' | 'withheld' | 'native_projection';
 }>;
 export type CollectionPreviewMember = Readonly<{
+    id: string;
+    resource: ResourceSummary;
+}> | Readonly<{
     id: string;
     subject: {
         id: string;
@@ -54,7 +58,7 @@ type PublicCollectionCard = Omit<CollectionPresentation, 'coverMediaId'> & Colle
 /** The exact current Library-owned card carried inside Search's public Collection summary. */
 export type PublicCollectionDiscoverySummary = PublicCollectionCard & (Readonly<{
     membershipKind: 'curated';
-    memberCount: number;
+    memberCount: number | null;
     orderEpoch: number;
     createdAt: string;
     updatedAt: string;

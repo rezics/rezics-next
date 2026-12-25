@@ -15342,7 +15342,9 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15542,6 +15544,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {
@@ -39307,7 +39310,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -39507,6 +39512,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {

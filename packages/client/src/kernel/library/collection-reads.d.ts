@@ -4,6 +4,7 @@ import { type BuiltinCollectionView } from './builtin-runtime.ts';
 import { type AuthoritativeTime, type CommandAttempt } from '../command/command.ts';
 import type { ContributionAttribution } from '../access/public-identity.ts';
 import type { AccountActor, Actor } from '../request/access.ts';
+import type { ResourceReader } from '../resource/reader.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { type CollectionPresentation } from './collection-presentation.ts';
 import { type CollectionMetadataHistoryDetail, type CollectionMetadataHistoryPage } from './collection-metadata-history.ts';
@@ -13,6 +14,7 @@ import type { SearchService } from '../search/service-scope.ts';
 import { type CollectionPreview } from './collection-preview.ts';
 import { type PreviewPreparationDependencies } from './collection-preview-work.ts';
 import type { ViewerPersonalActionsReader, ViewerPersonalActionsPage } from './viewer-personal-actions.ts';
+import { type PresentedMember } from './member-presentation.ts';
 type CuratorPageOptions = {
     curatorAccountId: string | null;
     cursor?: string | null;
@@ -32,7 +34,7 @@ export type CollectionView = CollectionPresentation & Partial<CollectionPreview>
     revision: number;
     /** Present for the curator and derived from the same native update authority as the writer. */
     allowedVisibilityActions?: ('private' | 'unlisted' | 'public')[];
-    memberCount: number;
+    memberCount: number | null;
     createdAt: string;
     updatedAt: string;
     attribution?: ContributionAttribution;
@@ -62,8 +64,10 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverSource: 'owner' | 'member' | 'none' | 'pending';
     coverMediaId?: string | null;
     previewMembers?: {
-        subjectId: string;
-        subject: import("../semantic/summaries.ts").SubjectSummary;
+        target: import("@rezics/operations/resource").CollectionTarget;
+        subjectId: string | null;
+        subject?: import("../semantic/summaries.ts").SubjectSummary;
+        resource?: import("@rezics/operations/resource").ResourceSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
@@ -84,7 +88,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     curatorAccountId: string;
     membershipKind: 'dynamic';
     builtinKind: 'everything' | 'state' | 'liked';
-    builtin: import("./builtin-identity.ts").BuiltinCollectionKey;
+    builtin: import("./builtin-identity.ts").DynamicBuiltinCollectionKey;
     builtinLabels?: Readonly<Record<string, string>>;
     visibility: 'private' | 'public' | 'unlisted';
     title: string | null;
@@ -101,8 +105,10 @@ export declare function collectionReadView(value: CollectionResourceView): {
     coverSource: 'owner' | 'member' | 'none' | 'pending';
     coverMediaId?: string | null;
     previewMembers?: {
-        subjectId: string;
-        subject: import("../semantic/summaries.ts").SubjectSummary;
+        target: import("@rezics/operations/resource").CollectionTarget;
+        subjectId: string | null;
+        subject?: import("../semantic/summaries.ts").SubjectSummary;
+        resource?: import("@rezics/operations/resource").ResourceSummary;
     }[];
     previewStatus?: 'ready' | 'pending';
     id: string;
@@ -111,7 +117,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     description: string | null;
     visibility: 'private' | 'unlisted' | 'public';
     revision: number;
-    memberCount: number;
+    memberCount: number | null;
     createdAt: string;
     updatedAt: string;
     attribution?: ContributionAttribution;
@@ -125,12 +131,7 @@ export declare function collectionReadView(value: CollectionResourceView): {
     membershipKind: 'curated';
     orderEpoch: number;
 };
-export type MemberView = {
-    id: string;
-    subjectId: string;
-    note: string | null;
-    addedAt: string;
-};
+export type MemberView = PresentedMember;
 export type PublicCollectionView = {
     id: string;
     curatorAccountId: string | null;
@@ -158,6 +159,7 @@ type PagePresentation<Page, Result = Page> = {
 };
 export declare const SHARED_MEMBER_CONTEXT_LIMIT: number;
 export declare function createCollectionReads(dependencies: PreviewPreparationDependencies & {
+    readResources?: ResourceReader;
     tokens: KeyRing;
     search?: SearchService;
 } & ({
@@ -174,10 +176,6 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
         id: string;
         title: string | null;
     }>;
-    readOwnedCuratedSummary: (viewer: Actor, id: string, deadline: number) => Promise<{
-        id: string;
-        title: string;
-    } | null>;
     readPrivateCopySelection: (viewer: AccountActor, collectionId: string, input: CollectionCopySelection, deadline: number) => Promise<CollectionCopyPreview>;
     readCollectionMetadataHistory: (viewer: Actor, id: string, options?: {
         cursor?: string | null;
@@ -201,7 +199,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
     listMembers: (viewer: Actor, collectionId: string, options?: {
         cursor?: string | null;
         limit?: number;
-    }, deadline?: number) => Promise<{
+    }, deadline?: number, projection?: 'all' | 'subjects') => Promise<{
         members: MemberView[];
         next: string | null;
     }>;
@@ -211,10 +209,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
             title: string;
             revision: number;
         };
-        member: MemberView & {
-            subject: import("../semantic/summaries.ts").SubjectSummary;
-            facts: Record<string, import("../search/hits.ts").Fact[]>;
-        };
+        member: PresentedMember;
     }>;
     readSharedMemberContext: (collectionId: string, memberId: string, languages: readonly string[], deadline: number) => Promise<{
         collection: {
@@ -223,10 +218,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
             revision: number;
         };
         anchorMemberId: string;
-        members: (MemberView & {
-            subject: import("../semantic/summaries.ts").SubjectSummary;
-            facts: Record<string, import("../search/hits.ts").Fact[]>;
-        })[];
+        members: PresentedMember[];
     }>;
     listMemberApplications: (viewer: Actor, collectionId: string, memberId: string, deadline: number) => Promise<{
         appliedSubjectIds: string[];
@@ -235,10 +227,10 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
         cursor?: string | null;
         limit?: number;
     }, deadline: number) => Promise<{
-        members: MemberView[];
+        members: PresentedMember[];
         next: null;
     } | {
-        members: MemberView[];
+        members: PresentedMember[];
         next: string;
     }>;
     readMembers: (viewer: Actor, collectionId: string, options?: CollectionMemberQuery, deadline?: number, readViewerFacts?: ReadMemberViewerFacts, beforeGeneralPage?: () => Promise<void>) => Promise<import("../search/service-contract.ts").SavedCatalogueMembersPage | {
@@ -249,7 +241,7 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
     }>;
     withViewerFacts: <T extends {
         members: readonly {
-            subjectId: string;
+            subjectId: string | null;
             id?: string;
         }[];
     }>(viewer: Actor, result: T, deadline?: number, revalidate?: () => Promise<void>) => Promise<T & {

@@ -138,7 +138,7 @@ export interface StandardQuery {
  *
  * Postgres reads every row of outbound_link: no index serves its filter (context_id = '00000000-0000-8000-8000-000000000000'::uuid) AND (filter_value = '00000000-0000-0000-0000-000000000000'::uuid).
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const subjectGlobalLinkPreviews: Query<{
     properties: string[];

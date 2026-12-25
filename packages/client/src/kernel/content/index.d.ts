@@ -24,3 +24,4 @@ export { readKnowledgePrivateDocument, readKnowledgePublicDocument, readKnowledg
 export type { KnowledgeCommandContext, KnowledgeCommandValue, KnowledgeCreateDocumentInput, KnowledgeCreateNotebookInput, KnowledgeDependencies, KnowledgeDocumentInput, KnowledgeDocumentView, KnowledgeMovePlacementInput, KnowledgeOutlinePageInput, KnowledgePageInput, KnowledgePublicationInput, KnowledgePublicDocumentView, KnowledgeReadContext, KnowledgeReviseDocumentInput, KnowledgeStructureHistoryInput, } from './knowledge-model.ts';
 export { createKnowledgeDiscoverySource } from './knowledge-discovery.ts';
 export type { KnowledgeDiscoveryCandidate, KnowledgeDiscoverySelection, KnowledgeDiscoverySummary, KnowledgeDiscoveryContext, KnowledgeDiscoveryCurrent, KnowledgeDiscoverySource, } from './knowledge-discovery.ts';
+export { listFavorites } from './favorites.ts';

@@ -126,7 +126,7 @@ export interface StandardQuery {
  * LIMIT :limit::integer;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const entryStoreCopyPage: Query<{
     route: number;

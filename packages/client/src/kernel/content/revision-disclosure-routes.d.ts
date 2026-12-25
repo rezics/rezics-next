@@ -15342,7 +15342,9 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15542,6 +15544,7 @@ export declare function revisionDisclosureRoutes(app: ReturnType<typeof knowledg
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {

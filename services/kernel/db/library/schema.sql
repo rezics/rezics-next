@@ -282,7 +282,7 @@ BEGIN
   IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
 
   v_before := library.collection_structure_member_state(
-    OLD.route, OLD.collection_id, OLD.member_id, OLD.subject_id, OLD.member_revision, OLD.note,
+    OLD.route, OLD.collection_id, OLD.member_id, OLD.member_revision, OLD.note,
     OLD.added_at, OLD.deletion_id, OLD.deleted_at, OLD.ordinal_key, OLD.deleted_ordinal_key,
     OLD.deletion_id IS NULL
   );
@@ -339,11 +339,11 @@ BEGIN
     IF NOT COALESCE(v_curated, false) THEN RETURN NEW; END IF;
     v_kind := 'added';
     v_after := library.collection_structure_member_state(
-      NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+      NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
       NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
     );
     PERFORM library.record_collection_structure_change(
-      NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.subject_id,
+      NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
       NEW.member_revision, NULL, v_after
     );
     RETURN NEW;
@@ -365,7 +365,7 @@ BEGIN
         'placement', v_before->'placement'
       );
       PERFORM library.record_collection_structure_change(
-        OLD.route, OLD.collection_id, NEW.transaction_id, 'transferred_out', OLD.member_id, OLD.subject_id,
+        OLD.route, OLD.collection_id, NEW.transaction_id, 'transferred_out', OLD.member_id, OLD.target_family, OLD.target_id,
         NEW.member_revision, v_before, v_after
       );
     END IF;
@@ -376,11 +376,11 @@ BEGIN
      WHERE collection.route = NEW.route AND collection.collection_id = NEW.collection_id;
     IF COALESCE(v_curated, false) AND NEW.deletion_id IS NULL THEN
       v_after := library.collection_structure_member_state(
-        NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+        NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
         NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key, true
       );
       PERFORM library.record_collection_structure_change(
-        NEW.route, NEW.collection_id, NEW.transaction_id, 'transferred_in', NEW.member_id, NEW.subject_id,
+        NEW.route, NEW.collection_id, NEW.transaction_id, 'transferred_in', NEW.member_id, NEW.target_family, NEW.target_id,
         NEW.member_revision, NULL, v_after
       );
     END IF;
@@ -409,12 +409,12 @@ BEGIN
 
   IF v_before IS NULL THEN RAISE EXCEPTION 'Collection structure prior state was not captured'; END IF;
   v_after := library.collection_structure_member_state(
-    NEW.route, NEW.collection_id, NEW.member_id, NEW.subject_id, NEW.member_revision, NEW.note,
+    NEW.route, NEW.collection_id, NEW.member_id, NEW.member_revision, NEW.note,
     NEW.added_at, NEW.deletion_id, NEW.deleted_at, NEW.ordinal_key, NEW.deleted_ordinal_key,
     NEW.deletion_id IS NULL OR v_kind = 'deleted'
   );
   PERFORM library.record_collection_structure_change(
-    NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.subject_id,
+    NEW.route, NEW.collection_id, NEW.transaction_id, v_kind, NEW.member_id, NEW.target_family, NEW.target_id,
     NEW.member_revision, v_before, v_after
   );
   RETURN NEW;
@@ -820,10 +820,10 @@ $$;
 
 
 --
--- Name: collection_structure_member_state(integer, uuid, uuid, uuid, bigint, text, timestamp with time zone, uuid, timestamp with time zone, text, text, boolean); Type: FUNCTION; Schema: library; Owner: -
+-- Name: collection_structure_member_state(integer, uuid, uuid, bigint, text, timestamp with time zone, uuid, timestamp with time zone, text, text, boolean); Type: FUNCTION; Schema: library; Owner: -
 --
 
-CREATE FUNCTION library.collection_structure_member_state(p_route integer, p_collection_id uuid, p_member_id uuid, p_subject_id uuid, p_member_revision bigint, p_note text, p_added_at timestamp with time zone, p_deletion_id uuid, p_deleted_at timestamp with time zone, p_ordinal_key text, p_deleted_ordinal_key text, p_context_available boolean) RETURNS jsonb
+CREATE FUNCTION library.collection_structure_member_state(p_route integer, p_collection_id uuid, p_member_id uuid, p_member_revision bigint, p_note text, p_added_at timestamp with time zone, p_deletion_id uuid, p_deleted_at timestamp with time zone, p_ordinal_key text, p_deleted_ordinal_key text, p_context_available boolean) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -2741,10 +2741,10 @@ END $$;
 
 
 --
--- Name: record_collection_structure_change(integer, uuid, uuid, text, uuid, uuid, bigint, jsonb, jsonb); Type: FUNCTION; Schema: library; Owner: -
+-- Name: record_collection_structure_change(integer, uuid, uuid, text, uuid, text, uuid, bigint, jsonb, jsonb); Type: FUNCTION; Schema: library; Owner: -
 --
 
-CREATE FUNCTION library.record_collection_structure_change(p_route integer, p_collection_id uuid, p_transaction_id uuid, p_change_kind text, p_member_id uuid, p_subject_id uuid, p_member_revision bigint, p_before_state jsonb, p_after_state jsonb) RETURNS void
+CREATE FUNCTION library.record_collection_structure_change(p_route integer, p_collection_id uuid, p_transaction_id uuid, p_change_kind text, p_member_id uuid, p_target_family text, p_target_id uuid, p_member_revision bigint, p_before_state jsonb, p_after_state jsonb) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -2763,10 +2763,10 @@ BEGIN
   RETURNING next_change_no INTO v_change_no;
 
   INSERT INTO library.collection_structure_history
-    (route, collection_id, change_no, transaction_id, change_kind, member_id, subject_id,
+    (route, collection_id, change_no, transaction_id, change_kind, member_id, target_family, target_id,
      member_revision, before_state, after_state)
   VALUES
-    (p_route, p_collection_id, v_change_no, p_transaction_id, p_change_kind, p_member_id, p_subject_id,
+    (p_route, p_collection_id, v_change_no, p_transaction_id, p_change_kind, p_member_id, p_target_family, p_target_id,
      p_member_revision, p_before_state, p_after_state);
 
   DELETE FROM library.collection_structure_history
@@ -3390,7 +3390,7 @@ CREATE TABLE library.bulk_target (
     operation_id uuid NOT NULL,
     ordinal bigint NOT NULL,
     account_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
+    subject_id uuid,
     target_kind text NOT NULL,
     collection_id uuid,
     member_id uuid,
@@ -3405,7 +3405,7 @@ CREATE TABLE library.bulk_target (
     chunk_index integer NOT NULL,
     CONSTRAINT bulk_target_check CHECK ((route = ((get_byte(uuid_send(operation_id), 10) * 256) + get_byte(uuid_send(operation_id), 11)))),
     CONSTRAINT bulk_target_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
-    CONSTRAINT bulk_target_check2 CHECK ((((target_kind = 'subject'::text) AND (collection_id IS NULL) AND (member_id IS NULL)) OR ((target_kind = 'occurrence'::text) AND (collection_id IS NOT NULL) AND (member_id IS NOT NULL)))),
+    CONSTRAINT bulk_target_check2 CHECK ((((target_kind = 'subject'::text) AND (subject_id IS NOT NULL) AND (collection_id IS NULL) AND (member_id IS NULL)) OR ((target_kind = 'occurrence'::text) AND (collection_id IS NOT NULL) AND (member_id IS NOT NULL)))),
     CONSTRAINT bulk_target_check3 CHECK ((((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)) = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
     CONSTRAINT bulk_target_chunk_index_check CHECK ((chunk_index >= 0)),
     CONSTRAINT bulk_target_evidence_check CHECK ((jsonb_typeof(evidence) = 'object'::text)),
@@ -3699,7 +3699,7 @@ CREATE TABLE library.collection_archive_recovery_record (
     record_kind text NOT NULL,
     collection_id text NOT NULL,
     source_id uuid NOT NULL,
-    source_subject_id text,
+    source_target jsonb,
     title text,
     description text,
     visibility text,
@@ -3716,13 +3716,14 @@ CREATE TABLE library.collection_archive_recovery_record (
     metadata_valid boolean DEFAULT true NOT NULL,
     review_id uuid,
     selected boolean DEFAULT false NOT NULL,
-    target_subject_id text,
+    reviewed_target jsonb,
     add_state text DEFAULT 'pending'::text NOT NULL,
     note_state text DEFAULT 'pending'::text NOT NULL,
     order_state text DEFAULT 'pending'::text NOT NULL,
     outcome_reason text,
     native_member_id uuid,
     CONSTRAINT collection_archive_recovery_record_add_state_check CHECK ((add_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unresolved'::text, 'unsupported'::text]))),
+    CONSTRAINT collection_archive_recovery_record_check CHECK (((record_kind = 'occurrence'::text) = (source_target IS NOT NULL))),
     CONSTRAINT collection_archive_recovery_record_member_count_check CHECK ((member_count >= 0)),
     CONSTRAINT collection_archive_recovery_record_note_state_check CHECK ((note_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unsupported'::text]))),
     CONSTRAINT collection_archive_recovery_record_order_state_check CHECK ((order_state = ANY (ARRAY['pending'::text, 'applied'::text, 'failed'::text, 'unsupported'::text]))),
@@ -3931,7 +3932,13 @@ CREATE TABLE library.collection_member (
     route integer NOT NULL,
     collection_id uuid NOT NULL,
     member_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
+    target_family text NOT NULL,
+    target_id uuid NOT NULL,
+    subject_id uuid GENERATED ALWAYS AS (
+CASE
+    WHEN (target_family = 'subject'::text) THEN target_id
+    ELSE NULL::uuid
+END) STORED,
     note text,
     ordinal_key text NOT NULL COLLATE pg_catalog."C",
     added_at timestamp with time zone,
@@ -3943,13 +3950,15 @@ CREATE TABLE library.collection_member (
     deleted_at timestamp with time zone,
     purge_after timestamp with time zone,
     deleted_ordinal_key text COLLATE pg_catalog."C",
-    CONSTRAINT collection_member_check CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
-    CONSTRAINT collection_member_check1 CHECK ((route = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
+    CONSTRAINT collection_member_check CHECK (((target_family <> 'collection'::text) OR (target_id <> collection_id))),
+    CONSTRAINT collection_member_check1 CHECK ((route = ((get_byte(uuid_send(collection_id), 10) * 256) + get_byte(uuid_send(collection_id), 11)))),
+    CONSTRAINT collection_member_check2 CHECK ((route = ((get_byte(uuid_send(member_id), 10) * 256) + get_byte(uuid_send(member_id), 11)))),
     CONSTRAINT collection_member_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
     CONSTRAINT collection_member_ordinal_key_check CHECK (((char_length(ordinal_key) >= 1) AND (char_length(ordinal_key) <= 48))),
     CONSTRAINT collection_member_retention_check CHECK ((((deletion_id IS NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NOT NULL) AND (deleted_at IS NOT NULL) AND (purge_after IS NOT NULL) AND (added_at IS NOT NULL)) OR ((deletion_id IS NOT NULL) AND (deletion_revision IS NULL) AND (deleted_at IS NULL) AND (purge_after IS NULL) AND (added_at IS NULL) AND (note IS NULL)))),
     CONSTRAINT collection_member_revision_check CHECK ((member_revision >= 1)),
-    CONSTRAINT collection_member_route_check CHECK (((route >= 0) AND (route <= 65535)))
+    CONSTRAINT collection_member_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT collection_member_target_family_check CHECK ((target_family = ANY (ARRAY['subject'::text, 'thread'::text, 'post'::text, 'realm'::text, 'zone'::text, 'collection'::text, 'conversation'::text])))
 );
 
 
@@ -4317,7 +4326,8 @@ CREATE TABLE library.collection_structure_history (
     transaction_id uuid NOT NULL,
     change_kind text NOT NULL,
     member_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
+    target_family text NOT NULL,
+    target_id uuid NOT NULL,
     member_revision bigint NOT NULL,
     before_state jsonb,
     after_state jsonb,
@@ -10491,6 +10501,13 @@ CREATE INDEX collection_member_retention_due ON library.collection_member USING 
 --
 
 CREATE INDEX collection_member_subject ON library.collection_member USING btree (route, collection_id, subject_id, member_id);
+
+
+--
+-- Name: collection_member_target; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_member_target ON library.collection_member USING btree (route, collection_id, target_family, target_id, member_id);
 
 
 --

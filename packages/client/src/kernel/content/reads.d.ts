@@ -8,18 +8,19 @@ import type { RevisionDisclosureReaderGate, RevisionDisclosureTarget } from './r
 import type { ProtectedWorkSourceGuard } from './protected-work-release-source.ts';
 import type { DurableOperationAnchor, InitiatorRestorer } from '../access/content-adapter.ts';
 import { type Partition } from '../partition/partition.ts';
-import type { Access, AccessClient, Actor, ReadDecisions, Resource } from '../request/access.ts';
+import type { Access, AccessClient, Actor, ReadDecisions, Resource as AccessResource } from '../request/access.ts';
 import { type ContentPostBenefit } from '../access/authenticated-benefit.ts';
 import { type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Anchored, AnchoredPosition, BoardId, BoardRecord as BoardView, ErasedPlaceholder, ItemView as StoredItemView, Page, PostId, ReadContext, RevisionId, RevisionView as StoredRevisionView, ThreadId, ThreadView as StoredThreadView, Visibility } from './model.ts';
 import { REACTION_KINDS } from './events.ts';
 import { type NativePostRevisionPage } from './history-page.ts';
+import type { ReactionFamily } from './reaction-resource.ts';
 import readBoardBatch from './read-board-batch.sql.d.ts';
 declare const subjectReactionKinds: readonly ["upvote", "downvote", "like", "love", "laugh", "insightful", "sad"];
 export type RealmDisclosureScope = {
     realmId?: string | null;
-    realmResource?: Resource;
+    realmResource?: AccessResource;
     realmEvidence?: unknown;
     realmEvidencePrepared?: boolean;
     associationCheck?: Promise<boolean>;
@@ -224,6 +225,8 @@ type BoardDisclosureHint = Readonly<{
     onFinal?: (final: BoardDisclosureFinal) => void;
 }>;
 export declare function withBoardDisclosure<T>(boardId: BoardId, board: BoardView, work: () => Promise<T>, decisions?: ReadDecisions, options?: Pick<BoardDisclosureHint, 'query' | 'expectedRevisions' | 'onFinal'>): Promise<T>;
+/** Locate exact Posts by their native routes. A parent alone never discloses a Post. */
+export declare function readPostThreadIds(dependencies: Pick<ContentReadDependencies, 'pool'>, ids: readonly string[], deadline: number): Promise<ReadonlyMap<string, string>>;
 export declare function prepareBoardPageDecisions(dependencies: ContentReadDependencies, context: ReadContext, includeReportInspection?: boolean, time?: AuthoritativeTime): Promise<ReadDecisions>;
 type ProtectedWorkOpening = Readonly<{
     kind: 'protected-work';
@@ -234,7 +237,7 @@ type ProtectedWorkOpening = Readonly<{
 }>;
 type ScopedOpening = RevisionDisclosureReaderGate | ProtectedWorkOpening;
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
-export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, opening?: ScopedOpening, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): Resource;
+export declare function readResource(row: Row, evidence: object, tombstone?: boolean, placeholder?: boolean, withheldReference?: boolean, opening?: ScopedOpening, revisionPubliclyWithheld?: boolean, postBenefit?: ContentPostBenefit): AccessResource;
 export declare function readBoard(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext): Promise<Anchored<import('./model.ts').BoardView | null>>;
 export declare function readBoardPageCandidateSnapshot<T>(dependencies: ContentReadDependencies, boardId: BoardId, context: ReadContext, decisions: ReadDecisions, candidatePage: (client: AccessClient, partition: Partition, pinRevision: string) => Promise<T>, snapshotClient?: AccessClient): Promise<Readonly<{
     board: BoardView;
@@ -298,7 +301,7 @@ export declare function readCitationDisclosure(value: PostEntry | ThreadView): '
 /** One partition seek for the account viewer's slots. Anonymous responses omit the field. */
 export declare function withViewerReactions<T extends {
     readonly id: string;
-}>(dependencies: ContentReadDependencies, actor: Actor, targets: readonly T[], deadline: number): Promise<readonly (T & {
+}>(dependencies: Pick<ContentReadDependencies, 'pool'>, actor: Actor, targets: readonly T[], family: ReactionFamily | ((target: T) => ReactionFamily), deadline: number): Promise<readonly (T & {
     viewerReaction?: ViewerReactionKind | null;
 })[]>;
 export type ReactionCountFreshness = Readonly<{
@@ -424,7 +427,7 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
     replyCheck: ((client: AccessClient, time?: AuthoritativeTime) => Promise<boolean>) | null;
 }>;
 export declare function encodeThreadPostsCursor(dependencies: Pick<ContentReadDependencies, 'tokens' | 'clock'>, binding: ListCursorBinding, epoch: number, key: Key): Promise<string>;
-export declare function threadPostsCursorBinding(threadId: string, actor: Actor): ListCursorBinding;
+export declare function threadPostsCursorBinding(threadId: string, actor: Actor, sort?: 'new'): ListCursorBinding;
 /**
  * The action reader holds its own snapshot and supplies only requested IDs and
  * revisions. Reopen every current path there. Off-page ancestors, changes and
@@ -451,7 +454,7 @@ type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
 /** The enclosing reading page and its exact raw interval can use one
  * authorized root. Only a closure bound to this actor, thread and cursor
  * can reopen the selected Posts and finish that root after enrichment. */
-export declare function prepareThreadPostPage(dependencies: ContentReadDependencies, threadId: string, context: ReadContext, cursor: string | undefined, limit: number): Promise<{
+export declare function prepareThreadPostPage(dependencies: ContentReadDependencies, threadId: string, context: ReadContext, cursor: string | undefined, limit: number, sort?: 'new'): Promise<{
     value: ThreadView;
     anchor: Readonly<{
         partition: Partition;

@@ -48,7 +48,9 @@ export type PublicCollectionDiscoveryResult = Readonly<{
     state: 'unavailable';
     reason: 'native_authority' | 'changed' | 'access' | 'partition' | 'deadline' | 'follow_count';
 }>;
-export type PublicCollectionDiscoveryDependencies = PresentationDependencies;
+export type PublicCollectionDiscoveryDependencies = PresentationDependencies & {
+    readResources?: import('../resource/reader.ts').ResourceReader;
+};
 /** One deduplicated native batch, followed by fresh authority and version revalidation. The result
  * contains each still-readable identity at most once, in first-requested order. Unavailability
  * never returns a partial card list; legitimate missing/denied/withdrawn candidates are omitted.

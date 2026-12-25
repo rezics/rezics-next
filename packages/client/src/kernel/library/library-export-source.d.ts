@@ -1,3 +1,4 @@
+import { type CollectionTarget } from '@rezics/operations/resource';
 import type { PoolClient } from 'pg';
 import { readHostedReadingExportPage } from './hosted-reading.ts';
 import { type LibraryExportSection } from './library-export-format.ts';
@@ -33,7 +34,7 @@ type TimestampFact = {
     zone: 'utc' | 'offset' | 'unknown';
 };
 type ExistingExportRecord = Record<string, unknown> & {
-    section: Exclude<LibraryExportSection, 'annotations' | 'provenance' | 'journals' | 'vndbUploads' | 'vndbEvidence' | 'anilistUploads' | 'anilistEvidence' | 'hostedReading'>;
+    section: Exclude<LibraryExportSection, 'occurrences' | 'annotations' | 'provenance' | 'journals' | 'vndbUploads' | 'vndbEvidence' | 'anilistUploads' | 'anilistEvidence' | 'hostedReading'>;
 };
 export type AnnotationExportRecord = {
     section: 'annotations';
@@ -117,7 +118,21 @@ export type HostedReadingExportRecord = Omit<Awaited<ReturnType<typeof readHoste
     target_document_id: string;
     target_post_id?: never;
 });
-export type ExportRecord = ExistingExportRecord | AnnotationExportRecord | ProvenanceExportRecord | JournalExportRecord | ProviderExportRecord | HostedReadingExportRecord;
+export type ExportRecord = ExistingExportRecord | {
+    section: 'occurrences';
+    target: CollectionTarget;
+    member_id: string;
+    collection_id: string;
+    subject_id: string | null;
+    subject_id_reference?: {
+        id: string;
+        href: string;
+    };
+    note: string | null;
+    ordinal_key: string;
+    member_revision: string;
+    added_at: string;
+} | AnnotationExportRecord | ProvenanceExportRecord | JournalExportRecord | ProviderExportRecord | HostedReadingExportRecord;
 export type ExportSeek = {
     section: number;
     parent: string;
@@ -135,4 +150,4 @@ export type ExportSourcePage = {
     done: boolean;
     oversized: boolean;
 };
-export declare function readExportSourcePage(client: Pick<PoolClient, 'query'>, route: number, accountId: string, input: ExportSeek, capturedAt: string): Promise<ExportSourcePage>;
+export declare function readExportSourcePage(client: Pick<PoolClient, 'query'>, route: number, accountId: string, input: ExportSeek, capturedAt: string, readable?: (targets: readonly CollectionTarget[]) => Promise<readonly boolean[]>): Promise<ExportSourcePage>;

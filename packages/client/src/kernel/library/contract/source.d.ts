@@ -160,7 +160,7 @@ export type NativeOrdinalFrontier = Readonly<{
 }>;
 export type NativeOrdinalRow = Readonly<{
     memberId: string;
-    subjectId: string;
+    subjectId: string | null;
     ordinalKey: string;
     deletionId: string | null;
     deletedAt: string | null;

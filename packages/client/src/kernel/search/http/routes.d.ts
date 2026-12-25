@@ -1784,7 +1784,15 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             };
                                             preview: {
                                                 state: "available";
-                                                members: {
+                                                members: ({
+                                                    id: string;
+                                                    resource: {
+                                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                        id: string;
+                                                        threadId?: string;
+                                                        title: string | null;
+                                                    };
+                                                } | {
                                                     id: string;
                                                     subject: {
                                                         id: string;
@@ -1795,7 +1803,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                                             language: string;
                                                         } | null;
                                                     };
-                                                }[];
+                                                })[];
                                                 partial: boolean;
                                                 truncated: boolean;
                                             } | {
@@ -1806,7 +1814,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                                 state: "unavailable";
                                             };
                                             membershipKind: "curated";
-                                            memberCount: number;
+                                            memberCount: number | null;
                                             orderEpoch: number;
                                             createdAt: string;
                                             updatedAt: string;
@@ -1859,7 +1867,15 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                             };
                                             preview: {
                                                 state: "available";
-                                                members: {
+                                                members: ({
+                                                    id: string;
+                                                    resource: {
+                                                        family: "collection" | "conversation" | "post" | "realm" | "subject" | "thread" | "zone";
+                                                        id: string;
+                                                        threadId?: string;
+                                                        title: string | null;
+                                                    };
+                                                } | {
                                                     id: string;
                                                     subject: {
                                                         id: string;
@@ -1870,7 +1886,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                                             language: string;
                                                         } | null;
                                                     };
-                                                }[];
+                                                })[];
                                                 partial: boolean;
                                                 truncated: boolean;
                                             } | {

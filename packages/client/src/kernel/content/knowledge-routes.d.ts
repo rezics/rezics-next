@@ -15528,7 +15528,9 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15728,6 +15730,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {

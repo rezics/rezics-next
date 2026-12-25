@@ -14894,7 +14894,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     next: string | null;
     follows: ({
         targetId: string;
-        targetType: import("./follow-model.ts").FollowTargetType;
+        targetType: "collection" | "realm" | "realm_category" | "subject" | "zone";
         state: import("./follow-model.ts").FollowState;
         reason: import("./follow-model.ts").FollowReason;
         updatedAt: string;

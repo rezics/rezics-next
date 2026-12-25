@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import { type RealmParticipationCheck } from '../community/participation.ts';
 import { REACTION_KINDS } from './events.ts';
+import { type ReactionTarget } from './reaction-resource.ts';
 import type { RequestContext } from './model.ts';
 export { REACTION_KINDS };
 export type ReactionKind = (typeof REACTION_KINDS)[number];
@@ -13,10 +14,7 @@ export type ReactionDependencies = Readonly<{
     realmParticipation?: RealmParticipationCheck;
     clock: () => Date;
 }>;
-export type ReactionTarget = Readonly<{
-    targetKind: 'thread' | 'post' | 'subject';
-    targetId: string;
-}>;
+export type { ReactionTarget };
 export type SetReactionInput = ReactionTarget & Readonly<{
     kind: ReactionKind;
 }>;

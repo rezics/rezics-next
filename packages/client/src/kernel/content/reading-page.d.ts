@@ -11,6 +11,7 @@ export declare const READING_CARD_REFERENCE_LIMIT = 20;
 export declare function READING_PAGE_RESPONSE_BYTES(): number;
 export declare const ReadingPageQuerySchema: import("typebox").TObject<{
     cursor: import("typebox").TOptional<import("typebox").TString>;
+    sort: import("typebox").TOptional<import("typebox").TLiteral<"new">>;
 }>;
 export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
     target: import("typebox").TObject<{
@@ -453,7 +454,7 @@ export declare function createContentReadingCardBatch(dependencies: ReadingPageD
 }>): Promise<ContentReadingCardBatch>;
 /** Opening consumes one list slot only on the first page; continuations are already past it. */
 export declare function readingPageRawLimit(cursor?: string): number;
-export declare function readContentReadingPage(dependencies: ReadingPageDependencies, threadId: string, actor: Actor, deadline: number, cursor?: string): Promise<{
+export declare function readContentReadingPage(dependencies: ReadingPageDependencies, threadId: string, actor: Actor, deadline: number, cursor?: string, sort?: 'new'): Promise<{
     value: {
         target: {
             threadId: string;

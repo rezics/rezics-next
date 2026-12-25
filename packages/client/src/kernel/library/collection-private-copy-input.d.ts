@@ -1,3 +1,4 @@
+import type { CollectionTarget, ResourceSummary } from '@rezics/operations/resource';
 export declare const COLLECTION_COPY_LIMIT = 10;
 export type CollectionCopySelection = Readonly<{
     sourceRevision: number;
@@ -15,7 +16,9 @@ export type CollectionCopyPreview = Readonly<{
     };
     members: {
         id: string;
-        subjectId: string;
+        target: CollectionTarget;
+        subjectId: string | null;
+        resource?: ResourceSummary | null;
     }[];
     previewSha256: string;
 }>;

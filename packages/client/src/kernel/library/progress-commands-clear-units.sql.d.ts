@@ -21,7 +21,7 @@ export interface StandardQuery {
  * WHERE route = :route AND session_id = :session_id;
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const progressCommandsClearUnits: Query<{
     route: number;

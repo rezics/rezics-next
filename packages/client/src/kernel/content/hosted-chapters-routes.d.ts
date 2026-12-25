@@ -15341,7 +15341,9 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15541,6 +15543,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {

@@ -2864,10 +2864,8 @@ CREATE TABLE content.favorite (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     favorite_id uuid NOT NULL,
-    collection_id uuid,
-    target_kind text NOT NULL,
+    target_family text NOT NULL,
     target_id uuid NOT NULL,
-    post_id uuid,
     note text,
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
@@ -2877,8 +2875,7 @@ CREATE TABLE content.favorite (
     CONSTRAINT favorite_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'private'::text]))),
     CONSTRAINT favorite_id_route_check CHECK ((route = ((get_byte(uuid_send(favorite_id), 10) * 256) + get_byte(uuid_send(favorite_id), 11)))),
     CONSTRAINT favorite_note_check CHECK ((char_length(note) <= 1000)),
-    CONSTRAINT favorite_post_route_check CHECK ((SUBSTRING(uuid_send(target_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2))),
-    CONSTRAINT favorite_target_kind_check CHECK (((target_kind = 'thread'::text) OR ((post_id IS NULL) AND (target_kind = ANY (ARRAY['subject'::text, 'realm'::text, 'zone'::text, 'collection'::text, 'conversation'::text]))))),
+    CONSTRAINT favorite_target_family_check CHECK ((target_family = ANY (ARRAY['subject'::text, 'thread'::text, 'post'::text, 'realm'::text, 'zone'::text, 'collection'::text, 'conversation'::text]))),
     CONSTRAINT favorite_time_check CHECK ((isfinite(created_at) AND isfinite(updated_at) AND isfinite(ranked_at) AND (updated_at >= created_at) AND (ranked_at >= created_at)))
 );
 
@@ -7096,19 +7093,19 @@ ALTER TABLE ONLY content.erasure_fence
 
 
 --
--- Name: favorite favorite_destination_target_key; Type: CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.favorite
-    ADD CONSTRAINT favorite_destination_target_key UNIQUE NULLS NOT DISTINCT (route, account_id, collection_id, target_kind, target_id, post_id);
-
-
---
 -- Name: favorite favorite_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
 ALTER TABLE ONLY content.favorite
     ADD CONSTRAINT favorite_pkey PRIMARY KEY (route, account_id, favorite_id);
+
+
+--
+-- Name: favorite favorite_target_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.favorite
+    ADD CONSTRAINT favorite_target_key UNIQUE (route, account_id, target_family, target_id);
 
 
 --
@@ -8981,14 +8978,14 @@ CREATE INDEX conversation_subject_public ON content.conversation_subject USING b
 -- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, collection_id, created_at, favorite_id);
+CREATE INDEX favorite_created_idx ON content.favorite USING btree (route, account_id, created_at, favorite_id);
 
 
 --
 -- Name: favorite_ranked_idx; Type: INDEX; Schema: content; Owner: -
 --
 
-CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, collection_id, ranked_at, favorite_id);
+CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account_id, ranked_at, favorite_id);
 
 
 --
@@ -8996,20 +8993,6 @@ CREATE INDEX favorite_ranked_idx ON content.favorite USING btree (route, account
 --
 
 CREATE INDEX favorite_record_audience_page ON content.favorite USING btree (route, account_id, audience, created_at, favorite_id);
-
-
---
--- Name: favorite_record_page; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE INDEX favorite_record_page ON content.favorite USING btree (route, account_id, created_at, favorite_id);
-
-
---
--- Name: favorite_target_page; Type: INDEX; Schema: content; Owner: -
---
-
-CREATE INDEX favorite_target_page ON content.favorite USING btree (route, account_id, target_kind, target_id, post_id, created_at, favorite_id);
 
 
 --

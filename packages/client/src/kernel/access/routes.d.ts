@@ -8711,7 +8711,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         like?: "private" | "public";
                                         rating?: "private" | "public";
                                         follow?: "private" | "public";
-                                        favorite?: "private" | "public";
                                         collection?: "private" | "public";
                                     };
                                     layouts?: Record<string, "grid" | "list" | "table">;
@@ -8818,7 +8817,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                             like?: "private" | "public";
                                             rating?: "private" | "public";
                                             follow?: "private" | "public";
-                                            favorite?: "private" | "public";
                                             collection?: "private" | "public";
                                         };
                                         layouts?: Record<string, "grid" | "list" | "table">;
@@ -8927,7 +8925,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     like?: "private" | "public";
                                     rating?: "private" | "public";
                                     follow?: "private" | "public";
-                                    favorite?: "private" | "public";
                                     collection?: "private" | "public";
                                 };
                                 layouts?: Record<string, "grid" | "list" | "table" | null> | null;
@@ -8989,7 +8986,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                         like?: "private" | "public";
                                         rating?: "private" | "public";
                                         follow?: "private" | "public";
-                                        favorite?: "private" | "public";
                                         collection?: "private" | "public";
                                     };
                                     layouts?: Record<string, "grid" | "list" | "table">;
@@ -9096,7 +9092,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                             like?: "private" | "public";
                                             rating?: "private" | "public";
                                             follow?: "private" | "public";
-                                            favorite?: "private" | "public";
                                             collection?: "private" | "public";
                                         };
                                         layouts?: Record<string, "grid" | "list" | "table">;

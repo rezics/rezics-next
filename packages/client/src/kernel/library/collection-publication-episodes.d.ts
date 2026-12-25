@@ -4,7 +4,7 @@ import type { KernelClock } from '../clock.ts';
 import { type CommandAuthorization, type CommandOutcome, type CommandTransaction } from '../command/command.ts';
 import { type OperationalTransaction } from '../command/operational.ts';
 import type { Access, Actor } from '../request/access.ts';
-import type { BuiltinCollectionKey } from './builtin-identity.ts';
+import type { DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import type { Collection } from './collection-model.ts';
 import { type SavedCollectionRule } from './collection-rules.ts';
 import type { CollectionPublicationBeginInput, CollectionPublicationCreation, CollectionPublicationEpisode } from './collection-publication-episode-contract.ts';
@@ -53,7 +53,7 @@ export declare const readCollectionPublicationEpisode: CollectionPublicationEpis
 export declare function readCollectionPublicationRule(client: Client, locator: CollectionPublicationLocator): Promise<SavedCollectionRule | null>;
 export type CollectionPublicationMeaning = Readonly<{
     rule: SavedCollectionRule;
-    key: Exclude<BuiltinCollectionKey, {
+    key: Exclude<DynamicBuiltinCollectionKey, {
         kind: 'liked';
     }> | null;
 }>;

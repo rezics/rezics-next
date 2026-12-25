@@ -10,7 +10,7 @@ export declare function createBuiltinRuntime(config: Omit<OwnerQueryDependencies
 }): {
     read: (actor: import("./adapters/authorization.ts").Actor, id: string, scope?: "collection:delete" | "collection:read" | "collection:update", deadline?: number, forMembers?: boolean) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView | null>;
     discover: (actor: import("./adapters/authorization.ts").Actor, after?: string | null, limit?: number) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView[]>;
-    resolve: (actor: import("./adapters/authorization.ts").Actor, key: Exclude<import("./builtin-identity.ts").BuiltinCollectionKey, {
+    resolve: (actor: import("./adapters/authorization.ts").Actor, key: Exclude<import("./builtin-identity.ts").DynamicBuiltinCollectionKey, {
         kind: 'liked';
     }>, deadline?: number) => Promise<import("./builtin-runtime.ts").BuiltinCollectionView | null>;
     members: (actor: import("./contract/actors.ts").LibraryActor, id: string, options?: import("./contract/builtin-presentation.ts").BuiltinMemberOptions<{

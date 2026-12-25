@@ -21,4 +21,5 @@ export declare function tryZoneResourceApplication(): ZoneResourceApplication | 
 /** Tests restore the process binding; createKernel rebinds native ports. */
 export declare function unbindZoneResourceApplication(): void;
 export declare function requireZoneResourceRuntime(dependencies: ZoneResourceRuntimeDependencies): ZoneResourceRuntime;
+export { pickZoneName } from '@rezics/composition';
 export { bindZoneResourceAccess, zoneResourceAccess, tryZoneResourceAccess };

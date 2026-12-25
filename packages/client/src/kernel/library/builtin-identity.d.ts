@@ -1,4 +1,4 @@
-export type BuiltinCollectionKey = Readonly<{
+export type DynamicBuiltinCollectionKey = Readonly<{
     kind: 'everything';
 }> | Readonly<{
     kind: 'liked';
@@ -7,5 +7,8 @@ export type BuiltinCollectionKey = Readonly<{
     profileId: string;
     stateSetId: string;
     stateId: string;
+}>;
+export type BuiltinCollectionKey = DynamicBuiltinCollectionKey | Readonly<{
+    kind: 'favorites';
 }>;
 export declare function builtinCollectionId(ownerAccountId: string, key: BuiltinCollectionKey): string;

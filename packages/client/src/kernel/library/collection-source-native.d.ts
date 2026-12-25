@@ -106,7 +106,7 @@ export type NativeLogicalBuiltinBinding = Readonly<{
     route: number;
     collectionId: string;
     accountId: string;
-    key: BuiltinCollectionKey;
+    key: DynamicBuiltinCollectionKey;
     sourceVersion: string;
     sourceFence: string | null;
     ownerIndexReady: boolean;
@@ -145,7 +145,7 @@ export declare function everythingEntryWindowSQL(): string;
 export declare function openEverythingEntryWindowSQL(): string;
 export declare function collectionsOpeningValues(at: string): unknown[];
 import type { CollectionOutputPublication } from './collection-source-output.ts';
-import { type BuiltinCollectionKey } from './builtin-identity.ts';
+import { type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 export type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
 import type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
 /** The single native ordinal statement's literal and schema-width bounds. */
@@ -259,7 +259,7 @@ export declare function readNativeLogicalBuiltinBinding(pool: Pool, input: Optio
         route: number;
         collectionId: string;
         accountId: string;
-        key: BuiltinCollectionKey;
+        key: DynamicBuiltinCollectionKey;
         sourceVersion: string;
         sourceFence: string | null;
         ownerIndexReady: boolean;

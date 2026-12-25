@@ -644,7 +644,15 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                     }>]>;
                     preview: import("typebox").TUnion<[import("typebox").TObject<{
                         state: import("typebox").TLiteral<"available">;
-                        members: import("typebox").TArray<import("typebox").TObject<{
+                        members: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            resource: import("typebox").TObject<{
+                                family: import("typebox").TEnum<["subject", "post", "thread", "realm", "zone", "collection", "conversation"]>;
+                                id: import("typebox").TString;
+                                threadId: import("typebox").TOptional<import("typebox").TString>;
+                                title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                            }>;
+                        }>, import("typebox").TObject<{
                             id: import("typebox").TString;
                             subject: import("typebox").TObject<{
                                 id: import("typebox").TString;
@@ -655,7 +663,7 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                                     language: import("typebox").TString;
                                 }>, import("typebox").TNull]>;
                             }>;
-                        }>>;
+                        }>]>>;
                         partial: import("typebox").TBoolean;
                         truncated: import("typebox").TBoolean;
                     }>, import("typebox").TObject<{
@@ -666,7 +674,7 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                         state: import("typebox").TLiteral<"unavailable">;
                     }>]>;
                     membershipKind: import("typebox").TLiteral<"curated">;
-                    memberCount: import("typebox").TInteger;
+                    memberCount: import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TNull]>;
                     orderEpoch: import("typebox").TInteger;
                     createdAt: import("typebox").TString;
                     updatedAt: import("typebox").TString;
@@ -719,7 +727,15 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                     }>]>;
                     preview: import("typebox").TUnion<[import("typebox").TObject<{
                         state: import("typebox").TLiteral<"available">;
-                        members: import("typebox").TArray<import("typebox").TObject<{
+                        members: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
+                            id: import("typebox").TString;
+                            resource: import("typebox").TObject<{
+                                family: import("typebox").TEnum<["subject", "post", "thread", "realm", "zone", "collection", "conversation"]>;
+                                id: import("typebox").TString;
+                                threadId: import("typebox").TOptional<import("typebox").TString>;
+                                title: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                            }>;
+                        }>, import("typebox").TObject<{
                             id: import("typebox").TString;
                             subject: import("typebox").TObject<{
                                 id: import("typebox").TString;
@@ -730,7 +746,7 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                                     language: import("typebox").TString;
                                 }>, import("typebox").TNull]>;
                             }>;
-                        }>>;
+                        }>]>>;
                         partial: import("typebox").TBoolean;
                         truncated: import("typebox").TBoolean;
                     }>, import("typebox").TObject<{

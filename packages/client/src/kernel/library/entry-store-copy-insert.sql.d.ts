@@ -135,7 +135,7 @@ export interface StandardQuery {
  *           media_condition AS "mediaCondition", packaging_condition AS "packagingCondition";
  * ```
  *
- * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-19
+ * reylo: no database URL is set; building from reylo/.cache/, analyzed 2026-12-25
  */
 declare const entryStoreCopyInsert: Query<{
     time: string;

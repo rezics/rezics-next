@@ -1,3 +1,4 @@
+import type { ResourceReader } from '../resource/reader.ts';
 import { type ModerationDirectoryDependencies } from './moderation-directory.ts';
 import { type ContentBoardDependencies } from './boards.ts';
 import { type SubjectThreadDependencies } from './subject-threads.ts';
@@ -8,6 +9,7 @@ import type { ContentRuntime } from './runtime.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { type ItemView, type PostEntry, type SubjectReactionKind } from './reads.ts';
 export type Dependencies = ContentCommandDependencies & Pick<SubjectThreadDependencies, 'readFollowedAccounts'> & ContentBoardDependencies & ContentRuntime & Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> & Readonly<{
+    readResources?: ResourceReader;
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
     id: () => string;
@@ -15354,7 +15356,9 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     id: string;
                                     postId: string;
                                 };
-                                query: unknown;
+                                query: {
+                                    sort?: "new";
+                                };
                                 headers: unknown;
                                 response: {
                                     200: {
@@ -15554,6 +15558,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                         };
                         query: {
                             cursor?: string;
+                            sort?: "new";
                         };
                         headers: unknown;
                         response: {
@@ -32267,7 +32272,7 @@ export declare function likeRoutes(routes: ReturnType<typeof createApp>, deps: D
     error: [];
 }, "delete", "/v1/likes/:targetKind/:id", import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
     params: import("typebox").TObject<{
-        targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">]>;
+        targetKind: import("typebox").TEnum<["thread", "post", "subject"]>;
         id: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{
@@ -32637,7 +32642,7 @@ export declare function likeRoutes(routes: ReturnType<typeof createApp>, deps: D
     }>;
     defer: (fn: import("elysia/types").AfterResponseHandler<NoInfer<import("elysia/types").IntersectIfObjectSchema<import("elysia").UnwrapRoute<{
         params: import("typebox").TObject<{
-            targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">]>;
+            targetKind: import("typebox").TEnum<["thread", "post", "subject"]>;
             id: import("typebox").TString;
         }>;
         headers: import("typebox").TObject<{
@@ -32841,7 +32846,7 @@ export declare function likeRoutes(routes: ReturnType<typeof createApp>, deps: D
     readonly authorizeCommand: (resource: import("../request/access.ts").Resource, denied: () => Error) => Promise<import("../request/access.ts").AccessCommandAuthorization>;
 }) => Promise<void>, {
     params: import("typebox").TObject<{
-        targetKind: import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"thread">, import("typebox").TLiteral<"post">]>;
+        targetKind: import("typebox").TEnum<["thread", "post", "subject"]>;
         id: import("typebox").TString;
     }>;
     headers: import("typebox").TObject<{

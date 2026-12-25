@@ -3,7 +3,7 @@ import type { KeyRing } from '../../tokens/seal.ts';
 import type { Pool } from 'pg';
 import type { NativeLibraryPresentationPorts } from './presentation.ts';
 import type { Access, Actor } from '../../request/access.ts';
-import { type BuiltinCollectionKey } from '../builtin-identity.ts';
+import { type DynamicBuiltinCollectionKey } from '../builtin-identity.ts';
 import type { CollectionKind } from '../collection-kind.ts';
 import { ownerQueryWork, type OwnerQueryDependencies } from '../builtin-runtime-query.ts';
 import type { FilterDocument } from '@rezics/filter';
@@ -12,7 +12,7 @@ export type BuiltinCollectionView = {
     curatorAccountId: string;
     membershipKind: 'dynamic';
     builtinKind: 'everything' | 'state' | 'liked';
-    builtin: BuiltinCollectionKey;
+    builtin: DynamicBuiltinCollectionKey;
     builtinLabels?: Readonly<Record<string, string>>;
     visibility: 'private' | 'public' | 'unlisted';
     title: string | null;
@@ -35,7 +35,7 @@ export declare function createNativeBuiltinRuntime(ports: NativeLibraryPresentat
 }): {
     read: (actor: Actor, id: string, scope?: ReadScope, deadline?: number, forMembers?: boolean) => Promise<BuiltinCollectionView | null>;
     discover: (actor: Actor, after?: string | null, limit?: number) => Promise<BuiltinCollectionView[]>;
-    resolve: (actor: Actor, key: Exclude<BuiltinCollectionKey, {
+    resolve: (actor: Actor, key: Exclude<DynamicBuiltinCollectionKey, {
         kind: 'liked';
     }>, deadline?: number) => Promise<BuiltinCollectionView | null>;
     members: (actor: import("./authorization.ts").LibraryActor, id: string, options?: import("../contract/builtin-presentation.ts").BuiltinMemberOptions<{

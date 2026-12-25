@@ -3,7 +3,7 @@ import type { captureDurableInitiator, durableInitiatorCommitment } from '../acc
 import type { DurableInitiatorReader, DurableInitiatorRecord } from '../access/durable-initiator.ts';
 import type { CommandAuthorization, CommandOutcome, CommandTransaction, PrincipalCommandOptions } from '../command/command.ts';
 import type { WorkContext } from '../work/registry.ts';
-import type { BuiltinCollectionKey } from './builtin-identity.ts';
+import type { DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import type { CollectionRow, CollectionVisibility } from './collection-model.ts';
 import type { CollectionPublicationLocator } from './collection-publication-work-admission.ts';
 import type { SavedCollectionRule } from './collection-rules.ts';
@@ -43,7 +43,7 @@ export type CollectionPublicationRuleRef = Readonly<{
     revision: SavedCollectionRule['revision'];
 }> | Readonly<{
     kind: 'builtin';
-    key: Exclude<BuiltinCollectionKey, {
+    key: Exclude<DynamicBuiltinCollectionKey, {
         kind: 'liked';
     }>;
 }>);

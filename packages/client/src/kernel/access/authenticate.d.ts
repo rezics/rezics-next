@@ -32,7 +32,7 @@ type Identity = IdentityExpiry & {
 };
 /** Each factory owns its key cache and its opaque, immutable request identities. */
 export declare function createAuthenticator(configuration?: AuthenticationConfig, clock?: KernelClock): {
-    authenticate: (token: string, context: AuthenticationContext) => Promise<AccountActor>;
+    authenticate: (token: string, context: AuthenticationContext, dpopRequest?: Request) => Promise<AccountActor>;
     /** Refresh only an identity already verified by THIS authenticator/pool.
      * No cryptography or key-fetch callback is treated as zero work. */
     refresh(actor: AccountActor, context: AccessContext): Promise<boolean>;
