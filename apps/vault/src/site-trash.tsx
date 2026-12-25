@@ -84,7 +84,7 @@ export function SiteTrash({
     >
       {restored !== undefined ? (
         <div className="grid gap-4" tabIndex={-1} ref={outcome}>
-          {result && <Account login={result} review restored />}
+          {result && <Account login={result} review showId />}
           <p role="status">
             Nothing was sent to the website.{!result && ' Check the login in Vault before continuing.'}
           </p>

@@ -147,6 +147,13 @@ password changes in Vault. The website path, username, notes, files and authenti
 with that login. Use **Edit login** for other changes or **Add login for this site** for a
 separate account.
 
+To sign in on the same page, choose **Review updated login**. Check the account and
+choose **Fill login**. When several logins match, you can also return to this account
+after **Done** or after saving other edits. Use **Back** to choose another account.
+If names match, compare the Item ID and Vault ID with **Logins**. You can search by
+username and the first eight characters of either ID. If the request ended, reopen
+Vault from the sign-in page.
+
 If you chose the wrong personal login or the site rejected the change, use **Review undo**
 on the save result. Check the account and choose **Restore password**. From **Update password**,
 **Use previous version** also offers the immediate predecessor while the new password field is empty.

@@ -36,13 +36,13 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
   const occurrences = new Map<string, number>();
   const sources = new Map<string, number>();
   const rows = vaults.flatMap((view) => {
+    sources.set(view.name, (sources.get(view.name) ?? 0) + 1);
     const groups = group(view.heads);
     return [...groups.values()].flatMap((versions) => {
       const visible = versions.filter(account);
       if (!visible.length) return [];
       const item = visible[0]!.item;
       const vault = view.directory.id;
-      sources.set(item, (sources.get(item) ?? 0) + 1);
       const audience = itemAudience(view, profile, item);
       const readOnly = !writable(view, profile, item);
       const login = versions.length === 1 ? website(visible[0]!) : undefined;
@@ -167,7 +167,10 @@ export function LoginLibrary({
       .flatMap((row) => {
         if (review && !row.missing) return [];
         const label = row.labels.find((v) =>
-          terms.every((term) => v.words.includes(term) || (term.length >= 8 && row.item.startsWith(term))),
+          terms.every(
+            (term) =>
+              v.words.includes(term) || (term.length >= 8 && (row.item.startsWith(term) || row.vault.startsWith(term))),
+          ),
         );
         return label ? [{ ...row, ...label }] : [];
       })
@@ -313,7 +316,7 @@ export function LoginLibrary({
                           {(occurrences.get(row.key) ?? 0) > 1 && (
                             <span>
                               Item ID · <bdi>{row.item}</bdi>
-                              {(sources.get(row.item) ?? 0) > 1 && (
+                              {(sources.get(row.name) ?? 0) > 1 && (
                                 <>
                                   {' '}
                                   · Vault ID <bdi>{row.vault}</bdi>

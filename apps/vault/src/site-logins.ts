@@ -24,7 +24,8 @@ function siteEntries(state: State, site: string, deleted: boolean) {
   if (state.locked || !profile) return [];
   const counts = new Map<string, number>();
   const prefixes = new Map<string, number>();
-  const items = new Map<string, number>();
+  const names = new Map<string, number>();
+  for (const view of state.vaults) names.set(view.name, (names.get(view.name) ?? 0) + 1);
   const matches = state.vaults.flatMap((view) => {
     const groups = group(view.heads);
     return Array.from(groups.values()).flatMap((versions) => {
@@ -52,7 +53,6 @@ function siteEntries(state: State, site: string, deleted: boolean) {
       counts.set(label, (counts.get(label) ?? 0) + 1);
       const prefix = current.item.slice(0, 8);
       prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
-      items.set(current.item, (items.get(current.item) ?? 0) + 1);
       return [
         {
           // A change to the reviewed location or audience also invalidates the choice.
@@ -82,7 +82,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
     ...login,
     duplicate: counts.get(label)! > 1,
     shortId: prefixes.get(prefix) === 1 ? prefix : login.item,
-    repeatedItem: items.get(login.item)! > 1,
+    repeatedVault: names.get(login.vault)! > 1,
   }));
 }
 

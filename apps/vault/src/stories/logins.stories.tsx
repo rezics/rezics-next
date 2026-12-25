@@ -118,16 +118,20 @@ export const SimilarLogins: Story = {
 function Website({
   damaged = false,
   many = false,
+  twins = false,
   trash = false,
   replaceOnSave = false,
 }: {
   damaged?: boolean;
   many?: boolean;
+  twins?: boolean;
   trash?: boolean;
   replaceOnSave?: boolean;
 }) {
   const [client] = useState(() =>
-    previewClient(trash ? 'siteTrash' : many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar'),
+    previewClient(
+      twins ? 'identicalAccounts' : trash ? 'siteTrash' : many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar',
+    ),
   );
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
@@ -347,6 +351,28 @@ export const RecoverPassword: Story = {
     const confirmation = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
     await expect(confirmation.getByText('mina@example.invalid')).toBeVisible();
     await expect(confirmation.getByRole('button', { name: 'Restore password' })).toBeEnabled();
+  },
+};
+
+export const UpdatedLogin: Story = {
+  name: 'Return to the updated login in two identically named vaults',
+  render: () => <Website twins />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+    const picker = within(await body.findByRole('dialog'));
+    await userEvent.type(await picker.findByRole('searchbox', { name: 'Search logins' }), 'mina 000001f6');
+    await expect(picker.getAllByRole('button', { name: /mina@example.invalid/ })).toHaveLength(1);
+    await userEvent.click(picker.getByRole('button', { name: /mina@example.invalid.*000001f6/ }));
+    await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
+    const update = within(await body.findByRole('dialog', { name: 'Update password' }));
+    await userEvent.type(update.getByLabelText('New password'), 'fictional-sample');
+    await userEvent.click(update.getByRole('button', { name: 'Save password' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Review updated login' }));
+    const review = within(await body.findByRole('dialog', { name: 'Review login' }));
+    await waitFor(() => expect(review.getByText(/^000001f6-/)).toBeVisible());
+    await expect(review.getByText(/^00000262-/)).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Fill login' })).toBeEnabled();
   },
 };
 

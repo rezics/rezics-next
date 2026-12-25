@@ -51,11 +51,11 @@ export function PasswordChange({
   login: initial,
   history = false,
   fromSite = false,
-  retry,
+  afterSave,
   close,
 }: PasswordAction & {
   fromSite?: boolean;
-  retry?: (login: Login) => void;
+  afterSave?: (login: Login, action: 'login' | 'signup' | 'done') => void;
   close: () => void;
 }) {
   const [login, select] = useState(initial);
@@ -66,11 +66,10 @@ export function PasswordChange({
   const [restore, setRestore] = useState(history);
   const [version, choose] = useState<LoginVersion>();
   const identity = useProfileDestination(JSON.stringify([login.id, restore, version?.revision]));
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<{ id?: string; signup: boolean }>();
   useEditorActivity(saved ? undefined : fromSite ? 'site' : 'login');
   const [draft, change] = useState('');
   const [generated, markGenerated] = useState(false);
-  const [replacement, setReplacement] = useState<string>();
   const review = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (version) review.current?.focus();
@@ -83,7 +82,7 @@ export function PasswordChange({
     };
   }, []);
   const { site, prior, audience } = login;
-  const ended = fromSite && !retry;
+  const ended = fromSite && !afterSave;
   // A reader added without history must not receive a historical secret through a shortcut.
   const personal = !audience.readers && !audience.standby;
   function candidate() {
@@ -97,6 +96,7 @@ export function PasswordChange({
   const result =
     saved &&
     latest &&
+    latest.id === saved.id &&
     latest.prior === login.revision &&
     latest.audience.key === audience.key &&
     latest.epoch === login.epoch &&
@@ -153,13 +153,10 @@ export function PasswordChange({
       ]);
       // Bind any offer to this exact saved child. A later update or undo cannot inherit it.
       const savedLogin = candidate();
-      setReplacement(
-        generated && !restore && retry && savedLogin?.prior === login.revision ? savedLogin.id : undefined,
-      );
+      setSaved({ id: savedLogin?.prior === login.revision ? savedLogin.id : undefined, signup: generated && !restore });
       change('');
       markGenerated(false);
       reveal(false);
-      setSaved(true);
     });
   }
   if (!latest || (!saved && latest.id !== login.id && !pending)) {
@@ -190,27 +187,32 @@ export function PasswordChange({
           {ended && (
             <p role="status">The page request ended. Open Vault from the sign-in page again to fill a login.</p>
           )}
-          {retry && result && replacement === result.id && (
+          {afterSave && result && saved.signup && (
             <div className="grid gap-2">
               <p>Retrying sign-up? Clear the website fields first.</p>
-              <Button variant="outline" onClick={() => retry(result)}>
+              <Button variant="outline" onClick={() => afterSave(result, 'signup')}>
                 Review sign-up
               </Button>
             </div>
+          )}
+          {afterSave && result && !restore && (
+            <Button variant="outline" onClick={() => afterSave(result, 'login')}>
+              Review updated login
+            </Button>
           )}
           {undo && !restore && (
             <Button
               variant="outline"
               onClick={() => {
                 select(undo);
-                setSaved(false);
+                setSaved(undefined);
                 setRestore(true);
               }}
             >
               Review undo
             </Button>
           )}
-          <Button onClick={close}>Done</Button>
+          <Button onClick={() => (afterSave && result && !restore ? afterSave(result, 'done') : close())}>Done</Button>
         </div>
       ) : (
         <form

@@ -113,6 +113,14 @@ the selection to its profile, vault, item, revision, origin, username, folder, a
 and audience. Check the current selection again after reads. Append a revision using the
 current full item with only the password replaced. Saving never fills the site.
 
+After a site edit or password update, **Review updated login** returns to the saved
+account for sign-in. Bind the shortcut to the same live request and exact writable
+child of the selected revision. Recompute eligibility from current summaries. Keep
+the ordinary chooser available and require separate **Fill login** consent. Undo
+and recovery confer no shortcut. For identical account labels in same-name vaults,
+show both item and vault IDs. Allow search terms to include either ID prefix starting
+at eight characters.
+
 Keep password results and undo attached to the selected item while its revision reloads.
 Immediate undo and the site editor use the single direct parent. Manual **Recover password**
 in the unlocked login details offers dated choices from the latest 50 history batches for

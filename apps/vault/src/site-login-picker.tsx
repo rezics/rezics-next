@@ -11,11 +11,11 @@ import { access, items } from './messages';
 export function Account({
   login,
   review = false,
-  restored = false,
+  showId = false,
 }: {
   login: Login;
   review?: boolean;
-  restored?: boolean;
+  showId?: boolean;
 }) {
   return (
     <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere whitespace-normal text-left font-normal">
@@ -40,10 +40,10 @@ export function Account({
       {login.deleted && login.recorded && (
         <span className="text-xs text-muted-foreground">In trash · {date(login.recorded)}</span>
       )}
-      {(login.duplicate || restored || (login.deleted && review)) && (
+      {(login.duplicate || showId || (login.deleted && review)) && (
         <span className="text-xs text-muted-foreground">
           {items.id} · <bdi className="font-mono">{review ? login.item : login.shortId}</bdi>
-          {login.repeatedItem && (
+          {login.repeatedVault && (
             <>
               {' '}
               · Vault ID <bdi className="font-mono">{login.vaultId}</bdi>
@@ -63,20 +63,23 @@ export function useLoginChoice(matches: Login[], initial?: string) {
     if (last.current) node?.focus();
   }, []);
   const selected = matches.find((login) => login.id === choice);
-  const results = matches.filter((login) =>
-    [
+  const terms = list.query.split(/\s+/);
+  const results = matches.filter((login) => {
+    const words = [
       login.title,
       login.username,
       login.vault,
       login.path,
-      login.duplicate ? login.item : '',
       login.readOnly ? 'read-only' : '',
       access.readers(login.audience.readers),
     ]
       .join(' ')
-      .toLocaleLowerCase()
-      .includes(list.query),
-  );
+      .toLocaleLowerCase();
+    return terms.every(
+      (term) =>
+        words.includes(term) || (term.length >= 8 && (login.item.startsWith(term) || login.vaultId.startsWith(term))),
+    );
+  });
   return {
     selected,
     focusReview,
@@ -89,7 +92,7 @@ export function useLoginChoice(matches: Login[], initial?: string) {
     choices: (
       <section className="grid min-w-0 gap-2">
         {choice && <p role="alert">The login changed. Choose again.</p>}
-        {list.input('Search logins', 'Search account, title, vault or folder')}
+        {list.input('Search logins', 'Account, vault, folder or ID')}
         {results.length ? (
           <>
             <ul className="grid min-w-0 divide-y">
@@ -133,7 +136,7 @@ export function useLoginChoice(matches: Login[], initial?: string) {
 export function SiteLoginPicker({
   site,
   matches,
-  restored,
+  initialChoice,
   busy,
   failed,
   close,
@@ -143,7 +146,7 @@ export function SiteLoginPicker({
 }: {
   site: string;
   matches: Login[];
-  restored?: string;
+  initialChoice?: string;
   busy: boolean;
   failed?: string;
   close: () => void;
@@ -154,7 +157,7 @@ export function SiteLoginPicker({
   const client = useClient();
   const editing = useRef<AbortController | null>(null);
   useEffect(() => () => editing.current?.abort(), []);
-  const { selected, focusReview, back, choices } = useLoginChoice(matches, restored);
+  const { selected, focusReview, back, choices } = useLoginChoice(matches, initialChoice);
   return (
     <Prompt
       title={selected ? 'Review login' : 'Choose a login'}
@@ -168,7 +171,7 @@ export function SiteLoginPicker({
         <div className="grid gap-4">
           {fill && <ProfileIdentity state={client.snapshot()} />}
           <div tabIndex={-1} ref={focusReview} className="rounded-lg bg-muted p-3">
-            <Account login={selected} review restored={selected.id === restored} />
+            <Account login={selected} review showId={selected.id === initialChoice} />
             {selected.readOnly && (
               <p className="mt-1 text-sm">
                 {fill

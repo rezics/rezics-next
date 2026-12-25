@@ -201,6 +201,7 @@ function Choose({
   restore,
   created,
   retry,
+  updated,
   saved,
 }: SiteActions & {
   password: (login: Login) => void;
@@ -208,20 +209,23 @@ function Choose({
   restore: boolean;
   created?: string;
   retry?: string;
+  updated?: { id: string; open?: boolean };
   saved?: ReactNode;
   current?: View;
   createVault?: () => void;
   edit: (draft: Draft) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [restored, setRestored] = useState<string>();
-  const [open, setOpen] = useState<Purpose | 'trash' | undefined>(retry ? 'signup' : undefined);
+  const [selected, select] = useState(updated?.open ? updated.id : undefined);
+  const [open, setOpen] = useState<Purpose | 'trash' | undefined>(
+    retry ? 'signup' : updated?.open ? 'login' : undefined,
+  );
   useEffect(() => {
-    if ((!restore && !restored) || open) return;
+    if ((!restore && !selected) || open) return;
     // Wait until the closing dialog has restored its own focus.
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('button')?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [restore, restored, open]);
+  }, [restore, selected, open]);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
@@ -229,11 +233,12 @@ function Choose({
   const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
   const trash = useMemo(() => trashedLogins(state, site), [state, site]);
+  const changed = updated && matches.find((login) => login.id === updated.id && !login.readOnly && login.prior);
   const signup = matches.find(
     (login) => !login.readOnly && ((login.id === created && login.initial) || (login.id === retry && !!login.prior)),
   );
   useEffect(() => {
-    if (denied) setRestored(undefined);
+    if (denied) select(undefined);
     if (
       (open === 'login' && !matches.length) ||
       (open === 'signup' && !signup) ||
@@ -264,8 +269,11 @@ function Choose({
         </p>
         {!denied && saved && (
           <p role="status" className="mt-1 text-sm">
-            {(created || retry) && !signup ? 'The saved login or its access changed. Review it in Vault.' : saved}
+            {((created || retry) && !signup) || (updated && !changed)
+              ? 'The saved login or its access changed. Review it in Vault.'
+              : saved}
             {signup && <bdi className="block font-medium">{signup.username}</bdi>}
+            {changed && matches.length > 1 && <Account login={changed} />}
           </p>
         )}
         {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
@@ -298,13 +306,27 @@ function Choose({
           Review sign-up
         </Button>
       )}
+      {changed && matches.length > 1 && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (!active()) return;
+            setFailed(undefined);
+            select(changed.id);
+            setOpen('login');
+          }}
+        >
+          Review updated login
+        </Button>
+      )}
       {!!matches.length && (
         <Button
           disabled={busy}
           onClick={() => {
             if (active()) {
               setFailed(undefined);
-              setRestored(undefined);
+              select(undefined);
               setOpen('login');
             }
           }}
@@ -379,7 +401,7 @@ function Choose({
           close={() => setOpen(undefined)}
           review={(id) => {
             setFailed(undefined);
-            setRestored(id);
+            select(id);
             setOpen('login');
           }}
         />
@@ -388,7 +410,7 @@ function Choose({
         <SiteLoginPicker
           site={site}
           matches={matches}
-          restored={restored}
+          initialChoice={selected}
           busy={busy}
           failed={failed}
           close={() => setOpen(undefined)}
@@ -494,6 +516,7 @@ export function SiteLogins({
     saved?: ReactNode;
     created?: string;
     retry?: string;
+    updated?: { id: string; open?: boolean };
   }>();
   const draft = editor?.draft;
   const source = draft?.site?.origin ?? editor?.password?.site ?? (editor?.key === key ? site : undefined);
@@ -583,11 +606,20 @@ export function SiteLogins({
       <PasswordChange
         login={editor.password}
         fromSite
-        retry={
+        afterSave={
           editor.key === key && site === editor.password.site
-            ? (login) => {
-                if (active() && !document.hidden && !document.documentElement.hasAttribute('data-vault-covered'))
-                  setEditor({ key, retry: login.id, saved: 'Password saved in Vault' });
+            ? (login, action) => {
+                if (!active() || document.hidden || document.documentElement.hasAttribute('data-vault-covered')) {
+                  if (action === 'done') setEditor(undefined);
+                  return;
+                }
+                setEditor({
+                  key,
+                  saved: 'Password saved in Vault',
+                  ...(action === 'signup'
+                    ? { retry: login.id }
+                    : { updated: { id: login.id, open: action === 'login' } }),
+                });
               }
             : undefined
         }
@@ -627,20 +659,22 @@ export function SiteLogins({
             setEditor({ receipt: draft.site });
             return;
           }
-          // Bind the shortcut to the first saved revision and this request. No draft secret survives.
-          const created = !draft.parents.length
-            ? logins(client.snapshot(), site).find(
-                (login) =>
-                  login.item === draft.item &&
-                  login.vaultId === destination.directory.id &&
-                  login.epoch === destination.directory.epoch &&
-                  login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
-                  login.initial &&
-                  !login.readOnly,
-              )
-            : undefined;
+          // Sign-up is limited to initial saves. An edit can return only to sign-in
+          // review for the single child of the revision that opened this editor.
+          const result = logins(client.snapshot(), site).find(
+            (login) =>
+              login.item === draft.item &&
+              login.vaultId === destination.directory.id &&
+              login.epoch === destination.directory.epoch &&
+              login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
+              !login.readOnly,
+          );
           setEditor({
-            created: created?.id,
+            created: !draft.parents.length && result?.initial ? result.id : undefined,
+            updated:
+              draft.parents.length === 1 && result?.prior && result.prior === draft.parents[0]
+                ? { id: result.id }
+                : undefined,
             key: editor.key,
             saved: draft.parents.length ? (
               'Login updated'
@@ -676,6 +710,7 @@ export function SiteLogins({
       saved={editor?.key === key ? editor?.saved : undefined}
       restore={editor?.key === key}
       retry={editor?.key === key ? editor?.retry : undefined}
+      updated={editor?.key === key ? editor?.updated : undefined}
       created={editor?.key === key ? editor?.created : undefined}
       password={(password) => setEditor({ key, password })}
       update={update}
