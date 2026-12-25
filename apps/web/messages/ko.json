@@ -12907,6 +12907,7 @@
   "rw_discussion_last_reply": "이 페이지의 마지막 답글",
   "rw_discussion_no_replies": "이 페이지에는 답글이 없습니다.",
   "rw_discussion_pages": "토론 페이지",
+  "rw_discussion_pages_after_list": "목록 아래의 토론 페이지",
   "rw_discussion_unavailable": "토론을 불러오지 못했습니다. 다시 시도하세요.",
   "rw_drafts_browser_scope": "제목과 본문을 복구하려면 같은 위치에서 같은 유형의 게시물을 열고 같은 대상을 선택하세요. 설문, 평가, 파일은 제외됩니다.",
   "rw_drafts_queue_hint": "계정에 저장한 초안만 여기에 표시됩니다. 브라우저 사본은 작성한 기기에 남습니다.",

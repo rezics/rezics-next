@@ -12907,6 +12907,7 @@
   "rw_discussion_last_reply": "Letzte Antwort dieser Seite",
   "rw_discussion_no_replies": "Keine Antworten auf dieser Seite.",
   "rw_discussion_pages": "Diskussionsseiten",
+  "rw_discussion_pages_after_list": "Diskussionsseiten unter der Liste",
   "rw_discussion_unavailable": "Diskussionen konnten nicht geladen werden. Versuche es erneut.",
   "rw_drafts_browser_scope": "Öffne für die Wiederherstellung von Titel und Text denselben Beitragstyp am selben Ort mit denselben Themen. Umfragen, Bewertungen und Dateien werden nicht gespeichert.",
   "rw_drafts_queue_hint": "Hier erscheinen nur Entwürfe aus deinem Konto. Browserkopien bleiben auf dem Gerät, auf dem du sie erstellt hast.",

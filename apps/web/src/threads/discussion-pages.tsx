@@ -60,7 +60,7 @@ export function DiscussionPages({
   }
   return (
     <Pagination
-      aria-label={m.rw_discussion_pages()}
+      aria-label={top ? m.rw_discussion_pages() : m.rw_discussion_pages_after_list()}
       className={
         top
           ? ranked

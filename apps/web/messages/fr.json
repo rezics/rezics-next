@@ -12907,6 +12907,7 @@
   "rw_discussion_last_reply": "Dernière réponse de cette page",
   "rw_discussion_no_replies": "Aucune réponse sur cette page.",
   "rw_discussion_pages": "Pages de discussion",
+  "rw_discussion_pages_after_list": "Pages de discussion en fin de liste",
   "rw_discussion_unavailable": "Impossible de charger les discussions. Réessayez.",
   "rw_drafts_browser_scope": "Pour retrouver le titre et le texte, rouvrez ce type de publication au même endroit avec les mêmes sujets. Les sondages, notes et fichiers sont exclus.",
   "rw_drafts_queue_hint": "Seuls les brouillons enregistrés dans votre compte figurent ici. Les copies du navigateur restent sur l’appareil où vous les avez créées.",
