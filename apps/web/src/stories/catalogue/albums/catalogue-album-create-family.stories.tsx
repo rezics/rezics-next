@@ -1,7 +1,7 @@
 import { inspectCreatedSubject } from '../../support/created-subject';
 import { chooseSelectValue, expectSelectOptionAvailability } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
 import { AlbumProfile } from '../../../features/catalogue/album-profile-view';
@@ -10,6 +10,7 @@ import {
   albumFixture,
   albumId,
   artistId,
+  genreId,
   roleId,
   seriesId,
   partId,
@@ -115,7 +116,7 @@ function AlbumCreateFamily({
                 session={signedOut ? 'signed-out' : 'signed-in'}
                 transport={transports[index]!}
                 search={async (text) =>
-                  [artistId, roleId, seriesId, partId].flatMap((id) => {
+                  [artistId, roleId, seriesId, partId, genreId].flatMap((id) => {
                     const related = fixture.publicRead.related[id]!;
                     const title = pickText(related.labels, locale).text;
                     return title.toLowerCase().includes(text.toLowerCase())
@@ -159,11 +160,15 @@ type Story = StoryObj<typeof meta>;
 const fixtureFor = (element: HTMLElement) =>
   mounted.get(element.querySelector<HTMLElement>('[data-album-create-example]')!)!;
 const name = (fixture: Fixture, id: string) =>
-  id === 'schema:contributor'
-    ? m.relation_credit_artist()
-    : id === 'wdt:P1932'
-      ? m.subject_credit_named()
-      : pickText(fixture.release.properties[id]?.labels ?? {}, getLocale()).text;
+  id === 'schema:datePublished'
+    ? m.album_release_date()
+    : id === 'schema:genre'
+      ? m.rw_works_genre()
+      : id === 'schema:contributor'
+        ? m.relation_credit_artist()
+        : id === 'wdt:P1932'
+          ? m.subject_credit_named()
+          : pickText(fixture.release.properties[id]?.labels ?? {}, getLocale()).text;
 const writes = (fixture: Fixture) => fixture.calls.filter((call) => call.method === 'POST');
 
 async function add(element: HTMLElement, id: string) {
@@ -198,6 +203,7 @@ async function fill(element: HTMLElement, complete = false) {
   await userEvent.clear(language);
   await userEvent.type(language, 'en');
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), longName);
+  await userEvent.click(canvas.getByText(m.album_other_names()));
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), longDescription);
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), `${longAlias}\n港の別名`);
   const date = await add(element, 'schema:datePublished');
@@ -227,8 +233,8 @@ async function fill(element: HTMLElement, complete = false) {
     await userEvent.type(relation.getByRole('combobox', { name: name(fixture, 'wdt:P179') }), 'Harbour');
     await userEvent.click(await popup.findByRole('option', { name: /Harbour concerts/ }));
     const classification = await add(element, 'schema:genre');
-    await userEvent.type(classification.getByRole('combobox', { name: name(fixture, 'schema:genre') }), 'Performer');
-    await userEvent.click(await popup.findByRole('option', { name: /Performer/ }));
+    await userEvent.type(classification.getByRole('combobox', { name: name(fixture, 'schema:genre') }), 'Jazz');
+    await userEvent.click(await popup.findByRole('option', { name: /Jazz/ }));
   }
   return canvas;
 }
@@ -244,12 +250,14 @@ async function geometry(canvasElement: HTMLElement) {
   for (const panel of element.querySelectorAll<HTMLElement>(
     'form, fieldset, h2, h3, [data-content-item-slot="preview"], code',
   )) {
+    if (panel.matches('.sr-only') || !panel.checkVisibility()) continue;
     await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
     await expect(panel.className).not.toMatch(/truncate|line-clamp/);
   }
   for (const control of element.querySelectorAll<HTMLElement>(
     'input:not([aria-hidden=true], [type=hidden]), textarea, select, button, a',
   )) {
+    if (!control.checkVisibility()) continue;
     const target = control.closest('[data-slot="input-group"]') ?? control;
     const box = target.getBoundingClientRect();
     await expect(box.width).toBeGreaterThanOrEqual(touch ? 44 : 32);
@@ -258,10 +266,11 @@ async function geometry(canvasElement: HTMLElement) {
     await expect(box.right).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
   }
   for (const text of element.querySelectorAll<HTMLElement>('label, h2, h3, code, button, a, p[dir="ltr"]')) {
+    if (text.matches('.sr-only') || !text.checkVisibility()) continue;
     const box = text.getBoundingClientRect();
     const walker = document.createTreeWalker(text, 4);
     while (walker.nextNode()) {
-      if (!walker.currentNode.textContent?.trim()) continue;
+      if (!walker.currentNode.textContent?.trim() || walker.currentNode.parentElement?.closest('.sr-only')) continue;
       const range = document.createRange();
       range.selectNodeContents(walker.currentNode);
       for (const line of range.getClientRects()) {
@@ -271,15 +280,19 @@ async function geometry(canvasElement: HTMLElement) {
       }
     }
   }
-  const target = element.querySelector<HTMLElement>('input:not([type=hidden]), button, a')!;
+  const target = [...element.querySelectorAll<HTMLElement>('input:not([type=hidden]), button, a')].find(
+    (element) => element.checkVisibility() && !element.matches(':disabled'),
+  )!;
   target.focus();
   await userEvent.tab();
   await userEvent.tab({ shift: true });
   await expect(target).toHaveFocus();
-  const style = document.defaultView!.getComputedStyle(target);
-  await expect(
-    (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
-  ).toBe(true);
+  await waitFor(() => {
+    const style = document.defaultView!.getComputedStyle(target);
+    expect((style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none').toBe(
+      true,
+    );
+  });
 }
 
 export const TermsCreditsAndFacts: Story = {
@@ -358,7 +371,7 @@ export const StaleMetadata: Story = {
     await confirmAlbum(filled);
     await expect(await filled.findByText(m.catalogue_create_invalid())).toBeVisible();
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.correction_stale())).toBeVisible();
+    await expect(await canvas.findByText(m.correction_stale())).toBeVisible();
     const anchor = canvasElement.querySelector<HTMLAnchorElement>('a[href^="#album-row-"]')!;
     await expect(canvasElement.ownerDocument.getElementById(anchor.hash.slice(1))).not.toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_review_new() }));

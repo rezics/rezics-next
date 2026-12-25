@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -120,6 +121,7 @@ export function CatalogueNameFields({
   onChange,
   feedback,
   nameLabel,
+  optionalLabel,
   lookup,
   additional,
   bounded = false,
@@ -130,6 +132,7 @@ export function CatalogueNameFields({
   onChange: (field: Key, value: string) => void;
   feedback: (id: string, field: Key) => Feedback;
   nameLabel?: string;
+  optionalLabel?: string | undefined;
   lookup?: ReactNode;
   additional?: boolean;
   bounded?: boolean;
@@ -145,73 +148,75 @@ export function CatalogueNameFields({
   const order: Key[] = additional
     ? ['language', 'label', 'description', 'aliases']
     : ['label', 'language', 'description', 'aliases'];
+  const fields = order.map((field) => {
+    const id = control(field);
+    const state = feedback(id, field);
+    const help =
+      field === 'language'
+        ? m.catalogue_create_language_help({}, o)
+        : field === 'aliases'
+          ? m.catalogue_create_aliases_help({}, o)
+          : field === 'label'
+            ? lookup
+            : null;
+    const described =
+      [help && `${id}-help`, state['aria-describedby'], state.error && `${id}-error`].filter(Boolean).join(' ') ||
+      undefined;
+    const props = {
+      id,
+      value: term[field],
+      'aria-invalid': state['aria-invalid'] || !!state.error || undefined,
+      'aria-describedby': described,
+    };
+    return (
+      <Field key={field} className="min-w-0 gap-2" data-invalid={props['aria-invalid']}>
+        <FieldLabel className="min-w-0 max-w-full flex-wrap whitespace-normal [overflow-wrap:anywhere]" htmlFor={id}>
+          {labels[field]}
+        </FieldLabel>
+        {field === 'language' ? (
+          <CatalogueLanguageInput
+            {...props}
+            bounded={bounded}
+            locale={locale}
+            onChange={(tag) => onChange(field, tag)}
+          />
+        ) : field === 'aliases' ? (
+          <Textarea
+            {...props}
+            className="min-h-11 text-base sm:text-sm"
+            rows={2}
+            lang={lang}
+            dir="auto"
+            onChange={(e) => onChange(field, e.target.value)}
+          />
+        ) : (
+          <Input
+            {...props}
+            maxLength={bounded ? 250 : undefined}
+            required={bounded && field === 'label'}
+            className="min-w-0 text-base max-md:h-11 pointer-coarse:h-11 sm:text-sm"
+            lang={lang}
+            dir="auto"
+            aria-required={field === 'label' || undefined}
+            onChange={(e) => onChange(field, e.target.value)}
+          />
+        )}
+        {help && (
+          <FieldDescription id={`${id}-help`} className={field === 'language' ? 'sr-only' : 'empty:hidden'}>
+            {help}
+          </FieldDescription>
+        )}
+        {state.error && <FieldError id={`${id}-error`}>{state.error}</FieldError>}
+      </Field>
+    );
+  });
+  if (!optionalLabel) return <FormFields className="sm:gap-x-5">{fields}</FormFields>;
   return (
-    <FormFields className="sm:gap-x-5">
-      {order.map((field) => {
-        const id = control(field);
-        const state = feedback(id, field);
-        const help =
-          field === 'language'
-            ? m.catalogue_create_language_help({}, o)
-            : field === 'aliases'
-              ? m.catalogue_create_aliases_help({}, o)
-              : field === 'label'
-                ? lookup
-                : null;
-        const described =
-          [help && `${id}-help`, state['aria-describedby'], state.error && `${id}-error`].filter(Boolean).join(' ') ||
-          undefined;
-        const props = {
-          id,
-          value: term[field],
-          'aria-invalid': state['aria-invalid'] || !!state.error || undefined,
-          'aria-describedby': described,
-        };
-        return (
-          <Field key={field} className="min-w-0 gap-2" data-invalid={props['aria-invalid']}>
-            <FieldLabel
-              className="min-w-0 max-w-full flex-wrap whitespace-normal [overflow-wrap:anywhere]"
-              htmlFor={id}
-            >
-              {labels[field]}
-            </FieldLabel>
-            {field === 'language' ? (
-              <CatalogueLanguageInput
-                {...props}
-                bounded={bounded}
-                locale={locale}
-                onChange={(tag) => onChange(field, tag)}
-              />
-            ) : field === 'aliases' ? (
-              <Textarea
-                {...props}
-                className="min-h-11 text-base sm:text-sm"
-                rows={2}
-                lang={lang}
-                dir="auto"
-                onChange={(e) => onChange(field, e.target.value)}
-              />
-            ) : (
-              <Input
-                {...props}
-                maxLength={bounded ? 250 : undefined}
-                required={bounded && field === 'label'}
-                className="min-w-0 text-base max-md:h-11 pointer-coarse:h-11 sm:text-sm"
-                lang={lang}
-                dir="auto"
-                aria-required={field === 'label' || undefined}
-                onChange={(e) => onChange(field, e.target.value)}
-              />
-            )}
-            {help && (
-              <FieldDescription id={`${id}-help`} className={field === 'language' ? 'sr-only' : 'empty:hidden'}>
-                {help}
-              </FieldDescription>
-            )}
-            {state.error && <FieldError id={`${id}-error`}>{state.error}</FieldError>}
-          </Field>
-        );
-      })}
-    </FormFields>
+    <>
+      <FormFields className="sm:gap-x-5">{fields.slice(0, 2)}</FormFields>
+      <NativeDisclosure label={optionalLabel}>
+        <FormFields className="sm:gap-x-5">{fields.slice(2)}</FormFields>
+      </NativeDisclosure>
+    </>
   );
 }

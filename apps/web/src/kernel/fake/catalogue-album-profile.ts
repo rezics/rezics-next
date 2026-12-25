@@ -22,6 +22,9 @@ export const artistId = '00000000-0000-4000-8000-00000000a102';
 export const roleId = '00000000-0000-4000-8000-00000000a103';
 export const seriesId = '00000000-0000-4000-8000-00000000a104';
 export const partId = '00000000-0000-4000-8000-00000000a105';
+export const genreId = '00000000-0000-4000-8000-00000000a106';
+export const pianistId = '00000000-0000-4000-8000-00000000a107';
+export const pianoId = '00000000-0000-4000-8000-00000000a108';
 export type AlbumScenario =
   | 'ready'
   | 'loading'
@@ -118,6 +121,9 @@ export function albumFixture(scenario: AlbumScenario = 'ready', locale = 'en') {
     account: null,
     summary: null,
     related: {
+      [genreId]: { type: 'skos:Concept', labels: { en: 'Jazz' } },
+      [pianistId]: { type: 'schema:Person', labels: { en: 'Mae Shore' } },
+      [pianoId]: { type: 'skos:Concept', labels: { en: 'Pianist' } },
       [artistId]: { type: 'schema:Organization', labels: { en: 'The Harbour Ensemble' } },
       [roleId]: { type: 'skos:Concept', labels: { en: 'Performer' } },
       [seriesId]: { type: 'wd:Q7725310', labels: { en: 'Harbour concerts' } },

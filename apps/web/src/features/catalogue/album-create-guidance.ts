@@ -1,3 +1,4 @@
+import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import type { Release } from '@rezics/definitions';
 import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
@@ -11,9 +12,25 @@ export type AlbumRow = {
   id: string;
   statement: StatementInput;
   // Private editor identities; native correction addresses still use submitted positions.
+  picked?: Record<string, EntityPickerSubject>;
   qualifierIds?: number[];
   nextQualifierId?: number;
 };
+export function albumFieldLabel(property: string, locale: string) {
+  const o = { locale: locale as never };
+  switch (property) {
+    case 'schema:contributor':
+      return m.relation_credit_artist({}, o);
+    case 'schema:datePublished':
+      return m.album_release_date({}, o);
+    case 'schema:genre':
+      return m.rw_works_genre({}, o);
+    case 'schema:inLanguage':
+      return m.album_language({}, o);
+    default:
+      return undefined;
+  }
+}
 export type AlbumCorrection = { pointer: string; code: string; target?: string; label: string; advice: string };
 const canonicalIndex = /^(0|[1-9]\d*)$/;
 
@@ -87,7 +104,15 @@ export function albumCreateCorrections(
           : undefined;
     if (!row) return fallback;
     const id = `album-row-${row.id}`;
-    const label = `${pickText(release.properties[property]?.labels ?? {}, locale).text || m.album_initial_facts({}, o)} · ${rows.indexOf(row) + 1}`;
+    const field =
+      albumFieldLabel(property, locale) ??
+      (pickText(release.properties[property]?.labels ?? {}, locale).text || m.album_initial_facts({}, o));
+    const value = row.statement.value;
+    const chosen =
+      value.type === 'value' && typeof value.content === 'string' ? row.picked?.[value.content] : undefined;
+    const label = [field, group && group.length > 1 ? group.indexOf(row) + 1 : null, chosen?.title]
+      .filter(Boolean)
+      .join(' · ');
     const presented = presentStatementViolations(
       [
         {
@@ -106,13 +131,24 @@ export function albumCreateCorrections(
       label: `${label} · ${detail}`,
       advice,
     });
-    if (!tail.length) return result(id, m.album_initial_facts({}, o));
+    if (!tail.length) {
+      const detail =
+        error.code === 'unsupported'
+          ? m.correction_error_unsupported({}, o)
+          : property === 'schema:datePublished'
+            ? m.correction_error_date({}, o)
+            : presented.instruction;
+      return { ...fallback, target: id, label, advice: detail };
+    }
     if (tail[0] === 'value') {
       if (
         release.properties[property]?.datatype === 'wikibase-item' &&
         (tail.join('/') === 'value' || tail.join('/') === 'value/type' || tail.join('/') === 'value/content')
       )
         return result(`${id}-value`, m.correction_value({}, o), m.correction_error_value({}, o));
+      if (presented.target === id + '-fact-date') {
+        return { ...fallback, label, target: presented.target, advice: presented.instruction };
+      }
       if (presented.target.startsWith(`${id}-fact-`)) return result(presented.target, presented.label);
     }
     if (

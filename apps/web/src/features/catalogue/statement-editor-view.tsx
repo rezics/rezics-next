@@ -1,3 +1,4 @@
+import { CatalogueLanguageInput } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
@@ -14,6 +15,7 @@ import { assetCodeLabel, assetCodeOptions } from './asset-codes';
 import { FileSourceFields } from './file-source-fields';
 import { SubjectChangesLink } from './subject-changes-link';
 import { firstStatementControl } from './statement-focus';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -204,7 +206,11 @@ function ScalarControl({
   feedback,
   ariaLabel,
   unitLabel,
+  compactDate = false,
+  languageLabel,
 }: {
+  compactDate?: boolean;
+  languageLabel?: string | undefined;
   feedback?: ScalarFeedback | undefined;
   ariaLabel?: string | undefined;
   part: SnakInput;
@@ -329,6 +335,31 @@ function ScalarControl({
       },
     });
   };
+  const compact = compactDate && definition.datatype === 'time' && part.value.type === 'value';
+  const dateOptions = compact
+    ? [
+        m.correction_date_options({}, o),
+        ...(record.timezone !== undefined ? [m.time_timezone({ minutes: String(record.timezone) }, o)] : []),
+        ...(record.before !== undefined ? [m.correction_before({}, o) + ' ' + String(record.before)] : []),
+        ...(record.after !== undefined ? [m.correction_after({}, o) + ' ' + String(record.after)] : []),
+      ]
+    : [];
+  const timeFields = definition.datatype === 'time' && part.value.type === 'value' && (
+    <div className="grid items-end gap-3 sm:grid-cols-3">
+      {field(
+        'timezone',
+        m.correction_timezone({}, o),
+        record.timezone === undefined ? '' : String(record.timezone),
+        (value) => patchInteger('timezone', value),
+      )}
+      {field('before', m.correction_before({}, o), record.before === undefined ? '' : String(record.before), (value) =>
+        patchInteger('before', value),
+      )}
+      {field('after', m.correction_after({}, o), record.after === undefined ? '' : String(record.after), (value) =>
+        patchInteger('after', value),
+      )}
+    </div>
+  );
   const unitName = (id: string) =>
     id === '1' ? m.correction_unitless({}, o) : (unitLabel?.(id) ?? quantityUnitLabel(id, read.public.related, locale));
   const units = (
@@ -342,14 +373,16 @@ function ScalarControl({
       tabIndex={-1}
       {...invalid('value')}
       className={
-        ['url', 'string', 'external-id'].includes(definition.datatype) && part.value.type === 'value'
-          ? cn(
-              'flex min-w-0 flex-wrap items-end gap-3 [&>*:first-child]:flex-[1_1_8.5rem]',
-              definition.datatype === 'url'
-                ? '[&>*:last-child]:flex-[3_1_17rem]'
-                : '[&>*:last-child]:flex-[2_1_8.5rem]',
-            )
-          : 'min-w-0 space-y-3'
+        compact
+          ? 'grid min-w-0 grid-cols-2 items-end gap-3'
+          : ['url', 'string', 'external-id'].includes(definition.datatype) && part.value.type === 'value'
+            ? cn(
+                'flex min-w-0 flex-wrap items-end gap-3 [&>*:first-child]:flex-[1_1_8.5rem]',
+                definition.datatype === 'url' || languageLabel
+                  ? '[&>*:last-child]:flex-[3_1_17rem]'
+                  : '[&>*:last-child]:flex-[2_1_8.5rem]',
+              )
+            : 'min-w-0 space-y-3'
       }
     >
       <Field className="min-w-0">
@@ -462,9 +495,9 @@ function ScalarControl({
             aria-labelledby={id('date-label')}
             tabIndex={-1}
             {...invalid('date')}
-            className="space-y-3"
+            className={compact ? 'contents' : 'space-y-3'}
           >
-            <p id={id('date-label')} className="font-medium">
+            <p id={id('date-label')} className={compact ? 'sr-only' : 'font-medium'}>
               {m.correction_date({}, o)}
             </p>
             <Field className="min-w-0">
@@ -509,7 +542,7 @@ function ScalarControl({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="flex min-w-0 items-end gap-2 [&>*]:flex-1 [&>*:first-child]:flex-[1.4]">
+            <div className="col-span-full flex min-w-0 items-end gap-2 [&>*]:flex-1 [&>*:first-child]:flex-[1.4]">
               {field('year', m.correction_year({}, o), date?.[1]?.replace(/^\+/, '') ?? '', (value) =>
                 setDate(0, value),
               )}
@@ -531,7 +564,7 @@ function ScalarControl({
                   'number',
                 )}
             </div>
-            <Field className="min-w-0">
+            <Field className="col-span-full min-w-0">
               <FieldLabel className={labelClassName} htmlFor={id('calendar')}>
                 {m.correction_calendar({}, o)}
               </FieldLabel>
@@ -574,26 +607,13 @@ function ScalarControl({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid items-end gap-3 sm:grid-cols-3">
-              {field(
-                'timezone',
-                m.correction_timezone({}, o),
-                record.timezone === undefined ? '' : String(record.timezone),
-                (value) => patchInteger('timezone', value),
-              )}
-              {field(
-                'before',
-                m.correction_before({}, o),
-                record.before === undefined ? '' : String(record.before),
-                (value) => patchInteger('before', value),
-              )}
-              {field(
-                'after',
-                m.correction_after({}, o),
-                record.after === undefined ? '' : String(record.after),
-                (value) => patchInteger('after', value),
-              )}
-            </div>
+            {compact ? (
+              <NativeDisclosure className="col-span-full" label={dateOptions.join(' · ')}>
+                {timeFields}
+              </NativeDisclosure>
+            ) : (
+              timeFields
+            )}
           </div>
         ) : definition.datatype === 'monolingualtext' ? (
           <>
@@ -607,6 +627,18 @@ function ScalarControl({
               (value) => patch('language', value),
             )}
           </>
+        ) : languageLabel && definition.datatype === 'string' ? (
+          <Field className="min-w-0">
+            <FieldLabel className={labelClassName} htmlFor={id('value')}>
+              {languageLabel}
+            </FieldLabel>
+            <CatalogueLanguageInput
+              {...control('value')}
+              locale={locale}
+              value={typeof content === 'string' ? content : ''}
+              onChange={(value) => onChange({ type: 'value', content: value })}
+            />
+          </Field>
         ) : codeOptions.length ? (
           <Field className="min-w-0">
             <FieldLabel className={labelClassName} htmlFor={id('value')}>
