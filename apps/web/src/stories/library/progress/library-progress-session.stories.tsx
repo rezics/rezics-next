@@ -187,7 +187,7 @@ export const DeclaredRecordingRefused: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.library_progress_record() }));
     const review = await dialog.findByRole('region', { name: m.library_progress_review() });
     await expect(within(review).getByRole('heading')).toHaveFocus();
-    await expect(within(review).getByText('3')).toBeVisible();
+    await expect(within(review).getByText(m.library_progress_resulting_total({ value: '3' }))).toBeVisible();
     await userEvent.click(within(review).getByRole('button', { name: m.library_progress_confirm_correction() }));
     await within(document.body).findByRole('alert');
     await canvas.findByText(m.library_progress_no_longer_offered());
@@ -696,10 +696,18 @@ export const UnknownNativeUnit: Story = {
   name: 'Review · unknown historical unit unchanged',
 };
 
+export const RereadAfterConflict: Story = {
+  ...nativeProgressReview(
+    'anotherDevice',
+    'Review the earlier eight chapters in Change history, or try to complete this session. Another device has saved eleven chapters. The first reload fails. Retry the read and compare the current progress before deciding whether to confirm the correction or start a new completion.',
+  ),
+  name: 'Review · another device saved eleven chapters',
+};
+
 export const NativeFailureRecovery: Story = {
   ...nativeProgressReview(
     'failure',
-    'Choose Update progress, change one amount, review and confirm. The constructed producer saves the value but loses the first response. The result remains uncertain and the exact request is retained. Retry original request returns its recorded acknowledgement without applying it twice; opening history or refreshing does not authorize a replacement intent.',
+    'Complete or abandon this session, or change one amount and confirm. The constructed producer saves the value but loses the first response. The result remains uncertain and the exact request is retained. Retry original request returns its recorded acknowledgement without applying it twice; opening history or refreshing does not authorize a replacement intent.',
   ),
   name: 'Review · uncertain save and exact retry',
 };
