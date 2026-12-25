@@ -8216,6 +8216,8 @@
   "library_hosted_empty_page": "此页没有已保存的章节。",
   "library_hosted_loading": "正在加载已保存的章节…",
   "library_hosted_refresh": "刷新此页",
+  "library_hosted_return": "返回已保存的章节",
+  "library_hosted_return_shelf": "返回书架",
   "library_hosted_retry": "重新加载章节",
   "library_hosted_signed_out": "登录后可从保存的章节继续阅读。",
   "library_hosted_stale": "此页已过期，请打开最近保存的章节。",

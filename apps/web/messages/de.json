@@ -8216,6 +8216,8 @@
   "library_hosted_empty_page": "Keine gespeicherten Kapitel auf dieser Seite.",
   "library_hosted_loading": "Gespeicherte Kapitel werden geladen…",
   "library_hosted_refresh": "Diese Seite aktualisieren",
+  "library_hosted_return": "Zurück zu den gespeicherten Kapiteln",
+  "library_hosted_return_shelf": "Zurück zur Bibliothek",
   "library_hosted_retry": "Kapitel erneut laden",
   "library_hosted_signed_out": "Melde dich an, um weiterzulesen.",
   "library_hosted_stale": "Diese Seite ist abgelaufen. Öffne die zuletzt gespeicherten Kapitel.",
