@@ -1,32 +1,40 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Toaster } from '@rezics/ui/shadcn/toast';
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { Suspense } from 'react';
+import { chapterReaderId } from '../../../kernel/fake/library-checkpoint-story';
+import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
+import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { readPersonalLibrary } from '../../../library/entries-actions';
-import { PersonalLibraryPage } from '../../../library/entries-page';
 import type { LibraryEntryStateWrite } from '../../../library/entries-read';
 import type { ShelfLayout, ShelfSize } from '../../../library/shelf-params';
 import { displayLibraryTitle } from '../../../library/title';
 import entries from '../../../kernel/recorded/library-entries.json';
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { libraryStateLabel, libraryStateOptions } from '../../../library/profiles';
+import { libraryStateOptions } from '../../../library/profiles';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { Release } from '../../../subject/definitions';
-import { PatternStory, pagePaths } from '../../page';
+import { PageStory, pagePaths } from '../../page';
 
 const meta = {
-  decorators: [
-    (Story) => (
-      <Toaster>
-        <Story />
-      </Toaster>
-    ),
-  ],
+  beforeEach: () => {
+    setLibraryMemberStoryState('populated');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
+  },
   title: 'Library/Personal Library/Shelf Layouts',
   id: 'patterns-library-entry-layouts',
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+      'library_operation.preview',
+      'library_operation.confirm',
+    ],
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -36,32 +44,16 @@ const activeStateId = libraryStateOptions(recordedRelease, 'schema:Book', 'en')[
 const activeStateLabel = () =>
   libraryStateOptions(recordedRelease, 'schema:Book', getLocale())[1]?.label.text ?? m.library_other();
 
-function EntriesPattern({
-  layout,
-  size = 'm',
-  state,
-}: {
-  layout: ShelfLayout;
-  size?: ShelfSize;
-  state?: LibraryEntryStateWrite;
-}) {
-  const { data } = useSuspenseQuery({
-    queryKey: ['story', 'library-entry-layout', state ?? 'all'],
-    queryFn: () => readPersonalLibrary({ data: state ? { state } : {} }),
-  });
-  return <PersonalLibraryPage page={data} locale={getLocale()} display={{ layout, size }} />;
-}
-
-function renderPattern(layout: ShelfLayout, size: ShelfSize, state?: LibraryEntryStateWrite) {
-  const path = state ? `${pagePaths['library-entries']}?state=${state}` : pagePaths['library-entries'];
+function renderShelf(layout: ShelfLayout, size: ShelfSize, state?: LibraryEntryStateWrite) {
+  const query = new URLSearchParams({ layout, size });
+  if (state) query.set('state', state);
   return (
-    <PatternStory visitor="Signed In" path={path}>
-      <Suspense fallback={null}>
-        <div className="w-full max-w-6xl p-4">
-          <EntriesPattern layout={layout} size={size} {...(state ? { state } : {})} />
-        </div>
-      </Suspense>
-    </PatternStory>
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={pagePaths['library-entries'] + '?' + query}
+    />
   );
 }
 
@@ -97,7 +89,7 @@ function story(name: string, layout: ShelfLayout, size: ShelfSize = 'm', state?:
         await view.findByRole('link', { name: m.library_clear_state() });
       }
     },
-    render: () => renderPattern(layout, size, state),
+    render: () => renderShelf(layout, size, state),
   };
 }
 
@@ -119,8 +111,11 @@ export const TileMenuOpen: Story = {
     const trigger = await canvas.findByRole('button', { name: actionName });
     await waitFor(() => expect(trigger).toBeEnabled(), { timeout: 5000 });
     await userEvent.click(trigger);
-    const dialog = await within(document.body).findByRole('dialog', { name: actionName });
-    await expect(dialog.querySelector('[data-slot="drawer-content"]')).toBeTruthy();
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const page = within(document.body);
+    const menu = sheet ? await page.findByRole('dialog', { name: title }) : await page.findByRole('menu');
+    const progress = await within(menu).findByRole(sheet ? 'button' : 'menuitem', { name: m.library_entry_progress() });
+    await waitFor(() => expect(progress).toBeVisible());
   },
-  render: () => renderPattern('grid', 'm'),
+  render: () => renderShelf('grid', 'm'),
 };

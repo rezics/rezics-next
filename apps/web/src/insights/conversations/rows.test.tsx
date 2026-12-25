@@ -60,7 +60,10 @@ function setup() {
   } as unknown as AnyRouter;
   let live = true;
   const ui = within(host);
-  const button = (name: string) => ui.getByRole('button', { name });
+  const button = (name: string) =>
+    ui.getByRole('button', {
+      name: (text) => text === name || (text.startsWith(name + ' ') && /^\d+$/.test(text.slice(name.length + 1))),
+    });
   const links = () => Array.from(host.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link]'));
   const replies = () => Array.from(host.querySelectorAll<HTMLAnchorElement>('a:not([data-content-item-link])'));
   return {
@@ -96,11 +99,10 @@ test('page counts separate confirmed zero, positive minimum, zero minimum and wi
   try {
     await view.render();
     const labels = [m.rwreplies_all(), m.rwreplies_with(), m.rwreplies_zero(), m.rwreplies_unknown()];
-    const counts = labels.map((name) => {
-      const id = view.button(name).getAttribute('aria-describedby')!;
-      return document.getElementById(id)?.textContent;
+    const counts = ['5', '2', '1', '2'];
+    labels.forEach((label, i) => {
+      expect(view.ui.getByRole('button', { name: label + ' ' + counts[i] })).toBe(view.button(label));
     });
-    expect(counts).toEqual(['5', '2', '1', '2']);
     expect(view.ids()).toEqual([exact.id, minimum.id, zero.id, uncertain.id, withheld.id]);
     expect(view.links().map((link) => link.getAttribute('href'))).toEqual(
       [exact, minimum, zero, uncertain, withheld].map((item) => threadLocation(locale, item)),

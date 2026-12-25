@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { Button } from '@rezics/ui/shadcn/button';
+import { XIcon } from 'lucide-react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
@@ -73,14 +74,20 @@ export function ShelfTitleSearch({
         </form>
       )}
       {query && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
-          <p className="min-w-0 wrap-anywhere">
+        <a
+          href={clear}
+          className={buttonVariants({
+            variant: 'secondary',
+            size: 'sm',
+            className: 'ui-control-sm h-auto max-w-full gap-2 whitespace-normal py-2 text-start',
+          })}
+        >
+          <span className="sr-only">{m.header_search_clear()} </span>
+          <span className="min-w-0 wrap-anywhere">
             {m.library_title_prefix()} <bdi className="font-medium">{query}</bdi>
-          </p>
-          <a className="ui-control content-center underline underline-offset-4" href={clear}>
-            {m.header_search_clear()}
-          </a>
-        </div>
+          </span>
+          <XIcon className="size-4 shrink-0" aria-hidden="true" />
+        </a>
       )}
     </>
   );

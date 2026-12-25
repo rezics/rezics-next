@@ -27,6 +27,8 @@ test('one shared progress formatter uses the localized unit forms and shares', a
   expect(progressView(amount('page', '1'), 'en')).toEqual({ text: '1 page', percent: null });
   expect(progressView(amount('page', '1', '12'), 'en')).toEqual({ text: '1 / 12 pages', percent: (1 / 12) * 100 });
   expect(progressView(amount('page', '118.000001'), 'en')?.text).toBe('118.000001 pages');
+  expect(progressView(amount('chapter', '42'), 'zh-Hant')?.text).toBe('42 chapters');
+  expect(progressView(amount('episode', '4', '12'), 'ja')?.text).toBe('4 / 12 episodes');
   expect(progressView(amount('chapter', '5', null, 'zh-Hans'), 'zh-Hans')?.text).toBe('5章');
   expect(progressView(amount('episode', '3', '12', 'zh-Hans'), 'zh-Hans')?.text).toBe('3/12集');
   expect(progressView(amount('page', '118', null, 'zh-Hans'), 'zh-Hans')?.text).toBe('118页');

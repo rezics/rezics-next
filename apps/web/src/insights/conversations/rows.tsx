@@ -161,15 +161,13 @@ function PageRows({ page, owner, current, pages, retained }: Props) {
               variant="ghost"
               className="h-auto min-h-11 min-w-0 justify-between gap-2 rounded-none border-0 border-b-2 border-transparent px-2 py-2 text-start whitespace-normal text-muted-foreground aria-pressed:border-primary aria-pressed:bg-muted aria-pressed:text-foreground"
               aria-pressed={filter === key}
-              aria-label={label}
-              aria-describedby={results + key}
               aria-controls={results}
               onClick={() => {
                 if (current()) selection.select(key);
               }}
             >
               <span className="min-w-0 wrap-anywhere">{label}</span>
-              <span id={results + key} className="shrink-0 text-base font-semibold text-foreground tabular-nums">
+              <span className="shrink-0 text-base font-semibold text-foreground tabular-nums">
                 {numbers.format(counts[key])}
               </span>
             </Button>

@@ -559,7 +559,7 @@ export const ReaderReplacement: Story = {
     source.replaceReader();
     const restart = await within(canvasElement).findByRole('link', { name: m.board_directory_restart() });
     await expect(restart.getAttribute('href')).not.toContain('cursor=');
-    await expect(within(canvasElement).queryByRole('button', { name: m.rwreplies_with() })).toBeNull();
+    await expect(within(canvasElement).queryByRole('group', { name: m.rwreplies_scope() })).toBeNull();
     await waitFor(() => {
       for (const thread of discussions) expect(within(canvasElement).queryByText(thread.title)).toBeNull();
     });
