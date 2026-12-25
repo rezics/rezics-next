@@ -59,6 +59,7 @@ export async function discloseOccurrences(
     viewer,
     others.map((member) => member.target),
     deadline,
+    manage ? 'owner' : 'public',
   );
   if (subjects.length && full) {
     const presented = await attachCollectionListFacts(

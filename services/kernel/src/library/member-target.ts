@@ -17,10 +17,11 @@ export async function memberResources(
   viewer: Actor,
   targets: readonly CollectionTarget[],
   deadline: number,
+  mode: 'owner' | 'public' = 'public',
 ): Promise<readonly (ResourceSummary | null)[]> {
   if (!targets.length) return [];
   if (!deps.readResources) throw new ProblemError('dependency_unavailable');
-  const resources = await deps.readResources(viewer, targets, deadline, 'public');
+  const resources = await deps.readResources(viewer, targets, deadline, mode);
   if (
     resources.length !== targets.length ||
     resources.some((resource, index) => resource !== null && !sameResource(resource, targets[index]!))

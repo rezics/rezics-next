@@ -233,7 +233,7 @@ Collection as one item. This copies no members or grants and never expands its c
 The native owner checks visibility on every use. A withheld resource has no public caption, card, link,
 occurrence, export row or contribution to an authorized count. Private management can retain an unavailable
 row with the owner's note and removal controls. A directory that lacks enough evidence to give an exact
-authorized count omits the number. Owner totals count stored placements. Readers can follow the current
+authorized count omits the number. Private editor totals count stored placements. Visitor view uses the disclosed population, including for the curator. Readers can follow the current
 resource from an ordinary membership. Citations and hosted chapters retain their own exact version selectors.
 
 Dynamic membership derives unique Subjects from native facts or an authorized published output. Catalogue
@@ -308,7 +308,7 @@ Built-ins use the same Collection identity and members abstraction:
 
 Follows do not imply membership, visibility or permission. Private labels, pins, personal counts, notes, progress,
 copies and import evidence never enter public indexes or anonymous views. A public Collection may disclose only the
-subjects authorized by its own visibility and membership contract; a private predicate cannot be echoed as a public
+resources authorized by its own visibility and membership contract; a private predicate cannot be echoed as a public
 fact. Publishing is an explicit owner action with its own currentness, disclosure and lifecycle.
 
 Common Collection creation, editing, sorting, querying, filtering, export, public output, mounts and member paging

@@ -632,7 +632,7 @@ export async function loadEditableCollectionPage(
   const memberCount =
     memberState !== 'ready' || filterStatus || input.filter
       ? null
-      : owner
+      : owner && !anonymousPublicMembers
         ? typeof curatedCollection.memberCount === 'number' &&
           Number.isSafeInteger(curatedCollection.memberCount) &&
           curatedCollection.memberCount >= 0
