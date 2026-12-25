@@ -1,7 +1,9 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { EyeOff } from 'lucide-react';
 import { pickText } from '@rezics/composition';
 import { Cover, type CoverRatio } from '@rezics/ui/cover';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import type { StatementFieldsRead, StatementInput } from '../features/catalogue/statement-editor-contract';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -30,6 +32,81 @@ function patch(draft: StatementInput, changes: Record<string, string | undefined
   return { ...draft, qualifiers };
 }
 
+function useArtwork(subject: string | undefined, locale: string) {
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  const [retry, setRetry] = useState(0);
+  const [read, setRead] = useState<{ key: string; record: SubjectPreviewRecord | null }>();
+  const key = JSON.stringify([subject, locale, owner.revision, retry]);
+  useEffect(() => {
+    if (!subject) return;
+    const controller = new AbortController();
+    void lookupSubjectPreviews([subject], controller.signal)
+      .then((records) => {
+        if (!controller.signal.aborted) setRead({ key, record: records.get(subject) ?? null });
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setRead({ key, record: null });
+      });
+    return () => controller.abort();
+  }, [subject, key]);
+  const record = read?.key === key ? read.record : undefined;
+  return { record, retry: () => setRetry((n) => n + 1) };
+}
+
+const Artwork = createContext<ReturnType<typeof useArtwork> | null>(null);
+
+/** Keep the current selection, picker and confirmation on the same reader-scoped preview. */
+export function GalleryProposal({
+  subject,
+  locale,
+  children,
+}: {
+  subject: string;
+  locale: string;
+  children: ReactNode;
+}) {
+  const value = useArtwork(subject, locale);
+  return <Artwork value={value}>{children}</Artwork>;
+}
+
+export function GalleryProposalImage({ media, locale }: { media: unknown; locale: string }) {
+  const shared = useContext(Artwork);
+  return <ArtworkImage media={media} record={shared?.record} locale={locale} />;
+}
+
+function ArtworkImage({
+  media,
+  record,
+  locale,
+}: {
+  media: unknown;
+  record: SubjectPreviewRecord | null | undefined;
+  locale: string;
+}) {
+  const cover = record?.artwork.find((item) => item.cover.media === media)?.cover;
+  const o = { locale: locale as never };
+  if (record === undefined) return <p role="status">{m.candidate_loading({}, o)}</p>;
+  if (!record || !cover) return <p role="status">{m.editor_media_image_unavailable({}, o)}</p>;
+  return (
+    <div className="w-full font-normal">
+      <Cover
+        size="fill"
+        subject={record}
+        cover={cover}
+        src={coverSrc}
+        ratio="16:9"
+        crop={{ fit: 'contain' }}
+        labels={{ reveal: m.subject_artwork_reveal({}, o), withheld: m.subject_gallery_image({}, o) }}
+        loadedCredit={<CoverCredit cover={cover} locale={locale} full label={m.subject_gallery_image({}, o)} />}
+      />
+    </div>
+  );
+}
+
 /** The image remains a cited selection. A crop is local to this proposal, never a mutation of the file. */
 export function SubjectArtworkEditor({
   subject,
@@ -44,26 +121,9 @@ export function SubjectArtworkEditor({
   draft: StatementInput;
   change: (draft: StatementInput) => void;
 }) {
-  const owner = useSyncExternalStore(
-    browserSessionOwner.subscribe,
-    browserSessionOwner.getSnapshot,
-    browserSessionOwner.getServerSnapshot,
-  );
-  const [retry, setRetry] = useState(0);
-  const [read, setRead] = useState<{ key: string; record: SubjectPreviewRecord | null }>();
-  const key = JSON.stringify([subject, locale, owner.revision, retry]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void lookupSubjectPreviews([subject], controller.signal)
-      .then((records) => {
-        if (!controller.signal.aborted) setRead({ key, record: records.get(subject) ?? null });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setRead({ key, record: null });
-      });
-    return () => controller.abort();
-  }, [subject, key]);
-  const record = read?.key === key ? read.record : undefined;
+  const shared = useContext(Artwork);
+  const local = useArtwork(shared ? undefined : subject, locale);
+  const { record, retry } = shared ?? local;
   const labels = artworkRoleLabels();
   const options = { locale: locale as never };
   const gallery = draft.property.id === 'rezics:galleryImage';
@@ -72,6 +132,9 @@ export function SubjectArtworkEditor({
   const chosen: Role | 'auto' = role && Object.hasOwn(labels, role) ? (role as Role) : 'auto';
   const artwork = record?.artwork ?? [];
   const images = new Map(artwork.map(({ cover }) => [cover.media, cover]));
+  const choices = [...images.values()];
+  const imageName = (index: number) =>
+    m.subject_gallery_entry({ kind: m.subject_gallery_image({}, options), index: index + 1 }, options);
   const selected =
     artwork.find((item) => item.role === chosen && item.cover.media === media)?.cover ??
     (typeof media === 'string' ? images.get(media) : undefined);
@@ -91,19 +154,30 @@ export function SubjectArtworkEditor({
   const description = pickText(current.release.properties[roleKey]?.descriptions ?? {}, locale).text;
   return (
     <div className="grid min-w-0 gap-4">
+      {gallery && typeof media === 'string' && media && !!images.size && (
+        <ArtworkImage media={media} record={record} locale={locale} />
+      )}
       {record && images.size ? (
         <div
-          className="flex flex-wrap items-start gap-3"
+          className={gallery ? 'grid grid-cols-3 items-start gap-2' : 'flex flex-wrap items-start gap-3'}
           role="group"
           aria-label={m.realm_appearance_choose({}, options)}
         >
-          {[...images.values()].map((cover, index) => (
-            <div key={cover.media} className="grid max-w-28 gap-1">
+          {choices.map((cover, index) => (
+            <div key={cover.media} className={gallery ? 'grid min-w-0 gap-1' : 'grid max-w-28 gap-1'}>
               <Button
                 type="button"
                 variant="ghost"
-                className="size-16 rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary"
-                aria-label={m.facts_selected_value({ number: index + 1 }, options)}
+                className={
+                  gallery
+                    ? 'h-auto w-full rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
+                    : 'size-16 rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
+                }
+                aria-label={
+                  gallery
+                    ? [imageName(index), !cover.withheld && cover.credit?.via?.name].filter(Boolean).join(' · ')
+                    : m.facts_selected_value({ number: index + 1 }, options)
+                }
                 aria-pressed={media === cover.media}
                 onClick={() => {
                   if (media !== cover.media)
@@ -113,9 +187,23 @@ export function SubjectArtworkEditor({
                     });
                 }}
               >
-                <Cover size="xs" subject={record} cover={cover} src={coverSrc} ratio="1:1" decorative />
+                {cover.withheld ? (
+                  <span className="grid aspect-video w-full place-items-center rounded-lg bg-muted">
+                    <EyeOff aria-hidden />
+                  </span>
+                ) : (
+                  <Cover
+                    size={gallery ? 'fill' : 'xs'}
+                    subject={record}
+                    cover={cover}
+                    src={coverSrc}
+                    ratio={gallery ? '16:9' : '1:1'}
+                    decorative
+                    inline
+                  />
+                )}
               </Button>
-              <CoverCredit cover={cover} locale={locale} />
+              {!gallery && <CoverCredit cover={cover} locale={locale} />}
             </div>
           ))}
         </div>
@@ -124,10 +212,17 @@ export function SubjectArtworkEditor({
       ) : (
         <div role="status">
           {m.editor_media_image_unavailable({}, options)}
-          <Button className="ui-control" type="button" variant="ghost" onClick={() => setRetry((n) => n + 1)}>
+          <Button className="ui-control" type="button" variant="ghost" onClick={retry}>
             {m.board_community_retry({}, options)}
           </Button>
         </div>
+      )}
+      {gallery && choices.some((cover) => cover.credit && !cover.withheld) && (
+        <NativeDisclosure label={m.subject_sources({}, options)}>
+          {choices.map((cover, index) => (
+            <CoverCredit key={cover.media} cover={cover} locale={locale} label={imageName(index)} full />
+          ))}
+        </NativeDisclosure>
       )}
       {!gallery && (
         <Choice

@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { subjectReactionKinds } from '../../features/pages/reaction-page-admission';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -504,7 +505,54 @@ const releaseDiscussion = threadAt('discussion', releaseId, false, 0);
 const releasePost = releaseDiscussion.firstPost;
 const releaseReview = threadAt('review', releaseId, false, 0).firstPost;
 
+function galleryPresentation(title: string) {
+  return {
+    width: 960,
+    height: 540,
+    variants: [
+      { format: 'webp', width: 320, height: 180 },
+      { format: 'webp', width: 960, height: 540 },
+    ],
+    placeholder: null,
+    focalPoint: null,
+    credit: {
+      rightsHolder: 'REZICS Harbour Lights fixture',
+      license: 'CC0-1.0',
+      obligations: [],
+      via: { name: title, url: gameSource },
+    },
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (fixturePreferences !== 'show' || !request.headers.has('authorization')) return;
+      const body = (await request.json()) as { resources?: { type: string; id: string }[] };
+      if (!body.resources?.some((item) => item.type === 'semantic.subject' && item.id === game.id)) return;
+      const response = relationActions(request, body, [game.id], true);
+      return { status: response.status, ...(await response.json()) };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (fixturePreferences !== 'show' || new URL(request.url).searchParams.get('ids') !== game.id) return;
+      const summary = gameSummary(game.id, language(request));
+      // The native seven-item preview includes the cover. Later gallery images may be absent.
+      const artwork = [
+        { role: 'cover', cover: summary.cover },
+        ...gameGallery.slice(0, 6).map(({ id, title }) => ({
+          role: 'gallery',
+          cover: { media: id, ...galleryPresentation(title), placeholder: { thumbhash: '', color: '#173e4c' } },
+        })),
+      ];
+      return { status: 200, previews: [{ original: game.id, summary, artwork, typeLabel: '' }] };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/review-summaries/${releaseId}`,
@@ -636,20 +684,7 @@ export const routes: FakeRoute[] = [
             id,
             containerId: game.id,
             digest: gameGalleryMedia[index]!.digest,
-            width: 960,
-            height: 540,
-            variants: [
-              { format: 'webp', width: 320, height: 180 },
-              { format: 'webp', width: 960, height: 540 },
-            ],
-            placeholder: null,
-            focalPoint: null,
-            credit: {
-              rightsHolder: 'REZICS Harbour Lights fixture',
-              license: 'CC0-1.0',
-              obligations: [],
-              via: { name: gameGallery[index]!.title, url: gameSource },
-            },
+            ...galleryPresentation(gameGallery[index]!.title),
           };
         }),
       };
