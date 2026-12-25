@@ -6,6 +6,7 @@ import { ExportAnswers } from './conversation';
 import {
   cohortKey,
   judgmentInstruction,
+  type BenchmarkAnswer,
   type BenchmarkDetail,
   type BenchmarkRun,
   type BenchmarkRanking,
@@ -378,6 +379,34 @@ export function Version({
   const landing = useRef<HTMLButtonElement>(null);
   const rankingTab = useRef<HTMLButtonElement>(null);
   const focus = useRef<'evidence' | 'rankings' | null>(null);
+  // A submission receipt identifies the version only. Never label a previous or concurrent
+  // sample as this answer. Resolve a single new owned match on the refreshed first page.
+  const submission = useRef<{ answer: BenchmarkAnswer; task: number; seen: Set<string> } | null>(null);
+  const [submitted, setSubmitted] = useState<string>();
+  useLayoutEffect(() => {
+    const attempt = submission.current;
+    if (!attempt || locked) return;
+    submission.current = null;
+    const { answer, task, seen } = attempt;
+    const key = cohortKey({ ...answer, origin: answer.source ? 'external' : 'declared' });
+    const matches = detail.runs.filter(
+      (run) =>
+        run.owned &&
+        !seen.has(run.id) &&
+        run.task === task &&
+        cohortKey(run) === key &&
+        run.output === answer.output &&
+        run.source === answer.source,
+    );
+    const run = matches.length === 1 ? matches[0] : undefined;
+    if (!run) return;
+    change(defaults);
+    select([key]);
+    setAnswers(new Map([['', { task, left: run.id, right: '' }]]));
+    setSubmitted(run.id);
+    focus.current = 'evidence';
+    setPanel('evidence');
+  });
   useLayoutEffect(() => {
     if (focus.current !== panel) return;
     focus.current = null;
@@ -570,7 +599,7 @@ export function Version({
                 choice={answers.get(windowKey)}
                 remember={remember}
                 pair={pair}
-                key={JSON.stringify([cursor, selected, filters, pair?.state])}
+                key={JSON.stringify([cursor, selected, filters, pair?.state, submitted])}
                 {...common}
                 rows={rows}
                 selected={selected}
@@ -600,6 +629,7 @@ export function Version({
             {send ? (
               <Participate
                 key={task}
+                releaseId={releaseId}
                 intent={intent}
                 detail={detail}
                 task={task}
@@ -608,6 +638,14 @@ export function Version({
                 send={(action, confirmed) =>
                   send(action, () => {
                     confirmed?.();
+                    if (action.kind === 'submit') {
+                      submission.current = {
+                        answer: action.answer,
+                        task: action.task,
+                        seen: new Set(detail.runs.map((run) => run.id)),
+                      };
+                      return;
+                    }
                     change(defaults);
                     select([]);
                     setPanel('evidence');
