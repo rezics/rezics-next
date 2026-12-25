@@ -463,7 +463,10 @@ means the folder or its record could not be read.
 
 To back up one world, pass `"selection": {"kind": "world", "id": "Exact world ID"}`. Omit it to back up the
 instance. To choose visual novel destinations, pass the preview's `visualNovel.choices` with the intended values
-as `choices` in another preview request. A `null` target leaves that source in the backup. Review the new
+as `choices` in another preview request. A local source with `changedLocation: true` has no default
+choice because its configured path changed. Check `visualNovel.destinations` and add a choice for
+that source, such as `{"sourceId":"selected","targetId":"selected"}` to use the current selected folder.
+A `null` target leaves that source in the backup. Review the new
 `targets` before applying. If the approved preview contains `minecraftVersionRisk`, pass that object as
 `confirmation` when restoring. If any target has `sharedWith`, review the other installations and
 overlapping paths with the player. Only after explicit approval add `"confirmShared": true` to

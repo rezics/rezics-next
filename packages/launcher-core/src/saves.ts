@@ -34,6 +34,7 @@ import {
   type SaveRegistrations,
   inspectRestoreTargets,
   planSaveRestore,
+  saveLocationDigest,
   restoreReviewChanged,
 } from './save-restore-plan.ts';
 import {
@@ -285,6 +286,7 @@ export class Saves {
     if (roots.length !== record.roots.length) return false;
     for (const root of roots) {
       const saved = record.roots.find((entry) => entry?.id === root.id);
+      if (this.kind === 'visual-novel' && saved?.locationDigest !== saveLocationDigest(root.path)) return false;
       if (!saved?.sha256 || !matchesSaveTree(saved, await hashSaveTree(root.path))) return false;
     }
     for (const saved of record.roots) {
@@ -350,14 +352,18 @@ export class Saves {
       for (const root of roots) {
         if (!(await fileInfo(root.path))) continue;
         const copied = await copySaveTree(root.path, join(stage, pathnameId(root.id)), { signal, local });
-        record.roots.push({ id: root.id, ...copied });
+        record.roots.push({
+          id: root.id,
+          ...copied,
+          ...(this.kind === 'visual-novel' && { locationDigest: saveLocationDigest(root.path) }),
+        });
         record.files += copied.files;
         record.bytes += copied.bytes;
       }
       if (!record.roots.length) throw new NoSaveFolderError();
       if (folder && local?.eligible && folder.revision === (await localSaveFolder(this.local, 'capture'))?.revision)
         record.localSave = { source: folder.source, imported: false };
-      if (context) record.newestWorldVersion = await this.worldVersion(record, stage, signal);
+      if (record.minecraft) record.newestWorldVersion = await this.worldVersion(record, stage, signal);
       await writeJson(join(stage, 'snapshot.json'), record);
       signal?.throwIfAborted();
       beginCommit?.();
@@ -521,7 +527,10 @@ export class Saves {
     await this.checkImportedTarget(record);
     const isVisualNovel = this.kind === 'visual-novel';
     const plan = planSaveRestore(record, roots, isVisualNovel, review?.choices);
-    if (!plan.complete) throw new Error('Preview this backup and choose the save destinations before restoring.');
+    if (!plan.complete)
+      throw new Error(
+        review ? restoreReviewChanged : 'Preview this backup and choose the save destinations before restoring.',
+      );
     const { checked, revision, shared } = await inspectRestoreTargets(
       id,
       plan.routes,

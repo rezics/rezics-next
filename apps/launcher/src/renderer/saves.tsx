@@ -26,7 +26,7 @@ import {
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Archive } from 'lucide-react';
@@ -65,13 +65,25 @@ function VisualNovelRestoreFolders({
   ];
   return (
     <FieldGroup>
-      {plan.sources.map(({ id, files, bytes }) => {
+      {plan.sources.map(({ id, files, bytes, changedLocation }) => {
         const current = plan.choices.find(({ sourceId }) => sourceId === id);
+        const replacement = changedLocation && plan.destinations.find((target) => target.id === id);
         const field = `${fields}-${id}`;
         return (
           <Field key={id}>
             <FieldLabel htmlFor={field}>{saveFolderNames[id]} destination</FieldLabel>
             <MetaLine className="muted" items={[`${formatFileCount(files)} in backup`, formatSize(bytes)]} />
+            {replacement && (
+              <FieldDescription id={field + '-change'} className="wrap-anywhere">
+                The save path has changed since this backup.
+                {current?.targetId !== id && (
+                  <>
+                    {' '}
+                    Its current location is <bdi className="font-medium text-foreground">{replacement.path}</bdi>.
+                  </>
+                )}
+              </FieldDescription>
+            )}
             <Select
               items={items}
               value={current ? (current.targetId ?? leaveInBackup) : null}
@@ -83,7 +95,7 @@ function VisualNovelRestoreFolders({
                 change([...plan.choices.filter(({ sourceId }) => sourceId !== id), { sourceId: id, targetId }]);
               }}
             >
-              <SelectTrigger id={field}>
+              <SelectTrigger id={field} aria-describedby={replacement ? field + '-change' : undefined}>
                 <SelectValue placeholder="Choose a destination" />
               </SelectTrigger>
               <SelectContent>
@@ -558,6 +570,7 @@ export function RestoreReview({
   const minecraft = instance.kind === 'minecraft';
   const versionRisk = preview.minecraftVersionRisk;
   const shared = preview.targets.some((target) => target.sharedWith?.length);
+  const moved = preview.visualNovel?.sources.some((source) => source.changedLocation);
   const [confirmed, setConfirmed] = useState<RestorePreview>();
   const confirmId = useId();
   const approved = shared && confirmed === preview;
@@ -580,7 +593,7 @@ export function RestoreReview({
         <strong>
           <bdi>{instanceName}</bdi>
         </strong>
-        {shared && (
+        {(shared || moved) && (
           <>
             {instance.installSource && (
               <>
@@ -674,8 +687,14 @@ export function RestoreReview({
         })}
       </ul>
       {recoveryNote(preview) && <p>{recoveryNote(preview)}</p>}
-      {preview.visualNovel && !preview.targets.length && (
-        <p className="muted">Choose at least one destination to restore saves.</p>
+      {preview.visualNovel && !preview.review && (
+        <p className="muted" role="status">
+          {!preview.visualNovel.destinations.length
+            ? 'Choose a save folder in Settings, then preview this backup again.'
+            : preview.visualNovel.choices.length < preview.visualNovel.sources.length
+              ? 'Choose a destination for each folder or leave it in the backup.'
+              : 'Choose at least one destination to restore saves.'}
+        </p>
       )}
       {shared && preview.review && (
         <Field orientation="horizontal">

@@ -203,13 +203,14 @@ export const MovedInstallation: Story = {
   },
 };
 
-function sharedBackups(afterPlay = false) {
+function sharedBackups(scenario: 'shared' | 'moved' | 'preset' = 'shared') {
   return withDesktop('copies', () => {
     const library = structuredClone(libraryFor('copies'));
     const other = library.instances.find((game) => game.id === 'game-night-train-archive')!;
     other.installSource = { platform: 'steam' };
     const path = 'D:/Shared/Night Train/saves';
     const presets = presetFixture();
+    const afterPlay = scenario === 'preset';
     const snapshots: Snapshot[] = afterPlay
       ? [
           {
@@ -262,7 +263,9 @@ function sharedBackups(afterPlay = false) {
         const index = snapshots.findIndex((row) => row.id === id);
         if (index >= 0) snapshots.splice(index, 1);
       },
-      previewRestore: async (_, id, choices = [{ sourceId: 'selected', targetId: 'selected' }]) => {
+      previewRestore: async (_, id, requested) => {
+        const moved = scenario === 'moved' && id === 'chapter';
+        const choices = requested ?? (moved ? [] : [{ sourceId: 'selected' as const, targetId: 'selected' as const }]);
         const snapshot = snapshots.find((row) => row.id === id)!;
         const selected = choices[0]?.targetId === 'selected';
         return {
@@ -279,7 +282,14 @@ function sharedBackups(afterPlay = false) {
             : [],
           currentSaves: selected ? { [path]: current } : {},
           visualNovel: {
-            sources: [{ id: 'selected', files: snapshot.files, bytes: snapshot.bytes }],
+            sources: [
+              {
+                id: 'selected',
+                files: snapshot.files,
+                bytes: snapshot.bytes,
+                ...(moved && { changedLocation: true as const }),
+              },
+            ],
             destinations: [{ id: 'selected', path }],
             choices,
           },
@@ -303,7 +313,7 @@ function sharedBackups(afterPlay = false) {
 }
 
 export const BackupBySetup: Story = {
-  beforeEach: sharedBackups(true),
+  beforeEach: sharedBackups('preset'),
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
@@ -311,6 +321,17 @@ export const BackupBySetup: Story = {
       await canvas.findByText(/Automatic backup · Coastal edition · English · Patch Harbor 1.3/),
     ).toBeVisible();
     await expect(await canvas.findByText(/Automatic backup · Direct launch/)).toBeVisible();
+  },
+};
+
+export const MovedSaveFolder: Story = {
+  beforeEach: sharedBackups('moved'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^Night Train/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Saves' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Preview restore' }));
+    await expect(await canvas.findByRole('combobox', { name: 'Manually selected folder destination' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Restore this backup' })).toBeDisabled();
   },
 };
 

@@ -46,6 +46,9 @@ backup folder warns separately. It does not establish where the game itself writ
    invalidate the saved file checks. Edit affected presets, choose their new paths and review before
    **Save and use**. Launcher does not guess which translated files to trust.
 
+To [restore a checkpoint after a move](saves.md#restore-after-moving-a-visual-novel), open **Saves**
+and choose the destination for each folder that changed.
+
 ## Which files belong to a preset
 
 For example, a game registered as `Story/Original.exe` can use `Story/Translated.exe` or

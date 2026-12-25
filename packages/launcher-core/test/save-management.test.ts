@@ -223,8 +223,12 @@ test('separates unchanged saves by the launch setup at exit and keeps setup labe
   const edited = await open().createAutomatic(roots, { ...preset, patch: 'Harbor 1.4' });
   expect(edited.id).not.toBe(translated.id);
   expect((await open().preview(translated.id, roots)).snapshot.visualNovelSession).toEqual(preset);
+  const moved = [{ id: 'selected', path: join(directory, 'new-saves') }];
+  await mkdir(moved[0]!.path);
+  await writeFile(join(moved[0]!.path, 'level.dat'), 'old contents');
+  expect((await open().createAutomatic(moved, { ...preset, patch: 'Harbor 1.4' })).id).not.toBe(edited.id);
   const bundle = await open().exportSnapshot(translated.id, directory);
-  expect(await readFile(join(bundle, 'backup.json'), 'utf8')).not.toContain('Coastal edition');
+  expect(await readFile(join(bundle, 'backup.json'), 'utf8')).not.toMatch(/Coastal edition|locationDigest/);
 });
 
 test('reuses only the latest verified automatic backup for the exact save and Minecraft selection', async () => {

@@ -102,10 +102,15 @@ test('discovers the Ren’Py save base in engine order and backs up the actual p
     process.env.RENPY_PATH_TO_SAVES = '../override';
     const override = join(folder, 'portable', 'override', name);
     expect((await instances.inspectVisualNovel({ executable })).detectedSaveDirectory).toBe(override);
-    expect((await launcher.previewRestore(instance.id, backup.id)).targets.map(({ path }) => path)).toEqual([
-      local,
-      override,
+    const changed = await launcher.previewRestore(instance.id, backup.id);
+    expect(changed.targets.map(({ path }) => path)).toEqual([local]);
+    expect(changed.review).toBeUndefined();
+    expect(changed.visualNovel?.sources.find(({ id }) => id === 'renpy')?.changedLocation).toBe(true);
+    const redirected = await launcher.previewRestore(instance.id, backup.id, [
+      { sourceId: 'game', targetId: 'game' },
+      { sourceId: 'renpy', targetId: 'renpy' },
     ]);
+    expect(redirected.targets.map(({ path }) => path)).toEqual([local, override]);
     process.env.RENPY_PATH_TO_SAVES = dataDir;
     expect((await instances.inspectVisualNovel({ executable })).detectedSaveDirectory).toBeUndefined();
     expect(await instances.saveRoots(await instances.find(instance.id))).toEqual([{ id: 'game', path: local }]);
@@ -173,7 +178,7 @@ test('uses the bundled Ren’Py package and the engine’s first content folder 
       title: candidate || 'Package root',
       gameSaveDirectory: saves,
     });
-    const preview = await launcher.previewRestore(instance.id, backup.id);
+    const preview = await launcher.previewRestore(instance.id, backup.id, [{ sourceId: 'game', targetId: 'game' }]);
     expect(preview.targets.map(({ path }) => path)).toEqual([saves]);
     if (candidate === 'data') {
       await expect(launcher.restoreSnapshot(instance.id, backup.id, undefined, originalReview)).rejects.toThrow(
@@ -711,6 +716,7 @@ test('relinks a moved visual novel while retaining its instance and save history
   });
   const backup = await launcher.createSnapshot(original.id, 'Before the move');
   await rename(old, next);
+  await expect(launcher.previewRestore(original.id, backup.id)).rejects.toThrow('parent folder');
   expect(await launcher.readVisualNovelPresets(original.id)).toMatchObject({
     directIssue: expect.stringContaining('executable'),
     saveIssue: expect.stringContaining('save folder'),
@@ -746,8 +752,15 @@ test('relinks a moved visual novel while retaining its instance and save history
   await launcher.openGameInfo(original.id);
   expect(opened).toEqual([`https://rezics.example.invalid/subjects/${newSubject}`]);
   await writeFile(join(next, 'saves', 'slot'), 'later');
-  expect((await launcher.previewRestore(original.id, backup.id)).targets[0]?.path).toBe(join(next, 'saves'));
-  await launcher.restoreSnapshot(original.id, backup.id);
+  const pending = await launcher.previewRestore(original.id, backup.id);
+  expect(pending.targets).toEqual([]);
+  expect(pending.review).toBeUndefined();
+  await expect(launcher.restoreSnapshot(original.id, backup.id)).rejects.toThrow('choose the save destinations');
+  const chosen = await launcher.previewRestore(original.id, backup.id, [
+    { sourceId: 'selected', targetId: 'selected' },
+  ]);
+  expect(chosen.targets[0]?.path).toBe(join(next, 'saves'));
+  await launcher.restoreSnapshot(original.id, backup.id, undefined, chosen.review);
   expect(await readFile(join(next, 'saves', 'slot'), 'utf8')).toBe('original');
   await launcher.updateVisualNovelSettings(original.id, { subjectId: null, saveDirectory: null });
   expect(await launcher.listInstances()).toEqual([{ id: original.id, kind: 'visual-novel', name: 'Moved VN' }, second]);

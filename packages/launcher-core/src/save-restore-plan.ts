@@ -55,6 +55,11 @@ type CheckedRoute = Route & {
   current?: Awaited<ReturnType<typeof hashSaveTree>>;
 };
 
+// Compare local destinations without retaining old absolute paths in the backup.
+export function saveLocationDigest(path: string) {
+  return createHash('sha256').update(resolve(path)).digest('hex');
+}
+
 export function planSaveRestore(
   record: SnapshotRecord,
   roots: SaveRoot[],
@@ -77,14 +82,18 @@ export function planSaveRestore(
   }
 
   const available = roots.flatMap(({ id, path }) => (isVisualNovelSaveRoot(id) ? [{ id, path }] : []));
-  const savedRoots = record.roots.map(({ id, files, bytes }) => {
+  const availableById = new Map(available.map((root) => [root.id, root]));
+  const savedRoots = record.roots.map(({ id, files, bytes, locationDigest }) => {
     if (!isVisualNovelSaveRoot(id)) throw new Error('This backup has unsupported visual novel save locations.');
-    return { id, files, bytes };
+    const matching = availableById.get(id);
+    const moved = matching && locationDigest && locationDigest !== saveLocationDigest(matching.path);
+    return { id, files, bytes, ...(moved && { changedLocation: true as const }) };
   });
   const chosen =
     choices ??
-    savedRoots.flatMap(({ id }) => (available.some((root) => root.id === id) ? [{ sourceId: id, targetId: id }] : []));
-  const availableById = new Map(available.map((root) => [root.id, root]));
+    savedRoots.flatMap(({ id, changedLocation }) =>
+      !changedLocation && availableById.has(id) ? [{ sourceId: id, targetId: id }] : [],
+    );
   const selected = new Map<VisualNovelRestoreChoice['sourceId'], VisualNovelRestoreChoice['targetId']>();
   const used = new Set<VisualNovelRestoreChoice['sourceId']>();
   for (const { sourceId, targetId } of chosen) {
@@ -123,6 +132,10 @@ export async function inspectRestoreTargets(
       throw new Error('The backup has invalid save locations.');
     }
     const [before, parent] = await Promise.all([restoreDirectory(path), restoreDirectory(dirname(path))]);
+    if (target.id === 'selected' && !parent)
+      throw new Error(
+        'The save folder’s parent folder is missing. Reconnect the drive or choose a new save folder in Settings.',
+      );
     // A review binds the live contents and any backup without a recorded digest.
     const current =
       before && snapshotDirectory

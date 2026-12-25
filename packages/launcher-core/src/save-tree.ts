@@ -12,7 +12,7 @@ export const portableSaveLimits = { entries: 250_000, bytes: 64 * 1024 ** 3, dep
 
 type TreeCounts = { files: number; bytes: number };
 type TreeDigest = TreeCounts & { sha256: string };
-export type SnapshotRoot = TreeCounts & { id: string; sha256?: string };
+export type SnapshotRoot = TreeCounts & { id: string; sha256?: string; locationDigest?: string };
 type CopyOptions = {
   portable?: { entries: number; bytes: number };
   signal?: AbortSignal | undefined;
