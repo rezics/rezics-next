@@ -1,21 +1,12 @@
-import { LockKeyholeIcon } from 'lucide-react';
+import { AuthorPreview, useAuthorProfile } from './author-preview';
 import { cn } from '@rezics/ui/utils';
-import { useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
-import { useSession } from '../../session';
-import { personalRead, publicRead } from '../../session/reading-policy';
 import { subjectHref } from '../../subject/subject-href';
-import { formatCount } from '../count';
-import { readBookOverviewAuthorCounts } from './book-overview-author-counts';
-import { statementDocument } from './documents';
 import { statementItems, type Item, type OverviewValue } from './overview';
 import { OverviewSection, useOverview } from './overview-section';
-import { readPublicSubjectDocument, subjectCanonicalQuery } from './subject-queries';
-import { selectedSummary } from './subject-summary-reading/model';
-import { isRecord, spoilerLevel } from './shared';
 import { SubjectPassage } from './subject-passage';
 import { documentExcerpt } from './document-excerpt';
 import { DocumentValue } from './document-value';
@@ -30,55 +21,16 @@ export function BookOverviewAuthor({ node }: { node: string }) {
 }
 
 function AuthorSection({ author, node, value }: { author: Item; node: string; value: OverviewValue }) {
-  const session = useSession();
-  const viewer = session.state === 'signed-in' ? (session.subject ?? null) : null;
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
-  const global = realm === undefined;
-  const profile = useQuery({
-    ...subjectCanonicalQuery(author.id, value.locale),
-    ...publicRead,
-    enabled: global,
-  }).data;
-  const summary =
-    profile?.kind === 'subject' && profile.value.id === author.id && 'subject' in profile.value
-      ? profile.value.subject
-      : undefined;
-  const choice = summary && selectedSummary(summary, value.locale);
-  const content = choice?.statement.value.type === 'value' ? choice.statement.value.content : null;
-  const documentId =
-    choice &&
-    spoilerLevel(choice.statement) <= value.reader.spoilerLevel &&
-    isRecord(content) &&
-    typeof content.document === 'string'
-      ? content.document
-      : undefined;
-  const digest = isRecord(content) ? content.digest : undefined;
-  const observed = useQuery({
-    ...publicRead,
-    queryKey: ['book-about-author-document', author.id, documentId, digest, value.locale],
-    enabled: global && !!documentId,
-    queryFn: ({ signal }) =>
-      readPublicSubjectDocument({ data: { documentId: documentId!, locale: value.locale }, signal }),
-  }).data;
-  const biography =
-    observed?.ok && choice
-      ? statementDocument(author.id, choice.statement, { [choice.statement.id]: observed.document })
-      : undefined;
-  const counts = useQuery({
-    ...personalRead,
-    queryKey: ['book-about-author-counts', author.id, value.locale, viewer],
-    enabled: global && personalRead.enabled,
-    gcTime: 0,
-    retry: false,
-    queryFn: ({ signal }) =>
-      readBookOverviewAuthorCounts({ data: { id: author.id, locale: value.locale, viewer }, signal }),
-  }).data;
+  const { choice, biography, stats } = useAuthorProfile(author.id, value.locale, value.reader, realm === undefined);
   const o = { locale: value.locale as never };
   const title = m.subject_about_author({}, o);
   const href = subjectHref({ id: author.id, label: author.label.text }, value.locale).href;
+  const destination = realm ? `${href}?realm=${encodeURIComponent(realm)}` : href;
   const portrait = author.summary?.cover;
   const variant = portrait?.variants[0];
-  const thumbnail = portrait && variant ? coverSrc(portrait.media, variant.format, variant.width) : undefined;
+  const thumbnail =
+    portrait && !portrait.withheld && variant ? coverSrc(portrait.media, variant.format, variant.width) : undefined;
   const Link = value.link;
   return (
     <OverviewSection id={node} data-slot="book-about-author" headingId={`${node}-title`} title={title}>
@@ -88,38 +40,19 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
           <AvatarFallback aria-hidden="true">{Array.from(author.label.text)[0]}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <Link
-            href={realm ? `${href}?realm=${encodeURIComponent(realm)}` : href}
-            lang={author.label.lang}
-            className="font-semibold wrap-anywhere"
+          <AuthorPreview
+            id={author.id}
+            name={author.label.text}
+            locale={value.locale}
+            reader={value.reader}
+            link={Link}
+            href={destination}
           >
-            {author.label.text}
-          </Link>
-          {(counts?.books || counts?.followers !== undefined) && (
-            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground max-[360px]:flex-col max-[360px]:items-start">
-              {counts.books && (
-                <span>
-                  {(counts.books.value === 1 && counts.books.relation === 'exact'
-                    ? m.book_overview_author_book
-                    : m.book_overview_author_books)({ count: formatCount(counts.books, value.locale) }, o)}
-                </span>
-              )}
-              {counts.books && counts.followers !== undefined && (
-                <span aria-hidden="true" className="hidden sm:inline">
-                  ·
-                </span>
-              )}
-              {counts.followers !== undefined && (
-                <span title={m.library_follow_counts_description({}, o)}>
-                  <LockKeyholeIcon aria-label={m.library_visibility_private({}, o)} className="me-1 inline size-3" />
-                  {(counts.followers === 1 ? m.book_overview_author_follower : m.book_overview_author_followers)(
-                    { count: new Intl.NumberFormat(value.locale).format(counts.followers) },
-                    o,
-                  )}
-                </span>
-              )}
-            </p>
-          )}
+            <Link href={destination} lang={author.label.lang} className="font-semibold wrap-anywhere">
+              {author.label.text}
+            </Link>
+          </AuthorPreview>
+          {stats}
         </div>
         <div
           data-slot="book-author-follow"

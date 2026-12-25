@@ -115,12 +115,14 @@ export const CarolKeyboardTarget: Story = {
     await expect(time.top).toBeLessThan(link.getBoundingClientRect().bottom);
     await userEvent.tab();
     await expect(link).toHaveFocus();
-    const card = await screen.findByRole('tooltip');
+    const card = await screen.findByRole('group', { name: readers.displayName });
     await expect(card).toHaveTextContent(readers.displayName);
     await expect(card).toHaveTextContent(`@${readers.handle}`);
     const fullName = within(card).getByText(readers.displayName);
     await expect(fullName.scrollHeight).toBeLessThanOrEqual(fullName.clientHeight + 1);
-    await expect(link).toHaveAttribute('aria-describedby', card.id);
+    await expect(link).toHaveAttribute('aria-controls', card.id);
+    await userEvent.tab();
+    await expect(within(card).getByRole('link', { name: readers.displayName })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(card).not.toBeInTheDocument());
     await expect(link).toHaveFocus();

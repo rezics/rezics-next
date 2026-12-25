@@ -44,6 +44,7 @@ import {
   editionSpecs,
   isBookShowcase,
 } from '../fixtures/book-showcase';
+import { authorAvatar, authorBanner, profileArtwork } from '../fixtures/profile-artwork';
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
@@ -823,6 +824,23 @@ function summaryManager(request: Request) {
 
 const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (new URL(request.url).searchParams.get('ids') !== bookAuthor.id) return;
+      return {
+        status: 200,
+        previews: [
+          {
+            original: bookAuthor.id,
+            summary: bookSummary(bookAuthor.id),
+            artwork: profileArtwork(authorAvatar, authorBanner),
+          },
+        ],
+      };
+    },
+  },
   ownReviewRoute((id) => (!isBookShowcase(id) ? undefined : id === book.id ? currentBookReviews(id, true) : [])),
   {
     method: 'GET',
@@ -991,7 +1009,7 @@ export const routes: FakeRoute[] = [
             status: 200,
             targetType: 'subject',
             targetId: bookAuthor.id,
-            followerCount: atlasAuthorFollowerCount,
+            followerCount: atlasAuthorFollowerCount + Number(selected.follows.has(bookAuthor.id)),
           }
         : { status: 403, code: 'forbidden' },
   },

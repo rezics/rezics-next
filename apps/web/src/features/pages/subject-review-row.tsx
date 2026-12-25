@@ -27,7 +27,7 @@ import { standardBookReviewRating } from '@rezics/composition';
 type ReviewProfile = {
   authorId: string;
   reviewCount?: number;
-  followerCount?: number;
+  followerCount?: (following: boolean) => number;
 };
 
 export const SubjectReviewProfileContext = createContext<Readonly<Record<string, ReviewProfile>> | undefined>(
@@ -220,9 +220,9 @@ function SubjectReviewBody({
   );
 }
 
-function GuestReviewFollow({ handle }: { handle: string }) {
+function GuestReviewFollow({ handle, render }: { handle: string; render: (button: ReactNode) => ReactNode }) {
   const session = useSession();
-  return session.state === 'signed-out' ? <FollowSignIn author={handle} /> : null;
+  return render(session.state === 'signed-out' ? <FollowSignIn author={handle} full /> : null);
 }
 
 export function SubjectReviewRow({
@@ -247,6 +247,7 @@ export function SubjectReviewRow({
   headingLevel: 2 | 3;
 }) {
   const actionEnd = useRef<HTMLDivElement>(null);
+  const identity = useRef<HTMLDivElement>(null);
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
     author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
@@ -254,22 +255,26 @@ export function SubjectReviewRow({
       : undefined;
   const options = { locale: locale as never };
   const count = new Intl.NumberFormat(locale);
-  const stats = [
-    profile?.reviewCount === undefined
-      ? null
-      : m.subject_review_profile_reviews({ count: count.format(profile.reviewCount) }, options),
-    profile?.followerCount === undefined
-      ? null
-      : m.subject_review_profile_followers({ count: count.format(profile.followerCount) }, options),
-  ].filter((value) => value !== null);
-  return (
-    <ContentItemFrame
-      data-slot="subject-review"
-      className="@container/review relative flex min-w-0 flex-wrap gap-x-7 gap-y-4 py-3 sm:py-4"
-    >
+  function byline(button: ReactNode, following = false) {
+    const followers = profile?.followerCount?.(following);
+    const stats = [
+      profile?.reviewCount === undefined
+        ? null
+        : profile.reviewCount === 1
+          ? m.subject_review_profile_one_review({}, options)
+          : m.subject_review_profile_reviews({ count: count.format(profile.reviewCount) }, options),
+      followers === undefined
+        ? null
+        : (followers === 1 ? m.book_overview_author_follower : m.subject_review_profile_followers)(
+            { count: count.format(followers) },
+            options,
+          ),
+    ].filter((value) => value !== null);
+    return (
       <div
+        ref={identity}
         data-slot="community-native-author"
-        className="flex w-full min-w-0 flex-wrap items-start justify-between gap-3 self-start @min-[38rem]/review:w-52 @min-[38rem]/review:flex-col"
+        className="flex w-full min-w-0 items-center gap-3 self-start @min-[38rem]/review:w-40 @min-[38rem]/review:flex-col @min-[38rem]/review:items-start"
       >
         <Byline
           author={author}
@@ -278,26 +283,43 @@ export function SubjectReviewRow({
           now={now}
           showTime={false}
           locale={locale}
-          className="flex-[1_1_12rem] @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto @min-[38rem]/review:flex-col @min-[38rem]/review:items-start [&_[data-slot=avatar]]:size-11"
-        >
-          {stats.length > 0 && (
-            <span data-slot="subject-review-profile-stats" className="block break-words text-xs">
-              {stats.join(' · ')}
-            </span>
-          )}
-        </Byline>
-        {author &&
-        thread.nativeCard?.author !== null &&
-        author.id === thread.authorId &&
-        author.state !== 'deleted' &&
-        isMentionHandle(author.handle) ? (
-          followReader ? (
-            <PostAuthorFollow {...followReader} authorId={author.id} handle={author.handle} />
-          ) : (
-            <GuestReviewFollow handle={author.handle} />
-          )
-        ) : null}
+          review={{ stats }}
+          previewAction={button}
+          className="flex-1 @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto [&_[data-slot=avatar]]:size-11 @min-[38rem]/review:[&_[data-slot=avatar]]:size-13"
+        />
+        {button && (
+          <div className="shrink-0 @max-[18rem]/review:hidden @min-[38rem]/review:[&>*]:min-w-28">{button}</div>
+        )}
       </div>
+    );
+  }
+  return (
+    <ContentItemFrame
+      data-slot="subject-review"
+      className="@container/review relative flex min-w-0 flex-wrap gap-x-7 gap-y-4 py-3 sm:py-4"
+    >
+      {author &&
+      thread.nativeCard?.author !== null &&
+      author.id === thread.authorId &&
+      author.state !== 'deleted' &&
+      isMentionHandle(author.handle) ? (
+        followReader ? (
+          <PostAuthorFollow
+            {...followReader}
+            authorId={author.id}
+            handle={author.handle}
+            render={byline}
+            returnFocus={() => {
+              const button = identity.current?.querySelector('button');
+              return button?.getClientRects().length ? button : (identity.current?.querySelector('a') ?? null);
+            }}
+          />
+        ) : (
+          <GuestReviewFollow handle={author.handle} render={byline} />
+        )
+      ) : (
+        byline(null)
+      )}
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">
         <div
           data-slot="subject-review-metadata"

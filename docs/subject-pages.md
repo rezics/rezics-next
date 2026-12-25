@@ -115,7 +115,13 @@ uses the same native control when it reads Subject threads.
 
 The mounted review section owns the overview's review preview and full Reviews destination. When the template
 omits that section, community navigation can still expose an admitted Reviews view. Subject review rows place
-reviewer identity beside the content on desktop and above it on phone. Score and date precede the title and
+[reviewer identity](https://storybook.rezics.com/?path=/story/community-reviews-review-section--reviewer)
+beside the content on desktop and above it on phone. Stack the portrait, name, available totals and a text
+Follow button on desktop. On phone, put totals below the name and Follow beside it. Drop the second total
+and then the shortcut when space runs out. The link still opens the profile. The [interactive preview](../apps/web/src/threads/README.md#post-reading-rhythm)
+shares the same Follow dialog. Author credits open a preview of the credited Subject with its own public biography,
+artwork and available counts. Keep the current reading context on the destination link.
+Score and date precede the title and
 excerpt. Long excerpts expand in place. The native review menu follows the reaction controls when the row admits
 it. Discussion and Lists keep their own navigation on either overview.
 

@@ -23,7 +23,7 @@ export function SubjectReviewProfileStory({
         [threadId]: {
           authorId: reviewer.id,
           reviewCount,
-          followerCount,
+          followerCount: (following) => followerCount + Number(following),
         },
       }}
     >

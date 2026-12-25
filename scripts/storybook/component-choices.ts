@@ -88,6 +88,25 @@ export const decisions: Decision[] = [
     ],
   },
   {
+    task: 'Preview a public profile and follow',
+    related: 'Read a review',
+    example: 'community-reviews-review-section--reviewer',
+    choices: [
+      {
+        name: 'ProfilePreview',
+        use: 'Attach an interactive preview to a profile link.',
+        example: 'community-profiles-profile-card--on-hover-or-focus',
+        webExample: true,
+      },
+      {
+        name: 'ProfileCard',
+        use: 'Present published artwork, identity, biography and actions.',
+        example: 'community-profiles-profile-card--complete',
+        webSource: 'accounts/preview/profile-card.tsx',
+      },
+    ],
+  },
+  {
     task: 'Adjust a value with a slider',
     related: 'Name both ends of a range',
     example: 'forms-slider--named-range',

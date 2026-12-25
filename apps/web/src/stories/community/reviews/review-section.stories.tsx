@@ -34,7 +34,8 @@ export const Overview: StoryObj = {
   play: async ({ canvasElement }) => {
     // The lazy introduction replaces a shorter synopsis above the ratings. Its image reserves its own space.
     await waitFor(() => {
-      if (!canvasElement.querySelector('[data-slot="about-post"]')) throw new Error('Waiting for the game introduction');
+      if (!canvasElement.querySelector('[data-slot="about-post"]'))
+        throw new Error('Waiting for the game introduction');
       if (!canvasElement.querySelector('a[data-star-band]')) throw new Error('Waiting for the published distribution');
     });
     await canvasElement.ownerDocument.fonts.ready;
@@ -57,6 +58,23 @@ export const Page: StoryObj<{ evidence: keyof typeof views }> = {
   argTypes: { evidence: { options: Object.keys(views), control: 'select' } },
   parameters: { controls: { include: ['evidence'] } },
   render: ({ evidence }) => <BookStory key={evidence} view="reviews" state={views[evidence]} />,
+};
+
+export const Reviewer: StoryObj = {
+  name: 'Reviewer · read a profile and follow',
+  parameters: { controls: { disable: true } },
+  render: () => <BookStory view="reviews" />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10000 });
+    await canvasElement.ownerDocument.fonts.ready;
+    await waitFor(() => {
+      const author = canvasElement.querySelector<HTMLElement>('[data-slot="subject-review-profile-stats"]');
+      if (!author) throw new Error('Waiting for the first reviewer');
+      const row = author.closest<HTMLElement>('[data-slot="subject-review"]')!;
+      const viewport = canvasElement.ownerDocument.defaultView!;
+      viewport.scrollBy({ top: row.getBoundingClientRect().top - 100, behavior: 'instant' });
+    });
+  },
 };
 
 const prepareFailedWindow = () => prepareGameShowcase('theme-failure');

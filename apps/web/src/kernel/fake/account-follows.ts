@@ -1,3 +1,4 @@
+import { reviewerAvatar, reviewerBanner, reviewerBio, profileArtwork } from '../fixtures/profile-artwork';
 import type { FakeRoute } from '../fake-modules';
 import { bookFollowRoutes } from './book-follows';
 
@@ -30,6 +31,29 @@ export const routes: FakeRoute[] = [
   ),
   {
     method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (!selected || new URL(request.url).searchParams.get('ids') !== selected.subject) return;
+      const { subject, reviewer } = selected;
+      return {
+        status: 200,
+        previews: [
+          {
+            original: subject,
+            summary: {
+              id: subject,
+              types: ['schema:Person'],
+              label: { value: reviewer.displayName, language: 'en' },
+              cover: null,
+            },
+            artwork: profileArtwork(reviewerAvatar, reviewerBanner),
+          },
+        ],
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/accounts',
     story: ({ request }) => {
       if (!selected || new URL(request.url).searchParams.get('handle') !== selected.reviewer.handle) return;
@@ -40,6 +64,8 @@ export const routes: FakeRoute[] = [
           {
             ...reviewer,
             state: 'active',
+            avatar: reviewerAvatar,
+            bio: reviewerBio,
             subject: { id: subject, label: reviewer.displayName, type: 'schema:Person' },
           },
         ],

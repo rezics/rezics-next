@@ -1,5 +1,5 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
-import { ResourcePreview } from '@rezics/ui/resource-preview';
+import { AccountPreview } from '../accounts/preview/account-preview';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { initials } from '@rezics/ui/avatar-initials';
 import { cn } from '@rezics/ui/utils';
@@ -78,6 +78,8 @@ export function Byline({
   now,
   showAuthor = true,
   showTime = true,
+  review,
+  previewAction,
   size = 'default',
   className,
   children,
@@ -92,6 +94,8 @@ export function Byline({
   now: string;
   showAuthor?: boolean;
   showTime?: boolean;
+  review?: { stats: string[] };
+  previewAction?: ReactNode;
   size?: 'default' | 'sm';
   className?: string;
   locale?: string;
@@ -109,7 +113,7 @@ export function Byline({
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
       {showAuthor && !profile ? portrait(size) : null}
-      <p className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 leading-snug">
+      <p className={cn('flex min-w-0 max-w-full flex-wrap items-center gap-x-2 leading-snug', review && 'w-full')}>
         {showAuthor &&
           (!person ? (
             <span>
@@ -120,24 +124,69 @@ export function Byline({
                   : m.thread_author_deleted({}, options)}
             </span>
           ) : profile ? (
-            <ResourcePreview
-              presentation="identity"
-              title={person.name}
-              subtitle={person.secondaryHandle}
-              visual={portrait('lg')}
+            <AccountPreview
+              beside={!!review}
+              id={author!.id}
+              name={person.name}
+              handle={person.handle!}
+              href={profile}
+              organization={author?.kind === 'organization'}
+              avatar={author && 'avatar' in author ? author.avatar : null}
+              bio={author && 'bio' in author && typeof author.bio === 'string' ? author.bio : null}
+              stats={review?.stats.map((stat) => (
+                <span key={stat}>{stat}</span>
+              ))}
+              action={previewAction}
             >
-              <a className={cn(personLink, identityWidth)} href={profile}>
+              <a
+                aria-label={review?.stats.length && !person.sharedName ? person.name : undefined}
+                className={cn(
+                  personLink,
+                  identityWidth,
+                  review &&
+                    'w-full max-w-full basis-full @min-[38rem]/review:flex-col @min-[38rem]/review:items-start @min-[38rem]/review:gap-2',
+                )}
+                href={profile}
+              >
                 {portrait(size)}
-                <span className="min-w-0 group-hover/author:underline group-focus-visible/author:underline">
-                  <bdi className="block truncate">{person.name}</bdi>
+                <span className="min-w-0 max-w-full">
+                  <bdi
+                    className={cn(
+                      'block group-hover/author:underline group-focus-visible/author:underline',
+                      review ? 'line-clamp-2 text-[15px] font-semibold wrap-anywhere' : 'truncate',
+                    )}
+                  >
+                    {person.name}
+                  </bdi>
                   {person.sharedName && (
                     <bdi dir="ltr" className="block truncate text-xs font-normal text-muted-foreground">
                       {person.secondaryHandle}
                     </bdi>
                   )}
+                  {review && review.stats.length > 0 && (
+                    <span
+                      data-slot="subject-review-profile-stats"
+                      className="mt-1 block text-xs leading-relaxed font-normal text-muted-foreground wrap-anywhere @min-[38rem]/review:text-sm"
+                    >
+                      {review.stats.map((stat, i) => (
+                        <span
+                          key={stat}
+                          className={cn('@min-[38rem]/review:block', i > 0 && '@max-[21rem]/review:hidden')}
+                        >
+                          {i > 0 && (
+                            <span aria-hidden className="@min-[38rem]/review:hidden">
+                              {' '}
+                              ·{' '}
+                            </span>
+                          )}
+                          {stat}
+                        </span>
+                      ))}
+                    </span>
+                  )}
                 </span>
               </a>
-            </ResourcePreview>
+            </AccountPreview>
           ) : (
             <bdi className={cn(identityWidth, 'truncate font-medium text-foreground')} title={person.name}>
               {person.name}

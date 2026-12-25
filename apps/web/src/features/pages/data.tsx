@@ -1,3 +1,5 @@
+import { subjectHref } from '../../subject/subject-href';
+import { AuthorPreview } from './author-preview';
 import { detailSections } from './detail-sections';
 import { sourceFact, type SourceField } from '../catalogue/source-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -87,6 +89,8 @@ import {
   pageText,
   PlainLink,
   spoilerLevel,
+  linkClass,
+  linkColor,
   type PageLink,
   type Snak,
   type OverviewSources as Sources,
@@ -346,6 +350,22 @@ function foldName(text: string): string {
   return text.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+function authorLink(id: string, labels: unknown, options: Options) {
+  const label = pageText(labels, options.locale);
+  if (!label.text) return itemLink(id, labels, options);
+  const Link = options.link;
+  const href = subjectHref({ id, label: label.text }, options.locale).href;
+  return (
+    <span className={`${linkClass} ${linkColor}`}>
+      <AuthorPreview id={id} name={label.text} href={href} locale={options.locale} reader={options.reader} link={Link}>
+        <Link href={href} lang={label.lang}>
+          {label.text}
+        </Link>
+      </AuthorPreview>
+    </span>
+  );
+}
+
 function bookCreators(read: SubjectRead, options: Options): Creator[] {
   const { locale, reader, editionTranslator, propertyLabels } = options;
   const label = (id: string) =>
@@ -401,7 +421,10 @@ function bookCreators(read: SubjectRead, options: Options): Creator[] {
         {
           id: statement.id,
           name,
-          node: itemLink(related?.redirect ?? target, related?.labels, { ...options, link }),
+          node: (property === 'schema:author' ? authorLink : itemLink)(related?.redirect ?? target, related?.labels, {
+            ...options,
+            link,
+          }),
           ...(selectedRole?.text ? { role: selectedRole } : property === 'schema:author' ? {} : { role: defaultRole }),
         },
       ];
@@ -1106,7 +1129,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
                 id: statement.id,
                 ...(software ? { role: labelFor(property) } : {}),
                 name,
-                node: itemLink(id, entry?.labels, options),
+                node: (property === 'schema:author' ? authorLink : itemLink)(id, entry?.labels, options),
               });
           }
         }

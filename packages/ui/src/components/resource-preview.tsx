@@ -1,7 +1,6 @@
 'use client';
 
-import { useContext, useId, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { cn } from '../utils';
+import { useContext, useId, useState, type ReactElement, type ReactNode } from 'react';
 import { SpoilerMediaConcealed } from './media-image-sources.ts';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../shadcn/hover-card.tsx';
 
@@ -16,8 +15,6 @@ export type ResourcePreviewData = {
 };
 
 type ResourcePreviewProps = ResourcePreviewData & {
-  /** Reveal both parts of a shortened identity, even when they take more than a few lines. */
-  presentation?: 'summary' | 'identity';
   children: ReactElement;
 };
 
@@ -33,56 +30,17 @@ export function ResourcePreview(props: ResourcePreviewProps) {
   return <PreviewCard {...props} subtitle={detail} description={summary} />;
 }
 
-function PreviewCard({
-  presentation,
-  children,
-  title,
-  lang,
-  subtitle,
-  description,
-  descriptionLang,
-  visual,
-}: ResourcePreviewProps) {
-  const identity = presentation === 'identity';
+function PreviewCard({ children, title, lang, subtitle, description, descriptionLang, visual }: ResourcePreviewProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const moved = useRef(false);
   return (
-    <HoverCard
-      onOpenChange={(next, details) => {
-        // Expanding an editor can move an identity under a stationary pointer.
-        if (
-          next &&
-          identity &&
-          details.reason === 'trigger-hover' &&
-          !moved.current &&
-          details.trigger?.ownerDocument.activeElement?.closest('[contenteditable="true"],textarea')
-        ) {
-          details.cancel();
-          return;
-        }
-        setOpen(next);
-      }}
-    >
-      <HoverCardTrigger
-        render={children}
-        delay={350}
-        onPointerEnter={() => {
-          moved.current = false;
-        }}
-        onPointerMove={() => {
-          moved.current = true;
-        }}
-        aria-describedby={open ? id : undefined}
-      />
+    <HoverCard onOpenChange={setOpen}>
+      <HoverCardTrigger render={children} delay={350} aria-describedby={open ? id : undefined} />
       <HoverCardContent
         id={id}
         role="tooltip"
         sideOffset={8}
-        className={cn(
-          'flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 wrap-anywhere motion-reduce:animate-none',
-          identity && 'max-h-(--available-height) overflow-y-auto overscroll-contain',
-        )}
+        className="flex w-80 max-w-[calc(100vw-2rem)] items-start gap-3 wrap-anywhere motion-reduce:animate-none"
       >
         {visual && (
           <div inert className="max-w-[36%] shrink-0 [&>*]:max-w-full">
@@ -90,11 +48,11 @@ function PreviewCard({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <p dir="auto" lang={lang} className={cn('text-base leading-snug font-semibold', !identity && 'line-clamp-3')}>
+          <p dir="auto" lang={lang} className="text-base leading-snug font-semibold line-clamp-3">
             {title}
           </p>
           {subtitle && (
-            <p dir="auto" className={cn('mt-0.5 text-muted-foreground', !identity && 'line-clamp-2')}>
+            <p dir="auto" className="mt-0.5 text-muted-foreground line-clamp-2">
               {subtitle}
             </p>
           )}

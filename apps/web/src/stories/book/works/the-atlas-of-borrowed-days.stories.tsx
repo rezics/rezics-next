@@ -274,7 +274,7 @@ export const CreditsAndReviewActions: Story = {
         name: `${m.library_follow()}: @${atlasShowcaseReviewer.handle}`,
       }),
     ).toBeVisible();
-    await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
+    await expect(within(profile).getByText(m.library_follow(), { exact: true })).toBeVisible();
     const portal = within(canvasElement.ownerDocument.body);
     // Both reviews have personal actions. Only the first supplies current reporting advice.
     for (const [index, row] of rows.slice(0, 2).entries()) {

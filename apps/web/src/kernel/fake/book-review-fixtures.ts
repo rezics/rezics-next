@@ -1,3 +1,4 @@
+import { reviewerAvatar } from '../fixtures/profile-artwork';
 import {
   rankReviewThemes,
   reviewTagIds,
@@ -390,7 +391,16 @@ export const atlasReviewEditor = { ...people[4]!, avatar: null };
 
 export function bookReviewReaderAuthor(id: string) {
   const person = people.find((entry) => entry.id === id);
-  return person ? [{ id, handle: person.handle, displayName: person.displayName, avatar: null }] : [];
+  return person
+    ? [
+        {
+          id,
+          handle: person.handle,
+          displayName: person.displayName,
+          avatar: person === atlasShowcaseReviewer ? reviewerAvatar : null,
+        },
+      ]
+    : [];
 }
 
 // A revision returns to its opening post by location, even on a single-page thread.
@@ -450,7 +460,11 @@ export function withBookReviewAuthor(thread: Thread, index: number, own = false)
   // Repeating display names in long lists must not give the signed-in writer multiple live reviews.
   const slot = index % people.length;
   const person = thread.kind === 'review' && !own && slot === 0 ? people[1]! : people[slot]!;
-  const identity = { handle: person.handle, displayName: person.displayName, avatar: null };
+  const identity = {
+    handle: person.handle,
+    displayName: person.displayName,
+    avatar: person === atlasShowcaseReviewer ? reviewerAvatar : null,
+  };
   const current = { state: 'current' as const, identity };
   return {
     ...thread,
@@ -494,7 +508,13 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       const ids = new URL(request.url).searchParams.get('ids')?.split(',') ?? [];
       if (!people.slice(1).some(({ id }) => ids.includes(id))) return;
-      const accounts = people.filter(({ id }) => ids.includes(id)).map((person) => ({ ...communityAuthor, ...person }));
+      const accounts = people
+        .filter(({ id }) => ids.includes(id))
+        .map((person) => ({
+          ...communityAuthor,
+          ...person,
+          avatar: person === atlasShowcaseReviewer ? reviewerAvatar : null,
+        }));
       return { status: 200, accounts, next: null };
     },
   },

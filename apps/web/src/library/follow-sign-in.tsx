@@ -11,6 +11,7 @@ type Props = {
   returnTo?: string;
   locale?: Locale;
   author?: string;
+  full?: boolean;
   renderAction?: FollowControlProps['renderAction'];
 };
 
@@ -26,12 +27,22 @@ function CurrentFollowLink(props: Props) {
   return <FollowLink {...props} returnTo={address} />;
 }
 
-function FollowLink({ returnTo, locale = getLocale(), author, renderAction }: Props & { returnTo: string }) {
+function FollowLink({ returnTo, locale = getLocale(), author, full, renderAction }: Props & { returnTo: string }) {
   const href = websiteSignInHref(returnTo);
   const label = m.library_follow({}, { locale });
   if (renderAction) return renderAction({ following: false, entry: { type: 'link', label, href } });
   if (author) {
     const name = `${label}: @${author}`;
+    if (full)
+      return (
+        <a
+          className={cn(buttonVariants(), 'min-w-20 rounded-full px-4 pointer-coarse:min-h-11')}
+          href={href}
+          aria-label={name}
+        >
+          {label}
+        </a>
+      );
     return (
       <a className={buttonVariants({ variant: 'ghost', size: 'icon' })} href={href} aria-label={name} title={name}>
         <UserRoundPlus aria-hidden />

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientContext, queryOptions, useQuery } from '@tanstack/react-query';
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useOperation } from '../kernel/exposure';
 import { personalRead } from '../session/reading-policy';
 import { getLocale } from '../paraglide/runtime.js';
@@ -76,6 +76,7 @@ export function FollowTargetControl({
   idempotencyKey,
   menuTitle,
   renderAction,
+  onFollowingChange,
   onRemoved,
   onRefollowed,
   onRemovalUnsettledChange,
@@ -94,6 +95,7 @@ export function FollowTargetControl({
   idempotencyKey?: string;
   menuTitle?: string;
   renderAction?: FollowControlProps['renderAction'];
+  onFollowingChange?: (following: boolean) => void;
   onRemoved?: () => void;
   /** A confirmed removal on the current Following page can start a new, private follow. */
   onRefollowed?: () => void;
@@ -155,6 +157,13 @@ export function FollowTargetControl({
     },
     queryClient,
   );
+  const observed =
+    read.data?.state === 'ready' && readLifetime.accepted && readLifetime.data === read.data
+      ? read.data.following
+      : undefined;
+  useEffect(() => {
+    if (observed !== undefined && readLifetime.isCurrent()) onFollowingChange?.(observed);
+  }, [observed, readLifetime, onFollowingChange]);
   if (origin.session.state === 'signed-out' && !onRemoved && !onRefollowed && !menuTitle)
     return <FollowSignIn renderAction={renderAction} />;
   if (viewer === null || (!origin.retained[1] && !origin.retained[2]) || (renderAction && !canFollow && !canRemove))
@@ -258,6 +267,11 @@ export function FollowTargetControl({
             }
           }
           if (reconcile && isCurrent(input.following)) {
+            // Each mounted reader keeps its own authority. Refresh the other placements for this same edge.
+            void queryClient.invalidateQueries({
+              queryKey: followStateQuery(viewer, targetId).queryKey,
+              predicate: (query) => query.queryKey.length === 4 && query.queryKey[3] !== readLifetime.key,
+            });
             queryClient.setQueryData<FollowState>(followStateQuery(viewer, targetId).queryKey, (): FollowState => ({
               state: 'ready',
               following: next,

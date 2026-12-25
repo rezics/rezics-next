@@ -11,6 +11,11 @@ its score. Pick a range, read a review and go Back. **Full page** opens a Book. 
 in Controls to compare a summary alone, withdrawn summary, empty list and a private author filter.
 In **Recover a filtered game page**, retry keeps the selected theme. Clear it to read the full list.
 
+[Profile Card](./profiles/profile-card.stories.tsx) shows the complete card, long names, missing or withheld
+artwork and an interactive link. [Reviewer](./reviews/review-section.stories.tsx) opens at the first byline.
+Hover or focus the name, then Tab to Follow. The standalone example models local state. The page uses
+the account lookup, audience dialog and fixture-backed follow commands.
+
 Choose **Write a Review** on **Full page** to follow the work into its editor.
 [Book → Works → Review Composer](../book/works/review-composer.stories.tsx) opens the same route
 directly. Save a rating, choose **Show in review**, then change the score to see consent reset.

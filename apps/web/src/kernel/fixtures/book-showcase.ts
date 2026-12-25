@@ -1,3 +1,4 @@
+import { authorAvatar } from './profile-artwork';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { discoveryArtwork } from './manga-anime-discovery-artwork';
@@ -526,6 +527,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     label: { value: item.labels[language]!, language },
     creativeWork,
     cover:
+      (id === bookAuthor.id ? authorAvatar : null) ??
       sequelArtwork.get(id) ??
       (media
         ? {

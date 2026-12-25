@@ -259,7 +259,13 @@ with the byline in a nested phone reply. Use
 `AccountAvatar` with the same admitted ID and label as other account surfaces. Missing and deleted authors
 keep the appropriate owner label and a neutral icon. A suppressed author has no portrait or profile link.
 
-The follow control beside the byline opens a dialog for the selected handle. Only opening it starts the account lookup.
+The [profile card](https://storybook.rezics.com/?path=/story/community-profiles-profile-card--complete)
+opens on deliberate hover or keyboard focus. Keep the profile link as the direct touch destination.
+Show the complete name and handle immediately. A public profile read can add a three-line biography,
+verification and published artwork from the same account’s Subject. A failed read leaves the link usable.
+Tab enters the available controls. Escape returns to the link.
+
+Follow from the byline or preview opens a dialog for the selected handle. Opening it starts a fresh target lookup.
 Keep lookup and follow failures with that author. A fresh public lookup must match
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.

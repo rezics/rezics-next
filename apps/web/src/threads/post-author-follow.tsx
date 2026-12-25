@@ -3,7 +3,17 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/sh
 import { UserRoundPlus } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { QueryClientContext } from '@tanstack/react-query';
-import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  lazy,
+  Suspense,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { createFollowIntent } from '../library/mine-following-intent';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -16,13 +26,19 @@ const FollowTargetControl = lazy(async () => {
   return { default: producer.FollowTargetControl };
 });
 const operations = ['follow.get', 'follow.put', 'follow.delete'] as const;
-type Props = { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
+type Presentation = {
+  returnFocus?: (() => HTMLElement | null) | undefined;
+  render?: ((button: ReactNode, following: boolean) => ReactNode) | undefined;
+};
+type Props = Presentation & { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
 
 /** Observe the shell's existing session and exposure. Resolve only the author the reader chooses. */
 export function PostAuthorFollow({
   authorId,
   handle,
   viewerId: reader,
+  render,
+  returnFocus,
   isCurrent,
 }: Omit<Props, 'viewerId'> & { viewerId: string | null }) {
   const client = useContext(QueryClientContext);
@@ -35,7 +51,8 @@ export function PostAuthorFollow({
   const address = useReaderAddress(null, undefined, getLocale(), getLocale);
   const admission = useMemo(() => workspaceAdmission(client, operations), [client]);
   const gates = useSyncExternalStore(admission.subscribe, admission.read, admission.server);
-  if (!reader && authorId && handle && source.read()?.state === 'signed-out') return <FollowSignIn author={handle} />;
+  if (!reader && authorId && handle && source.read()?.state === 'signed-out')
+    return render ? render(<FollowSignIn author={handle} full />, false) : <FollowSignIn author={handle} />;
   // Public review bodies carry no viewer. The independent Follow still requires the live signed-in owner.
   const viewerId = reader ?? gates.subject;
   const personal = () => {
@@ -53,11 +70,13 @@ export function PostAuthorFollow({
     !gates.allowed[0] ||
     (!gates.allowed[1] && !gates.allowed[2])
   )
-    return null;
+    return render?.(null, false) ?? null;
 
   return (
     <AuthorControl
       key={JSON.stringify([authorId, handle, viewerId, owner.revision, address.key, gates.dispatch])}
+      render={render}
+      returnFocus={returnFocus}
       authorId={authorId}
       handle={handle}
       viewerId={viewerId}
@@ -74,7 +93,8 @@ export function PostAuthorFollow({
 
 type Lookup = { request: AbortController; isCurrent: () => boolean; targetId?: string | null };
 
-function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
+function AuthorControl({ authorId, handle, viewerId, isCurrent, render, returnFocus }: Props) {
+  const [following, setFollowing] = useState(false);
   const [open, setOpen] = useState(false);
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -110,7 +130,8 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
     setLookup({ request, isCurrent: current, targetId });
   }
 
-  const label = `${m.library_follow()}: @${handle}`;
+  const text = following ? m.library_following() : m.library_follow();
+  const label = `${text}: @${handle}`;
   const visible = lookup?.isCurrent() && isCurrent() ? lookup : null;
   const loading = (
     <span className="text-sm text-muted-foreground" role="status">
@@ -125,10 +146,28 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
         if (open) void resolve();
       }}
     >
-      <DialogTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={label} title={label} />}>
-        <UserRoundPlus aria-hidden />
-      </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] gap-3 overflow-y-auto">
+      {render ? (
+        render(
+          <DialogTrigger
+            render={
+              <Button
+                type="button"
+                variant={following ? 'outline' : 'default'}
+                className="min-w-20 rounded-full px-4 pointer-coarse:min-h-11"
+                aria-label={label}
+              />
+            }
+          >
+            {text}
+          </DialogTrigger>,
+          following,
+        )
+      ) : (
+        <DialogTrigger render={<Button type="button" variant="ghost" size="icon" aria-label={label} title={label} />}>
+          <UserRoundPlus aria-hidden />
+        </DialogTrigger>
+      )}
+      <DialogContent finalFocus={returnFocus ?? true} className="max-h-[90dvh] gap-3 overflow-y-auto">
         <DialogTitle className="pe-8 wrap-anywhere">{label}</DialogTitle>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {visible?.targetId === undefined ? (
@@ -137,6 +176,7 @@ function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
             <Suspense fallback={loading}>
               <FollowTargetControl
                 targetId={visible.targetId}
+                onFollowingChange={setFollowing}
                 dismissPanel={() => setOpen(false)}
                 labelContext={`@${handle}`}
                 origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}

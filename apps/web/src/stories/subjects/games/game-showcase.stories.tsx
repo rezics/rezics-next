@@ -353,7 +353,7 @@ export const ReviewExcerpt: Story = {
         name: `${m.library_follow()}: @${harbourShowcaseReviewer.handle}`,
       }),
     ).toBeVisible();
-    await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
+    await expect(within(profile).getByText(m.library_follow(), { exact: true })).toBeVisible();
     const menu = await content.findByRole('button', { name: `${m.report_more()}: ${gameReviewTitles[0]}` });
     const bar = menu.closest('[data-slot="feed-action-bar"]');
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
