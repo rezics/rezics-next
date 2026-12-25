@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../../router-departure';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { createElement, useEffect, useRef } from 'react';
 import {
@@ -47,10 +48,15 @@ function RouterRelationEditorNavigation({
   const live = useRef({ active, dirty, pending });
   live.current = { active, dirty, pending };
   const needsChoice = dirty || pending;
+  const leavingForLocale = useLocaleDeparture();
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) => {
       // Same-path state changes, including candidate choices, stay inside this editor.
-      if (current.pathname === next.pathname || !live.current.active || !(live.current.dirty || live.current.pending))
+      if (
+        (!leavingForLocale() && current.pathname === next.pathname) ||
+        !live.current.active ||
+        !(live.current.dirty || live.current.pending)
+      )
         return false;
       resolved.current = false;
       return true;

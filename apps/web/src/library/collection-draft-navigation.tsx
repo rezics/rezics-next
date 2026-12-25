@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import { useBlocker } from '@tanstack/react-router';
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import {
@@ -56,10 +57,10 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
     }
     settle(leave);
   }
-  function confirm(): Promise<boolean> {
+  function confirm(opener?: HTMLElement | null): Promise<boolean> {
     if (!protectedNow()) return Promise.resolve(true);
     if (pending.current) return Promise.resolve(false);
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnFocus.current = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setOpen(true);
     return new Promise((resolve) => {
       pending.current = resolve;
@@ -157,7 +158,7 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
 
   return (
     <>
-      <RouterDraftBoundary protectedNow={protectedNow} confirm={() => confirmRef.current()} />
+      <RouterDraftBoundary protectedNow={protectedNow} confirm={confirm} />
       {options.dirty && options.isCurrent() ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.library_collection_draft_navigation_unsaved()}
@@ -207,15 +208,20 @@ function RouterDraftBoundary({
   confirm,
 }: {
   protectedNow: () => boolean;
-  confirm: () => Promise<boolean>;
+  confirm: (opener?: HTMLElement | null) => Promise<boolean>;
 }) {
+  const localeDeparture = useLocaleDeparture();
   useBlocker({
-    shouldBlockFn: ({ current, next }) =>
-      current.pathname === next.pathname && JSON.stringify(current.search) === JSON.stringify(next.search)
-        ? false
-        : protectedNow()
-          ? confirm().then((leave) => !leave)
-          : false,
+    shouldBlockFn: ({ current, next }) => {
+      const departure = localeDeparture();
+      if (
+        !departure &&
+        current.pathname === next.pathname &&
+        JSON.stringify(current.search) === JSON.stringify(next.search)
+      )
+        return false;
+      return protectedNow() ? confirm(departure?.opener).then((leave) => !leave) : false;
+    },
     enableBeforeUnload: false,
   });
   return null;

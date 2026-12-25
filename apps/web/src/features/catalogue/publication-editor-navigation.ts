@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../../router-departure';
 import { useCallback, useEffect, useRef } from 'react';
 import { useBlocker, type ShouldBlockFn } from '@tanstack/react-router';
 import { useEditorLifetime } from './editor-lifetime';
@@ -19,11 +20,12 @@ export function useCatalogueEditorNavigation(needsDecision: () => boolean) {
   const latest = useRef(needsDecision);
   latest.current = needsDecision;
   const shouldProtect = useCallback(() => lifetime.active() && latest.current(), [lifetime]);
+  const leavingForLocale = useLocaleDeparture();
   const shouldBlockFn = useCallback<ShouldBlockFn>(
     ({ current, next }) => {
-      return !sameDestination(current, next) && shouldProtect();
+      return (leavingForLocale() || !sameDestination(current, next)) && shouldProtect();
     },
-    [shouldProtect],
+    [leavingForLocale, shouldProtect],
   );
   const blocker = useBlocker({
     shouldBlockFn,

@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import {
   createContext,
@@ -195,13 +196,16 @@ export function useCreatorOfferDraftNavigation(): ((href: string) => Promise<voi
 }
 
 function RouterDraftNavigation({ request, registry }: { request(): boolean | Promise<boolean>; registry: Registry }) {
+  const leavingForLocale = useLocaleDeparture();
   useBlocker({
     shouldBlockFn: ({ current, next }) => {
       if (registry.bypassNextNavigation) {
         registry.bypassNextNavigation = false;
         return false;
       }
-      return current.pathname === next.pathname && JSON.stringify(current.search) === JSON.stringify(next.search)
+      return !leavingForLocale() &&
+        current.pathname === next.pathname &&
+        JSON.stringify(current.search) === JSON.stringify(next.search)
         ? false
         : request();
     },

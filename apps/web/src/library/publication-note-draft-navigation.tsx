@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import {
   createContext,
   useContext,
@@ -165,12 +166,17 @@ function ProgressDepartureBoundary({
 
   useLayoutEffect(() => () => navigation.retire(), [navigation]);
 
+  const leavingForLocale = useLocaleDeparture();
   useBlocker({
     shouldBlockFn: async ({ current, next, action }) => {
-      if (current.pathname === next.pathname && JSON.stringify(current.search) === JSON.stringify(next.search))
+      if (
+        !leavingForLocale() &&
+        current.pathname === next.pathname &&
+        JSON.stringify(current.search) === JSON.stringify(next.search)
+      )
         return false;
       const stay = await navigation.requestNavigation(
-        document.activeElement instanceof HTMLElement ? document.activeElement : null,
+        leavingForLocale()?.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null),
       );
       if (stay && (action === 'BACK' || action === 'FORWARD' || action === 'GO')) onBlockedTraversal?.();
       return stay;

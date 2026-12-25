@@ -101,12 +101,20 @@ without that boundary. The existing mounted `app-shell.test.tsx` case exercises 
 it with prepared communities, retaining its landmark and destination assertions. The test is registered at file
 scope. Focused shell assertions cover compact placement, directory links, admitted destinations and empty groups.
 
-Decision: locale selection uses router-managed document navigation, preserving the current page, query and fragment
-in browser history and honoring leave-page blockers. The destination rereads native data and renders translated UI;
-supplied names and source text keep their original language. The picker displays each language's own name and marks
-the current selection. A single note explains when the destination must fall back to the language home.
-The focused locale regression covers the production
-rewrite/provider as well as the injected reader lifetime; seeded native/browser acceptance remains required.
+The language picker displays each language's own name and marks the current selection. A change requests a
+new document through the router and keeps the public page, query and fragment in browser history. The destination
+rereads native data with translated controls. Supplied names and source text keep their original language.
+One note explains a necessary fallback to the language home.
+
+TanStack passes the current location twice to a document blocker. Guards that exempt same-page changes must
+check [the active locale departure](../router-departure.ts) inside the blocker before applying that exemption.
+Keep the editor's own draft, session and confirmation rules. After Stay, return focus to the surviving account
+or language button and uncover the draft. After a failed switch, retry through those same guards or continue
+in the current language without reloading a matching page.
+
+[Locale Navigation](https://storybook.rezics.com/?path=/story/patterns-locale-navigation--same-reader)
+exercises a linked reply, an unsent response and a failed language change in Display. The focused locale regression
+covers the production rewrite and the injected reader lifetime. Seeded native browser acceptance remains required.
 
 Decision: the root mounts the existing RecentSearchBinding around both AppShell and its route outlet. Header
 search and route consumers share one QueryClient-owned host, session observer and retirement boundary. Mounting it

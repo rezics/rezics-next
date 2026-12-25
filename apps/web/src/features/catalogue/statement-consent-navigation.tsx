@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../../router-departure';
 import { useBlocker, useRouter, type ShouldBlockFn } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import {
@@ -50,13 +51,18 @@ function RouterDepartureGuard({ active, locale }: { active: boolean; locale: str
   const leaving = useRef(false);
   const latest = useRef(active);
   latest.current = active;
-  const shouldBlockFn = useCallback<ShouldBlockFn>(({ current, next }) => {
-    if (!latest.current || !isStatementConsentDeparture(current, next)) return false;
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    resolved.current = false;
-    leaving.current = false;
-    return true;
-  }, []);
+  const leavingForLocale = useLocaleDeparture();
+  const shouldBlockFn = useCallback<ShouldBlockFn>(
+    ({ current, next }) => {
+      if (!latest.current || (!leavingForLocale() && !isStatementConsentDeparture(current, next))) return false;
+      returnFocus.current =
+        leavingForLocale()?.opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      resolved.current = false;
+      leaving.current = false;
+      return true;
+    },
+    [leavingForLocale],
+  );
   const blocker = useBlocker({
     shouldBlockFn,
     disabled: !active,

@@ -143,6 +143,11 @@ while the browser stays at the Storybook URL. Use this for destinations that bel
 Populate each reachable fixture destination, including covers and domain relationships. Contract-shaped synthetic
 fixtures are allowed and labelled; recorded responses and native execution remain different evidence.
 
+The toolbar sets the starting language. An in-page language change goes through the real router and its draft
+guards. On browsers with the Navigation API, the preview accepts the approved document URL into memory history,
+switches the frame locale and remounts the routed surface. The recording and query client survive that change.
+Use the real page's language control and verify the destination, including Back, in the same canvas.
+
 For a jump to a separately maintained example, link to its canonical story. A story jump starts the target story's
 fixture and interaction setup. Use `LinkTo` or `linkTo` for a preview control, `withLinks` for elements explicitly
 annotated in a story, or `hrefTo` to supply an anchor URL. Preserve opening in a new tab.

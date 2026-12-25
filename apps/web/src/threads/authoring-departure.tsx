@@ -295,14 +295,7 @@ export function AuthoringDepartureProvider({
   }, [navigation, session]);
 
   useLayoutEffect(
-    () =>
-      registerLocaleDeparture?.(() =>
-        navigation.block(
-          'current locale',
-          'different locale',
-          document.activeElement instanceof HTMLElement ? document.activeElement : null,
-        ),
-      ),
+    () => registerLocaleDeparture?.((opener) => navigation.block('current locale', 'different locale', opener)),
     [navigation, registerLocaleDeparture],
   );
 
