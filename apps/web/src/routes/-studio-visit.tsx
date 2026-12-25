@@ -829,7 +829,7 @@ function BookStudioVisit({
       ) : (
         <StudioMessage message={result.error.message}>
           {result.error.kind === 'unavailable' && source && csrfToken && opened.viewer.accountId === accountId ? (
-            <HostedWithdrawalEntry owner={opened} source={source} csrfToken={csrfToken} locale={locale}>
+            <HostedWithdrawalEntry owner={opened} bookHref={bookHref} source={source} csrfToken={csrfToken} locale={locale}>
               {recovery}
             </HostedWithdrawalEntry>
           ) : (

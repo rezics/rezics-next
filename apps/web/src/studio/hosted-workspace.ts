@@ -15,6 +15,7 @@ import {
   hostedOpeningRevisionId,
   hostedOpeningVisibility,
   sameHostedViewer,
+  releaseWasReplaced,
 } from './hosted-contract';
 import type {
   HostedOwnerBook,
@@ -410,12 +411,16 @@ export async function openHostedStudio(
           'uncertain',
           'The release was accepted but its current publication could not be refreshed. Retry to recover it.',
         );
-      if (freshOwner.value.item.publicationId !== result.value.revision.revisionId)
+      const nextPublicationId = result.value.revision.revisionId;
+      if (releaseWasReplaced(publicationId, nextPublicationId, freshOwner.value.item.publicationId)) {
+        pendingPublication = null;
+        return { ok: false, error: { kind: 'stale', message: '', replacedPublicationId: nextPublicationId } };
+      }
+      if (freshOwner.value.item.publicationId !== nextPublicationId)
         return hostedFailure(
           'uncertain',
           'The release was accepted but the owner read did not expose its publication. Retry to recover it.',
         );
-      const nextPublicationId = result.value.revision.revisionId;
       if (review.withdrawal) {
         // The current native release selects discovery. An exact historical receipt alone cannot confirm removal.
         const visible = await book.readPublication(options.catalogueId, requestSignal);

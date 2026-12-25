@@ -4,6 +4,7 @@ import {
   hostedOpeningRevisionId,
   hostedOpeningVisibility,
   sameHostedViewer,
+  releaseWasReplaced,
   type HostedOwnedBook,
   type HostedOwnerViewer,
 } from './hosted-contract';
@@ -75,7 +76,7 @@ export async function reviewWithdrawal(
 export async function withdrawRelease(
   intent: WithdrawalIntent,
   signal: AbortSignal,
-): Promise<{ revisionId: string } | 'stale' | 'denied' | 'uncertain'> {
+): Promise<{ revisionId: string } | { replacedPublicationId: string } | 'stale' | 'denied' | 'uncertain'> {
   const { review, idempotencyKey, csrfToken, locale } = intent;
   const { catalogueId, expectedRevisionId, expectedPublicationId, expectedViewer } = review;
   const result = await publishHostedBook({
@@ -109,10 +110,12 @@ export async function withdrawRelease(
     signal.aborted ||
     !owner.ok ||
     !sameHostedViewer(owner.value.viewer, expectedViewer) ||
-    owner.value.item.catalogueId !== catalogueId ||
-    owner.value.item.publicationId !== revision.revisionId
+    owner.value.item.catalogueId !== catalogueId
   )
     return 'uncertain';
+  if (releaseWasReplaced(expectedPublicationId, revision.revisionId, owner.value.item.publicationId))
+    return { replacedPublicationId: revision.revisionId };
+  if (owner.value.item.publicationId !== revision.revisionId) return 'uncertain';
   const current = await currentReleaseExtent(catalogueId, revision.revisionId, signal, expectedRevisionId);
   return current === 'empty' ? { revisionId: revision.revisionId } : 'uncertain';
 }
