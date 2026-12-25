@@ -272,12 +272,15 @@ export const SignedOut: Story = {
     const { canvas, header } = await shellReady(context);
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
     await expect(await header.findByRole('link', { name: m.account_sign_in() })).toHaveAttribute('href', signIn);
-    await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
+    await expect(creationTrigger(context.canvasElement)).toBeVisible();
     const name = compactPhone() ? m.shell_you() : m.account_menu();
     const trigger = canvas.getByRole('button', { name });
     await userEvent.click(trigger);
     const menu = within(await within(document.body).findByRole('dialog', { name }));
-    await expect(menu.getByRole('link', { name: m.shell_sign_up() })).toHaveAttribute('href', `${signIn}&screen=signup`);
+    await expect(menu.getByRole('link', { name: m.shell_sign_up() })).toHaveAttribute(
+      'href',
+      `${signIn}&screen=signup`,
+    );
     await expect(menu.getByRole('button', { name: m.shell_theme() })).toBeVisible();
     await expect(menu.getByRole('button', { name: new RegExp(m.shell_language()) })).toBeVisible();
     await closeToTrigger(trigger);
@@ -366,10 +369,11 @@ export const CreationActions: Story = {
   render: () => <ShellPreview session="signed-in" />,
   play: async (context) => {
     const { trigger, menu } = await openCreate(context);
-    await expect(await menu.findByRole('link', { name: m.studio_workspace_create() })).toHaveAttribute(
+    await expect(await menu.findByRole('link', { name: m.studio_account_create() })).toHaveAttribute(
       'href',
       `/${getLocale()}/studio?section=create`,
     );
+    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
     await expect(menu.getByRole('link', { name: m.shell_global_discussion() })).toBeVisible();
     await expect(await menu.findByRole('link', { name: m.library_collection_new() })).toHaveAttribute(
       'href',
@@ -417,18 +421,17 @@ export const CreationMenuPreparing: Story = {
 export const CreationMenuSignedOut: Story = {
   render: () => <ShellPreview visitor="Signed Out" />,
   play: async (context) => {
-    if (!compactPhone()) {
-      const { header } = await shellReady(context);
-      await expect(header.queryByRole('button', { name: m.shell_create() })).toBeNull();
-      return;
-    }
     const { trigger, menu } = await openCreate(context);
-    const signIn = `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}${previewPath}`)}`;
-    await expect(menu.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute('href', signIn);
-    await expect(menu.getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
+    await expect(menu.getByRole('link', { name: m.studio_account_create() })).toHaveAttribute(
       'href',
-      `${signIn}&screen=signup`,
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio?section=create`)}`,
     );
+    await expect(menu.getByRole('link', { name: m.studio_title() })).toHaveAttribute(
+      'href',
+      `/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/studio`)}`,
+    );
+    await expect(menu.getByRole('link', { name: m.shell_global_discussion() })).toBeVisible();
+    await expect(menu.queryByRole('link', { name: m.library_collection_new() })).toBeNull();
     await closeToTrigger(trigger);
   },
 };

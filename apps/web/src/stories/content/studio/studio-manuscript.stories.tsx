@@ -137,7 +137,9 @@ export const EmptyAuthor: Story = {
   render: () => <ManuscriptPage scenario="empty" />,
   play: async ({ canvasElement }) => {
     const workspace = await manuscript(canvasElement);
-    await expect(within(canvasElement).getByText(m.studio_books_empty())).toBeVisible();
+    const books = within(canvasElement).getByRole('region', { name: m.studio_books_heading() });
+    await expect(within(books).queryByRole('list')).toBeNull();
+    await expect(workspace.getByText(m.studio_workspace_private_help())).toBeVisible();
     await expect(workspace.getByRole('button', { name: copy().newBook })).toBeEnabled();
     await expect(workspace.queryByRole('form')).toBeNull();
   },

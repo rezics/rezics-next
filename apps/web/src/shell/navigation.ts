@@ -18,6 +18,8 @@ export type NavigationContribution = Readonly<
     icon?: LucideIcon;
     match?: 'exact' | 'prefix' | 'query';
     signedIn?: boolean;
+    /** Offer this static creation destination through sign-in without probing private capabilities. */
+    guestSignIn?: boolean;
     /** Preserve an existing desktop-only destination without adding it to phone menus. */
     desktopOnly?: boolean;
     /** Keep a disabled destination visible when its existing operation is not offered. */

@@ -1,6 +1,6 @@
 # Studio
 
-In **My Books**, choose **New book** to [write an original Book](manuscript-workspace.md).
+In **Works**, choose **New book** to [write an original Book](manuscript-workspace.md).
 The opening and chapters are private documents. Saving a chapter, choosing a version for the outline
 and releasing that version are separate steps. None requires a discussion.
 
@@ -8,7 +8,7 @@ An author can also [start from a discussion or include a Post](#hosted-author-in
 The Post keeps its own author and access rules, including when it appears beside original chapters.
 The device drafts and discussion composer below apply to Post drafts.
 
-Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) on the Studio overview or in its menu.
+Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) in the Studio menu.
 Find a discussion or review by title on each page and open its public reply count to read the replies. For an individual Book's publication history, use Insights.
 
 ## Conversations
@@ -97,9 +97,10 @@ Import leaves publication and reuse consent unchanged.
 
 ## Creator center
 
-The signed-in Create and account menus enter `/studio`. Overview offers the most recently saved eligible
-discussion opening on the loaded account page and New draft when the visit can create. It also shows up to
-three Books in native inventory order. The two reads settle and retry independently. The overview never reads
+Choose Studio from Create or the signed-in account menu. Guests return to `/studio` after sign-in.
+Overview shows up to three Books in native inventory order. Select a title for Book Studio, Chapter drafts
+for a manuscript’s saved chapters, or Manage books for Works. Discussion drafts offers the most recently
+saved eligible discussion opening on the loaded account page and New draft when the visit can create. The two reads settle and retry independently. The overview never reads
 manuscript bodies or device storage. A preparing draft list, sparse Book page or incomplete coverage cannot
 establish that the account has no work.
 
