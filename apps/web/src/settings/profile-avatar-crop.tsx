@@ -2,10 +2,12 @@ import { useId } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { avatarCropBounds, avatarCropMaxZoom } from './profile-avatar-crop.ts';
 import type { ProfileAvatarUpload } from './profile-avatar-upload';
 
 type CropState = ReturnType<ProfileAvatarUpload['snapshot']>;
+const percent = { style: 'unit', unit: 'percent', unitDisplay: 'narrow' } as const;
 
 function sliderValue(value: number | readonly number[], fallback: number): number {
   return typeof value === 'number' ? value : (value[0] ?? fallback);
@@ -27,6 +29,8 @@ export function ProfileAvatarCrop({
   const zoomId = useId();
   if (!state.url || !state.crop || (state.phase !== 'crop' && state.phase !== 'exporting')) return null;
   const { width, height, position } = state.crop;
+  const locale = getLocale();
+  const number = new Intl.NumberFormat(locale, percent);
   const bounds = avatarCropBounds({ width, height }, position);
   const zoomLimit = avatarCropMaxZoom({ width, height });
   const controlsDisabled = disabled || state.phase === 'exporting';
@@ -62,11 +66,13 @@ export function ProfileAvatarCrop({
           <div className="flex justify-between gap-2 text-sm">
             <span id={horizontalId}>{m.settings_profile_crop_horizontal()}</span>
             <output aria-hidden="true" className="tabular-nums text-muted-foreground">
-              {position.horizontal}%
+              {number.format(position.horizontal)}
             </output>
           </div>
           <Slider
             aria-labelledby={horizontalId}
+            locale={locale}
+            format={percent}
             className="w-full"
             disabled={controlsDisabled}
             min={0}
@@ -80,11 +86,13 @@ export function ProfileAvatarCrop({
           <div className="flex justify-between gap-2 text-sm">
             <span id={verticalId}>{m.settings_profile_crop_vertical()}</span>
             <output aria-hidden="true" className="tabular-nums text-muted-foreground">
-              {position.vertical}%
+              {number.format(position.vertical)}
             </output>
           </div>
           <Slider
             aria-labelledby={verticalId}
+            locale={locale}
+            format={percent}
             className="w-full"
             disabled={controlsDisabled}
             min={0}
@@ -98,11 +106,13 @@ export function ProfileAvatarCrop({
           <div className="flex justify-between gap-2 text-sm">
             <span id={zoomId}>{m.settings_profile_crop_zoom()}</span>
             <output aria-hidden="true" className="tabular-nums text-muted-foreground">
-              {position.zoom}%
+              {number.format(position.zoom)}
             </output>
           </div>
           <Slider
             aria-labelledby={zoomId}
+            locale={locale}
+            format={percent}
             className="w-full"
             disabled={controlsDisabled || zoomLimit <= 100}
             min={100}
