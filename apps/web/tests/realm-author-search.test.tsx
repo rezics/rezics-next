@@ -39,12 +39,15 @@ function setup(kind: RealmAuthorKind, mode: 'ok' | 'denied' | 'retired' | 'stale
       const entry = replies
         ? {
             id: postId,
+            authorId: author,
             createdAt: at,
             body: fromPlainText('A signed reply'),
             thread: { id: threadId, title: 'Clockwork' },
           }
         : {
             id: threadId,
+            kind,
+            authorId: author,
             createdAt: at,
             title: 'Clockwork',
             firstPost: { availability: 'available', body: fromPlainText('A signed opening') },
@@ -115,6 +118,18 @@ test('sparse and invalid continuations retain the chosen Realm, author and kind'
   }
 });
 
+test('a personal Realm page resolves no handle and carries only the selected Realm and history filters', async () => {
+  const fields = { realm, author: '', scope: 'self' as const, kind: 'reply' as const, order: 'oldest' as const };
+  const url = new URL(realmAuthorHref('en', fields), 'https://web.test');
+  expect(url.searchParams.has('author')).toBeFalse();
+  expect(parseRealmAuthor(Object.fromEntries(url.searchParams))).toEqual({ valid: true, fields });
+  const { client, requests } = setup('reply');
+  const result = await loadRealmAuthor(client, 'en', fields, new AbortController().signal, author);
+  expect(result).toMatchObject({ state: 'ready', entries: [{ id: postId }] });
+  expect(requests.map((request) => request.pathname)).toEqual([`/v1/realms/${realm}`, `/v1/accounts/${author}/posts`]);
+  expect(requests[1]!.searchParams.get('order')).toBe('oldest');
+});
+
 test('invalid public selections cannot widen into a different search', () => {
   for (const fields of [
     { realm: ['x'] },
@@ -122,6 +137,8 @@ test('invalid public selections cannot widen into a different search', () => {
     { author: 'a/b' },
     { kind: 'article' },
     { cursor: 'old' },
+    { realm, author: 'Alice', scope: 'self' },
+    { realm: 'reader-club', scope: 'self' },
   ])
     expect(parseRealmAuthor(fields).valid).toBeFalse();
   expect(parseRealmAuthor({ realm: 'reader-club', author: '@Alice' }).fields).toEqual({

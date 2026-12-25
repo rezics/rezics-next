@@ -18,7 +18,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { ChevronDownIcon, MessageSquarePlusIcon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
 import { ThreadPageNavigation } from './thread-page-navigation';
@@ -266,6 +266,7 @@ export function ThreadReading({
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
+  const router = useRouter();
   const { cursor, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
@@ -304,13 +305,13 @@ export function ThreadReading({
   const arrival = useRef<ReturnType<typeof beginPostArrival> | undefined>(undefined);
   useLayoutEffect(() => {
     if (!exactPost) return;
-    const visit = beginPostArrival(window, exactPost);
+    const visit = beginPostArrival(window, exactPost, router.history);
     arrival.current = visit;
     return () => {
       visit.release();
       arrival.current = undefined;
     };
-  }, [exactPost, location.href, location.state.__TSR_key]);
+  }, [exactPost, location.href, location.state.__TSR_key, router]);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
   const focusedLocation = useRef<string | undefined>(undefined);

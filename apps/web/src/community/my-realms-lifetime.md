@@ -71,8 +71,8 @@ replacement row.
 
 The existing caller, Query object, page, session, source, locale and credential fences also govern the selected
 review, readback and retry. Exposure or presentation retirement discards the selection and fences late effects.
-Returning from entry or management obtains a fresh admitted inventory page. Browser Back restores the exact
-entry or management link under the same viewer and session. If that link is no longer admitted, focus moves to
+Returning from entry, My contributions or management obtains a fresh admitted inventory page. Browser Back restores the exact
+entry, contributions or management link under the same viewer and session. If that link is no longer admitted, focus moves to
 the page heading. Deliberate focus or input while the page is loading takes precedence. The browser keeps only
 the originating history entry, link key and session identity in memory. The private SSR/hydration boundary above
 still applies.
@@ -113,7 +113,8 @@ Keyboard Next, Previous and First transfer focus to the newly admitted heading o
 the request and the reader has not focused or pointed elsewhere. Retirement clears the pending focus effect.
 
 Decision: current-entry rows lead with the supplied identity, description and independently admitted Open/Manage
-choices. Optional media states remain visible as secondary information; a missing image never changes action advice.
+choices. My contributions follows admitted entry. A denied management action alone does not need
+a membership disclosure. If another membership decision needs explanation, keep its advice together. Optional media states remain visible as secondary information; a missing image never changes action advice.
 Leave is a separate row action that places one review immediately after its control in the same row footer,
 following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
 Opening preserves trigger focus and viewport; Tab reaches the local review actions. Only explicit Cancel or Discard
@@ -130,3 +131,20 @@ Pointer and keyboard opening, switching Realms, confirmation, pending standing, 
 explicit Cancel/Discard and page/session retirement retain that placement and focus contract. These states leave
 the existing immutable selected episode and command controller unchanged. Illustrative interaction fixtures remain
 labelled; integrated native, privacy and growth acceptance is deferred to the dev verifier.
+
+
+## My contributions
+
+The signed-in reader enters from an admitted membership row or the current readable Realm home. They
+can also leave a denied manager activity report for this separate read. The link selects the exact Realm and
+`scope=self` at `/search/realm-author`. It carries no author handle or Account identity. The server identifies
+the author from [the same reader and credential](../search/scoped-search-session.md) and rejects an absent,
+anonymous or mismatched reader. Public handle searches remain a separate selection. Changing readers retires
+the previous rows and pending return focus.
+
+Show one native slice of discussions, reviews or replies by creation time. Include readable history before the
+current membership episode. Each type or order starts a fresh slice. Keep reading through an empty page with
+a continuation. An expired continuation restarts the same choice. Do not infer membership, reward eligibility,
+posting permission or a complete count from [the author page](../../../../services/kernel/src/content/README.md#public-author-contribution-context).
+The linked Realm and its discussions offer current participation choices under their own authority. A reply
+opens its exact thread and post. Back re-reads the same selection and returns to the same surviving result.

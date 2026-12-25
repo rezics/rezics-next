@@ -133,10 +133,17 @@ const meta = {
         await expect(open).toHaveAttribute('href', `/${getLocale()}/realms/${realm.realmId}`);
       } else await expect(open).toBeNull();
       await expect(row.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+      const contributions = row.queryByRole('link', { name: m.my_realms_contributions() });
+      if (realm.current.actions.enter.state === 'available') await expect(contributions).toBeVisible();
+      else await expect(contributions).toBeNull();
+      if (realm.current.actions.leave.state === 'available' && args.currentController?.ready) {
+        await expect(row.queryByText(m.realm_membership_label(), { selector: 'summary' })).toBeNull();
+        continue;
+      }
       const membership = row.getByText(m.realm_membership_label(), { selector: 'summary' });
       await expect(membership.closest('details')).not.toHaveAttribute('open');
       if (realm.current.actions.leave.state !== 'available') {
-        await expect(membership.closest('details')).toContainElement(row.getByText(m.realm_leave_owner_required()));
+        await expect(membership.closest('details')).toContainElement(row.getByText(m.my_realms_leave_owner()));
       }
       await userEvent.click(membership);
       await waitFor(() =>
@@ -156,7 +163,7 @@ const meta = {
         within(review as HTMLElement).getByRole('button', { name: m.realm_leave_retry_same() }),
       ).toBeVisible();
     } else {
-      await expect(canvas.getByText(m.realm_leave_owner_required())).toBeVisible();
+      await expect(canvas.getByText(m.my_realms_leave_owner())).toBeVisible();
       await expect(canvas.queryByRole('button', { name: m.realm_leave() })).toBeNull();
     }
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
@@ -299,6 +306,7 @@ export const RoutedWithheldDestination: Story = {
     await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
     await expect(view.queryByRole('link', { name: interfaceRealmTitle })).toBeNull();
     await expect(view.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.my_realms_contributions() })).toBeNull();
     await expect(view.getByRole('button', { name: m.realm_leave() })).toBeVisible();
     await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toBeVisible();
     await expect(view.getByText(m.my_realms_action_prohibited({ action: m.my_realms_open() }))).toBeVisible();

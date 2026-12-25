@@ -195,10 +195,14 @@ test('rendered current rows expose only admitted destinations and retain supplie
         const actionLinks = [...row.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/gu)];
         expect(actionLinks.map(([, , label]) => label)).toEqual([
           realm.name,
+          m.my_realms_contributions({}, { locale }),
           m.my_realms_manage({}, { locale }),
         ]);
         expect(actionLinks[0]![1]).toContain(`href="/${locale}/realms/${realm.realmId}"`);
-        expect(actionLinks[1]![1]).toContain(`href="/${locale}/realms/${realm.realmId}/members"`);
+        expect(actionLinks[1]![1]).toContain(
+          `href="/${locale}/search/realm-author?realm=${realm.realmId}&amp;scope=self"`,
+        );
+        expect(actionLinks[2]![1]).toContain(`href="/${locale}/realms/${realm.realmId}/members"`);
         for (const [, attributes] of actionLinks) expect(attributes).not.toMatch(/\brole=/u);
         expect(row).not.toContain('<button'); // Explanatory read-only copy is not a Leave action.
         expect(row).not.toContain(m.realm_appearance_no_image({}, { locale }));

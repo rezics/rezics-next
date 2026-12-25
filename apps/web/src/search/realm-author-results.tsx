@@ -1,4 +1,6 @@
 import { AuthorOrder } from '../accounts/public-profile/contribution-windows/controls';
+import { ContributionLink } from '../accounts/public-profile/contribution-windows/route';
+import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
 import { ArrowRight } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -15,6 +17,21 @@ export function RealmAuthorResults({
   result: RealmAuthorResult;
 }) {
   const options = { locale };
+  const self = fields.scope === 'self';
+  const base = {
+    realm: result.state === 'ready' ? result.realmId : fields.realm,
+    ...(fields.scope ? { scope: fields.scope } : { author: result.state === 'ready' ? result.handle : fields.author }),
+    kind: fields.kind,
+  };
+  const first = { ...base, ...(fields.order ? { order: fields.order } : {}) };
+  const restart = (
+    <ContributionLink
+      className="inline-flex min-h-11 items-center text-primary underline"
+      href={realmAuthorHref(locale, first)}
+    >
+      {self ? m.board_directory_restart({}, options) : m.discovery_restart_action({}, options)}
+    </ContributionLink>
+  );
   if (result.state !== 'ready') {
     const copy =
       result.state === 'missing-author'
@@ -27,65 +44,82 @@ export function RealmAuthorResults({
     return (
       <div role="status">
         <p>{copy}</p>
-        {result.state === 'restart' && (
-          <a
-            className="mt-2 inline-flex min-h-11 items-center text-primary underline"
-            href={realmAuthorHref(locale, {
-              realm: fields.realm,
-              author: fields.author,
-              kind: fields.kind,
-              ...(fields.order ? { order: fields.order } : {}),
-            })}
-          >
-            {m.discovery_restart_action({}, options)}
-          </a>
-        )}
+        {result.state === 'restart' && restart}
       </div>
     );
   }
   return (
-    <section aria-label={m.search_results({}, options)} className="space-y-4">
-      <h2 className="break-words text-xl font-semibold">
-        {m.search_realm_author_results({ handle: result.handle, realm: result.realmTitle }, options)}
-      </h2>
+    <section aria-label={self ? result.realmTitle : m.search_results({}, options)} className="space-y-3">
+      {self ? (
+        <>
+          <p className="text-sm text-muted-foreground">{m.my_realms_contributions_hint({}, options)}</p>
+          <nav aria-label={m.search_result_kind({}, options)} className="flex flex-wrap gap-x-5 border-b text-sm">
+            {(
+              [
+                ['discussion', m.board_directory_discussion({}, options)],
+                ['review', m.board_directory_reviews({}, options)],
+                ['reply', m.search_realm_author_replies({}, options)],
+              ] as const
+            ).map(([kind, label]) => (
+              <ContributionLink
+                key={kind}
+                href={realmAuthorHref(locale, { ...first, kind })}
+                aria-current={kind === fields.kind ? 'page' : undefined}
+                className="inline-flex min-h-11 items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-current aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+              >
+                {label}
+              </ContributionLink>
+            ))}
+          </nav>
+        </>
+      ) : (
+        <h2 className="break-words text-xl font-semibold">
+          {m.search_realm_author_results({ handle: result.handle, realm: result.realmTitle }, options)}
+        </h2>
+      )}
       <AuthorOrder
         locale={locale}
         oldest={fields.order === 'oldest'}
-        destination={(oldest) =>
-          realmAuthorHref(locale, {
-            realm: result.realmId,
-            author: result.handle,
-            kind: fields.kind,
-            ...(oldest ? { order: 'oldest' } : {}),
-          })
-        }
+        destination={(oldest) => realmAuthorHref(locale, { ...base, ...(oldest ? { order: 'oldest' } : {}) })}
       />
       <PublicResultWindow
         locale={locale}
+        headingLevel={self ? 2 : 3}
         state={
           result.entries.length
             ? { kind: 'results', rows: <RealmAuthorRows result={result} locale={locale} /> }
             : result.next
-              ? { kind: 'sparse', title: m.search_realm_author_page_empty({}, options) }
-              : { kind: 'empty' }
+              ? { kind: 'sparse' }
+              : self
+                ? { kind: 'empty', title: m.my_realms_contributions_empty({}, options) }
+                : { kind: 'empty' }
         }
         navigation={
-          result.next && (
-            <a
-              className="inline-flex min-h-11 items-center gap-2 text-primary underline"
-              href={realmAuthorHref(locale, {
-                ...fields,
-                realm: result.realmId,
-                author: result.handle,
-                cursor: result.next,
-              })}
-            >
-              {m.public_account_next({}, options)}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </a>
+          (result.next || fields.cursor) && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {fields.cursor && restart}
+              {result.next && (
+                <ContributionLink
+                  className="ms-auto inline-flex min-h-11 items-center gap-2 text-primary underline"
+                  href={realmAuthorHref(locale, { ...first, cursor: result.next })}
+                >
+                  {m.public_account_next({}, options)}
+                  <ArrowRight className="size-4" aria-hidden="true" />
+                </ContributionLink>
+              )}
+            </div>
           )
         }
       />
+      {self && (
+        <ContributionLink
+          href={realmDiscussionsHref(locale, result.realmId)}
+          className="inline-flex min-h-11 items-center gap-1 text-sm hover:underline"
+        >
+          {m.rw_discover_all({}, options)}
+          <ArrowRight aria-hidden="true" className="size-4" />
+        </ContributionLink>
+      )}
     </section>
   );
 }

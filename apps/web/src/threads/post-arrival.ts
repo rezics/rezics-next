@@ -1,8 +1,12 @@
+import type { AnyRouter } from '@tanstack/react-router';
+
 /** Browser history can restore a scroll offset after the reader has already focused the reply. */
-export function beginPostArrival(view: Window, post: string) {
+export function beginPostArrival(view: Window, post: string, history?: AnyRouter['history']) {
   const { document } = view;
   const href = view.location.href;
   const entry = view.history.state?.__TSR_key;
+  // Embedded readers have their own routed history. Retire on either a route or a document change.
+  const route = history?.location;
   const owner = new AbortController();
   const { signal } = owner;
   let frame: number | undefined;
@@ -25,12 +29,15 @@ export function beginPostArrival(view: Window, post: string) {
 
   function place(target: HTMLElement, admitted: () => boolean) {
     const fragment = `post-${post}`;
-    const values = new URLSearchParams(view.location.search).getAll('post');
-    if (values.length !== 1 || values[0] !== post || view.location.hash !== '#' + fragment) return release();
+    const location = route ?? view.location;
+    const values = new URLSearchParams(location.search).getAll('post');
+    if (values.length !== 1 || values[0] !== post || location.hash !== '#' + fragment) return release();
     const current = () =>
       !signal.aborted &&
       view.location.href === href &&
       view.history.state?.__TSR_key === entry &&
+      (!route ||
+        (history?.location.href === route.href && history.location.state.__TSR_key === route.state.__TSR_key)) &&
       admitted() &&
       target.isConnected &&
       target.id === fragment &&

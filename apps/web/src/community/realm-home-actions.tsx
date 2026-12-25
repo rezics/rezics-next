@@ -110,8 +110,21 @@ export function RealmHomeActions({
         });
     }
     return (
-      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="community-home-actions">
+      <div className="flex min-w-0 flex-wrap items-start justify-end gap-2" data-slot="community-home-actions">
         {startDiscussion()}
+        {session === 'signed-in' && discussion?.current() && discussion.observation.viewer.state === 'member' && (
+          <Link
+            to="/search/realm-author"
+            search={{ realm: targetId, scope: 'self' }}
+            preload={false}
+            className={directoryLinkClass}
+            onClick={guardDiscussion}
+            onAuxClick={guardDiscussion}
+            onContextMenu={guardDiscussion}
+          >
+            {m.my_realms_contributions()}
+          </Link>
+        )}
         {templateMode !== 'off' ? (
           <Link
             to="/templates"
