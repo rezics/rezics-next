@@ -129,7 +129,22 @@ test('Buyer receipt shows recorded charge and truthful payment/access state', as
     expect(await receipt(unchanged)).toContain('$12.96');
     expect(calls.some((call) => new URL(call.url).pathname.startsWith('/v1/offers'))).toBe(false);
 
-    current = { ...(current as object), active: false, revokedAt: '2026-11-01T00:00:00Z', revokeReason: 'refund' };
+    const associated = current as object;
+    for (const conflict of [
+      { offerId: paid.order.id },
+      { contentEdition: null },
+      { contentEdition: { ...fixedEditionTerms, saleTermsReference: 'another-sale' } },
+    ]) {
+      current = { ...associated, ...conflict };
+      const inconsistent = await load();
+      expect(inconsistent.entitlement).toEqual({ kind: 'unavailable' });
+      expect(inconsistent.canUseBenefit).toBe(false);
+      expect(await receipt(inconsistent)).toContain(m.order_access_recovery_action());
+    }
+    current = { ...associated, revokeReason: 'refund' };
+    expect((await load()).entitlement).toEqual({ kind: 'current', active: false });
+
+    current = { ...associated, active: false, revokedAt: '2026-11-01T00:00:00Z', revokeReason: 'refund' };
     const revoked = await load();
     const refunded = await receipt(revoked, 'canceled');
     expect(refunded).toContain(m.order_paid());
