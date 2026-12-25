@@ -1,5 +1,5 @@
 /** Presentation only. Never put credentials, identities, route data or native capabilities here. */
-export type LoginMethod = 'password' | 'passkey' | 'autofill' | 'authenticator';
+export type LoginMethod = 'password' | 'passkey' | 'autofill' | 'authenticator' | 'saved';
 export type LoginPhase =
   | 'options'
   | 'prompt'

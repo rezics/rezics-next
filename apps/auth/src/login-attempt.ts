@@ -37,11 +37,17 @@ export class LoginAttempt {
     this.pageGeneration += 1;
     const token = {
       method,
-      phase: (method === 'password' || method === 'authenticator' ? 'dispatched' : 'options') as LoginPhase,
+      phase: (method === 'password' || method === 'authenticator' || method === 'saved'
+        ? 'dispatched'
+        : 'options') as LoginPhase,
     };
     const observe = (phase: LoginPhase) => {
       if (!isCurrent() || method === 'continue') return;
       token.phase = phase;
+      if (method === 'saved' && phase === 'acknowledged') {
+        this.record = null;
+        return;
+      }
       this.record = { method, phase };
       if (phase === 'unknown') this.onUnknown?.(this.record);
     };
@@ -104,14 +110,22 @@ export function useLoginJourney(initialHistory: LoginReturnHistory = []) {
   const [records, setRecords] = useState<LoginReturnHistory>(initialHistory);
   useLayoutEffect(() => {
     let current: LoginAttempt | null = null;
+    // The active choice already explains uncertainty. Publish it as history
+    // only when leaving this journey, even if another method ran in between.
+    let unresolved: LoginReturnRecord | null = null;
     const remember = () => {
+      const earlier = unresolved;
+      unresolved = null;
       const record = current?.snapshot();
-      if (record) setRecords((previous) => retainLoginHistory(previous, record));
+      if (earlier) setRecords((previous) => retainLoginHistory(previous, earlier));
+      if (record && record !== earlier) setRecords((previous) => retainLoginHistory(previous, record));
     };
     const replace = (restored = false) => {
       remember();
       current?.retire();
-      current = new LoginAttempt((record) => setRecords((previous) => retainLoginHistory(previous, record)));
+      current = new LoginAttempt((record) => {
+        unresolved ??= record;
+      });
       setJourney({ key: ++sequence.current, query: history.location.search, attempt: current, restored });
     };
     const leave = () => {
