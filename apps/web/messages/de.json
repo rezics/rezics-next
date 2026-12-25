@@ -190,6 +190,8 @@
   "account_security_settings": "Sicherheitseinstellungen",
   "account_security_unavailable": "Sicherheitseinstellungen nicht verfügbar",
   "account_sign_in": "Anmelden",
+  "account_sign_in_interrupted": "Diese Anmeldung ist nicht mehr gültig",
+  "account_sign_in_restart": "Falls du die Anmeldung in einem anderen Tab begonnen hast, schließe sie dort ab. Melde dich sonst erneut an und wähle ein Konto aus.",
   "account_sign_out": "Abmelden",
   "account_switch": "Konto wechseln",
   "acctdirectory_details": "Details zu {handle}",

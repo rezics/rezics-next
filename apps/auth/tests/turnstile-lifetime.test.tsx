@@ -891,7 +891,7 @@ test('Standard password signup keeps handle privacy, unsupported rate limits, ou
       } else {
         const alert = page.ui.host.querySelector('[role=alert]')!;
         expect(page.ui.host.querySelector(`nav a[href="/login${page.query}"]`)).not.toBeNull();
-        expect(page.ui.host.querySelector(`nav a[href="/recovery${page.query}"]`)).not.toBeNull();
+        expect(page.ui.host.querySelector('nav a[href="/recovery"]')).not.toBeNull();
         expect(page.ui.host.querySelector('input')).toBeNull();
         if (status === 409) expect(alert.textContent).not.toContain('reader@example.test');
         else {
@@ -1068,7 +1068,7 @@ test('created accounts keep sign-in failure feedback and finish through login wi
       expect(page.ui.host.querySelector('input')).toBeNull();
       const login = page.ui.host.querySelector<HTMLAnchorElement>('a[href^="/login"]')!;
       expect(login.getAttribute('href')).toBe(`/login${page.query}`);
-      expect(page.ui.host.querySelector('a[href^="/recovery"]')!.getAttribute('href')).toBe(`/recovery${page.query}`);
+      expect(page.ui.host.querySelector('a[href^="/recovery"]')!.getAttribute('href')).toBe('/recovery');
       await flush(() => page.router.history.push(login.getAttribute('href')!));
       await flush(() => page.router.load());
       expect(adviceQueries.at(-1)).toBe(page.query);

@@ -47,3 +47,15 @@ export function DependencyUnavailablePage({
     />
   );
 }
+
+export function InterruptedSignInPage({ locale, signInHref }: { locale: Locale; signInHref: string }) {
+  return (
+    <RouteState
+      kind="error"
+      locale={locale}
+      heading={m.account_sign_in_interrupted({}, { locale })}
+      message={m.account_sign_in_restart({}, { locale })}
+      signInHref={signInHref}
+    />
+  );
+}

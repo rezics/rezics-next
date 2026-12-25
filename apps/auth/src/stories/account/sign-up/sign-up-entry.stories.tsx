@@ -10,6 +10,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
+import { storyWebsite, websiteQuery } from '../../support/website-entry';
+import { RecoverySignInNavigation } from '../../../recovery-link';
 import { Route } from '../../../routes/signup';
 import { button, fill, waitFor } from '../../support/auth-story';
 import { installSignupFixture, syntheticSignup, type SignupObservation, type SignupScenario } from './route-fixture';
@@ -52,7 +54,9 @@ function SignupEntry({ scenario, entry = '/signup' }: { scenario: SignupScenario
 
   return (
     <div ref={frame} data-signup-fixture>
-      {installed ? <RouterProvider router={router} /> : null}
+      <RecoverySignInNavigation value={storyWebsite}>
+        {installed ? <RouterProvider router={router} /> : null}
+      </RecoverySignInNavigation>
     </div>
   );
 }
@@ -114,22 +118,17 @@ export const Ready = {
   },
 };
 
-const signedInQuery = '?client_id=showcase&scope=openid&return_to=%2Fwork%2Fseeded';
-
 export const AlreadySignedIn = {
-  render: () => <SignupEntry scenario="already-signed-in" entry={`/signup${signedInQuery}`} />,
+  render: () => <SignupEntry scenario="already-signed-in" entry={`/signup${websiteQuery}`} />,
   play: async ({ canvasElement }: Interaction) => {
     await waitFor(() =>
       [...canvasElement.querySelectorAll('[role="status"]')].some(
-        (status) => status.textContent?.trim() === m.auth_signup_already_signed_in(),
+        (status) => status.textContent?.trim() === m.auth_signup_active_website(),
       ),
     );
     const links = [...canvasElement.querySelectorAll('a')];
-    const continuation = links.find((link) => link.textContent?.trim() === m.auth_signup_continue());
-    if (continuation?.getAttribute('href') !== '/authorize?client_id=showcase&scope=openid')
-      throw new Error('Continue must use the authorization request with its safe parameters.');
-    const switchAccount = links.find((link) => link.textContent?.trim() === m.auth_signup_sign_in());
-    if (switchAccount?.getAttribute('href') !== `/login${signedInQuery}`)
+    const switchAccount = links.find((link) => link.textContent?.trim() === m.auth_login_choose());
+    if (switchAccount?.getAttribute('href') !== `/login${websiteQuery}`)
       throw new Error('The account switch link must retain the original sign-in request.');
     const { adviceReads, registrations, signIns, verificationReady } = observed(canvasElement);
     if (
@@ -192,8 +191,7 @@ export const VerificationFailure = {
 };
 
 export const CreationAcknowledged = {
-  tags: ['!dev'],
-  render: () => <SignupEntry scenario="ready" />,
+  render: () => <SignupEntry scenario="ready" entry={`/signup${websiteQuery}`} />,
   play: async ({ canvasElement }: Interaction) => {
     await beginRegistration(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_signup_created()));

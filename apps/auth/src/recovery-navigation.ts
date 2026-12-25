@@ -19,9 +19,10 @@ export function websiteOrigin(configured: string | undefined): string | null {
   }
 }
 
-export function recoveryEntryHref(query: string, configuredOrigin: string | undefined): string {
+/** Recognize only the Website's browser entry. No request value supplies a navigation origin. */
+export function websiteSignInRequest(query: string, configuredOrigin: string | undefined) {
   const origin = websiteOrigin(configuredOrigin);
-  if (!origin || query.length > 4096) return '/recovery';
+  if (!origin || query.length > 4096) return undefined;
   const fields = new URLSearchParams(query);
   const exactFields = {
     client_id: 'rezics-website',
@@ -29,18 +30,29 @@ export function recoveryEntryHref(query: string, configuredOrigin: string | unde
     response_type: 'code',
     code_challenge_method: 'S256',
   };
-  if (['return_to', 'account_operation', 'management_operation', 'organization_delete'].some((key) => fields.has(key)))
-    return '/recovery';
+  if (
+    ['return_to', 'account_operation', 'management_operation', 'organization_delete', 'reading'].some((key) =>
+      fields.has(key),
+    )
+  )
+    return undefined;
   for (const [key, expected] of Object.entries(exactFields)) {
     const values = fields.getAll(key);
-    if (values.length !== 1 || values[0] !== expected) return '/recovery';
+    if (values.length !== 1 || values[0] !== expected) return undefined;
   }
   for (const key of ['state', 'nonce', 'code_challenge']) {
     const values = fields.getAll(key);
-    if (values.length !== 1 || !oidcValue.test(values[0] ?? '')) return '/recovery';
+    if (values.length !== 1 || !oidcValue.test(values[0] ?? '')) return undefined;
   }
+  const cancellation = new URL('/auth/callback', origin);
+  cancellation.searchParams.set('error', 'access_denied');
+  cancellation.searchParams.set('state', fields.get('state')!);
+  return { cancelHref: cancellation.href };
+}
+
+export function recoveryEntryHref(query: string, configuredOrigin: string | undefined): string {
   // Carry only a navigation marker. Website creates a fresh authorization transaction after recovery.
-  return websiteRecoveryPath;
+  return websiteSignInRequest(query, configuredOrigin) ? websiteRecoveryPath : '/recovery';
 }
 
 export function recoveryContinuation(search: string): RecoveryContinuation | undefined {

@@ -174,7 +174,7 @@ test('persisted return keeps only an unknown outcome, fences late creation, and 
   expect(p.host.textContent).toContain('Your earlier account creation may have completed');
   expect(p.host.querySelector('input[name="password"]')).toBeNull();
   expect(p.host.querySelector<HTMLAnchorElement>(`a[href="/login${query}"]`)).not.toBeNull();
-  expect(p.host.querySelector<HTMLAnchorElement>(`a[href="/recovery${query}"]`)).not.toBeNull();
+  expect(p.host.querySelector<HTMLAnchorElement>('a[href="/recovery"]')).not.toBeNull();
   await flush(() => p.calls[0]!.resolve(Response.json({ accountId: 'created' }, { status: 201 })));
   expect(p.calls.map((call) => call.path)).toEqual(['/signup']);
   expect(p.host.textContent).toContain('Your earlier account creation may have completed');
@@ -263,7 +263,7 @@ test('unavailable advice keeps recovery choices and current viewer changes never
   expect(p.host.textContent).toContain('Account options are unavailable');
   expect(p.host.querySelector('form')).toBeNull();
   expect(p.host.querySelector<HTMLAnchorElement>(`a[href="/login${query}"]`)).not.toBeNull();
-  expect(p.host.querySelector<HTMLAnchorElement>(`a[href="/recovery${query}"]`)).not.toBeNull();
+  expect(p.host.querySelector<HTMLAnchorElement>('a[href="/recovery"]')).not.toBeNull();
 
   await retryAdvice(p, signedInAdvice('current-account-one'));
   expect(p.host.textContent).toContain('An account is signed in');

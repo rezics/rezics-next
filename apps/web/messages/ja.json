@@ -190,6 +190,8 @@
   "account_security_settings": "セキュリティ設定",
   "account_security_unavailable": "セキュリティ設定を利用できません",
   "account_sign_in": "ログイン",
+  "account_sign_in_interrupted": "このログインリクエストは無効です",
+  "account_sign_in_restart": "別のタブでログインを始めた場合は、そのタブで手続きを完了してください。それ以外の場合は、もう一度ログインしてアカウントを選んでください。",
   "account_sign_out": "ログアウト",
   "account_switch": "アカウントを切り替える",
   "acctdirectory_details": "{handle} の詳細",
