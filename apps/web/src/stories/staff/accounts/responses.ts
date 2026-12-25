@@ -52,6 +52,8 @@ function grant(id: string, action: string, valid = '(,)'): Grant {
 
 /** Keep the real routed session and grant editor. Only the Kernel replies are illustrative. */
 export function createAccountResponses(staffViewer: string) {
+  let reinstated = false;
+  const receiptId = '0192f3a0-6c1e-7b2a-9d4e-000000000416';
   let archiveReads = 0;
   const reviewer = { ...employee, id: staffViewer, displayName: 'Rina Chen', handle: 'rina' };
   const page: AccessSnapshot = {
@@ -98,11 +100,20 @@ export function createAccountResponses(staffViewer: string) {
         return Response.json({ verificationRequest: null, viewerActions: [] });
       return Response.json({ code: 'not_found' }, { status: 404 });
     }
+    if (url.pathname === `/v1/accounts/${employee.id}:reinstate`) {
+      const request = new Request(input, init);
+      if (request.method !== 'POST' || !request.headers.has('idempotency-key') || reinstated)
+        return Response.json({ effect_status: 'not_applied' }, { status: 409 });
+      reinstated = true;
+      return Response.json({
+        reinstatement: { accountId: employee.id, state: 'active', minimumAuthnEpoch: '2', receiptId },
+      });
+    }
     if (url.pathname === `/v1/accounts/${employee.id}/lifecycleReview`)
       return Response.json({
         account: { id: employee.id, kind: employee.kind, displayName: employee.displayName, handle: employee.handle },
-        current: { state: 'suspended', minimumAuthnEpoch: '2', fenced: true },
-        actions: [{ action: 'account:reinstate', operationId: 'account.reinstate' }],
+        current: { state: reinstated ? 'active' : 'suspended', minimumAuthnEpoch: '2', fenced: !reinstated },
+        actions: reinstated ? [] : [{ action: 'account:reinstate', operationId: 'account.reinstate' }],
       });
     if (url.pathname === `/v1/accounts/${employee.id}/verification`)
       return Response.json({ verificationRequest: null, viewerActions: [] });
