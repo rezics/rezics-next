@@ -930,6 +930,10 @@ are also tried in filename order before the existing routes, preserving their ex
 recordings override discovered recordings for module answers. Bun tests, Storybook and the dev server discover the
 files automatically once per process, with no shared index or import line.
 
+A catalogue credit opens an account only when the recorded subject matches an active account. Leave unlinked
+credits to the [shared account lookup](src/kernel/fake.ts). The [credit example](tests/edition-work-traversal.test.ts)
+covers an unrelated account and a retired link in the same roster.
+
 The recording check is in `tests/recorded-responses.test.ts`; it type-checks every committed kernel response against `@rezics/client`.
 A file under `src/kernel/recorded/` is a response the recorder received from the kernel; a state the recorder stack cannot produce through the API is a fake route module under `src/kernel/fake/`, never constants written out by `record.ts`.
 Page stories draw subjects from `src/kernel/story-subjects.ts` by ID, and recordings that embed subject labels exist for each story locale.
