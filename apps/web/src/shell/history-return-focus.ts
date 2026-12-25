@@ -22,6 +22,7 @@ type ReturnScope =
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
+  | 'own-drafts'
   | 'staff-accounts'
   | 'staff-tasks'
   | 'published-logs'

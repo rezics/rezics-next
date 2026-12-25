@@ -99,7 +99,14 @@ Register the private list search in the header only for an admitted inventory wi
 when the shell has no mounted list search. Both match words against titles and destination names only on the
 current account page. Neither reads bodies or browser copies. Queries stay out of storage, the address
 and the network. Page navigation stays available even when nothing matches. Enter focuses the first inspectable match. Escape restores the committed header
-query or clears the local finder. Inspection retains the query for the return to its opener. Replacing the page or retiring the visit drops it. When inspection
+query or clears the local finder. Inspection retains the query for the return to its opener. Replacing
+the page or retiring the visit drops it. **Open in Studio** also gives the current browser session one
+in-memory return to this exact history entry. Back requests fresh metadata for the same bounded
+page and viewer epoch. Restore the committed query only if the same Studio opener still matches.
+Restore focus only while the user has not moved it. The handoff keeps the bounded cursor path and
+opener ID without retaining a row, body or command. A session change invalidates it.
+
+When inspection
 fails, focus moves to the exact retry or page reload with the reason attached. Keyboard reload focuses the
 inventory heading. A replacement reader can restore focus only to that heading, and only if inspection held
 focus. A late response leaves focus outside inspection alone.

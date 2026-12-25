@@ -50,6 +50,11 @@ If another session has saved a newer version, **Copy title and plain text** pres
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
 
+After a save conflict in an existing chapter, **Edit latest draft** opens the current saved version of that
+same document. Choose **Stay** to keep the unsaved text or **Discard edit** to fetch the latest version.
+Review the latest text before applying your changes again. Reopening does not retry the failed save
+or update any outline pins.
+
 To recover structured text, reopen the latest private draft and choose **Draft actions** → **Paste body JSON** before
 editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
 images, keeping the current title, licence and Subject references. Review the result before saving.

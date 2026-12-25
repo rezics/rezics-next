@@ -26,6 +26,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const olderFixture = prepareOwnDrafts('older');
 const inventoryFixture = prepareOwnDrafts('inventory');
 const emptyFixture = prepareOwnDrafts('empty');
 const recoveryFixture = prepareOwnDrafts('resume-retry');
@@ -64,9 +65,13 @@ export const Inventory: Story = {
 
 export const StudioRoundTrip: Story = {
   tags: ['interaction'],
-  render: () => <DraftsPage prepareFixture={inventoryFixture} />,
+  render: () => <DraftsPage prepareFixture={olderFixture} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.own_drafts_continue() }));
+    const search = { name: m.rwdraftfind_label() };
+    await userEvent.type(await view.findByRole('searchbox', search), 'ritual{Enter}');
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
     const link = await view.findByRole('link', { name: m.own_drafts_open_studio() });
     link.focus();
     await userEvent.keyboard('{Enter}');
@@ -76,9 +81,11 @@ export const StudioRoundTrip: Story = {
     await expect(body).toHaveTextContent(ownDraftStoryBody);
     canvasElement.ownerDocument.defaultView!.history.back();
     const list = await view.findByRole('list', { name: m.own_drafts_title() });
-    await expect(
-      await within(list).findByRole('link', { name: m.own_drafts_open_studio() }),
-    ).toHaveAccessibleDescription(entry.title!);
+    const returned = await within(list).findByRole('link', { name: m.own_drafts_open_studio() });
+    await expect(returned).toHaveAccessibleDescription(entry.title!);
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(view.getByRole('searchbox', search)).toHaveValue('ritual');
+    await expect(view.getByRole('button', { name: m.own_drafts_previous() })).toBeVisible();
     await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
   },
 };
