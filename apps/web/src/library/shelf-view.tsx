@@ -41,6 +41,7 @@ import {
   shelfColumns,
   shelfHref,
   shelfSort,
+  validateShelfSearch,
   type ShelfDisplay,
   type ShelfLayout,
   type ShelfSize,
@@ -117,7 +118,7 @@ function coverOf(entry: PersonalLibraryEntry) {
 type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
-  managementAdmitted: boolean;
+  shelfReturn: { viewer: string; view: ShelfSearch } | undefined;
   selecting: boolean;
   toggleSelection: () => void;
   correctionAvailable: boolean;
@@ -198,7 +199,8 @@ function EntryMenu({
       onSelect: () => void controls.retryState(entry.subjectId),
     });
   }
-  if (entry.subject && controls.managementAdmitted) {
+  const { shelfReturn } = controls;
+  if (entry.subject && shelfReturn) {
     entries.push({
       type: 'item',
       label:
@@ -210,7 +212,7 @@ function EntryMenu({
         void navigate({
           to: '/library/entries/$subjectId',
           params: { subjectId: entry.subjectId },
-          state: { libraryShelfReturn: true },
+          state: { libraryShelfReturn: { ...shelfReturn, subjectId: entry.subjectId, locale: controls.locale } },
         });
       },
     });
@@ -944,7 +946,11 @@ export function ShelfEntries(props: ShelfEntriesProps) {
     <ShelfEntriesPage
       key={source.generation}
       {...props}
-      managementAdmitted={session.state === 'signed-in' && entryAdmitted}
+      shelfReturn={
+        session.state === 'signed-in' && entryAdmitted
+          ? { viewer: session.subject, view: validateShelfSearch({ ...location.search, cursor: props.cursor }) }
+          : undefined
+      }
       entries={pageEntries}
       population={pageEntries}
       readingOrigin={source}
@@ -960,7 +966,7 @@ function ShelfEntriesPage({
   filters,
   compactSort,
   displayControls,
-  managementAdmitted,
+  shelfReturn,
   locale,
   layout,
   size,
@@ -980,7 +986,7 @@ function ShelfEntriesPage({
   scoreQuestion,
   viewerFacts,
 }: ShelfEntriesProps & {
-  managementAdmitted: boolean;
+  shelfReturn: Controls['shelfReturn'];
   mutationLease: ShelfMutationLease;
   onBulkRemovalLanded: (targets: readonly ShelfRemovalIdentity[]) => void;
   population: readonly PersonalLibraryEntry[];
@@ -1003,7 +1009,7 @@ function ShelfEntriesPage({
     ...shelfRows,
     selecting: selecting || shelfRows.labelTargets.length > 0,
     toggleSelection: () => setSelecting((active) => !active),
-    managementAdmitted,
+    shelfReturn,
     correctionAvailable: !!refreshEntries && correctionAccess && shelfRows.writeAdmitted,
     locale,
     hydrated,
@@ -1142,7 +1148,7 @@ function ShelfEntriesPage({
               returnTo={shelfHref(locale, {
                 layout,
                 size,
-                ...sort,
+                ...(filterSort ?? sort),
                 ...(columns ? { columns } : {}),
                 ...(type ? { type } : {}),
                 ...(state ? { state } : {}),

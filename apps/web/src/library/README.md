@@ -33,7 +33,8 @@ empty filtered or later page. Opening records does not change a state, its audie
 The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
-A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.
+A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to
+the same validated Library filters, ordering, display and cursor only for the same viewer, Subject and locale.
 A direct visit links to the canonical work. Entry data and return addresses stay out of the query string.
 
 The page reads the signed-in reader’s FULL Entry, identity and released status choices. A missing Entry permits

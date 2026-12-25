@@ -6,6 +6,7 @@ import { readLibraryEntryVisit } from '../../library/entry-server';
 import { libraryEntryTitle } from '../../library/entry-title';
 import { LibraryPageStatus, LibrarySignInLink } from '../../library/page-status';
 import { PersonalToolReturn, personalToolLink } from '../../library/personal-tool-return';
+import { validateShelfSearch, type ShelfSearch } from '../../library/shelf-params';
 import { rowRatio, SubjectCover } from '../../library/subject-row';
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import { SubjectLibrarySlot } from '../../library/subject-slot-view';
@@ -21,7 +22,7 @@ import { ShellPathLink } from '../../shell/path-link';
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
-    libraryShelfReturn?: boolean;
+    libraryShelfReturn?: { viewer: string; subjectId: string; locale: string; view: ShelfSearch };
     librarySubjectReturnTo?: string;
   }
 }
@@ -118,7 +119,11 @@ function EntryRoute() {
   const { subject, data } = loaded;
   const work = { id: subjectId, type: subject.type, label: displayLibraryTitle(subject.label, locale).text };
   const source = origin.hydrated ? location.state : undefined;
-  const fromShelf = source?.libraryShelfReturn === true;
+  const shelf = source?.libraryShelfReturn;
+  const fromShelf =
+    shelf && shelf.viewer === origin.subject && shelf.subjectId === subjectId && shelf.locale === locale && shelf.view
+      ? validateShelfSearch(shelf.view)
+      : undefined;
   const returnTo = subjectSlotReturnTo(
     typeof source?.librarySubjectReturnTo === 'string' ? source.librarySubjectReturnTo : undefined,
     work,
@@ -134,7 +139,7 @@ function EntryRoute() {
   };
   return (
     <section aria-labelledby="entry-title" className="mx-auto w-full min-w-0 max-w-2xl space-y-6 pb-12">
-      {fromShelf ? <PersonalToolReturn locale={locale} /> : null}
+      {fromShelf ? <PersonalToolReturn locale={locale} view={fromShelf} /> : null}
       <header className="flex min-w-0 items-center gap-4 sm:gap-6">
         <SubjectCover subject={subject} ratio={rowRatio([subject])} priority />
         <div className="min-w-0 space-y-1">
