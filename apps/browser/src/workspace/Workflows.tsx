@@ -68,7 +68,7 @@ export function Workflows({
           </Label>
           <p>
             These questions and their name will be stored as plain text in <bdi>{space.name}</bdi> on this device. Leave
-            out private details. Page selections, excerpts and answers are discarded when you leave Agents.
+            out private details. Saved workflows exclude pages, excerpts and answers.
           </p>
           <ol>
             {questions.map((q, i) => (
