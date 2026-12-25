@@ -4,6 +4,7 @@ type ShelfPage = {
   entries: readonly unknown[];
   next: unknown;
   scoreQuestion?: unknown;
+  navigation?: unknown;
 };
 
 /** Preserve the first cursor while requiring its ordered rows and lookahead to remain admitted. */
@@ -13,6 +14,7 @@ export function assertShelfPageCurrent(observed: ShelfPage, current: unknown): a
   const page = current as ShelfPage;
   if (
     JSON.stringify(page.entries) !== JSON.stringify(observed.entries) ||
+    JSON.stringify(page.navigation) !== JSON.stringify(observed.navigation) ||
     Boolean(page.next) !== Boolean(observed.next) ||
     JSON.stringify(page.scoreQuestion ?? null) !== JSON.stringify(observed.scoreQuestion ?? null)
   )

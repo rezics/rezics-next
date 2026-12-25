@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { locateShelfPage } from '../../src/library/shelf-page-boundary.ts';
 import { createShelfPageReader } from '../../src/library/shelf-reader-page.ts';
 import { createDefaultShelfReads } from '../../src/library/shelf-reader-defaults.ts';
 import { readShelfFacets, readShelfSummary } from '../../src/library/shelf-reader-metadata.ts';
@@ -115,6 +116,15 @@ test('native shelf page enriches only selected owner entries and seeks exact dat
         };
       }
       expect(got).toEqual(expected);
+      // The third page starts after a tied or nullable date. Jump from the tail without using the first two cursors.
+      await withReadTransaction(db.pool, async (client) => {
+        const readerCounts = { summary: readShelfSummary };
+        const direct = await locateShelfPage(client, readerCounts, route, accountId, query, 3);
+        expect(direct.navigation).toEqual({ page: 3, pages: 3, through: 3 });
+        const last = await reader.page(client, route, accountId, query, direct.after);
+        expect(last.entries.map((entry) => entry.subjectId)).toEqual(expected.slice(2));
+        expect(last.more).toBe(false);
+      });
     }
   const result = await capture(db, () =>
     withReadTransaction(db.pool, (client) =>

@@ -111,7 +111,12 @@ export type ShelfScoreQuestion = {
   lifecycleState: string;
   lifecycleRevision: number;
 };
-export type ShelfPage = { entries: ShelfEntry[]; next: string | null; scoreQuestion?: ShelfScoreQuestion };
+export type ShelfPage = {
+  navigation?: { page: number; pages: number; through: number };
+  entries: ShelfEntry[];
+  next: string | null;
+  scoreQuestion?: ShelfScoreQuestion;
+};
 
 export type ShelfTab = LegacyEntryState | 'all' | 'collections';
 export type ShelfTabCount = { total: number; shown: number };

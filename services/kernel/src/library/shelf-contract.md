@@ -22,8 +22,22 @@ helper; old readable HMAC tokens are refused. `direction` and `type` without
 | `state`     | exact validated profile state ID, optional                                      |
 | `type`      | exact full primary-type CURIE, optional                                         |
 | `view`      | `BASIC` (default), `FULL`                                                       |
-| `limit`     | 1 to 100, default 20.                                                          |
+| `limit`     | 1 to 100, default 20.                                                           |
 | `cursor`    | opaque, at most 4096 characters                                                 |
+| `page`      | 1-based private date page, mutually exclusive with `cursor`                     |
+
+For an explicit `page`, the private reader returns `navigation` with the requested `page`, total tracked
+`pages`, last directly selectable page `through`, and `sparse` if FULL omitted works. Counts describe tracked
+entries before FULL disclosure, never the number of publicly readable works. Only date orders with no state or
+one of the five maintained state buckets qualify. The exact resolved Type applies to both count and page.
+
+The admitted repeatable-read snapshot reads maintained counters, then finds a predecessor from the nearer
+end of the matching date index, scanning at most 4,096 ordered keys. The ordinary reader seeks from its exact
+date and subject, preserving null placement, ties and timestamp precision. All pages are selectable up to
+8,192 entries. Larger sets expose the bounded prefix through `floor(4096 / limit) + 1`, then use the ordinary
+opaque `next`. A request past `through` returns the current metadata with no rows or cursor. Page one of an
+empty shelf remains a normal empty result. Page numbers never enter the cursor binding. Revalidation checks
+the page metadata along with the rows and lookahead.
 
 The response carries `libraryEntries` and `next`, plus `viewerFacts` for a nonempty admitted response and
 `scoreQuestion` for personal score order when supplied. Each item has the BASIC entry fields (`subjectId`, optional
@@ -48,7 +62,7 @@ FULL adds authorized `subject` and `facts` on the entry. The embedded session ne
 The Continue row is `state=in_progress&orderBy=lastActivity`. Defaults are the web's choice, exported as
 `SHELF_DEFAULT_ORDER`: completed `finishedAt`, planned `createdAt`, every other exact profile state `lastActivity`, all `desc`.
 The personal Library selects this native route explicitly on every layout. Its URL carries `orderBy` and `direction`
-through route validation, the server function and generated client. Sort changes reset the cursor. State filters
+through route validation, the server function and generated client. Sort changes reset the page and cursor. State filters
 use their adopted default until the URL specifies an order, then preserve that explicit order. Layout/size changes
 and next-page links preserve the effective sort/filter and cursor. A rejected stale cursor restarts the same query
 and displays a restart notice. Label shelves retain their native assignment order and receive no date parameters.
