@@ -38,7 +38,7 @@ that value takes a separate, explicit choice. Normal submission cannot overwrite
 On save or cancel, close the editor and return focus to its edit control if the reader has not moved elsewhere.
 A failed save keeps the draft available for another attempt while the reader retains permission to edit.
 
-In Favorites, mark the selected row for removal and offer Undo before sending the command. Confirmation
+In Favorites, the Collection’s saved links panel and the source picker, mark only the selected copy for removal and offer Undo before sending the command. Changing destinations cancels the pending removal. Confirmation
 removes the saved entry and note. Undo cancels only the pending choice. Neither action changes the source.
 Verify the unavailable row has no source link and retains only the owner's permitted controls on phone and desktop.
 

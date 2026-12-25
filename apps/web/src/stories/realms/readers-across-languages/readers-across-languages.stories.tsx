@@ -129,7 +129,13 @@ export const ToggleSavedRealm: Story = {
     const second = await open();
     expect(second.getByRole('button', { name: m.favorites_save() })).toBeEnabled();
     await userEvent.click(second.getByRole('radio', { name: 'For reference' }));
-    await dismiss(m.favorites_unsave());
+    const remove = second.getByRole('button', { name: m.favorites_unsave() });
+    await userEvent.click(remove);
+    await expect(second.getByRole('status')).toHaveTextContent('For reference');
+    await userEvent.click(second.getByRole('button', { name: m.rw_personal_undo() }));
+    await expect(remove).toHaveFocus();
+    await userEvent.click(remove);
+    await dismiss(m.rw_personal_confirm());
   },
 };
 
