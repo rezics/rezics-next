@@ -10,13 +10,28 @@ type PreviewProps = {
   scenario?: Scenario;
   /** Initial destination in the real Vault manager. */
   page?: Page;
+  /** Show instructions for the built-in browser's website action. */
+  fillPlatform?: 'android' | 'desktop' | 'off';
   /** In-memory folder and schedule. No picker or file system access. */
   backups?: 'unavailable' | 'off' | 'scheduled' | 'permission' | 'replace' | 'changed' | 'picker';
 };
 
 /** Explore a single Vault session without a device store or sync connection. */
-export function VaultPreview({ scenario = 'studio', page = 'all', backups = 'off' }: PreviewProps) {
-  return <PreviewSession key={[scenario, page, backups].join('/')} scenario={scenario} page={page} backups={backups} />;
+export function VaultPreview({
+  scenario = 'studio',
+  page = 'all',
+  backups = 'off',
+  fillPlatform = 'off',
+}: PreviewProps) {
+  return (
+    <PreviewSession
+      fillPlatform={fillPlatform}
+      key={[scenario, page, backups, fillPlatform].join('/')}
+      scenario={scenario}
+      page={page}
+      backups={backups}
+    />
+  );
 }
 
 function previewSchedule(mode: PreviewProps['backups']): StartBackups | undefined {
@@ -48,12 +63,12 @@ function previewSchedule(mode: PreviewProps['backups']): StartBackups | undefine
   };
 }
 
-function PreviewSession({ scenario, page, backups }: Required<PreviewProps>) {
+function PreviewSession({ scenario, page, backups, fillPlatform }: Required<PreviewProps>) {
   const [client] = useState(() => previewClient(scenario));
   const [schedule] = useState<StartBackups | undefined>(() => previewSchedule(backups));
   return (
     <ClientContext value={client}>
-      <Session initialPage={page} backups={schedule} />
+      <Session fillPlatform={fillPlatform === 'off' ? undefined : fillPlatform} initialPage={page} backups={schedule} />
     </ClientContext>
   );
 }
