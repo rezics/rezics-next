@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../page';
 
@@ -61,5 +62,43 @@ export const CursorRefused: Story = {
     await expect(await canvas.findByText(m.subject_community_frontier_expired())).toBeVisible();
     const restart = canvas.getByRole('link', { name: m.subject_relation_restart() });
     await expect(restart).toHaveAttribute('href', expect.stringMatching(/\/reviews#reviews$/));
+  },
+};
+
+export const ReadAndReply: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={discussionReaderId}
+      prepareSessionOnEntry
+      path={`${pagePaths.subject}/discussion`}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const replies = await canvas.findByRole('link', { name: m.board_thread_replies({ count: '2' }) });
+    const origin = new URL(replies.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn');
+    replies.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('#thread-posts-heading')?.parentElement).toHaveFocus(),
+    );
+    const reply = await waitFor(() => {
+      const action = canvas.getAllByRole('button', { name: m.thread_reply_to_post() })[1]!;
+      expect(action).toBeEnabled();
+      return action;
+    });
+    await userEvent.click(reply);
+    const cancel = await canvas.findByRole('button', { name: m.thread_reply_cancel_target() });
+    await expect(cancel.closest('[role="status"]')).toHaveTextContent('Noa Lin');
+    await userEvent.click(cancel);
+    const back = canvas.getByRole('link', { name: m.subject_discussion() });
+    await expect(back).toHaveAttribute('href', origin!);
+    await userEvent.click(back);
+    await waitFor(() =>
+      expect(canvas.getByRole('link', { name: m.board_thread_replies({ count: '2' }) })).toHaveFocus(),
+    );
   },
 };

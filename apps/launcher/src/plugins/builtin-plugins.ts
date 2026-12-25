@@ -118,7 +118,12 @@ type InstancePresentation = {
   metadata: (instance: Instance) => (string | false)[];
 };
 
-type CollectionSummary = ComponentType<{ games: Instance[]; library: LibraryState; open: (game: Instance) => void }>;
+export type CollectionSummaryProps = Pick<CollectionPageProps, 'openPanel'> & {
+  games: Instance[];
+  library: LibraryState;
+  open: (game: Instance) => void;
+};
+type CollectionSummary = ComponentType<CollectionSummaryProps>;
 type BundledFrontendEntries = {
   readonly [Id in BundledPluginId]: BundledPluginEntries[Id] & {
     readonly collectionSummary?: CollectionSummary;

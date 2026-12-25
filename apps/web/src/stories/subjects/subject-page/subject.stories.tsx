@@ -741,7 +741,8 @@ export const PublicCommunity: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: 'A small book with lasting questions' })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'What does the fox teach the prince?' })).toBeVisible();
+    const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    await expect(within(community).getByRole('link', { name: new RegExp(m.subject_discussion()) })).toBeVisible();
   },
 };
 

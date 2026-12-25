@@ -1,4 +1,4 @@
-import type { ProgressSessionJournal } from '@rezics/progress';
+import { emptyProgressJournal } from './empty-progress-journal';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
@@ -231,14 +231,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/progressSessions/${originalHistorySessionId}/journal`,
     story: () => {
-      const journal: ProgressSessionJournal = {
-        sessionId: originalHistorySessionId,
-        revision: 0,
-        startDate: null,
-        finishDate: null,
-        reflection: null,
-        assessment: { meaningRevision: 1, units: null },
-      };
+      const journal = emptyProgressJournal(originalHistorySessionId);
       return { status: 200, journal };
     },
   },

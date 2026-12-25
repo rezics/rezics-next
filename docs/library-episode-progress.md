@@ -100,8 +100,18 @@ snapshots as personal authority.
 
 ## Web checklist integration and focused scenarios
 
-The signed-in progress-session page mounts a private canonical checklist beside scalar measures and the diary, without
-taking those owners. Viewer association uses the same `{viewer,requested,locale,page}` envelope as
+The signed-in progress-session page offers an on-demand checklist only for an active session whose primary
+unit is exactly `episode`. A secondary scalar, a Subject type, a translated label or the number of measures
+cannot establish this. Keep the checklist outside the amount editor. The session supplies its heading and
+return routes. Preserve access to corrections when a recording profile changes. The independent owner
+and catalogue checks still apply to every operation. Distinguish an unavailable catalogue from an empty
+one, including when the disclosed parent contains seasons instead of direct episodes. In the checklist,
+keep exact IDs and the shared revision under review details. Show the clear-all option when the visit
+has evidence of marks, including redacted rows, and no edited choices are waiting for review. The
+confirmation covers the whole session. An inspection can retain an admitted title only for the exact
+same still-disclosed member. Use the new inspection's mark and ordinal. Never reattach a title by position.
+
+Viewer association uses the same `{viewer,requested,locale,page}` envelope as
 `readCurrentViewerProgressIndex`; the session host supplies that viewer from the page read that prepared it. Account
 replacement, sign-out, unknown viewer or failed association immediately retires rows, cursors, selections, review
 authority and late callbacks. A matching viewer cannot authorize a stale subject, cursor, locale or session revision.

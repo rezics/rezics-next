@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
 import { presetFixture } from './presets.fixture';
+import { libraryFor, journalsFor } from '../../renderer/stories/library';
 import { withDesktop } from '../../renderer/stories/desktop';
 
 const readingView: WorkbenchSurface = {
@@ -95,5 +96,55 @@ export const RetrySetup: Story = {
     const { canvas, userEvent } = context;
     await userEvent.click(await canvas.findByRole('button', { name: 'Review Launch presets' }));
     await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled();
+  },
+};
+
+export const ReturnToTwoEditions: Story = {
+  beforeEach: withDesktop('copies', () => {
+    const collection = libraryFor('copies');
+    const second = collection.instances.find((game) => game.id === 'game-night-train-archive')!;
+    second.installSource = { platform: 'steam' };
+    collection.lastPlayed['game-night-train'] = Date.UTC(2026, 4, 13, 11, 0);
+    const journals = journalsFor(collection, false);
+    const ready = journals.updateVisualNovelJournal(
+      second.id,
+      {
+        status: 'reading',
+        rating: null,
+        notes: 'Station platform',
+        routes: [
+          { name: 'Station', completed: true },
+          { name: 'Ticket office', completed: true },
+        ],
+      },
+      '1',
+    );
+    return {
+      ...journals,
+      async readGameLibrary() {
+        await ready;
+        return structuredClone(collection);
+      },
+      async readSnapshotHistory(id) {
+        const label =
+          id === second.id ? 'Platform · Steam' : id === 'game-night-train' ? 'Harbor · Standalone' : undefined;
+        return {
+          issues: [],
+          snapshots: label
+            ? [{ id: 'checkpoint', createdAt: '2026-05-12T10:00:00Z', label, files: 3, bytes: 500 }]
+            : [],
+        };
+      },
+    };
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Collections' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Visual novels collection/ }));
+    await expect(await canvas.findByRole('button', { name: 'Reading 2' })).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: /^Continue Night Train · Steam/ })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Completed 1' }));
+    await expect(canvas.queryAllByRole('button', { name: /^Continue Night Train/ })).toHaveLength(0);
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear filters' }));
+    await expect(await canvas.findByRole('button', { name: /^Continue Night Train · Standalone/ })).toBeVisible();
   },
 };

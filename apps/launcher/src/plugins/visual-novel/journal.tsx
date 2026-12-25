@@ -35,12 +35,14 @@ function editable({ status, rating, routes, notes }: VisualNovelJournal): Visual
 }
 
 export function VisualNovelJournalPanel({ api, instance, refresh }: Props) {
-  const id = useId();
+  const id = 'vn-journal-heading';
   const read = useRemote(useCallback(() => api.readVisualNovelJournal(instance.id), [api, instance.id]));
   return (
     <section aria-labelledby={id} className="stack max-w-3xl">
       <div className="section-heading">
-        <h2 id={id}>Reading journal</h2>
+        <h2 id={id} tabIndex={-1}>
+          Reading journal
+        </h2>
         <span className="muted">On this device</span>
       </div>
       {read.pending && <Pending>Opening journal…</Pending>}

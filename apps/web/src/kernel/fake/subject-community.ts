@@ -48,6 +48,21 @@ export const communityAuthor = {
 } as const;
 const id = (suffix: string) => `01a1a000-0000-7000-8000-0000000000${suffix}`;
 
+// One discussion linked to both the book and the character. Its public count and reader share these posts.
+const visitor = { id: id('60'), handle: 'noa', displayName: 'Noa Lin', avatar: null };
+const foxReplies = [
+  {
+    authorId: visitor.id,
+    text: 'For me it starts when the fox asks him to come back at the same hour. Even waiting becomes a part of their friendship.',
+    createdAt: '2026-10-24T09:15:00.000Z',
+  },
+  {
+    authorId: communityAuthor.id,
+    text: 'That makes me think of the wheat fields. I love that he will still see the prince in their colour.',
+    createdAt: '2026-10-24T11:25:00.000Z',
+  },
+];
+
 export function communityThread(
   kind: CommunityKind,
   later = false,
@@ -57,6 +72,9 @@ export function communityThread(
 } {
   const threadId = id(kind === 'review' ? (later ? '84' : '81') : later ? '94' : '91');
   const boardId = id(kind === 'review' ? '80' : '90');
+  const shared =
+    kind === 'discussion' && !later && (subject.id === communitySubject.id || subject.id === communityCharacter.id);
+  const subjectIds = shared ? [communitySubject.id, communityCharacter.id] : [subject.id];
   const createdAt = '2026-10-24T00:00:00.000Z';
   return {
     id: threadId,
@@ -74,32 +92,34 @@ export function communityThread(
         : later
           ? 'The final meeting'
           : 'What does the fox teach the prince?',
-    subjectIds: [subject.id],
+    subjectIds,
     licence: 'MIT',
     visibility: 'published',
     securityRevision: '1',
     availability: 'available',
     createdAt,
     firstPost: {
-      id: id(kind === 'review' ? '82' : '92'),
+      id: id(kind === 'review' ? (later ? '86' : '82') : later ? '95' : '92'),
       threadId,
       route: 1,
       authorId: communityAuthor.id,
       boardId,
       parentId: null,
       licence: 'MIT',
-      subjectIds: [subject.id],
+      subjectIds,
       visibility: 'published',
       securityRevision: '1',
       createdAt,
       revisedAt: null,
       mediaIds: [],
       voteCitation: kind === 'review' ? { questionId: id('85'), units: 14, revision: 2 } : null,
-      revisionId: id(kind === 'review' ? '83' : '93'),
+      revisionId: id(kind === 'review' ? (later ? '87' : '83') : later ? '96' : '93'),
       body: fromPlainText(
         kind === 'review'
           ? 'The desert journey leaves room for tenderness and responsibility.'
-          : 'The conversation about friendship changes the meaning of the journey.',
+          : later
+            ? 'Which detail of their farewell stayed with you?'
+            : 'I used to think the lesson came at the end. On rereading, I think it starts with the time they spend together.',
         'blocks',
       ),
       sha256: 'a'.repeat(64),
@@ -121,7 +141,13 @@ export function communityThread(
       },
       presentation: { state: 'current', language: 'en', spoiler: false },
       media: { state: 'none', images: [] },
-      comments: { state: 'unavailable' },
+      comments: {
+        state: 'current',
+        cohort: 'public',
+        count: { kind: 'exact', value: shared ? foxReplies.length : 0 },
+        lastActivityAt: shared ? foxReplies.at(-1)!.createdAt : null,
+        source: { epoch: 1, position: '1' },
+      },
       actions: { state: 'unavailable', retryable: true, references: [] },
       reply: { state: 'unavailable' },
       watch: { state: 'unavailable', retryable: true },
@@ -133,7 +159,7 @@ export function communityThread(
         actions: 'unavailable',
         watch: 'unavailable',
         media: 'not_applicable',
-        comments: 'unavailable',
+        comments: 'current',
       },
     },
   };
@@ -277,10 +303,14 @@ const subjectFeed: FakeRoute['story'] = ({ request, match }) => {
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
   if (!subject) return;
   return communityFeedRecording(request, subject, [
-    communityThread('discussion', false, subject),
-    communityThread('review', false, subject),
-    communityThread('discussion', true, subject),
-    communityThread('review', true, subject),
+    communityPageThread('discussion', false),
+    ...(subject === communitySubject
+      ? [
+          communityPageThread('review', false),
+          communityPageThread('discussion', true),
+          communityPageThread('review', true),
+        ]
+      : []),
   ]);
 };
 
@@ -346,8 +376,6 @@ function communityPageThread(kind: CommunityKind, later: boolean) {
       ...thread.firstPost,
       voteCitation: { questionId: BOOK_REVIEW_QUESTION_ID, units: later ? 18 : 14, revision: 2 },
       ...(later && {
-        id: id('86'),
-        revisionId: id('87'),
         body: fromPlainText(
           'On a second reading, the lamplighter seemed less ridiculous and much more alone.',
           'blocks',
@@ -428,22 +456,68 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 export const routes: FakeRoute[] = [
   ...[false, true].map((later): FakeRoute => ({
     method: 'GET',
-    path: `/v1/threads/${communityPageThread('review', later).id}/reading-page`,
-    story: ({ request }) => {
-      const { id, handle, displayName } = communityAuthor;
-      const page = authoredReadingPage(
-        communityPageThread('review', later),
-        [],
-        [{ id, handle, displayName, avatar: null }],
-      );
-      if (request.headers.has('authorization')) {
-        page.viewer = { kind: 'account', id: storyAccountId() };
-        page.watch = { state: 'unavailable', retryable: true };
-        page.currentness.watch = 'unavailable';
-      }
-      return { status: 200, __responseBody: page };
-    },
+    path: `/v1/threads/${communityPageThread('discussion', later).id}/reply-lock`,
+    story: () => ({ status: 200, __responseBody: { version: null, reason: null, canManage: false } }),
   })),
+  ...(['discussion', 'review'] as const).flatMap((kind) =>
+    [false, true].map((later): FakeRoute => ({
+      method: 'GET',
+      path: `/v1/threads/${communityPageThread(kind, later).id}/reading-page`,
+      story: ({ request }) => {
+        const thread = communityPageThread(kind, later);
+        const replies =
+          kind === 'discussion' && !later
+            ? foxReplies.map(({ authorId, text, createdAt }, index) => ({
+                ...thread.firstPost,
+                id: id(String(61 + index)),
+                route: index + 2,
+                revisionId: id(String(63 + index)),
+                authorId,
+                createdAt,
+                parentId: index ? id('61') : null,
+                subjectIds: [],
+                body: fromPlainText(text, 'blocks'),
+              }))
+            : [];
+        const page = authoredReadingPage(thread, replies, [
+          {
+            id: communityAuthor.id,
+            handle: communityAuthor.handle,
+            displayName: communityAuthor.displayName,
+            avatar: null,
+          },
+          ...(replies.length ? [visitor] : []),
+        ]);
+        const signedIn = request.headers.has('authorization');
+        if (kind === 'discussion') {
+          page.currentness.actions = 'current';
+          page.currentness.slowMode = 'current';
+          page.slowMode = {
+            state: 'current',
+            intervalSeconds: 0,
+            retryAt: null,
+            nextEligibleAt: null,
+            canChange: false,
+            exempt: false,
+            admissionState: 'ready',
+            retryAfterSeconds: 0,
+          };
+          page.actions = {
+            state: 'current',
+            retryable: false,
+            references: [],
+            reply: { state: signedIn ? 'available' : 'sign_in_required' },
+          };
+        }
+        if (signedIn) {
+          page.viewer = { kind: 'account', id: storyAccountId() };
+          page.watch = { state: 'unavailable', retryable: true };
+          page.currentness.watch = 'unavailable';
+        }
+        return { status: 200, __responseBody: page };
+      },
+    })),
+  ),
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community$/, story: subjectFeed, fixture: subjectFeed },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community-realms$/, story: subjectRealms, fixture: subjectRealms },
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },

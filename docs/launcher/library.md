@@ -62,8 +62,13 @@ The two built-in provider collections are visible before the first installation.
 - **Minecraft** offers **Accounts** and **Browse mods**. The **Add** menu in its header adds a registered
   instance, creates a new one, [imports an instance folder](minecraft-folder.md) or imports a pack.
 - **Visual novels** offers single and folder import through **Add**. It also accepts registered novels.
-  [Reading progress](visual-novel-journal.md) shows counts per status and a shortcut to the most recently
-  played or updated title marked Reading. The shortcut opens its details. It never auto-starts a process.
+  [Reading progress](visual-novel-journal.md) counts statuses across the collection. Up to two **Reading**
+  installations that match the current search and filters have shortcuts. The later of the last launch
+  and journal edit determines order. Each entry labels that activity, its time, available platform and
+  route counts. Copies with the same title include their installation IDs. **Continue** opens that
+  installation to review its launch setup. It never starts a process or selects a save slot. **Journal**
+  and **Saves** open the built-in editor or backup history for that copy without changing its chosen layout.
+  The shortcuts use the library and summary index without opening individual journals, presets or backups.
 
 Removing a game from either collection records an exclusion across restart, play, archive and recovery.
 Choose **Add existing instances** to clear it. The game's actions and data remain available in **All games**.

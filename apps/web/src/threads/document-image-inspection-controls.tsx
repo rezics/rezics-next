@@ -31,7 +31,7 @@ export function DocumentImageInspectionControls({
         <Scaling aria-hidden />
       </MediaButton>
       <MediaButton
-        aria-label={m.document_image_inspection_actual({}, options)}
+        aria-label={`1:1 ${m.document_image_inspection_actual({}, options)}`}
         aria-pressed={mode === 'actual'}
         className="font-medium tabular-nums aria-pressed:opacity-100"
         onClick={() => onModeChange('actual')}

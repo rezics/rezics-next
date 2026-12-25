@@ -168,7 +168,32 @@ export type ExtensionEdit =
   | { action: 'favorites'; ids: string[] };
 export type WorkbenchView = Pick<ExtensionView, 'id' | 'title' | 'text' | 'location'> & { extension: string };
 export type WorkbenchContribution = Contribution & { extension: string };
+export function extensionActivation(
+  extension: WorkbenchExtension,
+  safeMode: boolean,
+): 'disabled' | 'paused' | 'blocked' | 'enabled' {
+  if (!extension.enabled) return 'disabled';
+  if (safeMode) return 'paused';
+  return extension.dependencyPlan?.blocked ? 'blocked' : 'enabled';
+}
+
+export function surfaceSource(owner: WorkbenchExtension, surface: ExtensionSurface, safeMode: boolean) {
+  const { id: extension, name, version } = owner.manifest;
+  return {
+    extension,
+    name,
+    version,
+    id: extension + '/' + surface.id,
+    title: surface.title,
+    slot: surface.slot,
+    mode: surface.mode,
+    activation: extensionActivation(owner, safeMode),
+  };
+}
+
+export type SurfaceSource = ReturnType<typeof surfaceSource>;
 export type WorkbenchContext = {
+  surfaceSources?: SurfaceSource[];
   surfaceSlots?: SurfaceSlot[];
   surfaceWidgets?: SurfaceWidget[];
   surfaces?: WorkbenchSurface[];

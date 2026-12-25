@@ -31,7 +31,7 @@ export function PostImageSources({
   children,
   locale,
   enabled,
-  headingLevel = 3,
+  headingLevel,
 }: {
   children: ReactNode;
   locale: string;
@@ -41,23 +41,22 @@ export function PostImageSources({
   const [list, setList] = useState<HTMLUListElement | null>(null);
   const [requested, request] = useState(false);
   const heading = useId();
-  const Heading = `h${headingLevel}` as const;
+  const Label = headingLevel ? (`h${headingLevel}` as const) : 'p';
   return (
     <PostSources.Provider value={list}>
       <RequestSources.Provider value={request}>
         <PostImageViewerProvider locale={locale}>{children}</PostImageViewerProvider>
       </RequestSources.Provider>
       {enabled || requested ? (
-        <section
-          aria-labelledby={heading}
+        <div
           data-slot="post-image-sources"
           className="mt-4 hidden min-w-0 border-t pt-3 text-xs leading-relaxed text-muted-foreground has-[li]:block [overflow-wrap:anywhere]"
         >
-          <Heading id={heading} className="mb-1 font-medium">
-            {m.subject_sources({}, { locale: locale as never })}
-          </Heading>
-          <ul ref={setList} className="space-y-1" />
-        </section>
+          <Label id={heading} className="mb-1 font-medium">
+            {m.document_image_credit({}, { locale: locale as never })}
+          </Label>
+          <ul aria-labelledby={heading} ref={setList} className="space-y-1" />
+        </div>
       ) : null}
     </PostSources.Provider>
   );

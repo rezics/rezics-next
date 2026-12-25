@@ -1,3 +1,4 @@
+import { MetaLine } from '@rezics/ui/meta-line';
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { conversationActivity } from '../../threads/activity';
@@ -6,23 +7,39 @@ import { exactRevisionHref } from '../../threads/exact-revision-href';
 import type { PageAuthor } from '../../identity/read-contract';
 import type { CommunityThread } from './subject-community';
 import type { CommunityCard, CommunityNativeCard } from './subject-community-card';
-import { Byline } from '../../threads/byline';
+import { Byline, fullDateTime, timeText } from '../../threads/byline';
 import { SpoilerBlur } from './values';
 
-export function CommunityNativeByline({
+export function CommunityByline({
   author,
+  licence,
   createdAt,
   now,
   locale,
 }: {
   author?: PageAuthor | undefined;
+  licence: string;
   createdAt: string;
   now: string;
   locale: string;
 }) {
   return (
-    <div data-slot="community-native-author" className="min-w-0 text-sm [overflow-wrap:anywhere]">
-      <Byline locale={locale} author={author} createdAt={createdAt} now={now} showAuthor size="sm" />
+    <div
+      data-slot="community-native-author"
+      className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm [overflow-wrap:anywhere]"
+    >
+      <Byline locale={locale} author={author} createdAt={createdAt} now={now} showAuthor showTime={false} size="sm" />
+      <MetaLine
+        className="min-w-0 text-xs text-muted-foreground [&>span]:inline-block [&>span]:max-w-full [&>span+span]:ms-0.5"
+        items={[
+          <time dateTime={createdAt} title={fullDateTime(createdAt, locale)}>
+            {timeText(createdAt, now, locale)}
+          </time>,
+          <span data-slot="community-licence">
+            {m.thread_history_licence({}, { locale: locale as never })} <bdi>{licence}</bdi>
+          </span>,
+        ]}
+      />
     </div>
   );
 }

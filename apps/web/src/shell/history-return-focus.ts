@@ -11,6 +11,7 @@ type ReturnScope =
   | 'platform-overview'
   | 'platform-copies'
   | 'global-discussions'
+  | 'subject-conversation'
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
@@ -42,6 +43,7 @@ const origins = new WeakMap<AnyRouter, Origin>();
 // A shortcut may lead to another directory whose own opener must survive a separate Back step.
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['daily-activity', new WeakMap()],
+  ['subject-conversation', new WeakMap()],
   ['home-explore', new WeakMap()],
   ['browse-by-type', new WeakMap()],
   ['encyclopedia', new WeakMap()],
@@ -107,6 +109,7 @@ export function rememberHistoryReturnTarget(
     ...(link &&
       (scope === 'home-feed' ||
         scope === 'global-discussions' ||
+        scope === 'subject-conversation' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
         scope === 'platform-copies' ||

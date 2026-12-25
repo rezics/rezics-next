@@ -48,13 +48,14 @@ test('an agent can revise 100 imported visual novels and repair a moved game wit
     const old = join(root, 'Games/Game 0');
     await mkdir(join(old, 'saves'));
     await writeFile(join(old, 'saves', 'slot.save'), 'original progress');
-    const first = { ...imports[0]!, saveDirectory: 'Games/Game 0/saves' };
+    const first = { ...imports[0]!, saveDirectory: 'Games/Game 0/saves', installSource: { platform: 'steam' } };
     const inspected = await pipeJson('inspect-vn', imports);
     expect(inspected).toHaveLength(100);
     expect(inspected[0]).toMatchObject({ metadata: { engine: 'renpy', title: 'Original 0' } });
     expect(inspected.at(-1)).toMatchObject({ metadata: { engine: 'renpy', title: 'Original 99' } });
     const imported: { status: string; instance: Instance }[] = await cli('import-vn', [first, ...imports.slice(1)]);
     expect(imported.filter(({ status }) => status === 'imported')).toHaveLength(100);
+    expect(imported[0]?.instance.installSource).toEqual(first.installSource);
     const instances = imported.map(({ instance }) => ({ instanceId: instance.id }));
     const backups = await cli('read-automatic-backups', [...instances, { instanceId: 'missing' }], 2);
     expect(backups.slice(0, 100)).toEqual(

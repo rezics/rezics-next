@@ -34,7 +34,7 @@ const characterPersonDestination = /^\/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)\/sear
 const returnAddressCap = 32768;
 const literaryHistoryLimit = 8;
 const collectionDestination = new RegExp(`^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/collections/${uuid}$`);
-const questionFragment = new RegExp(`^#subject-question-${uuid}$`);
+const discussionRowFragment = new RegExp(`^#subject-(?:question|replies)-${uuid}$`);
 const subjectCommunityFragment = /^#subject-community-[A-Za-z0-9_-]{1,64}$/u;
 const personBiographyWindows = ['biography', 'occupations', 'languages', 'affiliations'] as const;
 export const bookContentsChaptersFragment = '#book-contents-chapters';
@@ -1111,7 +1111,7 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
     url.origin !== 'https://rezics.invalid' ||
     (match?.[2] !== 'discussion' && match?.[2] !== 'questions') ||
     (locale !== undefined && locale !== match[1]) ||
-    (url.hash !== '#subject-community-feed' && !questionFragment.test(url.hash))
+    (url.hash !== '#subject-community-feed' && !discussionRowFragment.test(url.hash))
   )
     return;
   const keys = [...url.searchParams.keys()];
