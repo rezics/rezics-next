@@ -28,11 +28,46 @@ const meta = {
   id: 'patterns-collection-editor',
   tags: ['autodocs'],
   parameters: {
+    layout: 'fullscreen',
     docs: {
-      description: {
-        component:
-          'Open the editor from the owner’s Collection page. Collection details open above the ordered items. Use the workspace menu to reach the list or review the draft. Add, note, reorder and transfer stories use recorded reads and contract-shaped local commands. Publication has its own review and confirmation.',
-      },
+      // Each route owns its own session and draft. Open one at a time.
+      page: () => (
+        <>
+          <h1>Collection Editor</h1>
+          <p>
+            <a href="/?path=/story/pages-library-collection--signed-out" target="_parent">
+              Read “Books I come back to”
+            </a>{' '}
+            as a visitor, then compare the{' '}
+            <a href="/?path=/story/pages-library-collection--signed-in" target="_parent">
+              owner’s view
+            </a>
+            .
+          </p>
+          <ul>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--details" target="_parent">
+                Change the title or description
+              </a>
+            </li>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--members" target="_parent">
+                Reorder books and write notes
+              </a>
+            </li>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--selected-removal" target="_parent">
+                Review which copy to remove
+              </a>
+            </li>
+            <li>
+              <a href="/?path=/story/patterns-collection-editor--stale-note" target="_parent">
+                Recover a conflicting edit
+              </a>
+            </li>
+          </ul>
+        </>
+      ),
     },
   },
 } satisfies Meta;
@@ -40,25 +75,25 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const id = pagePaths['library-collection'].split('/').at(-1)!;
 
-function EditorRegion({ cursor }: { cursor?: string | undefined }) {
-  const query = collectionPageQuery(id, cursor, 'session');
+function NarrowEditorRegion() {
+  const query = collectionPageQuery(id, undefined, 'session');
   const { data } = useSuspenseQuery(query);
   if ('preparing' in data) throw new Error('Expected a curated Collection');
   return (
     <CollectionPage
       page={data}
-      cursor={cursor}
+      cursor={undefined}
       queryKey={query.queryKey}
       readEditorPage={async () => {
         const editable = await readCollectionPage({
-          data: { id, credentialMode: 'session', editor: true, ...(cursor ? { cursor } : {}) },
+          data: { id, credentialMode: 'session', editor: true },
         });
         if ('preparing' in editable) throw new Error('Expected a curated Collection');
         return editable;
       }}
       refreshPage={async () => {
         const refreshed = await readCollectionPage({
-          data: { id, credentialMode: 'session', ...(cursor ? { cursor } : {}) },
+          data: { id, credentialMode: 'session' },
         });
         if ('preparing' in refreshed) throw new Error('Expected a curated Collection');
         return refreshed;
@@ -67,17 +102,20 @@ function EditorRegion({ cursor }: { cursor?: string | undefined }) {
   );
 }
 function renderEditor(mode: CollectionStoryMode = 'private', cursor?: string) {
-  setCollectionStoryMode(mode, true);
+  const path = pagePaths['library-collection'];
   return (
-    <PatternStory visitor="Signed In" path={pagePaths['library-collection']}>
-      <Suspense fallback={null}>
-        <div className="w-full p-4">
-          <EditorRegion cursor={cursor} />
-        </div>
-      </Suspense>
-    </PatternStory>
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path}
+      prepareFixture={() => {
+        setCollectionStoryMode(mode, true);
+        return () => setCollectionStoryMode('many');
+      }}
+    />
   );
 }
+
 async function openEditor(canvasElement: HTMLElement, details = true) {
   const canvas = within(canvasElement);
   await canvas.findByRole('heading', { level: 1, name: 'Books I come back to' });
@@ -168,22 +206,51 @@ async function reviewDuplicateTransfer(canvasElement: HTMLElement) {
   return { canvas, reviewed };
 }
 
-function prepareRepeats() {
-  setCollectionStoryMode('notes-duplicates', true);
-  return () => setCollectionStoryMode('many');
-}
+export const Details: Story = {
+  name: 'Edit title and description',
+  render: () => renderEditor(),
+  play: async ({ canvasElement }) => {
+    await openEditor(canvasElement);
+  },
+};
+export const Members: Story = {
+  name: 'Organize books and notes',
+  render: () => renderEditor(),
+  play: async ({ canvasElement }) => {
+    const canvas = await openEditor(canvasElement, false);
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(4);
+    const members = canvasElement.querySelector('[data-collection-member-canvas]')!;
+    const metadata = canvasElement.querySelector('[data-collection-authoring-details]')!;
+    await expect(metadata.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(canvasElement.querySelector('[data-collection-details]')).not.toHaveAttribute('open');
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_select_page() }));
+    for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
+    for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).not.toBeChecked();
+    for (const row of canvasElement.querySelectorAll<HTMLElement>('[data-collection-members] [data-member]')) {
+      await openNote(row);
+      const note = within(row).getByRole('textbox');
+      await expect(note).toHaveAccessibleName(
+        row.querySelector('[data-collection-note-editor] summary')!.getAttribute('aria-label')!,
+      );
+      await userEvent.click(row.querySelector('[data-collection-note-editor] summary')!);
+    }
+  },
+};
+export const AddItems: Story = {
+  name: 'Add first member',
+  render: () => renderEditor('empty'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_add_items() }));
+    await expect(canvas.getByRole('combobox', { name: m.library_collection_find_subject() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_collection_add_selected() })).toBeDisabled();
+  },
+};
 
 export const CurateRepeats: Story = {
   name: 'Revisit a work later in the same reading list',
-  parameters: { layout: 'fullscreen' },
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={pagePaths['library-collection']}
-      credentialMode="session"
-      prepareFixture={prepareRepeats}
-    />
-  ),
+  render: () => renderEditor('notes-duplicates'),
 };
 
 export const RepeatedItemReturn: Story = {
@@ -241,11 +308,7 @@ async function discardDraft(canvasElement: HTMLElement) {
 export const OwnerEdit: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Owner edit from browse route',
-  parameters: { layout: 'fullscreen' },
-  render: () => {
-    setCollectionStoryMode('private', true);
-    return <PageStory visitor="Signed In" path={pagePaths['library-collection']} credentialMode="session" />;
-  },
+  render: () => renderEditor(),
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
@@ -322,36 +385,8 @@ export const OwnerEdit: Story = {
     await expect(firstRow(canvasElement)).toHaveTextContent('Snow Country');
   },
 };
-export const Details: Story = {
-  render: () => renderEditor(),
-  play: async ({ canvasElement }) => {
-    await openEditor(canvasElement);
-  },
-};
-export const Members: Story = {
-  render: () => renderEditor(),
-  play: async ({ canvasElement }) => {
-    const canvas = await openEditor(canvasElement, false);
-    await expect(canvas.getAllByRole('checkbox')).toHaveLength(4);
-    const members = canvasElement.querySelector('[data-collection-member-canvas]')!;
-    const metadata = canvasElement.querySelector('[data-collection-authoring-details]')!;
-    await expect(metadata.compareDocumentPosition(members) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(canvasElement.querySelector('[data-collection-details]')).not.toHaveAttribute('open');
-    await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_select_page() }));
-    for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).toBeChecked();
-    await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
-    for (const checkbox of canvas.getAllByRole('checkbox')) await expect(checkbox).not.toBeChecked();
-    for (const row of canvasElement.querySelectorAll<HTMLElement>('[data-collection-members] [data-member]')) {
-      await openNote(row);
-      const note = within(row).getByRole('textbox');
-      await expect(note).toHaveAccessibleName(
-        row.querySelector('[data-collection-note-editor] summary')!.getAttribute('aria-label')!,
-      );
-      await userEvent.click(row.querySelector('[data-collection-note-editor] summary')!);
-    }
-  },
-};
 export const RowActionContext: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => renderEditor('notes-duplicates'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement);
@@ -458,6 +493,7 @@ export const Reordering: Story = {
   },
 };
 export const Note: Story = {
+  name: 'Edit a saved note',
   render: () => renderEditor(),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement);
@@ -478,7 +514,24 @@ export const Note: Story = {
     await expect(within(firstRow(canvasElement)).getByRole('textbox')).toHaveValue('A saved note');
   },
 };
+export const SelectedRemoval: Story = {
+  name: 'Review selected removals before saving',
+  render: () => renderEditor('notes-duplicates'),
+  play: async ({ canvasElement }) => {
+    const canvas = await openEditor(canvasElement, false);
+    const boxes = canvas.getAllByRole('checkbox');
+    await userEvent.click(boxes[1]!);
+    await userEvent.click(boxes[3]!);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_remove_selected() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await expect(dialog).toHaveTextContent(m.library_member_original_position({ title: 'Snow Country', position: 2 }));
+    await expect(dialog).toHaveTextContent('The Little Prince');
+  },
+};
+
 export const SavePending: Story = {
+  name: 'Waiting for a save',
   render: () => renderEditor('pending-save'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement);
@@ -503,6 +556,7 @@ export const SaveError: Story = {
   },
 };
 export const DynamicRule: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => (
     <PatternStory>
       <section className="space-y-4 p-4">
@@ -591,6 +645,7 @@ export const ExpiredUndo: Story = {
 };
 
 export const SelectionUnavailable: Story = {
+  name: 'Selection after a failed removal',
   render: () => renderEditor('failed-save'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement);
@@ -603,22 +658,6 @@ export const SelectionUnavailable: Story = {
     const tools = canvasElement.querySelector<HTMLDetailsElement>('[data-collection-transfer-tools]')!;
     await userEvent.click(tools.querySelector('summary')!);
     await expect(canvas.getByRole('button', { name: m.library_collection_move_review_button() })).toBeDisabled();
-  },
-};
-
-export const SelectedRemoval: Story = {
-  name: 'Review selected removals before saving',
-  render: () => renderEditor('notes-duplicates'),
-  play: async ({ canvasElement }) => {
-    const canvas = await openEditor(canvasElement, false);
-    const boxes = canvas.getAllByRole('checkbox');
-    await userEvent.click(boxes[1]!);
-    await userEvent.click(boxes[3]!);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_remove_selected() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
-    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
-    await expect(dialog).toHaveTextContent(m.library_member_original_position({ title: 'Snow Country', position: 2 }));
-    await expect(dialog).toHaveTextContent('The Little Prince');
   },
 };
 
@@ -671,17 +710,6 @@ export const DestinationRecovery: Story = {
   },
 };
 
-export const AddItems: Story = {
-  name: 'Add first member',
-  render: () => renderEditor('empty'),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_collection_add_items() }));
-    await expect(canvas.getByRole('combobox', { name: m.library_collection_find_subject() })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_collection_add_selected() })).toBeDisabled();
-  },
-};
-
 async function boundaryMenu(canvasElement: HTMLElement) {
   const rows = canvasElement.querySelectorAll<HTMLElement>('[data-collection-members] [data-member]');
   const occurrence = rows[1]!;
@@ -691,6 +719,7 @@ async function boundaryMenu(canvasElement: HTMLElement) {
 }
 
 export const LaterPageBoundaries: Story = {
+  name: 'Move a book with unsaved changes',
   render: () => renderEditor('boundary-later', 'page-two'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement, false);
@@ -715,6 +744,7 @@ export const LaterPageBoundaries: Story = {
 };
 
 export const BoundaryPending: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => renderEditor('boundary-pending', 'page-two'),
   play: async ({ canvasElement }) => {
     const canvas = await openEditor(canvasElement, false);
@@ -737,6 +767,7 @@ async function unknownBoundary(canvasElement: HTMLElement) {
 }
 
 export const BoundaryUnknown: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => renderEditor('boundary-unknown', 'page-two'),
   play: async ({ canvasElement }) => {
     await unknownBoundary(canvasElement);
@@ -778,7 +809,7 @@ function renderAddOccurrence(narrow = false) {
     <PatternStory visitor="Signed In" path={pagePaths['library-collection']}>
       <Suspense fallback={null}>
         <div className="w-full min-w-0 max-w-[320px] p-4">
-          <EditorRegion />
+          <NarrowEditorRegion />
         </div>
       </Suspense>
     </PatternStory>
@@ -896,6 +927,7 @@ export const OwnerAddsOccurrence: Story = {
   },
 };
 export const LongSubjectAndNote: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Add member with a long title and note',
   beforeEach: () => supplyAddOccurrence('accepted'),
   render: () => renderAddOccurrence(true),
