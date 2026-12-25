@@ -423,5 +423,6 @@
   letter-spacing: 0.08em;
 }
 .row-item > .failure {
+  width: auto;
   margin: 0 9px 9px;
 }
