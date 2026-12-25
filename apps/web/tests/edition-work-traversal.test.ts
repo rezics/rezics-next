@@ -465,24 +465,24 @@ test('edition stories retain their own canonical subject and requested view befo
   }
 });
 
-test('only the declared traversal subjects have an empty verified-account story lookup', async () => {
-  const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
-  const { routes } = await import('../src/kernel/fake/accounts');
-  const client = createKernelClient('http://kernel.local', { fetch: createStoryRecordedKernelFetch() });
+test('a catalogue credit reaches an account only through its own active recorded subject', async () => {
+  const { createRecordedKernelFetch } = await import('../src/kernel/fake');
+  const creator = traversalSubjects.creator.id;
+  const linked = { id: 'linked', state: 'active', handle: 'ada', subject: { id: creator } };
+  const fetch = createRecordedKernelFetch({
+    accounts: {
+      status: 200,
+      accounts: [
+        { id: 'generic', state: 'active', handle: 'mira' },
+        linked,
+        { ...linked, id: 'retired', state: 'deleted' },
+      ],
+    },
+  });
+  const client = createKernelClient('http://kernel.local', { fetch });
   for (const { id } of Object.values(traversalSubjects)) {
     const response = await client.accounts.get({ query: { agent: id } });
-    expect(response.status).toBe(200);
-    expect(response.data).toEqual({ accounts: [], next: null });
-  }
-  // Other selectors and identities still reach their existing account/alias fixtures and guards.
-  for (const query of ['agent=another-subject', 'handle=mira', `ids=${traversalSubjects.creator.id}`, '']) {
-    expect(
-      await routes[0]!.story!({
-        request: new Request(`http://kernel.local/v1/accounts?${query}`),
-        recordings: {},
-        match: null,
-      }),
-    ).toBeUndefined();
+    expect(response.data).toEqual({ accounts: id === creator ? [linked] : [], next: null });
   }
 });
 

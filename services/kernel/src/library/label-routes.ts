@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -13,6 +14,9 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
+import { languageRanges } from '../semantic/language.ts';
+import { readLabelListFacts } from './collection-list-facts.ts';
+import { listFacts } from './shelf-schemas.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createPersonalLabelCommands } from './label-commands.ts';
@@ -62,6 +66,7 @@ function assignmentPage() {
               {
                 ...assignmentFields,
                 ...t.Required(t.Object(subjectFields())).properties,
+                facts: listFacts(),
                 libraryEntry: t.Union([libraryEntryTileSchema(), t.Null()]),
               },
               closed,
@@ -383,27 +388,54 @@ export function personalLabelRoutes(
             'FULL by label additionally requires library_entry:list, progress_session:list and reading_progress admission. FULL by subject adds current label names only.',
         },
       },
-      async ({ actor, query, admission, job }) => {
-        return admission.run('normal', job, async () => {
-          const body = await command(() => assignments().listAssignments(actor, query));
-          const expectedHomeEpoch = selectedLabelReadHomeEpoch(body);
-          // The owner RR connection is released before standard per-partition summary readers acquire theirs.
-          // FULL by-label keeps the raw assignment frontier: a concealed or moved Source is
-          // subject: null, not dependency_unavailable.
-          return command(() =>
-            enrichAndReAdmitLabelRead({
+      async ({ actor, query, admission, job, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(async () => {
+            const readPage = () => assignments().listAssignments(actor, query);
+            const body = await readPage();
+            const expectedHomeEpoch = selectedLabelReadHomeEpoch(body);
+            return enrichAndReAdmitLabelRead({
               pool: deps.pool,
               actor,
               expectedHomeEpoch,
               deadline: job.deadline,
-              enrich: () =>
-                fullView({ ...deps, access: deps.access() }, actor, query.labelId ? query.view : 'BASIC', body, {
+              enrich: async () => {
+                if (!query.labelId || query.view !== 'FULL' || !body.assignments.length) return body;
+                set.headers['vary'] = 'Authorization, Accept-Language';
+                const context = { ...deps, access: deps.access(), actor, deadline: job.deadline };
+                // No owner checkout spans the fact batch or the final source/cover observation.
+                const facts = await readLabelListFacts(
+                  context,
+                  body.assignments,
+                  languageRanges(request.headers.get('accept-language')),
+                );
+                const page = await fullView(context, actor, 'FULL', body, {
                   deadline: job.deadline,
-                  ...(query.labelId && query.view === 'FULL' ? { withholdChangedSource: true as const } : {}),
-                }),
-            }),
-          );
-        });
+                  withholdChangedSource: true,
+                });
+                const current = await readPage();
+                // Cursor seals may differ. Revalidate the ordered assignments, Entry tiles and lookahead.
+                if (
+                  selectedLabelReadHomeEpoch(current) !== expectedHomeEpoch ||
+                  !isDeepStrictEqual(body.label, current.label) ||
+                  !isDeepStrictEqual(body.assignments, current.assignments) ||
+                  Boolean(body.next) !== Boolean(current.next)
+                )
+                  throw new ProblemError('semantic_not_ready');
+                return {
+                  ...page,
+                  assignments: page.assignments.map((row) => {
+                    const value = facts.get(row.subjectId);
+                    return value && row.subject?.id === value.id
+                      ? { ...row, facts: value.facts }
+                      : { ...row, subject: null };
+                  }),
+                };
+              },
+            });
+          }),
+        );
       },
     )
     .post(

@@ -113,6 +113,7 @@ test('An owner opens a label shelf with current label headings and bounded profi
   expect(full.label).toEqual({ id: l.id, name: 'Renamed full heading', revision: 2 });
   expect(full.assignments.find((r: { subjectId: string }) => r.subjectId === subject)).toMatchObject({
     subject: { id: subject },
+    facts: expect.any(Object),
     libraryEntry: { state: 'listening', activeProgressSession: active },
   });
   expect(full.assignments.find((r: { subjectId: string }) => r.subjectId === unprofiled)).toMatchObject({
@@ -125,6 +126,7 @@ test('An owner opens a label shelf with current label headings and bounded profi
   full = await json(owner.bearer, 'GET', path + '&view=FULL', 200);
   const row = full.assignments.find((r: { subjectId: string }) => r.subjectId === subject);
   expect(row.subject).toBeNull();
+  expect(row).not.toHaveProperty('facts');
   expect(row.libraryEntry.state).toBe('listening');
   expect(row.libraryEntry.activeProgressSession).toEqual(active);
   expect(await f.inspect(owner.actor.accountId)).toEqual(before);

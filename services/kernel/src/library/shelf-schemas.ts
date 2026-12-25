@@ -9,7 +9,7 @@ const closed = { additionalProperties: false } as const;
 const text = t.String();
 const nullable = t.Union([text, t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-function listFacts() {
+export function listFacts() {
   return memoizedValue(listFacts, () =>
     t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
   );

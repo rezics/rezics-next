@@ -1213,14 +1213,6 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) =>
-      isBookShowcase(new URL(request.url).searchParams.get('agent') ?? undefined)
-        ? { status: 200, accounts: [], next: null }
-        : undefined,
-  },
-  {
-    method: 'GET',
     path: /^\/v1\/realms\/([^/]+)$/,
     story: ({ match, recordings }) =>
       match?.[1] === bookRealm
