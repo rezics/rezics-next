@@ -5,6 +5,7 @@ Open **Tabs** in [Workspace](workspace.md) to see the selected workspace’s tab
 - Choose **More → Move to workspace** on a tab, then choose a destination. Use **Switch** to see it there or **Undo** to put it back. Both sides of a native split move together.
 - From the destination, choose **Bring a tab here** to see tabs in other workspaces in this window. Check the name, address and source workspace before moving a tab.
 - Opening a workspace link or navigating from the new tab page keeps the new page in the selected workspace. Links opened in another tab with an identified opener inherit its assignment. Other tabs, including tabs of a removed workspace, appear in the first workspace.
+- Choose **More → Sleep tab** to free memory. Save changes before confirming. The row shows **Sleeping** until you select the tab to reload it. This option requires a supported browser and a loaded, inactive HTTP or HTTPS tab. Pinned, audible, split and protected tabs stay awake.
 - Chromium’s tab strip, pins and groups remain available. A workspace move preserves the existing tab id, history, group and position. Only **Close tab** asks Chromium to close a tab. Closing a tab leaves saved links alone.
 
 ## Lifetime and privacy

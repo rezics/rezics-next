@@ -37,6 +37,20 @@ export function assertWorkspaceTab(spaceId: string, tab: chrome.tabs.Tab) {
   });
 }
 
+export async function currentWorkspaceTab(spaceId: string, reviewed: chrome.tabs.Tab & { id: number }) {
+  await assertWorkspaceTab(spaceId, reviewed);
+  const current = await chrome.tabs.get(reviewed.id).catch(() => undefined);
+  if (
+    !current ||
+    current.incognito ||
+    current.windowId !== reviewed.windowId ||
+    current.url !== reviewed.url ||
+    current.pendingUrl !== reviewed.pendingUrl
+  )
+    throw new Error('This tab changed or closed. Choose it again.');
+  return current;
+}
+
 export function moveWorkspaceTab(tab: chrome.tabs.Tab, from: string, to: string, currentSpace: string) {
   return editMembership(async (owners) => {
     const data = await readLibrary();
