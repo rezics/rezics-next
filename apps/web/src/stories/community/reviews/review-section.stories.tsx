@@ -32,12 +32,14 @@ export const Overview: StoryObj = {
   parameters: { controls: { disable: true } },
   render: () => <GameOverviewStory />,
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const action = await canvas.findByRole('link', { name: m.subject_community_review(), exact: true });
+    // The lazy introduction replaces a shorter synopsis above the ratings. Its image reserves its own space.
     await waitFor(() => {
+      if (!canvasElement.querySelector('[data-slot="about-post"]')) throw new Error('Waiting for the game introduction');
       if (!canvasElement.querySelector('a[data-star-band]')) throw new Error('Waiting for the published distribution');
     });
-    action.closest('section')!.scrollIntoView({ block: 'start', behavior: 'instant' });
+    await canvasElement.ownerDocument.fonts.ready;
+    const section = within(canvasElement).getByRole('region', { name: m.work_ratings_title() });
+    section.scrollIntoView({ block: 'start', behavior: 'instant' });
   },
 };
 
