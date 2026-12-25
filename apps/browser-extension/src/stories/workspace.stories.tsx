@@ -77,6 +77,7 @@ function WindowPreview({
 
 const meta = {
   title: 'Workspace/New tab',
+  tags: ['api-owner'],
   component: WindowPreview,
   argTypes: {
     restarted: { control: false },
