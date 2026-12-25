@@ -7540,7 +7540,6 @@
   "library_copy_filter_unavailable": "Historische Erklärung nicht verfügbar",
   "library_copy_filter_unsupported": "Historische Erklärung nicht unterstützt",
   "library_copy_filtered_empty": "Du hast kein Exemplar dieses Titels.",
-  "library_copy_filtered_heading": "Ihre Exemplare von {title}",
   "library_copy_filters_active": "Aktive Exemplarfilter",
   "library_copy_find_id": "Nach Exemplar-ID suchen",
   "library_copy_heading": "Exemplare",

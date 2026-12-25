@@ -3,6 +3,7 @@ import { PencilIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -42,6 +43,7 @@ type Listing = Context & { catalogueId: string } & (
       }
     | {
         kind: 'history';
+        heading: 'h2' | 'h3';
         documentId: string;
         pinned?: HostedDocumentTarget | undefined;
         head: ManuscriptView;
@@ -280,6 +282,7 @@ export function ManuscriptList(props: Listing) {
     opener.current?.focus();
   }
   const listId = useId();
+  const ListHeading = props.kind === 'history' ? props.heading : 'h2';
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
     <section
@@ -290,9 +293,9 @@ export function ManuscriptList(props: Listing) {
       tabIndex={-1}
     >
       {props.kind === 'chapters' && props.standalone ? null : (
-        <h3 ref={heading} tabIndex={-1}>
+        <ListHeading ref={heading} tabIndex={-1}>
           {title}
-        </h3>
+        </ListHeading>
       )}
       {props.kind === 'chapters' ? (
         props.standalone ? (
@@ -418,20 +421,30 @@ export function ManuscriptList(props: Listing) {
       {page ? (
         <ol className="min-w-0 divide-y">
           {page.items.map((item) => {
+            const date = new Date(item.updatedAt).toLocaleString(locale);
             const updated = (
               <time className="studio-help" dateTime={item.updatedAt}>
-                {new Date(item.updatedAt).toLocaleString(locale)}
+                {date}
               </time>
             );
             const description = `${listId}-${item.revisionId}`;
             if (props.kind === 'chapters') {
               const selected = chapterPreview === item;
               const expanded = selected && !!(exact || error || loading);
-              const ambiguous = page.items.some(
-                (other) =>
-                  other.documentId !== item.documentId &&
-                  other.title.trim().normalize() === item.title.trim().normalize(),
-              );
+              const normalizedTitle = item.title.trim().normalize();
+              const matches = page.items.filter((other) => other.title.trim().normalize() === normalizedTitle);
+              const ambiguous = matches.length > 1;
+              const reference =
+                ambiguous &&
+                matches.some(
+                  (other) =>
+                    other.documentId !== item.documentId && new Date(other.updatedAt).toLocaleString(locale) === date,
+                )
+                  ? shortenIdentifier(
+                      item.documentId,
+                      matches.map((other) => other.documentId),
+                    )
+                  : undefined;
               const previewLabel = expanded
                 ? m.studio_workspace_preview_close({}, options)
                 : m.studio_workspace_preview({}, options);
@@ -448,39 +461,45 @@ export function ManuscriptList(props: Listing) {
                   className="min-w-0 py-1 aria-[current=true]:bg-muted/60 aria-[current=true]:shadow-[inset_3px_0_var(--primary)]"
                 >
                   <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="h-auto min-w-0 flex-1 justify-between gap-2 px-2 py-3 text-start whitespace-normal"
-                      aria-label={
-                        ambiguous
-                          ? `${previewLabel} · ${item.title}`
-                          : m.studio_book_edit_chapter({ title: item.title }, options)
-                      }
-                      aria-expanded={ambiguous ? expanded : undefined}
-                      aria-describedby={description}
-                      disabled={loading}
-                      ref={item.documentId === request.focusChapter ? chapterButton : undefined}
-                      onClick={(event) => {
-                        if (!ambiguous) edit();
-                        else if (expanded) closeChapterPreview();
-                        else inspect(item, event.currentTarget);
-                      }}
-                    >
-                      <span className="grid min-w-0 gap-1 wrap-anywhere">
-                        <span id={description + '-title'} className="text-base font-semibold">
-                          {item.title}
+                    {ambiguous ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-w-0 flex-1 justify-between gap-2 rounded-lg px-2 py-3 text-start whitespace-normal"
+                        aria-expanded={expanded}
+                        disabled={loading}
+                        ref={item.documentId === request.focusChapter ? chapterButton : undefined}
+                        onClick={(event) => (expanded ? closeChapterPreview() : inspect(item, event.currentTarget))}
+                      >
+                        <span className="grid min-w-0 gap-1 wrap-anywhere">
+                          <span className="text-base font-semibold">{item.title}</span>
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            {updated}
+                            {reference && <bdi className="font-mono text-xs text-muted-foreground">{reference}</bdi>}
+                          </span>
                         </span>
-                        <span id={description}>{updated}</span>
-                      </span>
-                      {ambiguous ? (
-                        <span className="inline-flex min-h-10 max-w-1/2 items-center rounded-full border bg-background px-3 text-sm font-medium">
+                        <span className="inline-flex min-h-10 max-w-1/2 shrink-0 items-center rounded-full bg-muted px-3 py-1 text-sm font-medium wrap-anywhere">
                           {previewLabel}
                         </span>
-                      ) : (
-                        <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-                      )}
-                    </Button>
+                      </Button>
+                    ) : (
+                      <div className="relative grid min-w-0 flex-1 gap-1 rounded-lg px-2 py-3 hover:bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="static h-auto min-h-0 min-w-0 justify-between gap-2 border-none p-0 text-start text-base font-semibold whitespace-normal wrap-anywhere after:absolute after:inset-0 focus-visible:ring-0 pointer-coarse:min-h-0"
+                          aria-label={m.studio_book_edit_chapter({ title: item.title }, options)}
+                          aria-describedby={description}
+                          disabled={loading}
+                          ref={item.documentId === request.focusChapter ? chapterButton : undefined}
+                          onClick={edit}
+                        >
+                          <span id={description + '-title'}>{item.title}</span>
+                          <PencilIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                        </Button>
+                        <span id={description}>{updated}</span>
+                      </div>
+                    )}
                     {!ambiguous ? (
                       <Button
                         className="ui-control"

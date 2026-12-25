@@ -79,7 +79,7 @@ export function RatingBands({
                   compact && '@[18rem]/chart:text-center',
                 )}
               >
-                <span className="sr-only">{countLabel} </span>
+                {(!link || !actionLabel) && <span className="sr-only">{countLabel} </span>}
                 {number.format(band.count)}
                 <span className={cn('text-xs @xl/chart:block', compact && '@[18rem]/chart:block')}>
                   {' '}
@@ -96,11 +96,6 @@ export function RatingBands({
                 <a
                   href={link.href}
                   onClick={link.onClick}
-                  aria-label={
-                    actionLabel
-                      ? `${actionLabel} · ${range} · ${countLabel} ${number.format(band.count)} (${share(band.count)})`
-                      : undefined
-                  }
                   aria-current={link.active || undefined}
                   data-star-band={link.band}
                   className={cn(
@@ -111,6 +106,7 @@ export function RatingBands({
                   )}
                 >
                   {content}
+                  {actionLabel && <span className="sr-only">{actionLabel}</span>}
                 </a>
               ) : (
                 <div className={grid}>{content}</div>

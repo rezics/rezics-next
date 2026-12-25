@@ -273,6 +273,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
         : saved
           ? workbenchCopy[locale].chapter
           : copy.newChapter;
+  const Subheading = bookHref ? 'h2' : 'h3';
   const heading = !opening && owner?.item.title?.trim() ? owner.item.title : documentHeading;
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
@@ -360,8 +361,8 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           <p role="status">
             {state.created ? m.studio_workspace_saved({}, options) : m.studio_workspace_organized({}, options)}
           </p>
-          {state.placed ? <h3 className="text-2xl leading-tight">{state.placed.title}</h3> : null}
-          {state.created ? <h3>{state.created.item.title}</h3> : null}
+          {state.placed ? <Subheading className="text-2xl leading-tight">{state.placed.title}</Subheading> : null}
+          {state.created ? <Subheading>{state.created.item.title}</Subheading> : null}
           {state.placed ? (
             <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
               {m.studio_draft_point_head({ revisionId: state.placed.revisionId }, options)}
@@ -548,7 +549,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
               }}
             >
               <StudioDraftPreview
-                heading="h3"
+                heading={Subheading}
                 title={working.title.trim() || documentHeading}
                 unsaved={dirty || pending}
                 locale={locale}
@@ -617,6 +618,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             <ManuscriptList
               key={saved.revisionId}
               kind="history"
+              heading={Subheading}
               binding={binding}
               catalogueId={saved.catalogueId}
               documentId={saved.documentId}
@@ -671,7 +673,13 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       ) : null}
       {review ? (
         <section ref={reviewPanel} tabIndex={-1} className="studio-stack" aria-label={reviewLabel}>
-          <h3>{review.kind === 'visibility' ? (review.visibility === 'published' ? copy.publish : copy.withdraw) : reviewLabel}</h3>
+          <Subheading>
+            {review.kind === 'visibility'
+              ? review.visibility === 'published'
+                ? copy.publish
+                : copy.withdraw
+              : reviewLabel}
+          </Subheading>
           {review.kind === 'visibility' ? (
             <p>{review.visibility === 'published' ? copy.publishHelp : copy.withdrawHelp}</p>
           ) : (

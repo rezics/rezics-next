@@ -618,7 +618,7 @@ test('an empty fixed Edition names the first Copy and withholds unbound receipts
     const empty = await actions.readCopiesCurrent({ data: search });
     expect(empty.page.copies).toEqual([]);
     await show(empty, 'readable');
-    expect(host.textContent).toContain(m.library_copy_filtered_heading({ title }));
+    expect(host.querySelector('#copies-inventory-heading a')?.textContent).toBe(title);
     await submit();
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({ subjectId: search.subjectId, kind: 'print' });

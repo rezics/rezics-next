@@ -7540,7 +7540,6 @@
   "library_copy_filter_unavailable": "Explication historique indisponible",
   "library_copy_filter_unsupported": "Explication historique non prise en charge",
   "library_copy_filtered_empty": "Vous n’avez aucun exemplaire de ce titre.",
-  "library_copy_filtered_heading": "Vos exemplaires de {title}",
   "library_copy_filters_active": "Filtres d’exemplaires actifs",
   "library_copy_find_id": "Rechercher par identifiant d’exemplaire",
   "library_copy_heading": "Exemplaires",
