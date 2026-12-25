@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { FeedBrowsingMode } from '../../../features/feed/browsing';
+import { useLayoutEffect, useState } from 'react';
+import { FeedBrowsingMode, type FeedBrowsing } from '../../../features/feed/browsing';
 import type { Fixtures } from '../../../kernel/fake';
 import definitions from '../../../kernel/fixtures.json';
 import recording from '../../../kernel/recorded/subject.json';
@@ -293,30 +294,35 @@ export const Activity: StoryObj<typeof meta> = {
   ),
 };
 
+const reading = (
+  <PageStory
+    visitor="Signed In"
+    accountId={owner}
+    path={`/feeds/${feedId}`}
+    prepareFixture={() => prepareFeeds(true, true)}
+  />
+);
+
 export const Reading: StoryObj<typeof meta> = {
   name: 'Book club · releases across many sources',
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path={`/feeds/${feedId}`}
-      prepareFixture={() => prepareFeeds(true, true)}
-    />
-  ),
+  render: () => reading,
 };
 
 export const Pagination: StoryObj<typeof meta> = {
   tags: ['interaction'],
-  name: 'Book club · retry page three',
-  decorators: [
-    (Story) => (
-      <FeedBrowsingMode value="pages">
-        <Story />
-      </FeedBrowsingMode>
-    ),
-  ],
-  render: Reading.render!,
-  play: async ({ canvasElement }) => {
+  name: 'Book club · retry and keep reading across browsing modes',
+  render: () => <FeedBrowsingMode value="pages">{reading}</FeedBrowsingMode>,
+  play: async ({ canvasElement, mount }) => {
+    // Simulate a second tab changing Display without writing a browser preference.
+    let change!: (mode: FeedBrowsing) => void;
+    function Visit() {
+      const [mode, setMode] = useState<FeedBrowsing>('pages');
+      useLayoutEffect(() => {
+        change = setMode;
+      }, []);
+      return <FeedBrowsingMode value={mode}>{reading}</FeedBrowsingMode>;
+    }
+    await mount(<Visit />);
     const main = within(await within(canvasElement).findByRole('main'));
     const choose = async (page: number) => {
       const name = m.library_window_number({ page }) + ' · ' + m.feeds_activity();
@@ -331,10 +337,17 @@ export const Pagination: StoryObj<typeof meta> = {
     const retry = await main.findByRole('button', { name: m.library_follow_retry() });
     await waitFor(() => expect(retry).toHaveFocus());
     await expect(second).toBeInTheDocument();
+    change('continuous');
+    await main.findByText(m.home_feed_batch_sort());
+    await expect(retry).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const third = await main.findByRole('link', { name: editions[11]!.label });
     await waitFor(() => expect(third).toHaveFocus());
-    await expect(second).not.toBeInTheDocument();
+    await expect(second).toBeInTheDocument();
+    change('pages');
+    await waitFor(() => expect(second).not.toBeInTheDocument());
+    await expect(third).toHaveFocus();
+    await main.findAllByRole('button', { name: m.library_window_number({ page: 4 }) + ' · ' + m.feeds_activity() });
   },
 };
 

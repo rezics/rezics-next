@@ -66,6 +66,7 @@ export type GameShowcaseState =
   | 'release-failure'
   | 'release-withheld'
   | 'review-failure'
+  | 'theme-failure'
   | 'gallery-failure';
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
@@ -471,7 +472,9 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   };
   if (!isGameShowcase(input.target.subject)) return;
   const failReleases = scenario === 'release-failure' && !failures.has('releases');
-  const failReviews = scenario === 'review-failure' && !failures.has('reviews');
+  const failReviews =
+    (scenario === 'review-failure' && !failures.has('reviews')) ||
+    (scenario === 'theme-failure' && !!input.target.reviewQuery?.reviewTagId);
   const page = gameShowcasePage(input.target.subject, input.target.view, {
     locale: input.languages?.[0] ?? language(request),
     member: request.headers.has('authorization'),
