@@ -39,7 +39,7 @@ The chooser never fills gaps from other pages or assigns a day to a partial repo
 
 Opening a session requires its own read admission. When the existing History return names that session and
 History is admitted, the session header offers its recorded start day even if the journal is unavailable.
-The existing return preserves the reported period, cursor, applicable snapshot and caller. History restores
+The existing return preserves the reported period, cursor or starting session, applicable snapshot and caller. History restores
 focus only for an occurrence on the current admitted page. Browser traversal restores the last session opened from that exact History entry before considering
 an older explicit return in its URL. Match the viewer, session lifetime, page snapshot and readable occurrence.
 Keep the day shortcut with that session. A direct link still uses the supplied occurrence. No date selection
@@ -50,7 +50,7 @@ is persisted separately.
 Decision: bind the incoming request signal to the diary page and its selected summary, with private no-store and
 manual redirects on every generated native GET. Keep cancellation commands independent of the abandoned read.
 
-One visit requests exactly one page of 25 at its supplied year, month and opaque cursor, plus either the all-time
+One visit requests exactly one page of 25 in its period at the supplied cursor or starting session, plus the all-time
 summary or the selected year's summary. The siblings run independently: one native refusal or transport failure
 does not discard the other's useful result. A redirect remains an unavailable read and is never followed with the
 reader's authorization. The BFF response remains private/no-store; existing page and summary admission budgets stay
@@ -91,9 +91,10 @@ replace a newer revision. An acknowledged command keeps its receipt revision thr
 earlier values until the current read catches up. A fresh permission refusal leaves the draft available
 for correction or Cancel. Refusal of a replay cannot prove what happened to the first dispatch.
 
-After a settled correction, offer a fresh timeline visit for the accepted finish month. A year without
-a month belongs in unallocated finishes. Sessions without a completed finish return to all time.
-Keep the original History return and its snapshot separate. Restarting an expired selection drops the
+After a settled correction, start the fresh timeline at the saved session in its reported finish month.
+A year without a month belongs in unallocated finishes. Sessions without a completed finish return to all time.
+If the entry has left that period, offer its all-time address and the period’s first page. Keep the original
+History return and its snapshot separate. Restarting an expired selection drops the
 old snapshot and cursor but can focus the same session if it still appears on the new first page.
 
 ## Journal departure

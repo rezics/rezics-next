@@ -11,14 +11,15 @@ import { readPrivateDiary } from '../../library/private-diary/server';
 import { diaryRouteSearch, diarySearch } from '../../library/private-diary/address';
 
 export const Route = createFileRoute('/library/history')({
+  staticData: { readingWindowSearch: /^(cursor|startAt|focus|returnTo)$/ },
   beforeLoad: async (args) => {
     await requireSignedIn(args);
     await prepareExposure(args.context.queryClient);
   },
   validateSearch: diaryRouteSearch,
   loaderDeps: ({ search }) => {
-    const { cursor, year, month, snapshot } = diarySearch(search);
-    return { cursor, year, month, snapshot };
+    const { cursor, startAt, year, month, snapshot } = diarySearch(search);
+    return { cursor, startAt, year, month, snapshot };
   },
   loader: ({ deps }) => readPrivateDiary({ data: deps }),
   staleTime: 0,

@@ -13,7 +13,7 @@ import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
-import { ReadingPeriod } from './reading-period';
+import { ReadingPeriod, diaryPeriodTitle } from './reading-period';
 import { ReadingWorkspace } from './reading-workspace';
 import { PrivateDiaryWindowNavigation } from './window-navigation';
 
@@ -114,7 +114,8 @@ export function PrivateDiaryPage({
           yearSummary?.kind === 'ready' &&
           page.currentness?.revision !== yearSummary.value.currentness.revision)));
   const visiblePage = currentPage ? page : null;
-  const showFirstUse = visiblePage && !address.cursor && !visiblePage.next && address.year === undefined;
+  const showFirstUse =
+    visiblePage && !address.cursor && !address.startAt && !visiblePage.next && address.year === undefined;
   const pageRefusal =
     authorizedLoad?.diary.kind === 'denied' || authorizedLoad?.diary.kind === 'closed'
       ? authorizedLoad.diary.kind
@@ -142,6 +143,11 @@ export function PrivateDiaryPage({
     const request = JSON.stringify([entry, location.href, owner]);
     if (focusedReturn.current === request) return;
     focusedReturn.current = request;
+    if (address.startAt && !visiblePage.occurrences.length) {
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: 'center' });
+      return;
+    }
     const target = (id: string) =>
       visiblePage.occurrences.some((row) => row.id === id)
         ? (document.getElementById('diary-occurrence-' + id) ?? undefined)
@@ -157,12 +163,13 @@ export function PrivateDiaryPage({
       setReturned({ entry, owner, id: selected });
       return;
     }
-    const link = address.focus && target(address.focus);
+    const selectedId = address.focus ?? address.startAt;
+    const link = selectedId && target(selectedId);
     if (link) {
       link.focus({ preventScroll: true });
       link.scrollIntoView?.({ block: 'center' });
     }
-  }, [router, entry, location.href, visiblePage, canOpenSession, owner, address.focus]);
+  }, [router, entry, location.href, visiblePage, canOpenSession, owner, address.focus, address.startAt]);
   useEffect(() => {
     const change = navigation.observe({
       source: sourceKey,
@@ -299,6 +306,26 @@ export function PrivateDiaryPage({
     window.location.assign(currentReturn);
   }
 
+  const firstPage = canStartFirst ? (
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-control"
+      onClick={(event) =>
+        moveWindow(
+          'first',
+          {
+            year: address.year,
+            month: address.month,
+            snapshot: address.snapshot,
+          },
+          event.detail === 0,
+        )
+      }
+    >
+      {m.library_continue_first_window()}
+    </Button>
+  ) : null;
   const routeNavigationAvailable = !closing && !activeCloseRetry && !activeReplacementRetry;
 
   return (
@@ -405,15 +432,37 @@ export function PrivateDiaryPage({
                 >
                   {m.library_diary_occurrences()}
                 </h2>
+                {address.startAt && visiblePage.occurrences.length ? (
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+                    <p className="min-w-0 font-medium">
+                      {diaryPeriodTitle(address)} · {m.library_diary_anchored()}
+                    </p>
+                    {firstPage}
+                  </div>
+                ) : null}
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
-                    title={m.library_diary_page_empty()}
+                    title={address.startAt ? m.library_diary_anchor_missing() : m.library_diary_page_empty()}
                     headingLevel={3}
                     density="compact"
                     role="status"
                     description={showFirstUse ? m.library_history_first_use() : null}
                     actions={
-                      showFirstUse ? (
+                      address.startAt ? (
+                        <>
+                          {address.year !== undefined ? (
+                            <Link
+                              to="/library/history"
+                              preload={false}
+                              search={diaryRouteSearch({ startAt: address.startAt, returnTo: currentReturn })}
+                              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                            >
+                              {m.library_diary_show_entry()} · {m.library_diary_period_all_time()}
+                            </Link>
+                          ) : null}
+                          {firstPage}
+                        </>
+                      ) : showFirstUse ? (
                         <Link
                           to="/library"
                           className={buttonVariants({
@@ -428,7 +477,9 @@ export function PrivateDiaryPage({
                   />
                 ) : (
                   <div className="min-w-0 space-y-7">
-                    <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
+                    {!address.startAt ? (
+                      <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
+                    ) : null}
                     {chronologicalGroups(visiblePage.occurrences, (row) => row.recordedStartedAt).map((group) => (
                       <ReadingDay
                         key={`${group.date}:${group.offset}`}
@@ -505,26 +556,7 @@ export function PrivateDiaryPage({
                           {m.library_continue_previous_window()}
                         </Button>
                       ) : null}
-                      {canStartFirst ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="ui-control"
-                          onClick={(event) =>
-                            moveWindow(
-                              'first',
-                              {
-                                year: address.year,
-                                month: address.month,
-                                snapshot: address.snapshot,
-                              },
-                              event.detail === 0,
-                            )
-                          }
-                        >
-                          {m.library_continue_first_window()}
-                        </Button>
-                      ) : null}
+                      {!address.startAt ? firstPage : null}
                       {visiblePage.next ? (
                         <Button
                           type="button"
