@@ -5,9 +5,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { address, protocols } from '../remote/catalog';
 import { Dialog, field } from './common';
-import { isLocal, isServer, siteLabel } from './library';
+import { describeLink, isLocal, isServer, siteLabel } from './library';
 import {
   canSplit,
   compatible,
@@ -40,9 +39,7 @@ function useOpenTargets() {
 }
 
 function detail(item: Item) {
-  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
-  if (isLocal(item)) return item.kind === 'file' ? 'Local file' : 'Local folder';
-  return item.url;
+  return item.kind === 'site' ? item.url : describeLink(item);
 }
 
 function ItemLabel({ item }: { item: Item }) {

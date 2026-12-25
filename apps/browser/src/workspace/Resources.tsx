@@ -18,21 +18,15 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
-import { address, protocols } from '../remote/catalog';
+import { protocols } from '../remote/catalog';
 import { Dialog, field } from './common';
 import type { Editor } from './Editors';
 import { ancestors, dissolveFolder, folderPath, moveLink, saveFolder, setCollapsed } from './folders';
-import { isLocal, isServer, openItem, siteLabel, type Item, type Run, type Workspace } from './library';
+import { isLocal, isServer, openItem, describeLink, type Item, type Run, type Workspace } from './library';
 import type { LinkFolder } from './store';
 
 const icons = { site: Globe2, file: FileText, directory: Folder };
 export const resourceIcon = (item: Item) => (isServer(item) ? protocols[item.kind].icon : icons[item.kind]);
-export function detail(item: Item) {
-  if (isLocal(item)) return item.kind === 'file' ? 'Local file' : 'Local folder';
-  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
-  return siteLabel(item.url);
-}
-
 type Change =
   | { action: 'create'; parent?: string }
   | { action: 'edit' | 'remove'; folder: LinkFolder }
@@ -79,7 +73,7 @@ function Organize({ space: initial, change, close }: { space: Workspace; change:
         <div>
           <bdi>{item.name}</bdi>
           <p>
-            <bdi>{detail(item)}</bdi>
+            <bdi>{describeLink(item)}</bdi>
           </p>
         </div>
       ) : (
@@ -120,7 +114,7 @@ function LinkRow({
   drag: (item?: Item) => void;
 }) {
   const Icon = resourceIcon(item);
-  const description = detail(item);
+  const description = describeLink(item);
   const showDetail = item.kind !== 'site' || item.name !== description;
   const label = showDetail ? item.name + ' · ' + description : item.name;
   const more = useRef<HTMLButtonElement>(null);

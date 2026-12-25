@@ -1,5 +1,5 @@
-import { address, protocols } from '../remote/catalog';
-import { changed, isServer, openItem, siteLabel } from './library';
+import { createWorkspaceTab } from './tabMembership';
+import { changed, openItem } from './library';
 import { edit, readLibrary, workspace, type Item } from './store';
 
 export type ResearchNote = {
@@ -10,17 +10,15 @@ export type ResearchNote = {
   updated: number;
 };
 
-export function describeLink(item: Item) {
-  if (item.kind === 'site') return siteLabel(item.url);
-  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
-  return item.kind === 'directory' ? 'Local folder' : 'Local file';
+export function openNote(spaceId: string, id: string) {
+  return createWorkspaceTab(spaceId, { url: chrome.runtime.getURL('index.html#note=' + id) });
 }
 
 export async function openReference(spaceId: string, item: Item) {
   const space = workspace(await readLibrary(), spaceId);
   const current = space.items.find((link) => link.id === item.id);
   if (!current || changed(item, current)) throw new Error('This link changed. Check the current reference.');
-  await openItem(current);
+  await openItem(current, spaceId);
 }
 
 function checkRevision(notes: ResearchNote[], original: ResearchNote) {

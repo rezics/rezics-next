@@ -71,6 +71,7 @@ function previewWindow(open: (id: string) => void, record: (message: string) => 
       async create({ url }: { url: string }) {
         if (url.startsWith('index.html#note=')) open(url.slice('index.html#note='.length));
         else record('Open ' + url);
+        return { id: 1, url };
       },
     },
     storage: {

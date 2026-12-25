@@ -20,7 +20,7 @@
 }
 .demo-receipt {
   position: fixed;
-  z-index: 90;
+  z-index: 42;
   inset: auto 12px 12px;
   max-width: 35rem;
   margin: auto;

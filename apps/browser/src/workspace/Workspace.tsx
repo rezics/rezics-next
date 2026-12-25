@@ -13,6 +13,8 @@ import {
   Check,
   ChevronsUpDown,
   CircleUserRound,
+  Columns2,
+  NotebookPen,
   Clock3,
   FilePlus2,
   Folder,
@@ -29,8 +31,12 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { detail, resourceIcon, Resources } from './Resources';
-import { folderPath } from './folders';
+import { resourceIcon, Resources } from './Resources';
+import { destinations } from './destinations';
+import { Layouts, RestoreLayout, SplitDialog } from './Layouts';
+import { supportsSplit } from './pairing';
+import { Notes } from './Notes';
+import { createWorkspaceTab } from './tabMembership';
 import { Agents, useTasks } from './Agents';
 import { SiteBatch } from './SiteBatch';
 import { CommandBar, type Command } from './CommandBar';
@@ -44,21 +50,22 @@ import {
   openItem,
   openVault,
   selectSpace,
-  siteLabel,
+  describeLink,
   type Run,
   type Workspace as Space,
 } from './library';
-import { Tabs, tabSite, useTabs } from './Tabs';
+import { Tabs, useTabs } from './Tabs';
 import { WorkspaceTransfer } from './WorkspaceTransfer';
 import { requireGesture, trustedPage, workspacePage, type Direction } from '@rezics/browser-contract/workspace';
 import { unfollow } from './shared';
-import type { Shared } from './store';
+import type { Layout, Shared } from './store';
 
 const sections = [
   { title: 'Home', icon: LayoutGrid },
   { title: 'Tabs', icon: PanelsTopLeft },
   { title: 'Files', icon: Folder },
   { title: 'Servers', icon: Server },
+  { title: 'Knowledge', icon: NotebookPen },
   { title: 'Agents', icon: Bot },
 ] as const;
 
@@ -95,7 +102,7 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
                   </span>
                   <span className="row-label">
                     <bdi>{item.name}</bdi>
-                    <small>{item.kind === 'site' ? item.url : detail(item)}</small>
+                    <small>{item.kind === 'site' ? item.url : describeLink(item)}</small>
                   </span>
                   <ArrowUpRight />
                 </Button>
@@ -175,7 +182,12 @@ function SpaceView({
 }: WorkspaceProps & { visited: Map<string, Section> }) {
   const mobile = useIsMobile();
   const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
-    visited.get(space.id) ?? (location.search === '?section=files' ? 'Files' : 'Home'),
+    visited.get(space.id) ??
+      (location.search === '?section=files'
+        ? 'Files'
+        : location.search === '?section=knowledge'
+          ? 'Knowledge'
+          : 'Home'),
   );
   const section = typeof view === 'string' ? view : 'Agents';
   const [editor, edit] = useState<Editor>();
@@ -184,7 +196,9 @@ function SpaceView({
   const [updates, setUpdates] = useState(openUpdates);
   const [transfer, setTransfer] = useState<Direction>();
   const [error, setError] = useState('');
-  const tabs = useTabs();
+  const tabs = useTabs(space, spaces);
+  const [split, setSplit] = useState<chrome.tabs.Tab | 'choose'>();
+  const [layout, restoreLayout] = useState<Layout>();
   const agents = useTasks(section === 'Agents');
   const { waiting } = agents;
   const files = space.items.filter(isLocal);
@@ -211,7 +225,7 @@ function SpaceView({
       run(() =>
         typeof showOpenFilePicker === 'function'
           ? addLocal(space.id, false)
-          : chrome.tabs.create({ url: chrome.runtime.getURL('index.html#pick') }),
+          : createWorkspaceTab(space.id, { url: chrome.runtime.getURL('index.html#pick') }),
       ),
   };
   const addFolder: Command = {
@@ -241,23 +255,24 @@ function SpaceView({
     },
     { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault('account')) },
   ];
+  const { live, links, notes } = destinations(space, tabs.tabs, run);
   const commands: Command[] = [
     ...shortcuts,
     { title: 'Switch workspace', icon: LayoutGrid, action: () => setPicker(true) },
     { title: 'Check for updates', icon: ArrowUpRight, action: () => setUpdates(true) },
     ...vault,
     ...sections.map(({ title, icon }) => ({ title, icon, action: () => setSection(title) })),
-    ...tabs.tabs.map((tab) => {
-      const url = tabSite(tab);
-      return {
-        title: tab.title || 'Tab ' + (tab.index + 1),
-        effect: 'Switch to tab',
-        icon: PanelsTopLeft,
-        detail: url ? siteLabel(url) : 'Browser',
-        address: url,
-        action: () => run(() => chrome.tabs.update(tab.id, { active: true })),
-      };
-    }),
+    ...live,
+    ...notes,
+    ...links,
+    ...(supportsSplit() ? [{ title: 'Split tabs', icon: Columns2, action: () => setSplit('choose') }] : []),
+    ...(space.layouts ?? []).map((layout) => ({
+      title: layout.name,
+      effect: 'Review layout',
+      detail: layout.itemIds.length + ' saved links',
+      icon: PanelsTopLeft,
+      action: () => restoreLayout(layout),
+    })),
     ...spaces
       .filter((entry) => entry.id !== space.id)
       .map((entry) => ({
@@ -266,14 +281,6 @@ function SpaceView({
         icon: LayoutGrid,
         action: () => run(() => selectSpace(entry.id)),
       })),
-    ...space.items.map((item) => ({
-      title: item.name,
-      effect: item.kind === 'site' ? 'Open new tab' : undefined,
-      icon: resourceIcon(item),
-      detail: [detail(item), folderPath(space.folders ?? [], item.folderId)].filter(Boolean).join(' · '),
-      address: item.kind === 'site' ? item.url.split(/[?#]/, 1)[0] : undefined,
-      action: () => run(() => openItem(item, space.id)),
-    })),
   ];
 
   function changeSpace(mode: 'create' | 'rename' | 'remove') {
@@ -289,6 +296,7 @@ function SpaceView({
 
   const commandBar = (
     <CommandBar
+      spaceId={space.id}
       key={section}
       run={run}
       commands={commands}
@@ -365,13 +373,13 @@ function SpaceView({
               return (
                 <Button
                   variant="ghost"
-                  className={mobile ? phoneTabClass + ' h-auto' : shellNavigationLinkClass}
+                  className={mobile ? phoneTabClass + ' h-auto max-[360px]:text-[0.6875rem]' : shellNavigationLinkClass}
                   key={title}
                   aria-current={section === title ? 'page' : undefined}
                   onClick={() => setSection(title)}
                 >
                   <Icon />
-                  {title}
+                  {title === 'Knowledge' && mobile ? 'Notes' : title}
                   {count > 0 && <span className="count">{count}</span>}
                 </Button>
               );
@@ -396,8 +404,21 @@ function SpaceView({
                   <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
                 </div>
                 <Tabs
+                  space={space}
+                  spaces={spaces}
+                  split={setSplit}
                   ask={(source) => setSection({ question: '', source })}
-                  state={section === 'Home' ? { ...tabs, tabs: tabs.tabs.slice(0, 5) } : tabs}
+                  state={
+                    section === 'Home'
+                      ? {
+                          ...tabs,
+                          tabs:
+                            tabs.tabs.length > 5
+                              ? tabs.tabs.toSorted((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 5)
+                              : tabs.tabs,
+                        }
+                      : tabs
+                  }
                   run={run}
                   addSite={(url, name) => edit({ kind: 'site', url, name })}
                 />
@@ -407,6 +428,32 @@ function SpaceView({
                   </Button>
                 )}
               </section>
+              {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
+              {section === 'Home' && notes.length > 0 && (
+                <section>
+                  <div className="section-head">
+                    <h2>Recent notes</h2>
+                    <Button variant="ghost" className="ui-control" onClick={() => setSection('Knowledge')}>
+                      All notes <ArrowUpRight />
+                    </Button>
+                  </div>
+                  <ul className="rows">
+                    {notes.slice(0, 2).map((note, index) => (
+                      <ListRow key={index}>
+                        <Button variant="ghost" className="row-main" onClick={note.action}>
+                          <span className="tile">
+                            <NotebookPen />
+                          </span>
+                          <span className="row-label">
+                            <bdi>{note.title}</bdi>
+                            <small>{note.detail}</small>
+                          </span>
+                        </Button>
+                      </ListRow>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
             {section === 'Home' && (
               <div className="desk-column">
@@ -415,7 +462,7 @@ function SpaceView({
                     space={space}
                     edit={edit}
                     run={run}
-                    actions={<SiteBatch space={space} tabs={tabs.tabs} mode="open" />}
+                    actions={<SiteBatch space={space} tabs={tabs.allTabs} mode="open" />}
                   />
                 </section>
                 {space.following?.map((source) => (
@@ -425,6 +472,17 @@ function SpaceView({
             )}
           </div>
         )}
+
+        {split && (
+          <SplitDialog
+            space={space}
+            tabs={tabs.tabs}
+            first={split === 'choose' ? undefined : split}
+            close={() => setSplit(undefined)}
+          />
+        )}
+        {layout && <RestoreLayout space={space} layout={layout} close={() => restoreLayout(undefined)} />}
+        {section === 'Knowledge' && <Notes space={space} run={run} />}
 
         {section === 'Files' && (
           <section>

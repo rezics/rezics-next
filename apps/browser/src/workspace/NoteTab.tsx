@@ -8,8 +8,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
-import { errorText, useLibrary, type Item } from './library';
-import { describeLink, openReference, saveNote, type ResearchNote } from './note-library';
+import { describeLink, errorText, useLibrary, type Item } from './library';
+import { openReference, saveNote, type ResearchNote } from './note-library';
 
 function AddReferences({ items, add, close }: { items: Item[]; add: (ids: string[]) => void; close: () => void }) {
   const [query, search] = useState('');

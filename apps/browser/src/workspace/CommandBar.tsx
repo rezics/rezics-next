@@ -15,6 +15,10 @@ export type Command = {
   action: () => void;
 };
 
+export function matches(command: Command, needle: string) {
+  return [command.title, command.detail, command.address].join(' ').toLowerCase().includes(needle);
+}
+
 export function CommandBar({
   spaceId,
   commands,
@@ -45,10 +49,7 @@ export function CommandBar({
         }
       : undefined;
   const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase();
-  const choices: Command[] =
-    asking && reader
-      ? [reader]
-      : commands.filter((c) => (c.title + ' ' + (c.address || c.detail || '')).toLowerCase().includes(needle));
+  const choices: Command[] = asking && reader ? [reader] : commands.filter((c) => matches(c, needle));
   // Only a local match can be activated by Enter before the user picks a result.
   const localCount = choices.length;
   const defaultIndex = localCount ? 0 : -1;

@@ -5,12 +5,8 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { ArrowUpRight, NotebookPen, Paperclip, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, field } from './common';
-import type { Item, Run, Workspace } from './library';
-import { describeLink, removeNote, saveNote, type ResearchNote } from './note-library';
-
-export async function openNote(id: string) {
-  return chrome.tabs.create({ url: chrome.runtime.getURL('index.html#note=' + id) });
-}
+import { describeLink, type Item, type Run, type Workspace } from './library';
+import { openNote, removeNote, saveNote, type ResearchNote } from './note-library';
 
 function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
   if (!needle || note.name.toLowerCase().includes(needle)) return note.body.trimStart().slice(0, 180) || 'No text yet';
@@ -61,7 +57,7 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
         <ul className="rows mt-2">
           {results.map(({ note, text }) => (
             <ListRow key={note.id}>
-              <Button variant="ghost" className="row-main" onClick={() => run(() => openNote(note.id))}>
+              <Button variant="ghost" className="row-main" onClick={() => run(() => openNote(space.id, note.id))}>
                 <span className="tile max-sm:hidden">
                   <NotebookPen />
                 </span>
@@ -115,7 +111,7 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
           save={async (data) => {
             const id = await saveNote(space.id, { name: field(data, 'title'), body: '', references: [] });
             search('');
-            run(() => openNote(id));
+            run(() => openNote(space.id, id));
           }}
         >
           <Label className="grid gap-2">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { isProtocol } from '../remote/catalog';
+import { address, isProtocol, protocols } from '../remote/catalog';
 import { importedItems } from './shared';
 import { createWorkspaceTab, forgetWorkspaceTabs } from './tabMembership';
 import {
@@ -230,6 +230,12 @@ export async function linkLocal(spaceId: string, handle: FileSystemHandleUnion, 
 export async function addLocal(spaceId: string, folder: boolean) {
   const handle = await pickLocal(folder);
   await openItem(await linkLocal(spaceId, handle), spaceId);
+}
+
+export function describeLink(item: Item) {
+  if (item.kind === 'site') return siteLabel(item.url);
+  if (isServer(item)) return protocols[item.kind].title + ' · ' + address(item);
+  return item.kind === 'directory' ? 'Local folder' : 'Local file';
 }
 
 export function siteLabel(address: string) {

@@ -101,10 +101,9 @@ export function Editors({ editor, space, close }: { editor: Editor; space: Works
           save={() => removeSpace(original)}
         >
           <p>
-            Remove “<bdi>{original.name}</bdi>” from this profile? This removes {original.items.length} saved{' '}
-            {original.items.length === 1 ? 'link' : 'links'}
-            {original.workflows?.length ? ' and saved workflows' : ''}
-            {original.following?.length ? ' and followed lists' : ''}. Open tabs and files on disk stay intact.
+            Remove “<bdi>{original.name}</bdi>” from this profile? This removes its saved links, folders, layouts,
+            notes, workflows and followed lists. Files on disk stay intact. Open tabs stay available in the first
+            remaining workspace.
           </p>
           {modified && <p role="alert">This workspace changed. Cancel and review it again before removing it.</p>}
         </Dialog>
