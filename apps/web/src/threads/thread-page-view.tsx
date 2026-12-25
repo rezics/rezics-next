@@ -1589,6 +1589,7 @@ export function ThreadReadingPost({
                   citation.state === 'available' && citation.currentQuestion ? [citation.currentQuestion] : [],
                 ) ?? []
               }
+              published={post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
               value={editCitations ?? post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
               onChange={(votes) => {
                 const owner = editOwner.current;
