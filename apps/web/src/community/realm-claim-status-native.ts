@@ -43,7 +43,12 @@ export async function readRealmClaimStatus(
       if (participation.status === 401) return { kind: 'signed-out' };
       if (participation.status === 403 || participation.status === 404) return { kind: 'denied' };
       if (participation.status !== 204 || participation.error) return { kind: 'unavailable' };
-      return { kind: 'ready', source, claimRequest: null };
+      return {
+        kind: 'ready',
+        source,
+        claimRequest: null,
+        ...(input.requestId && realm.data?.realm.title ? { realmTitle: realm.data.realm.title } : {}),
+      };
     }
     const before = await access();
     if (before.kind !== 'ready') return before;
@@ -75,7 +80,7 @@ export async function readRealmClaimStatus(
       (final.source.ownershipState !== 'orphaned' || claimRequest.orphanedAt !== final.source.orphanedAt)
     )
       return { kind: 'unavailable' };
-    return { kind: 'ready', source: final.source, claimRequest };
+    return { ...final, claimRequest };
   } catch (error) {
     return { kind: isPlatformClosedError(error) ? 'closed' : 'unavailable' };
   }

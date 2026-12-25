@@ -1,3 +1,4 @@
+import { localizeHref } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -105,7 +106,17 @@ export function RealmClaimStatusView({
         <PageHeading id={`${id}-heading`}>{m.realm_claim_status_heading()}</PageHeading>
         {receipt && (
           <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            {m.realm_review_realm()} <ResourceIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
+            {state.read.kind === 'ready' && state.read.realmTitle ? (
+              <a
+                className="text-base text-foreground font-semibold hover:underline"
+                href={localizeHref(`/realms/${realmId}`)}
+              >
+                <bdi>{state.read.realmTitle}</bdi>
+              </a>
+            ) : (
+              m.realm_review_realm()
+            )}{' '}
+            <ResourceIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
           </div>
         )}
       </header>
