@@ -32,7 +32,13 @@ export const FollowAndBrowse: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await atView({ canvasElement }, 'overview');
-    const author = await canvas.findByRole('region', { name: m.subject_about_author() });
+    // The first reading can remount when the member arrives. Locate the author in the settled page.
+    const biography = await waitFor(() => {
+      const passage = canvasElement.querySelector<HTMLElement>('[data-slot="book-author-biography"]');
+      expect(passage).toBeVisible();
+      return passage!;
+    });
+    const author = canvas.getByRole('region', { name: m.subject_about_author() });
     const rail = await canvas.findByRole('region', { name: 'Readers also enjoyed' });
     const isAfter = (before: Element, after: Element) =>
       Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
@@ -41,15 +47,16 @@ export const FollowAndBrowse: Story = {
 
     const profile = within(author).getByRole('link', { name: bookAuthor.label });
     await expect(profile).toHaveAttribute('href', expect.stringContaining(bookAuthor.id));
-    const follow = await within(author).findByRole('button', { name: m.library_follow() });
+    const follow = await within(author).findByRole('button', {
+      name: `${m.library_follow()} · ${m.library_visibility_private()}`,
+    });
     const avatar = author.querySelector('[data-slot="avatar"]')!;
     const centerY = (element: Element) => {
       const { top, height } = element.getBoundingClientRect();
       return top + height / 2;
     };
-    const more = await within(author).findByText(m.disclosure_more(), { exact: true });
+    const more = await within(biography).findByText(m.disclosure_more(), { exact: true });
     await userEvent.click(more);
-    const biography = author.querySelector<HTMLElement>('[data-slot="book-author-biography"]')!;
     await expect(biography.getBoundingClientRect().width).toBeCloseTo(author.getBoundingClientRect().width);
     const paragraphs = biography.querySelectorAll('details p');
     await expect(paragraphs).toHaveLength(3);
@@ -71,7 +78,9 @@ export const FollowAndBrowse: Story = {
       name: m.library_follow_unfollow(),
     });
     await userEvent.click(unfollow);
-    await expect(await within(author).findByRole('button', { name: m.library_follow() })).toBeEnabled();
+    await expect(
+      await within(author).findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
+    ).toBeEnabled();
 
     const shelf = rail.querySelector('[data-slot="carousel-content"]')!;
     const viewport = shelf.parentElement!;
@@ -135,7 +144,9 @@ export const UnavailableBiography: Story = {
     const author = within(region);
     await expect(author.getByRole('link', { name: bookAuthor.label })).toBeVisible();
     await expect(await author.findByText(m.book_overview_author_books({ count: '68' }))).toBeVisible();
-    await expect(await author.findByRole('button', { name: m.library_follow() })).toBeEnabled();
+    await expect(
+      await author.findByRole('button', { name: `${m.library_follow()} · ${m.library_visibility_private()}` }),
+    ).toBeEnabled();
     await expect(region.querySelector('[data-slot="book-author-biography"]')).toBeNull();
     await expect(canvas.getByRole('region', { name: 'Readers also enjoyed' })).toBeVisible();
   },

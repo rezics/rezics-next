@@ -165,7 +165,7 @@ export const BookReading: Story = {
     await expect(branch.querySelector('a')!.href).toBe(firstChapter);
     resume().focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(/^Reading sample for chapter 2\./)).toBeVisible();
+    await expect(await canvas.findByText(/次日清早，她拿了書往園裡去/)).toBeVisible();
   },
 };
 

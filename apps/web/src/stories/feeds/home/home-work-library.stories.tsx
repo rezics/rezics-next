@@ -39,8 +39,8 @@ export const ProjectionStates: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const number = new Intl.NumberFormat(getLocale());
-    const follow = { name: `${m.library_follow()}: ${littlePrinceRealm.title}` };
-    const manage = { name: `${m.library_following()}: ${littlePrinceRealm.title}` };
+    const follow = { name: `${m.library_follow()} · ${m.library_visibility_private()} — ${littlePrinceRealm.title}` };
+    const manage = { name: `${m.library_following()} — ${littlePrinceRealm.title}` };
     const upvote = (count: number) => ({ name: `${m.reaction_upvote()} ${number.format(count)}` });
     const rating = m.subject_ratings_yours({ score: `${number.format(8)} / ${number.format(10)}` });
     const continued = () => within(canvas.getByText(rating).closest('li')!);

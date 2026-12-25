@@ -58,6 +58,11 @@ show its boundary beside the control before activation. Keep consequences visibl
 Let a row break between controls first. A translated label can still wrap at high zoom or in a narrow space.
 Show the ordinary action in the catalogue and keep forced wrapping in a focused regression story.
 
+Let the full visible action supply its accessible name, including a displayed audience or price. Append
+the target when repeated actions need context. Keep supporting status beside a link and reference it
+with `aria-describedby` when it helps identify the destination. A speaker should be able to activate
+the control using the words on screen.
+
 Use the matching size on Button and on links styled with `buttonVariants`. Name icon controls. The wrapping
 classes let labels break, keep their minimum height and reserve a touch target. Add `ui-touch-target` to an
 independent icon or other control needing the same target without label wrapping. On a viewport below 48rem

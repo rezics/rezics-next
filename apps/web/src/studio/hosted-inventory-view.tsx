@@ -95,21 +95,20 @@ function BookRow({
   return (
     <li className="grid min-w-0 gap-2 py-3 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <a
-          aria-label={label}
-          aria-describedby={anchor + '-status'}
-          ref={title}
-          id={anchor}
-          onClick={preserveReturn}
-          className="group flex min-w-0 flex-1 basis-48 scroll-mt-24 items-center gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          href={editorHref}
-        >
+        <div className="group relative flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
           <BookOpen className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="grid min-w-0 flex-1 gap-1">
-            <span className="flex min-w-0 items-center gap-1">
+            <a
+              aria-describedby={anchor + '-status'}
+              ref={title}
+              id={anchor}
+              onClick={preserveReturn}
+              className="flex min-w-0 scroll-mt-24 items-center gap-1 outline-none after:absolute after:inset-0"
+              href={editorHref}
+            >
               <bdi className="font-semibold group-hover:underline">{label}</bdi>
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            </span>
+            </a>
             <span id={anchor + '-status'} className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
               {section === 'history' ? (
                 <>
@@ -129,7 +128,7 @@ function BookRow({
               )}
             </span>
           </span>
-        </a>
+        </div>
         {section === 'overview' && book.threadId === null ? (
           <a
             className={buttonVariants({ variant: 'secondary', className: 'ui-control' })}

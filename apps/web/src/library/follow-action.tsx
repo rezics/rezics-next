@@ -73,7 +73,6 @@ export function FollowAction({
   if ((disabled || locked) && draft !== undefined) setDraft(undefined);
   const editing = !creating && following && !locked;
   const title = creating || editing ? m.library_follow_visibility({}, options) : label;
-  const name = (text: string) => (context ? `${text}: ${context}` : text);
   const labels = {
     private: m.library_visibility_private({}, options),
     public: m.library_visibility_public({}, options),
@@ -118,7 +117,6 @@ export function FollowAction({
       type="button"
       variant="outline"
       className="ui-control relative z-10 max-w-full min-w-0 shrink whitespace-normal wrap-anywhere"
-      aria-label={name(actionName)}
       aria-haspopup={manage || manageOnly ? 'dialog' : undefined}
       title={creating ? help[audience] : manage ? title : undefined}
       aria-description={creating ? help[audience] : manage ? title : undefined}
@@ -132,10 +130,9 @@ export function FollowAction({
       {manage && <CheckIcon aria-hidden />}
       {actionName}
       {creating && !showAudience && panelTarget && (
-        <span aria-hidden className="font-normal text-muted-foreground">
-          · {labels[audience]}
-        </span>
+        <span className="font-normal text-muted-foreground">· {labels[audience]}</span>
       )}
+      {context && <span className="sr-only">— {context}</span>}
     </Button>
   );
   const close = dismissPanel ?? (() => setDraft(undefined));

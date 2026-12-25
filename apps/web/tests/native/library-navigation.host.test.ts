@@ -72,7 +72,7 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   expect(builtinHref).toBe(`/en/collections/${builtin!.id}`);
 
   await curatedLink.click();
-  const followCurated = page.getByRole('button', { name: 'Follow', exact: true });
+  const followCurated = page.getByRole('button', { name: 'Follow · Private', exact: true });
   await followCurated.waitFor();
   await followCurated.click();
   await page.getByText('Following', { exact: true }).waitFor();
@@ -81,7 +81,7 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   await page.locator('html[data-hydrated]').waitFor();
   await page.getByRole('link', { name: builtin!.title ?? 'Everything', exact: true }).click();
   expect(new URL(page.url()).pathname).toBe(builtinHref);
-  const followBuiltin = page.getByRole('button', { name: 'Follow', exact: true });
+  const followBuiltin = page.getByRole('button', { name: 'Follow · Private', exact: true });
   await followBuiltin.waitFor();
   await followBuiltin.click();
   await page.getByText('Following', { exact: true }).waitFor();
