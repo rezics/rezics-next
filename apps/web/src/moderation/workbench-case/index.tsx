@@ -1,3 +1,4 @@
+import { useStaffTaskReturn } from '../../staff/moderation/visit';
 import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -173,7 +174,9 @@ export function WorkbenchCasePage(props: WorkbenchCasePageProps) {
     windowHistory,
   ]);
 
+  const tasks = useStaffTaskReturn();
   function returnToQueue(source?: HTMLElement, advance = false) {
+    if (tasks) return tasks.back();
     if (!props.onReturnQueue) return;
     if (props.search && current.isCurrent())
       windowHistory?.beginCaseReturn({
@@ -450,6 +453,7 @@ function WorkbenchCaseReturnLink({
   onReturnQueue?: (source?: HTMLElement) => void;
   children: ReactNode;
 }) {
+  const tasks = useStaffTaskReturn();
   const departure = useAuthoringDeparture(
     false,
     false,
@@ -463,17 +467,17 @@ function WorkbenchCaseReturnLink({
   return (
     <a
       className={moderationLink}
-      href={href}
+      href={tasks?.href ?? href}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
-        if (!onReturnQueue || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        if ((!tasks && !onReturnQueue) || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
         const source = event.currentTarget;
-        departure.requestNavigation(() => onReturnQueue(source));
+        departure.requestNavigation(tasks?.back ?? (() => onReturnQueue?.(source)));
       }}
     >
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      {children}
+      {tasks?.label ?? children}
     </a>
   );
 }

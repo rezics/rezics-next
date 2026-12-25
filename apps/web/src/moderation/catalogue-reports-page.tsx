@@ -1,3 +1,4 @@
+import { useStaffTaskReturn } from '../staff/moderation/visit';
 import { TriagePanel } from './triage-panel';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -197,7 +198,8 @@ function CatalogueReview({
     reportReviewDepartureMessages(),
     reportReviewNavigationContext,
   );
-  const href = localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
+  const tasks = useStaffTaskReturn();
+  const href = tasks?.href ?? localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
   const subjectSelected = selected?.target.kind === 'subject';
   const manuscript =
     selected?.target.kind === 'manuscript' && page.manuscript?.state === 'loaded' ? page.manuscript : undefined;
@@ -305,11 +307,12 @@ function CatalogueReview({
             )
               return;
             event.preventDefault();
+            if (tasks) return tasks.back();
             void router.navigate({ href });
           }}
         >
           <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-          {queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue()}
+          {tasks?.label ?? (queue ? m.moderation_workbench_history_return() : m.moderation_workbench_catalogue())}
         </a>
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
           <h1 id="catalogue-reports-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">

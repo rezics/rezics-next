@@ -12,9 +12,10 @@ import { Assignment } from '../../moderation/triage-panel';
 import type { ModerationTasksPage } from '../../moderation/triage-model';
 import { workbenchCaseHref, workbenchQueueHref, workbenchSearch } from '../../moderation/workbench-queue/scope';
 import { workbenchTriageTargetKind } from '../../moderation/workbench-triage/labels';
+import { openStaffTask } from './visit';
 import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
+import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { ReportTime, submittedReason } from '../../report/submission';
 import { loadStaffModeration, type ModerationOverview } from './read';
 
@@ -252,6 +253,11 @@ function TaskPage({
         if (expanded && cursor && state.__TSR_key)
           pages.set(router, { owner, entry: state.__TSR_key, href, addresses });
         else pages.delete(router);
+        const target = link.getAttribute('href');
+        if (target && link.hasAttribute('data-staff-task')) {
+          event.preventDefault();
+          openStaffTask(router, target, expanded, () => source.snapshot() === revision);
+        }
       }}
     >
       {queues ? (
@@ -310,7 +316,11 @@ function TaskPage({
         <ul className="min-w-0 divide-y">
           {tasks.entries.map((entry) => (
             <li className="min-w-0 py-2" key={entry.reportId}>
-              <StaffLink className="flex min-h-11 min-w-0 items-center gap-3 hover:bg-accent/60" href={taskHref(entry)}>
+              <a
+                data-staff-task
+                className="flex min-h-11 min-w-0 items-center gap-3 hover:bg-accent/60"
+                href={localizeHref(taskHref(entry))}
+              >
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="font-medium">
                     {submittedReason(entry.reason)} ·{' '}
@@ -327,7 +337,7 @@ function TaskPage({
                   )}
                 </div>
                 <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              </StaffLink>
+              </a>
               <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
                 <ReportTime instant={entry.createdAt} />
                 <ResourceIdentifier value={entry.reportId} peers={reports} />
