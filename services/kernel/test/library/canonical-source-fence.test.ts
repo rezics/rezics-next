@@ -31,9 +31,21 @@ test('Collection source fence changes atomically with membership authority delet
     );
     expect(await fence()).toBe(0n);
     expect(created).not.toHaveProperty('sourceGeneration');
-    await store.insertMember(c, route, ref, { id: id(10), subjectId: subject, note: 'first', ordinalKey: 'a0' }, ctx);
+    await store.insertMember(
+      c,
+      route,
+      ref,
+      { id: id(10), target: { family: 'subject', id: subject }, note: 'first', ordinalKey: 'a0' },
+      ctx,
+    );
     expect(await fence()).toBe(1n);
-    await store.insertMember(c, route, ref, { id: id(11), subjectId: subject, note: 'second', ordinalKey: 'a1' }, ctx);
+    await store.insertMember(
+      c,
+      route,
+      ref,
+      { id: id(11), target: { family: 'subject', id: subject }, note: 'second', ordinalKey: 'a1' },
+      ctx,
+    );
     expect(await fence()).toBe(2n);
     expect(await store.deleteMember(c, route, ref, id(99), ctx)).toBeNull();
     expect(await fence()).toBe(2n);

@@ -156,7 +156,9 @@ async function preparedFixture(native: Runtime) {
   expect((await native.send(f.owner, 'PUT', `/v1/libraryEntries/${accepted}`, { state: state.id })).status).toBe(201);
   const members: { id: string; subjectId: string }[] = [];
   for (const subjectId of [rejected, accepted, deleted]) {
-    const response = await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, { subjectId });
+    const response = await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, {
+      target: { family: 'subject', id: subjectId },
+    });
     expect(response.status).toBe(201);
     members.push(((await response.json()) as { member: (typeof members)[number] }).member);
   }
@@ -177,7 +179,7 @@ async function preparedFixture(native: Runtime) {
     ).status,
   ).toBe(204);
   const repeated = await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, {
-    subjectId: accepted,
+    target: { family: 'subject', id: accepted },
   });
   expect(repeated.status).toBe(201);
   members.push(((await repeated.json()) as { member: (typeof members)[number] }).member);
@@ -466,7 +468,11 @@ test('genuine Members admission refuses stale native source, expired episode and
       const stale = await reserve();
       const added = await subject(native, f.owner, 'Actual changed curated source');
       expect(
-        (await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, { subjectId: added })).status,
+        (
+          await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, {
+            target: { family: 'subject', id: added },
+          })
+        ).status,
       ).toBe(201);
       await expect(
         step(native, stale, async (work, deadline) =>

@@ -295,7 +295,7 @@ test('a private selection cannot append after publication and a retry cannot cha
   const created = await commands.createCollection(owner, { title: 'Reading', visibility: 'private' }, key());
   const id = created.value.id;
   await commands.updateCollection(owner, id, { revision: created.value.revision, visibility: 'public' }, key());
-  const draft = { subjectId: subjectA, expectedVisibility: 'private' as const };
+  const draft = { target: { family: 'subject' as const, id: subjectA }, expectedVisibility: 'private' as const };
   await expect(commands.addMember(owner, id, draft, key())).rejects.toMatchObject({ code: 'conflict' });
   expect(await membersOf(id)).toHaveLength(0);
   const request = key();
@@ -308,8 +308,13 @@ test('a later visibility change stops pending notes and moves without invalidati
   const {
     value: { id },
   } = await commands.createCollection(owner, { title: 'Reading', visibility: 'private' }, key());
-  const first = await commands.addMember(owner, id, { subjectId: subjectA }, key());
-  const second = await commands.addMember(owner, id, { subjectId: subjectA, note: 'Original' }, key());
+  const first = await commands.addMember(owner, id, { target: { family: 'subject', id: subjectA } }, key());
+  const second = await commands.addMember(
+    owner,
+    id,
+    { target: { family: 'subject', id: subjectA }, note: 'Original' },
+    key(),
+  );
   const revision = (await read(id))!.revision;
   const moveKey = key();
   const move = () => commands.moveMember(owner, id, second.value.id, { after: null }, moveKey, revision);
@@ -335,10 +340,25 @@ test('a later visibility change stops pending notes and moves without invalidati
 test('members keep first, after and last placement for repeated subjects', async () => {
   const created = await commands.createCollection(owner, { title: 'Order', visibility: 'private' }, key());
   const id = created.value.id;
-  const first = await commands.addMember(owner, id, { subjectId: subjectA }, key());
-  const leading = await commands.addMember(owner, id, { subjectId: subjectB, after: null }, key());
-  const repeated = await commands.addMember(owner, id, { subjectId: subjectA, after: leading.value.id }, key());
-  const trailing = await commands.addMember(owner, id, { subjectId: subjectB, note: 'n'.repeat(1000) }, key());
+  const first = await commands.addMember(owner, id, { target: { family: 'subject', id: subjectA } }, key());
+  const leading = await commands.addMember(
+    owner,
+    id,
+    { target: { family: 'subject', id: subjectB }, after: null },
+    key(),
+  );
+  const repeated = await commands.addMember(
+    owner,
+    id,
+    { target: { family: 'subject', id: subjectA }, after: leading.value.id },
+    key(),
+  );
+  const trailing = await commands.addMember(
+    owner,
+    id,
+    { target: { family: 'subject', id: subjectB }, note: 'n'.repeat(1000) },
+    key(),
+  );
   expect((await membersOf(id)).map((member) => member.id)).toEqual([
     leading.value.id,
     repeated.value.id,
@@ -375,12 +395,21 @@ test('members keep first, after and last placement for repeated subjects', async
   ]);
   const memberEvents = await commandEvents(removed.partition, removed.position);
   expect(memberEvents.map((row) => row.type)).toEqual(['com.rezics.library.collection.member.changed.v1']);
-  expect(memberEvents[0]!.data).toEqual({ collectionId: id, memberId: first.value.id, subjectId: subjectA });
+  expect(memberEvents[0]!.data).toEqual({
+    collectionId: id,
+    memberId: first.value.id,
+    target: { family: 'subject', id: subjectA },
+  });
 });
 
 test('repeated inserts after one member stay within the ordinal limit and respace in the same command', async () => {
   const created = await commands.createCollection(owner, { title: 'Gap', visibility: 'private' }, key());
-  const anchor = await commands.addMember(owner, created.value.id, { subjectId: subjectA }, key());
+  const anchor = await commands.addMember(
+    owner,
+    created.value.id,
+    { target: { family: 'subject', id: subjectA } },
+    key(),
+  );
   expect(anchor.value.ordinalKey.length).toBeLessThanOrEqual(GENERATED_ORDINAL_KEY_LENGTH);
   let respacedBeforeTwoHundredth = false;
   for (let index = 0; index < 300; index += 1) {
@@ -390,7 +419,7 @@ test('repeated inserts after one member stay within the ordinal limit and respac
     const added = await commands.addMember(
       owner,
       created.value.id,
-      { subjectId: subjectA, after: anchor.value.id },
+      { target: { family: 'subject', id: subjectA }, after: anchor.value.id },
       key(),
     );
     expect(added.value.ordinalKey.length).toBeLessThanOrEqual(GENERATED_ORDINAL_KEY_LENGTH);
@@ -488,7 +517,12 @@ test('invalid collection fields change nothing', async () => {
   }
   const created = await commands.createCollection(owner, { title: 'Notes', visibility: 'private' }, key());
   await expect(
-    commands.addMember(owner, created.value.id, { subjectId: subjectA, note: 'n'.repeat(1001) }, key()),
+    commands.addMember(
+      owner,
+      created.value.id,
+      { target: { family: 'subject', id: subjectA }, note: 'n'.repeat(1001) },
+      key(),
+    ),
   ).rejects.toMatchObject({ code: 'invalid_request' });
   await expect(
     commands.updateCollection(owner, created.value.id, { revision: 0, title: 'No' }, key()),
@@ -517,8 +551,8 @@ test('the 5001st member is collection_full and changes nothing', async () => {
       );
       const inserted = await client.query(
         `INSERT INTO library.collection_member
-           (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-         SELECT $1, $2, members.member_id, $3, NULL, members.ordinal_key, $5::timestamptz, $6
+           (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+         SELECT 'subject', $1, $2, members.member_id, $3, NULL, members.ordinal_key, $5::timestamptz, $6
          FROM UNNEST($4::uuid[], $7::text[]) AS members(member_id, ordinal_key)`,
         [idRoute, id, subjectA, memberIds, context.time, context.transactionId, keys],
       );
@@ -532,9 +566,11 @@ test('the 5001st member is collection_full and changes nothing', async () => {
   expect(await read(id)).toMatchObject({ memberCount: 5000, revision: 1 });
   const before = await read(id);
   const counts = await footprint();
-  const outsider = await caught(commands.addMember(other, id, { subjectId: subjectA }, key()));
+  const outsider = await caught(commands.addMember(other, id, { target: { family: 'subject', id: subjectA } }, key()));
   expect(outsider).toMatchObject({ code: 'not_found' });
-  await expect(commands.addMember(owner, id, { subjectId: subjectA }, key())).rejects.toMatchObject({
+  await expect(
+    commands.addMember(owner, id, { target: { family: 'subject', id: subjectA } }, key()),
+  ).rejects.toMatchObject({
     code: 'collection_full',
   });
   expect(await read(id)).toEqual(before);
@@ -715,7 +751,7 @@ test('add cost stays constant as unrelated collections grow', async () => {
       await prepared.collectionCommands.addMember(
         actor,
         created.value.id,
-        { subjectId: prepared.subjectId },
+        { target: { family: 'subject', id: prepared.subjectId } },
         `growth-add-${repetition}`,
       );
     },
@@ -733,7 +769,7 @@ test('move cost stays constant as unrelated collections grow', async () => {
   const member = await prepared.collectionCommands.addMember(
     prepared.actor,
     created.value.id,
-    { subjectId: prepared.subjectId },
+    { target: { family: 'subject', id: prepared.subjectId } },
     key(),
   );
   const report = await checkGrowth(prepared.database, {
@@ -767,7 +803,7 @@ test('remove cost stays constant as unrelated collections grow', async () => {
     const member = await prepared.collectionCommands.addMember(
       prepared.actor,
       created.value.id,
-      { subjectId: prepared.subjectId },
+      { target: { family: 'subject', id: prepared.subjectId } },
       `growth-seed-remove-${index}`,
     );
     members.push(member.value.id);

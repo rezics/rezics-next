@@ -92,8 +92,8 @@ async function grow(scale: number, previous: number, subjects: string[]) {
   );
   await db.admin.query(
     `${source} INSERT INTO library.collection_member
-      (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-     SELECT r, collection_id, ${sqlId('20000000', 'r', 'n * 10 + s.ordinal::int')}, s.subject_id,
+      (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+     SELECT 'subject', r, collection_id, ${sqlId('20000000', 'r', 'n * 10 + s.ordinal::int')}, s.subject_id,
        NULL, 'a' || s.ordinal, $5::timestamptz, transaction_id
      FROM source CROSS JOIN LATERAL
        unnest(array_append($4::uuid[], source.subject_id)) WITH ORDINALITY s(subject_id, ordinal)`,
@@ -189,8 +189,8 @@ async function probes(subjects: string[]) {
   );
   await db.admin.query(
     `INSERT INTO library.collection_member
-      (route, collection_id, member_id, subject_id, ordinal_key, added_at, transaction_id)
-     SELECT $1, c.id, ${sqlId('60000000', '$1::int', 'c.ordinal::int * 10 + s.ordinal::int')},
+      (target_family, route, collection_id, member_id, target_id, ordinal_key, added_at, transaction_id)
+     SELECT 'subject', $1, c.id, ${sqlId('60000000', '$1::int', 'c.ordinal::int * 10 + s.ordinal::int')},
        s.id, 'a' || s.ordinal, $4, c.id
      FROM unnest($2::uuid[]) WITH ORDINALITY c(id, ordinal)
      CROSS JOIN unnest($3::uuid[]) WITH ORDINALITY s(id, ordinal)`,
@@ -224,7 +224,7 @@ async function run(
       ? { collectionId }
       : {
           collectionId,
-          subjectId: subjects[0]!,
+          target: { family: 'subject', id: subjects[0]! },
           memberId: `60000000-0000-7000-8000-6a31${((repetition + 1) * 10 + 1).toString(16).padStart(8, '0')}`,
         },
   };

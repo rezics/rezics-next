@@ -37,11 +37,17 @@ test('Dynamic inspection retains native occurrence order, private pins and origi
     );
     const path = `/v1/collections/${collection.id}`;
     const { member: first } = await json<{ member: CuratedMemberView }>(
-      await write(world, 'owner', 'POST', `${path}/members`, { subjectId: subject.id, note: 'original' }),
+      await write(world, 'owner', 'POST', `${path}/members`, {
+        target: { family: 'subject', id: subject.id },
+        note: 'original',
+      }),
       201,
     );
     const { member: second } = await json<{ member: CuratedMemberView }>(
-      await write(world, 'owner', 'POST', `${path}/members`, { subjectId: subject.id, after: null }),
+      await write(world, 'owner', 'POST', `${path}/members`, {
+        target: { family: 'subject', id: subject.id },
+        after: null,
+      }),
       201,
     );
     const { collection: current } = await json<{ collection: { revision: number } }>(

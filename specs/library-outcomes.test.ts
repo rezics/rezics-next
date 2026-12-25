@@ -161,7 +161,7 @@ async function member(collectionId: string, subjectId: string, options: { after?
   const value = (
     await body<{ member: MemberView }>(
       await write('POST', `/v1/collections/${collectionId}/members`, {
-        subjectId,
+        target: { family: 'subject', id: subjectId },
         ...options,
       }),
       201,

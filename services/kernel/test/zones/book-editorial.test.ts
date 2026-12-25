@@ -51,7 +51,7 @@ test('a visitor gets the UTC pick and distinct curated occurrences only while th
     const collectionId = created.body.collection.id as string;
     async function append(note: string, after: string | null) {
       const added = await f.call('owner', 'POST', `/v1/collections/${collectionId}/members`, {
-        subjectId: workId,
+        target: { family: 'subject', id: workId },
         note,
         after,
       });

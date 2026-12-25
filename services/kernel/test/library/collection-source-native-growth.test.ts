@@ -73,7 +73,7 @@ test('actual curated first/deep source seeks and exact original probes retain bo
     expect(
       (
         await native.send(owner.bearer, 'POST', `/v1/collections/${unrelatedId}/members`, {
-          subjectId: subject,
+          target: { family: 'subject', id: subject },
         })
       ).status,
     ).toBe(201);
@@ -89,7 +89,7 @@ test('actual curated first/deep source seeks and exact original probes retain bo
         expect(
           (
             await native.send(owner.bearer, 'POST', `/v1/collections/${id}/members`, {
-              subjectId: subject,
+              target: { family: 'subject', id: subject },
               note: 'Private ' + n,
             })
           ).status,

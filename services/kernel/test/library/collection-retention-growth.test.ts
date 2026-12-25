@@ -65,8 +65,8 @@ test('Collection due seek retains one selected episode while unrelated owner, Co
            )
          )
          INSERT INTO library.collection_member
-           (route, collection_id, member_id, subject_id, ordinal_key, transaction_id, added_at)
-         SELECT owner.route, owner.collection_id, occurrences.member_id, occurrences.subject_id,
+           (target_family, route, collection_id, member_id, target_id, ordinal_key, transaction_id, added_at)
+         SELECT 'subject', owner.route, owner.collection_id, occurrences.member_id, occurrences.subject_id,
                 occurrences.ordinal_key, occurrences.transaction_id, occurrences.added_at
          FROM owner CROSS JOIN occurrences ORDER BY occurrences.ordinal_key`,
         [route, collectionId, count, JSON.stringify(occurrences)],

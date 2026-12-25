@@ -87,7 +87,7 @@ test('Real authenticated members preparation reserves exact episodes once, admit
     const subject = ((await created.json()) as { subject: { id: string } }).subject.id;
     subjects.push(subject);
     const added = await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, {
-      subjectId: subject,
+      target: { family: 'subject', id: subject },
     });
     expect(added.status).toBe(201);
   }
@@ -95,7 +95,7 @@ test('Real authenticated members preparation reserves exact episodes once, admit
   expect(
     (
       await native.send(f.owner, 'POST', `/v1/collections/${f.collectionId}/members`, {
-        subjectId: subjects[0],
+        target: { family: 'subject', id: subjects[0] },
       })
     ).status,
   ).toBe(201);

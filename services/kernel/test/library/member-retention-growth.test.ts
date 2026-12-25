@@ -92,7 +92,14 @@ async function parent(id: string) {
   }
 }
 async function add(id: string) {
-  return (await commands.addMember(owner.actor, id, { subjectId, note: 'native original' }, entryKey())).value;
+  return (
+    await commands.addMember(
+      owner.actor,
+      id,
+      { target: { family: 'subject', id: subjectId }, note: 'native original' },
+      entryKey(),
+    )
+  ).value;
 }
 async function remove(id: string, memberId: string, key = entryKey()) {
   const revision = (await parent(id)).revision;
@@ -120,7 +127,7 @@ async function prepare() {
     await commands.addMember(
       owner.actor,
       parentId,
-      { subjectId, note: 'fixed chosen occurrence', after: null },
+      { target: { family: 'subject', id: subjectId }, note: 'fixed chosen occurrence', after: null },
       entryKey(),
     )
   ).value;

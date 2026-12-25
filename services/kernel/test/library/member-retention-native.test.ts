@@ -37,7 +37,7 @@ async function make(visibility = 'private') {
   const root = `/v1/collections/${collection.id}`;
   const add = async (note = 'original note', after?: string | null) => {
     const response = await f.send(owner.bearer, 'POST', root + '/members', {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       note,
       ...(after === undefined ? {} : { after }),
     });
@@ -207,7 +207,7 @@ test('restore respects the live 5000 member cap while preserving the retained ep
     await collectionCommands.addMember(
       owner.actor,
       m.collection.id,
-      { subjectId: m.subjectId, note: `filler ${n}` },
+      { target: { family: 'subject', id: m.subjectId }, note: `filler ${n}` },
       entryKey(),
     );
   }
@@ -215,7 +215,7 @@ test('restore respects the live 5000 member cap while preserving the retained ep
   await collectionCommands.addMember(
     owner.actor,
     m.collection.id,
-    { subjectId: m.subjectId, note: 'replacement at cap' },
+    { target: { family: 'subject', id: m.subjectId }, note: 'replacement at cap' },
     entryKey(),
   );
   const before = await m.snapshot();

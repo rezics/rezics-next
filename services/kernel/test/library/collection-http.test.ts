@@ -102,7 +102,12 @@ async function collection(visibility: 'private' | 'public' | 'unlisted' = 'priva
 const path = (id: string) => `/v1/collections/${id}`;
 const members = (id: string) => `${path(id)}/members`;
 async function add(id: string, extras: { after?: string | null; note?: string } = {}) {
-  return (await json<{ member: MemberView }>(await request('POST', members(id), { subjectId, ...extras }), 201)).member;
+  return (
+    await json<{ member: MemberView }>(
+      await request('POST', members(id), { target: { family: 'subject', id: subjectId }, ...extras }),
+      201,
+    )
+  ).member;
 }
 type SubjectCollectionCount = { value: number; exact: true };
 type CollectionPage<T> = { items: T[]; next: string | null; count?: SubjectCollectionCount };
@@ -592,7 +597,13 @@ test('members support duplicate subjects first after last moves notes removal an
   const b = await add(shelf.id);
   const first = await add(shelf.id, { after: null });
   const middle = await add(shelf.id, { after: a.id });
-  expect(a).toEqual({ id: expect.any(String), subjectId, note: 'Original', addedAt: expect.any(String) });
+  expect(a).toEqual({
+    id: expect.any(String),
+    target: { family: 'subject', id: subjectId },
+    subjectId,
+    note: 'Original',
+    addedAt: expect.any(String),
+  });
   expect(await all(members(shelf.id), 'members')).toEqual([first, a, middle, b]);
   await json(await request('POST', `${members(shelf.id)}/${b.id}:move`, { after: first.id }));
   await json(await request('PATCH', `${members(shelf.id)}/${a.id}`, { note: 'Revised' }));
@@ -636,7 +647,7 @@ test('another account and suspended credentials cannot change Collections or mem
     const item = shelf === suspendedCollection ? null : await add(shelf.id);
     const target = item?.id ?? unknown;
     const attempts: [string, string, unknown?][] = [
-      ['POST', members(shelf.id), { subjectId }],
+      ['POST', members(shelf.id), { target: { family: 'subject', id: subjectId } }],
       ['PATCH', path(shelf.id), { revision: shelf.revision, title: 'Stolen' }],
       ['DELETE', `${path(shelf.id)}?revision=${shelf.revision}`],
       ['PATCH', `${members(shelf.id)}/${target}`, { note: 'Stolen' }],
@@ -669,7 +680,7 @@ test('closed bodies malformed identifiers missing keys and invalid pagination fa
     ['PATCH', path(shelf.id), { revision: 1, extra: true }],
     ['PATCH', path(shelf.id), { title: 'No revision' }],
     ['DELETE', path(shelf.id)],
-    ['POST', members(shelf.id), { subjectId, extra: true }],
+    ['POST', members(shelf.id), { target: { family: 'subject', id: subjectId }, extra: true }],
     ['PATCH', `${members(shelf.id)}/${item.id}`, { note: 'Note', extra: true }],
     ['POST', `${members(shelf.id)}/${item.id}:move`, {}],
     ['POST', `${members(shelf.id)}/${item.id}:move`, { after: null, extra: true }],
@@ -679,7 +690,7 @@ test('closed bodies malformed identifiers missing keys and invalid pagination fa
     ['POST', '/v1/collections', { title: 'No key', visibility: 'public' }],
     ['PATCH', path(shelf.id), { revision: 1, title: 'No key' }],
     ['DELETE', `${path(shelf.id)}?revision=1`],
-    ['POST', members(shelf.id), { subjectId }],
+    ['POST', members(shelf.id), { target: { family: 'subject', id: subjectId } }],
     ['PATCH', `${members(shelf.id)}/${item.id}`, { note: null }],
     ['DELETE', `${members(shelf.id)}/${item.id}`],
     ['POST', `${members(shelf.id)}/${item.id}:move`, { after: null }],
@@ -690,7 +701,11 @@ test('closed bodies malformed identifiers missing keys and invalid pagination fa
     const unknownProblem = await problem(await request('GET', path(unknown)), 404, 'not_found');
     expect(malformedProblem).toEqual(unknownProblem);
   }
-  await problem(await request('POST', members(shelf.id), { subjectId: 'malformed' }), 404, 'not_found');
+  await problem(
+    await request('POST', members(shelf.id), { target: { family: 'subject', id: 'malformed' } }),
+    400,
+    'invalid_request',
+  );
   for (const url of [
     members(shelf.id),
     `/v1/collections?curatorAccountId=${owner}`,
@@ -719,7 +734,11 @@ test('full Collections and stale member cursors produce 409 problems without app
   const stale = encodeCursor(tokens, binding, { epoch: decoded.epoch + 1, after: decoded.after });
   await problem(await request('GET', `${members(shelf.id)}?cursor=${encodeURIComponent(stale)}`), 409, 'stale_cursor');
   await db.admin.query('UPDATE library.collection SET member_count=5000 WHERE collection_id=$1', [shelf.id]);
-  await problem(await request('POST', members(shelf.id), { subjectId }), 409, 'collection_full');
+  await problem(
+    await request('POST', members(shelf.id), { target: { family: 'subject', id: subjectId } }),
+    409,
+    'collection_full',
+  );
   expect((await all(members(shelf.id), 'members')).length).toBe(2);
 });
 
@@ -889,7 +908,13 @@ test('native Auth suspension rejects the old Collection bearer and sign-in witho
       expect(response.status).toBe(201);
       ids.push(((await response.json()) as { collection: CollectionView }).collection.id);
     }
-    expect((await call(curatorBearer, 'POST', `/v1/collections/${ids[0]}/members`, { subjectId })).status).toBe(201);
+    expect(
+      (
+        await call(curatorBearer, 'POST', `/v1/collections/${ids[0]}/members`, {
+          target: { family: 'subject', id: subjectId },
+        })
+      ).status,
+    ).toBe(201);
     await syncSubjectListing({ pool: native.pool }, { subjectId, collectionId: ids[0]! });
     const listed = await call(null, 'GET', `/v1/subjects/${subjectId}/collections`);
     expect(listed.status).toBe(200);
@@ -959,7 +984,10 @@ test('Subject BASIC and FULL continuations preserve the public Collection popula
     await syncSubjectListing({ pool: db.pool }, { subjectId, collectionId: shelf.id });
   }
   const withheld = await collection('public', 'other');
-  await json(await request('POST', members(withheld.id), { subjectId }, 'other'), 201);
+  await json(
+    await request('POST', members(withheld.id), { target: { family: 'subject', id: subjectId } }, 'other'),
+    201,
+  );
   await syncSubjectListing({ pool: db.pool }, { subjectId, collectionId: withheld.id });
   const original = (await db.admin.query('SELECT public_views FROM access.account WHERE account_id=$1', [other]))
     .rows[0]!;

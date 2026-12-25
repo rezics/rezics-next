@@ -323,7 +323,14 @@ export async function canonicalFixture(db: GrowthDatabase) {
       if (batch.envelopes === 0) break;
     }
     await refresh();
-    const row = (await commands.addMember(editor, collectionId, { subjectId, note }, randomUUID())).value;
+    const row = (
+      await commands.addMember(
+        editor,
+        collectionId,
+        { target: { family: 'subject', id: subjectId }, note },
+        randomUUID(),
+      )
+    ).value;
     expect(row.subjectId).toBe(subjectId);
     return row;
   }

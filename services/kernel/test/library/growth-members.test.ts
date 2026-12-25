@@ -307,11 +307,11 @@ async function growLibraryRelations(
   await database.admin.query(
     `WITH ${source}, ${probeSource}
      INSERT INTO library.collection_member
-       (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-     SELECT route, collection_id, member_id, $10::uuid, NULL, 'a0000', $6::timestamptz, member_id
+       (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+     SELECT 'subject', route, collection_id, member_id, $10::uuid, NULL, 'a0000', $6::timestamptz, member_id
      FROM source
      UNION ALL
-     SELECT route, collection_id, member_id, subject_id, NULL, ordinal_key, $6::timestamptz, member_id
+     SELECT 'subject', route, collection_id, member_id, subject_id, NULL, ordinal_key, $6::timestamptz, member_id
      FROM probe_members`,
     [
       ...shared,
@@ -353,7 +353,7 @@ async function growCommandRelations(
      SELECT $1::int, $2::bigint + n, 0, 1, $3::int,
             ${sqlUuid('70000000', `${fixture.actorRoute}`, `$4::bigint + $2::bigint * 500 + n::bigint`)},
             'com.rezics.library.collection.member.changed.v1', $5::text,
-            jsonb_build_object('collectionId', $5::text, 'memberId', $6::text, 'subjectId', $7::text)
+            jsonb_build_object('collectionId', $5::text, 'memberId', $6::text, 'target', jsonb_build_object('family','subject','id',$7::text))
      FROM generate_series(1, $8::int) AS n`,
     [
       fixture.hotPartition,
@@ -468,7 +468,7 @@ test('Add member with a fitting key has constant rows and statements as its Coll
       await fixture.collectionCommands.addMember(
         fixture.actor,
         collectionId,
-        { subjectId: fixture.subjectId, after: null },
+        { target: { family: 'subject', id: fixture.subjectId }, after: null },
         `growth-members-add-${randomUUID()}`,
       );
       await assertFittingPath(fixture.database, collectionId);

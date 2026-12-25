@@ -17,7 +17,9 @@ export async function createCollectionKindFixture() {
   }
 
   async function add(collectionId: string, subjectId: string) {
-    const response = await native.send(native.owner.bearer, 'POST', `${path(collectionId)}/members`, { subjectId });
+    const response = await native.send(native.owner.bearer, 'POST', `${path(collectionId)}/members`, {
+      target: { family: 'subject', id: subjectId },
+    });
     expect(response.status).toBe(201);
     return ((await response.json()) as { member: { id: string } }).member.id;
   }

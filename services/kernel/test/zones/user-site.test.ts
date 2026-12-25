@@ -109,7 +109,7 @@ async function collection(title: string, visibility: 'public' | 'private') {
 
 async function add(id: string, subjectId: string) {
   const answer = await f.call('owner', 'POST', `/v1/collections/${id}/members`, {
-    subjectId,
+    target: { family: 'subject', id: subjectId },
     note: 'PRIVATE-SITE-OCCURRENCE',
   });
   expect(answer.status, JSON.stringify(answer.body)).toBe(201);

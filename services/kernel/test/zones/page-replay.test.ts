@@ -71,7 +71,9 @@ async function fixture(labels: string[]) {
     const subject = await f.call('owner', 'POST', '/v1/subjects', { type: 'schema:Book', labels: { en: label } });
     expect(subject.status, JSON.stringify(subject.body)).toBe(201);
     const id = subject.body.subject.id as string;
-    const added = await f.call('owner', 'POST', `/v1/collections/${collection}/members`, { subjectId: id });
+    const added = await f.call('owner', 'POST', `/v1/collections/${collection}/members`, {
+      target: { family: 'subject', id: id },
+    });
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     ids.push(id);
   }

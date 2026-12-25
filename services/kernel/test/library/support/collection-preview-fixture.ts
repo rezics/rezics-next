@@ -26,7 +26,7 @@ export async function createCollectionPreviewFixture() {
 
     async function append(collectionId: string, subjectId: string, after: string | null = null) {
       const response = await native.send(owner.bearer, 'POST', `/v1/collections/${collectionId}/members`, {
-        subjectId,
+        target: { family: 'subject', id: subjectId },
         note: 'Private occurrence annotation must never enter the preview',
         after,
       });

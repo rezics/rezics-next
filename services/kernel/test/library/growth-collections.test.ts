@@ -145,8 +145,8 @@ async function grow(scale: number, previous: number, actor: AccountActor, probes
       CROSS JOIN generate_series(1,250*$7::int) n
     )
     INSERT INTO library.collection_member
-      (route,collection_id,member_id,subject_id,note,ordinal_key,added_at,transaction_id)
-    SELECT route,collection_id,member_id,subject_id,NULL,ordinal_key,$9::timestamptz,member_id FROM members`,
+      (target_family, route,collection_id,member_id,target_id,note,ordinal_key,added_at,transaction_id)
+    SELECT 'subject', route,collection_id,member_id,subject_id,NULL,ordinal_key,$9::timestamptz,member_id FROM members`,
     [...range, home, probes, scale, respacedKeys(250 * scale), time],
   );
   // Every Collection, including each probe, has the same owner role as a production create.

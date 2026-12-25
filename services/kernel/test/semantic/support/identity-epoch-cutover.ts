@@ -461,7 +461,7 @@ export async function libraryCutoverInput(f: EpochFixture, originals: readonly s
         await commands.addMember(
           await actor(),
           collection.id,
-          { subjectId: original, note: 'Preserved original occurrence' },
+          { target: { family: 'subject', id: original }, note: 'Preserved original occurrence' },
           randomUUID(),
         )
       ).value,

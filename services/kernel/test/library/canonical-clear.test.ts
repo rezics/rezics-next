@@ -164,7 +164,7 @@ test('canonical clear wins the merged state fibre, follows its original across s
         'alice',
         'POST',
         `/v1/collections/${f.collectionId}/members`,
-        { subjectId: clearOnly },
+        { target: { family: 'subject', id: clearOnly } },
         discoveryKey(),
       ),
       201,

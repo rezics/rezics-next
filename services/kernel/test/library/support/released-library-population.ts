@@ -335,7 +335,7 @@ export async function createReleasedLibraryPopulation(
           'alice',
           'POST',
           `/v1/collections/${source.id}/members`,
-          { subjectId: subject.id, note: 'First controlled occurrence' },
+          { target: { family: 'subject', id: subject.id }, note: 'First controlled occurrence' },
           201,
         );
         occurrences.push({ member: handle<OccurrenceHandle>(added, 'member'), response: added });
@@ -344,7 +344,10 @@ export async function createReleasedLibraryPopulation(
         'alice',
         'POST',
         `/v1/collections/${source.id}/members`,
-        { subjectId: books.subjects['B-long'].id, note: 'Second occurrence with a distinct note' },
+        {
+          target: { family: 'subject', id: books.subjects['B-long'].id },
+          note: 'Second occurrence with a distinct note',
+        },
         201,
       );
       occurrences.push({ member: handle<OccurrenceHandle>(duplicate, 'member'), response: duplicate });

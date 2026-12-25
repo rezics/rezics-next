@@ -133,7 +133,7 @@ async function make() {
   const members: string[] = [];
   for (const note of ['first', 'second']) {
     const added = await native.send(owner.bearer, 'POST', `/v1/collections/${collectionId}/members`, {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       note,
     });
     expect(added.status).toBe(201);

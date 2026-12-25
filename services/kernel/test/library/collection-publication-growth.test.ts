@@ -121,7 +121,9 @@ async function collection(visibility = 'public', credentials?: Credentials) {
   ).collection as CollectionView;
 }
 async function add(collectionId: string, subjectId: string) {
-  return (await call('POST', `/v1/collections/${collectionId}/members`, { subjectId })).member.id as string;
+  return (
+    await call('POST', `/v1/collections/${collectionId}/members`, { target: { family: 'subject', id: subjectId } })
+  ).member.id as string;
 }
 async function flip(row: CollectionView, visibility: string) {
   return (await call('PATCH', `/v1/collections/${row.id}`, { revision: row.revision, visibility }))
@@ -624,7 +626,7 @@ test('selected publication remains bounded as unrelated Collections and member h
               const added = await fixture.send(
                 'POST',
                 `/v1/collections/${historyCollectionId}/members`,
-                { subjectId: historySubject },
+                { target: { family: 'subject', id: historySubject } },
                 bearer,
               );
               expect(added.status, await added.clone().text()).toBeGreaterThanOrEqual(200);

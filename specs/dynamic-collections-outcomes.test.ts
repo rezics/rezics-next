@@ -353,13 +353,13 @@ test('curated and builtin dynamic Collections share one members page cursor and 
   const curated = await createCurated();
   await okay(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: first.id,
+      target: { family: 'subject', id: first.id },
       note: 'first occurrence',
     }),
   );
   await okay(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: second.id,
+      target: { family: 'subject', id: second.id },
       note: 'second occurrence',
     }),
   );
@@ -396,14 +396,14 @@ test('curated duplicate occurrences keep order and notes while builtins return e
   const curated = await createCurated();
   const first = await json<{ member: { id: string; subjectId: string; note: string | null } }>(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: subject.id,
+      target: { family: 'subject', id: subject.id },
       note: 'first',
     }),
     201,
   );
   const second = await json<{ member: { id: string; subjectId: string; note: string | null } }>(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: subject.id,
+      target: { family: 'subject', id: subject.id },
       note: 'second',
     }),
     201,
@@ -816,7 +816,7 @@ test('dynamic members have no curated occurrence fields and reject every curatio
 
   await problem(
     await write('owner', 'POST', `/v1/collections/${view.id}/members`, {
-      subjectId: driver.unknown.subjectId,
+      target: { family: 'subject', id: driver.unknown.subjectId },
       note: 'must not persist',
     }),
     409,
@@ -849,12 +849,12 @@ test('curated Collections preserve curator order while dynamic members use the u
   const curated = await createCurated();
   await okay(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: second.id,
+      target: { family: 'subject', id: second.id },
     }),
   );
   await okay(
     await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
-      subjectId: first.id,
+      target: { family: 'subject', id: first.id },
     }),
   );
 
@@ -1032,7 +1032,11 @@ test('Everything counts live personal facts once and excludes follow-only curate
   const followedOnly = await driver.provisionSubject('unprofiled');
   const curated = await createCurated();
   for (const subjectId of [subject.id, curatedOnly.id])
-    await okay(await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, { subjectId }));
+    await okay(
+      await write('owner', 'POST', `/v1/collections/${String(curated.id)}/members`, {
+        target: { family: 'subject', id: subjectId },
+      }),
+    );
   await okay(await write('owner', 'PUT', `/v1/follows/${followedOnly.id}`));
   await okay(await driver.addLabel(subject.id, 'label-only'));
   await okay(await driver.addLabel(subject.id, 'second-label'));
@@ -1093,7 +1097,11 @@ test('terminal durable handoff retains completed public A through pending privat
   await driver.resumeAndSettle();
   expect(subjectIds(await members(view.id, 'anonymous'))).toEqual([a.id]);
   const unlisted = await createCurated('public');
-  await okay(await write('owner', 'POST', `/v1/collections/${String(unlisted.id)}/members`, { subjectId: a.id }));
+  await okay(
+    await write('owner', 'POST', `/v1/collections/${String(unlisted.id)}/members`, {
+      target: { family: 'subject', id: a.id },
+    }),
+  );
   await setVisibility(unlisted, 'unlisted');
   const deleted = await createCurated('public');
   await okay(
@@ -1118,7 +1126,10 @@ test('terminal durable handoff retains completed public A through pending privat
   expect((await driver.inspect()).facts).toEqual([]);
   await driver.setSubjectReadability(a.id, 'other', false);
   expect(subjectIds(await members(view.id, 'other'))).toEqual([]);
-  expect((await write('other', 'POST', `/v1/collections/${view.id}/members`, { subjectId: b.id })).ok).toBe(false);
+  expect(
+    (await write('other', 'POST', `/v1/collections/${view.id}/members`, { target: { family: 'subject', id: b.id } }))
+      .ok,
+  ).toBe(false);
 });
 
 test('terminal deletion fences new private writes while completed public output remains visible', async () => {

@@ -64,7 +64,7 @@ test('Collection replay preserves committed event identity and queues retained e
       eventCount: 1,
       id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       type: 'com.rezics.library.collection.member.changed.v1',
-      data: { collectionId, memberId, subjectId },
+      data: { collectionId, memberId, target: { family: 'subject', id: subjectId } },
       consumer: 'library_member_listing',
     }),
     row({
@@ -73,7 +73,7 @@ test('Collection replay preserves committed event identity and queues retained e
       eventCount: 1,
       id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
       type: 'com.rezics.library.collection.member.changed.v1',
-      data: { collectionId, memberId, subjectId },
+      data: { collectionId, memberId, target: { family: 'subject', id: subjectId } },
       consumer: 'library_native_transfer',
       custodyState: 'transferred',
     }),
@@ -121,7 +121,7 @@ test('Collection replay preserves committed event identity and queues retained e
     subject: collectionId,
     time: '2026-11-03T04:05:06.123456Z',
     sequence: '0000000000000000021',
-    data: { collectionId, memberId, subjectId },
+    data: { collectionId, memberId, target: { family: 'subject', id: subjectId } },
   });
   expect(
     calls.every(

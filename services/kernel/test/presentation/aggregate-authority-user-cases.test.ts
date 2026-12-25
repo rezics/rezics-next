@@ -243,7 +243,7 @@ test('production page aggregates preserve each standalone read authority and dis
       const collection = record(created.body.collection);
       collections[visibility] = collection.id;
       const added = await write(`/v1/collections/${collection.id}/members`, {
-        subjectId: subject.id,
+        target: { family: 'subject', id: subject.id },
         note: `${visibility} member note`,
       });
       status(added, 201);

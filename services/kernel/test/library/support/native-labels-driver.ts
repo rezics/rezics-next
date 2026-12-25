@@ -253,7 +253,10 @@ export async function createLibraryLabelsDriver(): Promise<LibraryLabelsDriver> 
         return result.collection;
       },
       async appendCollectionMember(as, id, subjectId) {
-        await json(await mutate(as, 'POST', `/v1/collections/${id}/members`, { subjectId }), 201);
+        await json(
+          await mutate(as, 'POST', `/v1/collections/${id}/members`, { target: { family: 'subject', id: subjectId } }),
+          201,
+        );
       },
       async setCollectionVisibility(as, id, visibility) {
         const current = await collection(as, id);

@@ -74,7 +74,7 @@ test('explicit COMPLETE A retains membership while pending B never becomes outpu
     expect(
       (
         await f.send(f.owner.bearer, 'POST', `/v1/collections/${curated.collectionId}/members`, {
-          subjectId: ids[0],
+          target: { family: 'subject', id: ids[0] },
           note,
         })
       ).status,

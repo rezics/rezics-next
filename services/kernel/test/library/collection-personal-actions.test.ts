@@ -24,7 +24,7 @@ async function collection() {
   });
   for (const note of ['first', 'second'])
     await f.checked('POST', `/v1/collections/${collection.id}/members`, {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       note,
     });
   return { id: collection.id as string, subjectId };

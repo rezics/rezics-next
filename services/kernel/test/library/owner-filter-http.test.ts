@@ -119,7 +119,7 @@ test('copy-only albums and software share a platform while inventory and holding
           'alice',
           'POST',
           `/v1/collections/${f.collectionId}/members`,
-          { subjectId: subject.id },
+          { target: { family: 'subject', id: subject.id } },
           discoveryKey(),
         ),
         201,

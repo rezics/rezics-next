@@ -91,7 +91,12 @@ export async function createDynamicGrowthFixture(
     }
     const originals = [await subject('game'), await subject('game')];
     for (const subjectId of [originals[0]!, originals[1]!, originals[0]!])
-      await json(await write(world, 'owner', 'POST', `/v1/collections/${aliasCollection}/members`, { subjectId }), 201);
+      await json(
+        await write(world, 'owner', 'POST', `/v1/collections/${aliasCollection}/members`, {
+          target: { family: 'subject', id: subjectId },
+        }),
+        201,
+      );
     await json(await write(world, 'steward', 'POST', '/v1/subjects:merge', { subjects: originals }));
     return { subjects: originals, collectionId: aliasCollection };
   }

@@ -44,7 +44,7 @@ beforeAll(async () => {
         'alice',
         'POST',
         `/v1/collections/${id}/members`,
-        { subjectId: book.id },
+        { target: { family: 'subject', id: book.id } },
         discoveryKey(),
       );
       expect(added.status, JSON.stringify(added.body)).toBe(201);
@@ -131,7 +131,7 @@ test('native Collection facets retain current membership across bounded first an
     'alice',
     'POST',
     `/v1/collections/${primary}/members`,
-    { subjectId: addedBook.id },
+    { target: { family: 'subject', id: addedBook.id } },
     discoveryKey(),
   );
   expect(added.status).toBe(201);

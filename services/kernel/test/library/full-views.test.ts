@@ -81,8 +81,14 @@ async function fixture() {
   const collection = (
     await json(await request('POST', '/v1/collections', { title: 'Books', visibility: 'public' }), 201)
   ).collection;
-  const member = (await json(await request('POST', `/v1/collections/${collection.id}/members`, { subjectId }), 201))
-    .member;
+  const member = (
+    await json(
+      await request('POST', `/v1/collections/${collection.id}/members`, {
+        target: { family: 'subject', id: subjectId },
+      }),
+      201,
+    )
+  ).member;
   const entry = (await json(await request('PUT', `/v1/libraryEntries/${subjectId}`, { state: 'planned' }), 201))
     .libraryEntry;
   const copy = (await json(await request('POST', '/v1/copies', { subjectId, status: 'owned' }), 201)).copy;
@@ -331,7 +337,12 @@ test('deleted and pending curators and log accounts embed null through public ac
 test('a hundred repeated member subjects reuse the page authorization read once', async () => {
   const f = await fixture();
   for (let i = 1; i < 100; i++)
-    await json(await request('POST', `/v1/collections/${f.collection.id}/members`, { subjectId: f.subjectId }), 201);
+    await json(
+      await request('POST', `/v1/collections/${f.collection.id}/members`, {
+        target: { family: 'subject', id: f.subjectId },
+      }),
+      201,
+    );
   const path = `/v1/collections/${f.collection.id}/members?limit=100`;
   const basic = await capture(db, () => request('GET', path));
   const full = await capture(db, () => request('GET', viewPath(path, 'FULL')));
@@ -350,7 +361,10 @@ test('FULL pages of twenty have constant SQL at three unrelated scales and bound
   const f = await fixture();
   for (let i = 1; i < 20; i++) {
     const id = await subject(`Page book ${i}`);
-    await json(await request('POST', `/v1/collections/${f.collection.id}/members`, { subjectId: id }), 201);
+    await json(
+      await request('POST', `/v1/collections/${f.collection.id}/members`, { target: { family: 'subject', id: id } }),
+      201,
+    );
   }
   for (let i = 1; i < 20; i++) await json(await request('POST', '/v1/publishedLogs', { sessionId: f.session.id }), 201);
   const counts: number[] = [];
@@ -571,7 +585,12 @@ test('FULL members preserve private Collection access and interoperate with BASI
     await json(await request('POST', '/v1/collections', { title: 'Private books', visibility: 'private' }), 201)
   ).collection;
   for (let i = 0; i < 3; i++)
-    await json(await request('POST', `/v1/collections/${collection.id}/members`, { subjectId }), 201);
+    await json(
+      await request('POST', `/v1/collections/${collection.id}/members`, {
+        target: { family: 'subject', id: subjectId },
+      }),
+      201,
+    );
   const path = `/v1/collections/${collection.id}/members?limit=1`;
   const basic = await json(await request('GET', path));
   const full = await json(await request('GET', viewPath(path, 'FULL')));

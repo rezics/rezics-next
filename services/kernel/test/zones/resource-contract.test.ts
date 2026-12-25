@@ -259,7 +259,13 @@ test('Zone pages use closed shared appearance and current viewer access', async 
   });
   expect(subject.status).toBe(201);
   const subjectId = subject.body.subject.id as string;
-  expect((await f.call('owner', 'POST', `/v1/collections/${mount}/members`, { subjectId })).status).toBe(201);
+  expect(
+    (
+      await f.call('owner', 'POST', `/v1/collections/${mount}/members`, {
+        target: { family: 'subject', id: subjectId },
+      })
+    ).status,
+  ).toBe(201);
   // Empty saved scopes make the mounted Collection the sole eligibility source.
   const config = structuredClone(body.configuration);
   config.scope = [];

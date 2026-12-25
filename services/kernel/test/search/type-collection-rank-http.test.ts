@@ -49,7 +49,7 @@ test('native HTTP merges published Movie and TV ranks, resumes its signed cut, a
           'alice',
           'POST',
           `/v1/collections/${id}/members`,
-          { subjectId: subject.id },
+          { target: { family: 'subject', id: subject.id } },
           discoveryKey(),
         );
         expect(member.status, JSON.stringify(member.body)).toBe(201);
@@ -145,7 +145,7 @@ test('native HTTP merges published Movie and TV ranks, resumes its signed cut, a
       'alice',
       'POST',
       `/v1/collections/${collectionIds[1]}/members`,
-      { subjectId: tiedMovie.id },
+      { target: { family: 'subject', id: tiedMovie.id } },
       discoveryKey(),
     );
     expect(moved.status, JSON.stringify(moved.body)).toBe(201);

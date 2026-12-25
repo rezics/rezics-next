@@ -734,7 +734,7 @@ test('public curated membership reflects a healthy released word edit within six
       'POST',
       `/v1/collections/${collection.id}/members`,
       {
-        subjectId: subject.id,
+        target: { family: 'subject', id: subject.id },
         note: 'Retain this occurrence across the public fact edit',
       },
       discoveryKey(),

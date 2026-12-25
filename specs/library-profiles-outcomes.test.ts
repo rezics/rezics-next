@@ -731,7 +731,15 @@ test('profile pins and hidden accepting types are absent from fact responses pub
   expect(collection.status).toBe(201);
   const collectionId = (await body(collection)).collection.id as string;
   expect(
-    (await api('owner', 'POST', `/v1/collections/${collectionId}/members`, { subjectId }, idempotencyKey())).status,
+    (
+      await api(
+        'owner',
+        'POST',
+        `/v1/collections/${collectionId}/members`,
+        { target: { family: 'subject', id: subjectId } },
+        idempotencyKey(),
+      )
+    ).status,
   ).toBe(201);
   const members = await api('anonymous', 'GET', `/v1/collections/${collectionId}/members?limit=20`);
   expect(members.status).toBe(200);

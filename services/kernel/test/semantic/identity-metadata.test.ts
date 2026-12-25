@@ -234,7 +234,9 @@ test('sealed subject identity discovers all two hundred fifty seven stored origi
       for (let attempt = 0; ; attempt++) {
         const actor = await f.access.authenticate(f.real.bearer('editor'), { pool: db.pool, deadline: deadline() });
         try {
-          await withRequestDeadline(deadline(), () => commands.addMember(actor, collection.id, { subjectId: id }, key));
+          await withRequestDeadline(deadline(), () =>
+            commands.addMember(actor, collection.id, { target: { family: 'subject', id: id } }, key),
+          );
           break;
         } catch (error) {
           if (!(error instanceof AccessUnavailableError) || error.reason !== 'deadline' || attempt === 2) throw error;

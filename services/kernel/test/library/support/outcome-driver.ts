@@ -1129,7 +1129,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
                 client,
                 route,
                 input.collectionId,
-                { id: newId(route), subjectId: input.subjectId, note: null, ordinalKey },
+                { id: newId(route), target: { family: 'subject', id: input.subjectId }, note: null, ordinalKey },
                 { transactionId, time },
               );
               if (!member) throw new Error(`Collection ${input.collectionId} refused a seeded member`);
@@ -1152,7 +1152,7 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
           tokenFor(person),
           'POST',
           `/v1/collections/${input.collectionId}/members`,
-          { subjectId: input.subjectId },
+          { target: { family: 'subject', id: input.subjectId } },
           { 'Idempotency-Key': key() },
         );
         await expectJson(`Seeding the last member of collection ${input.collectionId}`, response, 201);

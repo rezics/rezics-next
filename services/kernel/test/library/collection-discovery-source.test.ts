@@ -235,7 +235,13 @@ test('native operands use explicit mixed presentation, exact curated time and in
   const selectedSubject = subjects[4];
   if (selectedSubject === undefined) throw new Error('Collection discovery fixture is missing its fifth subject');
   for (const subjectId of subjects)
-    expect((await f.send('POST', `/v1/collections/${collection.id}/members`, { subjectId })).status).toBe(201);
+    expect(
+      (
+        await f.send('POST', `/v1/collections/${collection.id}/members`, {
+          target: { family: 'subject', id: subjectId },
+        })
+      ).status,
+    ).toBe(201);
 
   const source = publicCollectionDiscoverySource({ pool: f.database.pool });
   const result = available(

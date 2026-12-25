@@ -192,7 +192,9 @@ test('follows, curated occurrences and another account publication do not create
     201,
   );
   const { member } = await json<{ member: { id: string } }>(
-    await write(world, 'owner', 'POST', `/v1/collections/${collection.id}/members`, { subjectId: target.id }),
+    await write(world, 'owner', 'POST', `/v1/collections/${collection.id}/members`, {
+      target: { family: 'subject', id: target.id },
+    }),
     201,
   );
   const { progressSession } = await json<{ progressSession: { id: string } }>(

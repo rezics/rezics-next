@@ -159,7 +159,7 @@ async function collection(visibility: 'private' | 'public' = 'private') {
 
 async function addMember(collectionId: string, subjectId: string) {
   return json<{ member: { id: string; subjectId: string } }>(
-    await request('POST', `/v1/collections/${collectionId}/members`, { subjectId }),
+    await request('POST', `/v1/collections/${collectionId}/members`, { target: { family: 'subject', id: subjectId } }),
     201,
   );
 }

@@ -99,7 +99,10 @@ test('default native worker removes private sessions/history, labels, archives, 
       await f.json(as, 'POST', '/v1/collections', 201, { title: `private ${visibility}`, visibility })
     ).collection;
     privateIds.push(collection.id);
-    await f.json(as, 'POST', `/v1/collections/${collection.id}/members`, 201, { subjectId, note: 'private child' });
+    await f.json(as, 'POST', `/v1/collections/${collection.id}/members`, 201, {
+      target: { family: 'subject', id: subjectId },
+      note: 'private child',
+    });
   }
   await f.json(as, 'PUT', `/v1/libraryPins/${privateIds[0]}`, 200, { revision: 0 });
   const publicCollection = (
@@ -111,7 +114,7 @@ test('default native worker removes private sessions/history, labels, archives, 
   ).collection;
   const publicMember = (
     await f.json(as, 'POST', `/v1/collections/${publicCollection.id}/members`, 201, {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       note: 'Completed public member',
     })
   ).member;

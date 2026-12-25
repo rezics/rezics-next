@@ -44,7 +44,7 @@ test('native Collection source primitives preserve current source authority and 
     expect(
       (
         await native.send(owner.bearer, 'POST', '/v1/collections/' + collectionId + '/members', {
-          subjectId: subject,
+          target: { family: 'subject', id: subject },
           note,
         })
       ).status,

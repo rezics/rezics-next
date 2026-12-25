@@ -26,7 +26,10 @@ test('raw ordinal progress retains duplicate occurrences and settles deleted row
     path = `/v1/collections/${source.collectionId}`;
   const memberIds: string[] = [];
   for (const note of ['retained private note', 'live private note']) {
-    const response = await f.send(f.owner.bearer, 'POST', path + '/members', { subjectId, note });
+    const response = await f.send(f.owner.bearer, 'POST', path + '/members', {
+      target: { family: 'subject', id: subjectId },
+      note,
+    });
     expect(response.status).toBe(201);
     memberIds.push((await response.json()).member.id);
   }

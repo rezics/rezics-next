@@ -174,8 +174,8 @@ async function member(collectionId: string, subjectId = original, ordinal = 'a0'
   const id = newId(route);
   await native.pool.query(
     `INSERT INTO library.collection_member
-    (route,collection_id,member_id,subject_id,ordinal_key,note,added_at,transaction_id,member_revision)
-    VALUES($1,$2,$3,$4,$5,$6,now(),$7,1)`,
+    (target_family, route,collection_id,member_id,target_id,ordinal_key,note,added_at,transaction_id,member_revision)
+    VALUES('subject', $1,$2,$3,$4,$5,$6,now(),$7,1)`,
     [route, collectionId, id, subjectId, ordinal, note, randomUUID()],
   );
   return id;

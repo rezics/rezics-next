@@ -24,14 +24,14 @@ test('individual Collection tombstones preserve occurrences and restore by exact
       c,
       route,
       id(1),
-      { id: id(3), subjectId: id(5), note: 'First occurrence', ordinalKey: 'A' },
+      { id: id(3), target: { family: 'subject', id: id(5) }, note: 'First occurrence', ordinalKey: 'A' },
       ctx(81),
     );
     await store.insertMember(
       c,
       route,
       id(1),
-      { id: id(4), subjectId: id(5), note: 'Second occurrence', ordinalKey: 'B' },
+      { id: id(4), target: { family: 'subject', id: id(5) }, note: 'Second occurrence', ordinalKey: 'B' },
       ctx(82),
     );
     const before = await store.listMembers(c, route, id(1), { after: null, limit: 100 });

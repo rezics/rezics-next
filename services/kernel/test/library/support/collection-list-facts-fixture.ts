@@ -42,7 +42,9 @@ export async function createCollectionListFactsFixture(
         ...(presentationKind ? { presentationKind } : {}),
       });
       for (const subjectId of ids)
-        await native.checked('POST', `/v1/collections/${collection.id}/members`, { subjectId });
+        await native.checked('POST', `/v1/collections/${collection.id}/members`, {
+          target: { family: 'subject', id: subjectId },
+        });
       return collection as { id: string; revision: number };
     }
     return { ...native, credential, get, collection };

@@ -54,7 +54,11 @@ async function fixture() {
       'create real Book',
     );
     await payload(
-      await stack.kernel(`/v1/collections/${collection.id}/members`, write({ subjectId: subject.id }), 'alice'),
+      await stack.kernel(
+        `/v1/collections/${collection.id}/members`,
+        write({ target: { family: 'subject', id: subject.id } }),
+        'alice',
+      ),
       201,
       'mount native member',
     );

@@ -207,7 +207,7 @@ async function add(
     actor,
     collectionId,
     {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       ...(draft.after !== undefined ? { after: draft.after } : {}),
       ...(draft.note !== undefined ? { note: draft.note } : {}),
     },
@@ -237,7 +237,13 @@ function viewOf(collection: Collection): CollectionView {
 }
 
 function memberOf(member: CollectionMember) {
-  return { id: member.id, subjectId: member.subjectId, note: member.note, addedAt: member.addedAt };
+  return {
+    id: member.id,
+    target: member.target,
+    subjectId: member.subjectId,
+    note: member.note,
+    addedAt: member.addedAt,
+  };
 }
 
 function byNewest(left: { updatedAt: string; id: string }, right: { updatedAt: string; id: string }): number {
@@ -875,8 +881,8 @@ test('reads keep the same statement count as unrelated Collections, members and 
          FROM generate_series($3::int, $4::int) AS n
        )
        INSERT INTO library.collection_member
-         (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-       SELECT $1, collection_id, member_id, subject_id, NULL, 'a0', $5::timestamptz, member_id
+         (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+       SELECT 'subject', $1, collection_id, member_id, subject_id, NULL, 'a0', $5::timestamptz, member_id
        FROM source`,
       [collectionRoute, subjectRoute, previous + 1, scale, '2026-01-01T00:00:00.000Z'],
     );

@@ -191,7 +191,10 @@ export async function membershipFixture() {
     ).collection;
   }
   async function add(id: string, subjectId: string, note = 'PRIVATE-OCCURRENCE-NOTE') {
-    return json(await request('POST', `/v1/collections/${id}/members`, { subjectId, note }), 201);
+    return json(
+      await request('POST', `/v1/collections/${id}/members`, { target: { family: 'subject', id: subjectId }, note }),
+      201,
+    );
   }
   async function zone(mounts: string[], scope: string[] = [], visibility = 'public') {
     return (

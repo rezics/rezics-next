@@ -50,8 +50,8 @@ test('Large Collections keep bounded point edits and resumable order repair', as
         [route, collection.id, first.id, dense[0]!.key],
       );
       await connection.query(
-        `INSERT INTO library.collection_member(route,collection_id,member_id,subject_id,note,ordinal_key,added_at,transaction_id)
-         SELECT $1,$2,item.id,$3,'duplicate occurrence',item.key,now(),$5 FROM
+        `INSERT INTO library.collection_member(target_family, route,collection_id,member_id,target_id,note,ordinal_key,added_at,transaction_id)
+         SELECT 'subject', $1,$2,item.id,$3,'duplicate occurrence',item.key,now(),$5 FROM
          jsonb_to_recordset($4::jsonb) AS item(id uuid,key text)`,
         [route, collection.id, subject, JSON.stringify(dense.slice(1)), entryKey()],
       );

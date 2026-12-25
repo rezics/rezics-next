@@ -139,8 +139,8 @@ test('unavailable curator freezes all member and Collection mutations while publ
   const f = await fixture();
   const memberId = newId(f.route);
   await db.admin.query(
-    `INSERT INTO library.collection_member(route,collection_id,member_id,subject_id,note,ordinal_key,added_at,transaction_id)
-     VALUES($1,$2,$3,$3,'Published note','V',now(),$3)`,
+    `INSERT INTO library.collection_member(target_family, route,collection_id,member_id,target_id,note,ordinal_key,added_at,transaction_id)
+     VALUES('subject', $1,$2,$3,$3,'Published note','V',now(),$3)`,
     [f.route, f.id, memberId],
   );
   await db.admin.query('UPDATE library.collection SET member_count=1 WHERE route=$1 AND collection_id=$2', [
@@ -170,7 +170,8 @@ test('unavailable curator freezes all member and Collection mutations while publ
       async () =>
         f.commands.updateCollection(await actor(), f.id, { revision: 2, visibility: 'private' }, randomUUID()),
       async () => f.commands.deleteCollection(await actor(), f.id, 2, randomUUID()),
-      async () => f.commands.addMember(await actor(), f.id, { subjectId: memberId }, randomUUID()),
+      async () =>
+        f.commands.addMember(await actor(), f.id, { target: { family: 'subject', id: memberId } }, randomUUID()),
       async () => f.commands.moveMember(await actor(), f.id, memberId, { after: null }, randomUUID()),
       async () => f.commands.updateMemberNote(await actor(), f.id, memberId, { note: 'Retained note' }, noteKey),
       async () => f.commands.updateMemberNote(await actor(), f.id, memberId, { note: 'Forbidden' }, randomUUID()),

@@ -229,7 +229,7 @@ test('anime release is a distinct publicly readable catalogue subject with work 
         'alice',
         'POST',
         `/v1/collections/${curated.id}/members`,
-        { subjectId: single.id, note: 'An identified release, not a work tracking state' },
+        { target: { family: 'subject', id: single.id }, note: 'An identified release, not a work tracking state' },
         discoveryKey(),
       ),
       201,
@@ -253,7 +253,7 @@ test('anime release is a distinct publicly readable catalogue subject with work 
       'outsider',
       'POST',
       `/v1/collections/${curated.id}/members`,
-      { subjectId: anthology.id },
+      { target: { family: 'subject', id: anthology.id } },
       discoveryKey(),
     );
     problem(denied, 404, 'not_found');

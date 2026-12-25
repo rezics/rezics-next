@@ -448,7 +448,7 @@ export async function startNativeCuratedResponsesFixture(): Promise<NativeCurate
         'POST',
         `${collectionPath(collectionId)}/members`,
         'alice',
-        { subjectId, note },
+        { target: { family: 'subject', id: subjectId }, note },
         newCommandKey(),
       );
     }

@@ -136,7 +136,10 @@ test('exact Undo does not revive an independently deleted duplicate; D1 cannot r
   const subjectId = await f.createSubject('game');
   const added = [];
   for (const note of ['first', 'removed independently', 'last']) {
-    const r = await f.send(owner.bearer, 'POST', `/v1/collections/${id}/members`, { subjectId, note });
+    const r = await f.send(owner.bearer, 'POST', `/v1/collections/${id}/members`, {
+      target: { family: 'subject', id: subjectId },
+      note,
+    });
     expect(r.status).toBe(201);
     added.push((await r.json()).member);
   }
@@ -199,7 +202,7 @@ test('due cleanup uses the original deadline, erases children before the head, a
     subjectId = await f.createSubject('game');
   for (let i = 0; i < 65; i++) {
     const r = await f.send(owner.bearer, 'POST', `/v1/collections/${row.id}/members`, {
-      subjectId,
+      target: { family: 'subject', id: subjectId },
       note: `original ${i}`,
     });
     expect(r.status).toBe(201);
@@ -535,7 +538,9 @@ test('public Collection reductions keep head, log and unresolved coverage atomic
     route = routeOf(id)!,
     partition = partitionOf(route);
   const subjectId = await f.createSubject('game');
-  const member = await f.send(owner.bearer, 'POST', `/v1/collections/${id}/members`, { subjectId });
+  const member = await f.send(owner.bearer, 'POST', `/v1/collections/${id}/members`, {
+    target: { family: 'subject', id: subjectId },
+  });
   expect(member.status).toBe(201);
   const memberId = (await member.json()).member.id;
   const log = async () =>

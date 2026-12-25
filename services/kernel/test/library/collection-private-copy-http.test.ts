@@ -35,7 +35,11 @@ test('a public Collection subset becomes an independent private copy with curren
     const otherSubject = await fixture.createSubject('game', 'A second public Subject');
     async function append(subjectId: string, note: string, after: string | null) {
       const response = await result<{ member: MemberView }>(
-        await fixture.send(alice.bearer, 'POST', `${sourcePath}/members`, { subjectId, note, after }),
+        await fixture.send(alice.bearer, 'POST', `${sourcePath}/members`, {
+          target: { family: 'subject', id: subjectId },
+          note,
+          after,
+        }),
         201,
       );
       return response.member;
@@ -84,9 +88,9 @@ test('a public Collection subset becomes an independent private copy with curren
     const preview = await result<CopyPreview>(await fixture.send(bob.bearer, 'POST', previewPath, selection));
     expect(preview.source).toEqual({ id: source.id, revision: currentSource.revision, title: sourceTitle });
     expect(preview.members).toEqual([
-      { id: first.id, subjectId: duplicateSubject },
-      { id: duplicate.id, subjectId: duplicateSubject },
-      { id: last.id, subjectId: otherSubject },
+      { id: first.id, target: { family: 'subject', id: duplicateSubject }, subjectId: duplicateSubject },
+      { id: duplicate.id, target: { family: 'subject', id: duplicateSubject }, subjectId: duplicateSubject },
+      { id: last.id, target: { family: 'subject', id: otherSubject }, subjectId: otherSubject },
     ]);
 
     const body = {

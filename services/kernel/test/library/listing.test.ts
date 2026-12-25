@@ -43,7 +43,12 @@ async function collection(db: Pool, subjectId: string, visibility: CollectionVis
         client,
         sourceRoute,
         row.id,
-        { id: memberId, subjectId, note: 'Private editorial note', ordinalKey: `a${i}` },
+        {
+          id: memberId,
+          target: { family: 'subject', id: subjectId },
+          note: 'Private editorial note',
+          ordinalKey: `a${i}`,
+        },
         context(),
       );
       members.push(memberId);

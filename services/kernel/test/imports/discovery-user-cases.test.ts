@@ -172,7 +172,7 @@ test('independently imported selection is shared while Alice and Bob keep separa
         'POST',
         `/v1/collections/${collection.id}/members`,
         {
-          subjectId: book.id,
+          target: { family: 'subject', id: book.id },
           note: `${owner} occurrence ${index}`,
         },
         discoveryKey(),

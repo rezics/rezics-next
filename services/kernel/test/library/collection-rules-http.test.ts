@@ -57,7 +57,10 @@ test('a curator creates and edits a saved rule with native CAS, exact replay and
   expect(await editReplay.json()).toEqual(edited);
   expect((await f.send('PUT', path, update)).status).toBe(409);
   expect((await f.send('PUT', path, { ...update, filter: { not: presence } }, f.owner, editKey)).status).toBe(422);
-  expect((await f.send('POST', `/v1/collections/${collection.id}/members`, { subjectId })).status).toBe(409);
+  expect(
+    (await f.send('POST', `/v1/collections/${collection.id}/members`, { target: { family: 'subject', id: subjectId } }))
+      .status,
+  ).toBe(409);
   const metadata = await f.send('PATCH', `/v1/collections/${collection.id}`, { revision: 2, title: 'Renamed' });
   expect(metadata.status).toBe(200);
   expect((await metadata.json()).collection).not.toHaveProperty('memberCount');

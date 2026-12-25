@@ -83,7 +83,7 @@ test('native imported selection retains its original home and rechecks the actua
   expect(written).toMatchObject({ coverMediaId: cover.mediaId, cover: null });
   expect((await read(written.id)).cover?.media).toBe(cover.mediaId);
   const member = await f.send(f.owner.bearer, 'POST', `${path(collection.id)}/members`, {
-    subjectId: cover.subjectId,
+    target: { family: 'subject', id: cover.subjectId },
     note: 'Keep this occurrence',
   });
   expect(member.status).toBe(201);
@@ -214,7 +214,11 @@ test('current source-hidden, tuple and media revocation withhold descriptors wit
     let row = await f.collection({ coverMediaId: cover.mediaId, visibility: 'public' });
     expect((await read(row.id, null)).cover?.media).toBe(cover.mediaId);
     expect(
-      (await f.send(f.owner.bearer, 'POST', `${path(row.id)}/members`, { subjectId: cover.subjectId })).status,
+      (
+        await f.send(f.owner.bearer, 'POST', `${path(row.id)}/members`, {
+          target: { family: 'subject', id: cover.subjectId },
+        })
+      ).status,
     ).toBe(201);
     row = await read(row.id);
     const body = { revision: row.revision, presentationKind: type };

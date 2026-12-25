@@ -126,8 +126,8 @@ export async function seedCollectionGrowthPopulation(
        RETURNING route, collection_id
      ), inserted_members AS (
        INSERT INTO library.collection_member
-         (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-       SELECT inserted.route, inserted.collection_id,
+         (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+       SELECT 'subject', inserted.route, inserted.collection_id,
               ((CASE rows.population WHEN 'same' THEN '52000000-0000-7' ELSE '52100000-0000-7' END) ||
                lpad(to_hex(input.namespace), 3, '0') || '-8000-' ||
                lpad(to_hex(rows.route), 4, '0') || lpad(to_hex(rows.ordinal), 8, '0'))::uuid,

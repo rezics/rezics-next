@@ -35,7 +35,7 @@ async function fixture(body: (client: pg.PoolClient) => Promise<void>): Promise<
 }
 
 function member(n: number, ordinalKey: string, subjectId = id(50)): CollectionMemberDraft {
-  return { id: id(n), subjectId, note: null, ordinalKey };
+  return { id: id(n), target: { family: 'subject', id: subjectId }, note: null, ordinalKey };
 }
 
 test('Collections round trip, list by curator, CAS revisions and tombstone', async () => {
@@ -163,8 +163,8 @@ test('respacing 500 members rewrites one Collection in one statement and preserv
   await fixture(async (client) => {
     await client.query(
       `INSERT INTO library.collection_member
-         (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-       SELECT $1, $2, ('00000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n), 8, '0'))::uuid,
+         (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+       SELECT 'subject', $1, $2, ('00000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n), 8, '0'))::uuid,
               $3, NULL, 'a' || lpad(n::text, 4, '0'), $4::timestamptz,
               ('00000000-0000-7000-8000-' || lpad(to_hex($1::int), 4, '0') || lpad(to_hex(n), 8, '0'))::uuid
        FROM generate_series(1000, 1499) n`,
@@ -226,8 +226,8 @@ test('member page, insert and neighbour read have constant row and statement cos
     );
     await growth.admin.query(
       `INSERT INTO library.collection_member
-         (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-       VALUES ($1, $2, $3, $4, NULL, 'a0000', $5, $6)`,
+         (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+       VALUES ('subject', $1, $2, $3, $4, NULL, 'a0000', $5, $6)`,
       [growthRoute, collectionId, initialMemberId, id(900005, growthRoute), time, growthContext.transactionId],
     );
 
@@ -249,8 +249,8 @@ test('member page, insert and neighbour read have constant row and statement cos
            RETURNING route, collection_id
          )
          INSERT INTO library.collection_member
-           (route, collection_id, member_id, subject_id, note, ordinal_key, added_at, transaction_id)
-         SELECT collections.route, collections.collection_id, source.member_id, source.subject_id, NULL, 'a0000', $5,
+           (target_family, route, collection_id, member_id, target_id, note, ordinal_key, added_at, transaction_id)
+         SELECT 'subject', collections.route, collections.collection_id, source.member_id, source.subject_id, NULL, 'a0000', $5,
                 source.member_id
          FROM collections JOIN source USING (collection_id)`,
         [growthRoute, previous, scale, curatorId, time],
@@ -276,7 +276,7 @@ test('member page, insert and neighbour read have constant row and statement cos
               collectionId,
               {
                 id: id(910000 + repetition, growthRoute),
-                subjectId: id(900005, growthRoute),
+                target: { family: 'subject', id: id(900005, growthRoute) },
                 note: null,
                 ordinalKey: `z${String(repetition).padStart(4, '0')}`,
               },

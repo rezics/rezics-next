@@ -111,7 +111,7 @@ test('native mounted Collection pages preserve current Access, safe summaries, b
   expect(sharedSubject.status).toBe(201);
   for (const source of [sources[1]!, sources[8]!]) {
     const added = await f.call('owner', 'POST', `/v1/collections/${source.id}/members`, {
-      subjectId: sharedSubject.body.subject.id,
+      target: { family: 'subject', id: sharedSubject.body.subject.id },
       note: 'private occurrence note',
     });
     expect(added.status).toBe(201);

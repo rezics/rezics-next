@@ -27,7 +27,10 @@ test('Collection exact Undo preserves identity visibility ordered duplicate occu
   const original = (await made.json()).collection,
     path = `/v1/collections/${original.id}`;
   const add = async (note: string) => {
-    const r = await f.send(owner.bearer, 'POST', path + '/members', { subjectId, note });
+    const r = await f.send(owner.bearer, 'POST', path + '/members', {
+      target: { family: 'subject', id: subjectId },
+      note,
+    });
     expect(r.status).toBe(201);
     return (await r.json()).member;
   };

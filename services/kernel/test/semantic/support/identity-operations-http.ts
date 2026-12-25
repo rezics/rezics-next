@@ -166,7 +166,7 @@ export async function savePersonalOriginal(
       'editor',
       'POST',
       `/v1/collections/${id}/members`,
-      { subjectId: original, note },
+      { target: { family: 'subject', id: original }, note },
       { 'Idempotency-Key': quotedKey() },
     );
     expect(occurrence.status, JSON.stringify(occurrence.body)).toBe(201);

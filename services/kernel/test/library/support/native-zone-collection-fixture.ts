@@ -60,7 +60,7 @@ export async function createNativeZoneCollectionFixture(
       driver.request,
       `/v1/collections/${collection.id}/members`,
       {
-        subjectId,
+        target: { family: 'subject', id: subjectId },
         note,
       },
     );

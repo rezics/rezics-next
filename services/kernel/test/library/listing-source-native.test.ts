@@ -38,7 +38,7 @@ async function collection(visibility: 'private' | 'unlisted' | 'public') {
       id,
       {
         id: newId(route),
-        subjectId: i < 2 ? subjectId : newId(0x7b20),
+        target: { family: 'subject', id: i < 2 ? subjectId : newId(0x7b20) },
         note: 'Private note',
         ordinalKey: `a${i}`,
       },

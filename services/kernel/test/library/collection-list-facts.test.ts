@@ -80,7 +80,7 @@ bunTest.serial(
       const occurrences: MemberView[] = [];
       for (let index = 0; index < 11; index += 1) {
         const { member } = await f.checked('POST', `${path}/members`, {
-          subjectId: book,
+          target: { family: 'subject', id: book },
           note: `Occurrence ${index + 1}`,
         });
         occurrences.push(member);

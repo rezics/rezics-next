@@ -145,7 +145,7 @@ export async function createOwnerFilterFixture(
           'POST',
           `/v1/collections/${collectionId}/members`,
           {
-            subjectId: subject.id,
+            target: { family: 'subject', id: subject.id },
           },
           discoveryKey(),
         ),

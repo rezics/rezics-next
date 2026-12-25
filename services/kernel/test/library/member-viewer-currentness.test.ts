@@ -129,7 +129,9 @@ test.serial(
       visibility: 'private',
     });
     for (const subjectId of [book, book])
-      await fixture.checked('POST', `/v1/collections/${collection.id}/members`, { subjectId });
+      await fixture.checked('POST', `/v1/collections/${collection.id}/members`, {
+        target: { family: 'subject', id: subjectId },
+      });
     const path = `/v1/collections/${collection.id}/members?view=FULL`;
     const read = () => fixture.call('GET', path, undefined, 'editor');
     const initial = await read();

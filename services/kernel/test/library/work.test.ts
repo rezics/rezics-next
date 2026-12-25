@@ -101,7 +101,14 @@ async function collection(visibility: CollectionVisibility = 'public') {
 }
 
 async function add(collectionId: string, subjectId: string) {
-  return (await commands.addMember(await owner(), collectionId, { subjectId }, randomUUID())).value;
+  return (
+    await commands.addMember(
+      await owner(),
+      collectionId,
+      { target: { family: 'subject', id: subjectId } },
+      randomUUID(),
+    )
+  ).value;
 }
 
 async function flip(row: Collection, visibility: CollectionVisibility) {

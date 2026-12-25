@@ -171,7 +171,13 @@ async function librarySource(curator = people.alice.accountId, visibility: 'publ
         { id: collectionId, curatorAccountId: curator, title: 'Held public Collection', description: null, visibility },
         write,
       );
-      await insertMember(tx, route, collectionId, { id: newId(route), subjectId, note: null, ordinalKey: 'a0' }, write);
+      await insertMember(
+        tx,
+        route,
+        collectionId,
+        { id: newId(route), target: { family: 'subject', id: subjectId }, note: null, ordinalKey: 'a0' },
+        write,
+      );
       return {
         value: null,
         events: [
