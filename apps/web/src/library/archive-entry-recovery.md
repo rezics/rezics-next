@@ -19,6 +19,10 @@ or clear; privacy and source timestamps use only the exact observation branch, n
 Decision: derive the current working area from native upload, immutable review and observed results; retain mapping
 forms while hidden, and keep locked original retry and cancellation together. Navigation changes presentation only.
 
+For Entry and assignment mappings, choose the current subject from a catalogue search or enter an exact ID.
+Keep the source and destination together in review. A destination change returns the local action to preserve.
+Editing a selected Entry, label or assignment mapping withdraws that selection before a fresh conflict check.
+
 Before admission, the original-file upload is primary; an uncertain upload keeps that file's retry and disables
 replacement. After admission, a localized expiry precedes the work. Counts, coverage, empty sections, unsupported treatment,
 metadata and the explicit status read stay in the inventory after the task. Scope and replacement have separate

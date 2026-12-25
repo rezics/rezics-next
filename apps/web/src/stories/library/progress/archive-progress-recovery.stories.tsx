@@ -1,3 +1,5 @@
+import { cataloguePreviews } from '../imports/catalogue';
+import { reviewBooks } from '../../../kernel/fixtures/collection-showcase';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useReducer, useState } from 'react';
@@ -177,10 +179,11 @@ const result: Result = {
   completedEpisodes: null,
   expiresAt,
 };
-type Stage = 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete' | 'removal';
+type Stage = 'mapping' | 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete' | 'removal';
 
 /** Synthetic contract-shaped replies exercise the real visit; native export-to-restore proof is separate. */
 function ProgressStory({ stage }: { stage: Stage }) {
+  useEffect(() => cataloguePreviews({ [subjectId]: reviewBooks[0]! }), []);
   const [, update] = useReducer((n) => n + 1, 0);
   const [journey, setJourney] = useState<ProgressRecoveryJourney<ProgressChoices> | null>(null);
   useEffect(() => {
@@ -229,10 +232,13 @@ function ProgressStory({ stage }: { stage: Stage }) {
         kind: 'ok',
         value: { uploadId: id, sourceSessionId: sourceId, state: 'inspecting', units: [], next: null },
       }),
-      choices: async () => ({
-        kind: 'ok',
-        value: { subjectId, choices: [{ mode: 'scalar_amount', units: [{ id: 'page', label: '' }] }] },
-      }),
+      choices: async (selected) =>
+        selected !== subjectId
+          ? { kind: 'refused', status: 404 }
+          : {
+              kind: 'ok',
+              value: { subjectId, choices: [{ mode: 'scalar_amount', units: [{ id: 'page', label: '' }] }] },
+            },
       review: async () => ({ kind: 'ok', value: shownReview }),
       apply: async () =>
         stage === 'unknown' && applies++ === 0 ? { kind: 'uncertain' } : { kind: 'ok', value: application },
@@ -251,7 +257,7 @@ function ProgressStory({ stage }: { stage: Stage }) {
     setJourney(mounted);
     void (async () => {
       await mounted.upload(new File(['synthetic story archive'], 'library.json'));
-      if (stage === 'sparse') return;
+      if (stage === 'sparse' || stage === 'mapping') return;
       await mounted.select(occurrence);
       await mounted.mapSubject(subjectId);
       await mounted.review(operands);
@@ -306,6 +312,7 @@ export const UnsupportedEvidence: Story = {
     await expect(amount.getByText(m.library_archive_present_will_apply())).toBeVisible();
   },
 };
+export const ChooseBook: Story = { render: () => <ProgressStory stage="mapping" /> };
 export const SparseContinuation: Story = {
   render: () => <ProgressStory stage="sparse" />,
   play: async ({ canvasElement }) => {
