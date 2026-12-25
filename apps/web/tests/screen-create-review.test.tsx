@@ -83,10 +83,10 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
       await user.type(citation(scope), source);
     });
   }
-  async function confirm() {
+  async function confirm(episode = false) {
     await act(async () => user.click(canvas().getByRole('button', { name: m.rw_catalogue_review() })));
-    expect(host.querySelector('[data-screen-create-review]')).not.toBeNull();
-    expect(host.textContent).toContain(m.screen_profile_review_membership());
+    const review = host.querySelector('[data-screen-create-review]')!;
+    expect(review.textContent?.includes(m.screen_profile_review_membership())).toBe(episode);
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
   }
   try {
@@ -161,7 +161,7 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
       user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Kept episode'),
     );
     await fillUrl(await add('schema:url'), 'https://example.org/episode-draft', 'https://example.org/episode-cite');
-    await confirm();
+    await confirm(true);
     await waitFor(() => expect(switched.creation.calls.filter((call) => call.method === 'POST')).toHaveLength(1));
     const episode = switched.creation.calls.find((call) => call.method === 'POST')!.body as ScreenCommand['item'];
     expect(episode.type).toBe('schema:Episode');
