@@ -88,6 +88,27 @@ export const decisions: Decision[] = [
     ],
   },
   {
+    task: 'Adjust a value with a slider',
+    related: 'Name both ends of a range',
+    example: 'forms-slider--named-range',
+    ui: true,
+    choices: [
+      {
+        name: 'Slider',
+        label: 'Zoom an avatar crop',
+        use: 'Show the current value and update a preview as the slider moves.',
+        example: 'forms-slider--default',
+      },
+      {
+        name: 'ProfileAvatarCrop',
+        label: 'Choose a PNG or JPEG in Profile',
+        use: 'Choose a PNG or JPEG in Profile to adjust avatar position and zoom before uploading.',
+        example: 'pages-account-settings--profile-workspace',
+        webSource: 'settings/profile-avatar-crop.tsx',
+      },
+    ],
+  },
+  {
     task: 'Display or change a rating',
     related: 'Try on a Subject',
     example: 'patterns-subjects-subject-rating--ready',

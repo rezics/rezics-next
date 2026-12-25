@@ -4,7 +4,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { DirectionProvider, useDirection } from '@rezics/ui/shadcn/direction';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { Slider } from '@rezics/ui/shadcn/slider';
+import { LocaleProvider } from '@rezics/ui/locale';
+import { Volume } from '../stories/volume-slider';
 import { withSurface } from '../stories/support.tsx';
 
 const meta = {
@@ -54,32 +55,35 @@ export const Rtl: Story = {
   },
 };
 
-const Rating = ({ direction, label }: { direction: 'ltr' | 'rtl'; label: string }) => (
-  <DirectionProvider direction={direction}>
-    <div dir={direction} className="grid max-w-xs gap-2">
-      <Label id={`rating-${direction}`}>{label}</Label>
-      <Slider aria-labelledby={`rating-${direction}`} defaultValue={[5]} min={0} max={10} />
-    </div>
-  </DirectionProvider>
-);
-
 export const KeyboardFollowsDirection: Story = {
   render: () => (
-    <div className="grid gap-6">
-      <Rating direction="ltr" label="Rating" />
-      <Rating direction="rtl" label="التقييم" />
+    <div className="grid max-w-sm gap-6">
+      <DirectionProvider direction="ltr">
+        <div dir="ltr" lang="en">
+          <LocaleProvider locale="en">
+            <Volume />
+          </LocaleProvider>
+        </div>
+      </DirectionProvider>
+      <DirectionProvider direction="rtl">
+        <div dir="rtl" lang="ar">
+          <LocaleProvider locale="ar">
+            <Volume label="مستوى الصوت" muted="مكتوم" />
+          </LocaleProvider>
+        </div>
+      </DirectionProvider>
     </div>
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     // ArrowRight raises the value in left-to-right layouts and lowers it in right-to-left ones.
-    const ltr = canvas.getByRole('slider', { name: 'Rating' });
+    const ltr = canvas.getByRole('slider', { name: 'Volume' });
     ltr.focus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(ltr).toHaveValue('6');
-    const rtl = canvas.getByRole('slider', { name: 'التقييم' });
+    await expect(ltr).toHaveValue('41');
+    const rtl = canvas.getByRole('slider', { name: 'مستوى الصوت' });
     rtl.focus();
     await userEvent.keyboard('{ArrowRight}');
-    await expect(rtl).toHaveValue('4');
+    await expect(rtl).toHaveValue('39');
   },
 };

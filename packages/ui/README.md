@@ -236,11 +236,20 @@ multi-selection in the caller. The [Select patch](patches/shadcn/select.patch) p
 `data-value` for locale-independent story interactions. It maps the empty choice to `""` and omits objects.
 The Select stories exercise these same primitives, without a shared control wrapper.
 
-For ordinary sliders, associate a visible label with `aria-labelledby` and use the supported `locale` and `format`
-props for numeric value text. The rating components compose [Base UI slider parts](https://base-ui.com/react/components/slider)
-directly because the native range needs question-specific value text, including the unrated state. The actual
-`Slider.Thumb` supplies its native input's label and formatted value; the root remains a group. This specialization
-belongs in the rating components, not in a generic slider wrapper.
+Use [Slider](src/shadcn/slider.tsx) to adjust a bounded value. Pass one array entry per thumb in `value`
+or `defaultValue`. Connect a visible label with `aria-labelledby`. Show the current value beside it and
+update the preview from `onValueChange`. [Zoom an avatar crop](https://storybook.rezics.com/ui/?path=/story/forms-slider--default)
+uses the same `locale` and `format` for the readout and native range. In
+[Profile](https://storybook.rezics.com/?path=/story/pages-account-settings--profile-workspace), choose a PNG or JPEG
+to try position and zoom together. [ProfileAvatarCrop](../../apps/web/src/settings/profile-avatar-crop.tsx)
+owns the preview and passes changes to the draft.
+
+Use `thumbProps` for a [custom value such as Muted](https://storybook.rezics.com/ui/?path=/story/forms-slider--named-single).
+The range input carries that text. The root labels the group. Compose
+[separate Base UI thumbs](https://storybook.rezics.com/ui/?path=/story/forms-slider--named-range) when the two
+ends need distinct names. For a vote use [RatingInput](https://storybook.rezics.com/ui/?path=/story/forms-rating--rate-with-one-control)
+or the [Subject rating control](../../apps/web/src/features/pages/rating-control.tsx) for its question and audience.
+Both distinguish an unrated question from a value on its scale.
 
 Ordinary inputs, grouped comboboxes and select triggers align with the default Button in a form row. Inline combobox tokens and editor tools use compact sizes. Keep pointer targets within their own control or the space reserved for it. Grouped inputs keep their shared boundary. Focus, invalid and disabled states use the shared component styles.
 
