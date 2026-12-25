@@ -130,7 +130,10 @@ export const Inventory: StoryObj<typeof meta> = {
     const untitled = await region.findByRole('link', { name: m.threads_untitled() });
     await expect(untitled).toHaveAttribute('href', `/${getLocale()}/threads/${untitledThread}/thread`);
     await expect(
-      region.getByRole('button', { name: m.settings_muted_discussions_unmute(), description: m.threads_untitled() }),
+      region.getByRole('button', {
+        name: m.settings_muted_discussions_unmute(),
+        description: `2 ${m.threads_untitled()}`,
+      }),
     ).toBeVisible();
     await userEvent.click(find());
     const later = await finder();
@@ -149,9 +152,9 @@ export const Inventory: StoryObj<typeof meta> = {
     await region.findByText(m.settings_muted_discussions_cleared());
     await expect(links()).toHaveLength(1);
     await expect(links()[0]).toHaveAttribute('href', `/${getLocale()}/threads/winter/winter-reading-list`);
-    await expect(
-      region.getByRole('button', { name: m.settings_muted_discussions_unmute(), description: m.threads_untitled() }),
-    ).toHaveFocus();
+    await expect(region.getByText(m.settings_muted_discussions_cleared())).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(region.getByRole('link', { name: m.threads_untitled() })).toBeVisible();
     await userEvent.click(region.getByRole('button', { name: m.settings_watches_previous() }));
     await expect(await region.findByRole('link', { name: 'Reading together at the harbour' })).toBeVisible();
     await expect(region.queryByRole('link', { name: m.threads_untitled() })).toBeNull();

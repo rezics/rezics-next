@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import type { ContentEditionTerms, ContentPostTerms } from './benefit';
+import { capturedBenefit, type ContentEditionTerms, type ContentPostTerms } from './benefit';
 
 type Listing = {
   id: string;
@@ -38,4 +38,21 @@ export function distinctOfferTitle(offer: Listing, peers: readonly Listing[], lo
   return scope && peers.some((peer) => peer.id !== offer.id && peer.title === offer.title)
     ? offer.title + ' · ' + scope
     : offer.title;
+}
+
+/** History can include unmapped or invalid historical terms. Never fill them from a current listing. */
+export function historyScopes<
+  T extends { id: string; targetSubjectId: string; contentEdition: unknown; contentPost: unknown },
+>(records: readonly T[], title: (record: T) => string) {
+  const peers = records.map((record) => {
+    const capture = capturedBenefit(record.contentEdition, record.targetSubjectId, record.contentPost);
+    const terms = capture.kind === 'mapped' ? capture.terms : null;
+    return {
+      id: record.id,
+      title: title(record),
+      contentEdition: terms?.delivery === 'fixed-content-edition' ? terms : null,
+      contentPost: terms?.delivery === 'eligible-post-revisions' ? terms : null,
+    };
+  });
+  return peers.map((peer) => offerScope(peer, peers));
 }

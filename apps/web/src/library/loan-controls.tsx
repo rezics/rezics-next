@@ -44,7 +44,7 @@ export function LoanControls({
   today: string | null;
   originating: LoansOrigin;
   disabled?: boolean;
-  onRefresh: (trigger: HTMLButtonElement) => void;
+  onRefresh: (trigger: HTMLButtonElement, reason?: 'holding') => void;
   readVersion?: number;
   onLockChange?: (locked: boolean) => void;
   onCreated?: ((open: true) => void) | undefined;
@@ -54,7 +54,20 @@ export function LoanControls({
   const state = useSyncExternalStore(machine.subscribe, machine.snapshot, machine.snapshot);
   const current = machine.current();
   const loan = item?.loan;
-  const holding = useLoanHolding(current ? item : undefined, originating, inspectedCopy);
+  const detail = useLoanHolding(current ? item : undefined, originating, inspectedCopy);
+  const changed = detail === 'changed';
+  const checking = detail === 'loading';
+  const holding = changed ? (
+    <p role="alert" className="font-medium">
+      {m.library_loans_copy_changed()}
+    </p>
+  ) : checking || detail === 'unavailable' ? (
+    <p role="status" className="text-sm text-muted-foreground">
+      {checking ? m.library_copy_detail_loading() : m.library_copy_detail_unavailable()}
+    </p>
+  ) : (
+    detail
+  );
   const [operation, setOperation] = useState<LoanCommand['operation'] | null>(null);
   const [direction, setDirection] = useState<'lent' | 'borrowed'>('lent');
   const [name, setName] = useState('');
@@ -115,7 +128,7 @@ export function LoanControls({
   if (!current || state.phase === 'retired') return null;
 
   const choose = (value: LoanCommand['operation'], button: HTMLButtonElement) => {
-    if (disabled || !machine.current()) return;
+    if (disabled || checking || changed || !machine.current()) return;
     trigger.current = button;
     setDay(value === 'return' ? (today ?? '') : '');
     setOperation(value);
@@ -198,33 +211,33 @@ export function LoanControls({
               {m.library_loans_create()}
             </Button>
           ) : null}
-          {canExtend ? (
+          {!changed && canExtend ? (
             <Button
               type="button"
               variant="outline"
               className="ui-control"
-              disabled={disabled || !today || !originating.isCurrent('copy.update')}
+              disabled={disabled || checking || !today || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('extend', event.currentTarget)}
             >
               {m.library_loans_extend()}
             </Button>
           ) : null}
-          {canReturn ? (
+          {!changed && canReturn ? (
             <Button
               type="button"
               className="ui-control"
-              disabled={disabled || !today || !originating.isCurrent('copy.update')}
+              disabled={disabled || checking || !today || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('return', event.currentTarget)}
             >
               {m.library_loans_return()}
             </Button>
           ) : null}
-          {canVoid ? (
+          {!changed && canVoid ? (
             <Button
               type="button"
               variant="outline"
               className="ui-control"
-              disabled={disabled || !originating.isCurrent('copy.update')}
+              disabled={disabled || checking || !originating.isCurrent('copy.update')}
               onClick={(event) => choose('void', event.currentTarget)}
             >
               {voidCopy.voidLoan}
@@ -241,21 +254,24 @@ export function LoanControls({
                     : m.library_loans_copy_unavailable_action()}
             </p>
           ) : null}
-          {exactRefresh ? (
+          {exactRefresh || (!inspectedCopy && (changed || detail === 'unavailable')) ? (
             <Button
               type="button"
-              variant="outline"
+              variant={changed ? "default" : "outline"}
               className="ui-control"
               disabled={!canEdit}
               onClick={(event) =>
-                !disabled && machine.snapshot().phase === 'idle' && machine.current() && onRefresh(event.currentTarget)
+                !disabled &&
+                machine.snapshot().phase === 'idle' &&
+                machine.current() &&
+                onRefresh(event.currentTarget, 'holding')
               }
             >
-              {exactRefresh.label}
+              {exactRefresh?.label ?? m.library_loans_refresh()}
             </Button>
           ) : null}
         </div>
-        {loan && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
+        {!changed && loan && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
           <form
             key={loan.id}
             data-slot="loan-calendar-form"
@@ -317,7 +333,7 @@ export function LoanControls({
           className="min-w-0 max-w-2xl scroll-my-20 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!canEdit || !machine.current() || (operation === 'extend' && !day)) return;
+            if (!canEdit || changed || checking || !machine.current() || (operation === 'extend' && !day)) return;
             prepareReceiptFocus();
             if (operation === 'create' && copy)
               void machine.start({
@@ -458,7 +474,13 @@ export function LoanControls({
                 type="submit"
                 variant={operation === 'void' ? 'destructive' : 'default'}
                 className="ui-control"
-                disabled={disabled || (operation === 'extend' && !day) || (operation === 'void' && !canVoid)}
+                disabled={
+                  disabled ||
+                  changed ||
+                  checking ||
+                  (operation === 'extend' && !day) ||
+                  (operation === 'void' && !canVoid)
+                }
               >
                 {operation === 'create'
                   ? m.library_loans_submit()

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { LauncherApp } from './main';
 import { withDesktop } from './stories/desktop';
 
@@ -78,5 +78,30 @@ export const ProtectedPlay: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Protected play' }));
+  },
+};
+
+export const FirstImport: Story = {
+  name: 'Add a game and find another in the same folder',
+  beforeEach: withDesktop('empty'),
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await click('Import a game');
+    await click('Choose game executable');
+    await userEvent.click(await within(canvas.getByRole('main')).findByRole('button', { name: 'Import game' }));
+    await canvas.findByRole('heading', { name: 'Lantern Crossing' });
+    await click('Library');
+    await click('Import a game');
+    await click('Scan a folder');
+    await click('Choose games folder');
+    await expect(await canvas.findByRole('checkbox', { name: /Lantern Crossing.exe/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /Tidal Letters.exe/ }));
+    await click('Review selection (1)');
+    await click('Add to library (1)');
+    await click('Done');
+    await canvas.findByRole('button', { name: /^Tidal Letters/ });
   },
 };

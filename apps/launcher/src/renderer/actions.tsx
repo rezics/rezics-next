@@ -79,10 +79,22 @@ export function useAction() {
   return { run, pending, error };
 }
 
-export function Failure({ error, retry }: { error?: string | undefined; retry?: (() => void) | undefined }) {
+function revealFailure(node: HTMLDivElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest' });
+}
+
+export function Failure({
+  error,
+  retry,
+  reveal,
+}: {
+  reveal?: boolean;
+  error?: string | undefined;
+  retry?: (() => void) | undefined;
+}) {
   if (!error) return null;
   return (
-    <Alert className="failure" variant="destructive">
+    <Alert ref={reveal ? revealFailure : undefined} className="failure" variant="destructive">
       <CircleAlert aria-hidden="true" />
       <AlertDescription className="col-start-2 [overflow-wrap:anywhere]">{error}</AlertDescription>
       {retry && (

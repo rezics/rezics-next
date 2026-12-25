@@ -166,7 +166,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   const [password, setPassword] = useState('');
   const [choice, setChoiceState] = useState<LoginAccountChoice>(initialLoginChoice);
   const currentChoice = useRef(choice);
-  const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedAccounts>>>(null);
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof savedAccounts>>>();
   const [accountPending, setAccountPending] = useState(false);
   const [pageRetry, setPageRetry] = useState(0);
   const [pending, setPending] = useState(false);
@@ -283,7 +283,7 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   }, []);
 
   useEffect(() => {
-    setSaved(null);
+    setSaved(undefined);
     if (stepUp || !pageData?.chooser || pageData.continuation.requires_sign_in) return;
     const caller = new AbortController();
     const account = pageData.viewer.kind === 'signed-in' ? pageData.viewer.account_id : null;
@@ -564,6 +564,14 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     if (completion.finish()) finishPasswordOrFactor(result);
   }
 
+  const showSaved =
+    !stepUp &&
+    !email &&
+    !password &&
+    choice.kind === 'ready' &&
+    choice.page.chooser &&
+    !choice.page.continuation.requires_sign_in &&
+    (choice.mode === 'current' || choice.page.viewer.kind === 'signed-out');
   const recoveryLink = <RecoveryLink query={query} />;
   return (
     <>
@@ -598,15 +606,8 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
             accountPending={accountPending}
             allowContinue={!stepUp}
             onContinue={continueCurrentAccount}
-            saved={
-              !stepUp &&
-              !email &&
-              !password &&
-              choice.kind === 'ready' &&
-              (choice.mode === 'current' || choice.page.viewer.kind === 'signed-out')
-                ? saved
-                : null
-            }
+            saved={showSaved ? saved : undefined}
+            loadingSaved={!!showSaved && saved === undefined}
             onSaved={chooseSaved}
             onSwitch={switchAccount}
             onReview={() => reviewSession()}

@@ -109,6 +109,7 @@ test('original checkpoints and Progress retain one exact manuscript source, with
     availability: 'available',
     title: metadata.title,
     activityAt: original.activityAt,
+    hasSavedPosition: true,
   });
   const href = new URL(hostedCheckpointHref(item, 'fr', hostedBookHref), 'https://site.test');
   expect(href.pathname).toBe(`/fr/books/${source.catalogueId}/read`);
@@ -163,6 +164,14 @@ test('a saved language keeps the exact full body key and refuses metadata for an
     address: { ...original.address, bodyLanguage: 'zh-Hant' },
     metadata: { ...original.metadata, bodyLanguage: 'zh-Hant' },
   };
+  const resolved = presentHostedCheckpoints({
+    items: [{ ...original, metadata: selected.metadata }],
+    nextCursor: null,
+  });
+  if (resolved.state !== 'loaded' || resolved.items[0]?.availability !== 'available')
+    throw new Error('Expected chapter');
+  expect(resolved.items[0].resolvedLanguage).toBe('zh-Hant');
+  expect(hostedCheckpointHref(resolved.items[0], 'en', hostedBookHref)).not.toContain('bodyLanguage');
   const result = presentHostedCheckpoints({ items: [selected], nextCursor: null });
   if (result.state !== 'loaded' || result.items[0]?.availability !== 'available') throw new Error('Expected chapter');
   const href = new URL(hostedCheckpointHref(result.items[0], 'en', hostedBookHref), 'https://site.test');

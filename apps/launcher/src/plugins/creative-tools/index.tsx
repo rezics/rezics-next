@@ -12,6 +12,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { AppWindow, FolderSearch, Plus, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { WorkflowInspector } from '../../renderer/creative-workflow';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
 
@@ -206,17 +207,15 @@ export function CreativeTools({ tools, api }: { tools: Tools; api: CreativeTools
         <Failure error={action.error} />
         {!tools.data && tools.pending && <Pending>Loading tools…</Pending>}
         {tools.data?.length === 0 ? (
-          <div className="grid max-w-xl gap-2 py-5">
-            <AppWindow className="mb-1 size-7 text-muted-foreground" aria-hidden />
-            <h2>Already have ComfyUI?</h2>
-            <p>
-              Choose Add tool and select the installed desktop application. You can also add other native creative
-              tools.
-            </p>
-            <p className="muted">
-              Use a Windows .exe or Linux executable, including AppImage. Installers, shortcuts, batch files and Python
-              scripts are unsupported.
-            </p>
+          <div className="flex items-start gap-3 py-2">
+            <AppWindow className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="grid gap-1">
+              <h2>Add an installed app like ComfyUI Desktop</h2>
+              <p className="muted">
+                Choose a Windows .exe or Linux executable, including AppImage. Installers, shortcuts and scripts are
+                unsupported.
+              </p>
+            </div>
           </div>
         ) : visible?.length === 0 ? (
           <div>
@@ -276,6 +275,7 @@ export function CreativeTools({ tools, api }: { tools: Tools; api: CreativeTools
           </ul>
         )}
       </section>
+      <WorkflowInspector />
       {choice && (
         <Review
           api={api}

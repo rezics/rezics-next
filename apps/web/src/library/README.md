@@ -211,7 +211,11 @@ can compare books with the same chapter title. The heading links to Continue for
 continuation, including a sparse first page. Omit an exhausted empty preview unless a deliberate retry needs
 feedback. Continue owns full paging. Neither requires tracked entries or a progress session. Lead with the
 current work title and show the saved chapter and language beneath it. If a work title is missing, show the
-admitted chapter and its save time. Each link opens the exact chapter.
+admitted chapter and its save time. Each link opens the exact chapter. The full list distinguishes a chapter
+start from a saved passage. A checkpoint without an explicit translation may have an admitted canonical body
+language. Show it without changing the link. Keep block identifiers and offsets out of the list, URL and
+history. The reader verifies the actual position after opening. Size the preview by the shelf section's width
+and let a single saved work fill it.
 Never join a chapter to a session based on work identity. An active session and a saved chapter can identify
 different versions, languages and positions. A session card opens its own record, and the Progress directory
 remains reachable even when Continue has no active works. For a multi-measure session the card uses the primary

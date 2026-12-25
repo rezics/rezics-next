@@ -1,4 +1,7 @@
 import { ArrowRight, ChevronRight, UserRoundPlus, Settings2 } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogClose, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { AuthDepartureDialog } from './auth-departure-dialog';
+import { authDeparturePanelClass } from './auth-departure-content';
 import type { AccountAction, savedAccounts } from './browser-accounts';
 import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AuthButton as Button } from './button';
@@ -16,6 +19,7 @@ export function LoginAccountChoiceView({
   passkeyPending,
   accountPending,
   onContinue,
+  loadingSaved,
   saved,
   onSaved,
   onSwitch,
@@ -28,7 +32,8 @@ export function LoginAccountChoiceView({
   passkeyPending: boolean;
   accountPending?: boolean;
   onContinue: () => void;
-  saved: Awaited<ReturnType<typeof savedAccounts>>;
+  loadingSaved: boolean;
+  saved: Awaited<ReturnType<typeof savedAccounts>> | undefined;
   onSaved: (action: AccountAction, target?: string) => void;
   onSwitch: () => void;
   onReview: () => void;
@@ -70,6 +75,32 @@ export function LoginAccountChoiceView({
         {m.auth_login_review_session()}
       </Button>
     ) : null;
+  const savedFirst = choice.kind === 'ready' && choice.observation === 'initial' && !viewer;
+  const browserAccounts = (
+    <>
+      {loadingSaved && <AuthNotice role="status">{m.auth_inventory_loading()}</AuthNotice>}
+      {saved === null && (
+        <AuthNotice role="status">
+          <p>{m.auth_login_saved_failed()}</p>
+          <Button variant="link" className="justify-self-start px-0" disabled={pending} onClick={onReview}>
+            {m.auth_login_retry()}
+          </Button>
+        </AuthNotice>
+      )}
+      {viewer || saved?.others.length ? (
+        <BrowserChoices
+          saved={saved ?? null}
+          current={viewer}
+          loading={loadingSaved}
+          failed={saved === null}
+          pending={pending}
+          onSaved={onSaved}
+          onSwitch={onSwitch}
+          review={uncertain || saved === null ? null : review}
+        />
+      ) : null}
+    </>
+  );
   return (
     <AuthTaskSection aria-busy={pending || choice.kind === 'loading'}>
       <AuthNotice
@@ -133,17 +164,9 @@ export function LoginAccountChoiceView({
           </div>
         )
       )}
+      {savedFirst && browserAccounts}
       {children}
-      {viewer || saved?.others.length ? (
-        <BrowserChoices
-          saved={saved}
-          current={!!viewer}
-          pending={pending}
-          onSaved={onSaved}
-          onSwitch={onSwitch}
-          review={uncertain ? null : review}
-        />
-      ) : null}
+      {!savedFirst && browserAccounts}
       {uncertain || (choice.kind === 'ready' && !viewer && choice.page.viewer.kind === 'signed-in') ? review : null}
     </AuthTaskSection>
   );
@@ -151,24 +174,31 @@ export function LoginAccountChoiceView({
 
 function BrowserChoices({
   current,
+  loading,
+  failed,
   review,
   saved,
   pending,
   onSaved,
   onSwitch,
 }: {
-  current: boolean;
+  current: Parameters<typeof SignInIdentity>[0]['account'] | null;
+  loading: boolean;
+  failed: boolean;
   review: ReactNode;
   saved: Awaited<ReturnType<typeof savedAccounts>>;
   pending: boolean;
   onSaved: (action: AccountAction, target?: string) => void;
   onSwitch: () => void;
 }) {
-  const [mode, setMode] = useState<'choose' | 'manage' | 'switch'>('choose');
-  const manage = mode === 'manage';
+  const switchTitle = useRef<HTMLHeadingElement>(null);
+  const [manage, setManage] = useState(false);
+  const [forget, setForget] = useState<string>();
+  const cancelTarget = useRef<HTMLButtonElement>(null);
   const others = saved?.others ?? [];
 
-  const peers = others.map((row) => row.account_id);
+  const peers = [...others, ...(current ? [current] : [])].map((row) => row.account_id);
+  const target = others.find((row) => row.id === forget);
   const canAdd = !!saved?.current && others.length < 4;
   const manageButton = (
     <Button
@@ -176,7 +206,7 @@ function BrowserChoices({
       aria-pressed={manage}
       className="ms-auto text-muted-foreground"
       disabled={pending}
-      onClick={() => setMode(manage ? 'choose' : 'manage')}
+      onClick={() => setManage(!manage)}
     >
       <Settings2 aria-hidden="true" />
       {manage ? m.auth_factor_done() : m.auth_login_manage()}
@@ -204,7 +234,10 @@ function BrowserChoices({
                     variant="outline"
                     disabled={pending}
                     aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
-                    onClick={() => onSaved('forget', other.id)}
+                    onClick={(event) => {
+                      cancelTarget.current = event.currentTarget;
+                      setForget(other.id);
+                    }}
                   >
                     {m.auth_security_sign_out()}
                   </Button>
@@ -237,40 +270,70 @@ function BrowserChoices({
           )}
         </div>
       )}
-      {others.length > 0 && manage && review}
-      {current && (!manage || !others.length) && (
-        <>
-          <Button
-            variant="outline"
-            size="lg"
-            disabled={pending}
-            aria-expanded={canAdd ? mode === 'switch' : undefined}
-            onClick={() => (canAdd ? setMode(mode === 'switch' ? 'choose' : 'switch') : onSwitch())}
-          >
-            <UserRoundPlus aria-hidden="true" />
-            {m.auth_login_switch_account()}
-          </Button>
-          {mode === 'switch' && (
-            <div className="grid gap-3 rounded-xl bg-muted/50 p-4">
-              <Button variant="outline" disabled={pending} onClick={onSwitch}>
-                {m.auth_login_replace()}
-              </Button>
-              <div className="grid gap-2 border-t pt-3">
-                <Button variant="outline" disabled={pending} onClick={() => onSaved('add')}>
-                  {m.auth_login_add_account()}
+
+      {target && (
+        <AuthDepartureDialog
+          open
+          finalFocus={cancelTarget}
+          title={m.auth_security_sign_out()}
+          description={
+            <span className="grid gap-3">
+              <SignInIdentity account={target} peers={peers} />
+              {m.auth_login_forget_help()}
+            </span>
+          }
+          stayLabel={m.auth_inventory_cancel()}
+          leaveLabel={m.auth_security_sign_out()}
+          onStay={() => setForget(undefined)}
+          onLeave={() => {
+            setForget(undefined);
+            onSaved('forget', target.id);
+          }}
+        />
+      )}
+      {current &&
+        !manage &&
+        (saved?.current || failed ? (
+          <Dialog>
+            <DialogTrigger render={<Button variant="outline" size="lg" disabled={pending} />}>
+              <span className="flex items-center justify-center gap-2">
+                <UserRoundPlus aria-hidden="true" /> {m.auth_login_switch_account()}
+              </span>
+            </DialogTrigger>
+            <DialogContent initialFocus={switchTitle} className={authDeparturePanelClass} showCloseButton={false}>
+              <DialogTitle ref={switchTitle} tabIndex={-1} className="outline-none">
+                {m.auth_login_switch_account()}
+              </DialogTitle>
+              <SignInIdentity current account={current} peers={peers} />
+              {!failed && (
+                <div className="grid gap-2 border-t pt-4">
+                  {canAdd && (
+                    <Button variant="outline" disabled={pending} size="lg" onClick={() => onSaved('add')}>
+                      {m.auth_login_add_account()}
+                    </Button>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {canAdd ? m.auth_login_add_help() : m.auth_login_saved_full()}
+                  </p>
+                </div>
+              )}
+              <div className="grid gap-2 border-t pt-4">
+                <Button variant="outline" disabled={pending} size="lg" onClick={onSwitch}>
+                  {m.auth_login_replace()}
                 </Button>
-                <p className="text-sm text-muted-foreground">{m.auth_login_add_help()}</p>
+                <p className="text-sm text-muted-foreground">{m.auth_login_replace_help()}</p>
               </div>
-            </div>
-          )}
-        </>
-      )}
-      {!others.length && review && (
-        <div className="flex items-center gap-2">
-          {manageButton}
-          {manage && review}
-        </div>
-      )}
+              <DialogClose render={<Button variant="ghost" />}>{m.auth_inventory_cancel()}</DialogClose>
+            </DialogContent>
+          </Dialog>
+        ) : (
+          <Button variant="outline" size="lg" disabled={pending || loading} onClick={onSwitch}>
+            <span className="flex items-center justify-center gap-2">
+              <UserRoundPlus aria-hidden="true" /> {m.auth_login_switch_account()}
+            </span>
+          </Button>
+        ))}
+      {(!others.length || manage) && review}
     </div>
   );
 }

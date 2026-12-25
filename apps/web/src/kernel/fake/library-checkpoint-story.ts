@@ -39,7 +39,7 @@ async function frenchChapter(edition: ReleaseStoryEdition) {
 }
 
 /** Use the reader's earlier French release even though a newer release is available. */
-function earlierCheckpoint(): Promise<Saved> {
+function earlierCheckpoint(canonical = false): Promise<Saved> {
   return frenchChapter('earlier').then(({ publication, metadata }) => {
     return {
       subjectId: harborBook.id,
@@ -49,7 +49,7 @@ function earlierCheckpoint(): Promise<Saved> {
         catalogueId: publication.catalogueId,
         publicationRevisionId: publication.revisionId,
         occurrenceId: metadata.occurrenceId,
-        bodyLanguage: metadata.bodyLanguage,
+        ...(canonical ? {} : { bodyLanguage: metadata.bodyLanguage }),
         ...nativeBodyTarget(metadata.target),
         documentPosition: null,
       },
@@ -108,7 +108,10 @@ export function prepareReadingShelf(labelsUnavailable = false, size: 'short' | '
           ...Array.from({ length: 17 }, (_, i) => volume(i + 5).id),
         ];
   const chapters = new Map(
-    ids.map((id, index) => [id, id === harborBook.id ? earlierCheckpoint() : numberedCheckpoint(id, index)]),
+    ids.map((id, index) => [
+      id,
+      id === harborBook.id ? earlierCheckpoint(size === 'short') : numberedCheckpoint(id, index),
+    ]),
   );
   const dispose = begin({ unavailable: false, revision: 1, chapters, labelsUnavailable });
   return () => {

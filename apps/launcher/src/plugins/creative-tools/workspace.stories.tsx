@@ -1,10 +1,10 @@
 import type { CreativeTool } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { userEvent } from 'storybook/test';
+import { expect, userEvent } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 
-function desktop(outcome?: 'failed' | 'missing') {
+function desktop(outcome?: 'failed' | 'missing' | 'closed') {
   return withDesktop('empty', () => {
     const at = '2026-04-12T14:00:00Z';
     let counter = 1;
@@ -55,7 +55,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Simulated file choices and process outcomes. The example never opens a picker or runs an application.',
+          'Application choices and launches are simulated. Workflow inspection also accepts your own local JSON and PNG files.',
       },
     },
   },
@@ -69,3 +69,40 @@ type Story = StoryObj<typeof meta>;
 export const AddComfyUI: Story = { beforeEach: desktop() };
 export const MovedApplication: Story = { beforeEach: desktop('missing') };
 export const FailedStart: Story = { beforeEach: desktop('failed') };
+
+export const CompareWorkflows: Story = {
+  beforeEach: desktop('closed'),
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Tools' }));
+    await canvas.findByRole('heading', { name: 'ComfyUI workflows' });
+
+    const workflow = {
+      nodes: [
+        { type: 'UNETLoader', widgets_values: ['north-shore.safetensors'] },
+        { type: 'LoraLoader', widgets_values: ['ink/light-rain.safetensors', 0.75, 1] },
+        { type: 'DualCLIPLoader', widgets_values: ['clip-l.safetensors', 't5-base.safetensors'] },
+        { type: 'VAELoader', widgets_values: ['watercolour.vae.safetensors'] },
+      ],
+    };
+    const json = new File([JSON.stringify(workflow)], 'Winter harbour.json', { type: 'application/json' });
+    const other = new File([JSON.stringify({ nodes: [workflow.nodes[0], workflow.nodes[3]] })], 'Coastal light.json', {
+      type: 'application/json',
+    });
+    await userEvent.upload(canvas.getByLabelText('Workflow JSON or PNG'), [json, other]);
+    await canvas.findByRole('button', { name: /Winter harbour.json.*5 references/ });
+    const files = [
+      'unet/north-shore.safetensors',
+      'loras/light-rain.safetensors',
+      'clip/clip-l.safetensors',
+      'vae/watercolour.vae.safetensors',
+    ].map((path) => {
+      const f = new File([''], path.slice(path.lastIndexOf('/') + 1));
+      return Object.defineProperty(f, 'webkitRelativePath', { value: 'models/' + path });
+    });
+    await userEvent.upload(canvas.getByLabelText('Models folder'), files);
+    await userEvent.click(await canvas.findByRole('button', { name: /Coastal light.json.*2 of 2 found/ }));
+    await expect(canvas.queryByText('Not found here')).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: /Winter harbour.json.*3 of 5 found/ }));
+    await expect(canvas.getByText('Not found here')).toBeVisible();
+  },
+};

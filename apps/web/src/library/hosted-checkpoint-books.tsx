@@ -310,59 +310,73 @@ export function HostedCheckpointBooksView({
       {items.length ? (
         <ul
           ref={listRef}
-          className={preview ? 'grid min-w-0 gap-x-5 lg:grid-cols-3' : 'grid min-w-0 gap-x-8 lg:grid-cols-2'}
+          className={
+            preview
+              ? 'grid min-w-0 gap-x-5 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))]'
+              : 'grid min-w-0 gap-x-8 lg:grid-cols-2'
+          }
         >
-          {items.map((item, index) => (
-            <li
-              key={
-                item.availability === 'available' ? `${item.subjectId}:${item.revision}:${index}` : `withheld:${index}`
-              }
-              className="min-w-0 border-b last:border-0 lg:last:border-b"
-            >
-              {item.availability === 'available' ? (
-                <a
-                  data-history-return-key={item.subjectId}
-                  href={hostedCheckpointHref(item, locale, bookHref)}
-                  hrefLang={item.bodyLanguage}
-                  onClick={openChapter}
-                  className="group flex h-full min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-                >
-                  <span className="min-w-0 flex-1">
-                    <bdi
-                      className="block font-semibold leading-snug group-hover:underline"
-                      lang={item.work?.language ?? item.bodyLanguage}
-                    >
-                      {item.work?.value ?? item.title}
-                    </bdi>
-                    <span className="block text-sm text-muted-foreground">
-                      {item.work ? <bdi lang={item.bodyLanguage}>{item.title}</bdi> : null}
-                      {item.bodyLanguage ? (
-                        <>
-                          {item.work ? ' · ' : null}
-                          <bdi>{languageName(item.bodyLanguage, locale) ?? item.bodyLanguage}</bdi>
-                        </>
+          {items.map((item, index) => {
+            const language =
+              item.availability === 'available' ? (item.bodyLanguage ?? item.resolvedLanguage) : undefined;
+            return (
+              <li
+                key={
+                  item.availability === 'available'
+                    ? `${item.subjectId}:${item.revision}:${index}`
+                    : `withheld:${index}`
+                }
+                className="min-w-0 border-b last:border-0 lg:last:border-b"
+              >
+                {item.availability === 'available' ? (
+                  <a
+                    data-history-return-key={item.subjectId}
+                    href={hostedCheckpointHref(item, locale, bookHref)}
+                    hrefLang={language}
+                    onClick={openChapter}
+                    className="group flex h-full min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <bdi
+                        className="block font-semibold leading-snug group-hover:underline"
+                        lang={item.work?.language ?? language}
+                      >
+                        {item.work?.value ?? item.title}
+                      </bdi>
+                      <span className="block text-sm text-muted-foreground">
+                        {item.work ? <bdi lang={language}>{item.title}</bdi> : null}
+                        {language ? (
+                          <>
+                            {item.work ? ' · ' : null}
+                            <bdi>{languageName(language, locale) ?? language}</bdi>
+                          </>
+                        ) : null}
+                      </span>
+                      {(!item.work || !preview || item.hasSavedPosition) &&
+                      Number.isFinite(Date.parse(item.activityAt)) ? (
+                        <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
+                          {item.hasSavedPosition
+                            ? m.book_reader_checkpoint_details({}, options)
+                            : m.library_hosted_chapter_start({}, options)}{' '}
+                          ·{' '}
+                          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+                            Date.parse(item.activityAt),
+                          )}
+                        </time>
                       ) : null}
-                    </span>
-                    {(!item.work || !preview) && Number.isFinite(Date.parse(item.activityAt)) ? (
-                      <time className="block text-xs text-muted-foreground mt-1" dateTime={item.activityAt}>
-                        {m.settings_saved({}, options)} ·{' '}
-                        {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
-                          Date.parse(item.activityAt),
-                        )}
-                      </time>
-                    ) : null}
 
-                    <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
-                  </span>
-                  <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-destination rtl:rotate-180" />
-                </a>
-              ) : (
-                <p className="flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
-                  {m.book_reader_checkpoint_withheld({}, options)}
-                </p>
-              )}
-            </li>
-          ))}
+                      <span className="sr-only">{m.book_reader_checkpoint_resume({}, options)}</span>
+                    </span>
+                    <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-destination rtl:rotate-180" />
+                  </a>
+                ) : (
+                  <p className="flex h-full items-center px-1 py-2.5 text-sm wrap-anywhere text-muted-foreground">
+                    {m.book_reader_checkpoint_withheld({}, options)}
+                  </p>
+                )}
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       {actions && recoverable && (!preview || result.state !== 'loaded') ? (

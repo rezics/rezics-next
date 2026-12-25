@@ -3,7 +3,7 @@ import { CreateZone } from '../../../features/zones/manage/create';
 import { zonesNavigation } from '../../../features/zones/manage/navigation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { BOOK_CANDIDATE_SAVED_SCOPES, BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
+import { BOOK_CANDIDATE_ZONE_IDS } from '../../../zones/candidates/book';
 import { RoutedSettings } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
 import type { ZoneConfigureInput } from '../../../zones/appearance';
@@ -267,9 +267,8 @@ export const Saving: Story = {
   },
 };
 
-function StartReadingRoom() {
+function StartSite({ id }: { id: string }) {
   const locale = getLocale();
-  const id = BOOK_CANDIDATE_ZONE_IDS.admitted;
   const [native] = useState(() => zonesFixture('empty', id));
   const [fixture, setFixture] = useState<RoutedZoneFixture>();
   if (fixture) return <RoutedSettings fixture={fixture} />;
@@ -294,7 +293,7 @@ function StartReadingRoom() {
               visibility,
               appearance: {},
             };
-            setFixture({ id, scope: BOOK_CANDIDATE_SAVED_SCOPES, created: { configuration, mounts, zone } });
+            setFixture({ id, scope: configuration.scope, created: { configuration, mounts, zone } });
           }}
         />
       </AppShell>
@@ -302,9 +301,21 @@ function StartReadingRoom() {
   );
 }
 
+export const FirstSite: Story = {
+  name: 'Write and share a first page',
+  render: () => <StartSite id={fixtureZoneId} />,
+  play: async ({ canvasElement }) => {
+    const choice = starterChoices.find(({ id }) => id === 'simple')!;
+    await selectSharedOption(
+      await within(canvasElement).findByRole('combobox', { name: m.zones_create_starter() }),
+      pickText(choice.labels, getLocale()).text,
+    );
+  },
+};
+
 export const ReadingRoom: Story = {
   name: 'Create and configure a reading room',
-  render: () => <StartReadingRoom />,
+  render: () => <StartSite id={BOOK_CANDIDATE_ZONE_IDS.admitted} />,
   parameters: {
     docs: {
       description: {

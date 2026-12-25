@@ -38,7 +38,7 @@ import {
 import {
   bookFixtureReviewQuery,
   bookFixtureSort,
-  bookThreadReadingPage,
+  workThreadReadingPage,
   bookReviewReaderAuthor,
   atlasShowcaseReviewer,
   harbourShowcaseReviewer,
@@ -1006,7 +1006,7 @@ export const routes: FakeRoute[] = [
       const replies = featured ? selectedVisit.replies : [];
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = bookThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
+      const page = workThreadReadingPage(thread, classicSummary(thread.subjectIds[0]!, language(request)));
       page.conversationActivity = featured ? reviewActivity() : comments;
       if (featured) {
         const cursor = new URL(request.url).searchParams.get('cursor');
