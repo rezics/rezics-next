@@ -1,3 +1,4 @@
+import { CorrectionFieldVisit } from '../../features/catalogue/correction-field-return';
 import { useLocation, createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -59,28 +60,30 @@ function PeopleProfileRoute() {
   const hash = location.hash ? `#${location.hash.replace(/^#/, '')}` : '';
   const visit = validatePeopleCurrentVisitSearch(search, id, locale, hash);
   const address = JSON.stringify([location.pathname, location.searchStr, location.hash]);
-  const returnAfterSignIn = keepSearch(location.pathname, location.searchStr, location.hash);
+  const returnAfterSignIn = location.publicHref;
   return (
     <PeopleCurrentVisitView
       locale={locale}
       pathname={location.pathname}
       visit={visit}
       renderEditor={(origin, biographyReturn) => (
-        <PeopleProfileSession
-          id={id}
-          locale={locale}
-          address={address}
-          returnAfterSignIn={returnAfterSignIn}
-          {...(biographyReturn ? { returnHref: biographyReturn } : {})}
-          {...(origin
-            ? {
-                origin,
-                context: origin.context,
-                ...(origin.realm ? { realm: origin.realm } : {}),
-                returnHref: peopleCurrentVisitReturnHref(origin),
-              }
-            : {})}
-        />
+        <CorrectionFieldVisit>
+          <PeopleProfileSession
+            id={id}
+            locale={locale}
+            address={address}
+            returnAfterSignIn={returnAfterSignIn}
+            {...(biographyReturn ? { returnHref: biographyReturn } : {})}
+            {...(origin
+              ? {
+                  origin,
+                  context: origin.context,
+                  ...(origin.realm ? { realm: origin.realm } : {}),
+                  returnHref: peopleCurrentVisitReturnHref(origin),
+                }
+              : {})}
+          />
+        </CorrectionFieldVisit>
       )}
     />
   );

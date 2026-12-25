@@ -1,4 +1,4 @@
-import { CorrectionEntry } from './correction-entry';
+import { profileFieldTarget } from './correction-field-address';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -304,6 +304,7 @@ function PeopleProfileEditorLive({
     lifetime.generation,
   ]);
   const correctionScopeRef = useRef(correctionScope);
+  const order = useRef<{ scope: string; scalarFirst: boolean } | undefined>(undefined);
   if (correctionScopeRef.current !== correctionScope) {
     correctionScopeRef.current = correctionScope;
     correctionIntent.current = undefined;
@@ -473,23 +474,36 @@ function PeopleProfileEditorLive({
   }, [correctionScope, current, lifetime, query.isFetching, read?.ok, refreshing]);
   const guest = session === 'signed-out';
   if (id && (session === 'signed-in' || (guest && current)) && retained.current?.public) {
-    const privateRead = retained.current;
+    const snapshot = retained.current;
     const visible = current;
-    const subject = privateRead.public!.subject;
+    const subject = snapshot.public!.subject;
     const title = definitionText(subject.labels, locale);
     const publicHref =
       subjectHref({ id, label: title.text }, locale).href +
       (subject.type === 'schema:Person' ? '#person-biography' : '');
-    const profile = privateRead.profiles.find((entry) => entry.id === subject.type);
-    const groups = peopleBiographyGroups(privateRead.release, subject.type, locale);
-    const availability = correctionProposalAvailability(privateRead.actions);
+    const profile = snapshot.profiles.find((entry) => entry.id === subject.type);
+    const groups = peopleBiographyGroups(snapshot.release, subject.type, locale);
+    const availability = correctionProposalAvailability(snapshot.actions);
     const factsRead = {
       ok: true as const,
-      public: privateRead.public!,
-      release: privateRead.release,
+      public: snapshot.public!,
+      release: snapshot.release,
       source: null,
-      ...(privateRead.actions ? { actions: privateRead.actions } : {}),
+      ...(!guest && snapshot.actions ? { actions: snapshot.actions } : {}),
     };
+    // Keep the first reading order during refresh so biography drafts stay mounted.
+    if (order.current?.scope !== correctionScope) {
+      order.current = {
+        scope: correctionScope,
+        scalarFirst:
+          guest ||
+          peopleScalarFields(snapshot.release, subject.type, locale).some(
+            (property) => subject.statements[property]?.length,
+          ),
+      };
+    }
+    const scalarFirst = order.current.scalarFirst;
+    const factsJump = { id: sectionId + '-facts', label: m.facts_title({}, o) };
     const factsTransport: FactsTransport = {
       propose,
       read: async () => {
@@ -501,10 +515,20 @@ function PeopleProfileEditorLive({
           public: next.public,
           release: next.release,
           source: null,
-          ...(next.actions ? { actions: next.actions } : {}),
+          ...(!guest && next.actions ? { actions: next.actions } : {}),
         };
       },
     };
+    const biographies = !guest && (
+      <PeopleBiographyGroups
+        read={factsRead}
+        locale={locale}
+        {...(returnHref ? { returnHref } : {})}
+        {...(search ? { search } : {})}
+        transport={factsTransport}
+        review={review}
+      />
+    );
     return (
       <div className={peopleProfileSurface}>
         {!visible && (
@@ -535,18 +559,42 @@ function PeopleProfileEditorLive({
         >
           {visible && (
             <>
-              <div ref={correctionHeader} className="space-y-2 border-b border-border pb-2">
+              <div ref={correctionHeader} className="space-y-2 pb-2">
                 <WorkIdentity
-                  summary={privateRead.public?.summary}
+                  summary={snapshot.public?.summary}
                   heading="h1"
+                  actions={
+                    !guest && (
+                      <div data-slot="profile-sections">
+                        <WorkSections
+                          compact
+                          title={m.people_profile_title({}, o)}
+                          locale={locale}
+                          sections={[
+                            ...(scalarFirst ? [factsJump] : []),
+                            ...groups.map(({ kind }) => ({
+                              id: `people-group-${kind}`,
+                              label: groupTitle(kind, locale),
+                            })),
+                            ...(subject.type === 'schema:Organization'
+                              ? [{ id: 'people-group-history', label: m.producer_history_title({}, o) }]
+                              : []),
+                            ...(!scalarFirst ? [factsJump] : []),
+                            ...(relations ? [{ id: sectionId + '-relations', label: m.relation_title({}, o) }] : []),
+                          ]}
+                        />
+                      </div>
+                    )
+                  }
                   subject={subject}
-                  release={privateRead.release}
+                  release={snapshot.release}
                   locale={locale}
                   name={m.people_profile_title({}, o)}
                   href={publicHref}
                   help={
                     <>
                       <p>{m.people_profile_disclosure({}, o)}</p>
+                      <p>{m.facts_intro({}, o)}</p>
                       <p>{m.people_profile_terms({}, o)}</p>
                       {profile && <p lang={profile.descriptionLang ?? undefined}>{profile.description}</p>}
                     </>
@@ -566,87 +614,60 @@ function PeopleProfileEditorLive({
                   )}
                 </WorkIdentity>
                 <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
-                {privateRead.work && <ProfileIntro correction read={privateRead} locale={locale} />}
-                {guest ? (
-                  <CorrectionEntry
-                    returnTo={returnAfterSignIn ?? `${subjectHref({ id, label: title.text }, locale).href}/people`}
-                    label={m.facts_title({}, o)}
-                  />
-                ) : (
-                  <div data-slot="profile-sections">
-                    <WorkSections
-                      compact
-                      title={m.people_profile_title({}, o)}
-                      locale={locale}
-                      sections={[
-                        ...groups.map(({ kind }) => ({ id: `people-group-${kind}`, label: groupTitle(kind, locale) })),
-                        ...(subject.type === 'schema:Organization'
-                          ? [{ id: 'people-group-history', label: m.producer_history_title({}, o) }]
-                          : []),
-                        { id: sectionId + '-facts', label: m.facts_title({}, o) },
-                        ...(relations ? [{ id: sectionId + '-relations', label: m.relation_title({}, o) }] : []),
-                      ]}
-                    />
-                  </div>
-                )}
+                {snapshot.work && <ProfileIntro correction read={snapshot} locale={locale} />}
               </div>
             </>
           )}
-          {!guest && (
-            <>
-              <PeopleBiographyGroups
-                read={factsRead}
-                locale={locale}
-                {...(returnHref ? { returnHref } : {})}
-                {...(search ? { search } : {})}
-                transport={factsTransport}
-                review={review}
-              />
-              <section
-                hidden={!visible}
-                id={sectionId + '-facts'}
-                tabIndex={-1}
-                className={profileTarget + ' space-y-3 border-t border-border pt-6 [&>article]:px-0'}
-              >
-                {visible && (
-                  <>
-                    <h2 className="text-xl font-semibold tracking-tight">{m.facts_title({}, o)}</h2>
-                    <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.facts_intro({}, o)}</p>
-                    {availability !== 'allowed' && (
-                      <p role="status">
-                        {availability === 'denied'
-                          ? m.correction_denied({}, o)
-                          : m.correction_actions_unavailable({}, o)}
-                      </p>
-                    )}
-                  </>
+          {!scalarFirst && biographies}
+          <section
+            hidden={!visible}
+            id={sectionId + '-facts'}
+            tabIndex={-1}
+            className={profileTarget + ' space-y-3 [&>article]:px-0 [&>article]:pt-0'}
+          >
+            {visible && (
+              <>
+                <h2 className="sr-only">{m.facts_title({}, o)}</h2>
+                {!guest && availability !== 'allowed' && (
+                  <p role="status">
+                    {availability === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+                  </p>
                 )}
-                <SubjectFacts
-                  embedded
-                  locale={locale}
-                  initial={factsRead}
-                  profile={{
-                    title: m.people_profile_title({}, o),
-                    intro: m.facts_intro({}, o),
-                    empty: m.facts_empty({}, o),
-                    path: 'people',
-                    properties: (current) => peopleScalarFields(current.release, current.public.subject.type, locale),
-                  }}
-                  transport={factsTransport}
-                  onReload={reloadCorrection}
-                  review={review}
-                />
-              </section>
-              {relations && (
-                <section
-                  id={sectionId + '-relations'}
-                  tabIndex={-1}
-                  className={profileTarget + ' border-t border-border pt-5'}
-                >
-                  {relations}
-                </section>
-              )}
-            </>
+              </>
+            )}
+            <SubjectFacts
+              key={guest ? 'public' : 'member'}
+              guestTarget={
+                guest
+                  ? profileFieldTarget(
+                      returnAfterSignIn ?? subjectHref({ id, label: title.text }, locale).href + '/people',
+                    )
+                  : undefined
+              }
+              embedded
+              locale={locale}
+              initial={factsRead}
+              profile={{
+                title: m.people_profile_title({}, o),
+                intro: m.facts_intro({}, o),
+                empty: m.facts_empty({}, o),
+                path: 'people',
+                properties: (current) => peopleScalarFields(current.release, current.public.subject.type, locale),
+              }}
+              transport={factsTransport}
+              onReload={reloadCorrection}
+              review={review}
+            />
+          </section>
+          {scalarFirst && biographies}
+          {!guest && relations && (
+            <section
+              id={sectionId + '-relations'}
+              tabIndex={-1}
+              className={profileTarget + ' border-t border-border pt-5'}
+            >
+              {relations}
+            </section>
           )}
         </CatalogueCurrentReading>
       </div>
