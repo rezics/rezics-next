@@ -845,7 +845,9 @@ focus keeps its current target. The session's explicit return uses its existing 
 
 Expose Edit beside Add items when the current reader can edit. Keep deletion in More actions. Show
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
-its own item. The editor replaces its preview while open.
+its own item. In Add items, review the title, media type and available year. Keep an unsent note
+with its selected subject until that form closes, even across a switch between identical titles.
+The editor replaces its preview while open.
 
 Item details admit editing only from a current occurrence with a native ID. Match that ID again on the
 owner read and open its note beside the position control. Cancel and Back share the same dirty-draft
