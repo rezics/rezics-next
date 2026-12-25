@@ -36,15 +36,20 @@ qualifiers/references/rank/provenance and independent links. Unavailable current
 
 ## Comparison and return
 
-Keep the submitted provider, Context and status beside the results. Show current and proposed statements together
-before selection. Pair one current date with its proposal when each side has at least 10rem. Stack narrower
+Provider suggestions and cross-provider Person comparison use separate tabs in one authenticated visit.
+Keep the forms mounted for a tab switch and retire both with their reader. Show the submitted provider,
+Context and status above the comparison. Filters reopens the form and focuses the provider. Keep the
+current and proposed statements together before selection. Pair one current date with its proposal when each side has at least 10rem. Stack narrower
 comparisons and multi-value fields on phones. Use the reading date for statements and qualifiers, retaining
 the shared reader’s explicit fallback for calendar, uncertainty and range limits. Keep qualifiers, exceptional
 ranks and record and converter revisions visible. Each side exposes its own exact time data and citations.
-Keep import identifiers with the provider record below the pair.
-Statement identifiers, citations and exact candidate references remain independently inspectable. Review selection
-moves focus from a checked row to the batch controls without confirming anything. Loading or finishing review returns focus to the queue scope. A returned candidate
-is marked only on the exact matching occurrence. Person comparison and the queue link to each other within the visit.
+Preview the first uncredentialed HTTP(S) citation host near its own value. Keep import identifiers
+with the provider record below the pair. A single checked row exposes its decisions directly below it.
+For several suggestions, Review selection moves focus to the batch controls without confirming anything.
+
+Loading or finishing review returns focus to the queue scope. Returning from the subject editor rereads
+the original scope and page. Mark and focus the review link only for the exact subject, property and
+candidate. If it moved or no longer matches, explain the change without reconstructing a stale row.
 
 Each visible suggestion shows its actual decision state under that shared scope. Summarize only decisions available
 on selectable rows. The final dialog names the decision and repeats the current and proposed values from the
@@ -80,6 +85,13 @@ Explicit retries keep the original command; native controller success classifica
 Losing authority suppresses later effects without pretending to cancel an already admitted durable write. Readback
 and execution finally blocks cannot unlock a replacement visit. Focus and navigation callbacks check the same visit.
 
+Replace the pending list with a receipt while reviewing results. Keep the confirmed decision separate from
+selection. Compare current statements from the exact subject and Context reread with the original proposal.
+Only a normal or preferred statement with the exact candidate ID establishes selection. An unavailable
+reread retains the proposal without displaying an old current value. A refusal conceals the comparison.
+When the batch is resolved, an admitted editor can open an accepted, unselected proposal directly from
+the receipt. The editor reads its own authority and collects separate confirmation.
+
 Number decisions in confirmation order and keep those numbers through refresh and attention filtering. Results
 link each unresolved number to its original field, decision and evidence. A failed read can require attention
 even when the decision succeeded. Such a decision stays out of every retry. In a mixed batch, a reviewer can
@@ -106,14 +118,13 @@ and cannot unlock credit publication. Existing Client and Person identity tests 
 
 ## Bounds and retained verification
 
-One explicit directory action reads at most20; no auto-refill or enumeration. Existing queue limit20, selection20,
-opaque native200/202 continuations and independent bounded exact Subject/Context reads remain intact. Native queue,
-controller, parser, expected-head and decision transport bodies are unchanged. The original direct exports and typed
-standalone recorded seams remain compatible; standalone initial results make no private SSR fetch.
+One explicit directory action reads at most 20 entries. Queue pages and selections have a limit of 20.
+Continue only with the returned cursor. Read each distinct disclosed subject once per Context in a batch.
 
-The connected assertions in `tests/provider-context-choice.test.tsx`, the additive queue/action assertions and the
-named journey stories are authored **UNRUN**. They cover actual mounted server adapters/session cache, delayed work,
-same-subject equal success/token/sign-out/QueryClient/scope/visit replacement and ABA, original token writes, unknown
-readback, sparse pages, bounded growth and eight locales at phone390/desktop1280. Native website acceptance is
-`tests/native/catalogue-provider-review.host.test.ts`. Public/browser/growth, private-SSR and visual review remain
-owed after integration; source delivery and workspace typing do not prove them.
+The mounted route examples in `stories/staff/imports/review-queue.stories.tsx` share a recorded decision
+and independent selection with the actual subject editor through `kernel/fake/provider-review-visit.ts`.
+Use **Compare a publication date** for comparison and selection, **Accepted suggestion with a failed
+selection check** for read-only recovery and **Return from the exact date proposal** for return focus.
+Session replacement and command custody are covered in `tests/provider-context-choice.test.tsx`.
+Native website coverage lives in `tests/native/catalogue-provider-review.host.test.ts` and
+`tests/native/provider-queue-return.test.ts`.

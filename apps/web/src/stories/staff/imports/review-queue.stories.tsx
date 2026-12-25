@@ -6,7 +6,9 @@ import { providerQueueFixture, type ProviderQueueScenario } from '../../../kerne
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareProviderReview, providerReviewer } from '../../../kernel/fake/provider-review-visit';
 import { ReviewJourney } from './review-journey';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 import { pickText } from '@rezics/composition';
@@ -44,7 +46,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The signed-in official provider review route chooses a provider and a current Context before loading a queue. Queue cases reuse the generated-client fixture. Source and Current Context mounts the route component with a fixture adapter and verifies choice, consent and readback. Change the language in the toolbar.',
+          'Compare a publication date opens the signed-in catalogue review route. Compare the dates and sources, accept the suggestion and review the public selection separately. The exact proposal and queue share a recorded visit. Change the language in the toolbar.',
       },
     },
   },
@@ -58,6 +60,84 @@ function writesFor(fixture: ReturnType<typeof providerQueueFixture>) {
   );
 }
 
+function reviewVisit(interrupt: boolean) {
+  const prepareFixture = () => {
+    const releaseRequests = prepareStoryServerRequests();
+    const release = prepareProviderReview(interrupt);
+    return () => {
+      release();
+      releaseRequests();
+    };
+  };
+  return () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={providerReviewer}
+      path="/imports/review"
+      prepareFixture={prepareFixture}
+      prepareSessionOnEntry
+    />
+  );
+}
+export const ChooseSource: Story = { render: reviewVisit(false) };
+async function openDate(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: 'Wikidata' }));
+  await userEvent.click(canvas.getByRole('button', { name: m.prq_global() }));
+  const show = canvas.getByRole('button', { name: m.prq_load() });
+  await waitFor(() => expect(show).toBeEnabled());
+  await userEvent.click(show);
+  const choice = await canvas.findByRole('checkbox');
+  const row = within(choice.closest('li')!);
+  expect(row.getByRole('group', { name: m.context_selected_values() })).toHaveTextContent('1943');
+  expect(row.getByRole('group', { name: m.candidate_proposed() })).toHaveTextContent('1946');
+  return { canvas, choice, row };
+}
+
+export const PublicationDate: Story = {
+  name: 'Compare a publication date',
+  render: reviewVisit(false),
+  play: async ({ canvasElement }) => {
+    await openDate(canvasElement);
+  },
+};
+
+export const InterruptedRead: Story = {
+  name: 'Accepted suggestion with a failed selection check',
+  render: reviewVisit(true),
+  play: async ({ canvasElement }) => {
+    const { canvas, choice } = await openDate(canvasElement);
+    await userEvent.click(choice);
+    await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: m.provider_confirm_accept() }));
+    expect(await canvas.findByText(m.provider_reading_failed())).toBeVisible();
+    expect(canvas.getByText(m.provider_accepted())).toBeVisible();
+    expect(canvas.queryByRole('button', { name: m.provider_retry_failed() })).toBeNull();
+    expect(canvas.queryByRole('group', { name: m.context_selected_values() })).toBeNull();
+  },
+};
+
+export const ExactReturn: Story = {
+  name: 'Return from the exact date proposal',
+  tags: ['interaction'],
+  render: reviewVisit(false),
+  play: async ({ canvasElement }) => {
+    const { canvas, row } = await openDate(canvasElement);
+    const link = row.getByRole('link', { name: m.prq_open_candidate() });
+    const address = link.getAttribute('href');
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await canvas.findByRole('link', { name: m.prq_return_to_queue() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('link', { name: m.prq_open_candidate() });
+    await waitFor(() => expect(returned).toHaveFocus());
+    expect(returned.getAttribute('href')).toBe(address);
+    expect(returned.closest('li')).toHaveAttribute('aria-current', 'location');
+  },
+};
+
 export const Loaded: Story = {
   name: 'Read Accepted Candidates',
   tags: ['interaction'],
@@ -66,6 +146,7 @@ export const Loaded: Story = {
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    await userEvent.click(await canvas.findByRole('button', { name: m.search_filters() }));
     const status = await canvas.findByRole('combobox', { name: m.prq_status() });
     await expect(status).toHaveTextContent(m.prq_pending());
     await selectSharedOption(status, m.prq_accepted());
@@ -216,19 +297,20 @@ export const Decision: Story = {
   play: async ({ canvasElement, loaded }) => {
     const canvas = within(canvasElement);
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
+    await userEvent.click(canvas.getByRole('button', { name: m.search_filters() }));
     await userEvent.click(canvas.getByRole('button', { name: m.prq_load() }));
     const checkboxes = await canvas.findAllByRole('checkbox');
     expect(checkboxes).toHaveLength(2);
-    const rows = canvas.getAllByRole('listitem').filter((row) => row.hasAttribute('data-slot'));
+    const rows = canvas.getAllByRole('listitem').filter((row) => row.getAttribute('data-slot') === 'list-row');
     expect(rows).toHaveLength(2);
     const identity = pickText(fixture.native.publicRead.subject.labels, getLocale()).text;
     for (const row of rows) expect(within(row).getByRole('link', { name: identity })).toBeVisible();
-    expect(within(rows[0]!).getByRole('region', { name: m.context_selected_values() })).toHaveTextContent('1943');
-    expect(within(rows[0]!).getByRole('region', { name: m.candidate_proposed() })).toHaveTextContent('1946');
-    const languages = within(rows[1]!).getByRole('region', { name: m.context_selected_values() });
+    expect(within(rows[0]!).getByRole('group', { name: m.context_selected_values() })).toHaveTextContent('1943');
+    expect(within(rows[0]!).getByRole('group', { name: m.candidate_proposed() })).toHaveTextContent('1946');
+    const languages = within(rows[1]!).getByRole('group', { name: m.context_selected_values() });
     expect(languages).toHaveTextContent(languageName('fr', getLocale())!);
     expect(languages).toHaveTextContent(languageName('en', getLocale())!);
-    expect(within(rows[1]!).getByRole('region', { name: m.candidate_proposed() })).toHaveTextContent(
+    expect(within(rows[1]!).getByRole('group', { name: m.candidate_proposed() })).toHaveTextContent(
       languageName('de', getLocale())!,
     );
     expect(fixture.calls.filter((call) => call.path.startsWith(`/v1/subjects/${fixture.native.id}?`))).toHaveLength(1);
@@ -245,10 +327,10 @@ export const Decision: Story = {
     expect(dialog).toHaveTextContent(
       pickText(fixture.native.publicRead.related['schema:inLanguage']!.labels, getLocale()).text,
     );
-    const before = within(dialog).getByRole('region', { name: m.context_selected_values() });
+    const before = within(dialog).getByRole('group', { name: m.context_selected_values() });
     expect(before).toHaveTextContent(languageName('fr', getLocale())!);
     expect(before).toHaveTextContent(languageName('en', getLocale())!);
-    const proposed = within(dialog).getByRole('region', { name: m.candidate_proposed() });
+    const proposed = within(dialog).getByRole('group', { name: m.candidate_proposed() });
     expect(proposed).toHaveTextContent(languageName('de', getLocale())!);
     expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
     expect(dialog).toHaveTextContent('Q25338');
@@ -274,7 +356,7 @@ export const Decision: Story = {
     await waitFor(() => expect(refresh).toBeEnabled());
     fixture.setReadingStatus(403);
     await userEvent.click(refresh);
-    expect(await canvas.findAllByText(m.provider_missing())).toHaveLength(3);
+    expect(await canvas.findByText(m.provider_missing())).toBeVisible();
     expect(canvas.queryByText(m.wikiqueue_jump())).toBeNull();
     expect(canvas.queryByText(identity)).toBeNull();
     expect(canvasElement).not.toHaveTextContent('1943');

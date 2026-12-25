@@ -35,11 +35,13 @@ async function chooseContext(page: Page): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const choose = page.getByRole('button', { name: 'Choose', exact: true }).first();
+    const choose = page
+      .getByRole('button', { name: m.rwqueuechoice_choose({ label: current.context.label }), exact: true })
+      .first();
     try {
       await choose.waitFor({ state: 'visible', timeout: 2_000 });
       await choose.click();
-      await page.getByText(`Selected Context: ${current.context.label}`).waitFor({ timeout: 5_000 });
+      await page.getByText(m.provider_scope_selected({ label: current.context.label })).waitFor({ timeout: 5_000 });
       return;
     } catch {
       await Bun.sleep(250);
@@ -145,7 +147,7 @@ nativeTest(
 
     await page.getByRole('button', { name: m.candidate_reload(), exact: true }).click();
     await item.waitFor({ state: 'visible' });
-    const choice = review.locator(`#include-${target.candidate.id}`);
+    const choice = review.locator(`[data-candidate-choice]:has(#include-${target.candidate.id})`).getByRole('checkbox');
     await choice.waitFor({ state: 'visible' });
     if (!(await choice.isChecked())) await choice.click();
     await review.getByRole('button', { name: m.context_adopt(), exact: true }).click();
@@ -171,6 +173,7 @@ nativeTest(
     await page.getByText(book.title, { exact: true }).waitFor({ state: 'detached' });
 
     await current.stack.syncKernelRequests();
+    await page.getByRole('button', { name: m.search_filters() }).click();
     await page.getByLabel(m.prq_status()).click();
     await page.getByRole('option', { name: m.prq_accepted(), exact: true }).click();
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
@@ -204,7 +207,7 @@ nativeTest(
     await waitForRows(reviewerPage);
     await reviewerPage.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await reviewerPage.getByRole('button', { name: m.candidate_accept(), exact: true }).click();
-    await reviewerPage.getByRole('button', { name: m.candidate_accept(), exact: true }).last().click();
+    await reviewerPage.getByRole('alertdialog').getByRole('button', { name: m.provider_confirm_accept() }).click();
     await reviewerPage.getByText(m.provider_accepted()).waitFor();
 
     const accepted = await readProviderReviewPage(current.stack, 'editor', candidateContext, 'accepted_unselected');
@@ -249,10 +252,13 @@ nativeTest(
     expect(await review.locator('#context-mode').count()).toBe(0);
     const sourceReference = `https://openlibrary.org/works/${book.externalId}`;
     await review.locator(`a[href="${sourceReference}"]`).waitFor({ state: 'visible' });
-    const include = review.locator(`#include-${book.candidate}`);
+    const include = review.locator(`[data-candidate-choice]:has(#include-${book.candidate})`).getByRole('checkbox');
     await include.click();
     const concurrentReview = concurrentPage.getByRole('region', { name: m.candidate_title(), exact: true });
-    await concurrentReview.locator(`#include-${book.candidate}`).click();
+    await concurrentReview
+      .locator(`[data-candidate-choice]:has(#include-${book.candidate})`)
+      .getByRole('checkbox')
+      .click();
     await concurrentReview.getByRole('button', { name: m.candidate_adopt(), exact: true }).click();
     await concurrentReview.getByText(m.candidate_confirm_head({ head: '—' }), { exact: true }).waitFor();
     await review.getByRole('button', { name: m.candidate_adopt(), exact: true }).click();
@@ -287,6 +293,7 @@ nativeTest(
     await concurrentPage.getByRole('link', { name: m.prq_return_to_queue(), exact: true }).click();
     await concurrentPage.waitForURL(/\/imports\/review/);
     await concurrentPage.getByText(m.prq_return_moved(), { exact: true }).waitFor();
+    await concurrentPage.getByRole('button', { name: m.search_filters() }).click();
     expect(await concurrentPage.getByLabel(m.prq_source()).inputValue()).toBe(providerReviewSource);
     expect(await concurrentPage.getByLabel(m.prq_status()).textContent()).toContain(m.prq_accepted());
     await concurrentPage.getByText(m.provider_scope_selected({ label: m.prq_global() }), { exact: true }).waitFor();
