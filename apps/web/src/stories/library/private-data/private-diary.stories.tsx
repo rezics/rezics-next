@@ -253,6 +253,22 @@ export const ExactFailedSaveRecovery: Story = {
   ),
   name: 'Journal · lost response and exact original retry',
 };
+export const JournalWriteDenied: Story = {
+  ...diaryRoute(
+    'write-denied',
+    occurrencePath,
+    'Save a change after write access ends. The original journal remains readable. The local draft can still be copied or discarded.',
+  ),
+  name: 'Journal · editing denied on save',
+};
+export const AcceptedWithoutReadback: Story = {
+  ...diaryRoute(
+    'failed-readback',
+    occurrencePath,
+    'Save a correction. The command is accepted but the following read fails. Retry the original command to retrieve the current journal without applying it twice.',
+  ),
+  name: 'Journal · accepted change with unavailable readback',
+};
 export const ConflictingRevision: Story = {
   ...diaryRoute(
     'conflict',

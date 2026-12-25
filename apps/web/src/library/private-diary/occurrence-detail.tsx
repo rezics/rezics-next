@@ -72,6 +72,7 @@ type PrivateJournal = Extract<JournalReadResult, { kind: 'ready' }>['journal'];
 type JournalCustody = {
   command?: JournalCommand;
   basis?: PrivateJournal;
+  acknowledgedRevision?: number;
   flight?: object;
   listeners?: Set<() => void>;
   lifecycle?: LifecycleIntent;
@@ -308,9 +309,9 @@ function OccurrenceControls({
   const parsedDraft = buildJournalDraftPatch(journal?.revision ?? 0, draft);
   const body = parsedDraft.ok && parsedDraft.changedFields.length ? parsedDraft.patch : null;
   const [journalCommand, setJournalCommand] = useState<JournalCommand | null>(retained);
-  const [journalNotice, setJournalNotice] = useState<
-    'uncertain' | 'acknowledged' | 'missing' | 'retired' | 'saved' | 'invalid' | null
-  >(retained ? 'uncertain' : null);
+  const [journalNotice, setJournalNotice] = useState<'saved' | 'invalid' | 'denied' | null>(null);
+  const acceptedRevision = journalCommand ? custody.acknowledgedRevision : undefined;
+  const awaitingReadback = acceptedRevision !== undefined && (!journal || journal.revision < acceptedRevision);
   const [refusedField, setRefusedField] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<number | null>(null);
   const rejected = conflictRevision !== null && (!journal || journal.revision <= conflictRevision);
@@ -351,10 +352,10 @@ function OccurrenceControls({
     authority.current = { journalUpdateAllowed, generation: authority.current.generation + 1 };
   useEffect(() => {
     // Admission replacement can retire rendering, but cannot settle a dispatched command.
-    setReview(custody.command ?? null);
-    setReviewBasis(custody.command ? (custody.basis ?? null) : null);
-    setJournalCommand(custody.command ?? null);
-    setJournalNotice(custody.command ? 'uncertain' : null);
+    setReview(retained);
+    setReviewBasis(retained ? (custody.basis ?? null) : null);
+    setJournalCommand(retained);
+    setJournalNotice(null);
   }, [journalUpdateAllowed]);
 
   if (lifecycleChoice.current && !lifecyclePermitted(lifecycleChoice.current)) {
@@ -427,7 +428,7 @@ function OccurrenceControls({
     command: journalCommand
       ? busy || custody.flight
         ? 'pending'
-        : journalNotice === 'acknowledged'
+        : acceptedRevision !== undefined
           ? 'acknowledged'
           : 'uncertain'
       : null,
@@ -465,7 +466,8 @@ function OccurrenceControls({
     )
       return;
     if (custody.command && custody.command !== command) return;
-    if (!custody.command) {
+    const replay = !!custody.command;
+    if (!replay) {
       if (needsComparison || command.body.revision !== journal?.revision) return;
       submittedDraft.current = draft;
     }
@@ -491,9 +493,25 @@ function OccurrenceControls({
       setJournalNotice(null);
       return;
     }
+    // Refusal of a replay cannot establish whether the original write took effect.
+    if (replay && result.kind === 'denied') {
+      setJournalNotice('denied');
+      return;
+    }
+    if (result.kind === 'uncertain' || result.kind === 'acknowledged') {
+      if (result.kind === 'acknowledged') custody.acknowledgedRevision = result.revision;
+      setJournalCommand(command);
+      return;
+    }
+    delete custody.command;
+    delete custody.basis;
+    delete custody.acknowledgedRevision;
+    setJournalCommand(null);
+    setReview(null);
     if (result.kind === 'saved') {
       queryClient.setQueryData<JournalReadResult>(queryKey, (previous) => {
-        if (previous?.kind === 'ready' && previous.journal.revision > result.journal.revision) return previous;
+        if (previous && previous.kind !== 'ready') return previous;
+        if (previous && previous.journal.revision > result.journal.revision) return previous;
         return {
           kind: 'ready',
           viewer: command.viewer,
@@ -501,8 +519,6 @@ function OccurrenceControls({
           journal: result.journal,
         };
       });
-      delete custody.command;
-      delete custody.basis;
       const submitted = submittedDraft.current!;
       setDraft((current) => ({
         startDate: current.startDate === submitted.startDate ? { kind: 'untouched' } : current.startDate,
@@ -511,36 +527,23 @@ function OccurrenceControls({
         assessment: current.assessment === submitted.assessment ? { kind: 'untouched' } : current.assessment,
       }));
       submittedDraft.current = null;
-      setReview(null);
       setJournalNotice('saved');
-      setJournalCommand(null);
       setConflictRevision(null);
       return;
     }
     if (result.kind === 'conflict') {
-      delete custody.command;
-      delete custody.basis;
-      setReview(null);
-      setJournalCommand(null);
       setConflictRevision(command.body.revision);
-      setJournalNotice(null);
       return;
     }
-    if (result.kind === 'uncertain' || result.kind === 'acknowledged') {
-      setJournalCommand(command);
-      setJournalNotice(result.kind);
+    if (result.kind === 'denied') {
+      setJournalNotice('denied');
       return;
     }
-    delete custody.command;
-    delete custody.basis;
-    setJournalCommand(null);
-    setReview(null);
     if (result.kind === 'invalid') {
       setRefusedField(result.field);
       setJournalNotice('invalid');
       return;
     }
-    setJournalNotice(result.kind);
     if (result.kind === 'missing' || result.kind === 'retired') {
       leaveRetiredDetail();
     }
@@ -737,7 +740,7 @@ function OccurrenceControls({
         </Link>
       ) : null}
       {query.isPending ? <p role="status">{m.library_occurrence_loading()}</p> : null}
-      {rejected && !editing ? (
+      {journal && rejected && !editing ? (
         <div className="space-y-2">
           <p role="alert">{m.library_occurrence_conflict()}</p>
           <Button
@@ -752,9 +755,9 @@ function OccurrenceControls({
           </Button>
         </div>
       ) : null}
-      {query.isError ? (
+      {query.isError || query.data?.kind === 'denied' ? (
         <div className="space-y-2">
-          <p role="status">{m.library_occurrence_unavailable()}</p>
+          <p role="status">{query.data?.kind === 'denied' ? m.ctxw_denied() : m.library_occurrence_unavailable()}</p>
           {!journal || (!rejected && !needsComparison && !journalCommand) ? (
             <Button className="ui-control" type="button" variant="outline" onClick={() => void query.refetch()}>
               {m.library_progress_retry()}
@@ -815,6 +818,7 @@ function OccurrenceControls({
               </div>
             ))}
           </div>
+          {journalNotice === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
           {journalNotice === 'invalid' ? (
             <p role="alert">{m.library_journal_native_refusal({ field: journalFieldLabel(refusedField) })}</p>
           ) : null}
@@ -886,14 +890,16 @@ function OccurrenceControls({
               </Button>
             </div>
           ) : null}
-          {journalCommand ? (
+          {journalCommand && !custody.flight ? (
             <div className="space-y-2">
               <p role="status">
-                {journalNotice === 'acknowledged'
+                {acceptedRevision !== undefined
                   ? m.library_occurrence_acknowledged()
                   : m.library_occurrence_uncertain()}
               </p>
-              <p className="text-sm text-muted-foreground">{m.library_journal_retry_identity()}</p>
+              {acceptedRevision === undefined ? (
+                <p className="text-sm text-muted-foreground">{m.library_journal_retry_identity()}</p>
+              ) : null}
               <p className="text-sm text-muted-foreground">{m.library_journal_separate_draft()}</p>
               <Button
                 className="ui-control"
@@ -906,7 +912,7 @@ function OccurrenceControls({
               >
                 {m.library_occurrence_read_current()}
               </Button>
-              {query.data?.kind === 'ready' ? (
+              {acceptedRevision === undefined && query.data?.kind === 'ready' ? (
                 <p role="status">
                   {m.library_occurrence_observed({
                     revision: query.data.journal.revision,
@@ -973,7 +979,12 @@ function OccurrenceControls({
           ) : null}
         </form>
       ) : null}
-      {journal && !rejected ? <JournalSavedReadout journal={journal} observedOnly={journalCommand !== null} /> : null}
+      {journal && !rejected && !awaitingReadback && !custody.flight ? (
+        <JournalSavedReadout
+          journal={journal}
+          observedOnly={journalCommand !== null && acceptedRevision === undefined}
+        />
+      ) : null}
 
       {reopenAllowed || retireAllowed ? (
         <div className="min-w-0 space-y-3 border-t pt-3">

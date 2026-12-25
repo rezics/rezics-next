@@ -53,7 +53,7 @@ function actionInput(value: unknown) {
 
 export type JournalReadResult =
   | { kind: 'ready'; viewer: string; csrfToken: string; journal: Journal }
-  | { kind: 'missing' | 'retired' | 'unavailable' };
+  | { kind: 'missing' | 'retired' | 'denied' | 'unavailable' };
 
 export const readOccurrenceJournal = createServerFn({ method: 'GET' })
   .validator((value: unknown) => {
@@ -81,6 +81,7 @@ export const readOccurrenceJournal = createServerFn({ method: 'GET' })
       if (!result.error && result.data?.journal?.sessionId === data.sessionId)
         return { kind: 'ready', viewer: identity.viewer, csrfToken: identity.csrfToken, journal: result.data.journal };
       if (result.status === 401) return { kind: 'retired' };
+      if (result.status === 403) return { kind: 'denied' };
       if (result.status === 404) return { kind: 'missing' };
       return { kind: 'unavailable' };
     } catch {
@@ -92,7 +93,7 @@ export type JournalCommandResult =
   | { kind: 'saved'; journal: Journal }
   | { kind: 'acknowledged'; revision: number }
   | { kind: 'invalid'; field: string }
-  | { kind: 'conflict' | 'missing' | 'retired' | 'uncertain' };
+  | { kind: 'conflict' | 'missing' | 'retired' | 'denied' | 'uncertain' };
 
 export const correctOccurrenceJournal = createServerFn({ method: 'POST' })
   .validator((value: unknown) => {
@@ -123,6 +124,7 @@ export const correctOccurrenceJournal = createServerFn({ method: 'POST' })
         headers: { 'idempotency-key': JSON.stringify(data.key) },
       });
       if (result.error || !result.data?.journal || result.data.journal.sessionId !== data.sessionId) {
+        if (result.status === 403) return { kind: 'denied' };
         if (result.status === 409) return { kind: 'conflict' };
         if (result.status === 400 || result.status === 422) {
           const problem: unknown = result.error?.value;

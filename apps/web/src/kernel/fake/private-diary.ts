@@ -14,6 +14,8 @@ export type PrivateDiaryScenario =
   | 'subject-unavailable'
   | 'sparse'
   | 'failed-save'
+  | 'failed-readback'
+  | 'write-denied'
   | 'conflict'
   | 'conflict-retry'
   | 'unavailable';
@@ -381,7 +383,11 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
     story: ({ match }) => {
       if (!state || !rowFor(match![1]!)) return;
-      if (state.scenario === 'conflict-retry' && state.conflicted && !state.failed) {
+      if (
+        !state.failed &&
+        ((state.scenario === 'conflict-retry' && state.conflicted) ||
+          (state.scenario === 'failed-readback' && state.replays.size > 0))
+      ) {
         state.failed = true;
         return { status: 503, code: 'dependency_unavailable', headers };
       }
@@ -395,6 +401,7 @@ export const routes: FakeRoute[] = [
       const current = state;
       const id = match![1]!;
       if (!current || !rowFor(id)) return;
+      if (current.scenario === 'write-denied') return { status: 403, code: 'forbidden', headers };
       const body = await request.text();
       const key = request.headers.get('idempotency-key')!;
       current.patches.push({ key, body });

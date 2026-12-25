@@ -266,6 +266,8 @@ test('assessment omission preserves absence; exact journal intent and independen
     await h.edit('later local edit');
     await act(async () => finish({ kind: 'acknowledged', revision: 4 }));
     expect(h.host.textContent).toContain(m.library_occurrence_acknowledged());
+    expect(h.host.textContent).not.toContain(m.library_journal_current_revision({ revision: 3 }));
+    expect(h.host.textContent).not.toContain(m.library_journal_observation_only());
     await h.click(m.library_occurrence_reopen());
     await h.click(m.library_occurrence_retire());
     expect(lifecycle).toHaveBeenCalledTimes(0);
