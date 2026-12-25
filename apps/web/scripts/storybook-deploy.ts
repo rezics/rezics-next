@@ -187,20 +187,27 @@ export async function fetchLiveBuild(
       const html = await (await read(address)).text();
       if (!html.includes(previewMarker(artifactIdentity))) throw new Error(`Stale preview at ${address.pathname}`);
       // The entry can be just a one-line import of the actual preview runtime.
-      const modules = new Set([previewSource(html)]);
+      const assets = new Set([previewSource(html)]);
       for (const link of html.matchAll(/<link rel="modulepreload"[^>]* href="(\.\/assets\/iframe-[\w-]+\.js)"/g)) {
-        modules.add(link[1]!);
+        assets.add(link[1]!);
       }
-      for (const source of modules) {
-        const script = new URL(source, address);
-        const response = await read(script);
-        if (
-          !/javascript/i.test(response.headers.get('content-type') ?? '') ||
-          !(await response.arrayBuffer()).byteLength
-        ) {
-          throw new Error(`Invalid preview module at ${script.pathname}`);
-        }
+      for (const link of html.matchAll(/<link rel="stylesheet"[^>]* href="(\.\/assets\/[\w.-]+\.css)"/g)) {
+        assets.add(link[1]!);
       }
+      await Promise.all(
+        Array.from(assets, async (source) => {
+          const asset = new URL(source, address);
+          const response = await read(asset);
+          const css = source.endsWith('.css');
+          const expected = css ? /text\/css/i : /javascript/i;
+          if (
+            !expected.test(response.headers.get('content-type') ?? '') ||
+            !(await response.arrayBuffer()).byteLength
+          ) {
+            throw new Error(`Invalid preview ${css ? 'stylesheet' : 'module'} at ${asset.pathname}`);
+          }
+        }),
+      );
     }),
   );
   return { commit };

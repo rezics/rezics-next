@@ -54,7 +54,7 @@ test('waits for Cloudflare propagation after activating a version', async () => 
   }
 });
 
-test('a matching commit cannot hide a stale child preview, missing runtime or HTML fallback', async () => {
+test('a matching commit cannot hide a stale child preview, missing runtime or unstyled preview', async () => {
   const commit = 'a'.repeat(40);
   const artifactIdentity = 'b'.repeat(64);
   let stage = 'stale';
@@ -65,7 +65,13 @@ test('a matching commit cannot hide a stale child preview, missing runtime or HT
         const id = pathname === '/ui/iframe' && stage === 'stale' ? 'old' : artifactIdentity;
         return new Response(`<script data-rezics-preview="${id}"></script>
       <script type="module" crossorigin src="./assets/iframe-entry.js"></script>
-      <link rel="modulepreload" crossorigin href="./assets/iframe-runtime.js">`);
+      <link rel="modulepreload" crossorigin href="./assets/iframe-runtime.js">
+      <link rel="stylesheet" crossorigin href="./assets/iframe-theme.css">`);
+      }
+      if (pathname.endsWith('.css')) {
+        if (stage === 'unstyled' && pathname.startsWith('/account/'))
+          return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+        return new Response('body {}', { headers: { 'content-type': 'text/css' } });
       }
       if (pathname === '/account/assets/iframe-runtime.js') {
         if (stage === 'missing') return new Response(null, { status: 404 });
@@ -78,6 +84,8 @@ test('a matching commit cannot hide a stale child preview, missing runtime or HT
   await expect(observe()).rejects.toThrow('HTTP 404 for /account/assets/iframe-runtime.js');
   stage = 'fallback';
   await expect(observe()).rejects.toThrow('Invalid preview module at /account/assets/iframe-runtime.js');
+  stage = 'unstyled';
+  await expect(observe()).rejects.toThrow('Invalid preview stylesheet at /account/assets/iframe-theme.css');
   stage = 'ready';
   expect(await observe()).toEqual({ commit });
 });
