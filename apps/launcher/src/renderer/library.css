@@ -374,9 +374,6 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.74;
 }
-.reading-summary button:last-child[data-continue] {
-  margin-inline-start: auto;
-}
 .check-options,
 .check-options [data-slot='radio-group'] {
   display: grid;

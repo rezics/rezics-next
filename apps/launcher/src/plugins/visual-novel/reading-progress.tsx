@@ -35,7 +35,7 @@ export function ReadingProgress({
           </Progress>
         )}
       </div>
-      <Button size="sm" variant="outline" onClick={() => selectPanel('journal', 'game-panel-journal')}>
+      <Button size="sm" variant="outline" onClick={() => selectPanel('journal', 'vn-journal-heading')}>
         Open journal
       </Button>
     </section>

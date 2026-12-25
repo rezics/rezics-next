@@ -180,6 +180,7 @@ export function LocalLibrary({
   library,
   returnId,
   playing,
+  openPanel,
   open,
   archive,
   collections,
@@ -190,6 +191,7 @@ export function LocalLibrary({
   library: LibraryState;
   returnId: string | undefined;
   playing: string | undefined;
+  openPanel: (game: Instance, panel: string, focusId?: string) => void;
   open: (game: Instance) => void;
   archive: () => void;
   collections: () => void;
@@ -234,7 +236,7 @@ export function LocalLibrary({
         </div>
       </header>
       {current && Summary && current.games.length > 0 && (
-        <Summary games={current.games} library={library} open={open} />
+        <Summary games={current.games} library={library} open={open} openPanel={openPanel} />
       )}
       {current?.extension && <p className="muted">From {current.extension}</p>}
       {filtered && (
