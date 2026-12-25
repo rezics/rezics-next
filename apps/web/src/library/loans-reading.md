@@ -28,7 +28,9 @@ Open and History keep the direction filter. Discard inactive loan windows so a r
 cannot reappear as an open loan after visiting History. Only Open admits a due-through day. Review links to a fresh exact
 Loan read. Back to loans carries the validated list predicates and cursor. A direct visit or invalid return
 address links to the first open page. Return parameters supply no point-read authority. Calendar downloads
-continue to omit the loan link unless selected and never include list predicates or a cursor.
+continue to omit the loan link unless selected and never include list predicates or a cursor. Show the
+saved all-day date next to the export and distinguish it from a proposed extension. Calendar alerts and
+changes to a downloaded event are managed by the calendar owner. Remind them after a dated loan changes.
 
 The [2026-12-12 reference review](../../../../ref/web/reference-structure.md) found that GitHub Discussions
 keeps the selected category beside the results and Goodreads separates a book preview from deeper reading.
