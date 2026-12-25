@@ -262,7 +262,6 @@ export function HostedBookInventory(props: InventoryProps) {
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'start' });
   }, [section, state, visit]);
-  const viewer = section === 'works' ? visit.authorViewer() : undefined;
   const restart = visit.canRestart();
   const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
   const empty =
@@ -271,6 +270,8 @@ export function HostedBookInventory(props: InventoryProps) {
     state.cursor === null &&
     page.nextCursor === null &&
     !page.items.length;
+  const viewer = section === 'works' || (overview && empty) ? visit.authorViewer() : undefined;
+  const creation = viewer ? props.createBook?.(viewer) : null;
   return (
     <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
       <div className={section === 'works' ? 'sr-only focus-within:not-sr-only' : 'studio-section-heading'}>
@@ -287,7 +288,7 @@ export function HostedBookInventory(props: InventoryProps) {
           </a>
         ) : null}
       </div>
-      {viewer ? props.createBook?.(viewer) : null}
+      {creation}
       {initial ? (
         <div role="status" className="grid gap-3">
           <span className="sr-only">{m.studio_books_loading({}, options)}</span>
@@ -346,7 +347,7 @@ export function HostedBookInventory(props: InventoryProps) {
                 ))}
               </ol>
             </>
-          ) : (
+          ) : empty && creation ? null : (
             <p>{empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}</p>
           )}
           {empty && section === 'works' ? (

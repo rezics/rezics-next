@@ -6,6 +6,7 @@ import { classicBooks } from '../../../kernel/fixtures/classic-books';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { HostedOwnerInventory } from '../../../studio/hosted-contract';
+import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { PageStory } from '../../page';
 
@@ -288,6 +289,23 @@ export const SectionMenu: Story = {
 };
 
 export const Empty: Story = { render: () => <StudioPage fixture={empty} /> };
+export const FirstBook: Story = {
+  ...Empty,
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = manuscriptCopy[getLocale()];
+    const start = await canvas.findByRole('button', { name: copy.newBook });
+    start.focus();
+    await userEvent.keyboard('{Enter}');
+    const title = await canvas.findByRole('textbox', { name: copy.title });
+    await waitFor(() => expect(title).toHaveFocus());
+    await expect(canvas.queryByText(m.studio_books_empty())).toBeNull();
+    await expect(canvas.getByRole('button', { name: copy.create })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: copy.close }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: copy.newBook })).toHaveFocus());
+  },
+};
 export const Drafts: Story = { render: () => <StudioPage path="/studio?section=drafts" /> };
 export const Works: Story = { render: () => <StudioPage path="/studio?books=1" /> };
 export const PartialWorks: Story = { render: () => <StudioPage path="/studio?books=1" fixture={partial} /> };
