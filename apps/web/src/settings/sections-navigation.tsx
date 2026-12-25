@@ -89,7 +89,12 @@ export type SettingsWorkspaceProps = {
 };
 
 export function selectedSettingsSection(sections: readonly SettingsSection[], hash: string, managed: boolean) {
-  const requested = (!hash && managed) || hash === 'contribution-progress' ? 'account' : hash;
+  const requested =
+    hash === 'muted-discussions'
+      ? 'watches'
+      : (!hash && managed) || hash === 'contribution-progress'
+        ? 'account'
+        : hash;
   return sections.find(({ id }) => id === requested) ?? sections[0]!;
 }
 

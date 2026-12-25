@@ -224,7 +224,7 @@ export const MoreThanNinetyNine: Story = {
 const largeInboxDescription = {
   docs: {
     description: {
-      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Other topics illustrate density.`,
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
     },
   },
 };
@@ -399,6 +399,7 @@ function RejectedContinuationExample({ failedReset = false }: { failedReset?: bo
     restartRequests = [];
     let firstPages = 0;
     return async (query: InboxPageQuery): Promise<InboxPage> => {
+      if (query.kind) return readInboxPage({ data: query });
       restartRequests.push(query.cursor);
       if (query.cursor !== undefined)
         return { signedIn: true, state: 'unavailable', failure: { status: 409, retryAfter: '1' } };

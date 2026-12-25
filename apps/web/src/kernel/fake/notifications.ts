@@ -1,7 +1,8 @@
 import { SESSION_HEADER } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
-import { nativeInboxEnvelope } from '../../inbox/inbox-decode';
+import { pendingDecisionId } from './moderation-decisions';
+import { inboxPageSearch, nativeInboxEnvelope } from '../../inbox/inbox-decode';
 import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
 import type { ReporterStatus } from '../../moderation/reporter-status-model';
 import recordedAccounts from '../recorded/accounts.json';
@@ -9,13 +10,12 @@ import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
 export const inboxStoryRecipient = '01a17a3b-0884-721b-91ef-d7ffd7bb58f6';
-let inboxVisit: { fixture: string } | null = null;
+let inboxVisit: { fixture: string; reportTargetAvailable: boolean } | null = null;
 
 export function prepareInboxVisit(fixture: string) {
-  const visit = { fixture };
+  const visit = { fixture, reportTargetAvailable: fixture !== 'report-unavailable' };
   inboxVisit = visit;
-  if (fixture === 'large-inbox') resetLargeInbox();
-  else resetInboxTriageStory();
+  resetInboxTriageStory();
   return () => {
     if (inboxVisit !== visit) return;
     inboxVisit = null;
@@ -35,7 +35,7 @@ const storyActor = '01a17a3b-0884-721b-91ef-d7ffd7bb58f0';
 const storyThread = '01a17a3b-0884-721b-91ef-d7ffd7bb58f1';
 const storyPost = '01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
 const storyReport = '01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
-const storyDecision = '01a17a3b-0884-721b-91ef-d7ffd7bb58f4';
+const storyTransaction = '01a17a3b-0884-721b-91ef-d7ffd7bb58f4';
 const storyBoard = '01a17a3b-0884-721b-91ef-d7ffd7bb58f7';
 const ownReport: ReporterStatus = {
   id: storyReport,
@@ -102,6 +102,9 @@ function composeNotice(
   accountId: string,
 ) {
   const report = item.kind === 'moderation_decision' && item.reportId;
+  if (report && inboxVisit?.reportTargetAvailable) {
+    item = { ...item, threadId: storyThread, postId: storyPost };
+  }
   const decision = item.kind === 'moderation_decision' && item.decisionId;
   const board = item.kind === 'publication_activity';
   const open = report
@@ -186,7 +189,7 @@ const replyTarget = {
 };
 
 const largeInboxRows = Array.from(
-  { length: largeInboxNoticeCount },
+  { length: largeInboxNoticeCount - 2 },
   (_, index): Parameters<typeof composeNotice>[0] => {
     const [topic, kind] = activities[index % activities.length]!;
     return {
@@ -210,13 +213,6 @@ const largeInboxRows = Array.from(
     };
   },
 );
-
-export function resetLargeInbox() {
-  resetInboxTriageStory();
-  largeInboxRows.forEach((row, index) => {
-    row.unread = index % 3 !== 2;
-  });
-}
 
 const fixtureRows = {
   mixed: [
@@ -243,11 +239,12 @@ const fixtureRows = {
     {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb5803',
       kind: 'moderation_decision' as const,
-      createdAt: '2026-10-26T08:00:00.000Z',
+      createdAt: '2026-10-01T09:30:00.000Z',
       actorId: null,
       threadId: null,
       postId: null,
-      decisionId: storyDecision,
+      decisionId: pendingDecisionId,
+      summary: 'your content was taken down',
       reportId: null,
       unread: false,
     },
@@ -309,7 +306,8 @@ const fixtureRows = {
       actorId: null,
       threadId: null,
       postId: null,
-      decisionId: storyDecision,
+      decisionId: pendingDecisionId,
+      summary: 'your content was taken down',
       reportId: null,
       unread: false,
     },
@@ -349,7 +347,10 @@ const fixtureRows = {
   ],
 };
 
-const originalReadStates = [...fixtureRows.mixed, ...fixtureRows['thread-watch']].map(
+// Older than twelve pages of discussion activity, with both read states and distinct receipts.
+largeInboxRows.push(fixtureRows.mixed[1]!, fixtureRows.mixed[2]!);
+
+const originalReadStates = [...largeInboxRows, fixtureRows.mixed[0]!, ...fixtureRows['thread-watch']].map(
   (row) => [row, row.unread] as const,
 );
 
@@ -379,8 +380,7 @@ const noticeDetail: FakeRoute = {
 function listPage(request: Request, rows: readonly Parameters<typeof composeNotice>[0][], next: string | null) {
   const url = new URL(request.url);
   const accountId = url.pathname.split('/')[3]!;
-  const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
-  const kind = url.searchParams.get('kind') === 'mention' ? 'mention' : undefined;
+  const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
   const visible = rows.filter((item) => (selection === 'all' || item.unread) && (!kind || item.kind === kind));
   return {
     status: 200,
@@ -412,7 +412,7 @@ export function resetInboxTriageStory() {
   inboxTriageStory.pageReads = 0;
   inboxTriageStory.writes = [];
   inboxTriageStory.denyNextRead = false;
-  muted = false;
+  muteId = null;
   for (const [row, unread] of originalReadStates) row.unread = unread;
 }
 
@@ -468,18 +468,16 @@ const list: FakeRoute = {
     }
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
     if (fixture === 'large-inbox') {
-      const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
-      const mentions = url.searchParams.get('kind') === 'mention';
-      const rows = largeInboxRows.filter(
-        (row) => (!mentions || row.kind === 'mention') && (selection === 'all' || row.unread),
-      );
+      const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
+      const scope = kind ? `${selection}/${kind}` : selection;
+      const rows = largeInboxRows.filter((row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread));
       const cursor = url.searchParams.get('cursor');
-      const match = cursor && new RegExp(`^inbox/${selection}\\+([1-9][0-9]*)=$`).exec(cursor);
+      const match = cursor && new RegExp(`^inbox/${scope}\\+([1-9][0-9]*)=$`).exec(cursor);
       const offset = match ? Number(match[1]) : 0;
       if (cursor !== null && (!match || offset % INBOX_PAGE_SIZE !== 0 || offset >= rows.length))
         return { status: 400, code: 'invalid_cursor' };
       const next = offset + INBOX_PAGE_SIZE;
-      return listPage(request, rows.slice(offset, next), next < rows.length ? `inbox/${selection}+${next}=` : null);
+      return listPage(request, rows.slice(offset, next), next < rows.length ? `inbox/${scope}+${next}=` : null);
     }
     if (fixture === 'seen-access-recovery') {
       inboxSeenAccessStory.pageReads++;
@@ -620,13 +618,15 @@ const storyTargets: FakeRoute[] = [
       const fixture = storyFixture(request);
       if (fixture === 'report-moderator') {
         const { targetAvailability: _availability, ...report } = ownReport;
-        return { status: 200, report: { ...report, partition: 1, transactionId: storyDecision } };
+        return { status: 200, report: { ...report, partition: 1, transactionId: storyTransaction } };
       }
       if (
         inboxVisit &&
         (!request.headers.has('authorization') || new URL(request.url).searchParams.get('view') !== 'reporter')
       )
         return { status: 403, code: 'forbidden' };
+      // Access to the original post changes during this visit. The recipient keeps their receipt.
+      if (inboxVisit?.fixture === 'large-inbox') inboxVisit.reportTargetAvailable = false;
       return {
         status: 200,
         ...(inboxVisit && {
@@ -635,15 +635,11 @@ const storyTargets: FakeRoute[] = [
         report: {
           ...ownReport,
           ...(inboxVisit && { reporterId: inboxStoryRecipient }),
+          ...(inboxVisit && !inboxVisit.reportTargetAvailable && { targetAvailability: 'unavailable' }),
           ...(fixture === 'report-unavailable' ? { targetAvailability: 'unavailable', outcome: 'dismissed' } : {}),
         },
       };
     },
-  },
-  {
-    method: 'GET',
-    path: new RegExp(`^/v1/moderation-decisions/${storyDecision}$`),
-    story: () => ({ status: 200, statement: 'A moderation decision is ready to read.' }),
   },
 ];
 
@@ -759,7 +755,55 @@ const noticeSeen: FakeRoute = {
 
 // Muting takes effect but loses its receipt. Checking reads back the actual choice.
 const mutePath = /^\/v1\/accounts\/[^/]+\/notification-mutes\/([^/]+)$/;
-let muted = false;
+let muteId: string | null = null;
+let muteSequence = 60_000;
+const inventoryPath = `/v1/accounts/${inboxStoryRecipient}/notification-mutes`;
+
+function ownsInventory(request: Request) {
+  return inboxVisit && request.headers.has('authorization');
+}
+
+const notificationSettings: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/accounts/${inboxStoryRecipient}/watches`,
+    story: ({ request }) => {
+      if (!ownsInventory(request)) return { status: 403, code: 'forbidden' };
+      return {
+        status: 200,
+        viewer: { state: 'current', accountId: inboxStoryRecipient },
+        items: [],
+        actions: { remove: 'available' },
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: inventoryPath,
+    story: ({ request }) => {
+      if (!ownsInventory(request)) return { status: 403, code: 'forbidden' };
+      const target = { state: 'available', threadId: recordedReply.threadId, title: recordedThread.thread.title };
+      return {
+        status: 200,
+        viewer: { accountId: inboxStoryRecipient },
+        items: muteId ? [{ id: muteId, target }] : [],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'POST',
+    path: `${inventoryPath}:clear`,
+    story: async ({ request }) => {
+      if (!ownsInventory(request)) return { status: 403, code: 'forbidden' };
+      const body = (await request.json()) as { muteId: string };
+      if (muteId && muteId === body.muteId) muteId = null;
+      return { status: 204 };
+    },
+  },
+];
+
 const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
   method,
   path: mutePath,
@@ -768,11 +812,19 @@ const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
     if ((fixture !== 'mixed' && fixture !== 'large-inbox') || match?.[1] !== recordedReply.threadId) return;
     if (method === 'PUT') {
       const choice = (await request.json()) as { muted: boolean };
-      muted = choice.muted;
-      if (muted) return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-mute' };
+      muteId = choice.muted ? (muteId ?? storyId(++muteSequence)) : null;
+      if (muteId) return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-mute' };
     }
-    return { status: 200, muted };
+    return { status: 200, muted: muteId !== null };
   },
 }));
 
-export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen, ...discussionMute];
+export const routes = [
+  list,
+  noticeDetail,
+  ...storyTargets,
+  seen,
+  noticeSeen,
+  ...discussionMute,
+  ...notificationSettings,
+];

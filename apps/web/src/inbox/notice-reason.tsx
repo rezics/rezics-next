@@ -1,5 +1,6 @@
 import { Settings2 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { inboxLinkVisit } from './inbox-return';
 import { m } from '../paraglide/messages.js';
 import { notificationPreferenceHref, type NotificationPreferenceKind } from '../settings/notification-target';
 import type { InboxNotice } from './inbox-decode';
@@ -63,10 +64,12 @@ export function inboxNoticeReason(
 export function InboxNoticeReason({
   reason,
   details,
+  onOpen,
   children,
 }: {
   reason: NoticeReason;
   details?: ReactNode;
+  onOpen?: ((href: string) => void) | undefined;
   children?: ReactNode;
 }) {
   return (
@@ -78,6 +81,7 @@ export function InboxNoticeReason({
           {reason.preference ? (
             <a
               href={reason.preference.href}
+              onClick={inboxLinkVisit(reason.preference.href, onOpen)}
               data-inbox-notice-preference=""
               aria-label={`${m.inbox_notification_preferences()} · ${reason.preference.label}`}
               className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-1.5 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

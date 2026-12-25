@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { inboxNoticeStoryIds } from '../../../kernel/fake/notifications';
 import { m } from '../../../paraglide/messages.js';
-import { PageStory } from '../../page';
+import { InboxVisit } from './inbox-visit';
 
 const meta = {
   title: 'Account/Inbox/Notice Details',
@@ -14,7 +14,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Reply: Story = {
-  render: () => <PageStory visitor="Signed In" path={`/inbox/notice?noticeId=${inboxNoticeStoryIds.reply}`} />,
+  render: () => <InboxVisit fixture="mixed" path={`/inbox/notice?noticeId=${inboxNoticeStoryIds.reply}`} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByRole('heading', { level: 1, name: recordedThread.thread.title })).toBeVisible();
@@ -29,21 +29,21 @@ export const Reply: Story = {
 
 export const ReportOutcome: Story = {
   render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={`/inbox/notice?noticeId=${inboxNoticeStoryIds.reportOutcome}&selection=unread&cursor=inbox%2F2%2B`}
+    <InboxVisit
+      fixture="report-unavailable"
+      path={`/inbox/notice?noticeId=${inboxNoticeStoryIds.reportOutcome}&selection=unread&kind=moderation_decision`}
     />
   ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('heading', { level: 1, name: m.inbox_notice_report_actioned() })).toBeVisible();
+    await expect(await view.findByRole('heading', { level: 1, name: m.inbox_notice_report_dismissed() })).toBeVisible();
     await expect(view.getByText(m.inbox_notice_target_unavailable())).toBeVisible();
     await expect(view.getByRole('link', { name: m.inbox_notice_open_report() })).toHaveAttribute(
       'href',
       expect.stringContaining('/moderation/reports/'),
     );
     const back = view.getByRole('link', { name: m.inbox_notice_back() });
-    await expect(back).toHaveAttribute('href', expect.stringContaining('selection=unread&cursor=inbox%2F2%2B'));
+    await expect(back).toHaveAttribute('href', expect.stringContaining('selection=unread&kind=moderation_decision'));
     await expect(view.getByRole('button', { name: m.inbox_notice_mark_seen() })).toBeEnabled();
   },
 };

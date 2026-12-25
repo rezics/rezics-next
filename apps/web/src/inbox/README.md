@@ -10,15 +10,15 @@ Eliminated ambient sites: Inbox page acknowledgement keys, retry admission, obse
 
 Inbox reads the signed-in account's private `GET /v1/accounts/{accountId}/notifications` page. The native response is
 the disclosure boundary: each closed item supplies its current actor and target state, owner summary, allowed open
-identity, one-item mark-seen identity and unread state. The reader sends All or Unread, the optional Mention filter
+identity, one-item mark-seen identity and unread state. The reader sends All or Unread, an optional kind
 and the page size. The opaque cursor binds that scope, the current viewer, client/authn currentness and page size.
 Changing either filter restarts without a cursor. Previous and browser return re-admit the exact filter and cursor.
 An account mismatch at the page boundary retires the list and all row commands. Each admitted response
-supplies the current viewer, applied filters and page actions. Mention pages allow explicit
+supplies the current viewer, applied filters and page actions. Kind-filtered pages allow explicit
 individual acknowledgement, hide the separate achievement notices, and use the same account unread summary. The Web
 page uses a default limit of 20 and carries the opaque continuation unchanged. A malformed or unknown item fails the
 whole page. Next replaces the displayed page, including when it is sparse. Only an empty first page of All without
-Mention or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
+a kind or a continuation can describe the entire Inbox as caught up. Keep Retry and Back to latest separate
 when an older page fails. Retry stays in the same keyboard position as Next.
 
 Count pages from the latest page. Offer direct jumps to the latest page and recent addresses in the current
@@ -47,7 +47,7 @@ Reading the page or opening a destination does not acknowledge notices. A chosen
 keyboard-reachable action which acknowledges only that notice. Use the native page action only when admitted.
 The cutoff is the newest displayed notice, including that notice and all older ones across pages. New arrivals
 stay unread. Offer Mark all as read only without a cursor. An older page, even on direct entry with no history,
-names the displayed notices and older ones. Mention never permits bulk acknowledgement. Unread with a next
+names the displayed notices and older ones. A kind filter never permits bulk acknowledgement. Unread with a next
 cursor permits individual actions only. Distinguish retrying the original range from retrying one notice or
 reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
@@ -73,16 +73,20 @@ The notice detail opens one installed exact-notice read for the current viewer a
 and cursor for Back. A failed read retries only that notice. The detail uses the existing private acknowledgement
 boundary, keeps the original idempotency key after an unknown result and retires the callback when the detail closes
 or the viewer or credential changes. Opening a detail or its destination leaves the unread state alone.
+A same-tab visit from Details to its source or preference stays in the router for fresh admission on Back.
+An already-read detail says Read. If a confirmed detail acknowledgement removes the notice from Unread,
+announce the confirmation on return. Absence alone cannot establish that it was read.
 
 Inbox shows the native reason and links optional kinds to the exact switch in Settings Notifications. Returning
 re-admits the same Inbox filter and cursor and focuses the original row's preference link when still available.
 The header's general notification settings link uses the same private same-tab return path from a ready page.
 After fresh admission, return focus to that link without selecting a row or reporting a missing notice.
 The thread watch toggle remains on its existing thread page and board subscription management remains in Settings
-Watches. A notice with a current admitted discussion action can open its private discussion mute. The point read
+Watches. The list and Details offer the same private discussion mute for an admitted discussion action. The point read
 runs on expansion and on explicit status checks. A change hands focus to Check mute status. If a receipt is lost,
-only a fresh read can offer another change. Muted discussions opens Settings for inventory management.
-Back from that link returns to the same notice and checks the discussion again if still admitted.
+only a fresh read can offer another change. Muted discussions opens the [Settings inventory](../settings/README.md#muted-discussions).
+Back from a row reopens the control and checks the discussion again if still admitted. Back to Details
+reads the exact notice again. Expanding the control there checks the current choice.
 Muting gates future optional delivery without acknowledging an existing notice or changing the account's unread summary calculation.
 
 **Decision:** Inbox publishes the same Library consumer port and adapter as Settings so the web-performance/web-library pair has one typed Collection/Shelf contract. Inbox pages do not mount Collection privacy or Shelf editors; `/settings` composition binds `adapters/library.ts` and `adapters/library-view.tsx`.
@@ -102,7 +106,7 @@ and individual acknowledgements stay inside the group. Returning from any member
 the unread action or, on a read notice, the admitted source link. The account unread summary continues to
 use its own native observation.
 
-On All, including Mention, First unread and Next unread follow the displayed order on the current page.
+On All, including filtered results, First unread and Next unread follow the displayed order on the current page.
 They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
 alone. The end message describes this page only. After keyboard acknowledgement, focus stays with the
 surviving row unless the reader moved elsewhere. An exact detail visit can reuse the private return receipt
@@ -117,7 +121,7 @@ focus returns to the Inbox heading. This handoff uses only the loaded rows and p
 Moving focus, using the pointer or leaving the current viewer or page cancels the handoff. Command and refresh
 failures keep their existing recovery controls. A second acknowledgement requires another activation.
 
-**Decision:** Native All/Unread and the optional Mention filter are part of the Inbox page identity. Duplicate notice IDs on one page keep native order
+**Decision:** Native All/Unread and an optional kind are part of the Inbox page identity. Duplicate notice IDs on one page keep native order
 and the latest details; a successful page replaces the retained window rather than accumulating earlier rows.
 
 **Decision:** Count Retry-After is observed once as an absolute deadline on the current Inbox viewer; expiry enables
@@ -245,7 +249,9 @@ and moving focus while waiting leave the reader in control. Following the link t
 ## Scanning and filtering notices
 
 Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
-Activating the selected choice leaves it selected. A separate Mention toggle narrows either selection.
+Activating the selected choice leaves it selected. Narrow either selection to Mention or Moderation.
+Activating the selected kind again removes that filter. Use the [native selection](../../../../services/kernel/src/content/README.md#notifications)
+across the full Inbox so an older outcome remains findable even after it has been read.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
 detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.

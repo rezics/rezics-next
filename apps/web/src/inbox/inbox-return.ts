@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import type { InboxPagination } from './inbox-pagination';
 import type { InboxKindFilter, InboxPageQuery, InboxSelection } from './inbox-read';
 
@@ -29,6 +30,8 @@ export type InboxReturnReceipt = Readonly<{
   noticeId: string | null;
   /** A viewport coordinate on this tab only, without retaining the departed row. */
   rowTop?: number;
+  /** Set only by a confirmed individual write on this visit to Details. */
+  markedRead?: boolean;
   source?: 'preferences' | 'mutes' | 'detail' | 'settings' | 'achievements';
   phase: 'armed' | 'departed' | 'arrived';
   intentVersion: number;
@@ -47,6 +50,27 @@ const intentEvents = ['focusin', 'pointerdown', 'keydown', 'wheel'] as const;
 const slots = new WeakMap<object, ReturnSlot>();
 let sequence = 0;
 const localePrefix = /^\/(?:en|zh-Hant|zh-Hans|ja|ko|de|fr|es)(?=\/|$)/;
+
+export function plainInboxVisit(event: MouseEvent) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+/** Keep same-tab visits in the router that holds the private return, including from Details. */
+export function inboxLinkVisit(href: string, onOpen?: (href: string) => void) {
+  if (!onOpen) return;
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!plainInboxVisit(event)) return;
+    event.preventDefault();
+    onOpen(href);
+  };
+}
 
 function slotFor(router: object): ReturnSlot {
   let slot = slots.get(router);
@@ -204,6 +228,12 @@ export function canReturnFromNotice(router: object, noticeId: string, address: I
     receipt.cursor === address.cursor &&
     receipt.owner.isCurrent()
   );
+}
+
+export function confirmInboxDetailRead(router: object, noticeId: string, address: InboxPageQuery) {
+  if (address.selection !== 'unread' || !canReturnFromNotice(router, noticeId, address)) return;
+  const slot = slotFor(router);
+  if (slot.receipt) publish(slot, Object.freeze({ ...slot.receipt, markedRead: true }));
 }
 
 export function subscribeInboxReturn(router: object, listener: (receipt: InboxReturnReceipt | null) => void) {

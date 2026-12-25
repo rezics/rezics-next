@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { inboxLinkVisit } from './inbox-return';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
@@ -24,10 +25,18 @@ function status(choice: MuteChoice) {
 }
 
 export function mutedDiscussionsHref() {
-  return `/${getLocale()}/settings#watches`;
+  return `/${getLocale()}/settings#muted-discussions`;
 }
 
-export function DiscussionMuteActions({ choice, request }: { choice: MuteChoice; request: (muted?: boolean) => void }) {
+export function DiscussionMuteActions({
+  choice,
+  request,
+  onOpen,
+}: {
+  choice: MuteChoice;
+  request: (muted?: boolean) => void;
+  onOpen?: ((href: string) => void) | undefined;
+}) {
   const statusId = useId();
   const checkButton = useRef<HTMLButtonElement>(null);
   const busy = choice.kind === 'checking' || choice.kind === 'rechecking' || choice.kind === 'updating';
@@ -70,6 +79,7 @@ export function DiscussionMuteActions({ choice, request }: { choice: MuteChoice;
         <a
           data-inbox-muted-discussions=""
           href={mutedDiscussionsHref()}
+          onClick={inboxLinkVisit(mutedDiscussionsHref(), onOpen)}
           className="inline-flex min-h-11 items-center underline underline-offset-4"
         >
           {m.settings_muted_discussions_heading()}
