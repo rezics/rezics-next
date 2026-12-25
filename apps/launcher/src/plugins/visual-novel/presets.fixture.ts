@@ -1,6 +1,6 @@
 import type { VisualNovelPresets, VisualNovelPresetsApi } from '@rezics/launcher-contract';
 
-export function presetFixture(missing = false): VisualNovelPresetsApi {
+export function presetFixture(missing = false, argumentCount = 0): VisualNovelPresetsApi {
   const saved = new Map<string, VisualNovelPresets>();
   const translated = 'fede4729-ec74-4817-a80b-f68167671e50';
   function read(id: string): VisualNovelPresets {
@@ -19,7 +19,7 @@ export function presetFixture(missing = false): VisualNovelPresetsApi {
                 label: 'Coastal edition',
                 language: 'English',
                 patch: 'Harbor 1.4',
-                argumentCount: 0,
+                argumentCount,
                 ...(missing && { issue: 'The translated game file is missing.' }),
                 executable: folder + '/translated/story.exe',
                 workingDirectory: folder + '/translated',

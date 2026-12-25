@@ -271,3 +271,61 @@ export const SharedSaves: Story = {
     await expect(await canvas.findByRole('button', { name: 'Restore shared saves' })).toBeDisabled();
   },
 };
+
+export const FailedPreset: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const presets = presetFixture(false, 1);
+    let attempt = { state: 'failed' as const, exitCode: 23, finishedAt: Date.parse('2026-06-08T12:00:00Z') };
+    const listeners = new Set<(id: string) => void>();
+    let retried = false;
+    const id = 'game-night-train';
+    const initial = presets
+      .readVisualNovelPresets(id)
+      .then((value) => ({ presetId: value.active, outputSuppressed: true }));
+    return {
+      ...presets,
+      async readLastLaunchFailure(instance) {
+        return instance === id && !retried ? { ...attempt, visualNovelSetup: await initial, action: 'none' } : null;
+      },
+      async readLaunchReport(instance) {
+        if (instance !== id) return null;
+        const report = { signal: null, output: '', truncated: false };
+        if (!retried) return { ...report, ...attempt, visualNovelSetup: await initial, terminalSummaries: [attempt] };
+        const latest = { state: 'exited' as const, exitCode: 0, finishedAt: Date.now() };
+        return {
+          ...report,
+          ...latest,
+          visualNovelSetup: { presetId: null, outputSuppressed: false },
+          terminalSummaries: [latest, attempt],
+        };
+      },
+      onLaunchReportChanged(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      async launch(instance, _tracking, revision) {
+        const selected = await presets.readVisualNovelPresets(instance);
+        if (instance !== id || selected.revision !== revision) throw Error('Review the selected setup.');
+        retried = !selected.active;
+        if (!retried) attempt = { ...attempt, finishedAt: Date.now() };
+        for (const listener of listeners) listener(instance);
+        return {
+          sessionId: 'simulation',
+          instanceId: instance,
+          title: 'Night Train',
+          pid: 123,
+          startedAt: Date.now(),
+          destinations: [],
+        };
+      },
+    };
+  }),
+  play: async (context) => {
+    await ReadingAndSaves.play!(context);
+    await expect(await context.canvas.findByRole('region', { name: 'Last launch failure' })).toHaveTextContent(
+      'Coastal edition',
+    );
+  },
+};

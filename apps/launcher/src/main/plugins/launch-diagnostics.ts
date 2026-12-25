@@ -21,7 +21,14 @@ export function launchDiagnosticsDesktop(
       )
         return null;
       const { finishedAt, state, exitCode, issue } = last;
-      return { finishedAt, state, exitCode, ...(issue && { issue }), action: report.issue?.action ?? 'none' };
+      return {
+        finishedAt,
+        state,
+        exitCode,
+        ...(report.visualNovelSetup && { visualNovelSetup: report.visualNovelSetup }),
+        ...(issue && { issue }),
+        action: report.issue?.action ?? 'none',
+      };
     },
     async copyLaunchDiagnostic(id) {
       const diagnostic = await core.launchDiagnosticText(text(id));

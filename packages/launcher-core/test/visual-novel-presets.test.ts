@@ -86,18 +86,29 @@ test('switch translated and direct editions without moving the original installa
   await expect(make().launch(instance, before.revision)).rejects.toThrow('Launch setup changed');
   expect(saved.presets[0]).toMatchObject({ label: 'Translation', argumentCount: 4 });
   expect(JSON.stringify(saved)).not.toContain('synthetic-private');
-  expect(await make().launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
+  expect(await make().launch(instance)).toEqual({
+    presetId: saved.active,
+    executable: patched,
+    workingDirectory: work,
+    args,
+  });
   expect(await instances.visualNovel(id)).toEqual(instance);
   expect(await instances.saveRoots(instance)).toEqual([{ id: 'selected', path: saves }]);
   expect(JSON.stringify(await instances.list())).not.toContain('synthetic-private');
   const another = await edit(id, { action: 'save', label: 'Windowed', args: ['--windowed'] }, saved.revision);
   expect(await plugin.launch(instance)).toEqual({
+    presetId: another.active,
     executable: direct,
     workingDirectory: instance.workingDirectory,
     args: ['--windowed'],
   });
   const changed = await edit(id, { action: 'save', id: saved.active!, label: 'Renamed' }, another.revision);
-  expect(await plugin.launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
+  expect(await plugin.launch(instance)).toEqual({
+    presetId: saved.active,
+    executable: patched,
+    workingDirectory: work,
+    args,
+  });
   expect((await make().api.readVisualNovelPresets(id)).presets[0]).toMatchObject({
     language: 'English',
     patch: 'Harbor 1.4',
@@ -108,7 +119,12 @@ test('switch translated and direct editions without moving the original installa
   await instances.setLocalGameArchived(id, true, async () => {});
   await expect(read()).rejects.toThrow();
   await instances.setLocalGameArchived(id, false, async () => {});
-  expect(await make().launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
+  expect(await make().launch(instance)).toEqual({
+    presetId: saved.active,
+    executable: patched,
+    workingDirectory: work,
+    args,
+  });
   const cleared = await edit(
     id,
     {
@@ -124,6 +140,7 @@ test('switch translated and direct editions without moving the original installa
     active.revision,
   );
   expect(await plugin.launch(instance)).toEqual({
+    presetId: cleared.active,
     executable: direct,
     workingDirectory: instance.workingDirectory,
     args: [],

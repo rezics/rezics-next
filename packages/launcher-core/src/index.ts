@@ -1672,6 +1672,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 );
                 return trackHandoff(observation, snapshot, recording, completeSession);
               }
+              if (instance.kind === 'visual-novel')
+                recording.visualNovelSetup(preset?.presetId ?? null, args.length > 0);
               child = spawn(executable, args, {
                 shell: false,
                 cwd,
