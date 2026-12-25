@@ -9,6 +9,7 @@ import { CurrentSubjectOffersRegion as SubjectOffersRegion } from '../../../rout
 import { formatMinorAmount } from '../../../checkout/money';
 import {
   subjectOfferFixture,
+  unavailableOffersSubjectId,
   subjectOffersStoryPage,
   type SubjectPurchaseStoryState,
 } from '../../../kernel/fake/subject-offers';
@@ -58,9 +59,10 @@ function PurchaseStory({
     return queryClient;
   });
   const locale = getLocale();
+  const subjectId = actualAdapter ? unavailableOffersSubjectId : subjectOfferFixture.targetSubjectId;
   setStoryRequestContext({
     visitor: signedIn ? 'Signed In' : 'Signed Out',
-    url: `/${locale}/subjects/${subjectOfferFixture.targetSubjectId}`,
+    url: `/${locale}/subjects/${subjectId}`,
   });
   return (
     <QueryClientProvider client={client}>
@@ -74,9 +76,7 @@ function PurchaseStory({
           <main className="min-h-screen min-w-0 bg-background p-4 sm:p-8">
             <header className="max-w-4xl min-w-0">
               <h1 className="text-2xl font-semibold">The Little Prince</h1>
-              <SubjectPurchaseSlot
-                context={{ subjectId: subjectOfferFixture.targetSubjectId, subjectType: 'schema:Book', locale }}
-              />
+              <SubjectPurchaseSlot context={{ subjectId, subjectType: 'schema:Book', locale }} />
             </header>
           </main>
         </FeatureSlotsProvider>
@@ -234,7 +234,9 @@ export const ActualAdapterUnavailable: Story = {
   render: () => <PurchaseStory actualAdapter signedIn />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('alert')).toHaveTextContent(m.subject_purchase_unavailable());
+    const alert = await view.findByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveTextContent(m.subject_purchase_unavailable());
     await expect(view.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
     await expect(
       view.queryByRole('link', { name: m.subject_purchase_review_offer({ title: subjectOfferFixture.title }) }),

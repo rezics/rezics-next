@@ -15647,6 +15647,7 @@
   "subject_purchase_channels": "購入先を選ぶ",
   "subject_purchase_cursor_error": "このページから続けることはできません。最初のページからやり直してください。",
   "subject_purchase_denied": "現在のアクセス権ではこれらのオファーを表示できません。",
+  "subject_purchase_empty": "現在、REZICS での販売はありません。",
   "subject_purchase_heading": "この項目の販売オファー",
   "subject_purchase_native": "REZICS で購入",
   "subject_purchase_next": "次のオファー",

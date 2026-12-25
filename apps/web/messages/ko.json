@@ -15647,6 +15647,7 @@
   "subject_purchase_channels": "구매처 선택",
   "subject_purchase_cursor_error": "이 페이지에서 이어서 볼 수 없습니다. 첫 페이지부터 다시 시작하세요.",
   "subject_purchase_denied": "현재 접근 권한으로는 이 구매 제안을 볼 수 없습니다.",
+  "subject_purchase_empty": "현재 REZICS에 등록된 판매 상품이 없습니다.",
   "subject_purchase_heading": "이 항목의 구매 제안",
   "subject_purchase_native": "REZICS에서 구매",
   "subject_purchase_next": "다음 구매 제안",

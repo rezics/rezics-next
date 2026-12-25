@@ -1,7 +1,5 @@
 import type { SubjectOffer, SubjectOffersData } from '../../checkout/subject-offers';
 import type { FakeRoute } from '../fake-modules';
-import { isBookShowcase } from '../fixtures/book-showcase';
-import { isClassicBookSubject } from '../fixtures/classic-books';
 import offer from '../recorded/offer.json';
 import { fixedEditionTerms } from './entitlements';
 import { recordedStripeUnit } from './creator-offers';
@@ -62,14 +60,14 @@ export function subjectOffersStoryPage(state: SubjectPurchaseStoryState): Subjec
   };
 }
 
-// The book showcase authors no offers. Other subjects retain the explicit negative transport example.
+// Only the transport failure story uses this subject. Ordinary subjects without a shop have no listings.
+export const unavailableOffersSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000009502';
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/offers$/,
     story: ({ match, request }) => {
-      if (!isBookShowcase(match?.[1]) && !isClassicBookSubject(match?.[1]))
-        return { status: 503, code: 'dependency_unavailable' };
+      if (match?.[1] === unavailableOffersSubjectId) return { status: 503, code: 'dependency_unavailable' };
       if (new URL(request.url).searchParams.has('cursor')) return { status: 400, code: 'invalid_cursor' };
       return { status: 200, offers: [], next: null, projectionState: 'ready' };
     },
