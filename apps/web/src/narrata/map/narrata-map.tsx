@@ -71,6 +71,7 @@ export interface NarrataMapProps {
 
 const fitOptions = { padding: '10%', maxZoom: 1 } as const;
 const denseThreshold = 100;
+const resultBatch = 40;
 const viewportDuration = 160;
 
 type FlowNodeData = {
@@ -177,6 +178,7 @@ function MapCanvas({
   const search = useRef<HTMLInputElement>(null);
   const denseControls = useRef<DenseMapControls>(null);
   const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(resultBatch);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
   const regionId = useId();
   const flow = useReactFlow<FlowNode, FlowEdge>();
@@ -284,10 +286,14 @@ function MapCanvas({
     () => (needsLocator ? nodes.map(({ id, title }) => ({ id, title, index: title.toLocaleLowerCase() })) : []),
     [needsLocator, nodes],
   );
-  const matches = useMemo(() => {
+  const filtered = useMemo(() => {
     const text = query.trim().toLocaleLowerCase();
-    return searchable.filter(({ index }) => index.includes(text)).slice(0, 12);
+    return searchable.filter(({ index }) => index.includes(text));
   }, [query, searchable]);
+  const matches = useMemo(() => filtered.slice(0, limit), [filtered, limit]);
+  const showMore = () => {
+    if (limit < filtered.length) setLimit(limit + resultBatch);
+  };
   const baseEdges = useMemo(() => {
     if (dense) return [];
     const rankBottoms = new Map<number, number>();
@@ -365,11 +371,18 @@ function MapCanvas({
           itemToStringLabel={(item) => item.title}
           itemToStringValue={(item) => item.id}
           onInputValueChange={(text, details) => {
-            if (details.reason === 'input-change' || details.reason === 'input-clear') setQuery(text);
+            if (details.reason === 'input-change' || details.reason === 'input-clear') {
+              setQuery(text);
+              setLimit(resultBatch);
+            }
+          }}
+          onItemHighlighted={(item) => {
+            if (item && item === matches.at(-1)) showMore();
           }}
           onValueChange={(item) => {
             if (!item || !search.current) return;
             setQuery('');
+            setLimit(resultBatch);
             center(item.id);
             onActivate(item.id, search.current);
           }}
@@ -382,9 +395,18 @@ function MapCanvas({
           />
           <ComboboxContent>
             <ComboboxEmpty>{overview ? labels.noMatches : labels.noChaptersFound}</ComboboxEmpty>
-            <ComboboxList>
+            <ComboboxList
+              onScroll={({ currentTarget: list }) => {
+                if (list.scrollHeight - list.scrollTop - list.clientHeight < 80) showMore();
+              }}
+            >
               {(item: (typeof matches)[number]) => (
-                <ComboboxItem key={item.id} value={item}>
+                <ComboboxItem
+                  key={item.id}
+                  value={item}
+                  className="min-h-11 wrap-anywhere"
+                  aria-setsize={filtered.length}
+                >
                   {item.title}
                 </ComboboxItem>
               )}
