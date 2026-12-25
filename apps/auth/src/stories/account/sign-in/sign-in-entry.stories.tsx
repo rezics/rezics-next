@@ -12,7 +12,7 @@ import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { observeLocaleComponent } from '../../../locale-observation';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
-import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
+import { accountChoice, button, fill, readerAccount, waitFor } from '../../support/auth-story';
 import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
 
 export default {
@@ -189,7 +189,7 @@ export const InterruptedSelection = {
   render: () => <Page mode="interrupted" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     (
-      await waitFor(() => button(canvasElement, 'Alex Chen international-reading-community.editor@west.example.test'))
+      await waitFor(() => accountChoice(canvasElement, 'international-reading-community.editor@west.example.test'))
     ).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_login_saved_unknown()));
   },
@@ -199,10 +199,10 @@ export const SavedAccountsUnavailable = { render: () => <Page mode="list-failed"
 export const ManageSavedAccounts = {
   render: () => <Page mode="saved" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await waitFor(() => button(canvasElement, 'Alex Chen alex@east.example.test'));
+    await waitFor(() => accountChoice(canvasElement, 'alex@east.example.test'));
     button(canvasElement, m.auth_login_manage())!.click();
     await waitFor(() => button(canvasElement, m.auth_factor_done()));
-    if (button(canvasElement, 'Alex Chen alex@east.example.test'))
+    if (accountChoice(canvasElement, 'alex@east.example.test'))
       throw new Error('Account selection remained active during sign-out management');
   },
 };

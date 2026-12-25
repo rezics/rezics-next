@@ -6,7 +6,7 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { creationFixture, button, dom, fill, flush, open, send } from './creation-page-fixture';
+import { creationFixture, accountChoice, button, dom, fill, flush, open, send } from './creation-page-fixture';
 import { Route } from '../src/routes/login';
 import { m } from '../src/paraglide/messages.js';
 import { initializeDocumentLocale } from '../src/locale-observation';
@@ -334,7 +334,7 @@ test.each(['b', 'a'] as const)('choosing saved account b requires review with ac
       }),
     ),
   );
-  await p.click('b@example.test');
+  await flush(() => accountChoice(p.host, 'b@example.test')!.click());
   expect(p.calls[1]?.body).toEqual({ action: 'select', current: 'first', target: 'second' });
   await flush(() => p.calls[1]!.resolve(Response.json({})));
   await flush(() => p.reads[1]!.resolve(Response.json(advice(active))));

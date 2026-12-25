@@ -261,7 +261,6 @@ function BrowserChoices({
               <Button
                 key={other.id}
                 variant="ghost"
-                aria-label={signInLabel(other)}
                 className="h-auto rounded-none border-0 border-b border-border px-2 py-2.5 last:border-0 sm:px-4 [&>span]:w-full"
                 disabled={pending}
                 onClick={() => onSaved('select', other.id)}
