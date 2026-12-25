@@ -4,14 +4,15 @@ import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { access } from './messages';
 import { NewItem, destinations } from './new-item';
-import { SiteLoginPicker } from './site-login-picker';
+import { Account, SiteLoginPicker } from './site-login-picker';
 import { PasswordChange } from './login-password';
 import { origin } from './site-origin';
 import { matchesLogin, logins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
-import { Prompt, useClient } from './ui';
+import { ProfileIdentity } from './vault-profile';
+import { CancelPrompt, Prompt, useClient } from './ui';
 
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
 type Request = Target | string | undefined;
@@ -19,7 +20,11 @@ export const expiredSiteRequest =
   'The page changed or the request expired. Return to the login page and choose Vault in the toolbar to try again.';
 const unsupported =
   'Vault cannot access this page. Check that the HTTPS page has loaded and that extensions are allowed on this site, then open Vault again.';
-const noForm = 'Vault could not find a single supported login form. Check the page and enter your login manually.';
+const noForm =
+  'Vault could not find a single supported login form. Check that the fields are empty or enter your login manually.';
+const noSignup =
+  'Your login is saved. Vault needs an empty username or email field and one or two empty new-password fields on a supported sign-up form. Use the saved login in Vault to finish manually.';
+type Purpose = 'login' | 'signup';
 
 let request: Request;
 let generation = 0;
@@ -73,7 +78,7 @@ if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extens
 
 // Chrome serializes this function into the isolated world of the original document.
 // Inspect form structure only. Return a status, never page data.
-function fill(target: Target, username: string, password: string) {
+function fill(target: Target, username: string, password: string, purpose: Purpose) {
   const navigation = (window as Window & { navigation?: { currentEntry?: { id: string } } }).navigation;
   if (
     window.top !== window ||
@@ -88,7 +93,9 @@ function fill(target: Target, username: string, password: string) {
   const passwords = inputs.filter((input) => input.type === 'password');
   const secret = passwords[0];
   const form = secret?.form;
-  if (!secret || passwords.length !== 1 || !form) return false;
+  const signup = purpose === 'signup';
+  if (!secret || !form || passwords.length > (signup ? 2 : 1) || passwords.some((input) => input.form !== form))
+    return false;
   // Named controls can shadow HTMLFormElement properties, including action and target.
   const attribute = (name: string) => Element.prototype.getAttribute.call(form, name);
   if (attribute('method')?.toLowerCase() !== 'post') return false;
@@ -109,18 +116,31 @@ function fill(target: Target, username: string, password: string) {
     ).some((button) => button.form === form)
   )
     return false;
+  const incompatible = signup ? 'current-password' : 'new-password';
+  if (
+    inputs.some(
+      (input) =>
+        input.form === form && input.getAttribute('autocomplete')?.toLowerCase().split(/\s+/).includes(incompatible),
+    )
+  )
+    return false;
   const accounts = inputs.filter((input) => input.form === form && (input.type === 'text' || input.type === 'email'));
   const account = accounts[0];
   if (!account || accounts.length !== 1) return false;
-  function usable(input: HTMLInputElement, fields: string[]) {
+  const inert = document.implementation.createHTMLDocument();
+  function usable(input: HTMLInputElement, fields: string[], length: number) {
+    if (length < input.minLength || (input.maxLength >= 0 && length > input.maxLength)) return false;
     const rect = input.getBoundingClientRect();
     const tokens = (input.getAttribute('autocomplete') ?? '')
       .trim()
       .toLowerCase()
       .split(/\s+/)
-      .filter((v) => v !== 'webauthn');
+      .filter((v) => signup || v !== 'webauthn');
     const hint = tokens.at(-1);
-    if (hint && hint !== 'on' && hint !== 'off' && !fields.includes(hint)) return false;
+    if (signup) {
+      // Unspecified and mixed purposes are ambiguous on a registration page.
+      if (tokens.length !== 1 || !hint || !fields.includes(hint)) return false;
+    } else if (hint && hint !== 'on' && hint !== 'off' && !fields.includes(hint)) return false;
     if (
       !Node.prototype.contains.call(form, input) ||
       input.matches(':disabled, [readonly]') ||
@@ -134,12 +154,23 @@ function fill(target: Target, username: string, password: string) {
       const style = getComputedStyle(node);
       if (style.visibility !== 'visible' || style.opacity === '0' || style.display === 'none') return false;
     }
-    return true;
+    // Chromium clones the live input state. Check emptiness without reading the value
+    // or changing attributes in the source form. The probe never joins a live document.
+    const probe = inert.importNode(input, false);
+    probe.required = true;
+    return probe.validity.valueMissing;
   }
-  if (!usable(account, ['username', 'email']) || !usable(secret, ['current-password'])) return false;
+  if (
+    /[\r\n]/.test(username) ||
+    /[\r\n]/.test(password) ||
+    !usable(account, ['username', 'email'], username.length) ||
+    !passwords.every((input) => usable(input, [signup ? 'new-password' : 'current-password'], password.length))
+  )
+    return false;
+  // Check the entire form before the first write. Only explicit sign-up consent allows a second field.
   account.value = username;
-  secret.value = password;
-  for (const input of [account, secret]) input.dispatchEvent(new Event('input', { bubbles: true }));
+  for (const input of passwords) input.value = password;
+  for (const input of [account, ...passwords]) input.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 }
 
@@ -147,7 +178,7 @@ type SiteActions = {
   active: () => boolean;
   state: State;
   site: string;
-  confirm: (login: Login) => Promise<void>;
+  confirm: (login: Login, purpose?: Purpose) => Promise<void>;
   dismiss: () => void;
 };
 
@@ -163,10 +194,14 @@ function Choose({
   password,
   update,
   restore,
+  created,
+  saved,
 }: SiteActions & {
   password: (login: Login) => void;
   update: (login: Login, signal: AbortSignal) => Promise<void>;
   restore: boolean;
+  created?: string;
+  saved?: ReactNode;
   current?: View;
   createVault?: () => void;
   edit: (draft: Draft) => void;
@@ -178,16 +213,17 @@ function Choose({
     const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('button')?.focus());
     return () => cancelAnimationFrame(frame);
   }, [restore]);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<Purpose>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
   const views = destinations(state);
   const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
+  const signup = matches.find((login) => login.id === created && login.initial && !login.readOnly);
   useEffect(() => {
-    if (!matches.length) setOpen(false);
-  }, [matches.length]);
+    if (!matches.length || (open === 'signup' && !signup)) setOpen(undefined);
+  }, [matches.length, signup, open]);
 
   async function run(login: Login, action: () => Promise<void>) {
     if (busy || document.hidden || !active()) return;
@@ -208,6 +244,12 @@ function Choose({
         <p className="font-medium">
           {denied ? 'Logins blocked for' : 'Logins for'} <bdi>{site}</bdi>
         </p>
+        {!denied && saved && (
+          <p role="status" className="mt-1 text-sm">
+            {created && !signup ? 'The new login or its access changed. Review it in Vault.' : saved}
+            {signup && <bdi className="block font-medium">{signup.username}</bdi>}
+          </p>
+        )}
         {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
         {!denied && !matches.length && (!create || state.vaults.some((vault) => vault.heads.length > 0)) && (
           <p className="text-muted-foreground">
@@ -223,13 +265,26 @@ function Choose({
           </p>
         )}
       </div>
+      {signup && (
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            if (!active()) return;
+            setFailed(undefined);
+            setOpen('signup');
+          }}
+        >
+          Review sign-up
+        </Button>
+      )}
       {!!matches.length && (
         <Button
           disabled={busy}
           onClick={() => {
             if (active()) {
               setFailed(undefined);
-              setOpen(true);
+              setOpen('login');
             }
           }}
         >
@@ -254,13 +309,39 @@ function Choose({
       <Button variant="ghost" disabled={busy} onClick={dismiss}>
         Dismiss
       </Button>
-      {open && !!matches.length && (
+      {open === 'signup' && signup && (
+        <Prompt
+          title="Review sign-up"
+          description={<bdi className="wrap-anywhere font-semibold text-foreground">{site}</bdi>}
+          close={() => setOpen(undefined)}
+        >
+          <div className="grid gap-4">
+            <ProfileIdentity state={state} />
+            <div className="rounded-lg bg-muted p-3">
+              <Account login={signup} review />
+            </div>
+            <p>
+              Vault will fill the username and new password, including the confirmation field if present. All fields
+              must be empty.
+            </p>
+            <p>The site can read these details immediately. Review and submit the form yourself.</p>
+            {failed === signup.id && <p role="alert">Could not fill this form. Your login is saved in Vault.</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              {!busy && <CancelPrompt />}
+              <Button disabled={busy} onClick={() => void run(signup, () => confirm(signup, 'signup'))}>
+                Fill sign-up form
+              </Button>
+            </div>
+          </div>
+        </Prompt>
+      )}
+      {open === 'login' && !!matches.length && (
         <SiteLoginPicker
           site={site}
           matches={matches}
           busy={busy}
           failed={failed}
-          close={() => setOpen(false)}
+          close={() => setOpen(undefined)}
           edit={(login, signal) => void run(login, () => update(login, signal))}
           password={(login) => {
             if (active() && !document.hidden && !document.documentElement.hasAttribute('data-vault-covered'))
@@ -282,7 +363,7 @@ export type SiteRequest = Omit<SiteActions, 'state' | 'site'> & {
 export function useSiteRequest(): SiteRequest {
   const client = useClient();
   const target = useSyncExternalStore(subscribe, () => request);
-  async function confirm(selected: Login) {
+  async function confirm(selected: Login, purpose: Purpose = 'login') {
     if (typeof target !== 'object' || request !== target || document.hidden) return;
     try {
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
@@ -295,6 +376,7 @@ export function useSiteRequest(): SiteRequest {
         !current ||
         current.username !== selected.username ||
         !matchesLogin(entry, current, target.origin) ||
+        (purpose === 'signup' && (current.readOnly || entry.parents.length !== 0)) ||
         document.hidden ||
         document.documentElement.hasAttribute('data-vault-covered') ||
         tab.pendingUrl ||
@@ -309,11 +391,11 @@ export function useSiteRequest(): SiteRequest {
         target: { tabId: target.tabId, documentIds: [target.documentId] },
         world: 'ISOLATED',
         func: fill,
-        args: [target, current.username, entry.value.secret],
+        args: [target, current.username, entry.value.secret, purpose],
       });
       if (request !== target) return;
       if (frame?.frameId !== 0 || frame.documentId !== target.documentId || !frame.result) {
-        publish(noForm);
+        publish(purpose === 'signup' ? noSignup : noForm);
         return;
       }
       publish();
@@ -351,7 +433,13 @@ export function SiteLogins({
 }: SiteRequest & { state: State; view?: View; createVault?: () => void }) {
   const client = useClient();
   const key = requestKey ?? site;
-  const [editor, setEditor] = useState<{ key?: string; password?: Login; draft?: Draft; saved?: ReactNode }>();
+  const [editor, setEditor] = useState<{
+    key?: string;
+    password?: Login;
+    draft?: Draft;
+    saved?: ReactNode;
+    created?: string;
+  }>();
   const draft = editor?.draft;
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
@@ -413,7 +501,21 @@ export function SiteLogins({
         draft={draft}
         close={close}
         done={() => {
+          // Bind the shortcut to the first saved revision and this request. No draft secret survives.
+          const created =
+            !draft.parents.length && site && editor.key === key && draft.site?.origin === site
+              ? logins(client.snapshot(), site).find(
+                  (login) =>
+                    login.item === draft.item &&
+                    login.vaultId === destination.directory.id &&
+                    login.epoch === destination.directory.epoch &&
+                    login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
+                    login.initial &&
+                    !login.readOnly,
+                )
+              : undefined;
           setEditor({
+            created: created?.id,
             key: editor.key,
             saved: draft.parents.length ? (
               'Login updated'
@@ -445,26 +547,21 @@ export function SiteLogins({
     );
   if (!site) return null;
   return (
-    <>
-      {!blocked(state, site) && editor?.key === key && editor?.saved && (
-        <p role="status" className="wrap-anywhere">
-          {editor.saved}
-        </p>
-      )}
-      <Choose
-        restore={editor?.key === key}
-        password={(password) => setEditor({ key, password })}
-        update={update}
-        active={active}
-        key={key}
-        site={site}
-        dismiss={dismiss}
-        confirm={confirm}
-        edit={edit}
-        state={state}
-        current={view}
-        createVault={createVault}
-      />
-    </>
+    <Choose
+      saved={editor?.key === key ? editor?.saved : undefined}
+      restore={editor?.key === key}
+      created={editor?.key === key ? editor?.created : undefined}
+      password={(password) => setEditor({ key, password })}
+      update={update}
+      active={active}
+      key={key}
+      site={site}
+      dismiss={dismiss}
+      confirm={confirm}
+      edit={edit}
+      state={state}
+      current={view}
+      createVault={createVault}
+    />
   );
 }
