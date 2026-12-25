@@ -9,7 +9,7 @@ import { PendingPage } from '../../../shell/pending';
 import { createBooksPreview, type SampleBookWork } from '../../../zones/previews/books';
 import { followZoneHome } from '../zone-navigation';
 import { zonePreviewState, ZonePreview } from '../preview';
-import { openPreviewCatalogue } from './preview-statistic';
+import { catalogueField, openPreviewCatalogue } from './preview-statistic';
 
 const SampleBookOverview = lazy(() =>
   import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
@@ -164,7 +164,7 @@ export const IndexBookReturn: Story = {
     expect(back).toHaveAttribute('href', `${zonePath}/works?q=chamber#entry-work-dream-of-the-red-chamber`);
     await follow(back);
     await heading('All Books');
-    expect(canvas.getByRole('searchbox', { name: 'Search' })).toHaveValue('chamber');
+    await waitFor(() => expect(catalogueField(canvasElement)).toHaveValue('chamber'));
     const returnedBook = canvas.getByRole('link', { name: title });
     const entry = returnedBook.closest('li');
     expect(entry).toHaveAttribute('id', 'entry-work-dream-of-the-red-chamber');

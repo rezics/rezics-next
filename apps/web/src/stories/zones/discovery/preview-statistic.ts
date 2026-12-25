@@ -2,6 +2,19 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { SampleZone } from '../../../zones/previews/sample-page';
 
+export function catalogueField(canvasElement: HTMLElement) {
+  const input = canvasElement.querySelector<HTMLInputElement>('[data-header-search] input[type="search"]');
+  if (!input) throw new Error('The catalogue should own the header search.');
+  return input;
+}
+
+export async function searchCatalogue(canvasElement: HTMLElement, query: string) {
+  await userEvent.keyboard('{Control>}k{/Control}');
+  await waitFor(() => expect(catalogueField(canvasElement)).toHaveFocus());
+  await userEvent.keyboard(query);
+  await userEvent.keyboard('{Enter}');
+}
+
 /** Open the count by keyboard and compare it with the whole catalogue, including later result pages. */
 export async function openPreviewCatalogue(canvasElement: HTMLElement, zone: SampleZone, path: string, label: string) {
   const catalogue = zone.pages.get(path)?.catalogue;
@@ -19,7 +32,8 @@ export async function openPreviewCatalogue(canvasElement: HTMLElement, zone: Sam
   await expect(await main.findByRole('heading', { level: 1, name: catalogue.title })).toBeVisible();
   await expect(await main.findByText(`${count} ${count === 1 ? 'result' : 'results'}`)).toBeVisible();
   await waitFor(() => {
-    expect(main.getByRole('searchbox', { name: 'Search' })).toHaveValue('');
+    expect(main.queryByRole('searchbox', { name: 'Search' })).toBeNull();
+    expect(catalogueField(canvasElement)).toHaveValue('');
     expect(main.getByRole('combobox', { name: 'Sort' })).toHaveValue('');
     expect(main.queryByRole('link', { name: 'Clear filters' })).toBeNull();
   });
