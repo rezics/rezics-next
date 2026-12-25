@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { createPurchaseReaderOrigin, purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { Exposure } from '../kernel/exposure';
@@ -353,6 +354,9 @@ function OrderLifetime({
         <SubjectCover data={order.subject} />
         <div className="min-w-0 space-y-1.5">
           <ReceiptTitle title={order.title} primary />
+          <p className="text-xs text-muted-foreground">
+            {m.order_reference()} <span className="font-mono">{shortenIdentifier(order.id)}</span>
+          </p>
           {order.subject.subject.title !== order.title && <ReceiptTitle title={order.subject.subject.title} />}
           <dl className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
             <dt className="text-muted-foreground">{m.order_ordered_at()}</dt>

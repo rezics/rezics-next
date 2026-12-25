@@ -59,40 +59,51 @@ test('Orders use shared items with captured historical money and distinct settle
       const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(order.createdAt),
       );
-      expect(links[0]!.getAttribute('aria-label')).toBe(`${order.title} · ${m.orders_status_paid()} · ${placed}`);
+      expect(links[0]!.getAttribute('aria-label')).toBe(
+        `${order.title} · ${m.orders_status_paid()} · ${placed} · ${order.id.slice(0, 4)}…${order.id.slice(-6)} · ${m.order_receipt()}`,
+      );
       expect(links[0]!.getAttribute('href')).toBe(`/${locale}/orders/${order.id}`);
       expect(row.querySelector('li, a a, a button, img')).toBeNull();
 
-      const definitions = [...row.querySelectorAll('[data-content-item-slot="metadata"] dt')].map((term) => [
-        term.textContent,
-        term.nextElementSibling?.textContent,
-      ]);
-      expect(definitions).toEqual([
-        [m.orders_status_label(), m.orders_status_paid()],
-        [
-          m.orders_entitlement_label(),
-          order.entitlementId ? m.orders_entitlement_recorded() : m.orders_entitlement_none(),
-        ],
-        [m.order_ordered_at(), placed],
-      ]);
+      expect(row.textContent).toContain(
+        order.entitlementId ? m.orders_entitlement_recorded() : m.orders_entitlement_none(),
+      );
+      expect(row.textContent).toContain(m.orders_status_paid());
+      expect(row.textContent).toContain(placed);
       expect(row.querySelector('time')?.getAttribute('datetime')).toBe(order.createdAt);
     }
 
-    const zeroPrice = rows[0]!.querySelector('[data-content-item-slot="trailing"] p')!;
+    const zeroPrice = rows[0]!.querySelector('[data-content-item-slot="trailing"]')!;
     expect(zeroPrice.querySelector('strong')?.textContent).toBe(
       new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' }).format(0),
     );
-    expect(zeroPrice.lastElementChild?.textContent).toBe(`USD · ${m.commerce_before_tax()}`);
-    const unknownPrice = rows[1]!.querySelector('[data-content-item-slot="trailing"] p')!;
+    expect(zeroPrice.textContent).toContain(m.commerce_before_tax());
+    const unknownPrice = rows[1]!.querySelector('[data-content-item-slot="trailing"]')!;
     expect(unknownPrice.querySelector('strong')?.textContent).toBe(
       m.money_raw_minor_unknown_unit({ amount: '123456', currency: 'JPY' }, { locale }),
     );
-    expect(unknownPrice.lastElementChild?.textContent).toBe(`JPY · ${m.commerce_tax_unknown()}`);
+    expect(unknownPrice.textContent).toContain(m.commerce_tax_unknown());
 
     const continuation = window.document.querySelector(`nav[aria-label="${m.orders_pagination()}"] a`)!;
     expect(continuation.textContent).toBe(m.buyer_history_next());
     expect(continuation.getAttribute('href')).toBe(`/${locale}/orders?cursor=${encodeURIComponent(cursor)}`);
     expect(new URL(continuation.getAttribute('href')!, window.location.href).searchParams.get('cursor')).toBe(cursor);
+    // Even repeated attempts with matching short references keep distinct, private links.
+    const repeats = ['0192f3a0-6c1e-7b2a-9d4e-000000000002', '0192f3a0-6c1e-7b2a-9d4f-000000000002'].map((id) => ({
+      ...zero,
+      id,
+    }));
+    window.document.body.innerHTML = renderToStaticMarkup(
+      <OrdersPage page={{ orders: repeats, next: null }} locale={locale} />,
+    );
+    const labels = [...window.document.querySelectorAll('[data-order-row] a')].map((link) =>
+      link.getAttribute('aria-label'),
+    );
+    expect(new Set(labels).size).toBe(2);
+    for (const repeat of repeats) {
+      expect(window.document.body.textContent).not.toContain(repeat.id);
+      expect(labels.join(' ')).not.toContain(repeat.id);
+    }
   } finally {
     setLocale(previousLocale, { reload: false });
     await window.happyDOM.close();

@@ -20,7 +20,12 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   A changed revision requires a fresh review. When Commerce confirms an existing purchase or an unresolved
   payment, explain that no new order was placed. Offer each disclosed record separately. Missing read scope
   can leave neither link available without making the purchase retryable.
-- Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
+- Orders identifies each payment by its recorded title, settlement, placement time and compact order
+  reference. Keep full references in receipt details. The list only has recorded unit prices, so label
+  their tax basis and reserve paid totals for the receipt. The row opens the exact payment check, failure
+  details or receipt. Only the admitted detail can confirm current access. Returning to the same orders
+  window focuses the matching receipt link or the list heading if the order has moved.
+  Purchased access
   identifies each grant by the disclosed Subject, grant time and current state. Both lists use the captured
   delivery scope from the sale. Where the same title and scope cover different resources on this page, show
   their compact references as in offer comparison and distinguish the links. Each row opens its own exact

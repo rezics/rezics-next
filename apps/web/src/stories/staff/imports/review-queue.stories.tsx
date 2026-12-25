@@ -46,7 +46,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Compare a publication date opens the signed-in catalogue review route. Compare the dates and sources, accept the suggestion and review the public selection separately. The exact proposal and queue share a recorded visit. Change the language in the toolbar.',
+          'Choose Wikidata and Global to compare the publication date of The Little Prince. Search for Book editors to try a named Context. Compare the dates and sources, accept the suggestion and review the public selection separately. The exact proposal and queue share a recorded visit. Change the language in the toolbar.',
       },
     },
   },
@@ -374,7 +374,7 @@ export const NamedCurrentContext: Story = {
     const canvas = within(canvasElement);
     const label = pickText(fixture.editorial.labels, getLocale()).text;
     await userEvent.click(canvas.getByRole('button', { name: 'Wikidata' }));
-    await expect(canvas.getByRole('combobox', { name: m.prq_source() })).toHaveValue('wikidata');
+    await expect(canvas.getByRole('button', { name: 'Wikidata' })).toHaveAttribute('aria-pressed', 'true');
     const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
     await userEvent.type(search, 'Book');
     await userEvent.keyboard('{Enter}');
@@ -453,7 +453,7 @@ export const ResumeContext: Story = {
     const other = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
     const cursor = 'opaque+/directory==';
     fixture.setDirectory([], cursor);
-    await userEvent.type(canvas.getByRole('combobox', { name: m.prq_source() }), 'wikidata');
+    await userEvent.click(canvas.getByRole('button', { name: 'Wikidata' }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.provider_scope_search() }), 'Book{Enter}');
     const next = await canvas.findByRole('button', { name: m.setup_context_next() });
     fixture.setDirectory([other, fixture.editorial]);

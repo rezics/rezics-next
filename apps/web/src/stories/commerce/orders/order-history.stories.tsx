@@ -3,7 +3,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { OrdersPage } from '../../../checkout/orders-page';
 import type { BuyerOrder, BuyerOrderPage } from '../../../checkout/orders';
 import { prepareSimilarPurchases } from '../entitlements/purchased-reader';
-import { receiptStoryMoney, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
+import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
+import { receiptStoryMoney, setReceiptMoneyStory, showOrderAttempts } from '../../../kernel/fake/checkout';
 import paid from '../../../kernel/recorded/order-paid.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -78,7 +79,13 @@ export const History: Story = {
 };
 function prepareOrderHistory() {
   setReceiptMoneyStory(true);
-  return () => setReceiptMoneyStory(false);
+  setEntitlementStoryMode('mapped');
+  const end = showOrderAttempts();
+  return () => {
+    end();
+    setEntitlementStoryMode('active');
+    setReceiptMoneyStory(false);
+  };
 }
 
 export const YourOrders: Story = {
@@ -111,6 +118,8 @@ export const InspectReceiptAndReturn: Story = {
     );
     await userEvent.click(main.getByRole('link', { name: m.nav_orders() }));
     await expect(await canvas.findByRole('heading', { name: m.orders_heading(), level: 1 })).toBeVisible();
+    const returned = await canvas.findByRole('link', { name: new RegExp(order.title) });
+    await expect(returned).toHaveFocus();
     for (const status of [m.orders_status_failed(), m.orders_status_paid(), m.orders_status_pending()]) {
       await expect(canvas.getByText(status, { exact: true })).toBeVisible();
     }

@@ -1,3 +1,4 @@
+import { Globe, Search } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -199,7 +200,7 @@ export function ProviderContextChoiceField({
   return (
     <FieldSet
       ref={field}
-      className="col-span-full flex min-w-0 flex-col gap-2 @min-[56rem]/queue:col-span-1"
+      className="flex min-w-0 flex-col gap-2"
       aria-busy={resolving || phase === 'loading'}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && selected && open && !event.nativeEvent.isComposing) {
@@ -208,9 +209,11 @@ export function ProviderContextChoiceField({
         }
       }}
     >
-      <FieldLegend className="sr-only">{m.provider_scope_context({}, o)}</FieldLegend>
+      <FieldLegend className={selected ? 'sr-only' : 'flex min-h-8 items-center text-sm font-medium'}>
+        {m.provider_scope_context({}, o)}
+      </FieldLegend>
       {selected && (
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="min-w-0 flex-1 basis-44">
             <p className="text-sm font-medium wrap-anywhere" role="status">
               {m.provider_scope_selected({ label: selected.label }, o)}
@@ -248,11 +251,24 @@ export function ProviderContextChoiceField({
       )}
       {open && (
         <>
-          <div className="flex flex-wrap items-end gap-2">
+          <Button
+            className="ui-control w-full"
+            type="button"
+            variant="outline"
+            disabled={selected?.id === globalReviewContext}
+            onClick={() => void choose(globalReviewContext)}
+          >
+            <Globe aria-hidden className="size-4" />
+            {m.prq_global({}, o)}
+          </Button>
+          <div className="flex items-center gap-2">
             <Field className="min-w-0 flex-1 basis-40" data-invalid={phase === 'query'}>
-              <FieldLabel htmlFor={id}>{m.provider_scope_search({}, o)}</FieldLabel>
+              <FieldLabel className="sr-only" htmlFor={id}>
+                {m.provider_scope_search({}, o)}
+              </FieldLabel>
               <Input
                 id={id}
+                placeholder={m.provider_scope_search({}, o)}
                 data-choice-focus="search"
                 value={query}
                 maxLength={256}
@@ -276,16 +292,8 @@ export function ProviderContextChoiceField({
               />
             </Field>
             <Button className="ui-control" type="button" variant="outline" onClick={() => void search()}>
-              {m.provider_scope_find({}, o)}
-            </Button>
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={selected?.id === globalReviewContext}
-              onClick={() => void choose(globalReviewContext)}
-            >
-              {m.prq_global({}, o)}
+              <Search aria-hidden className="size-4" />
+              <span className="sr-only">{m.provider_scope_find({}, o)}</span>
             </Button>
           </div>
           {!selected && <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>}
@@ -352,7 +360,12 @@ export function ProviderContextChoiceField({
               </ul>
               <div className="flex flex-wrap justify-between gap-2">
                 {pages.length > 1 && (
-                  <Button className="ui-control" type="button" variant="outline" onClick={() => void search(pages.slice(0, -1))}>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    onClick={() => void search(pages.slice(0, -1))}
+                  >
                     {m.rwqueuechoice_previous({}, o)}
                   </Button>
                 )}

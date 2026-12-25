@@ -22,7 +22,10 @@ row by ID. Cancel or Escape retires the lookup and returns focus to Change Conte
 suggestions. Selecting a replacement, including Global, retires the queue before the lifecycle read. A refused
 current Context or a new reader discards the selection, lookup and previous results.
 
-The empty provider field offers one-click choices and accepts a configured code directly.
+Present the registered provider names as persistent, mutually exclusive buttons. Start with no provider or
+Context selected. Show the exact key in a separate code field on request and reopen it for a custom scope.
+A missing preset never implies a missing registration. Pair Global with the named directory search. Keep
+decision permissions and public selection consequences beside the matching proposals.
 The form offers Bangumi (`bangumi`), VNDB (`vndb`), Open Library (`open-library`) and Wikidata (`wikidata`), from the
 [importer registration contract](../../../../../services/importer/README.md). The CLI's `openlibrary` provider option
 is distinct from the default registered `open-library` alias. Other syntactically valid configured keys remain

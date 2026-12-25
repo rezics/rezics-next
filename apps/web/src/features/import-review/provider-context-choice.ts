@@ -24,13 +24,12 @@ export function providerContextLabel(
   };
 }
 /** Canonical launch registrations from the importer contract; arbitrary valid configured aliases remain exact keys. */
+export const providerChoices: ReadonlyMap<string, string> = new Map([
+  ['bangumi', 'Bangumi'],
+  ['vndb', 'VNDB'],
+  ['open-library', 'Open Library'],
+  ['wikidata', 'Wikidata'],
+]);
 export function providerSourceLabel(source: string): string {
-  return (
-    (
-      { bangumi: 'Bangumi', vndb: 'VNDB', 'open-library': 'Open Library', wikidata: 'Wikidata' } as Record<
-        string,
-        string
-      >
-    )[source] ?? source
-  );
+  return providerChoices.get(source) ?? source;
 }

@@ -3,7 +3,8 @@ import { BuyerHistoryControls } from './buyer-history-controls';
 import type { BuyerHistoryNavigation } from './buyer-history-visit';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
 import { BuyerDirectory } from './buyer-layout';
-import { Badge } from '@rezics/ui/shadcn/badge';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ArrowRight, CircleCheck, CircleX, Clock, CircleHelp } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { m } from '../paraglide/messages.js';
@@ -31,6 +32,20 @@ function entitlementLabel(order: BuyerOrder): string {
   return m.orders_entitlement_none();
 }
 
+// A full reference belongs in receipt details. For a collision expose only the
+// differing UUID digits between the shared prefix and suffix.
+function orderReference(id: string, orders: BuyerOrderPage['orders']) {
+  const short = shortenIdentifier(id);
+  const peers = orders.filter((row) => row.id !== id && shortenIdentifier(row.id) === short);
+  if (!peers.length) return short;
+  return [...id]
+    .map((digit, index) =>
+      index < 4 || index >= id.length - 6 || peers.some((row) => row.id[index] !== digit) ? digit : '…',
+    )
+    .join('')
+    .replace(/…+/g, '…');
+}
+
 export function OrdersPage({
   page,
   locale,
@@ -55,54 +70,63 @@ export function OrdersPage({
           const scope = scopes[index];
           const time = placed.format(new Date(order.createdAt));
           const status = settlementLabel(order.settlement);
+          const paid = order.settlement === 'paid';
+          const failed = order.settlement === 'failed';
+          const Icon = paid ? CircleCheck : failed ? CircleX : order.settlement === 'pending' ? Clock : CircleHelp;
+          const action = paid ? m.order_receipt() : failed ? m.orders_details() : m.orders_check_status();
+          const reference = orderReference(order.id, page.orders);
           return (
             <ContentItem
               key={order.id}
               title={order.title}
-              primaryLinkLabel={[order.title, scope, status, time].filter(Boolean).join(' · ')}
+              primaryLinkDataSlot="order-receipt"
+              primaryLinkLabel={[order.title, scope, status, time, reference, action].filter(Boolean).join(' · ')}
               headingLevel={2}
               href={purchaseHistoryHref(locale, `orders/${order.id}`, history)}
-              className="wrap-anywhere"
+              className="wrap-anywhere [&_[data-content-item-slot=trailing]]:pointer-events-none [&_[data-content-item-slot=trailing]]:w-full"
               data-order-row
               data-order-id={order.id}
               data-settlement={order.settlement}
               data-entitlement={order.entitlementId ?? ''}
-              trailing={
-                <p className="min-w-0 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-lg tabular-nums @min-[40rem]/content-item:max-w-56 @min-[40rem]/content-item:flex-col @min-[40rem]/content-item:items-end @min-[40rem]/content-item:text-end">
-                  <span className="text-xs text-muted-foreground">{m.order_recorded_price()}</span>
-                  <strong className="font-semibold">{price(order, locale)}</strong>
-                  <span className="block text-xs font-normal leading-relaxed text-muted-foreground">
-                    {order.currency.toUpperCase()} ·{' '}
-                    {recordedTaxBehavior(order) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+              context={
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
+                    <Icon aria-hidden size={16} className={failed ? 'text-destructive' : undefined} />
+                    <span className="sr-only">{m.orders_status_label()}</span>
+                    <span>{status}</span>
                   </span>
-                </p>
+                  <time dateTime={order.createdAt}>
+                    <span className="sr-only">{m.order_ordered_at()}</span>
+                    {time}
+                  </time>
+                  <span className="font-mono text-xs">
+                    <span className="sr-only">{m.order_reference()}</span>
+                    {reference}
+                  </span>
+                </div>
               }
               metadata={
-                <div className="space-y-1">
-                  {scope && <p className="text-sm">{scope}</p>}
-                  <dl className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-2 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:items-baseline [&>div]:gap-x-1.5 [&_dd]:text-foreground">
-                    <div>
-                      <dt className="sr-only">{m.orders_status_label()}</dt>
-                      <dd className="min-w-0">
-                        <Badge
-                          variant={order.settlement === 'paid' ? 'secondary' : 'outline'}
-                          className="h-auto max-w-full whitespace-normal"
-                        >
-                          {status}
-                        </Badge>
-                      </dd>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                  {scope && <span className="text-foreground">{scope}</span>}
+                  <span>{entitlementLabel(order)}</span>
+                </div>
+              }
+              trailing={
+                <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 @min-[40rem]/content-item:max-w-64 @min-[40rem]/content-item:flex-col @min-[40rem]/content-item:items-end @min-[40rem]/content-item:text-end">
+                  <div className="text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-baseline gap-x-2 @min-[40rem]/content-item:justify-end">
+                      <strong className="text-lg font-semibold tabular-nums text-foreground">
+                        {price(order, locale)}
+                      </strong>
+                      {order.currency.toUpperCase()}
                     </div>
-                    <div>
-                      <dt className="sr-only">{m.orders_entitlement_label()}</dt>
-                      <dd className="min-w-0">{entitlementLabel(order)}</dd>
-                    </div>
-                    <div>
-                      <dt className="sr-only">{m.order_ordered_at()}</dt>
-                      <dd className="min-w-0">
-                        <time dateTime={order.createdAt}>{time}</time>
-                      </dd>
-                    </div>
-                  </dl>
+                    {m.order_recorded_price()} ·{' '}
+                    {recordedTaxBehavior(order) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
+                  </div>
+                  <span className="inline-flex items-center gap-2 py-1 text-sm font-medium">
+                    {action}
+                    <ArrowRight aria-hidden size={16} />
+                  </span>
                 </div>
               }
             />

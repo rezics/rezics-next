@@ -107,6 +107,30 @@ const purchaseOrders = purchases.map(({ id, orderId, offerId, contentEdition, co
   offerRevision: 3,
   checkoutUrl: null,
 }));
+// A failed payment followed by another attempt for the same Post, after an earlier edition purchase.
+const attempts = [pending.order, failed.order].map((order, index) => ({
+  ...order,
+  ...receiptStoryMoney,
+  title: 'The Little Prince: illustrator’s notebook',
+  offerId: postSubjectOffer.id,
+  offerRevision: 2,
+  unitAmountMinor: 450,
+  recordedCharge: null,
+  amountTaxMinor: null,
+  contentEdition: null,
+  contentPost: postTerms,
+  createdAt: index === 0 ? '2026-10-30T11:40:52.000Z' : '2026-10-30T11:40:05.000Z',
+  checkoutUrl: null,
+  checkoutExpiresAt: null,
+}));
+const historyOrders = [...attempts, { ...purchaseOrders[0]!, createdAt: paid.order.createdAt }];
+let showAttempts = false;
+export function showOrderAttempts() {
+  showAttempts = true;
+  return () => {
+    showAttempts = false;
+  };
+}
 let similar = false;
 export function similarPurchases() {
   similar = true;
@@ -152,16 +176,18 @@ export const routes: FakeRoute[] = [
       if (new URL(request.url).searchParams.has('cursor')) return { status: 409, code: 'stale_cursor' };
       return {
         status: 200,
-        orders: [failed, paid, pending].map(({ order }) =>
-          purchaseSubject({
-            ...order,
-            ...receiptStoryMoney,
-            offerRevision: 1,
-            contentEdition: null,
-            recordedCharge: order.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
-            amountTaxMinor: order.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
-          }),
-        ),
+        orders: showAttempts
+          ? historyOrders.map(purchaseSubject)
+          : [failed, paid, pending].map(({ order }) =>
+              purchaseSubject({
+                ...order,
+                ...receiptStoryMoney,
+                offerRevision: 1,
+                contentEdition: null,
+                recordedCharge: order.settlement === 'paid' ? receiptStoryMoney.recordedCharge : null,
+                amountTaxMinor: order.settlement === 'paid' ? receiptStoryMoney.amountTaxMinor : null,
+              }),
+            ),
         next: null,
       };
     },
@@ -218,9 +244,9 @@ export const routes: FakeRoute[] = [
     story: ({ request, recordings, match }) => {
       if (!match) return;
       const id = decodeURIComponent(match[1]!);
-      if (similar) {
+      if (similar || showAttempts) {
         if (!request.headers.has('authorization')) return { status: 401 };
-        const order = purchaseOrders.find((row) => row.id === id);
+        const order = (showAttempts ? historyOrders : purchaseOrders).find((row) => row.id === id);
         return order ? { status: 200, order: purchaseSubject(order) } : { status: 404 };
       }
       const recording = Object.values(recordings).find((candidate) => {

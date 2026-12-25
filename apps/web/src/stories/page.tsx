@@ -1,3 +1,5 @@
+import { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
+import { checkoutCurrentVisit } from '../session/index';
 import { WorkAudienceProvider, workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
@@ -242,9 +244,11 @@ export function PageStory({
       visitor === 'Signed In' && credentialMode === 'session' && accountId ? prepareLikes(false, accountId) : undefined;
     const releaseFixture = prepareFixture?.();
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+    // The preview replaces Root, which normally owns the private history visit.
+    const buyerHistory = path === '/orders' ? new BuyerHistoryVisit(checkoutCurrentVisit(queryClient)) : undefined;
     const router = createRouter({
       routeTree,
-      context: { queryClient, credentialMode },
+      context: { queryClient, credentialMode, ...(buyerHistory && { buyerHistory }) },
       history: createMemoryHistory({ initialEntries: [entry] }),
       defaultPendingComponent: PendingPage,
       defaultPendingMs: Infinity,
@@ -253,6 +257,7 @@ export function PageStory({
       ssr: {},
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
+    const releaseHistory = buyerHistory?.mount(router);
     const unbind = bindPreviewNavigation({
       router,
       document,
@@ -273,6 +278,7 @@ export function PageStory({
     else mount();
     return () => {
       active = false;
+      releaseHistory?.();
       unbind();
       for (const match of router.state.matches) match.abortController.abort();
       router.clearCache();

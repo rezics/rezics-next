@@ -226,7 +226,7 @@ async function mount(strict = false, csrfToken: string | null = originalToken) {
   };
 }
 async function chooseNamed(host: HTMLElement) {
-  await field(host, m.prq_source(), 'wikidata');
+  await click(host, providerSourceLabel('wikidata'));
   await field(host, m.provider_scope_search(), 'Book');
   await click(host, m.provider_scope_find());
   await until(() => host.textContent!.includes('Book editors'));
@@ -378,6 +378,7 @@ test('explicit Global, arbitrary valid provider aliases and healthy null-CSRF br
   const mounted = await mount(false, null);
   actualToken = null;
   try {
+    await click(mounted.host, m.provider_scope_source_help());
     await field(mounted.host, m.prq_source(), 'community-feed_2');
     await click(mounted.host, m.prq_global());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_selected({ label: m.prq_global() })));
@@ -393,6 +394,7 @@ test('explicit Global, arbitrary valid provider aliases and healthy null-CSRF br
     ).toBe(true);
     expect(envelopes.every((entry) => entry.headers.get('X-CSRF-Token') === null)).toBe(true);
     expect(envelopes.some((entry) => entry.mode === 'prepare' || entry.mode === 'decision')).toBe(false);
+    expect(providerSourceLabel('constructor')).toBe('constructor');
     expect(providerSourceLabel('open-library')).toBe('Open Library');
     expect(providerSourceLabel('community-feed_2')).toBe('community-feed_2');
   } finally {
@@ -436,6 +438,7 @@ test('query/cursor/source fields refuse invalid values and deleted/hidden exact 
     await click(mounted.host, m.provider_scope_find());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_empty()));
     expect(await readContextChoice(fixture.client, 'Bearer fixture', fixture.editorial.id)).toEqual({ kind: 'denied' });
+    await click(mounted.host, m.provider_scope_source_help());
     await field(mounted.host, m.prq_source(), 'Bad Source');
     await click(mounted.host, m.prq_global());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_selected({ label: m.prq_global() })));
@@ -522,8 +525,8 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const) {
       if (replacement === 'scope') {
         await click(dialog, m.provider_cancel());
         await click(mounted.host, m.search_filters());
-        await field(mounted.host, m.prq_source(), 'bangumi');
-        await field(mounted.host, m.prq_source(), 'wikidata');
+        await click(mounted.host, providerSourceLabel('bangumi'));
+        await click(mounted.host, providerSourceLabel('wikidata'));
       } else if (replacement === 'client') await mounted.replaceClient();
       else if (replacement === 'visit') await mounted.replaceVisit();
       else {
@@ -759,8 +762,8 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const)
           }
           if (mode === 'queue' || mode === 'prepare') await click(mounted.host, m.search_filters());
           // Search/choice is in the form's lifetime; a source change must also retire that work.
-          await field(mounted.host, m.prq_source(), 'bangumi');
-          await field(mounted.host, m.prq_source(), 'wikidata');
+          await click(mounted.host, providerSourceLabel('bangumi'));
+          await click(mounted.host, providerSourceLabel('wikidata'));
         } else if (replacement === 'client') await mounted.replaceClient();
         else if (replacement === 'visit') await mounted.replaceVisit();
         else {
@@ -828,7 +831,7 @@ test('Context changes resume the exact directory page, cancel safely and retire 
   let pending: ReturnType<typeof hold> | undefined;
   try {
     fixture.setDirectory([], cursor);
-    await field(host, m.prq_source(), 'wikidata');
+    await click(host, providerSourceLabel('wikidata'));
     await field(host, m.provider_scope_search(), 'Book');
     await click(host, m.provider_scope_find());
     await until(() => host.textContent!.includes(m.provider_scope_empty()));
@@ -865,7 +868,7 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     expect(host.querySelector('[role="checkbox"][aria-checked="true"]')).not.toBeNull();
     expect(host.textContent).not.toContain(twin.id);
     expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
-    await field(host, m.prq_source(), 'vndb');
+    await click(host, providerSourceLabel('vndb'));
     expect(host.querySelector('[role="checkbox"]')).toBeNull();
     await click(host, m.rwqueuechoice_change());
     await until(() => host.textContent!.includes(twin.id));
@@ -876,7 +879,7 @@ test('Context changes resume the exact directory page, cancel safely and retire 
     await until(() => host.textContent!.includes(m.provider_scope_empty()));
     expect(searches().at(-1)).toEqual({ query: 'Book' });
     await click(host, m.prq_cancel());
-    await field(host, m.prq_source(), 'wikidata');
+    await click(host, providerSourceLabel('wikidata'));
     await load(host);
     await selectRows(host);
     const currentAccept = retained(button(host, m.candidate_accept()), 'onClick');
