@@ -159,7 +159,7 @@ test('buyer order history shows captured terms and current order state with boun
   expect(text(html)).toContain('Book edition');
   expect(text(html)).toContain(new Intl.NumberFormat('en', { style: 'currency', currency: 'USD' }).format(12.99));
   expect(text(html)).toContain('Paid');
-  expect(text(html)).toContain('Entitlement recorded');
+  expect(text(html)).toContain(m.orders_entitlement_recorded());
 });
 
 test('a long CJK title remains available through the full title dialog', () => {
@@ -274,7 +274,7 @@ test('selected order current access uses one associated point read and keeps fai
 
     const absent = await load(null, new Error('null must never read an entitlement'));
     expect(absent.entitlement).toEqual({ kind: 'none' });
-    expect(render(absent)).toContain('No entitlement');
+    expect(render(absent)).toContain(m.orders_entitlement_none());
 
     // Denied/hidden, missing, unavailable, malformed and unrelated records share no access claim.
     for (const response of [
@@ -289,7 +289,7 @@ test('selected order current access uses one associated point read and keeps fai
       const unavailable = await load(entitlementId, response);
       expect(unavailable.entitlement).toEqual({ kind: 'unavailable' });
       expect(render(unavailable)).toContain('Current access could not be checked.');
-      expect(render(unavailable)).not.toContain('No entitlement');
+      expect(render(unavailable)).not.toContain(m.orders_entitlement_none());
       expect(render(unavailable)).toContain('Payment received');
       expect(render(unavailable)).not.toContain(otherId);
     }
@@ -317,7 +317,7 @@ test('a pending order becoming paid requires a current access refresh instead of
     expect(text(html)).toContain('Payment received');
     expect(text(html)).toContain('Refresh to check current access.');
     expect(text(html)).not.toContain('Current access Active');
-    expect(text(html)).not.toContain('No entitlement');
+    expect(text(html)).not.toContain(m.orders_entitlement_none());
     expect(html).toContain('>Refresh</button>');
   }
 });

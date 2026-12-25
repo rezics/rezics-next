@@ -10859,6 +10859,8 @@
   "order_tax_code": "稅務代碼",
   "order_tax_unavailable": "無法取得稅務資訊。",
   "order_technical_details": "訂單技術詳細資料",
+  "orders_check_status": "查看狀態",
+  "orders_details": "查看詳情",
   "orders_empty": "你還沒有購買任何東西。",
   "orders_entitlement_label": "存取",
   "orders_entitlement_none": "沒有權益",

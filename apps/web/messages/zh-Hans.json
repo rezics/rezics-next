@@ -10859,6 +10859,8 @@
   "order_tax_code": "税务代码",
   "order_tax_unavailable": "无法获取税务信息。",
   "order_technical_details": "订单技术详情",
+  "orders_check_status": "查看状态",
+  "orders_details": "查看详情",
   "orders_empty": "你还没有购买任何东西。",
   "orders_entitlement_label": "访问权益",
   "orders_entitlement_none": "没有权益",
