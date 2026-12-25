@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
@@ -173,9 +174,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
   const [current] = useState(() => manuscriptReaderCurrent(binding));
   const [ended, setEnded] = useState(false);
   const denied = useCallback(() => setEnded(true), []);
-  const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(
-    initial === 'drafts' ? {} : undefined,
-  );
+  const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
   const [selection, setSelection] = useState<ManuscriptSelection | undefined>(() =>
     initial === 'new' && owner ? { kind: 'chapter', catalogueId: owner.item.catalogueId } : undefined,
   );
@@ -201,15 +200,17 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
           binding={binding}
           owner={owner}
           selection={active}
-          fromChapterList={Boolean(!point && listing?.returnTo)}
+          fromChapterList={Boolean(!point && (initial || listing?.returnTo))}
           bookHref={bookHref}
           current={point?.current ?? current}
           onBack={
             point?.back ??
-            ((refresh: boolean, revisionId?: string) => {
+            ((refresh: boolean, revisionId?: string, documentId?: string) => {
               if (!current()) return;
               const row = listing?.returnTo;
-              if (!row) returning.current = active.kind;
+              if (initial && revisionId && documentId && row?.documentId !== documentId) {
+                setListing({ returnTo: { documentId, revisionId, navigation: initialVersionNavigation() } });
+              } else if (!row) returning.current = active.kind;
               // Chapter drafts are ordered by last update. A new head can precede the old page.
               else if (refresh || (revisionId && revisionId !== row.revisionId))
                 setListing({ returnTo: { ...row, navigation: initialVersionNavigation() } });
@@ -221,49 +222,60 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
         <>
           <div className="studio-section-heading">
             <h1>{owner.item.title?.trim() || m.own_drafts_no_title({}, options)}</h1>
-            <span>
-              {copy.opening} · {hostedOpeningVisibility(owner.item) === 'published'
-                ? m.studio_books_published({}, options)
-                : m.studio_books_draft({}, options)}
-            </span>
+            {initial ? (
+              <WorkspaceSectionButton label={m.studio_title()} current={copy.chapters} compact />
+            ) : (
+              <span>
+                {copy.opening} ·{' '}
+                {hostedOpeningVisibility(owner.item) === 'published'
+                  ? m.studio_books_published({}, options)
+                  : m.studio_books_draft({}, options)}
+              </span>
+            )}
           </div>
           <div className="studio-action-row">
+            {initial ? <h2 className="me-auto">{copy.chapters}</h2> : null}
             <Button
               className="ui-control"
               type="button"
               ref={start}
               onClick={() => {
-                setListing(undefined);
+                if (!initial) setListing(undefined);
                 setSelection({ kind: 'chapter', catalogueId: owner.item.catalogueId });
               }}
             >
               {copy.newChapter}
             </Button>
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              aria-expanded={Boolean(listing)}
-              onClick={() => setListing(listing ? undefined : {})}
-            >
-              {copy.chapters}
-            </Button>
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              ref={opening}
-              onClick={() => {
-                setListing(undefined);
-                setSelection({ kind: 'opening', catalogueId: owner.item.catalogueId });
-              }}
-            >
-              {copy.opening}
-            </Button>
+            {!initial ? (
+              <>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  aria-expanded={Boolean(listing)}
+                  onClick={() => setListing(listing ? undefined : {})}
+                >
+                  {copy.chapters}
+                </Button>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  ref={opening}
+                  onClick={() => {
+                    setListing(undefined);
+                    setSelection({ kind: 'opening', catalogueId: owner.item.catalogueId });
+                  }}
+                >
+                  {copy.opening}
+                </Button>
+              </>
+            ) : null}
           </div>
           {listing ? (
             <ManuscriptList
               kind="chapters"
+              standalone={Boolean(initial)}
               catalogueId={owner.item.catalogueId}
               binding={binding}
               current={current}
