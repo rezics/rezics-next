@@ -103,7 +103,17 @@ test('a comparison keeps both offers when titles and editions match and opens th
         expect(links).toHaveLength(1);
         expect(links[0]!.getAttribute('href')).toBe(`/fr/offers/${encodeURIComponent(offer.id)}`);
         expect(links[0]!.getAttribute('aria-label')).toBe(
-          m.subject_purchase_review_offer({ title: offer.title }, { locale }),
+          m.subject_purchase_review_offer(
+            {
+              title:
+                offer.title +
+                ' · ' +
+                m.benefit_heading({}, { locale }) +
+                ' · ' +
+                (index === 2 ? '0192…000099' : '0192…000001'),
+            },
+            { locale },
+          ),
         );
         expect(row.querySelector('li, img, a a, a button, a summary, a form')).toBeNull();
         expect(row.querySelector('button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('false');

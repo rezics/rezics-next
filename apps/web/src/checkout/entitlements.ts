@@ -81,7 +81,7 @@ function validRecord(row: BuyerEntitlement): boolean {
     (row.revokedAt === null || Number.isFinite(Date.parse(row.revokedAt))) &&
     (row.revokeReason === null || row.revokeReason === 'refund' || row.revokeReason === 'dispute') &&
     (row.summary === null || row.summary.id === row.targetSubjectId) &&
-    capturedBenefit(row.contentEdition, row.targetSubjectId).kind !== 'unavailable'
+    capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost).kind !== 'unavailable'
   );
 }
 
@@ -156,7 +156,7 @@ async function loadEntitlementBody(
     if (result.error || result.status !== 200 || !result.data) return finish(failure(result.status));
     const row = result.data.entitlement;
     if (row.id !== id || !validRecord(row)) return finish({ kind: 'unavailable' });
-    const benefit = capturedBenefit(row.contentEdition, row.targetSubjectId);
+    const benefit = capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost);
     const creatorName = await benefitCreatorName(client, benefit);
     return finish({ kind: 'ready', data: row, ...(creatorName ? { creatorName } : {}) });
   } catch (error) {

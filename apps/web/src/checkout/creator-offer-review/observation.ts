@@ -9,6 +9,7 @@ export type OfferDifference =
   | 'price'
   | 'tax'
   | 'mapping'
+  | 'post'
   | 'edition'
   | 'version'
   | 'licence'
@@ -38,7 +39,17 @@ export function offerDifferences(observed: CreatorOffer, current: CreatorOffer):
   if (observed.targetSubjectId !== current.targetSubjectId) changed.push('subject');
   const a = observed.contentEdition;
   const b = current.contentEdition;
-  if ((a === null) !== (b === null)) changed.push('mapping');
+  const post = observed.contentPost;
+  const next = current.contentPost;
+  if ((a ?? post)?.delivery !== (b ?? next)?.delivery) changed.push('mapping');
+  if (post && next) {
+    if (
+      post.benefit.resource.route !== next.benefit.resource.route ||
+      post.benefit.resource.id !== next.benefit.resource.id
+    )
+      changed.push('post');
+    if (post.creatorAccountId !== next.creatorAccountId) changed.push('creator');
+  }
   if (a && b) {
     if (a.benefit.resource.route !== b.benefit.resource.route || a.benefit.resource.id !== b.benefit.resource.id)
       changed.push('edition');

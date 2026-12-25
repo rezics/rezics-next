@@ -50,7 +50,7 @@ export function SubjectOfferInspection({
           id={`${reading.id}-heading`}
           ref={reading.heading}
           tabIndex={-1}
-          className="whitespace-pre-wrap break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          className="scroll-mt-24 whitespace-pre-wrap break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           {offer.title}
         </h2>

@@ -31,7 +31,7 @@ function SelectionSummary({
             {m.subject_choice_operand({ position: index + 1 }, { locale })}
           </p>
           <p className="whitespace-pre-wrap break-words font-medium">{offer.title}</p>
-          <OfferObservedRevision offer={offer} locale={locale} />
+          <OfferObservedRevision peers={reading.operands.map((item) => item.offer)} offer={offer} locale={locale} />
           <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
           <OfferPriceSummary offer={offer} locale={locale} />
           <Button

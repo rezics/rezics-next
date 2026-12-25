@@ -5,7 +5,13 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { SubjectOffer } from '../subject-offers';
-import { subjectOfferKey, suppliedOfferDifferences, type CaptureLabel, type SuppliedDifference } from './model';
+import {
+  readableSubjectOffer,
+  subjectOfferKey,
+  suppliedOfferDifferences,
+  type CaptureLabel,
+  type SuppliedDifference,
+} from './model';
 import type { SubjectOfferReading } from './reading';
 import type { OfferDestination } from './rows';
 import { OfferObservedRevision, OfferReviewLink, OfferTermsReading } from './terms';
@@ -27,12 +33,45 @@ function DifferenceFact({ label, value, locale }: { label: string; value: Suppli
 
 /** Relation labels describe supplied facts; they do not collapse separate offers or recommend a winner. */
 function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; second: SubjectOffer; locale: Locale }) {
+  const left = readableSubjectOffer(first);
+  const right = readableSubjectOffer(second);
+  const firstPost = left.contentPost;
+  const secondPost = right.contentPost;
+  const hasPost = !!firstPost || !!secondPost;
   const differences = suppliedOfferDifferences(first, second);
-  const [showMatches, setShowMatches] = useState(true);
+  const [showMatches, setShowMatches] = useState(!hasPost);
   const filterId = useId();
   return (
     <section aria-label={m.subject_choice_differences({}, { locale })} className="min-w-0 space-y-4">
       <h3 className="text-lg font-semibold">{m.subject_choice_differences({}, { locale })}</h3>
+      {hasPost && (
+        <ol className="grid gap-3 sm:grid-cols-2">
+          {[left, right].map((offer, index) => {
+            const { contentPost, contentEdition } = offer;
+            return (
+              <li key={offer.id} className="space-y-1">
+                <span className="text-sm text-muted-foreground">
+                  {m.subject_choice_operand({ position: index + 1 }, { locale })}
+                </span>
+                <p className="font-medium">
+                  {contentPost
+                    ? m.benefit_post_heading({}, { locale })
+                    : contentEdition
+                      ? m.benefit_heading({}, { locale })
+                      : m.creator_inspect_unknown_heading({}, { locale })}
+                </p>
+                <p className="text-sm leading-relaxed">
+                  {contentPost
+                    ? m.benefit_post_scope({}, { locale })
+                    : contentEdition
+                      ? m.benefit_fixed_version({}, { locale })
+                      : m.benefit_details_unknown({}, { locale })}
+                </p>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <div className="space-y-2">
         <label htmlFor={filterId} className="flex cursor-pointer items-center gap-3 text-sm font-medium">
           <Checkbox id={filterId} checked={showMatches} onCheckedChange={(checked) => setShowMatches(checked)} />
@@ -62,29 +101,36 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
             locale={locale}
           />
         )}
-        {(showMatches || differences.edition !== 'same') && (
+        {hasPost && (showMatches || differences.scope !== 'same') && (
+          <DifferenceFact label={m.benefit_scope({}, { locale })} value={differences.scope} locale={locale} />
+        )}
+        {(!hasPost || (firstPost && secondPost)) && (showMatches || differences.resource !== 'same') && (
           <DifferenceFact
-            label={m.subject_choice_edition_label({}, { locale })}
-            value={differences.edition}
+            label={hasPost ? m.benefit_post_id({}, { locale }) : m.subject_choice_edition_label({}, { locale })}
+            value={differences.resource}
             locale={locale}
           />
         )}
-        {(showMatches || differences.version !== 'same') && (
-          <DifferenceFact
-            label={m.subject_choice_version_label({}, { locale })}
-            value={differences.version}
-            locale={locale}
-          />
-        )}
-        {(showMatches || differences.digest !== 'same') && (
-          <DifferenceFact
-            label={m.subject_choice_digest_label({}, { locale })}
-            value={differences.digest}
-            locale={locale}
-          />
-        )}
-        {(showMatches || differences.licence !== 'same') && (
-          <DifferenceFact label={m.benefit_licence({}, { locale })} value={differences.licence} locale={locale} />
+        {!hasPost && (
+          <>
+            {(showMatches || differences.version !== 'same') && (
+              <DifferenceFact
+                label={m.subject_choice_version_label({}, { locale })}
+                value={differences.version}
+                locale={locale}
+              />
+            )}
+            {(showMatches || differences.digest !== 'same') && (
+              <DifferenceFact
+                label={m.subject_choice_digest_label({}, { locale })}
+                value={differences.digest}
+                locale={locale}
+              />
+            )}
+            {(showMatches || differences.licence !== 'same') && (
+              <DifferenceFact label={m.benefit_licence({}, { locale })} value={differences.licence} locale={locale} />
+            )}
+          </>
         )}
         {(showMatches || differences.acquisition !== 'same') && (
           <DifferenceFact
@@ -111,24 +157,28 @@ function SuppliedDifferences({ first, second, locale }: { first: SubjectOffer; s
           <DifferenceFact label={m.subject_choice_tax_label({}, { locale })} value={differences.tax} locale={locale} />
         )}
       </dl>
-      <p className="max-w-prose text-sm leading-relaxed">
-        {differences.edition === 'unknown'
-          ? m.subject_choice_unknown_editions({}, { locale })
-          : differences.edition === 'same'
-            ? m.subject_choice_same_edition({}, { locale })
-            : m.subject_choice_different_editions({}, { locale })}
-      </p>
-      <details className="min-w-0 border-t border-border pt-2">
-        <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
-          {m.subject_choice_differences_meaning({}, { locale })}
-        </NativeDisclosureSummary>
-        <ul className="list-disc space-y-3 pb-4 pl-5 text-sm leading-relaxed text-muted-foreground">
-          <li>{m.subject_choice_identity_difference({}, { locale })}</li>
-          <li>{m.subject_choice_version_difference({}, { locale })}</li>
-          <li>{m.subject_choice_digest_difference({}, { locale })}</li>
-          <li>{m.subject_choice_licence_difference({}, { locale })}</li>
-        </ul>
-      </details>
+      {!hasPost && (
+        <>
+          <p className="max-w-prose text-sm leading-relaxed">
+            {differences.resource === 'unknown'
+              ? m.subject_choice_unknown_editions({}, { locale })
+              : differences.resource === 'same'
+                ? m.subject_choice_same_edition({}, { locale })
+                : m.subject_choice_different_editions({}, { locale })}
+          </p>
+          <details className="min-w-0 border-t border-border pt-2">
+            <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
+              {m.subject_choice_differences_meaning({}, { locale })}
+            </NativeDisclosureSummary>
+            <ul className="list-disc space-y-3 pb-4 pl-5 text-sm leading-relaxed text-muted-foreground">
+              <li>{m.subject_choice_identity_difference({}, { locale })}</li>
+              <li>{m.subject_choice_version_difference({}, { locale })}</li>
+              <li>{m.subject_choice_digest_difference({}, { locale })}</li>
+              <li>{m.subject_choice_licence_difference({}, { locale })}</li>
+            </ul>
+          </details>
+        </>
+      )}
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.subject_choice_compare_money({}, { locale })}
       </p>
@@ -165,7 +215,7 @@ function ComparisonOperand({
         <h3 id={titleId} className="whitespace-pre-wrap break-words text-xl font-semibold">
           {offer.title}
         </h3>
-        <OfferObservedRevision offer={offer} locale={locale} />
+        <OfferObservedRevision peers={reading.operands.map((item) => item.offer)} offer={offer} locale={locale} />
         <Button
           type="button"
           variant="outline"
@@ -222,7 +272,7 @@ export function SubjectOfferComparison({
         id={`${reading.id}-heading`}
         ref={reading.heading}
         tabIndex={-1}
-        className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         {m.subject_choice_compare_heading({}, { locale })}
       </h2>

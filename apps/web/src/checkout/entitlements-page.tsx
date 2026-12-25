@@ -47,7 +47,10 @@ export function EntitlementsAddressRecovery({
       <Alert className="mt-5" role="alert">
         <AlertDescription className="space-y-4">
           <p>{m.buyer_entitlements_address_invalid()}</p>
-          <a href={entitlementHistoryRepairHref(locale, history)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+          <a
+            href={entitlementHistoryRepairHref(locale, history)}
+            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+          >
             {m.buyer_entitlements_address_first_page()}
           </a>
         </AlertDescription>
@@ -146,8 +149,9 @@ export function EntitlementsPage({
                       <span className="text-muted-foreground">{m.entitlements_granted()}</span>{' '}
                       <EntitlementTime value={record.grantedAt} locale={locale} />
                     </p>
-                    {capturedBenefit(record.contentEdition, record.targetSubjectId).kind === 'mapped' ? (
-                      <p>{m.benefit_heading()}</p>
+                    {capturedBenefit(record.contentEdition, record.targetSubjectId, record.contentPost).kind ===
+                    'mapped' ? (
+                      <p>{record.contentPost ? m.benefit_post_heading() : m.benefit_heading()}</p>
                     ) : null}
                     {record.revokeReason && (
                       <p className="font-medium text-foreground">

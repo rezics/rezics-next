@@ -4,7 +4,8 @@ import { fromPlainText } from '@rezics/document';
 import { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { capturedBenefit, benefitReaderHref } from '../src/checkout/benefit';
+import { postSubjectOffer } from '../src/kernel/fake/subject-offers';
+import { capturedBenefit, benefitReaderHref, sameCapturedBenefit, hasPurchaseTerms } from '../src/checkout/benefit';
 import { EntitlementPage } from '../src/checkout/entitlement-page';
 import { EntitlementsPage } from '../src/checkout/entitlements-page';
 import { OfferPage } from '../src/checkout/offer-page';
@@ -16,6 +17,22 @@ import { fixedEditionTerms, mappedEntitlement, activeEntitlement } from '../src/
 import paid from '../src/kernel/recorded/order-paid.json';
 import { locales, setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
+
+test('Post purchases match only their routed Post and never open an edition or accept conflicting captures', () => {
+  const { contentPost: post, targetSubjectId, moneyUnit, taxBehavior } = postSubjectOffer;
+  if (!post) throw new Error('Missing Post fixture');
+  const capture = capturedBenefit(null, targetSubjectId, post);
+  expect(hasPurchaseTerms(moneyUnit, taxBehavior, capture)).toBe(true);
+  expect(benefitReaderHref(capture, true, 'en')).toBeNull();
+  expect(sameCapturedBenefit(capture, capturedBenefit(null, targetSubjectId, structuredClone(post)))).toBe(true);
+  const moved = {
+    ...post,
+    benefit: { ...post.benefit, resource: { ...post.benefit.resource, route: post.benefit.resource.route + 1 } },
+  };
+  expect(sameCapturedBenefit(capture, capturedBenefit(null, targetSubjectId, moved))).toBe(false);
+  expect(capturedBenefit(fixedEditionTerms, targetSubjectId, post).kind).toBe('unavailable');
+  expect(capturedBenefit(null, post.creatorAccountId, post).kind).toBe('unavailable');
+});
 
 let request: Request;
 const headers = new Headers();
