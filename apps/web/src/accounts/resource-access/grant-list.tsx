@@ -82,7 +82,7 @@ export function GrantList({
   pagination,
   initialFilter = '',
 }: {
-  pagination: ReactNode;
+  pagination: (footer: boolean) => ReactNode;
   initialFilter?: string | undefined;
   page: AccessSnapshot;
   locked: boolean;
@@ -127,7 +127,7 @@ export function GrantList({
       : rows;
   return (
     <div className="min-w-0">
-      {pagination}
+      {pagination(false)}
       {searchable && !inHeader && (
         <Input
           className="mb-2 max-w-lg"
@@ -286,7 +286,7 @@ export function GrantList({
           );
         })}
       </ul>
-      {visible.length > 4 && pagination}
+      {visible.length > 4 && pagination(true)}
     </div>
   );
 }
