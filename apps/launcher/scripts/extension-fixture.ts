@@ -218,7 +218,7 @@ function inactiveReason(manifest: ExtensionManifest, check: Check, hasGame: bool
   return 'Check the contribution location and supply a matching game fixture.';
 }
 
-// Each run uses the same review, activation and bounded QuickJS runtime as the player.
+// Each run uses the same review, activation and isolated provider runtime as the player.
 export async function runFixture(root: string, file: string, fixture: Fixture, debug: boolean, base = dirname(file)) {
   const core = createLauncher({
     dataDir: join(root, 'profile'),

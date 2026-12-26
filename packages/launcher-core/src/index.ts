@@ -1,3 +1,5 @@
+import { SteamShortcuts } from './steam-shortcuts.ts';
+import { ThunderstoreProfiles } from './thunderstore.ts';
 import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
 import {
@@ -128,6 +130,8 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 export type Launcher = LauncherApi & {
   library: GameLibraryStore;
   creativeTools: CreativeTools;
+  steamShortcuts: SteamShortcuts;
+  thunderstore: ThunderstoreProfiles;
   localCloudHistory(id: string): ReturnType<Saves['localCloudHistory']>;
   checkLocalCloudFolder(id: string, revision: string): Promise<void>;
   exportLocalCloudSnapshot(
@@ -284,6 +288,8 @@ export {
 } from './game-packs.ts';
 export { packExtension, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
+export type { SteamShortcutRequest, SteamShortcutPreview } from './steam-shortcuts.ts';
+export type { ThunderstoreRequest, ThunderstoreReview } from './thunderstore.ts';
 export type { LoaderRequest } from './extensions/mods.ts';
 
 export function createLauncher(options: LauncherOptions): Launcher {
@@ -1133,6 +1139,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
     },
     library,
     creativeTools: new CreativeTools(root),
+    steamShortcuts: new SteamShortcuts(root, (id, work) =>
+      locks.run(instanceLock(id), async () => work(await instances.find(id))),
+    ),
+    thunderstore: new ThunderstoreProfiles(root, options.linuxRenameDirectory),
     minecraftFolders: new MinecraftFolders(root, instances, minecraftVersions),
     visualNovelJournal: new VisualNovelJournalStore(
       root,

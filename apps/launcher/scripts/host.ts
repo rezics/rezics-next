@@ -75,6 +75,11 @@ const localCommands = {
   },
   run: { input: 'path', argument: 'module', description: 'Run a local JavaScript or TypeScript module.' },
   serve: { input: 'none', description: 'Keep the selected Launcher profile open to commands.' },
+  'steam-play': {
+    input: 'text',
+    argument: 'instance-id',
+    description: 'Start an installed game in the running host or own its session until game cleanup finishes.',
+  },
 } as const satisfies Record<string, HostCommandDeclaration>;
 
 for (const name of Object.keys(localCommands)) {
@@ -228,8 +233,8 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
     }
     return;
   }
-  if (command === 'serve') {
-    await serveHost(dataDir);
+  if (command === 'serve' || command === 'steam-play') {
+    await serveHost(dataDir, command === 'steam-play' ? input : undefined);
     return;
   }
   const host = await openHost(dataDir);
@@ -408,22 +413,38 @@ async function withSettingsApproval<T>(request: Record<string, unknown>, sync: (
   }
 }
 
-async function serveHost(dataDir: string) {
+async function serveHost(dataDir: string, steamInstanceId?: string) {
+  const start: AutomationRequest | undefined =
+    steamInstanceId === undefined ? undefined : { command: 'start-game', argument: steamInstanceId };
   const quit = Promise.withResolvers<void>();
-  const host = await openHost(dataDir, quit.resolve);
-  const request = host.requestTerminalQuit;
-  process.on('SIGINT', request);
-  process.on('SIGTERM', request);
+  let host: LauncherHost;
   try {
-    console.log(JSON.stringify({ status: 'ready' }));
+    host = await openHost(dataDir, quit.resolve);
+  } catch (error) {
+    if (!start || !(error instanceof LauncherProfileBusyError)) throw error;
+    print(await sendAutomation(dataDir, start));
+    return;
+  }
+  const requestQuit = host.requestTerminalQuit;
+  process.on('SIGINT', requestQuit);
+  process.on('SIGTERM', requestQuit);
+  try {
+    if (start) {
+      // Admit exactly this launch before restricting the temporary host to inspection and stop commands.
+      const session = host.automate(start);
+      requestQuit();
+      print(await session);
+    } else {
+      console.log(JSON.stringify({ status: 'ready' }));
+    }
     await quit.promise;
     await host.waitForTerminalWork();
   } finally {
     try {
       await host.close();
     } finally {
-      process.off('SIGINT', request);
-      process.off('SIGTERM', request);
+      process.off('SIGINT', requestQuit);
+      process.off('SIGTERM', requestQuit);
     }
   }
 }

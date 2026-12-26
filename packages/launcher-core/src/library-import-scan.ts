@@ -1,4 +1,5 @@
 import type { LibraryImportGame, LibraryImportSource } from '@rezics/launcher-contract';
+import { createHash } from 'node:crypto';
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, opendir, realpath, statfs } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
@@ -144,11 +145,22 @@ export async function regularFile(boundary: Boundary, path: string) {
   return info;
 }
 
-export async function recheckExecutable(boundary: Boundary, path: string, revision: string) {
+type SteamManifest = { file: string; digest: string };
+export type CandidateRevision = { executable: string; manifest?: SteamManifest };
+
+function manifestDigest(bytes: Buffer) {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+export async function recheckExecutable(boundary: Boundary, path: string, revision: CandidateRevision) {
   const fresh = await boundaryFor(boundary.root, boundary.dataDir);
   if (fresh.device !== boundary.device || !libraryGameBinary(basename(path))) unavailable();
+  if (revision.manifest) {
+    const bytes = await readLibraryFile(fresh, revision.manifest.file, 65536, () => true);
+    if (manifestDigest(bytes) !== revision.manifest.digest) unavailable();
+  }
   await checkedFolder(fresh, parse(path).dir);
-  if (fingerprint(await regularFile(fresh, path)) !== revision) unavailable();
+  if (fingerprint(await regularFile(fresh, path)) !== revision.executable) unavailable();
 }
 
 export async function readLibraryFile(
@@ -179,7 +191,8 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
   }
   const boundary = await boundaryFor(root, dataDir).catch(unavailable);
   const games: LibraryImportGame[] = [];
-  const revisions = new Map<number, string>();
+  const revisions = new Map<number, CandidateRevision>();
+  const steamManifests = new Map<LibraryImportGame, SteamManifest>();
   const warnings = new Set<string>();
   const folders: { path: string; depth: number; game?: LibraryImportGame }[] = [];
   let entries = 0;
@@ -202,7 +215,8 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
       return;
     }
     try {
-      const buffer = await readLibraryFile(boundary, join(boundary.root, name), 65536, (size) => {
+      const file = join(boundary.root, name);
+      const buffer = await readLibraryFile(boundary, file, 65536, (size) => {
         if (bytes + size > limits.bytes) {
           limited = true;
           return false;
@@ -211,6 +225,7 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
         return true;
       });
       const app = parseSteamManifest(new TextDecoder('utf-8', { fatal: true }).decode(buffer), id);
+      if (!app.installed) return;
       if (!safeLibrarySegment(app.directory) || ignoredFolder.test(app.directory) || !validLibraryName(app.name))
         unavailable();
       const directory = join(boundary.root, 'common', app.directory);
@@ -218,6 +233,7 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
       if (visited.has(key)) return;
       visited.add(key);
       const game = { directory, name: app.name, steamAppId: id, candidates: [] };
+      steamManifests.set(game, { file, digest: manifestDigest(buffer) });
       games.push(game);
       enqueue(directory, 0, game);
     } catch {
@@ -253,7 +269,8 @@ export async function scanLibrary(root: string, source: LibraryImportSource, dat
           const info = await regularFile(boundary, file);
           if (!windows && (info.mode & 0o111n) === 0n) continue;
           const id = revisions.size + 1;
-          revisions.set(id, fingerprint(info));
+          const manifest = steamManifests.get(row);
+          revisions.set(id, { executable: fingerprint(info), ...(manifest && { manifest }) });
           row.candidates.push({ id, executable: file });
         } catch {
           warnings.add('Skipped inaccessible or linked files.');

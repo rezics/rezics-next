@@ -13,6 +13,7 @@ try these examples on a disposable profile.
 | [Starlight](starlight/manifest.json) | A game match, game details and an Overlay panel | An imported `Starlight.exe` fixture |
 | [Starlight folders](starlight-folders/manifest.json) | Ordered packs and skins enabled by filename | Starlight |
 | [Starlight loader](starlight-loader/manifest.json) | A JSON load order, a command and a setting | Starlight |
+| [Fabric mod guide](fabric-check/manifest.json) | A WebAssembly command that checks the selected loader | [Guest source](fabric-check/provider.wat) and [offline fixture](fabric-check/fixture.json) |
 | [Minecraft instance details](minecraft-info/manifest.json) | A command showing the selected version and loader | A built-in Minecraft instance |
 
 Run the following from the repository root to check a manifest and watch local edits. The second command

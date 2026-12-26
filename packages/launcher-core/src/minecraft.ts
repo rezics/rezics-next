@@ -15,12 +15,12 @@ import {
   type ResolvedVersion,
   Version,
 } from '@xmcl/core';
-import { DEFAULT_RUNTIME_ALL_URL, DownloadTask, installResolvedAssetsTask, installVersionTask } from '@xmcl/installer';
+import { DEFAULT_RESOURCE_ROOT_URL, DEFAULT_RUNTIME_ALL_URL, DownloadTask } from '@xmcl/installer';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { Agent, interceptors } from 'undici/index.js';
+import { Agent } from 'undici/index.js';
 import * as v from 'valibot';
 import { javaEnvironment, probeJavaRuntime } from './java-runtime.ts';
 import { LaunchFailure, launchIssues } from './launch-issues.ts';
@@ -28,6 +28,7 @@ import { materializeVirtualAssets, readMinecraftAssetIndex, uniqueMinecraftAsset
 import { AuthFailure } from './minecraft-auth-provider.ts';
 import { minecraftLaunchOptions, MinecraftOfflineError } from './minecraft-accounts.ts';
 import type { MinecraftAuth } from './minecraft-auth.ts';
+import { MinecraftDownloads } from './minecraft-downloads.ts';
 import { checkResourceFiles } from './minecraft-files.ts';
 import { prepareForgeLoader, verifyGeneratedLoaderFiles } from './minecraft-forge.ts';
 import {
@@ -48,10 +49,7 @@ import type { MinecraftVersions } from './minecraft-versions.ts';
 import type { MinecraftPreparationJob } from './plugins/minecraft-preparation.ts';
 import { fileInfo, writeJson } from './storage.ts';
 
-type TransferDispatcher = NonNullable<NonNullable<Parameters<typeof installVersionTask>[2]>['dispatcher']>;
-
 const Sha1 = v.pipe(v.string(), v.regex(/^[a-f\d]{40}$/u));
-const resourceBatchSize = 32;
 const RuntimeTarget = v.object({
   availability: v.object({ group: v.number(), progress: v.number() }),
   manifest: v.object({
@@ -193,7 +191,7 @@ export class Minecraft {
     return target;
   }
 
-  private async prepareAssets(version: ResolvedVersion, dispatcher: TransferDispatcher, job: MinecraftPreparationJob) {
+  private async prepareAssets(version: ResolvedVersion, downloads: MinecraftDownloads, job: MinecraftPreparationJob) {
     const { signal } = job;
     const folder = new MinecraftFolder(this.resources);
     const { assetIndex, logging } = version;
@@ -201,7 +199,7 @@ export class Minecraft {
     const hash = v.parse(Sha1, assetIndex.sha1);
     const index = folder.getAssetsIndex(usesNamedAssets(version) ? version.assets : hash);
     await new DownloadTask({
-      dispatcher,
+      dispatcher: downloads.dispatcher,
       url: assetIndex.url,
       destination: index,
       validator: { algorithm: 'sha1', hash },
@@ -209,23 +207,19 @@ export class Minecraft {
     signal.throwIfAborted();
     if (logging?.client?.file) {
       const file = logging.client.file;
-      await new DownloadTask({
-        dispatcher,
-        url: file.url,
-        destination: folder.getLogConfig(file.id),
-        validator: { algorithm: 'sha1', hash: file.sha1 },
-      }).startAndWait();
+      await downloads.install(file, folder.getLogConfig(file.id));
     }
     signal.throwIfAborted();
     const assetIndexData = await readMinecraftAssetIndex(index);
     const assets = uniqueMinecraftAssets(assetIndexData);
     if (assets.length) await job.report('assets', { completed: 0, total: assets.length });
-    for (let start = 0; start < assets.length; start += resourceBatchSize) {
-      signal.throwIfAborted();
-      const batch = assets.slice(start, start + resourceBatchSize);
-      await installResolvedAssetsTask(batch, folder, { dispatcher }).startAndWait();
-      await job.report('assets', { completed: start + batch.length, total: assets.length });
-    }
+    await downloads.batch(
+      assets.map(({ hash, size }) => ({
+        download: { url: `${DEFAULT_RESOURCE_ROOT_URL}/${hash.slice(0, 2)}/${hash}`, sha1: hash, size },
+        destination: folder.getAsset(hash),
+      })),
+      (completed) => job.report('assets', { completed, total: assets.length }),
+    );
     if (assetIndexData.virtual || usesNamedAssets(version)) {
       await materializeVirtualAssets(folder, version.assets, assetIndexData, signal);
     }
@@ -239,10 +233,7 @@ export class Minecraft {
     const { signal } = job;
     signal.throwIfAborted();
     const connection = new Agent({ connections: 6, headersTimeout: 30_000, bodyTimeout: 30_000 });
-    // The interceptor consumes XMCL's legacy maxRedirections option before dispatch.
-    const dispatcher = connection.compose(
-      interceptors.redirect({ maxRedirections: 5 }),
-    ) as unknown as TransferDispatcher;
+    const downloads = new MinecraftDownloads(connection, signal);
     let aborted: Promise<void> | undefined;
     const abort = () => {
       aborted = connection.destroy(new Error('Game preparation was cancelled.'));
@@ -255,7 +246,8 @@ export class Minecraft {
       await mkdir(this.resources, { recursive: true });
       const listed = await this.versions.gameMetadata(selection.version, signal);
       signal.throwIfAborted();
-      let version = await installVersionTask(listed, this.resources, { dispatcher }).startAndWait();
+      const folder = new MinecraftFolder(this.resources);
+      let version = await downloads.version(listed, folder);
 
       if (selection.loader === 'fabric') {
         await job.report('loader');
@@ -270,7 +262,7 @@ export class Minecraft {
         executable = selection.settings.java.executable;
       } else {
         const target = await this.javaTarget(component, signal);
-        javaRuntime = await prepareManagedJava(this.resources, component, target, dispatcher, signal);
+        javaRuntime = await prepareManagedJava(this.resources, component, target, downloads);
         executable = managedJavaExecutable(this.resources, javaRuntime);
       }
       const java = await this.probe(executable, { signal, requiredMajor: majorVersion });
@@ -282,10 +274,9 @@ export class Minecraft {
           selection,
           source: await this.versions.loaderInstaller(selection, signal),
           vanilla: version,
-          folder: new MinecraftFolder(this.resources),
+          folder,
           java: java.executable,
-          dispatcher,
-          signal,
+          downloads,
           previousInstallation,
         });
         version = prepared.version;
@@ -295,7 +286,6 @@ export class Minecraft {
         }
       }
 
-      const folder = new MinecraftFolder(this.resources);
       const pinned = await pinLaunchMetadata(folder, version);
       version = pinned.version;
       const total = version.libraries.length;
@@ -305,12 +295,12 @@ export class Minecraft {
         for (let start = 0; start < total; start += 16) {
           signal.throwIfAborted();
           const libraries = version.libraries.slice(start, start + 16);
-          await installMinecraftLibraries(libraries, folder, dispatcher, signal);
+          await installMinecraftLibraries(libraries, folder, downloads);
           await job.report('libraries', { completed: start + libraries.length, total });
         }
       });
       await job.report('assets');
-      await prepareFiles('assets', signal, () => this.prepareAssets(version, dispatcher, job));
+      await prepareFiles('assets', signal, () => this.prepareAssets(version, downloads, job));
 
       await job.report('verify');
       signal.throwIfAborted();
@@ -325,6 +315,7 @@ export class Minecraft {
       signal.removeEventListener('abort', abort);
       if (aborted) await aborted;
       else await connection.close();
+      await downloads.saveReceipts(this.resources, job.id, selection.version);
     }
   }
 

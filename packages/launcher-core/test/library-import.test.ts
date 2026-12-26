@@ -79,12 +79,14 @@ test('review only plausible game files, leave ambiguous choices to the player an
 test('Steam reads bounded local manifests, ignores nested overrides and never follows outside install roots', async () => {
   const { root, steam, instances, scan, put, dataDir } = await fixture();
   const manifest = (id: number, dir: string) =>
-    '"AppState" { "appid" "' +
+    '"AppState" { "StateFlags" "4" "appid" "' +
     id +
     '" "name" "Harbor" "installdir" "' +
     dir +
     '" "UserConfig" { "installdir" "Fake" "key" "hidden" } }';
-  const original = manifest(12, 'Port').replace('{', '{ "LauncherPath" "C:\\Games\\Steam\\steam.exe"');
+  const original = manifest(12, 'Port')
+    .replace('"StateFlags" "4"', '"StateFlags" "6"')
+    .replace('{', '{ "LauncherPath" "C:\\Games\\Steam\\steam.exe"');
   const manifestPath = await put(join(steam, 'appmanifest_12.acf'), original);
   const game = await put(join(steam, 'common', 'Port', 'bin', executable('Harbor')));
   await put(join(steam, 'common', 'Fake', executable('Fake')));
@@ -95,6 +97,11 @@ test('Steam reads bounded local manifests, ignores nested overrides and never fo
   await put(join(steam, 'appmanifest_16.acf'), manifest(16, 'Fake').replace('}', ''));
   await put(join(steam, 'appmanifest_17.acf'), manifest(17, 'Missing'));
   await put(join(steam, 'appmanifest_18.acf'), manifest(18, 'Fake').replace('"Fake"', '"Fake" "installdir" "Other"'));
+  await put(
+    join(steam, 'appmanifest_20.acf'),
+    manifest(20, 'Fake').replace('"4"', '"2"').replace('"UserConfig" {', '"UserConfig" { "StateFlags" "4"'),
+  );
+  await put(join(steam, 'appmanifest_21.acf'), manifest(21, 'Fake').replace('"4"', '"4" "stateflags" "2"'));
   await put(join(steam, 'appmanifest_private.acf'), manifest(19, 'Fake'));
   const { preview, confirm } = await scan('steam');
   expect(preview.games).toHaveLength(2);
@@ -105,7 +112,12 @@ test('Steam reads bounded local manifests, ignores nested overrides and never fo
   expect(JSON.stringify(preview)).not.toContain('hidden');
   expect(preview.warnings.length).toBeGreaterThan(0);
   expect(await instances.list()).toEqual([]);
-  expect((await confirm([{ id: port.candidates[0]!.id, name: port.name }]))[0]?.status).toBe('imported');
+  const choice = { id: port.candidates[0]!.id, name: port.name };
+  await writeFile(manifestPath, original.replace('"6"', '"2"'));
+  expect((await confirm([choice]))[0]?.status).toBe('error');
+  expect(await instances.list()).toEqual([]);
+  await writeFile(manifestPath, original);
+  expect((await confirm([choice]))[0]?.status).toBe('imported');
   const [saved] = await new Instances(dataDir).list();
   expect(saved).toEqual({
     id: expect.any(String),
@@ -224,7 +236,7 @@ test('reject a reviewed path swapped to a junction before confirmation', async (
 test('cap manifest content even across multiple individually valid files', async () => {
   const { steam, put, scan } = await fixture();
   for (let n = 1; n <= 34; n++) {
-    const text = '"AppState" { "appid" "' + n + '" "name" "Game" "installdir" "Game' + n + '" }';
+    const text = '"AppState" { "StateFlags" "4" "appid" "' + n + '" "name" "Game" "installdir" "Game' + n + '" }';
     await put(join(steam, 'appmanifest_' + n + '.acf'), text.padEnd(65536));
   }
   const { preview } = await scan('steam');
@@ -262,7 +274,7 @@ test('only the second selected local librarycache supplies portraits for the sel
   for (const app of ['10', '20', '30', '40', '50', '60', '70', '80', '90']) {
     await put(
       join(steam, 'appmanifest_' + app + '.acf'),
-      '"AppState" {"appid" "' + app + '" "installdir" "Game' + app + '" "name" "Game' + app + '"}',
+      '"AppState" {"StateFlags" "4" "appid" "' + app + '" "installdir" "Game' + app + '" "name" "Game' + app + '"}',
     );
     await put(join(steam, 'common', 'Game' + app, executable('Game' + app)));
   }

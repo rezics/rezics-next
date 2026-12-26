@@ -205,6 +205,36 @@ Minecraft determines which copied worlds its target version can open.
 A portable export carries the exact versions, pack references and original client overrides. Exports keep
 the user's local changes and saves outside the archive.
 
+## Use BMCLAPI for Minecraft downloads
+
+Launcher uses the original download sources by default. To try [BMCLAPI](https://bmclapidoc.bangbang93.com/)
+first, set `REZICS_MINECRAFT_MIRROR=bmclapi` before starting the host that owns the profile. For example,
+with the desktop closed, start a [Host CLI](../../apps/launcher/README.md#minecraft-without-a-window)
+session from the repository root.
+
+```sh
+REZICS_MINECRAFT_MIRROR=bmclapi bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
+```
+
+Restart the owning host with the variable unset or set to `official` to turn it off. A CLI connected to
+an already running desktop uses that desktop's choice. The setting applies to installs, repairs and version changes.
+
+Mojang and loader providers still supply the catalogues, profiles, asset index, Java manifest and checksums.
+For supported files with a published SHA-1, Launcher can request the client, logging files, assets, Java files,
+libraries, Forge and NeoForge installers and client mappings through BMCLAPI. The mirror and its download
+nodes see the requested files and your network address. Account requests, mods, modpacks and libraries
+without published hashes stay on their existing routes.
+
+Launcher checks the cache first. A failed transfer, an unrecognized redirect or a checksum mismatch sends
+the download to the next source, including the original URL. Libraries retain their Maven Central fallbacks.
+Only verified files replace cached copies. Cancelling stops further attempts.
+
+The host announces BMCLAPI on the first mirror request. When a preparation downloads eligible files,
+`minecraft-resources/mirror-receipts/<attempt-id>.json` in the profile records the game version and each
+verified transfer's original URL, requested URL, chosen source and SHA-1. These records omit cache hits,
+failed transfers and temporary redirect links. A receipt can include completed files from a cancelled or
+failed preparation.
+
 ## Recover launch profiles offline
 
 If **Play** reports a missing or damaged game or loader profile, choose **Open installation**.

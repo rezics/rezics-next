@@ -274,6 +274,28 @@ test('commands receive only portable data, with independent guests and bounded t
   await expect(invoke('object')).rejects.toThrow('text');
 });
 
+test('a reviewed WebAssembly command runs on the selected game and rejects implicit startup during review', async () => {
+  const { root, open } = await fixture(['fabric-check']);
+  const core = open();
+  const command = 'example.fabric-check/check';
+  const fabric = await core.createMinecraft({ name: 'Sky', loader: 'fabric' });
+  const vanilla = await core.createMinecraft({ name: 'Sea', loader: 'vanilla' });
+  expect(await core.workbench.invoke({ command, instanceId: fabric.id })).toBe(
+    'Choose a Fabric mod for this Minecraft version.',
+  );
+  expect(await core.workbench.invoke({ command, instanceId: vanilla.id, argument: '"loader":"fabric"' })).toBe(
+    'Select a Fabric instance before installing Fabric mods.',
+  );
+  const candidate = await manifest('fabric-check');
+  const source = local(join(root, 'update.rezext'));
+  // A valid module with the expected memory and run function, plus (start $init) where $init traps.
+  candidate.contributes.commands![0].script = {
+    wasm: 'AGFzbQEAAAABDAJgAABgBH9/f38BfwMDAgABBQQBASAgBxACBm1lbW9yeQIAA3J1bgABCAEACgoCAwAACwQAQQAL',
+  };
+  await writeFile(source.file, JSON.stringify({ ...candidate, version: '1.1.0' }));
+  await expect(core.workbench.preview(source)).rejects.toThrow('Invalid WebAssembly provider');
+});
+
 test('script errors and interrupts cover serialization and leave the next provider usable', async () => {
   await expect(evaluateProvider('() => { throw Error("guest diagnostics"); }', {})).rejects.toThrow(
     /^The extension failed\./u,

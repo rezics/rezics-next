@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "example.fabric-check",
+  "version": "1.0.0",
+  "name": "Fabric mod guide",
+  "description": "Check the selected Minecraft loader before choosing a Fabric mod.",
+  "contributes": {
+    "commands": [
+      {
+        "id": "check",
+        "title": "Can I choose Fabric mods?",
+        "game": "rezics.minecraft",
+        "script": {
+          "wasm": "AGFzbQEAAAABCQFgBH9/f38BfwMCAQAFBAEBICAHEAIGbWVtb3J5AgADcnVuAAAMAQMKZgFkAQJ/AkADQCAEQRFqIAFLDQFBACEFAkADQCAFLQAAIAAgBCAFamotAABHDQEgBUEBaiEFIAVBEUkNAAsgAkHAAEEx/AoAAEExDwsgBEEBaiEEDAALAAsgAkGAAUE5/AoAAEE5CwuNAQMAQQALESJsb2FkZXIiOiJmYWJyaWMiAEHAAAsxIkNob29zZSBhIEZhYnJpYyBtb2QgZm9yIHRoaXMgTWluZWNyYWZ0IHZlcnNpb24uIgBBgAELOSJTZWxlY3QgYSBGYWJyaWMgaW5zdGFuY2UgYmVmb3JlIGluc3RhbGxpbmcgRmFicmljIG1vZHMuIg=="
+        }
+      }
+    ]
+  }
+}
