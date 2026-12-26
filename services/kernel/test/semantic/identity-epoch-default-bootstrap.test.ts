@@ -53,6 +53,16 @@ test('default Community worker closes every native legacy home and then repairs 
       (SELECT remaining FROM semantic.identity_epoch_bootstrap_topology WHERE partition_no=0) remaining
   `);
   expect(closure).toEqual([{ homes: 4096, custody: 4096, remaining: 0 }]);
+  // Empty topology progress must not leave an erasure workflow behind at every home.
+  const empty = await queryCommunityDatabase<{ homes: number }>(`
+    SELECT count(DISTINCT o.partition_no)::integer AS homes
+    FROM core.outbox o
+    JOIN core.history_event_consumer h USING (partition_no,position,event_seq)
+    WHERE o.type='com.rezics.semantic.identity-epoch.progress.v1' AND o.event_count=1
+      AND h.consumer='semantic_erasure_locator' AND h.state='completed' AND h.coordinate_only
+      AND NOT EXISTS (SELECT FROM dbos.workflow_status j WHERE j.workflow_uuid=h.workflow_id)
+  `);
+  expect(empty).toEqual([{ homes: 4096 }]);
   const { system } = communityFixtureRuntime();
   expect((await installIdentityEpochBootstrap(system.database.pool)).mode).toBe('legacy');
   expect(await identityEpochStore().readMapping(system.database.pool, legacy)).toMatchObject({

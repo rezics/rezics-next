@@ -206,6 +206,12 @@ Canonical generation announcements and delivery scheduling continuations only ch
 and schedule the next receive. The locator effect registers the receiving events and the ordinary
 Semantic source mutations that can commit locators.
 
+Identity bootstrap can advance through every home even when it creates no erasure work. A solitary
+Identity epoch progress event can use the same post-commit empty lookup as projection progress. The
+relay must match the exact committed slot and epoch, see no Subject, role, delivery or prior open
+workflow, and record the completed coordinate receipt in its own transaction. Events carrying locators,
+mixed envelopes and scheduled continuations retain ordinary delivery.
+
 Required participant native schedules, **NOT YET FROZEN** until actual Semantic producers and barriers bind:
 
 | Schedule                                                                                                                  | Native observations required                                                                                                                                                                    |
