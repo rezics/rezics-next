@@ -1,0 +1,23 @@
+# Bun's built-in undici throws from util.parseHeaders. Select the installed npm implementation.
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -44 +44 @@
+-var import_undici = require("undici");
++var import_undici = require("undici/index.js");
+@@ -102 +102 @@
+-var import_undici2 = require("undici");
++var import_undici2 = require("undici/index.js");
+@@ -285 +285 @@
+-var import_undici3 = require("undici");
++var import_undici3 = require("undici/index.js");
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -2 +2 @@
+-import { Agent, interceptors } from "undici";
++import { Agent, interceptors } from "undici/index.js";
+@@ -60 +60 @@
+-import { Dispatcher } from "undici";
++import { Dispatcher } from "undici/index.js";
+@@ -243 +243 @@
+-import { util } from "undici";
++import { util } from "undici/index.js";

@@ -23,7 +23,7 @@ test('the immutable rule covers only generated production assets', () => {
       asset('assets/noto-sans-v9BfGOqr.woff2'),
       asset('assets/photo-BKuVAwL-.webp'),
       asset('assets/layout-MUjDe_Zm.wasm'),
-      asset('assets/share-font-traditional-58f375b6ba2a0a80.woff'),
+      asset('assets/share-font-traditional-58f375b6ba2a0a80.woff2'),
       asset('studio-offline/index.html'),
       asset('favicon.svg'),
     ],

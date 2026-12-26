@@ -38,10 +38,11 @@
     "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
-    "@fontsource-variable/geist-mono": "5.3.1",
-    "@fontsource-variable/manrope": "5.3.2",
-    "@peculiar/x509": "1.14.3",
-    "asn1js": "3.1.0",
+    "@fontsource-variable/geist-mono": "6.0.0",
+    "@fontsource-variable/manrope": "6.0.0",
+    "@peculiar/asn1-schema": "3.3.0",
+    "@peculiar/x509": "3.1.0",
+    "asn1js": "4.1.0",
     "@rezics/browser-contract": "workspace:*",
     "@rezics/ui": "workspace:*",
     "@rezics/updater": "workspace:*",
@@ -51,27 +52,28 @@
     "@tauri-apps/plugin-fs": "2.8.0",
     "@tauri-apps/plugin-opener": "2.7.3",
     "openid-client": "6.9.1",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.96.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "reflect-metadata": "0.2.2"
   },
   "devDependencies": {
     "@rezics/brand-tools": "workspace:*",
-    "@storybook/addon-a11y": "11.0.7",
-    "@storybook/addon-docs": "11.0.7",
-    "@storybook/addon-mcp": "11.0.7",
-    "@storybook/react-vite": "11.0.7",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-docs": "11.1.0",
+    "@storybook/addon-mcp": "11.1.0",
+    "@storybook/react-vite": "11.1.0",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.1",
     "@types/bun": "1.5.0",
     "@types/chrome": "0.3.10",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "oidc-provider": "9.16.2",
+    "oidc-provider": "9.16.3",
     "playwright": "1.66.1",
-    "storybook": "11.0.7",
+    "storybook": "11.1.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   }
 }

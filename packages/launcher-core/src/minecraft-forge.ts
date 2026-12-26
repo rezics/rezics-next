@@ -1,5 +1,11 @@
 import { checksum, MinecraftFolder, type ResolvedVersion, Version } from '@xmcl/core';
-import { type InstallProfile, postProcess, resolveProcessors } from '@xmcl/installer';
+import {
+  createNodeInstallRuntime,
+  executeInstallManifest,
+  type InstallProfile,
+  resolvePostProcessJavaTask,
+  resolveProcessors,
+} from '@xmcl/installer';
 import { open, readAllEntries, readEntry } from '@xmcl/unzip';
 import { spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
@@ -100,14 +106,19 @@ export async function verifyGeneratedLoaderFiles(
 }
 
 async function invokeProcessor(processor: Processor, folder: MinecraftFolder, java: string, signal: AbortSignal) {
-  let closed: Promise<void> | undefined;
   try {
-    const { jar, classpath, args, outputs } = processor;
-    await postProcess([{ jar, classpath, args, outputs }], folder, {
+    // The caller verifies and publishes staged outputs. Never let XMCL remove live files on failure.
+    const task = await resolvePostProcessJavaTask({
+      id: processor.jar,
+      processors: [{ ...processor, outputs: {} }],
+      minecraft: folder,
       java,
-      spawn(command, args) {
+    });
+    const runtime = createNodeInstallRuntime({
+      signal,
+      async runJava({ executable, args }) {
         signal.throwIfAborted();
-        const child = spawn(command, args ?? [], {
+        const child = spawn(executable, args, {
           cwd: folder.root,
           env: javaEnvironment(),
           stdio: 'ignore',
@@ -115,15 +126,23 @@ async function invokeProcessor(processor: Processor, folder: MinecraftFolder, ja
           signal,
           killSignal: 'SIGKILL',
         });
-        closed = new Promise((resolve) => child.once('close', () => resolve()));
-        return child;
+        await new Promise<void>((resolve, reject) => {
+          let failure: Error | undefined;
+          child.once('error', (error) => {
+            failure = error;
+          });
+          child.once('close', (code) => {
+            if (failure) reject(failure);
+            else if (code !== 0) reject(new Error(`Java processor exited with code ${code}.`));
+            else resolve();
+          });
+        });
       },
     });
+    await executeInstallManifest({ schemaVersion: 1, tasks: [task] }, runtime, { signal });
   } catch (error) {
     signal.throwIfAborted();
     throw new Error(`The loader could not run ${processor.jar}.`, { cause: error });
-  } finally {
-    await closed;
   }
 }
 

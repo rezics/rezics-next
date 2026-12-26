@@ -409,7 +409,12 @@ test('Play preserves unresolved toggles through protected review, extension remo
   await expect(launcher.reviewProtectedGame(instanceId)).rejects.toThrow('Manage mods');
   expect(await text(disabled)).toBe('sky');
   for (const action of ['disable', 'remove'] as const) {
-    const [{ id, revision }] = (await workbench.list()).extensions;
+    const [
+      {
+        manifest: { id },
+        revision,
+      },
+    ] = (await workbench.list()).extensions;
     await workbench.edit({ action, id, revision });
     await expect(launcher.launch(instanceId)).rejects.toThrow(selection.loader);
     expect((await launcher.readLaunchReport(instanceId))?.issue?.kind).toBe('mods');

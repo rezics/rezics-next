@@ -296,7 +296,7 @@ try {
       await expectState('ready');
     } else {
       const selection = { version: metadata.id, loader: 'fabric' as const, fabricVersion };
-      const count = requests.length;
+      const count: number = requests.length;
       const plan = await minecraft.launchProfiles(id, selection, installation);
       assert(plan.state === 'repairable');
       assert.deepEqual(plan.profiles, ['loader']);

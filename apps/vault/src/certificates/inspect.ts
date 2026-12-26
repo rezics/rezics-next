@@ -1,3 +1,4 @@
+import 'reflect-metadata/lite';
 import {
   BasicConstraintsExtension,
   ExtendedKeyUsage,

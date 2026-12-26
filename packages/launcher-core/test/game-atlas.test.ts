@@ -141,7 +141,7 @@ test.skipIf(process.platform === 'win32')(
     const { id } = await install('live');
     const saved = await launcher.setGameAtlas(id, null, pinned);
     const session = await launcher.launch(id);
-    const command = { v: 1, type: 'open-destination', sessionId: session.sessionId, destination: 'atlas' };
+    const command = { v: 1, type: 'open-destination', sessionId: session.sessionId, destination: 'atlas' } as const;
     try {
       expect(session.destinations.some((d) => d.id === 'atlas')).toBe(true);
       expect(JSON.stringify(session)).not.toContain('castle');

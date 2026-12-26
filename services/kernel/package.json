@@ -19,7 +19,7 @@
     "typecheck": "bun scripts/typecheck.ts"
   },
   "dependencies": {
-    "@dbos-inc/dbos-sdk": "5.8.0",
+    "@dbos-inc/dbos-sdk": "5.9.0",
     "@elysia/openapi": "2.0.0-rc.2",
     "@noble/hashes": "2.5.1",
     "@opentelemetry/api": "1.10.0",
@@ -47,12 +47,12 @@
     "canonicalize": "5.1.0",
     "elysia": "2.0.0-rc.13",
     "exact-mirror": "1.2.8",
-    "fast-xml-parser": "5.12.1",
+    "fast-xml-parser": "5.12.2",
     "fractional-indexing": "4.0.0",
     "jose": "6.3.1",
     "openapi-types": "13.1.1",
     "pg": "8.23.1",
-    "reylo": "0.12.0",
+    "reylo": "0.13.0",
     "sharp": "0.35.6",
     "spdx-license-ids": "3.0.24",
     "stripe": "23.4.0",

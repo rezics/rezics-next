@@ -1,5 +1,5 @@
 import type { MinecraftFolder, ResolvedLibrary } from '@xmcl/core';
-import { installResolvedLibrariesTask } from '@xmcl/installer';
+import { resolveLibraryInstallFiles } from '@xmcl/installer';
 import type { MinecraftDownloads } from './minecraft-downloads.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 
@@ -25,7 +25,6 @@ export async function installMinecraftLibraries(
       );
     });
   const legacy = libraries.filter(({ download }) => !download.sha1);
-  if (legacy.length)
-    work.push(installResolvedLibrariesTask(legacy, folder, { dispatcher: downloads.dispatcher }).startAndWait());
+  if (legacy.length) work.push(downloads.installFiles(resolveLibraryInstallFiles(legacy, folder)));
   for (const result of await Promise.allSettled(work)) if (result.status === 'rejected') throw result.reason;
 }

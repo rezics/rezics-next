@@ -63,7 +63,6 @@ test('installed serve composition bounds client dependency optimization without 
           '@puckeditor/core > flat',
           '@puckeditor/core > object-hash',
           '@puckeditor/core > xss',
-          '@rezics/conversation-export > node-html-parser',
           '@rezics/distribution > semver',
         ];
         for (const dependency of nestedIncludes) {
@@ -116,7 +115,6 @@ test('installed serve composition bounds client dependency optimization without 
           const flat = optimizer.metadata.optimized['@puckeditor/core > flat'];
           const objectHash = optimizer.metadata.optimized['@puckeditor/core > object-hash'];
           const xss = optimizer.metadata.optimized['@puckeditor/core > xss'];
-          const html = optimizer.metadata.optimized['@rezics/conversation-export > node-html-parser'];
           const semver = optimizer.metadata.optimized['@rezics/distribution > semver'];
           const mediaQuery = optimizer.metadata.optimized[mediaQueryImport];
           assert.ok(flat, 'installed Puck flat dependency is optimized in the client environment');
@@ -136,9 +134,6 @@ test('installed serve composition bounds client dependency optimization without 
           }
           const { FilterXSS } = await namedExports(xss);
           assert.equal(new FilterXSS().process('<strong>Title</strong>'), '<strong>Title</strong>');
-          assert.ok(html, 'conversation imports need the optimized HTML parser');
-          const { parse, HTMLElement } = await namedExports(html);
-          assert.ok(parse('<p>Note</p>').firstChild instanceof HTMLElement);
           const { Range } = await namedExports(semver);
           assert.ok(new Range('^1.0.0').test('1.2.3'));
           const { useMediaQuery } = await import(pathToFileURL(mediaQuery.file).href);

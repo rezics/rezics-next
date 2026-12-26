@@ -3,6 +3,7 @@
 [Vault behavior](../../docs/vault.md) · [Wire types](../../packages/vault/src/protocol.ts) · [Account setup](identity.md)
 
 Run one API process against a dedicated PostgreSQL 15+ database and a separate durable POSIX volume.
+Compose initializes PostgreSQL 19 in a fresh `database19` volume under `/var/lib/postgresql`.
 Use a fresh database for this preview. Revisions reference independently stored encrypted
 attachment chunks. Earlier preview database dumps use a different schema. Keep them with the matching
 service version and keep independent encrypted client exports.

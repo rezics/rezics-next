@@ -31,9 +31,9 @@
   "dependencies": {
     "canonicalize": "5.1.0",
     "fflate": "0.8.4",
-    "markdown-it": "15.1.0",
+    "markdown-it": "15.2.1",
     "prosemirror-markdown": "1.14.3",
-    "prosemirror-model": "1.25.13",
+    "prosemirror-model": "1.26.0",
     "prosemirror-schema-basic": "1.2.5",
     "prosemirror-schema-list": "1.6.1",
     "prosemirror-tables": "1.8.5",

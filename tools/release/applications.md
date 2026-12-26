@@ -59,7 +59,7 @@ uses placeholders and omits installers for other platforms.
   "release": {
     "version": "0.1.1",
     "source": "<40 lowercase hex characters>",
-    "chromium": "159.0.8154.112",
+    "chromium": "159.0.8154.113",
     "summary": "A short, public description of the improvements in this version.",
     "assets": [
       {

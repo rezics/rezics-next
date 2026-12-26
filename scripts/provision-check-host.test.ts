@@ -120,7 +120,7 @@ if (command === 'bun' && args[0] === '--version') {
 }
 if (command === 'bun') process.exit(0);
 if (command === 'node' && args[0] === '--version') {
-  console.log('v26.14.0');
+  console.log('v26.15.1');
   process.exit(0);
 }
 if (command === 'node') process.exit(0);

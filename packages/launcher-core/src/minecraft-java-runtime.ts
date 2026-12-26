@@ -1,4 +1,4 @@
-import { DownloadTask, type JavaRuntimeTarget } from '@xmcl/installer';
+import type { JavaRuntimeTarget } from '@xmcl/installer';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmod, mkdir, readFile, readlink, rename, rm, symlink } from 'node:fs/promises';
 import { dirname, join, posix } from 'node:path';
@@ -146,19 +146,14 @@ export async function prepareManagedJava(
   target: JavaRuntimeTarget,
   downloads: MinecraftDownloads,
 ) {
-  const { dispatcher, signal } = downloads;
+  const { signal } = downloads;
   const runtime = `${component}-${target.manifest.sha1}`;
   const root = join(resources, 'runtime', runtime);
   await ensureDirectories(resources, ['runtime', `runtime/${runtime}`]);
   const manifest = join(root, manifestName);
   await removeUnexpectedFileLink(manifest);
   signal.throwIfAborted();
-  await new DownloadTask({
-    dispatcher,
-    url: target.manifest.url,
-    destination: manifest,
-    validator: { algorithm: 'sha1', hash: target.manifest.sha1 },
-  }).startAndWait();
+  await downloads.install(target.manifest, manifest);
   const files = await readRuntimeFiles(root, target.manifest.sha1);
   const { directories, links } = runtimeLayout(files);
   await ensureDirectories(root, directories);

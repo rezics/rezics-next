@@ -1,12 +1,17 @@
 import { checksum, type MinecraftFolder, Version } from '@xmcl/core';
-import { DownloadTask, InstallJsonTask, type MinecraftVersionBaseInfo } from '@xmcl/installer';
+import { download } from '@xmcl/file-transfer';
+import {
+  createDefaultNodeInstallRuntime,
+  executeInstallManifest,
+  type InstallFile,
+  type MinecraftVersionBaseInfo,
+} from '@xmcl/installer';
 import { randomUUID } from 'node:crypto';
 import { rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { type Dispatcher, interceptors } from 'undici/index.js';
 import { checkLocalDirectory, fileInfo, pathnameId, writeJson } from './storage.ts';
 
-type TransferDispatcher = NonNullable<ConstructorParameters<typeof DownloadTask>[0]['dispatcher']>;
 type Download = { url: string; sha1: string; size?: number };
 type Receipt = {
   officialUrl: string;
@@ -53,7 +58,7 @@ function mirrorUrls(address: string) {
 }
 
 export class MinecraftDownloads {
-  readonly dispatcher: TransferDispatcher;
+  private readonly dispatcher: Dispatcher;
   private readonly mirror?: Dispatcher;
   private announced = false;
   private readonly receipts: Receipt[] = [];
@@ -62,9 +67,8 @@ export class MinecraftDownloads {
     connection: Dispatcher,
     readonly signal: AbortSignal,
   ) {
-    // Consume XMCL's legacy maxRedirections option before dispatch.
     const redirect = interceptors.redirect({ maxRedirections: 5 });
-    this.dispatcher = connection.compose(redirect) as unknown as TransferDispatcher;
+    this.dispatcher = connection.compose(redirect);
     const profile = process.env.REZICS_MINECRAFT_MIRROR;
     if (!profile || profile === 'official') return;
     if (profile !== 'bmclapi') throw new Error('Set REZICS_MINECRAFT_MIRROR to official or bmclapi.');
@@ -93,12 +97,23 @@ export class MinecraftDownloads {
         throw new Error('Unexpected Minecraft mirror redirect.');
       },
       interceptors.redirect({ maxRedirections: 5 }),
-    ) as unknown as TransferDispatcher;
+    );
+  }
+
+  async installFiles(files: InstallFile[]) {
+    const { dispatcher, signal } = this;
+    await executeInstallManifest(
+      { schemaVersion: 1, tasks: [{ id: 'download', type: 'files', files }] },
+      createDefaultNodeInstallRuntime({ dispatcher, signal }),
+      { signal },
+    );
   }
 
   async version(listed: MinecraftVersionBaseInfo, folder: MinecraftFolder) {
     // Only the original version document supplies the client location and checksum.
-    await new InstallJsonTask(listed, folder, { dispatcher: this.dispatcher }).startAndWait();
+    const sha1 = /^\/v1\/packages\/([a-f\d]{40})\//u.exec(new URL(listed.url).pathname)?.[1];
+    if (!sha1) throw new Error('Minecraft did not supply a version document checksum.');
+    await this.install({ url: listed.url, sha1 }, folder.getVersionJson(listed.id));
     this.signal.throwIfAborted();
     const version = await Version.parse(folder, listed.id);
     const client = version.downloads.client;
@@ -128,15 +143,18 @@ export class MinecraftDownloads {
         this.signal.throwIfAborted();
         const mirrored = alternatives.includes(source);
         try {
-          // XMCL's URL array reuses an open file. A fresh task truncates longer failed responses before retrying.
-          await new DownloadTask({
+          // Use a fresh file handle per source so a shorter retry cannot retain bytes from a failed response.
+          await download({
             url: source,
             destination: staged,
             dispatcher: mirrored && this.mirror ? this.mirrorDispatcher(this.mirror, source, sha1) : this.dispatcher,
             ...(mirrored && { headers: { 'user-agent': 'REZICS-Launcher' } }),
-            skipPrevalidate: true,
-            validator: { algorithm: 'sha1', hash: sha1 },
-          }).startAndWait();
+            signal: this.signal,
+            expectedTotal: expectedSize,
+          });
+          if ((await checksum(staged, 'sha1')) !== sha1) {
+            throw new Error('Minecraft file checksum differs from its published checksum.');
+          }
           if (expectedSize !== undefined && (await fileInfo(staged))?.size !== expectedSize) {
             throw new Error('Minecraft file size differs from its published size.');
           }

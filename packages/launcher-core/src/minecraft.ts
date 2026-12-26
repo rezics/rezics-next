@@ -5,8 +5,6 @@ import type {
   MinecraftSettings,
 } from '@rezics/launcher-contract';
 import {
-  diagnoseAssetIndex,
-  diagnoseFile,
   getPlatform,
   launch,
   type LaunchOption,
@@ -15,7 +13,7 @@ import {
   type ResolvedVersion,
   Version,
 } from '@xmcl/core';
-import { DEFAULT_RESOURCE_ROOT_URL, DEFAULT_RUNTIME_ALL_URL, DownloadTask } from '@xmcl/installer';
+import { DEFAULT_RESOURCE_ROOT_URL, DEFAULT_RUNTIME_ALL_URL, diagnoseFile } from '@xmcl/installer';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -94,8 +92,10 @@ async function checkLaunchAssets(folder: MinecraftFolder, version: ResolvedVersi
     'The Minecraft asset index is missing or damaged. Verify and repair the instance.',
     async () => {
       useHash = !usesNamedAssets(version) && Boolean(await fileInfo(folder.getAssetsIndex(v.parse(Sha1, index.sha1))));
-      if (await diagnoseAssetIndex(version, folder, useHash)) return false;
-      assets = await readMinecraftAssetIndex(folder.getAssetsIndex(useHash ? index.sha1 : version.assets));
+      const file = folder.getAssetsIndex(useHash ? index.sha1 : version.assets);
+      if (await diagnoseFile({ file, expectedChecksum: index.sha1, role: 'assetIndex', hint: version.assets }))
+        return false;
+      assets = await readMinecraftAssetIndex(file);
     },
   );
   await checkLaunchResource(
@@ -198,12 +198,7 @@ export class Minecraft {
     if (!assetIndex) throw new Error('This Minecraft release is missing its asset index.');
     const hash = v.parse(Sha1, assetIndex.sha1);
     const index = folder.getAssetsIndex(usesNamedAssets(version) ? version.assets : hash);
-    await new DownloadTask({
-      dispatcher: downloads.dispatcher,
-      url: assetIndex.url,
-      destination: index,
-      validator: { algorithm: 'sha1', hash },
-    }).startAndWait();
+    await downloads.install(assetIndex, index);
     signal.throwIfAborted();
     if (logging?.client?.file) {
       const file = logging.client.file;

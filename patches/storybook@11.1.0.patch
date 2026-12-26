@@ -2,7 +2,7 @@
 # Inotify exhaustion otherwise kills the docgen worker when another catalogue or a local log changes.
 --- a/dist/component-meta/index.js
 +++ b/dist/component-meta/index.js
-@@ -294,6 +294,7 @@
+@@ -351,6 +351,7 @@
     * watcher.
     */
    startWatching({ always = !1 } = {}) {
@@ -13,7 +13,7 @@
 # Manual review uses the Vite watcher without crawling all story dependencies for Git change status.
 --- a/dist/core-server/index.js
 +++ b/dist/core-server/index.js
-@@ -5700,8 +5700,8 @@
+@@ -5724,8 +5724,8 @@
    });
    let adapter;
    try {
@@ -24,14 +24,14 @@
    }
    resolveChangeDetectionAdapter(adapter), changeDetectionService.start();
 # Global sidebar actions include roots and composed refs, including trees mounted after the action.
---- a/dist/manager/sb-manager-chunks/runtime-BURLRi62.js
-+++ b/dist/manager/sb-manager-chunks/runtime-BURLRi62.js
-@@ -2258,3 +2258,3 @@
+--- a/dist/manager/sb-manager-chunks/runtime-ZiRybn9t.js
++++ b/dist/manager/sb-manager-chunks/runtime-ZiRybn9t.js
+@@ -2263,3 +2263,3 @@
  	};
 -	useExpanded = ({ data, selectedStoryId }) => {
 +	useExpanded = ({ data, selectedStoryId, bulkAction }) => {
  		const api = useStorybookApi();
-@@ -2276,3 +2276,7 @@
+@@ -2281,3 +2281,7 @@
  			selectedStoryId
 -		}, initializeExpanded);
 +		}, (options) => {
@@ -40,25 +40,25 @@
 +			return initializeExpanded(options);
 +		});
  		useEffect(() => {
-@@ -2298,4 +2302,4 @@
+@@ -2303,4 +2307,4 @@
  		const collapseAll = useCallback(() => {
 -			setExpanded({ ids: [...initialExpanded] });
 -		}, [initialExpanded]);
 +			setExpanded({ ids: [] });
 +		}, []);
  		const expandAll = useCallback(() => {
-@@ -2418,3 +2422,3 @@
+@@ -2426,3 +2430,3 @@
  	});
 -	Tree = _storybook_global_react_default.memo(function Tree({ allStatuses, includedStatusFilters, refId, data, selectedStoryId, onSelectStoryId: onSelectStoryIdProp }) {
 +	Tree = _storybook_global_react_default.memo(function Tree({ allStatuses, includedStatusFilters, refId, data, bulkAction, selectedStoryId, onSelectStoryId: onSelectStoryIdProp }) {
  		const containerRef = useRef(null);
-@@ -2456,3 +2460,4 @@
+@@ -2464,3 +2468,4 @@
  			data: hoistedData,
 -			selectedStoryId: selectedRowId
 +			bulkAction,
 +			selectedStoryId: bulkAction === "collapse" ? null : selectedRowId
  		});
-@@ -2962,5 +2967,24 @@
+@@ -2970,5 +2975,24 @@
  		const [isExpanded, setExpanded] = useState(expanded);
 +		// A closed ref unmounts its tree. Replay the global action when it mounts again.
 +		const [bulkAction, setBulkAction] = useState(null);
@@ -85,7 +85,7 @@
 +			if (bulkAction !== "collapse" && index && selectedStoryId && index[selectedStoryId]) setExpanded(true);
 +		}, [index, selectedStoryId, bulkAction]);
  		const handleClick = useCallback(() => setExpanded((value) => !value), []);
-@@ -2992,2 +3016,3 @@
+@@ -3000,2 +3024,3 @@
  			data: index,
 +			bulkAction,
  			selectedStoryId,

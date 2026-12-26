@@ -23,24 +23,24 @@
   "dependencies": {
     "@rezics/document": "workspace:*",
     "@rezics/ui": "workspace:*",
-    "@tiptap/core": "3.35.2",
-    "@tiptap/extension-bubble-menu": "3.35.2",
-    "@tiptap/extension-placeholder": "3.35.2",
-    "@tiptap/extension-unique-id": "3.35.2",
-    "@tiptap/pm": "3.35.2",
-    "@tiptap/react": "3.35.2",
-    "@tiptap/static-renderer": "3.35.2",
-    "lucide-react": "1.94.0"
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-bubble-menu": "3.35.3",
+    "@tiptap/extension-placeholder": "3.35.3",
+    "@tiptap/extension-unique-id": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/static-renderer": "3.35.3",
+    "lucide-react": "1.96.0"
   },
   "peerDependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@storybook/addon-a11y": "11.0.7",
-    "@storybook/addon-mcp": "11.0.7",
-    "@storybook/addon-vitest": "11.0.7",
-    "@storybook/react-vite": "11.0.7",
+    "@storybook/addon-a11y": "11.1.0",
+    "@storybook/addon-mcp": "11.1.0",
+    "@storybook/addon-vitest": "11.1.0",
+    "@storybook/react-vite": "11.1.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
@@ -49,9 +49,9 @@
     "playwright": "1.66.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "storybook": "11.0.7",
+    "storybook": "11.1.0",
     "tailwindcss": "4.3.5",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }

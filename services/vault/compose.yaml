@@ -1,13 +1,13 @@
 name: rezics-vault
 services:
   database:
-    image: postgres:17
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a database administrator password}
       VAULT_DB_PASSWORD: ${VAULT_DB_PASSWORD:?set a separate URL-safe database password}
     volumes:
-      - database:/var/lib/postgresql/data
+      - database19:/var/lib/postgresql
       - ./init.sql:/docker-entrypoint-initdb.d/vault.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U vault -d vault']
@@ -52,5 +52,5 @@ services:
       timeout: 5s
       retries: 3
 volumes:
-  database:
+  database19:
   erasures:

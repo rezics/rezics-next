@@ -82,7 +82,7 @@ bun_version=1.5.0
 bun_revision=9749a871ac9f4fec0bc51eea60116890314e5e37
 # The kernel check runs npm-packaged tools (dbmate) whose launcher scripts start with `env node`, and tooling that
 # needs node:sqlite; Debian's own Node is too old for it.
-node_version=26.14.0
+node_version=26.15.1
 # The browser workspaces (apps/auth, apps/web, packages/ui) drive Chromium through Playwright; the version matches the
 # one in their package.json files, and the browser and its system libraries are installed once per version.
 playwright_version=1.66.1

@@ -1,0 +1,8 @@
+# The npm release omits index.ts. Point to the bundled entry points until the next working publication.
+--- a/package.json
++++ b/package.json
+@@ -4 +4,3 @@
+-  "main": "./index.ts",
++  "main": "./dist/index.js",
++  "module": "./dist/index.mjs",
++  "types": "./dist/index.d.ts",
