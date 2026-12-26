@@ -466,11 +466,13 @@ export function CoverGrid({
   ratio,
   density,
   fixedDensity = false,
+  className,
   children,
 }: {
   ratio: CoverRatio;
   density?: CoverDensity;
   fixedDensity?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -479,7 +481,11 @@ export function CoverGrid({
         <div className="@container min-w-0">
           <div
             data-slot="cover-grid"
-            className={`grid min-w-0 gap-2 ${(fixedDensity ? fixedDensityClasses : densityClasses)[density ?? 'medium']}`}
+            className={cn(
+              'grid min-w-0 gap-2',
+              (fixedDensity ? fixedDensityClasses : densityClasses)[density ?? 'medium'],
+              className,
+            )}
           >
             {children}
           </div>

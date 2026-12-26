@@ -477,10 +477,11 @@ An unsupported filter explains its save limit on request. **Select entries** rev
 the page selection action. Entering this mode alone selects nothing. Retained cross-page targets keep
 their checks and review actions available. Clearing the selection also ends selection mode.
 
-The medium phone grid shows three covers across. Allow two lines for titles and preserve the full name
-on the link. Put the entry menu at the bottom corner of the image and selection at the opposite corner.
-Keep the primary link independent of both controls. The grid and list offer **Entry details** from the
-entry menu. On a phone the list leaves dates to those details.
+The phone grid shows four, three or two covers across for small, medium or large. Fit wider grids to
+the available shelf width, including when a sidebar changes it. Allow two lines for titles and preserve
+the full name on the link. Put the entry menu at the bottom corner of the image and selection at the
+opposite corner. Keep the primary link independent of both controls. The grid and list offer **Shelf
+record** from the entry menu. On a phone the list leaves dates to that record.
 The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. Leave site search global, omit shelf filters and show one

@@ -92,7 +92,11 @@ function failureText(reason: ShelfFailure): string {
   if (reason === 'unsupported_library_profile') return m.library_entry_profile_unsupported();
   return m.error_message();
 }
-const densities: Record<ShelfSize, CoverDensity> = { s: 'small', m: 'medium', l: 'large' };
+const shelfGrid: Record<ShelfSize, { density: CoverDensity; className: string }> = {
+  s: { density: 'small', className: 'grid-cols-4 @md:grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] @md:gap-x-3' },
+  m: { density: 'medium', className: 'grid-cols-3 @md:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] @md:gap-x-4' },
+  l: { density: 'large', className: 'grid-cols-2 @md:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] @md:gap-x-5' },
+};
 function entryProgress(entry: PersonalLibraryEntry | LabelShelfEntry, locale: string) {
   return shelfProgress(entry.activeProgressSession, locale);
 }
@@ -661,7 +665,7 @@ function TileProgress({ progress }: { progress: ReturnType<typeof entryProgress>
 function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
   const { rows, locale } = controls;
   return (
-    <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
+    <CoverGrid ratio="5:7" {...shelfGrid[size]}>
       {rows.map((row) => {
         const { entry } = row;
         const progress = entryProgress(entry, locale);
@@ -1403,7 +1407,7 @@ function LabelShelfTiles({
   };
   if (layout === 'grid')
     return (
-      <CoverGrid ratio="5:7" density={densities[size]} fixedDensity>
+      <CoverGrid ratio="5:7" {...shelfGrid[size]}>
         {entries.map((entry) => {
           const title = titleOf(entry, locale);
           const selectionForEntry = selection?.(entry);
