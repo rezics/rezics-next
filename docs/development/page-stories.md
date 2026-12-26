@@ -45,6 +45,23 @@ uses the installed Reader and the synthetic Meridian catalogue. Story
 the second Published Volumes window, reads the exact chapter text, and uses Back to work to restore the same
 ranked rows and focus the originating volume. The explicit Reader link carries the cursor and row ID.
 
+## Write and revisit a Gamebook
+
+The [Studio author](../../apps/web/src/stories/content/studio/narrata-author.stories.tsx) and
+[trial](../../apps/web/src/stories/content/studio/narrata-trial.stories.tsx) stories mount the writer's
+tools with private draft fixtures. The reader stories use in-memory chapters and saves. Compare each
+decision with the [native author and reader cases](../../apps/web/tests/native/manuscript-journey.host.test.ts)
+for account changes, access checks and durable progress.
+
+| Visit | Story | Observable result |
+| --- | --- | --- |
+| Write or translate a decision | `NewChapter`, `Translation` | Reuse a rule across languages. Copy a choice independently and check which option its condition follows. |
+| Play from a private draft | `Draft`, `DelayedOpening`, `PublicationIssues`, `TranslationJump`, `VariantJump` | Retry the opening. Follow a diagnostic to its source, correct the rule and replay the route. |
+| Browse the same Book | [StoryContents, ChangingPreview and IndependentReading](../../apps/web/src/narrata/storm-ledger-reader.stories.tsx) | Open Chapters and read ahead. Return to the same visit. Hiding spoilers clears the earlier preview. |
+| Reverse a signal | [ReviseTheSignal](../../apps/web/src/narrata/continuous-reading.stories.tsx) | Change an earlier reply. The previous branch stays available in My visits. |
+| Try both versions of the register | [FirstEdition, CorrectedEdition and SignedInWithTwoPaths](../../apps/web/src/narrata/storm-ledger-pilot.stories.tsx) | Sign the same register at departure and at landing. Transfer a trial and reopen the earlier route. |
+| Resume an older edition | [MatchingEarlierEditions, ReadOnly and LostConfirmation](../../apps/web/src/narrata/saved-stories.stories.tsx) | Distinguish two earlier editions with the same title. Check deletion with a lost response and with read-only access. |
+
 ## apps/web/src/routes/check-in.tsx
 
 The [installed Check-in contract](../../services/kernel/src/incentive/README.md#global-and-realm-check-in)
