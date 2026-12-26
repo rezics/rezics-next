@@ -132,7 +132,11 @@ function BookLinks({
           {manuscriptCopy[locale].newChapter}
         </ShellPathLink>
       ) : null}
-      <ShellPathLink className="studio-skip min-h-11 font-semibold" {...manuscriptBookLink(href)}>
+      {/* An inline editor already has the Book URL. Reopen the document to replace that visit and its saved pins. */}
+      <ShellPathLink
+        className="studio-skip min-h-11 font-semibold"
+        {...(created ? manuscriptBookLink(href) : { href })}
+      >
         {manuscriptCopy[locale].openBook}
       </ShellPathLink>
       <a className="studio-skip" href={href + '&points=1'}>
