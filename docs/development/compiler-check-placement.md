@@ -2,7 +2,7 @@
 
 Root `bun scripts/typecheck.ts`, Kernel `bun run --cwd services/kernel typecheck` and Auth
 `bun run --cwd services/auth typecheck` share one physical admission boundary. SQL-mapped compiler work, including
-database preparation and Kernel construction, runs only on approved hosts a/b. Missing hosts, native nonzero exit,
+database preparation and Kernel construction, uses [performance-approved hosts](../../scripts/docs/hosts.md#hosts-file). Missing hosts, native nonzero exit,
 transport status 75 and cancellation are terminal results; none authorizes local replay. Local/off environment
 markers do not change this rule.
 
@@ -12,7 +12,7 @@ cannot select its evidence. Admitted execution continues inside the same run wit
 optional recognition/placement/database dependencies are inert test seams, never environment configuration. A null
 placement response without physical recognition is refused with status 75.
 
-Decision: `startWorkerCheck` validates migrations for exact-checkout Kernel `check`, `test` and `typecheck`
+[Worker-check](../../scripts/docs/workers.md) validates migrations for exact-checkout Kernel `check`, `test` and `typecheck`
 entrypoints, including schema-emission options, before the worker budget stamp or remote upload. It uses the shared
 side-effect-free validator, while the Kernel receiver retains validation for different frozen input or clock.
 
@@ -91,7 +91,7 @@ waits for `docker rm -f -v` then inspects the container and labelled volume gone
 0/23 and does not become 75. Root's shared-database cleanup uses the same keep-status rule, and its SIGINT/SIGTERM handlers pass `wait=false` into that removal. spawnSync removal waits
 in-process; only SIGTERM/SIGINT uses `beginDetachedDockerRm` so a 200ms SIGKILL cannot abort it. `docker run` retries once after spawn
 timeout and nonce reap; that failure stays 75. Kernel derived throwaway create and check-host PostgreSQL create use that
-same one retry. Labelled reap lists (`ps -aq`) use the run timeout. Combined units run after landing.
+same one retry. Labelled reap lists (`ps -aq`) use the run timeout.
 
 Decision: receive Search's unchanged default heap and explicit heap/container overrides, additive account messages
 and History's distinct local/full native module assertion through the combined selection. SSH retirement requires
@@ -133,10 +133,9 @@ forged markers and explicit URLs, one database through SQL/construct and cleanup
 closure, empty selection and bounded input rejection. Existing compiler diagnostic/output/cleanup assertions retain
 their checks under injected physical admission instead of their obsolete environment-only bypasses.
 
-The canonical three-file acceptance command is **UNRUN** under the current source-only execution policy: original
-acceptance is deferred, and scripts/typecheck.test.ts still includes the existing real Docker/PostgreSQL relation
-acceptance. That assertion has not been weakened, removed or relabeled as mocked proof. Only explicitly bounded
-database-free unit invocations and the required foreground workspace typing are eligible during this attempt.
+The three-file acceptance command was not run for this revision.
+`scripts/typecheck.test.ts` includes a real Docker/PostgreSQL relation check.
+The bounded command below did not exercise that check.
 
 The one bounded unit invocation, `bun test scripts/root-typecheck-placement.test.ts scripts/typecheck-placement.test.ts`,
 ran at implementation commit 30d0d76ae5: exit 1, 41 passed, 2 failed, 457 expectations, 5.08 seconds. All 26 direct
@@ -149,7 +148,7 @@ or physical proof. Database preparation was injected throughout. No database or 
 started by these units. The corrections were committed; the bounded invocation was not repeated. The final root
 fixture corrections and the untouched live relation acceptance remain unverified by execution.
 
-Required foreground workspace typing ran sequentially from the worktree root at source commit 2ee6a0f9ae, using the
+Foreground workspace typing ran sequentially from the worktree root at source commit 2ee6a0f9ae, using the
 supported placement and existing foreground session handles until each terminal result:
 
 | Command                                   | Host | Terminal status | Remote command duration | Reported peak memory |
@@ -162,32 +161,18 @@ used the normal producer and physical receiving code, not injected evidence, loc
 compiler. The unchanged source continued in the admitted run and returned zero. Neither command has a detached check
 ID. No original stopped consumer was started or retried, and neither compiler was interrupted or duplicated.
 
-These are actual direct-workspace typing receipts, separate from the authored acceptance. They do not prove root
-selected-workspace relocation on a physical host, schema/client output transport, the existing live relation
-acceptance, historical consumer failures or full native/browser behavior. Original acceptance/native/browser
-verification, stopped consumer retries and area acceptance remain deferred. The final receipt-only documentation commit
-does not change the typed source.
+These receipts establish direct workspace typing at the named revision only. They do not establish
+root selected-workspace relocation, schema or client output transport, live database acceptance,
+historical consumer failure causes or complete native and browser behavior.
 
 ## Scope decisions and source reading
 
-The explicit URL policy chooses unsupported relocation rather than inventing a credential producer interface. The
-selection descriptor carries changed files rather than guessed workspace names so dependency closure remains the
-entrypoint's existing authority. A full descriptor overrides destination-side selection environment. Config input is
-explicit argv because the producer deliberately leaves caller environment behind. No transport/producer/gate/control
-plane/release files were changed.
-
-Read the manager's performance instruction and approved-run-recognition normal-result decision, the receiving
-predicate and stack-run/remote producer interfaces, root compiler/database code, both direct wrappers and workspace
-commands, repository workflow and area briefs. The reference index was inspected; no cited upstream reference
-source governs this entrypoint repair and no new external research was required.
-
-Outside the seven declared paths, services/kernel/README.md and services/auth/README.md change only their command
-paragraphs: they previously promised environment-only execution and local fallback, contradicting the repaired
-entrypoints. They now point here for compiler policy.
-
-The read-only shared scripts/README.md still contains a superseded Auth URL-bypass sentence in its check-host section;
-this launch contract and the compiler policy above govern the entrypoints. That shared transport document was left
-closed alongside the producer/placement files.
+An explicit database URL cannot travel with a relocated compiler. Use it only inside an admitted
+physical check. The selection descriptor carries changed files so the entry point can compute the
+dependency closure. A full descriptor overrides destination-side selection. Pass configuration in
+argv because the producer leaves the caller’s environment behind. See
+[compiler checks](../../scripts/docs/checks.md#compiler-checks) for the workspace commands and
+[host placement](../../scripts/docs/checks.md#check-hosts) for admission.
 
 ## Bounded launch and preparation
 
@@ -199,7 +184,8 @@ move E2BIG to another process boundary. The original command arguments, source c
 receipt, cancellation, output-tree receiving (including deletion) and verified run-directory cleanup still apply.
 The 1 MiB bound is a launch-input bound; existing command/source and output limits remain unchanged.
 
-Preparation keeps its absolute three-minute deadline. Bounded failure diagnostics add `stalledPhase`,
+[Remote preparation](../../scripts/docs/transport.md#prepare-and-execute) defaults to a 900,000 ms
+absolute deadline, also bounded by the physical run lifetime. Failure diagnostics add `stalledPhase`,
 `phaseElapsedMs` and up to 16 owned process PID/state/kernel-wait records to the existing infrastructure failure.
 The last phase is atomically recorded under run scratch before base refresh, runtime verification/download,
 Git restoration, source validation, source/native cache locking/verification, frozen installation, publication and
@@ -208,17 +194,15 @@ no command arguments or environment values enter these diagnostics. Empty packag
 Historical SSH/disk/memory observations do not identify the cause of a preparation stall; flock/rsync contention
 requires actual phase/wait evidence. A preparation failure remains compiler-not-started, never a typing result.
 
-Decision: use a bounded length/digest-verified stdin envelope and run-owned script files; diagnose preparation with
-phase/wait evidence while retaining the existing deadline and controller recovery protocol.
+### Recover a prepared Web check
 
-The Web focused adapter selects a separate clean committed driver with `WEB_CHECK_DRIVER_ROOT`. Its head must already
-be an ancestor of canonical dev in the same Git repository. Controller integration must precede selecting the corrected
-snapshot and resuming existing sessions. Preserve unrelated dirty checkouts; create a separate clean snapshot instead.
-Expired preparations require controller repair/replacement before fresh preparation under the original session/check
-protocol. Queued recoveries and failed run identities remain intact; no repeated consumer or compiler producer follows
-from unit tests. Rating's coherent increment proceeds through ordinary controller landing guards, with its verification
-limitation retained. Consumer/native/browser acceptance and physical host diagnosis remain controller follow-up work.
+[The Web adapter](../../apps/web/scripts/check-placement.ts) selects a separate clean, committed
+driver in the same Git repository. Use `WEB_CHECK_DRIVER_ROOT` for an explicit absolute checkout.
+Its HEAD must be an ancestor of canonical `refs/heads/dev`. Keep unrelated working changes intact.
 
-Sources for this correction: the linked Performance and worker-autonomy owner documents, agent conduct, this placement
-contract, the integrated bounded-output commit, remote-check/check-run implementation and fixtures, and Web focused
-placement's clean-driver selection. The reference index names no upstream source for this transport surface.
+For a lost producer, [inspect the registered invocation](../../scripts/docs/handoff.md#reconcile-a-lost-producer).
+Retain the original source, command and physical run identities. A claimed descriptor cannot be
+used again. Reconcile only the recorded run and keep missing native evidence unknown. A later
+[prepared invocation](../../scripts/docs/handoff.md#out-of-process-prepared-handoff) has its own
+identity and cannot qualify an earlier command. Unit results do not authorize replay and cannot
+establish consumer, native or browser acceptance.

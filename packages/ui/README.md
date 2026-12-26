@@ -140,7 +140,7 @@ sets of independently framed chips in a scrollable row with room for keyboard fo
 
 In Inbox, All and Unread choose the scope. Mention can combine with either. Keep the previous applied selection
 while a replacement is pending. Reuse the same connected choices on directories and Library controls.
-Use [the control lint](../../scripts/README.md#ui-control-lint) to find new page-level overrides. Put repeatable
+[Control lint](../../scripts/docs/source-checks.md#ui-control-lint) flags new page overrides. Put repeatable
 roles here, keep generated shadcn source intact, and show changes in Design Foundations and a real consuming story.
 
 ## Presentation surfaces

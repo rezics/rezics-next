@@ -94,7 +94,7 @@ Use real APIs, workers and migrated storage with deterministic adapters for exte
 Cover browser behavior in the browser. Follow the [Storybook catalogue](storybook.md#catalogue-and-ownership)
 for representative states. List new stories and API evidence in the brief and map exact outcomes in the
 [page inventory](page-stories.md). Compare page data with the seeded product and native API for the same
-visitor. [Page data checker](../../scripts/README.md#page-data-check) ·
+visitor. [Page data checker](../../scripts/docs/page-data.md#page-data-check) ·
 [Web recordings](../../apps/web/README.md#storybook-and-page-recordings)
 
 ## Continuous development checks
@@ -376,7 +376,7 @@ check runners own that preparation. Once a remote command starts, its recorded e
 
 Check-host dependency garbage is reclaimed by a continuous systemd service, independent of routed runs. Inspect
 physical bytes, alarm, deletion progress and observation validity using the exact commands in
-[dependency garbage maintenance operations](../../scripts/README.md#dependency-garbage-maintenance-operations).
+[cache maintenance](../../scripts/docs/maintenance.md#dependency-garbage-maintenance-operations).
 Missing/stale measurements and cleanup errors remain unhealthy; command success does not prove cache health.
 Deployment must replace the legacy captured timer/program on each configured host before claiming live recovery.
 
@@ -579,7 +579,7 @@ For a separate prepare and execution process, `scripts/check-run.ts` exports
 `bun scripts/check-run.ts prepare --descriptor <absolute-private-json> <existing check arguments>` followed by
 `bun scripts/check-run.ts run-prepared --descriptor <same absolute path>`. The descriptor has schema 1, type
 `check-run-preparation`, invocation ID, nonce, the complete eleven-field binding and durable cancellation file/id.
-Its exact closed JSON shape is documented in [Scripts](../../scripts/README.md#out-of-process-prepared-handoff).
+Use the [closed JSON schema](../../scripts/docs/handoff.md#out-of-process-prepared-handoff).
 Preparation stores the original frozen snapshot and execution inputs once, then persists the descriptor path and digest
 before exposing it. `run-prepared` requires a matching caller-established FD 3 invocation ID and nonce, checks the
 current candidate, environment, priority, host configuration and trusted producer closure, and atomically claims the
@@ -625,7 +625,7 @@ even when `PATH` points to a newer Bun;
 an older host Bun can bootstrap the install without selecting the runtime used for checks.
 The check-host provisioner pins the same distribution and checks its full build revision.
 Provision hosts with `scripts/provision-check-host.sh` as described in
-[the check-host operations guide](../../scripts/README.md). No shared host runtime needs
+[check-host provisioning](../../scripts/docs/hosts.md#provisioning). No shared host runtime needs
 to be changed while evaluating a candidate checkout.
 Remote placement reads that pin from the candidate workspace `package.json` and the matching
 installed `node_modules/bun` from that workspace, or from the original candidate when

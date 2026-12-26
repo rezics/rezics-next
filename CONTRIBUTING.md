@@ -50,7 +50,7 @@ and reuse an idle checkout for repeated runs when the required source and isolat
   Integrate outstanding product work and retain required evidence with its owner. Follow the
   [historical checkout removal procedure](#historical-check-references) for a released checkout.
 - For managed checks, record the invocation ID, any custom state directory and the preparation descriptor path.
-  Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
+  Use [snapshot maintenance](scripts/docs/snapshots.md#bounded-snapshot-maintenance)
   and the original run's settlement commands. Resolve abandoned preparations through cancellation
   and reconciliation. Preserve frozen inputs while the runner requires them for cleanup or returns.
 - At task closeout, compare the recorded paths with `git worktree list --porcelain`. Include detached
@@ -68,7 +68,7 @@ when every proposed removal is confirmed obsolete. Existing directories require 
 
 ## Historical check references
 
-Native checks use direct transfer by default. Use the [check custody protocol](scripts/README.md#trusted-check-run-settlement)
+Native checks use direct transfer by default. Use the [check custody protocol](scripts/docs/handoff.md#trusted-check-run-settlement)
 for frozen workspaces and existing publisher journals. Keep original check results in their own records.
 
 For source maintenance of a retired publisher, start with the live Origin ref advertisement.
