@@ -395,7 +395,8 @@ function project(
   const card = projectCommunityCard(historicalCardInput(thread), {
     id: thread.id,
     postRevisionId: post.revisionId,
-    mediaIds: [...referencedMedia.keys()],
+    mediaIds,
+    images: referencedMedia,
     citation: citationPresent ? (post.voteCitation as CommunityVoteCitation | null) : undefined,
   });
   const nativeCard = projectNativeCommunityCard(thread.card, {

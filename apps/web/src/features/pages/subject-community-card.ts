@@ -160,10 +160,7 @@ export function projectNativeCommunityCard(
     if (
       images.success &&
       new Set(images.output.map((item) => item.id)).size === images.output.length &&
-      images.output.every(
-        (item) =>
-          item.containerId === source.threadId && source.mediaIds.includes(item.id) && source.images.has(item.id),
-      )
+      images.output.every((item) => item.containerId === source.threadId && source.mediaIds.includes(item.id))
     ) {
       media.push(...projectPostPhotos(source.threadId, source.mediaIds, source.images, images.output));
     }
@@ -192,7 +189,8 @@ export function projectCommunityCard(
   source: {
     id: string;
     postRevisionId: unknown;
-    mediaIds: unknown;
+    mediaIds: readonly string[];
+    images: ReadonlyMap<string, string>;
     citation: { questionId: string; units: number; revision: number } | null | undefined;
   },
 ): CommunityCard | undefined {
@@ -201,13 +199,7 @@ export function projectCommunityCard(
   if (!parsed.success) return;
   const result = parsed.output;
   if (result.threadId !== source.id || result.postRevisionId !== source.postRevisionId) return;
-  if (
-    result.media.some(
-      ({ image }) =>
-        image.containerId !== source.id || !Array.isArray(source.mediaIds) || !source.mediaIds.includes(image.id),
-    )
-  )
-    return;
+  if (result.media.some(({ image }) => image.containerId !== source.id || !source.mediaIds.includes(image.id))) return;
   if (result.citation.state === 'absent' && source.citation !== null) return;
   if (result.citation.state === 'available') {
     const { recorded, question } = result.citation;
@@ -224,8 +216,15 @@ export function projectCommunityCard(
     )
       return;
   }
-  const order = new Map((Array.isArray(source.mediaIds) ? source.mediaIds : []).map((id, index) => [id, index]));
-  return { ...result, media: result.media.toSorted((a, b) => order.get(a.image.id)! - order.get(b.image.id)!) };
+  return {
+    ...result,
+    media: projectPostPhotos(
+      source.id,
+      source.mediaIds,
+      source.images,
+      result.media.map(({ image }) => image),
+    ),
+  };
 }
 
 const reviewTarget = v.variant('state', [

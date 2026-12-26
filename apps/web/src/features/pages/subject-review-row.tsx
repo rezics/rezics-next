@@ -186,7 +186,7 @@ function SubjectReviewBody({
       ) : (
         <>
           {thread.summary && <p className={previewClass}>{thread.summary}</p>}
-          {media?.length ? <PostImageGallery images={media} href={href} locale={locale} /> : null}
+          {media?.length ? <PostImageGallery key={thread.postRevisionId} images={media} locale={locale} /> : null}
         </>
       )}
       {thread.reviewBodyTruncated && (

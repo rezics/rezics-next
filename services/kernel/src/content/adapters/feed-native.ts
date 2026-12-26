@@ -19,7 +19,7 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
-import { readDocumentMediaPresentations } from '../media-presentation.ts';
+import { createFeedPhotoRead } from './feed-photos.ts';
 import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
@@ -680,17 +680,7 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
-            {
-              readPhotos: (ids) => {
-                // Reserve the rest of the request for the required final content and disclosure reads.
-                const now = deps.deadlineNow();
-                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
-                return readDocumentMediaPresentations(content, live, ids, {
-                  deadline: mediaDeadline,
-                  routeKey: deps.routeKey,
-                });
-              },
-            },
+            { readPhotos: createFeedPhotoRead(deps, live, deadline) },
           );
           const composed = await composition.finish();
           const visibleSubjects = discussionSubjects.size

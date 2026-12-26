@@ -27,7 +27,7 @@ declare module 'yet-another-react-lightbox' {
 }
 
 type MediaLabels = { label: string; previous: string; next: string };
-export type MediaPosition = { index: number; count: number; onSelect: (index: number) => void };
+export type MediaPosition = { index: number; count: number; onSelect: (index: number) => void; finite?: boolean };
 export type MediaZoom = ZoomRef;
 
 /** A transparent hit target that stays legible over both light and dark artwork. */
@@ -98,6 +98,7 @@ const hideButton = () => null;
 
 /** The host resolves only the current item. Offscreen slides carry no URL, credit or provider frame. */
 export function MediaStage({
+  finite = false,
   index,
   count,
   onSelect,
@@ -143,7 +144,7 @@ export function MediaStage({
         slides={slides}
         carousel={{
           preload: 0,
-          finite: count < 2,
+          finite: finite || count < 2,
           padding: 0,
           spacing: 0,
           imageProps: {
@@ -201,6 +202,7 @@ export function MediaStage({
 
 /** Keep navigation available even while the next slide awaits admission or a retry. */
 export function MediaViewerDialog({
+  finite = false,
   labels,
   title,
   lang,
@@ -230,13 +232,16 @@ export function MediaViewerDialog({
     }
     previous.current = index;
   }, [index]);
-  const move = (offset: number) => onSelect((index + count + offset) % count);
+  const atEdge = (offset: number) => finite && (index + offset < 0 || index + offset >= count);
+  const move = (offset: number) => {
+    if (!atEdge(offset)) onSelect((index + count + offset) % count);
+  };
   return (
     <DialogContent
       ref={popup}
       showCloseButton={false}
       finalFocus={returnFocus}
-      className="dark h-dvh w-screen max-w-none grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-none bg-black p-0 text-white ring-0 motion-reduce:animate-none motion-reduce:transition-none sm:max-w-none [&:fullscreen]:inset-0 [&:fullscreen]:translate-none"
+      className="dark h-dvh max-h-none w-screen max-w-none grid-rows-[minmax(0,1fr)] gap-0 overflow-hidden rounded-none bg-black p-0 text-white ring-0 motion-reduce:animate-none motion-reduce:transition-none sm:max-w-none [&:fullscreen]:inset-0 [&:fullscreen]:translate-none"
       onKeyDown={(event) => {
         if (
           count < 2 ||
@@ -257,7 +262,7 @@ export function MediaViewerDialog({
       }}
     >
       <div className="relative min-h-0 min-w-0 overflow-hidden [margin-block:env(safe-area-inset-top)_env(safe-area-inset-bottom)] [margin-inline:env(safe-area-inset-left)_env(safe-area-inset-right)]">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-3 pe-1 ps-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-3 pe-1 ps-2 min-[22rem]:ps-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
           {count > 1 && (
             <span className={cn('shrink-0 text-xs tabular-nums', video && 'max-sm:ms-20')} dir="ltr">
               {index + 1} / {count}
@@ -288,9 +293,10 @@ export function MediaViewerDialog({
             return (
               <MediaButton
                 key={delta}
+                aria-disabled={atEdge(delta) || undefined}
                 aria-label={delta === -1 ? labels.previous : labels.next}
                 className={cn(
-                  'absolute top-1/2 z-10 -translate-y-1/2 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] sm:size-16 [&>svg]:size-8',
+                  'absolute top-1/2 z-10 -translate-y-1/2 text-white aria-disabled:cursor-default drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] sm:size-16 [&>svg]:size-8',
                   delta === -1 ? 'start-0' : 'end-0',
                   video && 'max-sm:top-1.5 max-sm:translate-y-0',
                   video && delta === 1 && 'max-sm:start-11 max-sm:end-auto',

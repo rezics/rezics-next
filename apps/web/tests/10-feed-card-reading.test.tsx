@@ -7,8 +7,6 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { storyPostPhotos } = await import('../src/stories/community/post-photo-fixtures');
-const { PostImageGallery } = await import('../src/threads/post-image-gallery');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
 const { homeFeedDestination } = await import('../src/features/pages/home-feed-destination');
@@ -484,33 +482,4 @@ test('independent card controls survive long names, row retirement and review-po
     restoreDomGlobals();
     await window.happyDOM.abort();
   }
-});
-
-test.each([1, 2, 3, 4, 6])('a gallery of %i photos links the visible tiles to the original post', (count) => {
-  const window = new Window({ url: 'https://rezics.example/en' });
-  const href = '/en/threads/original?post=reply#post-reply';
-  const photos = storyPostPhotos('0192f3a0-6c1e-7b2a-9d4e-000000000042');
-  const images = Array.from({ length: count }, (_, index) => {
-    const { alt, image } = photos[index % photos.length]!;
-    return {
-      alt,
-      image: {
-        ...image,
-        id: `0193e100-0000-7000-8000-00000000001${index}`,
-        focalPoint: { x: 0.75, y: 0.5 },
-      },
-    };
-  });
-  window.document.body.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" href={href} />);
-  const gallery = window.document.querySelector('[data-slot="post-image-gallery"]')!;
-  expect(gallery.querySelectorAll('a')).toHaveLength(Math.min(4, count));
-  for (const [index, link] of Array.from(gallery.querySelectorAll('a')).entries()) {
-    expect(link.getAttribute('href')).toBe(href);
-    const img = link.querySelector('img')!;
-    expect(img.alt).toBe(images[index]!.alt);
-    expect(img.getAttribute('src')).toContain(images[index]!.image.id);
-    if (count > 1) expect(img.style.objectPosition).toBe('75% 50%');
-  }
-  expect(gallery.textContent).toBe(count > 4 ? `+${count - 4}` : '');
-  window.close();
 });
