@@ -108,6 +108,11 @@ function initialFactControl(pointer: string, rows: InitialRow[], read: Ready, ty
     ? '/' + nested.map((segment) => segment.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')
     : '';
   const id = `literary-fact-${row.id}`;
+  if (suffix === '/references')
+    return {
+      id: `${id}-references`,
+      label: `${pickText(read.release.properties[property]!.labels, locale).text} ${index + 1} · ${m.correction_references({}, { locale: locale as never })}`,
+    };
   const presented = presentStatementViolations(
     [{ pointer: `/statement${suffix}`, code: 'invalid_format' }],
     statement,

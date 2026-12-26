@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { Encyclopedia } from '../../features/catalogue/encyclopedia';
-import { loadRoutePage } from '../../features/pages/route';
+import { loadRoutePage } from '../../features/pages/route-page-load';
 import { kernelClient } from '../../kernel/client';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';

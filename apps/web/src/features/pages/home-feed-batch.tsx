@@ -1,6 +1,9 @@
 import { ContentItem } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { FollowSignIn } from '../../library/follow-sign-in';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
 import type { VerificationConfig } from '../../report/turnstile';
 import type { FeedItemPresentation } from '../feed/feed-results';
 import type { useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
@@ -16,6 +19,7 @@ import type {
 } from './home-feed-read';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
 import { HomeFeedActions, HomeFeedMenu } from '../feed/home-feed-actions';
+import { homeFeedReaction } from '../feed/home-feed-reaction';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
 import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
 import type {
@@ -170,7 +174,7 @@ function BatchRows({
   }, [menuWindow]);
   const reactions = useHomeReactionCurrentness(result, displayed, stream, signedIn, stale);
 
-  return items.map((item) => {
+  const rows = items.map((item) => {
     const presentation = homeFeedItemPresentation(item, locale, reactions.origin, {
       now: page.asOf,
       menu: (
@@ -226,4 +230,43 @@ function BatchRows({
     };
     return <ContentItem key={item.id} {...card} headingLevel={3} />;
   });
+
+  // A retired origin cannot retry itself. Only this still-mounted response may request fresh advice.
+  if (
+    !reactions.retired ||
+    stale ||
+    !onRetry ||
+    (!signedIn && !signedOut) ||
+    !items.some((item) =>
+      homeFeedReaction(item, {
+        signedIn,
+        origin: reactions.origin,
+        reactionsAsOf: page.reactionsAsOf,
+        hasReactionFreshness: Object.hasOwn(page, 'reactionsAsOf'),
+      }),
+    )
+  )
+    return rows;
+  const options = { locale: locale as Locale };
+  rows.unshift(
+    <li
+      key="reaction-retry"
+      role="presentation"
+      data-slot="home-reaction-retry"
+      className="flex flex-wrap items-center gap-2 py-2 text-sm text-muted-foreground"
+    >
+      {m.subject_reactions_unavailable({}, options)}
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          if (currentMenuWindow.current === menuWindow && !menuWindow.busy) onRetry();
+        }}
+      >
+        {m.subject_section_retry({}, options)}
+      </Button>
+    </li>,
+  );
+  return rows;
 }

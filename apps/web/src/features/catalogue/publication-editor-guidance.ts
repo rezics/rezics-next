@@ -1,4 +1,5 @@
 import type { Release } from '@rezics/definitions';
+import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import type { CreateFailure, TermDraft } from './create-subject';
@@ -30,18 +31,13 @@ function pointerSegments(pointer: string): string[] | undefined {
 
 function statementControl(
   pointer: string,
+  code: Violation['code'],
   statement: StatementInput,
   release: Release,
   locale: string,
   id: string,
 ): { target: string; label: string; instruction: string } | undefined {
-  const presented = presentStatementViolations(
-    [{ pointer, code: 'invalid_format' }],
-    statement,
-    release,
-    locale,
-    id,
-  )[0];
+  const presented = presentStatementViolations([{ pointer, code }], statement, release, locale, id)[0];
   if (!presented) return;
   const nested = pointer
     .replace(/^\/statement/, '')
@@ -205,7 +201,9 @@ export function publicationCorrections(
     const nested = segments.slice(3);
     const pointer = `/statement${nested.length ? `/${nested.map((part) => part.replaceAll('~', '~0').replaceAll('/', '~1')).join('/')}` : ''}`;
     const prepared = creationStatement(row.statement, release);
-    const control = nested.length ? statementControl(pointer, prepared, release, locale, sectionId) : undefined;
+    const control = nested.length
+      ? statementControl(pointer, error.code, prepared, release, locale, sectionId)
+      : undefined;
     if (segments.length <= 3)
       return {
         ...fallback,

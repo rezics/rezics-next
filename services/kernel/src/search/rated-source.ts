@@ -40,7 +40,7 @@ export function createRatedSubjectSource(
   const ratings = createPublicRatingSource(pool);
   const semantic = nativePorts.subjectSource(pool, routeKey);
   const native = creditSearch === undefined ? semantic : { ...semantic, creditSearch };
-  const decorate = (capture?: (emptyBookCredit?: object) => void) =>
+  const decorate = (capture?: (emptyBookCredit?: object) => void, indexing = false) =>
     withPublicRatings(
       native,
       ratings,
@@ -57,12 +57,14 @@ export function createRatedSubjectSource(
             capture?.(observation?.emptyBookCredit);
           },
           capture !== undefined,
+          indexing,
         );
         // Historical producers can deliver a complete snapshot without an in-transaction observer.
         return [subjects, rating ?? (await ratings.read(partition, ids))];
       },
     );
   const rated = decorate();
+  const indexBatch = decorate(undefined, true);
   const keywordReader = native.prepareBookKeywords;
 
   async function readForIndex(this: SubjectSource, partition: number, ids: readonly string[]) {
@@ -74,7 +76,11 @@ export function createRatedSubjectSource(
       !credit?.confirmEmptyBookForIndex ||
       nativePorts.currentReadSnapshot(pool)
     )
-      return projectIndexCredits(this, partition, await this.read(partition, ids));
+      return projectIndexCredits(
+        this,
+        partition,
+        await (this.read === rated.read ? indexBatch : this).read(partition, ids),
+      );
 
     let opening: object | undefined;
     const snapshot = await decorate((captured) => {
@@ -145,7 +151,7 @@ export function createRatedSubjectSource(
       // This native closure ignores receiver and has its own Semantic owner binding.
       ...(keywordReader &&
         ownsNativeBookKeywordReader(pool, routeKey, keywordReader) && { prepareBookKeywords: keywordReader }),
-      ...(creditSearch?.confirmEmptyBookForIndex && { readForIndex }),
+      readForIndex,
       ...(creditSearch?.confirmEmptyBookIndexCohort && { readBookIndexCohort }),
       canonicalNames: native.canonicalNames,
       readSubjectKeyPage: native.readSubjectKeyPage.bind(native),

@@ -1,6 +1,6 @@
 import type { Kernel } from '@rezics/client';
 import { isView, VIEWS } from '@rezics/composition';
-import { subjectDisplayLabel } from '../features/pages/subject.tsx';
+import { subjectDisplayLabel } from '../features/pages/subject-page-summary.ts';
 import { locales } from '../paraglide/runtime.js';
 import type { PagePaths } from '../shell/head.ts';
 import { subjectHref, subjectViewPaths } from '../subject/subject-href.ts';

@@ -1,4 +1,6 @@
 import type { CommandTransaction } from '../command/command.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import advance from './manuscript-advance.sql';
 import { RevisionPreconditionError } from './commands.ts';
 import { ContentNotFoundError } from './reads.ts';
 
@@ -31,7 +33,7 @@ export async function lockManuscript(tx: CommandTransaction, write: ManuscriptWr
            SELECT FROM content.manuscript_revision_restriction r
             WHERE r.route=d.route AND r.catalogue_id=d.catalogue_id AND r.document_id=d.document_id
               AND r.lifted_at IS NULL AND (r.mode='hard' OR $7)
-              AND r.revision_id IN (d.head_revision_id,$5,$6,CASE WHEN $7 THEN d.withdrawn_revision_id END)
+              AND r.revision_id IN (d.head_revision_id,$5,$6,CASE WHEN $7 THEN d.copy_source_revision_id END)
          ) AS allowed
        FROM content.manuscript d
        JOIN content.manuscript_revision h ON h.route=d.route AND h.catalogue_id=d.catalogue_id
@@ -96,7 +98,7 @@ export async function saveManuscript(
     ],
   );
   if (expectedRevisionId !== null) await advanceHead(tx, write, recording.recordedAt);
-  return { sha256: snapshot.sha256, mediaIds: snapshot.mediaIds, projectVisibility: false };
+  return { sha256: snapshot.sha256, mediaIds: snapshot.mediaIds, previousPublishedRevisionId: null };
 }
 
 /** Copy only the observed opening. This gives even a publish/withdraw/publish
@@ -122,33 +124,25 @@ export async function copyManuscriptOpening(tx: CommandTransaction, write: Manus
   );
   const copy = result.rows[0];
   if (!copy) throw new RevisionPreconditionError();
-  const projectVisibility = await advanceHead(tx, write, recording.recordedAt);
-  return { sha256: copy.sha256, mediaIds: copy.media_ids, projectVisibility };
+  const previousPublishedRevisionId = await advanceHead(tx, write, recording.recordedAt);
+  return { sha256: copy.sha256, mediaIds: copy.media_ids, previousPublishedRevisionId };
 }
 
-async function advanceHead(tx: CommandTransaction, write: ManuscriptWrite, recordedAt: string): Promise<boolean> {
-  // A withdrawal must supersede delayed publication events. Later private copies
-  // can retain withdrawn_revision_id for moderation without needing another notice.
-  const result = await tx.query<{ project_visibility: boolean }>(
-    `UPDATE content.manuscript
-        SET head_revision_id=$5,security_revision=security_revision+1,updated_at=$6,
-            visibility=coalesce($7::text,visibility)
-      WHERE route=$1 AND catalogue_id=$2 AND document_id=$3 AND head_revision_id=$4
-        AND author_account_id=$8 AND availability='available' AND NOT author_erased
-        AND (visibility='draft' OR (visibility='published' AND $7::text IS NOT NULL))
-     RETURNING 'published' IN (old.visibility,new.visibility) AS project_visibility`,
-    [
-      write.route,
-      write.catalogueId,
-      write.documentId,
-      write.expectedRevisionId,
-      write.revisionId,
-      recordedAt,
-      write.visibility,
-      write.authorId,
-    ],
+async function advanceHead(tx: CommandTransaction, write: ManuscriptWrite, recordedAt: string) {
+  const result = await tx.query<{ previous_published_revision_id: string | null }>(
+    advance.sql,
+    nativeQueryValues(advance, {
+      route: write.route,
+      catalogue_id: write.catalogueId,
+      document_id: write.documentId,
+      expected_revision_id: write.expectedRevisionId,
+      revision_id: write.revisionId,
+      at: recordedAt,
+      visibility: write.visibility,
+      author_id: write.authorId,
+    }),
   );
   const head = result.rows[0];
   if (!head) throw new RevisionPreconditionError();
-  return head.project_visibility;
+  return head.previous_published_revision_id;
 }

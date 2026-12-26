@@ -3,7 +3,7 @@ import type { PropertyDefinition, Release } from '@rezics/definitions';
 import type { Violation } from '@rezics/definitions/validate';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { editableScalar } from './statement-edit-application';
+import { chapterCountInput, editableScalar } from './statement-edit-application';
 import { isStatementRecord, type SnakInput, type StatementInput } from './statement-editor-contract';
 
 export type ScalarField =
@@ -58,6 +58,8 @@ function editableField(
     if (path === '/value/content/before') return 'before';
     if (path === '/value/content/after') return 'after';
   } else if (definition.datatype === 'quantity') {
+    if (chapterCountInput(part, definition) && (path === '/value/content' || path === '/value/content/unit'))
+      return 'amount';
     if (path === '/value/content') return 'value';
     if (path === '/value/content/amount') return 'amount';
     if (path === '/value/content/unit') return 'unit';
@@ -155,7 +157,9 @@ export function presentStatementViolations(
     const fieldLabel =
       field === 'value' && definition?.datatype === 'url' ? m.correction_url({}, o) : field && labels[field];
     let hint = m.correction_error_uneditable({}, o);
-    if (field) {
+    if (field === 'amount' && part && definition && chapterCountInput(part, definition)) {
+      hint = `${m.guide_integer({}, o)} · ${m.guide_minimum({}, o)} 0`;
+    } else if (field) {
       hint =
         field === 'date'
           ? m.correction_error_date({}, o)

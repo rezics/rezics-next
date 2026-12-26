@@ -7,7 +7,9 @@ and read requirements.
 ## Publish from Studio
 
 An author starts an original Book by saving a [private manuscript](manuscript.md). The opening and empty
-outline are created together on the author's account route. A chapter save has its own revision history.
+outline are created together on the author's account route. Saving an opening correction keeps the
+published title, introduction and Subject references in place until the author explicitly publishes the
+update. Chapter releases keep their addresses. A chapter save has its own revision history.
 It needs no community or posting permit. A writer who wants to collect existing Posts can instead start
 a catalogue at a Post they can revise. That source keeps its own author, visibility and container policy.
 An ordinary article or column needs no catalogue. Semantic owns bibliographic associations.

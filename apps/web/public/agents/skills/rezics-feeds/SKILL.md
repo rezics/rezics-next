@@ -144,9 +144,12 @@ other Home tabs' `homeOnly` phrases as `reserved`. Omit them for direct subscrip
 - `feedTabs`, `interests`, `hiddenBookInterests`, `bookShelfPins`, `favorites` and `hidden` replace
   their respective lists. Preserve unrelated entries. The first tab opens on Home. Tabs are
   independent of pins. Up to two Book shelf pins can reference topic feeds or exact Book
-  catalogue searches with one language and optionally rating order or a single keyword or
-  genre concept. Changing a search predicate removes its shelf pin unless explicitly selected
-  again. A title or sidebar edit keeps it.
+  catalogue searches. For a literal topic, use a canonical query such as
+  `language=en&q=architecture&type=schema%3ABook`. Keep one language and one trimmed
+  phrase of at most 48 characters. Use two saved searches when the reader wants two
+  independent topics. A general Book search or a single keyword or genre concept is also
+  eligible. Preserve existing rating order when supplied. Changing a predicate removes its
+  shelf pin unless explicitly selected again. A title or sidebar edit keeps it.
 - `feedTuning` patches fields by ID for Home, Following, mixes and source feeds. Use `more`,
   `less`, `keep`, `variety`, `allOf`, `anyOf`, `exclude`, `caps`, `weights`, `pause` and
   `learning` as needed. Set `pause` or `weights` to null to clear that override, or clear an

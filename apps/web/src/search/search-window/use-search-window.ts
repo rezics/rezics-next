@@ -181,7 +181,7 @@ export function useSearchWindow({
 
   useLayoutEffect(() => {
     if (router && resultReturn && enabled && authoritative)
-      settleSearchResultReturn(router, resultOwner, cursor, locale, settled, ready ? regionRef.current : null);
+      settleSearchResultReturn(router, resultOwner, cursor, locale, settled, regionRef.current, ready);
   }, [router, resultReturn, enabled, authoritative, resultOwner, cursor, locale, settled, ready]);
 
   useEffect(() => {

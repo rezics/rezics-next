@@ -602,7 +602,8 @@ export async function readAccountDiscoverySummaries(
   const result = new Map<string, ReturnType<typeof summary> | null>(requested.map(({ id }) => [id, null]));
   if (!requested.length) return result;
   const fullContext = options.context === true;
-  const usePage = fullContext && options.coLocatedHomes === true && !deps.work;
+  // Only full context needs biography. All three projections can share the same owner checks.
+  const usePage = options.coLocatedHomes === true && !deps.work;
   const observe = <T>(project: (rows: AccountRow[], found: Map<string, ClaimRow>) => T) =>
     withReadTransaction(
       deps.pool,

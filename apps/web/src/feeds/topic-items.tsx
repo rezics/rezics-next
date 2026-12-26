@@ -30,11 +30,13 @@ export function Books({
   topic,
   remember,
   preview,
+  synopses,
 }: {
   books: TopicBook[];
   topic?: ListSelection | undefined;
   remember: (event: MouseEvent<HTMLAnchorElement>) => void;
   preview?: string;
+  synopses?: boolean;
 }) {
   const locale = getLocale();
   const cards = books.map(({ id, title, summary, language, author, type, withheldTarget, medium }) => {
@@ -42,13 +44,22 @@ export function Books({
     const href = topic?.zone
       ? zoneSubjectHref(locale, topic.zone.id, id) + '?' + new URLSearchParams({ via: topicHref(topic, locale) })
       : subjectHref({ id, label }, locale).href;
+    const synopsis = synopses ? summary?.description : undefined;
     const card = (
       <CoverCard
         key={id}
         title={label}
         {...(language ? { titleLang: language } : {})}
         {...(withheldTarget ? {} : { href, onClick: remember })}
-        secondary={author ?? medium}
+        secondary={
+          author ??
+          medium ??
+          (synopsis && synopsis.value.trim() !== label ? (
+            <span lang={synopsis.language} className="line-clamp-2">
+              {synopsis.value}
+            </span>
+          ) : undefined)
+        }
         compactTitle
         cover={{
           subject: coverSubject(id, label, summary, type ?? 'schema:Book'),

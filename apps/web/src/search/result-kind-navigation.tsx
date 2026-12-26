@@ -1,7 +1,7 @@
 import { namedKinds } from './kind-choice';
 import { useId } from 'react';
 import { useRouter } from '@tanstack/react-router';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -125,14 +125,7 @@ export function ResultKindNavigation({
       )}
       {renderLinks([undefined, ...ids.filter((id) => direct.includes(id))])}
       {other.length > 0 && (
-        <NativeDisclosure
-          label={
-            <span className="inline-flex max-w-full items-center gap-1">
-              {m.rw_search_other_types({}, messageLocale)}
-              <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/disclosure:rotate-180" />
-            </span>
-          }
-        >
+        <NativeDisclosure label={m.rw_search_other_types({}, messageLocale)}>
           {renderLinks(other)}
         </NativeDisclosure>
       )}

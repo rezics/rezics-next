@@ -174,12 +174,25 @@ test('one worker enrollment covers intrinsic order while visitor requests keep e
   expect(homeKeys).toContainEqual(placement);
   expect(visitorKeys).not.toContainEqual(placement);
   expect(bookKeys.length).toBe(visitorKeys.length + 3);
-  const kind = { ...home, filterDocument: { kind: { in: ['schema:Person'] } }, size: 13, pageSize: 6 };
-  expect(dependencies(kind)).toEqual(homeKeys);
+  const { descendingId, ...catalogue } = home;
+  expect(descendingId).toBe(true);
+  expect(home.sort).toBe('id');
+  const kind = {
+    ...catalogue,
+    sort: 'name',
+    filterDocument: { kind: { in: ['schema:Person'] } },
+    size: 13,
+    pageSize: 6,
+  } satisfies typeof book;
+  const kindKeys = dependencies(kind);
+  expect(kindKeys).toContainEqual(placement);
+  expect(kindKeys).toContainEqual(homeField);
+  expect(kindKeys).toContainEqual({ kind: 'order', order: 'name' });
   expect(() => dependencies({ ...kind, populationCoverage })).toThrow('Invalid mixed population coverage');
   expect(bookKeys).toContainEqual(bookOrder);
   expect(homeKeys).not.toContainEqual(bookOrder);
-  expect(homeKeys).toContainEqual(homeField);
+  expect(homeKeys).not.toContainEqual(homeField);
+  expect(homeKeys).not.toContainEqual({ kind: 'order', order: 'name' });
   expect(bookKeys).toContainEqual(homeField);
   expect(bookKeys).toContainEqual({ kind: 'order', order: 'name' });
 

@@ -261,6 +261,37 @@ describe('connected native Collection reader journey', () => {
           summary: { value: { id: row.id, title: 'Original', summary: 'Public description' } },
         },
       ]);
+      // A second home with no visible row still needs both authority checks, without a second owner walk.
+      const elsewhere = newId(routeOf(row.id)! ^ 16);
+      const decisions: string[][] = [];
+      const pageAccess: Access = {
+        ...f.runtime.identity.access,
+        async prepareReadDecisions(input) {
+          const prepared = await f.runtime.identity.access.prepareReadDecisions!(input);
+          return {
+            ...prepared,
+            decide(client, batch, time) {
+              if (batch.action === 'collection:read') decisions.push([...batch.ids]);
+              return prepared.decide(client, batch, time);
+            },
+          };
+        },
+      };
+      const ids = [elsewhere, hidden.id, row.id];
+      const selected = await leaf.registration.adapter.readCurrent([...ids, row.id], {
+        access: pageAccess,
+        actor: { kind: 'anonymous' },
+        deadline: Date.now() + 120_000,
+      });
+      expect(decisions).toEqual([ids, ids]);
+      expect([...selected.keys()]).toEqual([row.id]);
+      // The next disclosure omits rejected keys. Its retained home must still compare equal.
+      const retained = await leaf.registration.adapter.readCurrent([row.id], {
+        access: f.runtime.identity.access,
+        actor: { kind: 'anonymous' },
+        deadline: Date.now() + 120_000,
+      });
+      expect(selected.get(row.id)).toEqual(retained.get(row.id));
       expect(
         (await f.send('PATCH', `/v1/collections/${row.id}`, { revision: row.revision, visibility: 'private' })).status,
       ).toBe(200);
