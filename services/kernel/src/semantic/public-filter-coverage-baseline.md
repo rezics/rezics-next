@@ -152,6 +152,20 @@ would require 64 + 14 + 3 + 2 × 230 + 2 × 230 = 1,001 inputs. Refuse it before
 selected rows. The [role regression](../../test/semantic/public-filter-population-lifetime.test.ts)
 uses the smaller ordinary request and checks that a changed child is still rejected.
 
+### Live Feed windows
+
+A continuation changes the exact Discovery request. For a fresh descending ID or scored Feed
+window, only the population lookup may ignore the validated sort tuple and ID direction.
+The child retains its original filter, compiled text, query order and cursor. An interior window
+cannot supply a population. Source still compares release, incarnation, registered consumer,
+kind set, dependencies and coverage keys, then rereads the current receiver and withdrawal gates.
+
+A Home requiring About posts has a separate population for each placement scope. Both the
+compiled Subject or mixed placement predicate and the selected About dependency must agree.
+A plain visitor, a Subject-only visitor and a mixed visitor cannot borrow each other's publication.
+Content resolves the selected post, language, revision and authorization on every live read.
+These rules [leave Book views and terminal search unchanged](../../test/semantic/public-filter-source-binding.test.ts).
+
 ### Empty mixed Book projections
 
 A mixed Discovery repair may prove up to 128 consecutive original Books in one home have no public
