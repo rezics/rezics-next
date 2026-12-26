@@ -28,7 +28,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent
 import { PageSort } from '../features/feed/page-sort';
 import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
-import { topicName } from './interest-label';
+import { additionalTopicTerms } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove } from '../search/visited-pages';
@@ -40,6 +40,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { languageName } from '../subject/language';
 import { FeedEditor, type Edit } from './editor';
+import { SourceSummary } from './source-summary';
 import { FeedNavigation } from './navigation';
 import { ManageSearchFeed } from './search-editor';
 import { SearchReader } from './search-reader';
@@ -101,13 +102,11 @@ function PinFeed({ feed }: { feed: PinnableFeed }) {
 }
 
 function Description({ feed, linkCollection }: { feed: FeedDefinition; linkCollection?: boolean }) {
-  const fromMembers = feed.collectionSources ?? [];
-  const fromFollows = feed.sources.filter((kind) => !fromMembers.some((member) => member === kind));
   if (
     !linkCollection &&
     isPreset(feed.id) &&
     feed.title === preset(feed.id).title &&
-    !fromMembers.length &&
+    !feed.collectionSources?.length &&
     feed.sources.length === 1 &&
     feed.sources[0] === feed.id
   ) {
@@ -115,26 +114,13 @@ function Description({ feed, linkCollection }: { feed: FeedDefinition; linkColle
       <span className="block text-sm font-normal text-muted-foreground">{feed.events.map(eventLabel).join(' · ')}</span>
     );
   }
-  const members = m.feeds_from_collection({ sources: fromMembers.map(sourceLabel).join(' · ') });
   return (
     <span className="block text-sm font-normal text-muted-foreground">
-      {fromFollows.length > 0 && (
-        <span>
-          {m.library_following_heading()} · {fromFollows.map(sourceLabel).join(' · ')}
-        </span>
-      )}
-      {fromMembers.length > 0 && (
-        <span>
-          {fromFollows.length > 0 ? ' + ' : ''}
-          {linkCollection && feed.collectionId ? (
-            <a className="underline underline-offset-2" href={'/' + getLocale() + '/collections/' + feed.collectionId}>
-              {members}
-            </a>
-          ) : (
-            members
-          )}
-        </span>
-      )}
+      <SourceSummary
+        sources={feed.sources}
+        collectionSources={feed.collectionSources ?? []}
+        {...(linkCollection && feed.collectionId && { collectionId: feed.collectionId })}
+      />
       <span className="mt-0.5 block text-xs">{feed.events.map(eventLabel).join(' · ')}</span>
     </span>
   );
@@ -152,9 +138,10 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           {save && (
             <Button
               disabled={busy}
-              onClick={() =>
+              onClick={(event) =>
                 edit({
                   mode: 'new',
+                  opener: event.currentTarget,
                   feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true },
                 })
               }
@@ -230,30 +217,33 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           </ShellPathLink>
         )}
         <ul className="divide-y">
-          {settings.topicFeeds?.map((topic) => (
-            <li key={topic.id} className="flex min-w-0 items-center gap-1">
-              <ShellPathLink
-                path={feedPath(topic.id)}
-                href={'/' + locale + feedPath(topic.id)}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
-              >
-                <BookOpen aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0">
-                  <bdi>{topic.title}</bdi>
-                  <span className="block text-sm font-normal text-muted-foreground">
-                    {topic.zone ? m.following_kind_zone() : m.feeds_topic_catalogue()}
-                    {topic.title !== topicName(topic) && (
-                      <>
-                        {' '}
-                        · <bdi>{topicName(topic)}</bdi>
-                      </>
-                    )}
+          {settings.topicFeeds?.map((topic) => {
+            const terms = additionalTopicTerms(topic);
+            return (
+              <li key={topic.id} className="flex min-w-0 items-center gap-1">
+                <ShellPathLink
+                  path={feedPath(topic.id)}
+                  href={'/' + locale + feedPath(topic.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+                >
+                  <BookOpen aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0">
+                    <bdi>{topic.title}</bdi>
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      {topic.zone ? m.following_kind_zone() : m.feeds_topic_catalogue()}
+                      {terms && (
+                        <>
+                          {' '}
+                          · <bdi>{terms}</bdi>
+                        </>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </ShellPathLink>
-              <PinFeed feed={topic} />
-            </li>
-          ))}
+                </ShellPathLink>
+                <PinFeed feed={topic} />
+              </li>
+            );
+          })}
         </ul>
       </section>
       {!!settings.feedMixes?.length && (
@@ -962,12 +952,19 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() } })}
+                  onClick={(event) =>
+                    setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() }, opener: event.currentTarget })
+                  }
                 >
                   <Copy aria-hidden />
                   {m.curation_puck_duplicate()}
                 </Button>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => setEdit({ mode: 'edit', feed })}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={(event) => setEdit({ mode: 'edit', feed, opener: event.currentTarget })}
+                >
                   <Pencil aria-hidden />
                   {m.library_collection_edit()}
                 </Button>
