@@ -7,6 +7,10 @@ released vocabulary supplies it. The [Subject page contract](../../../../../../d
 owns composition. Native [relations](../../../../../../services/kernel/src/semantic/README.md#relations) own
 membership, order, slot qualifiers, summaries, disclosure, freshness and continuation.
 
+Open a membership’s technical details to copy its statement, holder, target and property. In the forward
+direction the album holds the statement about the recording or composition. An inverse membership lives
+on the listed item and points to the album. Its summary names the holder.
+
 Open the ordered forward `schema:track` stream first. A disclosed entry can point to the composition or to
 one recording. An album can list songs before any audio is available. The editor next to the reader owns
 searching for an existing Subject, linking it or creating a missing Subject. It also links a recording to

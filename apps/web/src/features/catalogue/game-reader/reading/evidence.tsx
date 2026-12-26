@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../../../resource-identifier';
+import { StatementEvidenceDetails } from '../../statement-evidence-details';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../../paraglide/messages.js';
@@ -62,7 +64,8 @@ export function GameEvidence({
   locale,
   link: Link,
   evidenceFor,
-}: FactProps & { compact?: boolean | undefined; evidenceFor?: string }) {
+  showRecord = true,
+}: FactProps & { compact?: boolean | undefined; evidenceFor?: string; showRecord?: boolean }) {
   const reading = useWorkReading();
   const o = { locale: locale as never };
   const value = (snak: GameStatement | GameStatement['qualifiers'][number]) =>
@@ -73,7 +76,12 @@ export function GameEvidence({
         <div key={index} className="min-w-0">
           <dt className="break-words font-medium" lang={page.labels[part.property.id]?.lang ?? undefined}>
             {page.labels[part.property.id]?.text || (
-              <code className="break-all font-mono text-xs">{part.property.id}</code>
+              <ResourceIdentifier
+                full
+                value={part.property.id}
+                label={m.identifiers_inspect_property({}, o)}
+                locale={locale}
+              />
             )}
           </dt>
           <dd className="min-w-0 break-words">{value(part)}</dd>
@@ -114,7 +122,12 @@ export function GameEvidence({
                 <div key={n} className="min-w-0">
                   <dt className="break-words font-medium" lang={page.labels[part.property.id]?.lang ?? undefined}>
                     {page.labels[part.property.id]?.text || (
-                      <code className="break-all font-mono text-xs">{part.property.id}</code>
+                      <ResourceIdentifier
+                        full
+                        value={part.property.id}
+                        label={m.identifiers_inspect_property({}, o)}
+                        locale={locale}
+                      />
                     )}
                   </dt>
                   <dd className="min-w-0 break-words">{value(part)}</dd>
@@ -122,9 +135,7 @@ export function GameEvidence({
               ))}
             </dl>
           ))}
-          <p className="break-all rounded-md bg-muted/30 p-2 font-mono text-xs text-muted-foreground">
-            {statement.id} · {statement.rank} · {statement.rezics.release}
-          </p>
+          {showRecord && <StatementEvidenceDetails statement={statement} locale={locale} />}
         </div>
       </details>
     </div>

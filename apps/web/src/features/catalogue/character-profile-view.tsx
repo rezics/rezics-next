@@ -1,4 +1,5 @@
 import { CorrectionEntry } from './correction-entry';
+import { CorrectionContext } from './correction-context';
 import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -318,9 +319,11 @@ function CharacterProfileLive({
         </>
       )}
       {currentRead && character ? (
-        <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-          {globalMutation ? m.correction_global({}, o) : m.character_visit_context({ context: current.context }, o)}
-        </p>
+        globalMutation ? (
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.correction_global({}, o)}</p>
+        ) : (
+          <CorrectionContext locale={locale} context={current.context} realm={realm} />
+        )
       ) : !id ? (
         <p className="text-muted-foreground">{m.character_intro({}, o)}</p>
       ) : null}
@@ -448,9 +451,11 @@ function CharacterProfileLive({
                     <p className="max-w-prose text-sm leading-6 text-muted-foreground">
                       <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      {m.character_visit_context({ context: current.context }, o)}
-                    </p>
+                    {globalMutation && (
+                      <dl className="text-sm">
+                        <IdentifierDetail label={m.context_title({}, o)} value={current.context} locale={locale} />
+                      </dl>
+                    )}
                   </details>
                   <CharacterRelationshipsEntry
                     id={character.subject.id}

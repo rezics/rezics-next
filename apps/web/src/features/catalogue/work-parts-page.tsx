@@ -703,10 +703,11 @@ function WorkPartsPageLive({
                                   value={row.holder}
                                   locale={locale}
                                 />
-                                <div>
-                                  <dt>{m.work_parts_relation({}, o)}</dt>
-                                  <dd>{stream.property}</dd>
-                                </div>
+                                <IdentifierDetail
+                                  label={m.work_parts_relation({}, o)}
+                                  value={stream.property}
+                                  locale={locale}
+                                />
                                 <IdentifierDetail
                                   label={m.catalogue_statement_id({}, o)}
                                   value={row.statementId}

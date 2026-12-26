@@ -150,6 +150,12 @@ The fixed add-on Type is inspectable. The base statement can be reopened from re
 
 ## Catalogue reading and creation decisions
 
+Open a reference or evidence panel to check the exact address behind a name. Use
+[`IdentifierDetail`](../../resource-identifier.tsx) in a details list. In game and music evidence,
+[`StatementEvidenceDetails`](statement-evidence-details.tsx) pairs the statement with the release
+that accepted it and keeps its recorded rank. Show each address once in that panel. Keep copy controls
+outside action links and disclosure triggers. Published identifiers, units and licence names stay readable.
+
 When adding an edition, show the selected work and its cover with `CorrectionSubject`.
 Keep the link to existing editions beside the choice. Put identifiers and alternative names in
 the identity details. Explain access when a decision, pending check or recovery needs attention.

@@ -1,3 +1,4 @@
+import { CorrectionContext } from './correction-context';
 import { m } from '../../paraglide/messages.js';
 import { ViewHeading } from '../pages/view-heading';
 import type { GameCurrentVisit } from './game-current-visit';
@@ -19,12 +20,7 @@ export function GameVisitNotice({
     <article className="mx-auto min-w-0 max-w-4xl space-y-5 [overflow-wrap:anywhere]">
       <ViewHeading label={m.game_profile_title({}, o)} headingClassName="font-sans" />
       <p role="alert">{invalid ? m.game_visit_invalid({}, o) : m.game_visit_unsupported({}, o)}</p>
-      {visit && (
-        <p className="text-sm">
-          {m.game_visit_context({ context: visit.context }, o)}
-          {visit.realm ? ` · ${m.game_visit_realm({ realm: visit.realm }, o)}` : ''}
-        </p>
-      )}
+      {visit && <CorrectionContext locale={locale} context={visit.context} realm={visit.realm} />}
       <nav className="flex flex-wrap gap-3">
         {visit?.source && (
           <a className="inline-flex items-center underline" href={visit.source}>

@@ -234,6 +234,7 @@ function RelationEditorLive({
   );
   const initialProposal = useRef(JSON.stringify([composition?.statement ?? blankDraft(initialProperty ?? ''), '']));
   const [slot, setSlot] = useState<RelationSlot | undefined>(composition?.slot ?? initialSlot);
+  const slotTarget = slot?.target ?? slot?.sameAs;
   const [candidate, setCandidate] = useState<Candidate>();
   const [rank, setRank] = useState<'normal' | 'preferred'>('normal');
   const [citation, setCitation] = useState('');
@@ -2603,9 +2604,24 @@ function RelationEditorLive({
                       )}
                     </p>
                     <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
-                      <p className="break-all font-mono text-xs">
-                        {id} · {slot.property} · {slot.target ?? slot.sameAs} {slot.key ?? ''}
-                      </p>
+                      <dl className="space-y-3">
+                        <IdentifierDetail label={m.work_parts_holder({}, options)} value={id} locale={locale} />
+                        <IdentifierDetail
+                          label={m.relation_property({}, options)}
+                          value={slot.property}
+                          locale={locale}
+                        />
+                        {slotTarget && (
+                          <IdentifierDetail label={m.relation_target({}, options)} value={slotTarget} locale={locale} />
+                        )}
+                        {slot.key && (
+                          <IdentifierDetail
+                            label={field.slotKey ? name(field.slotKey) : m.relation_qualifier({}, options)}
+                            value={slot.key}
+                            locale={locale}
+                          />
+                        )}
+                      </dl>
                     </ResourceDetails>
                     {!current.page.candidates.length && (
                       <p

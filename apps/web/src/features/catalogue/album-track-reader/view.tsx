@@ -1,4 +1,4 @@
-import { IdentifierDetail } from '../../../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../../resource-identifier';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
 import { MusicList, MusicQualifierLabel } from '../music-overview';
@@ -351,7 +351,14 @@ export function AlbumTrackWindow({
                     {reference.parts.map((snak, part) => (
                       <div key={part}>
                         <dt lang={page.labels[snak.property.id]?.lang ?? undefined}>
-                          {page.labels[snak.property.id]?.text || snak.property.id}
+                          {page.labels[snak.property.id]?.text || (
+                            <ResourceIdentifier
+                              full
+                              value={snak.property.id}
+                              label={m.identifiers_inspect_property({}, o)}
+                              locale={locale}
+                            />
+                          )}
                         </dt>
                         <dd className="min-w-0">{evidenceValue(snak)}</dd>
                       </div>
@@ -370,11 +377,12 @@ export function AlbumTrackWindow({
           <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
             <IdentifierDetail label={m.work_parts_holder({}, o)} value={selected.holder} locale={locale} />
             <IdentifierDetail label={m.album_tracks_membership({}, o)} value={selected.statementId} locale={locale} />
-            <IdentifierDetail label={m.album_tracks_target({}, o)} value={summary.id} locale={locale} />
-            <div>
-              <dt>{m.work_parts_relation({}, o)}</dt>
-              <dd>{page.stream.property}</dd>
-            </div>
+            <IdentifierDetail
+              label={m.album_tracks_target({}, o)}
+              value={page.stream.direction === 'inverse' ? page.album.id : summary.id}
+              locale={locale}
+            />
+            <IdentifierDetail label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} />
           </dl>
         </ResourceDetails>
         <a className={link} href={visitHref(correction, selected)}>
@@ -426,9 +434,11 @@ export function AlbumTrackWindow({
             <div className="ms-auto">
               <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                 <p lang={page.album.label.lang ?? undefined}>{page.album.label.text}</p>
-                <p>{page.album.id}</p>
+                <dl className="space-y-3">
+                  <IdentifierDetail label={m.album_identity({}, o)} value={page.album.id} locale={locale} />
+                  <IdentifierDetail label={m.work_parts_relation({}, o)} value={page.stream.property} locale={locale} />
+                </dl>
                 <p>
-                  {page.stream.property} ·{' '}
                   {page.stream.direction === 'forward'
                     ? m.work_parts_order_forward({}, o)
                     : m.work_parts_order_inverse({}, o)}

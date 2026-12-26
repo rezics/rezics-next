@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type ReactNode } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -33,7 +34,11 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
       {references.map((group, index) => {
         const address = identity?.(index);
         const heading = `${scope}-citation-${index}`;
-        const labels = group.parts.map((part) => label(part.property.id));
+        const fields = new Map(group.parts.map(({ property }) => [property.id, label(property.id)]));
+        const ids = [...fields.keys()];
+        const namedFields = showPropertyIds
+          ? [...fields].filter(([id, display]) => display.text && display.text !== id)
+          : [];
         return (
           <li key={address?.id ?? index} data-reference-id={address?.id} className="min-w-0 space-y-1">
             <p id={heading} className="font-medium text-muted-foreground">
@@ -44,7 +49,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
               <ul aria-labelledby={heading} className="min-w-0 divide-y divide-border">
                 {group.parts.map((part, partIndex) => {
                   const id = part.property.id;
-                  const display = labels[partIndex]!;
+                  const display = fields.get(id)!;
                   const partId = address?.parts[partIndex];
                   const term = `${heading}-field-${partIndex}`;
                   const named = display.text && display.text !== id;
@@ -67,9 +72,14 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                           </span>
                         </>
                       ) : (
-                        <code id={term} role="term" dir="ltr" className="font-medium">
-                          {id}
-                        </code>
+                        <span id={term} role="term" aria-label={shortenIdentifier(id, ids)}>
+                          <ResourceIdentifier
+                            value={id}
+                            label={m.identifiers_inspect_property({}, o)}
+                            peers={ids}
+                            locale={locale}
+                          />
+                        </span>
                       )}
                       <div
                         role="definition"
@@ -85,21 +95,17 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
             ) : (
               <p className="text-muted-foreground">{emptyGroup ?? m.facts_reuse_empty({}, o)}</p>
             )}
-            {showPropertyIds && labels.some(({ text }, i) => text && text !== group.parts[i]!.property.id) && (
+            {namedFields.length > 0 && (
               <details className="text-xs text-muted-foreground">
                 <NativeDisclosureSummary className="min-h-9">
                   {m.catalogue_creation_technical_details({}, o)}
                 </NativeDisclosureSummary>
-                {group.parts.map((part, i) => {
-                  const display = labels[i]!;
-                  if (!display.text || display.text === part.property.id) return null;
-                  return (
-                    <p key={i}>
-                      <span lang={display.lang ?? undefined}>{display.text}</span>{' '}
-                      <ResourceIdentifier full value={part.property.id} label={display.text} locale={locale} />
-                    </p>
-                  );
-                })}
+                {namedFields.map(([id, display]) => (
+                  <p key={id}>
+                    <span lang={display.lang ?? undefined}>{display.text}</span>{' '}
+                    <ResourceIdentifier full value={id} label={display.text} locale={locale} />
+                  </p>
+                ))}
               </details>
             )}
           </li>
