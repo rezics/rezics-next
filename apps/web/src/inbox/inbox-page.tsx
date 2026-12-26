@@ -212,7 +212,7 @@ export function InboxRows({
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
   const times = repeatedNoticeTimes(page.items, locale);
-  const sources = noticeSources(page.items);
+  const sources = noticeSources(page.items, content.realmReference);
   const entries = inboxCatchUpEntries(page.items, groupConversations);
   const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
   const position = ordered.findIndex((item) => item.id === triage?.noticeId);
@@ -280,7 +280,7 @@ export function InboxRows({
           const source = item.threadId ? sources.get(item.threadId) : undefined;
           const context = hiddenLegacyItem
             ? undefined
-            : title
+            : title || (!item.target?.threadTitle?.trim() && source)
               ? (source ?? item.target?.boardTitle)
               : groupTitle && item.target?.threadTitle?.trim() === groupTitle
                 ? undefined

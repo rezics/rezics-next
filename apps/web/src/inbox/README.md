@@ -60,7 +60,8 @@ waits stay independent. A failed or zero summary does not hide the loaded page o
 Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
 compact relative time and full accessible event time. Add a visible UTC time to distinguish same-day updates
 with the same title, event and actor label. For replies show the current Global or Realm source.
-Compare only available rows on this page. Use a short discussion reference for ambiguous sources
+Use the same Realm address as the discussion. Without an address, shorten the Realm ID among visible
+places and show the full reference in Details. Use a short discussion reference for ambiguous sources
 and a short post reference for same-second ties within one discussion. Keep references out of routing.
 Show the kind when it adds information to the actor and
 summary. For a generic reply, mention or watch event, lead with the admitted discussion title and
@@ -212,7 +213,8 @@ The existing Inbox runtime, browser and growth walks remain their sole evidence 
 ## Content capability boundary
 
 Inbox owns `InboxContentPort` in `ports/content.ts`: native actor and destination presentation inputs, localized thread
-destination construction, sign-in prompt and Content media-failure projection. The `/inbox` route supplies
+destination construction, the shared Realm reference, sign-in prompt and Content media-failure projection.
+The `/inbox` route supplies
 `inboxContent` from `adapters/presentation.tsx`; server read and unread-count entrypoints bind the matching
 `adapters/content.ts` implementation. Inbox page, detail and actor presenters consume required capabilities and do not
 import `media/kernel`, `threads/write-prompts`, `threads/thread-href` or Content upload behavior. The presentation

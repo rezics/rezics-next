@@ -110,7 +110,10 @@ export function InboxNoticeDetailView({
     content.initials,
   );
   const title = noticeDiscussionTitle(notice);
-  const context = title ? noticePlace(notice.target) : inboxTargetContext(notice.target);
+  const context =
+    title || !notice.target.threadTitle?.trim()
+      ? noticePlace(notice.target, content.realmReference)
+      : inboxTargetContext(notice.target);
   const summary = inboxNoticeSummary(notice);
   const reason = inboxNoticeReason(notice, !!destination);
   const date = new Date(notice.createdAt);

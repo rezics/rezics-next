@@ -253,18 +253,22 @@ test('Back repairs only the current focused reply after native scroll restoratio
       focusThreadPostLocation(view.location.hash, thread.id, page.posts.posts, list, true, () => current, arrival);
       expect(scrolls).toBe(1);
       expect(frames).toHaveLength(1);
-      if (reason === 'displaced') top += 121;
-      else if (reason === 'hidden') boundary.hidden = true;
+      if (reason === 'displaced') {
+        frames.shift()!(1);
+        expect(scrolls).toBe(1);
+        top += 121;
+      } else if (reason === 'hidden') boundary.hidden = true;
       else if (reason === 'withdrawn') current = false;
       else if (reason === 'replaced') view.history.replaceState({ __TSR_key: 'replacement' }, '', address);
       else if (reason === 'other-focus') other.focus();
       else if (reason === 'unmounted') arrival.release();
       else if (reason !== 'visible' && reason !== 'restored') view.dispatchEvent(new view.Event(reason));
-      frames.shift()!(1);
+      frames.shift()!(2);
       expect(scrolls, reason).toBe(reason === 'restored' || reason === 'displaced' ? 2 : 1);
-      frames.splice(0);
       if (reason === 'other-focus') expect(window.document.activeElement).toBe(other);
       arrival.release();
+      frames.shift()?.(3);
+      expect(scrolls, reason).toBe(reason === 'restored' || reason === 'displaced' ? 2 : 1);
     }
     for (const reason of ['reader-input', 'duplicate-locator']) {
       const url = new URL(address);

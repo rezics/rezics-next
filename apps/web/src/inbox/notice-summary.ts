@@ -1,5 +1,6 @@
-import { m } from '../paraglide/messages.js';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../paraglide/messages.js';
+import type { InboxContentPort } from './ports/content';
 import type { InboxNotice, NativeTarget, ResolvedNotice } from './inbox-decode';
 
 function discussionActivity({ kind, summary }: Pick<InboxNotice, 'kind' | 'summary'>) {
@@ -51,34 +52,49 @@ export function noticeDiscussionTitle(notice: Pick<InboxNotice, 'kind' | 'summar
     return notice.target.threadTitle?.trim() || undefined;
 }
 
-export function noticePlace(target: NativeTarget | undefined) {
+export function noticePlace(
+  target: NativeTarget | undefined,
+  realmReference: InboxContentPort['realmReference'],
+  realmIds?: readonly string[],
+) {
   if (!target || target.state !== 'available') return;
   const { place, boardTitle } = target;
   if (!place) return boardTitle ?? undefined;
-  if (place.kind === 'global') return m.subject_discussion_global();
-  return [place.title, place.address ?? shortenIdentifier(place.id)].join(' · ');
+  const label =
+    place.kind === 'global'
+      ? m.subject_discussion_global()
+      : [place.title, realmReference(realmIds ? shortenIdentifier(place.id, realmIds) : place.id, place.address)]
+          .filter(Boolean)
+          .join(' · ');
+  return [label, boardTitle].filter(Boolean).join(' · ');
 }
 
 /** Only compare current, visible sources. A title or slug never chooses a discussion. */
-export function noticeSources(items: readonly ResolvedNotice[]) {
-  const threads = items.filter((item) => item.href && item.threadId && noticeDiscussionTitle(item));
-  const peers = identityPeers(
-    threads.filter((item) => item.kind === 'reply'),
-    (item) => item.threadId!,
-    (item) => [
-      item.target?.threadTitle,
-      noticePlace(item.target),
-      item.actor?.displayName,
-      new Date(item.createdAt).toISOString().slice(0, 10),
-    ],
+export function noticeSources(items: readonly ResolvedNotice[], realmReference: InboxContentPort['realmReference']) {
+  const threads = items.filter(
+    (item) => item.href && item.threadId && item.target?.state === 'available' && discussionActivity(item),
   );
+  const replies = threads.filter((item) => item.kind === 'reply');
+  const realmIds = replies.flatMap(({ target }) => (target?.place?.kind === 'realm' ? [target.place.id] : []));
   const sources = new Map<string, string>();
   for (const item of threads) {
     const id = item.threadId!;
     if (item.kind !== 'reply' && sources.has(id)) continue;
-    const ids = peers.get(id);
-    const source = [noticePlace(item.target), ids && shortenIdentifier(id, ids)].filter(Boolean).join(' · ');
-    if (source) sources.set(id, source);
+    const place = noticePlace(item.target, realmReference, realmIds);
+    if (place) sources.set(id, place);
+  }
+  const peers = identityPeers(
+    replies,
+    (item) => item.threadId!,
+    (item) => [
+      item.target?.threadTitle,
+      sources.get(item.threadId!),
+      item.actor?.displayName,
+      new Date(item.createdAt).toISOString().slice(0, 10),
+    ],
+  );
+  for (const [id, ids] of peers) {
+    sources.set(id, [sources.get(id), shortenIdentifier(id, ids)].filter(Boolean).join(' · '));
   }
   return sources;
 }
