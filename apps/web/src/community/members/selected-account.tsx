@@ -1,3 +1,4 @@
+import type { identifierPreview } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { createContext, useContext, useLayoutEffect, type Dispatch, type SetStateAction } from 'react';
 
@@ -13,13 +14,14 @@ export function useMemberRefreshBlock(active: boolean) {
   }, [active, setBlocks]);
 }
 
-/** Narrow bridge for the existing Realm ban Panel; it carries one current selected identity only. */
+/** Only the current identity and its displayed abbreviation cross into the action reviews. */
 export type SelectedRealmMember = Readonly<{
   realmId: string;
   realmLabel: string;
   accountId: string;
   accountKind?: 'actor' | 'organization';
   reference: string;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
   label: string;
   membershipInterval: string | null;
   authority: string;

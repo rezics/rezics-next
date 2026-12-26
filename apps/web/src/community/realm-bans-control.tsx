@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
@@ -1221,7 +1222,12 @@ function RealmBansVisit({
                   {selectedMember.reference}
                 </bdi>
               ) : (
-                <RealmBanIdentity accountId={selectedMember.accountId} peers={peers} fallbackLabel={false} />
+                <ResourceIdentifier
+                  label={m.realm_bans_details_account()}
+                  value={selectedMember.accountId}
+                  preview={selectedMember.preview}
+                  peers={peers}
+                />
               )}
               {selectedMember.advice.ban === 'available' ? (
                 <>

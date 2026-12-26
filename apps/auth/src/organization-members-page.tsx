@@ -6,6 +6,7 @@ import { flushSync } from 'react-dom';
 import { MembershipRosterNavigation, type RosterRequest, type RosterDirection } from './organization-membership-roster';
 import {
   MemberName,
+  memberNamePeers,
   OrganizationMembershipRoster,
   RosterPageControls,
   rosterDirectionLabel,
@@ -996,13 +997,19 @@ export function MembershipReview({
               {m.auth_members_confirm_heading()}
             </h2>
             <div className="space-y-2 rounded-lg bg-muted p-3 sm:p-4">
-              <MemberName account={selected?.account} />
-              {!selected?.account?.handle && (
-                <AccountIdentifier
-                  accountId={command.operation.memberAccountId}
-                  peers={[command.accountId, command.operation.organizationId]}
-                />
-              )}
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <MemberName account={selected?.account} />
+                {!selected?.account?.handle?.trim() && (
+                  <AccountIdentifier
+                    accountId={command.operation.memberAccountId}
+                    peers={
+                      selected && currentPage
+                        ? memberNamePeers(currentPage.members).get(selected.accountId)
+                        : [command.accountId, command.operation.organizationId]
+                    }
+                  />
+                )}
+              </div>
               <p className="font-semibold">
                 {selected && command.operation.role && command.operation.role !== selected.role ? (
                   <>

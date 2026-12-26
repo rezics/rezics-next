@@ -52,6 +52,10 @@ under its original authority, preserving predecessor history. If the selection f
 roster offers Retry at that coordinate directly. Neither path reopens the account or repeats a command.
 Returning restores keyboard focus to the still-current account button, otherwise the heading.
 
+When a disclosed member has no handle, compare the visible account references on the current page.
+Reuse the resulting short reference for inspection and action review of that exact account.
+Copying returns the full ID. The short text stays out of command and recovery data.
+
 Refresh account rechecks the ready selection's membership and action advice at the same roster coordinate.
 It uses the original selection address without a command intent. An entered absence can become a current
 membership, including after a temporary failure and an explicit retry of that read.

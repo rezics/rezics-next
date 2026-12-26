@@ -1,3 +1,4 @@
+import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItemHeading } from '@rezics/ui/content-item';
@@ -56,13 +57,13 @@ function MemberName({ identity }: { identity: MemberIdentity }) {
   );
 }
 
-function Identity({ identity }: { identity: MemberIdentity }) {
+function Identity({ identity, peers }: { identity: MemberIdentity; peers: readonly string[] }) {
   return (
     <ManagementIdentity
       label={<bdi>{identity.label}</bdi>}
       reference={
         identity.reference === identity.accountId ? (
-          <ManagementReference label={m.realm_bans_details_account()}>{identity.accountId}</ManagementReference>
+          <ResourceIdentifier label={m.realm_bans_details_account()} value={identity.accountId} peers={peers} />
         ) : identity.accountKind ? (
           '@' + identity.reference
         ) : (
@@ -197,10 +198,17 @@ function MembersView({
   }
 
   const { read, selection, removal } = snapshot;
-  const peers =
-    read.kind === 'ready'
-      ? read.page.rows.flatMap((row) => (row.kind === 'disclosed' ? [row.identity.accountId] : []))
-      : [];
+  const peers = useMemo(
+    () =>
+      read.kind === 'ready'
+        ? read.page.rows.flatMap((row) =>
+            row.kind === 'disclosed' && row.identity.reference === row.identity.accountId
+              ? [row.identity.accountId]
+              : [],
+          )
+        : [],
+    [read],
+  );
   const checkingRemoval = removal?.kind === 'accepted' && removal.status === 'checking';
   const removalResult = removal?.kind === 'accepted' ? removal.receipt.workflowId : removal?.kind;
   useLayoutEffect(() => {
@@ -236,6 +244,10 @@ function MembersView({
       accountId: selected.identity.accountId,
       ...(selected.identity.accountKind ? { accountKind: selected.identity.accountKind } : {}),
       reference: selected.identity.reference,
+      preview:
+        selected.identity.reference === selected.identity.accountId
+          ? identifierPreview(selected.identity.accountId, peers)
+          : undefined,
       label: selected.identity.label,
       membershipInterval: selected.membershipInterval,
       authority: address.authority,
@@ -266,7 +278,7 @@ function MembersView({
       subscribe: visit.subscribe,
     });
     return value;
-  }, [read, selection, selected, visit]);
+  }, [read, selection, selected, visit, peers]);
 
   async function inspectAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -345,7 +357,11 @@ function MembersView({
           </p>
           <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
             <ManagementField label={m.realm_bans_details_account()}>
-              <ManagementReference>{removal.receipt.accountId}</ManagementReference>
+              <ResourceIdentifier
+                label={m.realm_bans_details_account()}
+                value={removal.receipt.accountId}
+                peers={peers}
+              />
             </ManagementField>
             <ManagementField label={m.realm_members_remove_workflow()}>
               <ManagementReference>{removal.receipt.workflowId}</ManagementReference>
@@ -423,7 +439,7 @@ function MembersView({
               )}
               {selected.kind === 'ready' ? (
                 <div className="min-w-0 space-y-2">
-                  <Identity identity={selected.identity} />
+                  <Identity identity={selected.identity} peers={peers} />
                   <p className="block text-sm font-medium leading-5">
                     {selected.membership === 'current'
                       ? m.realm_members_current()
@@ -477,30 +493,30 @@ function MembersView({
             )}
             {selected.kind === 'ready' || selection.statusIntent ? (
               <MemberRefreshBlocks.Provider value={setRefreshBlocks}>
-                {actionableSelected && read.kind === 'ready' ? (
-                  <MemberAddition
-                    key={`${selection.address.accountId}:${selection.address.authority}:${selection.address.membershipInterval ?? 'entered'}:${actionableSelected.membershipEpisode}`}
-                    realmLabel={read.page.realm.label}
-                    selected={actionableSelected}
-                    disclosed={selected.kind === 'ready'}
-                    address={selection.address}
-                    current={() => selected?.kind === 'ready' && selectedMember?.current() === true}
-                    sameSelection={() => {
-                      if (!visit.isCurrent()) return false;
-                      const current = visit.snapshot().selection?.address;
-                      return (
-                        current?.realmId === selection.address.realmId &&
-                        current.accountId === selection.address.accountId &&
-                        current.authority === selection.address.authority &&
-                        current.membershipInterval === selection.address.membershipInterval
-                      );
-                    }}
-                    addMember={source.addMember ?? addWithAccountsWorkflow}
-                    refreshSelected={visit.refreshSelected}
-                  />
-                ) : null}
-                {read.kind === 'ready' && selected.kind === 'ready' ? (
-                  <SelectedRealmMemberContext.Provider value={selectedMember}>
+                <SelectedRealmMemberContext.Provider value={selectedMember}>
+                  {actionableSelected && read.kind === 'ready' ? (
+                    <MemberAddition
+                      key={`${selection.address.accountId}:${selection.address.authority}:${selection.address.membershipInterval ?? 'entered'}:${actionableSelected.membershipEpisode}`}
+                      realmLabel={read.page.realm.label}
+                      selected={actionableSelected}
+                      disclosed={selected.kind === 'ready'}
+                      address={selection.address}
+                      current={() => selected?.kind === 'ready' && selectedMember?.current() === true}
+                      sameSelection={() => {
+                        if (!visit.isCurrent()) return false;
+                        const current = visit.snapshot().selection?.address;
+                        return (
+                          current?.realmId === selection.address.realmId &&
+                          current.accountId === selection.address.accountId &&
+                          current.authority === selection.address.authority &&
+                          current.membershipInterval === selection.address.membershipInterval
+                        );
+                      }}
+                      addMember={source.addMember ?? addWithAccountsWorkflow}
+                      refreshSelected={visit.refreshSelected}
+                    />
+                  ) : null}
+                  {read.kind === 'ready' && selected.kind === 'ready' ? (
                     <div className="min-w-0 space-y-4">
                       {canRemove ? (
                         <MemberRemoval
@@ -522,8 +538,8 @@ function MembersView({
                         </p>
                       ) : null}
                     </div>
-                  </SelectedRealmMemberContext.Provider>
-                ) : null}
+                  ) : null}
+                </SelectedRealmMemberContext.Provider>
               </MemberRefreshBlocks.Provider>
             ) : null}
           </div>
@@ -573,7 +589,12 @@ function MembersView({
                       variant="outline"
                       className="ui-control text-start"
                       aria-disabled={snapshot.moving}
-                      aria-label={m.realm_members_inspect_account({ account: row.identity.reference })}
+                      aria-label={m.realm_members_inspect_account({
+                        account:
+                          row.identity.reference === row.identity.accountId
+                            ? shortenIdentifier(row.identity.accountId, peers)
+                            : row.identity.reference,
+                      })}
                       onClick={() => void visit.select(row.identity.accountId)}
                     >
                       {m.realm_members_inspect()}
