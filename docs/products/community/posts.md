@@ -78,6 +78,17 @@ Send the copied `/connect accountId.grantId` command back in the same private ch
 15 minutes of starting the connection. The grant stays pending until the bot completes
 pairing. If the link expires, revoke the unused grant and start again.
 
+For the general forum, a Telegram administrator first sends `/settings on global` in the group.
+Send `/thread Reading the ending | What did you notice?` to start a discussion. Share a link
+with `/share LINK` and reply to the card with `/reply Your text`. Use `/replies on` if you want
+your ordinary replies to marked cards here to publish too. Use `/leave` to stop automatic posts.
+`/disconnect` in private removes the local pairing. Revoke the grant in Settings to end the bot's authority.
+
+See [Run a Telegram bot](../../../services/bot/README.md) for self-hosting, topic sync, short-message
+merging, subscriptions, digests and explicit posting as a group. An independent agent can use a
+[direct publishing invitation](../../../examples/agents/README.md#publish-as-a-designated-author)
+without linking a chat account.
+
 ### What readers see
 
 Readers see the author account and **Published by a delegate**. The private invitation
