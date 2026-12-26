@@ -26,6 +26,14 @@ are `prepare(consumer, context)`, `step(job, context)`, `activate(job, context)`
 never closes supplied resources. A job contains only `{consumer, job}` and resolves retained native work.
 It carries no permission, completion assertion, key list or caller frontier.
 
+An imported Subject can predate all retained creation events. During an unfenced inventory pass, wait for
+the generation's relay to reach the exact owner epoch and position before recovering a missing copy.
+[The inventory probe](../writer-guard-inventory.sql) checks only the originals on this page. A dispatched
+writer keeps its normal receipt recovery. An absent, cancelled or still enrolled writer goes through
+ordinary relay enrollment, including the replacement age and token checks. A successful write advances
+the owner. Reopen the home and recheck the actual Source and engine copies before advancing its cursor.
+Neither the checkpoint nor a successful dispatch supplies publication evidence on its own.
+
 Preparation adopts existing physical generation metadata and immutable native custody. Every adoption checks
 physical name/UUID, the discovery incarnation and registry, consumer/projection generation, meaning and native
 Source definition/configuration. Native Source key pages provide explicit completeness, epoch and position;
@@ -39,8 +47,12 @@ owns Source adoption and the publication pin. The held pass can use the remainin
 exact home comparisons after rechecking the held fence and original Source completion. Ordinary keys use the existing
 writer; mixed keys use `createDiscoveryProjection`, its permanent keyed
 deletion high water and native copy inventory. `nativeGenerationActions` supplies native keyed expectations.
-A refreshed physical PIT/composite traversal also examines engine-only keys. Native `after_key`, rather than
-page length, proves engine traversal exhaustion. Keyed search-visible identities and exact external versions
+A refreshed physical PIT/composite traversal also examines engine-only keys. Ordinary Subject buckets use
+`(partition, id)` order so one native read can verify nearby keys. The first request covers the full PIT.
+With a native cursor, the next request may seek the eight homes starting at its partition. An empty range or
+a range without a continuation requires repeating the same cursor over the full PIT. This keeps sparse suffixes
+and misplaced documents visible. Only the unbounded traversal can prove exhaustion by omitting `after_key`.
+Mixed keys keep their existing `(id, owner, kind)` order. Keyed search-visible identities and exact external versions
 must match native observations. Ordinary expectations use the actual writer's supplied native Source/listing,
 including foreign fences, ratings and counts, and the native retained copy's settled external version.
 Both ordinary and mixed comparisons check the complete projected body. Source census and query totals cannot

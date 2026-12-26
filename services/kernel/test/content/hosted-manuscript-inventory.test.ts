@@ -132,6 +132,22 @@ test('public opening visibility cannot substitute for author revise authority', 
   expect((await f.call('GET', path)).value.item).toMatchObject({
     visibility: 'published',
     documentRevisionId: published.revisionId,
+    publishedRevisionId: published.revisionId,
+    openingChanged: false,
+  });
+  const pending = await f.command(
+    `/v1/manuscripts/${book.catalogueId}/documents/${book.catalogueId}`,
+    input('Private correction'),
+    200,
+    'PUT',
+    published.revisionId,
+  );
+  expect((await f.call('GET', path)).value.item).toMatchObject({
+    visibility: 'published',
+    documentRevisionId: pending.revisionId,
+    publishedRevisionId: published.revisionId,
+    title: 'Private correction',
+    openingChanged: true,
   });
   expect((await f.call('GET', path, undefined, { anonymous: true })).status).toBe(401);
   expect((await f.call('GET', path, undefined, { other: true })).status).toBe(404);

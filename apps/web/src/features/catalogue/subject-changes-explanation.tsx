@@ -1,7 +1,10 @@
 import { SourceValue } from './source-value';
+import { valueExplanationHref } from './value-explanation';
+import { valueCitations } from './value-evidence';
 import { Link } from '@tanstack/react-router';
-import { BookOpen, MessagesSquare } from 'lucide-react';
-import { useId } from 'react';
+import { BookOpen, ExternalLink, MessagesSquare } from 'lucide-react';
+import { useId, type MouseEventHandler } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
 import { languageName } from '../../subject/language';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { isLocale } from '../../paraglide/runtime.js';
@@ -15,26 +18,32 @@ const actionClassName =
   'ui-control relative z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function currentEntry(detail: ChangeDetail, revision: number, locale: string, pageHref?: string) {
+  if (
+    detail.summary.kind === 'limited' ||
+    detail.revision !== revision ||
+    !pageHref ||
+    !isLocale(locale) ||
+    !uuid.test(detail.id)
+  )
+    return;
+  // Only the disclosed overview supplies a slug. Never carry a private review or cursor into a reading URL.
+  const label = pageHref.slice(pageHref.lastIndexOf('/') + 1);
+  const subject = { id: detail.id, label };
+  return label && subjectHref(subject, locale).href === pageHref ? subject : undefined;
+}
+
 function CurrentEntryReading({
-  detail,
-  revision,
+  subject,
+  summary,
   locale,
-  pageHref,
 }: {
-  detail: ChangeDetail;
-  revision: number;
+  subject: NonNullable<ReturnType<typeof currentEntry>>;
+  summary: ChangeDetail['summary'];
   locale: string;
-  pageHref?: string | undefined;
 }) {
   const noteId = useId();
-  const { summary, id } = detail;
-  if (summary.kind === 'limited' || detail.revision !== revision || !pageHref || !isLocale(locale) || !uuid.test(id))
-    return null;
-
-  // Only the disclosed overview supplies a slug. Never carry a review, Context or revision into a reading URL.
-  const label = pageHref.slice(pageHref.lastIndexOf('/') + 1);
-  const subject = { id, label };
-  if (!label || subjectHref(subject, locale).href !== pageHref) return null;
+  if (!isLocale(locale)) return null;
   const scoped = 'context' in summary && summary.context && summary.context !== candidateContext;
   const linkClass = `${actionClassName} inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4`;
   return (
@@ -193,6 +202,7 @@ export function ChangeExplanation({
   onCorrectCurrent,
   signIn,
   decisionHref,
+  onReload,
 }: {
   detail: ChangeDetail;
   revision: number;
@@ -202,13 +212,15 @@ export function ChangeExplanation({
   currentOperations?: CurrentOperationsRead | undefined;
   signIn?: string | undefined;
   decisionHref?: string | undefined;
+  onReload?: MouseEventHandler<HTMLButtonElement> | undefined;
   onCorrectCurrent?: ((address: CurrentCorrectionAddress, href: string, revision: number) => boolean) | undefined;
 }) {
   const o = { locale: locale as never };
   const summary = detail.summary;
   const reading = summary.kind === 'candidate' || summary.kind === 'decision' ? summary.reading : undefined;
-  const values = detail.publicField;
-  const matched = pageHref && values?.values.some((value) => value.matches);
+  const subject = currentEntry(detail, revision, locale, pageHref);
+  const values = subject && detail.publicField;
+  const matched = values?.values.some((value) => value.matchedStatement);
   const onlyProposal = matched && values?.values.length === 1;
   const rank = (value: 'normal' | 'preferred' | 'deprecated') =>
     value === 'normal'
@@ -242,11 +254,34 @@ export function ChangeExplanation({
               <span className="text-sm text-muted-foreground">
                 {onlyProposal ? m.candidate_proposed({}, o) : m.candidate_current({}, o)}
               </span>
-              {values.values.map(({ snak, matches }, index) => (
+              {values.values.map(({ snak, matchedStatement }, index) => (
                 <div key={index} className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
                   <SourceValue snak={snak} related={values.related} locale={locale} />
-                  {matches && !onlyProposal && (
+                  {matchedStatement && !onlyProposal && (
                     <span className="text-sm font-medium text-muted-foreground">{m.candidate_proposed({}, o)}</span>
+                  )}
+                  {matchedStatement && subject && (
+                    <a
+                      href={
+                        valueExplanationHref(
+                          {
+                            id: subject.id,
+                            title: subject.label,
+                            property: snak.property.id,
+                            statement: matchedStatement,
+                            context: candidateContext,
+                          },
+                          locale,
+                        ) + valueCitations
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-description={m.catalogue_context_new_tab({}, o)}
+                      className={`${actionClassName} inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4`}
+                    >
+                      {m.value_why({}, o)}
+                      <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                    </a>
                   )}
                 </div>
               ))}
@@ -302,6 +337,11 @@ export function ChangeExplanation({
             <span className="text-muted-foreground">
               {summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
             </span>
+          )}
+          {onReload && subject && 'context' in summary && summary.context === candidateContext && (
+            <Button variant="link" className="ui-control px-0 underline underline-offset-4" onClick={onReload}>
+              {m.candidate_reload({}, o)}
+            </Button>
           )}
           <div className="flex basis-full flex-wrap items-center gap-x-2">
             {decisionHref && reading.decision && (
@@ -417,7 +457,7 @@ export function ChangeExplanation({
           </section>
         )}
       </div>
-      <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
+      {subject && <CurrentEntryReading subject={subject} summary={summary} locale={locale} />}
     </div>
   );
 }

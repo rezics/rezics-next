@@ -32,6 +32,17 @@ const citation = t.Object(
     ]),
     target: t.Union([
       t.Object({ kind: t.Literal('subject'), subjectId: id }, closed),
+      t.Object(
+        {
+          kind: t.Literal('fact'),
+          subjectId: id,
+          property: t.String({ maxLength: 256, pattern: '^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$' }),
+          statementId: id,
+          revision: t.Integer({ minimum: 1, maximum: 2147483647 }),
+          release: t.String({ pattern: '^sha256:[0-9a-f]{64}$' }),
+        },
+        closed,
+      ),
       t.Object({ kind: t.Literal('document'), documentId: id }, closed),
       t.Object(
         {
@@ -75,7 +86,8 @@ export const knowledgeContent = t.Object(
     citations: t.Optional(
       t.Array(citation, {
         maxItems: 64,
-        description: 'Append native references. For revision targets use the public sourceSha256 as sha256.',
+        description:
+          'Append native references. For revision targets use the public sourceSha256 as sha256. For a fact use the Global statement ID and its own rezics revision and release. The fact label is always neutral.',
       }),
     ),
   },
@@ -109,7 +121,7 @@ export function prepareKnowledgeContent(input: Static<typeof knowledgeContent>) 
         definition: 'rezics.knowledge.reference',
         version: '1',
         payload: { referenceId: reference.id },
-        fallback: label,
+        fallback: reference.target?.kind === 'fact' ? 'Catalogue fact' : label,
       },
     });
   }

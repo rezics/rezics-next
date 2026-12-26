@@ -16,12 +16,24 @@ Cloudflare's Turnstile script.
 
 ## Report
 
-- **Touches:** The report server function reads the session credential, then sends one `POST /v1/reports`/K with
-  the target, optional revision and evidence, reason, bot token and stable `Idempotency-Key`
-- **Bound:** ≤1 K, ≤1 D; 0 R/A with a fresh credential (token refresh follows its separate bound). Constant in the
-  number of stored reports and sessions; details are capped at 4096 characters. The browser loads the Turnstile
-  script once per page and only after opening a dialog
-- **Growth check:** `tests/report-cost.test.ts`: `report submission keeps K/D/R/A fixed as stored reports and sessions grow`
+Opening a Thread or Post report starts one [private rule lookup](../src/report/rule-options.ts) for that
+dialog and viewer. A known Realm needs one presentation GET. A card with only a Thread ID needs one extra
+Thread GET. A Post without either also needs one Post GET to identify its Thread. Each lookup, including an
+explicit retry, costs at most 3 K and 1 D with a fresh credential. Known Global items and fixed-reason entries
+skip the lookup. No card loads choices while rendering a list.
+
+The dialog offers **Breaks a community rule** when the adopted Text has
+[selectable sections](../../../packages/document/src/realm-rules.ts). The choice carries the adopted Post,
+revision and heading ID. General reasons remain usable when the presentation cannot be read. A refusal of
+the selected rule reloads the choices and requires another selection and proof, preserving the note. After an
+uncertain result the retry keeps the original reference and command key and changes only the proof.
+
+The report action reads the session credential and sends one `POST /v1/reports` with the target, reported
+revision if available, reason, optional rule reference and evidence, proof and stable `Idempotency-Key`.
+[Kernel validates the reference](../../../services/kernel/src/content/reports-contract.md) against the target.
+Submission costs at most 1 K and 1 D with a fresh credential and no R/A. Token refresh has its own bound.
+Evidence is capped at 4096 characters. [Report cost tests](../tests/report-cost.test.ts) cover both lookups
+and submission as the number of stored reports and sessions grows.
 
 ## Report receipt (`/moderation/reports/<id>`)
 
@@ -30,9 +42,9 @@ The existing report notice destination, `/moderation/reports/<id>`, is a private
 pending/actioned/dismissed disposition, and shows Submitted/Reviewed times without inventing a review date.
 Actioned is the report disposition and survives an appeal. Current target availability never authorizes a target
 read or a guessed target link; unavailable targets retain the reporter's own submission. Reference IDs and any
-submitted revision expand for copying with explicit clipboard success/failure. The contextual return link uses the
-existing Inbox route. The source remains one exact report GET with private no-store responses, unrelated/missing
-404s and explicit retry for dependency failure; presentation adds no kernel, count, identity or content reads.
+submitted revision expand for copying with explicit clipboard success/failure. The receipt links back to My reports.
+The private, uncached report GET conceals unrelated and missing reports alike and allows retry after a dependency
+failure. A [cited community rule](../src/moderation/README.md#cited-community-rules) has its own disclosure.
 `Patterns/Reporter status` documents its states and interactions; `Pages/Reporter status` uses the real route and
 shared shell. The same IDs use phone390/desktop1280 and locale/theme globals for visual review.
 

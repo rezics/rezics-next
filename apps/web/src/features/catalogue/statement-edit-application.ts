@@ -122,6 +122,20 @@ const terms = new Set(['schema:name', 'schema:description', 'schema:alternateNam
 export function editableScalar(definition: PropertyDefinition | undefined): definition is PropertyDefinition {
   return !!definition && !definition.relation && scalarTypes.has(definition.datatype);
 }
+
+/** Only the released chapter count has this entry convention. Leave conflicting units visible for repair. */
+export function chapterCountInput(part: SnakInput, definition: PropertyDefinition) {
+  if (
+    part.property.id !== 'rezics:chapterCount' ||
+    definition.datatype !== 'quantity' ||
+    definition.units?.length !== 1 ||
+    definition.units[0] !== '1'
+  )
+    return false;
+  const value = part.value.type === 'value' ? part.value.content : undefined;
+  return !value || typeof value !== 'object' || !('unit' in value) || value.unit === '1';
+}
+
 export function correctionProperty(
   release: Pick<Release, 'types' | 'properties'>,
   type: string,

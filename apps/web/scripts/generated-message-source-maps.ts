@@ -9,13 +9,10 @@ export function generatedMessageSourceMaps(appRoot: string, outdir = 'src/paragl
     name: 'generated-message-source-maps',
     apply: 'serve',
     enforce: 'post',
-    applyToEnvironment(environment) {
-      return environment.name !== 'client';
-    },
     transform(code, id) {
       const file = id.split('?', 1)[0]!.replaceAll('\\', '/');
       if (file !== entry && !(file.startsWith(directory) && file.endsWith('.js'))) return;
-      // An explicit empty map tells Vite's module runner not to construct another map during SSR rewriting.
+      // An explicit empty map avoids a second SSR rewrite map and the client inline copy of every locale.
       // `map: null` instead asks it to map every generated dispatch function and every locale function.
       // Vite drops transform maps when the returned code equals the loaded source. A trailing newline makes
       // this map-only transform observable without changing the generated module's exports or execution.

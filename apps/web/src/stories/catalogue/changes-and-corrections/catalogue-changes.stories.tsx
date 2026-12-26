@@ -135,20 +135,22 @@ const select = async (canvasElement: HTMLElement, revision: number) => {
   );
   return canvas;
 };
-function prepareHistory() {
+function prepareHistory(replaced = false) {
   const releaseRequests = prepareStoryServerRequests();
-  const releaseHistory = prepareHistoryRecording();
+  const releaseHistory = prepareHistoryRecording(replaced);
   return () => {
     releaseHistory();
     releaseRequests();
   };
 }
-function historyRoute(path: string) {
+const replacedHistory = () => prepareHistory(true);
+function historyRoute(path: string, replaced = false) {
   return (
     <PageStory
       path={pagePaths.subject + path}
       visitor="Signed Out"
-      prepareFixture={prepareHistory}
+      prepareFixture={replaced ? replacedHistory : prepareHistory}
+      previewNewTabs
       prepareSessionOnEntry
     />
   );
@@ -166,6 +168,10 @@ export const Proposal: Story = {
       expect.stringContaining('revision=24'),
     );
   },
+};
+export const ReplacedProposal: Story = {
+  name: 'Same date from a different statement',
+  render: () => historyRoute('/changes?revision=23', true),
 };
 export const FilterLoadedHistory: Story = {
   tags: ['!dev', 'interaction'],

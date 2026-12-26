@@ -97,7 +97,8 @@ const meta = {
     },
     onSubmit: {
       control: false,
-      description: 'Submit the exact reason and details. A rejection leaves the draft open.',
+      description:
+        'Submit the reason, details and exact rule reference when selected. A rejection leaves the draft open.',
     },
     onOpenChange: { control: false, description: 'Handle requested open and close changes.' },
   },
@@ -125,6 +126,21 @@ export const ReportReasons: Story = {
       await expect(radio).toBeVisible();
       await expect(within(group).getByText(description)).toBeVisible();
     }
+  },
+};
+
+export const CommunityRules: Story = {
+  args: {
+    rules: {
+      state: 'available',
+      postId: '0192f3a0-6c1e-7b2a-9d4e-000000000701',
+      revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000702',
+      sections: [
+        { blockId: 'spoilers', title: 'Mark spoilers', description: 'Hide plot details for the current reading.' },
+        { blockId: 'sources', title: 'Credit sources', description: 'Include the title and author with each excerpt.' },
+        { blockId: 'ads', title: 'No advertisements', description: '' },
+      ],
+    },
   },
 };
 

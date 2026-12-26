@@ -1,6 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import * as v from 'valibot';
+import { reportRuleRefSchema } from './rule-ref';
 
 type ReportPost = Parameters<KernelClient['reports']['post']>[0];
 export type ReportTarget = ReportPost['target'];
@@ -10,7 +11,14 @@ export type ReportResult =
   | { ok: true; reportId: string }
   | {
       ok: false;
-      reason: 'closed' | 'forbidden' | 'invalid' | 'profile-unavailable' | 'rate-limited' | 'unavailable';
+      reason:
+        | 'closed'
+        | 'forbidden'
+        | 'invalid'
+        | 'profile-unavailable'
+        | 'rule-unavailable'
+        | 'rate-limited'
+        | 'unavailable';
       retryAfter?: number;
     };
 
@@ -59,12 +67,14 @@ const common = {
   botToken: v.pipe(v.string(), v.minLength(1), v.maxLength(2048)),
   idempotencyKey: v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)),
 };
+const contribution = {
+  ...common,
+  target: v.strictObject({ kind: v.picklist(['thread', 'post']), id: uuid }),
+  revisionId: v.exactOptional(uuid),
+};
 const report = v.union([
-  v.strictObject({
-    ...common,
-    target: v.strictObject({ kind: v.picklist(['thread', 'post']), id: uuid }),
-    revisionId: v.exactOptional(uuid),
-  }),
+  v.strictObject(contribution),
+  v.strictObject({ ...contribution, reason: v.literal('realm_rule'), ruleRef: reportRuleRefSchema }),
   v.strictObject({ ...common, target: v.strictObject({ kind: v.picklist(['subject', 'realm']), id: uuid }) }),
   v.strictObject({
     ...common,

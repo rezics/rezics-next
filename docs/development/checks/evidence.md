@@ -70,9 +70,15 @@ command that already reached useful assertions should finish on its host.
 
 ## Evidence and repair
 
-Reuse a result if the relevant source and dependencies, check command, toolchain, generated inputs, fixtures,
-schema, relevant configuration and environment still match. Preserve the original revision with the result and
-record why it applies. If matching inputs cannot be established, run the affected check. In a compatible prepared
+Look up the owner's journal, run receipts and the primary checkout's `.temp/verification/README.md`.
+Reconcile live attempts first. Record each observation once outside disposable worktrees. Include revision
+or draft, case, inputs, action, outcome, evidence and limits, even for a failure or partial result.
+Link the record from the index.
+
+Reuse the original result and note why it applies when relevant source, dependencies, command, toolchain,
+generated inputs, fixtures, schema, configuration and environment match. A new commit or handoff alone
+never calls for a repeat. For missing or changed inputs, revisit only the affected observation under
+[check selection](../verification.md#check-selection-and-failures). In a compatible prepared
 environment, keep unchanged services and data. Restore or isolate mutable case state. Restart only what the test
 depends on. Cold startup, restore and growth need their own matching evidence.
 

@@ -8,6 +8,7 @@ export type ShelfLabelPopulation = Omit<PersonalLibraryAddress, 'cursor' | 'page
 export type ShelfLabelTarget = {
   entry: ShelfLabelIntent['entry'];
   title: string;
+  context?: ShelfLabelOutcome['context'];
   cursor: string | null;
   page?: number;
 };
@@ -70,6 +71,7 @@ export type ShelfLabelOperation = {
 };
 type ShelfLabelWorkView = {
   outcomes: ShelfLabelOutcome[];
+  labelId?: string;
   name: string;
   kind: ShelfLabelKind;
   running: boolean;

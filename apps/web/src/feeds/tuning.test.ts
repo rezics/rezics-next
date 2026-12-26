@@ -11,6 +11,7 @@ import {
   readFormula,
   readRecipe,
   recipe,
+  reservationPreview,
   type Candidate,
 } from './tuning';
 
@@ -125,6 +126,40 @@ test('a reserved byline only affects other Home recommendations and stays out of
   expect(otherHomeTopics(settings, 'following')).toEqual([]);
   expect(otherHomeTopics(settings, 'reading')).toEqual([]);
   expect(recipe(privateMix)).not.toContain('Inez');
+});
+
+test('Only here previews distinguish a second owner from another hit and a masked saved reservation', () => {
+  const row = { ...items[0]!, title: '动画配乐', bylines: ['ＳＴＵＤＩＯ'] };
+  const screen = { ...defaults('screen'), homeOnly: ['动画', 'Studio', '电影'] };
+  const music = { ...defaults('music'), homeOnly: ['配乐'] };
+  const settings = {
+    sections: [],
+    favorites: [],
+    hidden: [],
+    directories: {},
+    feedMixes: [
+      { id: screen.id, stream: 'home' as const, title: 'Screen' },
+      { id: music.id, stream: 'home' as const, title: 'Music' },
+    ],
+    feedTuning: [screen],
+  };
+  const other = otherHomeTopics(settings, music.id);
+  const preview = (draft: typeof music, elsewhere = other) =>
+    reservationPreview([row], draft, elsewhere, settings, music.id);
+  expect(preview({ ...music, homeOnly: [] })).toEqual([]);
+  expect(preview(music)).toEqual([
+    {
+      item: row,
+      owners: [
+        { id: music.id, phrases: ['配乐'] },
+        { id: screen.id, phrases: ['动画', 'Studio'] },
+      ],
+      scope: 'both',
+    },
+  ]);
+  expect(preview({ ...music, exclude: ['动画配乐'], keep: ['配乐'] })).toEqual([]);
+  const trial = new Map([[screen.id, defaults(screen.id)]]);
+  expect(preview(music, otherHomeTopics(settings, music.id, trial))[0]?.scope).toBe('saved');
 });
 
 test('exceptions win the available cap slot while a title or date sort stays a subsequence', () => {

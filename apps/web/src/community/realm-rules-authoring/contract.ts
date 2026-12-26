@@ -1,4 +1,5 @@
-import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
+import { isRealmRulesDocument } from '@rezics/document/realm-rules';
 import * as v from 'valibot';
 import type { WriteFailure } from '../../threads/actions';
 
@@ -14,7 +15,7 @@ const current = v.variant('state', [
     authorId: id,
     threadId: id,
     mediaIds: v.pipe(v.array(id), v.maxLength(32)),
-    body: v.unknown(),
+    body: v.custom<DocumentSnapshot>(isRealmRulesDocument),
     language: v.nullable(v.pipe(v.string(), v.maxLength(128))),
     licence: v.pipe(v.string(), v.maxLength(256)),
     sha256: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
@@ -31,46 +32,13 @@ export const rulesAuthoringResponseSchema = v.strictObject({
   actions: v.strictObject({ attach: action, create: action, edit: action }),
 });
 
-export type RulesAuthoringResponse = Omit<v.InferOutput<typeof rulesAuthoringResponseSchema>, 'current'> & {
-  current:
-    | { state: 'none'; reference: null }
-    | {
-        state: 'available';
-        reference: { postId: string; revisionId: string };
-        title: string | null;
-        authorId: string;
-        threadId: string;
-        mediaIds: readonly string[];
-        body: DocumentSnapshot;
-        language: string | null;
-        licence: string;
-        sha256: string;
-        currentRevision: boolean;
-      }
-    | { state: 'erased' | 'concealed'; reference: { postId: string; revisionId: string } }
-    | { state: 'unavailable'; reference: { postId: string; revisionId: string } | null };
-};
+export type RulesAuthoringResponse = v.InferOutput<typeof rulesAuthoringResponseSchema>;
 export type RulesAuthoringRead =
   | { kind: 'ready'; value: RulesAuthoringResponse }
   | { kind: 'denied' }
   | { kind: 'unavailable' };
 
-export function parseRulesAuthoringResponse(value: unknown): RulesAuthoringResponse {
-  const result = v.parse(rulesAuthoringResponseSchema, value);
-  if (result.current.state === 'available' && !isRulesDocument(result.current.body))
-    throw new TypeError('Invalid native rules document');
-  return result as RulesAuthoringResponse;
-}
-
 export const rulesLicence = 'LicenseRef-rezics-terms';
-
-export function isRulesDocument(value: unknown): value is DocumentSnapshot {
-  return (
-    checkDocument(value) &&
-    value.profile === 'text' &&
-    new TextEncoder().encode(serializeDocument(value)).byteLength <= 65_536
-  );
-}
 
 export function rulesLanguage(body: DocumentSnapshot): string | null {
   for (const node of body.doc.content ?? []) {
@@ -89,7 +57,7 @@ export const rulesOpeningSchema = v.strictObject({
     v.maxLength(1024),
     v.check((title) => title.trim().length > 0),
   ),
-  body: v.custom<DocumentSnapshot>(isRulesDocument),
+  body: v.custom<DocumentSnapshot>(isRealmRulesDocument),
   idempotencyKey: id,
 });
 

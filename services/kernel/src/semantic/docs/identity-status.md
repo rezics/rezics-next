@@ -34,6 +34,12 @@ installed capture/birth guards without inspecting the source population again. E
 commit revision 1 and exact self mapping/gate custody in the same native transaction, including account-agent
 births. A legacy insert delayed across the cut cannot commit without that custody.
 
+The installation check looks for a pending dirty head, retained bootstrap work or another direct
+legacy witness first. Any such row requires the same complete topology walk. If those probes are
+empty, the birth proof joins each subject to its exact first revision, mapping, home gate and owner.
+A missing row fails the proof. Checking the transaction and custody fields after the unique key
+lookups avoids an unbounded join between records that share only a route.
+
 With no historical source, valid absence custody closes installation without exporting empty homes or
 rewriting the legacy topology counter. Native birth mappings remain independently usable. Pending source keys
 discover new dirty homes through the existing indexed dirty frontier, even if no bootstrap-home row exists yet.

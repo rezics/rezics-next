@@ -72,6 +72,7 @@ import {
   withReadTransaction,
 } from './native-bindings.ts';
 import gateSql from './writer-guard-gate.sql';
+import inventoryWriters from './writer-guard-inventory.sql';
 import repairWriters from './public-filter-custody-repair-writers.sql';
 import dispatchSql from './writer-guard-dispatch.sql';
 import { bookBirthAnalysisFor, type BookBirthAnalysis } from './book-birth-analysis.ts';
@@ -1121,6 +1122,13 @@ export type SearchWriterNativeCustody = SearchWriterGuard &
 export type SearchWriterPublicationFence = Readonly<{ consumer: PublicFilterConsumer; job: string; fence: string }>;
 export type SearchWriterPublicationGuard = SearchWriterGuard &
   Readonly<{
+    recoverInventory?(
+      partition: number,
+      ids: readonly string[],
+      epoch: number,
+      position: bigint,
+      context: PublicFilterConsumerContext,
+    ): Promise<number>;
     recoverRelayDispatch?(
       partition: number,
       ids: readonly string[],
@@ -2814,12 +2822,38 @@ export function createSearchWriterGuard(options: {
         partition: number,
         input: readonly string[],
         obligation: bigint,
-        renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+        request?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }> | 'inventory',
         bookSource?: BookIndexSourceAdmission,
         observation?: SubjectBirthObservation,
       ): Promise<void>;
     } = {
     ...publication,
+    async recoverInventory(partition, input, epoch, position, context) {
+      const ids = keys(partition, input);
+      const pending = await withReadTransaction(
+        options.pool,
+        (tx) =>
+          inventoryWriters.run(tx, {
+            partition_no: partition,
+            physical_target: options.index,
+            consumer: options.consumer,
+            epoch,
+            position: position.toString(),
+            ids,
+          }),
+        context.deadline,
+      );
+      if (!pending.length) return 0;
+      publicationDeadline(context);
+      // The probe never grants custody. Use ordinary relay enrollment so a
+      // lost commit can resume with the existing age, token and dispatch guards.
+      const originals = pending.map(({ id }) => {
+        if (!id) throw unavailable('Missing inventory original');
+        return id;
+      });
+      await guard.write(partition, originals, position, 'inventory');
+      return originals.length;
+    },
     async recoverRelayDispatch(partition, input, context) {
       const ids = keys(partition, input);
       // Settle retained receipts before an original that still needs a transport attempt.
@@ -3413,14 +3447,15 @@ export function createSearchWriterGuard(options: {
       partition,
       input,
       obligation,
-      renewal?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }>,
+      request?: Readonly<{ input: SupersededSearchRepair; context: PublicFilterConsumerContext }> | 'inventory',
       bookSource?: BookIndexSourceAdmission,
       observation?: SubjectBirthObservation,
     ) {
       if (typeof obligation !== 'bigint' || obligation < 0n)
         throw new TypeError('Search writer requires a native nonnegative obligation');
       const ids = keys(partition, input);
-      const relay = options.recoverRelayEnrollment === true && !renewal;
+      const renewal = request === 'inventory' ? undefined : request;
+      const relay = (options.recoverRelayEnrollment === true || request === 'inventory') && !renewal;
       const born = bookSource !== undefined && relay && ids.length === 1;
       const observed = born ? claimSubjectBirth(guard, partition, ids[0]!, obligation, observation) : undefined;
       // No writer is enrolled and no PostgreSQL session is held during this physical lookup.

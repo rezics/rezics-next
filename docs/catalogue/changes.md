@@ -54,6 +54,22 @@ also reports it selected and the exact statement, property, Subject and Global C
 identity from equal text or position, borrow Global values for a different Context, or use a private candidate
 lookup. A recorded selection describes its own revision even if the public field has since changed.
 
+## Return to a cited proposal
+
+Keep the revision link offered after submission. **Reload current values** rechecks that same revision
+and the public Subject, even if the list has advanced past it. For a Global proposal the statement's own
+revision and definition release must match the receipt. A review decision has its own revision.
+
+Choose **Why this value** beside the matched statement to open its [current citations](sources.md#why-this-value)
+in a separate tab. The destination reads again for its visitor. If another statement replaces
+the credit while the tab is opening, even an identical name cannot supply the old link's evidence.
+Keep the original revision open to retry. Share the public fact link only when the value reader offers it.
+
+An accepted proposal can remain unselected. To establish a loss of selection, compare a previous
+confirmed selection of this same candidate in the same Context with its current reading. A missing
+row in a bounded preview does not establish that change. Neither acceptance nor selection establishes
+Search publication. [Check an agent receipt](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#check-a-saved-proposal).
+
 ## Individual revision explanation
 
 `GET /v1/subjects/{id}/revisions/{revision}` is implemented by `readRevisionDetail` in

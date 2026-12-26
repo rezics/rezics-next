@@ -298,6 +298,13 @@ test('independent publication creation, local corrections, immutable recovery an
     await add('schema:numberOfPages');
     await replace(input(m.correction_amount()), '+240');
     await chooseSelect(scope().getByRole('combobox', { name: m.correction_unit() }), m.correction_unitless());
+    await add('rezics:chapterCount');
+    const chapters = factSection('rezics:chapterCount');
+    const chapterAmount = within(chapters).getByRole('textbox', { name: m.correction_amount() });
+    expect(chapterAmount.getAttribute('inputmode')).toBe('numeric');
+    expect(within(chapters).queryByRole('combobox', { name: m.correction_unit() })).toBeNull();
+    await replace(chapterAmount, '0');
+    await replace(urlIn(chapters), 'https://publisher.example/chapters');
     await replace(urlIn(workSection()), 'https://publisher.example/work');
     await replace(urlIn(factSection('schema:isbn')), 'https://publisher.example/isbn');
     await create();
@@ -311,6 +318,7 @@ test('independent publication creation, local corrections, immutable recovery an
       'schema:isbn',
       'schema:datePublished',
       'schema:numberOfPages',
+      'rezics:chapterCount',
     ]);
     expect(original.item.statements['schema:exampleOfWork']![0]!.value).toEqual({
       type: 'value',
@@ -328,6 +336,14 @@ test('independent publication creation, local corrections, immutable recovery an
       type: 'value',
       content: { amount: '+240', unit: '1' },
     });
+    expect(original.item.statements['rezics:chapterCount']).toMatchObject([
+      {
+        value: { type: 'value', content: { amount: '+0', unit: '1' } },
+        references: [
+          { parts: [{ property: { id: 'schema:url' }, value: { content: 'https://publisher.example/chapters' } }] },
+        ],
+      },
+    ]);
     expect(original.item.statements['schema:exampleOfWork']![0]!.references).toEqual([
       {
         parts: [

@@ -1,3 +1,4 @@
+import type { RealmRuleSection } from '@rezics/document/realm-rules';
 import type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 export type { RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 import * as v from 'valibot';
@@ -31,7 +32,13 @@ export type RealmPresentation = v.InferOutput<typeof realmPresentationSchema>;
 export type RealmAppearanceCommand = v.InferOutput<typeof realmAppearanceCommandSchema>;
 export type RealmAppearanceChoice = v.InferOutput<typeof realmAppearanceChoiceSchema>;
 export type RealmImageSlot = 'avatar' | 'banner';
-export type RealmRulesSummary = Readonly<{ postId: string; revisionId: string; title: string; summary: string }>;
+export type RealmRulesSummary = Readonly<{
+  postId: string;
+  revisionId: string;
+  title: string;
+  summary: string;
+  sections: readonly RealmRuleSection[];
+}>;
 export type RealmAppearanceDraft = Readonly<{
   presentation: RealmPresentation;
   avatar: RealmPresentationOptional<RealmPresentationImage>;

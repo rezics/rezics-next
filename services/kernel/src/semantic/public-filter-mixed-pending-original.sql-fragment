@@ -1,4 +1,4 @@
-/* semantic.native-keyed:16:20 */
+/* semantic.native-keyed:17:21 */
 SELECT b.bootstrap::text,coalesce(seal.ack_after=4096,false) AS complete
 FROM search.public_filter_coverage_home h
 JOIN search.public_filter_coverage_preparation c ON
@@ -15,12 +15,21 @@ WHERE (h.partition_no,h.registration,h.source_home)=(0,$1,0)
   AND b.state='adopted' AND b.consumer=$2 AND b.read_definition=$3 AND b.coverage_publication IS NULL
   AND o.registration=h.registration AND o.consumer_bootstrap='0:'||b.bootstrap::text
   AND o.state='open' AND o.consumer_work IS NOT NULL
-  AND (seal.ack_after IS DISTINCT FROM 4096 OR EXISTS (
-    SELECT FROM search.discovery_generation g
-    WHERE g.partition_no=0 AND g.prefix=regexp_replace($4,'discovery-g[1-9][0-9]*$','')
-      AND g.prefix||'discovery-g'||g.generation::text=$4 AND g.index_uuid=$5
-      AND g.state IN ('populating','replaying','reconciling','ready')
-  ))
+  AND (
+    seal.ack_after IS DISTINCT FROM 4096 OR EXISTS (
+      SELECT FROM search.discovery_generation g
+      WHERE g.partition_no=0 AND g.prefix=regexp_replace($4,'discovery-g[1-9][0-9]*$','')
+        AND g.prefix||'discovery-g'||g.generation::text=$4 AND g.index_uuid=$5
+        AND g.state IN ('populating','replaying','reconciling','ready')
+    )
+    -- Every mixed definition includes Accounts. A live fanout can prevent
+    -- attachment even when this original enrolled the change. Wait for the
+    -- receiver to identify an actual delta before replacing a settled cut.
+    OR (NOT $6::boolean AND EXISTS (
+      SELECT FROM semantic.public_filter_privacy_pending
+      WHERE live AND input_key='["domain","accounts"]'
+    ))
+  )
   -- Only compare homes whose original ACK was already adopted by Source.
   -- Homes awaiting their first ACK normally have a behind marker.
   AND NOT (

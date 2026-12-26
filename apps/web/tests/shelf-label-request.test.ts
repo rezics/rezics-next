@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import {
   captureShelfLabelEntry,
   executeShelfLabelRequest,
+  inspectShelfLabel,
+  labelReviewSkip,
   reviewShelfLabelTargets,
   type ShelfLabelRequest,
 } from '../src/library/shelf-label-request';
@@ -102,6 +104,51 @@ test('label selection adds across windows up to the cap and keeps the first snap
   expect(selection.add([first])).toBe(false);
   expect(selection.add([duplicate, ...later])).toBe(true);
   expect(selection.snapshot()).toEqual([first, ...later.slice(0, shelfSelectionLimit - 1)]);
+});
+
+test('mixed review preserves exact removal evidence and separates absent, failed and full reads', async () => {
+  const ids = ['present', 'absent', 'full', 'refused', 'last'];
+  const progress: number[] = [];
+  const membership = await inspectShelfLabel(
+    ids,
+    'label',
+    () => true,
+    async (subjectId) => {
+      if (subjectId === 'refused') throw new Error('Read refused');
+      return {
+        ok: true,
+        full: subjectId === 'full',
+        assignment: subjectId === 'present' ? { id: 'original', revision: 6 } : null,
+      };
+    },
+    (count) => progress.push(count),
+  );
+  expect(progress).toEqual([4, 5]);
+  expect(ids.map((id) => labelReviewSkip('assign', membership!.get(id)!)?.status)).toEqual([
+    'present',
+    undefined,
+    'failed',
+    'failed',
+    undefined,
+  ]);
+  const row = entry('present');
+  const sent: ShelfLabelIntent[] = [];
+  await executeShelfLabelRequest(
+    { ...request('unassign', [row]), membership: membership! },
+    {
+      isCurrent: () => true,
+      entry: () => row,
+      readAssignment: async () => {
+        throw new Error('A later assignment must not replace the reviewed one');
+      },
+      mutate: async (intent) => {
+        sent.push(intent);
+        return { status: 'removed' };
+      },
+      record: () => {},
+    },
+  );
+  expect(sent[0]?.input).toMatchObject({ intent: 'unassign', assignmentId: 'original', revision: 6 });
 });
 
 test('a removal serializes captured assignment CAS, skips absent labels and leaves other personal facts alone', async () => {

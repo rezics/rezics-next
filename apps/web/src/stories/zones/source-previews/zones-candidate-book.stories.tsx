@@ -137,27 +137,39 @@ async function laterTitle(canvasElement: HTMLElement, route: 'Works' | 'Editions
   expect(canvasElement.querySelectorAll('[data-slot="type-list"] a[href*="/subjects/"]')).toHaveLength(12);
   next.focus();
   await userEvent.keyboard('{Enter}');
-  const title = route === 'Works' ? 'The Mapmaker’s Winter' : 'The Mapmaker’s Winter · Illustrated edition (2023)';
-  const find = () => main.findByRole('link', { name: route === 'Works' ? /^The Mapmaker’s Winter/ : title });
-  const item = await find();
-  const href = new URL(item.getAttribute('href')!, window.location.href);
-  const source = href.searchParams.get('via')!;
-  expect(source).toContain('/' + route.toLowerCase() + '?cursor=');
-  if (route === 'Works') expect(href.pathname).toContain('/subjects/' + BOOK_CANDIDATE_SUBJECT_IDS.winter);
-  item.focus();
-  await userEvent.keyboard('{Enter}');
-  const back = await main.findByRole('link', { name: m.zone_subject_return({ name: route }) });
-  expect(back).toHaveAttribute('href', source);
-  await main.findByRole('heading', { name: title, level: 1 });
-  if (route === 'Works') {
-    const save = await main.findByRole('link', { name: 'Sign in to save' });
-    const destination = new URL(save.getAttribute('href')!, window.location.href).searchParams.get('return_to');
-    expect(destination).toBe(href.pathname + href.search);
+  const title = 'The Mapmaker’s Winter';
+  const choices =
+    route === 'Works'
+      ? [{ id: BOOK_CANDIDATE_SUBJECT_IDS.winter, format: '' }]
+      : [
+          { id: BOOK_CANDIDATE_SUBJECT_IDS.illustrated, format: 'Illustrated edition (2023)' },
+          { id: BOOK_CANDIDATE_SUBJECT_IDS.paperback, format: 'Paperback (2017)' },
+        ];
+  for (const { id, format } of choices) {
+    const find = () => main.findByRole('link', { name: format ? title + ' · ' + format : /^The Mapmaker’s Winter/ });
+    const item = await find();
+    const href = new URL(item.getAttribute('href')!, window.location.href);
+    const source = href.searchParams.get('via')!;
+    expect(source).toContain('/' + route.toLowerCase() + '?cursor=');
+    expect(href.pathname).toContain('/subjects/' + id);
+    expect(new URL(source, href).searchParams.get('focus')).toBe(route.toLowerCase() + '.' + id);
+    item.focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await main.findByRole('link', { name: m.zone_subject_return({ name: route }) });
+    expect(back).toHaveAttribute('href', source);
+    await main.findByRole('heading', { name: title, level: 1 });
+    if (format) {
+      expect(canvasElement).toHaveTextContent(format);
+    } else {
+      const save = await main.findByRole('link', { name: 'Sign in to save' });
+      const destination = new URL(save.getAttribute('href')!, window.location.href).searchParams.get('return_to');
+      expect(destination).toBe(href.pathname + href.search);
+    }
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await find();
+    await waitFor(() => expect(returned).toHaveFocus());
   }
-  back.focus();
-  await userEvent.keyboard('{Enter}');
-  const returned = await find();
-  await waitFor(() => expect(returned).toHaveFocus());
 }
 
 export const BookReturn: Story = {

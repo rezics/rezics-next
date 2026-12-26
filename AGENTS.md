@@ -13,6 +13,7 @@ Keep one authority per topic. Replace adopted discussions with pointers in the s
 - Follow [development](docs/development/README.md) and [agent conduct](docs/development/agent-conduct.md).
   On `dev` use [maximum efficiency](docs/development/delivery.md#maximum-efficiency-mode).
   Managers merge manually. Skip tests around merges unless diagnosing or confirming a blocker.
+  [Record and reuse verification](docs/development/checks/evidence.md#evidence-and-repair) across worktrees.
   Complete [automatic closeout](CONTRIBUTING.md#worktree-lifecycle).
 - Keep small tasks local. Reuse owners and decisions. Assign one owner per journey.
   [Discuss uncertainties first](docs/development/delivery.md#before-assigning-work).

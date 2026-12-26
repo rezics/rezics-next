@@ -4,6 +4,7 @@ import { projectCreditSearch, type CreditSearchIndexProjection } from './credit-
 import { SearchUnavailableError } from './operation-outcomes.ts';
 import { ownsBookListingReader, readBookListingCohort } from '../library/listing-counts.ts';
 import { hasQueryAccounting } from '../database/pool.ts';
+import { SEARCH_IDENTITY_WRITER_CHUNK } from './writer-limits.ts';
 import {
   BOOK_INDEX_COHORT_WIDTH,
   type SubjectListingSource,
@@ -35,20 +36,25 @@ export async function projectIndexCredits(
   const creditSearch = new Map<string, CreditSearchIndexProjection>();
   const creditSource = source.creditSearch;
   const visible = snapshot.subjects.filter((subject) => subject.visibility === 'visible' && subject.redirect === null);
-  const empty = await creditSource?.projectEmptyForIndex?.(
-    partition,
-    visible.map(({ id }) => id),
-  );
-  for (const { id } of visible) {
-    const projection =
-      empty?.get(id) ??
-      (creditSource?.projectForIndex
-        ? await creditSource.projectForIndex(id)
-        : await projectCreditSearch(creditSource, id));
-    // The credit observation can move in a different home without advancing this
-    // Subject's external version. Retry the snapshot before writing that version.
-    if (projection.state === 'restart') throw new SearchUnavailableError('Credit index observation changed');
-    creditSearch.set(id, projection);
+  // Population can read 256 Subjects at once. Empty-credit proofs are bounded
+  // to one writer window, and a larger request would fall back to per-key reads.
+  for (let offset = 0; offset < visible.length; offset += SEARCH_IDENTITY_WRITER_CHUNK) {
+    const batch = visible.slice(offset, offset + SEARCH_IDENTITY_WRITER_CHUNK);
+    const empty = await creditSource?.projectEmptyForIndex?.(
+      partition,
+      batch.map(({ id }) => id),
+    );
+    for (const { id } of batch) {
+      const projection =
+        empty?.get(id) ??
+        (creditSource?.projectForIndex
+          ? await creditSource.projectForIndex(id)
+          : await projectCreditSearch(creditSource, id));
+      // The credit observation can move in a different home without advancing this
+      // Subject's external version. Retry the snapshot before writing that version.
+      if (projection.state === 'restart') throw new SearchUnavailableError('Credit index observation changed');
+      creditSearch.set(id, projection);
+    }
   }
   return { ...snapshot, creditSearch };
 }

@@ -68,10 +68,10 @@ Account or a handle claim can invalidate a previously selected hit.
   one physical pool serves all source and control homes. That declaration allows the identity owner to
   collect up to 100 originals per observation across homes. The second collection, hydration, closing
   observation and final Account read retain their separate checks. Other callers retain home-local reads.
-  Full native context can use the same bounded Account and claim query on either side of
-  foreign hydration. Retain both observations, including claim revisions for another claimant.
-  The verified-agent-only summary and callers with a separate work budget keep their existing
-  reads. Neither summary mechanism adds authority to a Search candidate.
+  On this pool, full context, verified-agent Feed cards and plain summaries use the same bounded
+  Account and exact-claim query on each side of foreign hydration. Only full context reads biography.
+  Retain both observations, including claim revisions for another claimant. Callers with a separate
+  work budget keep their existing reads. Neither summary mechanism adds authority to a Search candidate.
 - `readAccountDiscoveryWitness(pool, partitions)` returns native `{epoch, revision, claimRevision}` heads for up to
   100 partitions, including empty/excluded populations. This remains a current writer witness; it does not bind
   a registered immutable whole-query capture. Its nonempty reads use the native reduction reader below.

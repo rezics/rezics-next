@@ -62,10 +62,10 @@ export async function hostedPublicationOpeningTarget(
   if (threadId === null) {
     const row = (
       await client.query<OpeningHead>(
-        `SELECT m.head_revision_id,encode(r.body_sha256,'hex') AS sha256
+        `SELECT m.published_revision_id AS head_revision_id,encode(r.body_sha256,'hex') AS sha256
          FROM content.manuscript m
          JOIN content.manuscript_revision r ON r.route=m.route AND r.catalogue_id=m.catalogue_id
-          AND r.document_id=m.document_id AND r.revision_id=m.head_revision_id
+          AND r.document_id=m.document_id AND r.revision_id=m.published_revision_id
          WHERE m.route=$1 AND m.catalogue_id=$2 AND m.document_id=$2
            AND m.visibility='published' AND m.availability='available' AND NOT m.author_erased
            AND r.availability='available'`,

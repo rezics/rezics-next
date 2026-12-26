@@ -1555,11 +1555,26 @@ export function SubjectPage({
   const leadTabs = overviewNavigation?.tabs.filter(
     (tab) => !(profileLead && tab.view === 'details') && !communityLinks.some(({ view }) => view === tab.view),
   );
+  const chooseEdition =
+    literarySubject &&
+    literaryGrain(literarySubject.type, literaryDefinitions) === 'work' &&
+    leadTabs?.some((tab) => tab.view === 'editions');
   // Game and Recording readers own their destinations and their visit-specific recovery.
   const factLinks =
     overviewNavigation && (inlineViews || (readingDomain !== 'game' && read?.subject.type !== recordingType)) ? (
       <OverviewFactLinks
         {...overviewNavigation}
+        labels={
+          chooseEdition
+            ? {
+                ...overviewNavigation.labels,
+                names: {
+                  ...overviewNavigation.labels.names,
+                  editions: m.literary_edition_choose({}, { locale: locale as never }),
+                },
+              }
+            : overviewNavigation.labels
+        }
         includeOtherViews={inlineViews}
         tabs={leadTabs ?? overviewNavigation.tabs}
       />
@@ -1773,7 +1788,7 @@ export function SubjectPage({
     ? {
         creditsHref: viewHref('credits'),
         reviewCount,
-        destinations: factLinks,
+        destinations: chooseEdition ? null : factLinks,
         workPublication,
         audience,
         edition: bookEdition,
@@ -1834,6 +1849,7 @@ export function SubjectPage({
         ),
         body: (
           <>
+            {chooseEdition && factLinks}
             <CompositionRender
               document={readingParts.lead}
               definitions={pageDefinitions}
