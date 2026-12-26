@@ -553,20 +553,28 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
     await pool.query('UPDATE core.partition SET position=position+3 WHERE partition_no=$1', [home]);
     await pool.query('UPDATE semantic.partition_subjects SET visible=2 WHERE partition_no=$1', [home]);
     await pool.query(
-      `INSERT INTO search.identity_writer
-       (partition_no,physical_target,original_id,incarnation,owner_epoch,dispatch_state,writer_transaction_id,
-        writer_position,source_position,visible_transaction_id,visible_position,settled_transaction_id,settled_position)
-       SELECT partition_no,$2,unnest($3::uuid[]),$4,epoch,'settled',$5,position-2,position-2,$6,position,$6,position
+      "UPDATE search.generation_publication SET phase='subject',home=$2 WHERE partition_no=0 AND job=$1",
+      [job, home],
+    );
+    // A restored catalogue may have no creation event left to replay. Wait
+    // for the relay, then require the real guarded write and a fresh home read.
+    expect(await step()).toMatchObject({ status: 'unready', reason: 'source_pending' });
+    const writers = () =>
+      pool.query(
+        'SELECT original_id,dispatch_state FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2 ORDER BY original_id',
+        [home, index],
+      );
+    expect((await writers()).rows).toEqual([]);
+    await pool.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,'publication_test',epoch,position
        FROM core.partition WHERE partition_no=$1`,
-      [home, index, members, f.registered.consumer.incarnation, crypto.randomUUID(), crypto.randomUUID()],
+      [home],
     );
+    expect(await step()).toMatchObject({ status: 'progress' });
+    expect(await state()).toEqual({ phase: 'subject', home });
+    expect((await writers()).rows).toEqual(members.map((original_id) => ({ original_id, dispatch_state: 'settled' })));
     const snapshot = await read();
-    const actions = await prepareBoundedSortKeys(
-      search,
-      index,
-      documentActions({ ...snapshot, position: snapshot.position - 2n }, members, new Map()),
-    );
-    await writeIndexActions(search, index, actions);
     await pool.query(
       `INSERT INTO search.generation_publication_home (partition_no,job,pass,epoch,position)
        SELECT partition_no,$1,1,epoch,position FROM core.partition`,
@@ -612,10 +620,12 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
     expect(await step()).toMatchObject({ status: 'progress' });
     expect(verified).toContainEqual(members);
     expect(
-      (await pool.query('SELECT position::text FROM search.generation_publication_home WHERE partition_no=$1 AND job=$2', [
-        home,
-        job,
-      ])).rows[0],
+      (
+        await pool.query(
+          'SELECT position::text FROM search.generation_publication_home WHERE partition_no=$1 AND job=$2',
+          [home, job],
+        )
+      ).rows[0],
     ).toEqual({ position: (await head()).position });
     if ((await state()).phase === 'engine') expect(await step()).toMatchObject({ status: 'progress' });
     expect(await state()).toEqual({ phase: 'validate', home: 0 });
@@ -655,6 +665,9 @@ test('Subject validation keeps its PIT coverage for a generic advance only with 
     expect(await state()).toEqual({ phase: 'subject', home });
   } finally {
     await f.operations.close();
+    await pool.query("DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer='publication_test'", [
+      home,
+    ]);
     await pool.query('UPDATE semantic.partition_subjects SET visible=0 WHERE partition_no=$1', [home]);
   }
 });

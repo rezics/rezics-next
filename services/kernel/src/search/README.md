@@ -3334,6 +3334,14 @@ are `prepare(consumer, context)`, `step(job, context)`, `activate(job, context)`
 never closes supplied resources. A job contains only `{consumer, job}` and resolves retained native work.
 It carries no permission, completion assertion, key list or caller frontier.
 
+An imported Subject can predate all retained creation events. During an unfenced inventory pass, wait for
+the generation's relay to reach the exact owner epoch and position before recovering a missing copy.
+[The inventory probe](writer-guard-inventory.sql) checks only the originals on this page. A dispatched
+writer keeps its normal receipt recovery. An absent, cancelled or still enrolled writer goes through
+ordinary relay enrollment, including the replacement age and token checks. A successful write advances
+the owner. Reopen the home and recheck the actual Source and engine copies before advancing its cursor.
+Neither the checkpoint nor a successful dispatch supplies publication evidence on its own.
+
 Preparation adopts existing physical generation metadata and immutable native custody. Every adoption checks
 physical name/UUID, the discovery incarnation and registry, consumer/projection generation, meaning and native
 Source definition/configuration. Native Source key pages provide explicit completeness, epoch and position;

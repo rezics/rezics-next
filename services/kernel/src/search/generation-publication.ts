@@ -1961,6 +1961,7 @@ export function createSearchGenerationPublication(
     context: PublicFilterConsumerContext,
     meter: Meter,
     checkingEnrollment = false,
+    inventoryEpoch?: number,
   ) {
     if (!ids.length) return;
     check(context);
@@ -1979,7 +1980,25 @@ export function createSearchGenerationPublication(
         if (job.phase === 'subject' && !job.fenced_pass && verified === 'writer-pending') {
           // Recover the original ordinary dispatch even during held enrollment.
           // The next turn verifies its current writer and engine evidence again.
-          if (await writerGuard.recoverRelayDispatch?.(partition, ids, context)) meter.resultWrites++;
+          if (await writerGuard.recoverRelayDispatch?.(partition, ids, context)) {
+            meter.resultWrites++;
+            if (inventoryEpoch !== undefined) return 'reopen' as const;
+          } else if (
+            inventoryEpoch !== undefined &&
+            !job.fence &&
+            writerGuard.recoverInventory &&
+            meter.inputKeys + 3 * ids.length + 2 <= PUBLIC_FILTER_PREPARATION_INPUT_LIMIT
+          ) {
+            // One bounded absence check, then reserve the Source and listing
+            // work for every key that could need an ordinary writer.
+            meter.inputKeys += 3 * ids.length + 2;
+            meter.dependencyPoints += ids.length + 2;
+            const restored = await writerGuard.recoverInventory(partition, ids, inventoryEpoch, position, context);
+            if (restored > 0) {
+              meter.resultWrites += restored;
+              return 'reopen' as const;
+            }
+          }
           throw new Pending('source_pending');
         }
         if (checkingEnrollment || job.fenced_pass) throw new Pending('source_pending');
@@ -2565,7 +2584,20 @@ export function createSearchGenerationPublication(
           keys = ids.map((id) => ({ owner: 'accounts', kind: 'account', id, route: routeOf(id)! }));
         }
         try {
-          await reconcile(job, job.home, ids, keys, BigInt(before.position), context, meter, enrollment !== undefined);
+          const recovery = await reconcile(
+            job,
+            job.home,
+            ids,
+            keys,
+            BigInt(before.position),
+            context,
+            meter,
+            enrollment !== undefined,
+            enrollment === undefined ? before.epoch : undefined,
+          );
+          // The writer committed a new head. Reopen this home before retaining
+          // any cursor or using its current Source and engine evidence.
+          if (recovery === 'reopen') return rewindSubjectHome(job, before.partition, client, meter);
         } catch (error) {
           if (
             error instanceof WriterProofHomeAdvanced &&
