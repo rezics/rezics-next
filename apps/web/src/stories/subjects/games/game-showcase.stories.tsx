@@ -673,6 +673,20 @@ export const GalleryCorrection: Story = {
     state: 'gallery-correction',
     media: gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!.at(-1)!.id,
   },
+  play: async ({ args, canvas }) => {
+    const name = m.subject_artwork_alt({ property: m.subject_gallery_screenshot(), title: gameGallery.at(-1)!.title });
+    await waitFor(
+      async () => {
+        const gallery = within(canvas.getByRole('region', { name: m.subject_gallery() }));
+        const image = gallery.getByRole<HTMLImageElement>('img', { name });
+        await image.decode();
+        await expect(image).toBeVisible();
+        const link = gallery.getByRole<HTMLAnchorElement>('link', { name: m.correction_title() });
+        await expect(new URL(link.href).searchParams.get('statement')).toBe(args.media);
+      },
+      { timeout: 15_000 },
+    );
+  },
   parameters: {
     docs: {
       description: {
