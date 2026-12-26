@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, type ReactNode } from 'react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import type { Locale } from '../paraglide/runtime.js';
@@ -57,11 +57,19 @@ export function GamebookReleaseField({
   );
 }
 
+const GamebookReleaseSource = lazy(() =>
+  import('./gamebook-release-source').then(({ GamebookReleaseSource }) => ({ default: GamebookReleaseSource })),
+);
+
 export function GamebookReleaseError({
   locale,
   problem,
   title,
+  source,
+  action,
 }: {
+  action?: ReactNode;
+  source?: import('./gamebook-release-source').ReleaseSource | undefined;
   locale: Locale;
   problem: GamebookProblem;
   title?: (id: string) => string | undefined;
@@ -89,6 +97,10 @@ export function GamebookReleaseError({
         ) : null}
       </p>
       <p>{gamebookReleaseCopy[locale][problem.reason]}</p>
+      {action}
+      <Suspense fallback={null}>
+        <GamebookReleaseSource source={source} locale={locale} problem={problem} />
+      </Suspense>
     </div>
   );
 }

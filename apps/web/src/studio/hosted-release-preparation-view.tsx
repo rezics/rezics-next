@@ -197,6 +197,12 @@ export function HostedReleasePreparationView({
           <GamebookReleaseError
             locale={locale}
             problem={state.error.gamebook}
+            source={version ? {
+              catalogueId: owner.item.catalogueId, revision: version.expectedRevisionId,
+              viewer: owner.viewer, current: visit.isCurrent,
+              bookHref: owner.item.threadId === null && owner.item.headRevisionId === version.expectedRevisionId
+                ? localizeHref(hostedOwnerBookHref(owner.item, owner.viewer), { locale }) : undefined,
+            } : undefined}
             title={(id) => (entryId === id ? entryTitle : undefined)}
           />
         ) : null}

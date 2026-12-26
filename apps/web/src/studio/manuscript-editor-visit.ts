@@ -36,6 +36,8 @@ export function manuscriptReaderCurrent({ viewer, source, csrfToken }: Manuscrip
 }
 
 export type ManuscriptPlacement = {
+  sourceJump?: import('./narrata-source-address').StoryJump | undefined;
+  translation?: boolean;
   language?: string | null | undefined;
   chapterNumber?: number | undefined;
   occurrenceId: string;
@@ -394,7 +396,8 @@ export class ManuscriptEditorVisit {
     }
     if (this.selection.kind !== 'chapter' || !title || !validManuscriptTitle(title)) return;
     const placement = this.selection.placement;
-    if (placement && sameHostedTarget(placement.target, saved)) return;
+    // A language body can be saved here. Only the language association command may replace its pin.
+    if (placement?.translation || (placement && sameHostedTarget(placement.target, saved))) return;
     this.update({ phase: 'preparing', error: null });
     try {
       const owner = await this.owner(saved.catalogueId);

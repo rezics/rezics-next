@@ -8,9 +8,12 @@ const en = {
   ordinary: 'This release will offer reading only.',
   missing_entry: 'Include the starting chapter or choose another one.',
   empty_entry: 'Add a choice to the starting chapter or choose a chapter with choices.',
-  invalid_choice: 'Check the choice rules and remove duplicate choice or option IDs.',
+  invalid_choice:
+    'Check the rules for choices and conditional text. Each decision, option and alternative needs a distinct ID.',
   missing_destination: 'Include the destination chapter or change the choice that leads to it.',
-  translation_mismatch: 'Match the choices, IDs and rules in this translation to the default chapter.',
+  translation_mismatch:
+    'Match the default chapter’s decision order, identities, outcomes and rules for choices and conditional text.',
+  translationHelp: 'After saving, attach the new version in Chapter body languages.',
 };
 export const gamebookReleaseCopy = {
   en,
@@ -22,9 +25,10 @@ export const gamebookReleaseCopy = {
     ordinary: '此版本僅供閱讀。',
     missing_entry: '請納入起始章節或另選一章。',
     empty_entry: '請在起始章節加入選擇，或改選已有選擇的章節。',
-    invalid_choice: '請檢查選擇規則，並移除重複的選擇或選項 ID。',
+    invalid_choice: '請檢查選擇與條件文字的規則。決策、選項和替代段落各需獨立的 ID。',
     missing_destination: '請納入目標章節或修改指向該章節的選項。',
-    translation_mismatch: '請讓此翻譯的選擇、ID 和規則與預設章節一致。',
+    translation_mismatch: '請讓決策順序、ID、結果、選擇與條件文字規則與預設章節一致。',
+    translationHelp: '儲存後，請在章節語言中連結新版本。',
   },
   'zh-Hans': {
     enable: '让读者游玩本书',
@@ -34,9 +38,10 @@ export const gamebookReleaseCopy = {
     ordinary: '此版本仅供阅读。',
     missing_entry: '请包含起始章节或另选一章。',
     empty_entry: '请在起始章节添加选择，或改选已有选择的章节。',
-    invalid_choice: '请检查选择规则，并移除重复的选择或选项 ID。',
+    invalid_choice: '请检查选择与条件文本的规则。决策、选项和替代段落各需独立的 ID。',
     missing_destination: '请包含目标章节或修改指向该章节的选项。',
-    translation_mismatch: '请让此翻译的选择、ID 和规则与默认章节一致。',
+    translation_mismatch: '请让决策顺序、ID、结果、选择与条件文本规则与默认章节一致。',
+    translationHelp: '保存后，请在章节语言中关联新版本。',
   },
   ja: {
     enable: '読者がこの本をプレイできるようにする',
@@ -46,9 +51,10 @@ export const gamebookReleaseCopy = {
     ordinary: 'この版は閲覧専用です。',
     missing_entry: '開始章を含めるか別の章を選んでください。',
     empty_entry: '開始章に選択肢を追加するか、選択肢のある章を選んでください。',
-    invalid_choice: '選択のルールを確認し、重複する選択や選択肢の ID を削除してください。',
+    invalid_choice: '選択と条件付き文章のルールを確認し、選択、選択肢、代替文にそれぞれ異なる ID を使ってください。',
     missing_destination: '移動先の章を含めるか、移動先を変更してください。',
-    translation_mismatch: 'この翻訳の選択肢、ID、ルールを既定の章と一致させてください。',
+    translation_mismatch: '選択の順序、ID、結果、選択と条件付き文章のルールを既定の章と一致させてください。',
+    translationHelp: '保存後、章の本文言語で新しい版を関連付けてください。',
   },
   ko: {
     enable: '독자가 이 책을 플레이할 수 있도록 허용',
@@ -58,9 +64,10 @@ export const gamebookReleaseCopy = {
     ordinary: '이 버전은 읽기 전용입니다.',
     missing_entry: '시작 장을 포함하거나 다른 장을 선택하세요.',
     empty_entry: '시작 장에 선택지를 추가하거나 선택지가 있는 장을 고르세요.',
-    invalid_choice: '선택 규칙을 확인하고 중복된 선택 또는 선택지 ID를 삭제하세요.',
+    invalid_choice: '선택과 조건부 문구 규칙을 확인하세요. 각 선택, 선택지와 대체 문구에 고유 ID가 필요합니다.',
     missing_destination: '대상 장을 포함하거나 해당 장으로 이어지는 선택지를 변경하세요.',
-    translation_mismatch: '이 번역의 선택지, ID, 규칙을 기본 장과 일치시키세요.',
+    translation_mismatch: '선택 순서, ID, 결과, 선택 및 조건부 문구 규칙을 기본 장과 일치시키세요.',
+    translationHelp: '저장 후 장 본문 언어에서 새 버전을 연결하세요.',
   },
   de: {
     enable: 'Dieses Buch zum Spielen freigeben',
@@ -70,9 +77,12 @@ export const gamebookReleaseCopy = {
     ordinary: 'Diese Ausgabe ist nur zum Lesen bestimmt.',
     missing_entry: 'Nimm das Startkapitel auf oder wähle ein anderes.',
     empty_entry: 'Füge dem Startkapitel eine Entscheidung hinzu oder wähle ein Kapitel mit Entscheidungen.',
-    invalid_choice: 'Prüfe die Regeln und entferne doppelte IDs für Entscheidungen oder Optionen.',
+    invalid_choice:
+      'Prüfe Regeln für Entscheidungen und bedingte Texte. Jede Entscheidung, Option und Alternative braucht eine eigene ID.',
     missing_destination: 'Nimm das Zielkapitel auf oder ändere die Option, die dorthin führt.',
-    translation_mismatch: 'Gleiche Entscheidungen, IDs und Regeln der Übersetzung mit dem Standardkapitel ab.',
+    translation_mismatch:
+      'Gleiche die Reihenfolge, IDs, Folgen und Regeln für Entscheidungen und bedingte Texte mit dem Standardkapitel ab.',
+    translationHelp: 'Ordne nach dem Speichern unter Kapitelsprachen die neue Version zu.',
   },
   fr: {
     enable: 'Permettre de jouer à ce livre',
@@ -82,10 +92,12 @@ export const gamebookReleaseCopy = {
     ordinary: 'Cette édition sera réservée à la lecture.',
     missing_entry: 'Incluez le chapitre de départ ou choisissez-en un autre.',
     empty_entry: 'Ajoutez un choix au chapitre de départ ou choisissez un chapitre qui en contient.',
-    invalid_choice: 'Vérifiez les règles et supprimez les identifiants de choix ou d’options en double.',
+    invalid_choice:
+      'Vérifiez les règles des choix et des textes conditionnels. Chaque décision, option et variante doit avoir un identifiant distinct.',
     missing_destination: 'Incluez le chapitre de destination ou modifiez le choix qui y mène.',
     translation_mismatch:
-      'Reprenez les choix, les identifiants et les règles du chapitre par défaut dans cette traduction.',
+      'Reprenez l’ordre, les identifiants, les résultats et les règles des choix et des textes conditionnels du chapitre par défaut.',
+    translationHelp: 'Après avoir enregistré, associez la nouvelle version dans les langues du chapitre.',
   },
   es: {
     enable: 'Permitir que los lectores jueguen con este libro',
@@ -95,9 +107,11 @@ export const gamebookReleaseCopy = {
     ordinary: 'Esta edición será solo de lectura.',
     missing_entry: 'Incluye el capítulo inicial o elige otro.',
     empty_entry: 'Añade una decisión al capítulo inicial o elige un capítulo que ya tenga alguna.',
-    invalid_choice: 'Revisa las reglas y elimina los identificadores duplicados de decisiones u opciones.',
+    invalid_choice:
+      'Revisa las reglas de decisión y texto condicional. Cada decisión, opción y alternativa necesita un ID único.',
     missing_destination: 'Incluye el capítulo de destino o cambia la opción que lleva a él.',
     translation_mismatch:
-      'Usa las mismas decisiones, identificadores y reglas del capítulo predeterminado en esta traducción.',
+      'Conserva el orden, los ID, los resultados y las reglas de las decisiones y el texto condicional del capítulo predeterminado.',
+    translationHelp: 'Tras guardar, vincula la nueva versión en los idiomas del capítulo.',
   },
 } satisfies Record<Locale, typeof en>;

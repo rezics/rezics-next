@@ -17,7 +17,8 @@ import {
   TrialBook,
   type TrialPlay,
 } from './narrata-trial-session';
-import { focusStoryBlock, TrialSourceView, type TrialOrigin } from './narrata-trial-source';
+import { focusStoryBlock, type StoryJump } from './narrata-source-address';
+import { TrialSourceView, type TrialOrigin } from './narrata-trial-source';
 import { stepTitle, TrialPlayView } from './narrata-trial-view';
 
 export type CapturedRoute = { key: string; route: TrialRoute; title: string };
@@ -53,7 +54,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const [entry, setEntry] = useState<string>();
   const paused = useRef<TrialPlay | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
-  const focus = useRef<{ marker: string; optionId?: string } | null>(null);
+  const focus = useRef<{ marker: string; optionId?: string; field?: StoryJump['field'] } | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const issued = useRef<TrialCommand | null>(null);
 
@@ -164,7 +165,14 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       if (address.occurrenceId === binding.local.occurrenceId && editor.current) {
         const marker = markerFor(compileChapter(binding.local.body), address);
         if (marker && editor.current.querySelector('[data-block-id="' + CSS.escape(marker) + '"]')) {
-          focus.current = { marker, ...(address.optionId && { optionId: address.optionId }) };
+          const reason = 'reason' in address ? address.reason : undefined;
+          const field =
+            reason === 'missing' || reason === 'changed_outcome'
+              ? ('destination' as const)
+              : reason === 'disabled' || reason === 'hidden'
+                ? ('rules' as const)
+                : undefined;
+          focus.current = { marker, ...(address.optionId && { optionId: address.optionId }), ...(field && { field }) };
           close();
           return;
         }
@@ -234,7 +242,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         if (value || !binding.current()) return;
         const target = focus.current;
         focus.current = null;
-        if (target && editor.current && focusStoryBlock(editor.current, target.marker, target.optionId)) return;
+        if (target && editor.current && focusStoryBlock(editor.current, target.marker, target.optionId, target.field))
+          return;
         restore();
       }}
     >

@@ -19,6 +19,8 @@ import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { atlasEditor } from './atlas-editor';
 import { chapterEditor } from './chapter-editor';
+import { gamebookReleaseCopy } from './gamebook-release-copy';
+import { focusStoryBlock, sourceMarker } from './narrata-source-address';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
 import { hostedBookNative, hostedDraftPointNative, hostedOutlineWindowNative, hostedRootAppendNative } from './hosted-actions';
 import {
@@ -168,6 +170,25 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       },
     });
   }, [binding.csrfToken, binding.viewer, language, locale, selection, outlineRevision, visit]);
+  const jumped = useRef(false);
+  useEffect(() => {
+    const address = placement?.sourceJump;
+    const canvas = writing.current;
+    if (jumped.current || !address || !canvas || phase !== 'editing' || !saved || dirty) return;
+    const marker = sourceMarker(saved.body, address);
+    if (!marker) return;
+    const focus = () => {
+      if (!visit.isCurrent() || jumped.current || !canvas.isConnected) return;
+      const block = canvas.querySelector('[data-block-id="' + CSS.escape(marker) + '"]');
+      if (!block?.querySelector('[data-choice-edit], [data-variant-edit]')) return;
+      jumped.current = focusStoryBlock(canvas, marker, address.optionId, address.field);
+      if (jumped.current) observer.disconnect();
+    };
+    const observer = new MutationObserver(focus);
+    observer.observe(canvas, { childList: true, subtree: true });
+    const frame = requestAnimationFrame(focus);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+  }, [visit, placement, phase, saved, dirty]);
   const title = placementTitle ?? placement?.title ?? saved?.title ?? '';
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
   const published = saved?.visibility === 'published';
@@ -327,7 +348,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       {opening ? m.studio_workspace_reload({}, options) : m.studio_release_edit_draft({}, options)}
     </Button>
   ) : null;
-  const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review && !history;
+  const canReview = !placement?.translation && saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review && !history;
   const destination = state.created ?? owner;
   const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : copy.reviewAddition;
   const reviewControl = canReview ? (
@@ -493,7 +514,8 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
         >
           {placement && saved && !previewing && !dirty ? (
             <div className="studio-action-row">
-              <p className="studio-help" role="status">{alreadyPinned ? copy.pinned : copy.olderPin}</p>
+              <p className="studio-help" role="status">{placement.translation && placement.language ? placement.language + ' · ' : null}{alreadyPinned ? copy.pinned : copy.olderPin}</p>
+              {placement.translation && !alreadyPinned ? <p className="studio-help">{gamebookReleaseCopy[locale].translationHelp}</p> : null}
               {reviewActions}
             </div>
           ) : null}
