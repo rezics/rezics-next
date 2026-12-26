@@ -348,13 +348,49 @@ function publishErrorResponses(operation: Operation, method: string, path: strin
   }
 }
 
-function canonical(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonical);
+// @elysia/openapi emits string enums for numeric literal unions. It also folds
+// null into the type array without adding it to an enum or lifting a const.
+function literalSchema(schema: RecordValue): RecordValue {
+  const nullable = Array.isArray(schema.type) && schema.type.includes('null');
+  if (Array.isArray(schema.enum)) {
+    const values = nullable && !schema.enum.includes(null) ? [...schema.enum, null] : schema.enum;
+    const members = values.filter((item) => item !== null);
+    if (
+      (schema.type === 'string' || (Array.isArray(schema.type) && schema.type.includes('string'))) &&
+      members.length &&
+      members.every((item) => typeof item === 'number')
+    ) {
+      const type = members.every(Number.isInteger) ? 'integer' : 'number';
+      return { ...schema, type: nullable ? [type, 'null'] : type, enum: values };
+    }
+    if (values !== schema.enum) return { ...schema, enum: values };
+  }
+  if (nullable && Object.hasOwn(schema, 'const') && schema.const !== null) {
+    const { const: value, ...rest } = schema;
+    return { ...rest, enum: [value, null] };
+  }
+  return schema;
+}
+
+type Location = 'document' | 'schema' | 'schemas' | 'data';
+function childLocation(location: Location, key: string): Location {
+  if (location === 'data') return 'data';
+  if (location === 'schemas') return 'schema';
+  if (key === 'example' || key === 'examples' || key === 'default' || key === 'const' || key === 'enum') return 'data';
+  if (location === 'document') return key === 'schema' || key === 'schemas' ? key : 'document';
+  if (key === 'properties' || key === 'patternProperties' || key === '$defs' || key === 'dependentSchemas')
+    return 'schemas';
+  return 'schema';
+}
+
+function canonical(value: unknown, location: Location = 'document'): unknown {
+  if (Array.isArray(value)) return value.map((child) => canonical(child, location));
   if (!isRecord(value)) return value;
+  const record = location === 'schema' ? literalSchema(value) : value;
   return Object.fromEntries(
-    Object.keys(value)
+    Object.keys(record)
       .sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-      .map((key) => [key, canonical(value[key])]),
+      .map((key) => [key, canonical(record[key], childLocation(location, key))]),
   );
 }
 
@@ -417,7 +453,7 @@ export function formatDocument(document: OpenApiDocument): string {
   }
   const components = {
     ...(Object.keys(responses).length ? { responses: canonical(responses) } : {}),
-    schemas: canonical(referencedSchemas(document.paths, document.components.schemas)),
+    schemas: canonical(referencedSchemas(document.paths, document.components.schemas), 'schemas'),
     securitySchemes: document.components.securitySchemes,
   };
   return `${JSON.stringify({ ...document, components, paths }, null, 2)}\n`;

@@ -211,6 +211,45 @@ test('authored closed command bodies survive an unknown transport body and globa
   });
 });
 
+test('numeric and nullable literal unions accept their declared values without rewriting examples', () => {
+  const example = { type: ['string', 'null'], const: 'unchanged' };
+  const nullable = t.Object({
+    source: t.Union([t.Union([t.Literal('mixed'), t.Literal('archived')]), t.Null()]),
+    fixed: t.Union([t.Literal('known'), t.Null()]),
+    kind: t.Literal('fixed'),
+    level: t.Union([t.Literal(0), t.Literal(2)]),
+    optionalLevel: t.Union([t.Union([t.Literal(0), t.Literal(2)]), t.Null()]),
+    evidence: t.Unknown({ examples: [example] }),
+  });
+  const route = createApp({ pool }).get(
+    '/v1/nullable',
+    {
+      response: { 200: nullable },
+      detail: { ...read, operationId: 'thing.nullable' },
+    },
+    () => ({
+      source: null,
+      fixed: null,
+      kind: 'fixed' as const,
+      level: 0 as const,
+      optionalLevel: null,
+      evidence: null,
+    }),
+  );
+  const json = openApiDocument(route).paths['/v1/nullable']!.get!.responses!['200']!.content!['application/json']!;
+  expect(json.schema).toMatchObject({
+    properties: {
+      source: { enum: ['mixed', 'archived', null] },
+      fixed: { enum: ['known', null] },
+      kind: { const: 'fixed' },
+      level: { type: 'integer', enum: [0, 2] },
+      optionalLevel: { type: ['integer', 'null'], enum: [0, 2, null] },
+      evidence: { examples: [example] },
+    },
+  });
+  expect((json.schema as { properties: { fixed: unknown } }).properties.fixed).not.toHaveProperty('const');
+});
+
 test('the document is OpenAPI 3.1 with the bearer scheme and stable text', () => {
   expect(document.openapi).toBe('3.1.2');
   expect(document.info).toEqual({ title: 'REZICS Kernel API', version: '0.1.0' });

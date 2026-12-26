@@ -1008,6 +1008,11 @@ references, formats, codecs and normalization. [Reference building](test/scripts
 bounds resource walks and checks external context and mutation. Retire a patch, its root manifest entry and
 its lockfile reference together once its unpatched package satisfies those cases.
 
+The OpenAPI adapter also corrects numeric enum types and restores nullable literals after `@elysia/openapi` folds a union into a type array.
+A JSON Schema `enum` or `const` still rejects null unless it includes that value. On an OpenAPI plugin upgrade,
+check [numeric and nullable literal unions](test/openapi.test.ts) and remove this correction when the plugin handles
+these forms in requests, responses and referenced schemas.
+
 ## HTTP ingress body bounds
 
 The shared reader enforces a 1 MiB default wire limit before JSON parsing and schema validation. Route owners keep
