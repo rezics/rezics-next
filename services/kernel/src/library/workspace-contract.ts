@@ -35,7 +35,7 @@ const fields = {
 };
 const record = t.Object(fields, closed);
 const seat = t.Object({ memberId: account, project, expiresAt: t.Union([label(40), t.Null()]) }, closed);
-const workspaceItems = t.Object(
+export const workspaceFilter = t.Object(
   {
     ownerId: account,
     after: t.Optional(entry),
@@ -45,16 +45,23 @@ const workspaceItems = t.Object(
     tag: t.Optional(label(64)),
     subjectId: t.Optional(account),
     sha256: t.Optional(hash),
+    view: t.Optional(
+      t.Literal('licenses', {
+        description: 'List eligible purchases in place of workspace records. Omit record filters.',
+      }),
+    ),
+    before: t.Optional(
+      t.String({ ...account, description: 'Page eligible purchases before this order. Requires view=licenses.' }),
+    ),
+    orderId: t.Optional(
+      t.String({
+        ...account,
+        description: 'Resolve one eligible purchase. Requires view=licenses and excludes before.',
+      }),
+    ),
   },
   closed,
 );
-export const workspaceFilter = t.Union([
-  workspaceItems,
-  t.Object(
-    { ownerId: account, view: t.Literal('licenses'), before: t.Optional(account), orderId: t.Optional(account) },
-    closed,
-  ),
-]);
 const licenseChoice = t.Object(
   {
     orderId: account,

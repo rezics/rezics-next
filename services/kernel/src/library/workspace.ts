@@ -125,8 +125,9 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetShopPort) 
   async function page(actor: WorkspaceActor, f: WorkspaceFilter): Promise<WorkspacePage> {
     return visit(actor, f.ownerId, false, async (tx, v) => {
       const { ownerId, role, organization } = v;
-      if ('view' in f) {
-        if (f.orderId && f.before) return invalid();
+      if (f.view === 'licenses') {
+        if ((f.orderId && f.before) || f.after || f.entryId || f.query || f.project || f.tag || f.subjectId || f.sha256)
+          return invalid();
         if (!shop?.licenseChoices || !shop.settledLicense || !(await purchaseAccess(tx, v))) return deny();
         const licenses = await shop.licenseChoices(tx, ownerId, {
           ...(f.before ? { before: f.before } : {}),
@@ -134,6 +135,7 @@ export function createWorkspace(pool: Pool, node: string, shop?: AssetShopPort) 
         });
         return { ownerId, role, organization, licenses, curators: [], items: [], next: null };
       }
+      if (f.orderId || f.before) return invalid();
       const restricted = role === 'member';
       const result = await tx.query<Row>(
         `
