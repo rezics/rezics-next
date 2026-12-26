@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
 import { choiceMemoryKey } from '@rezics/narrata';
 import {
   stormScenes,
@@ -166,6 +167,11 @@ const meta = {
   title: 'Book/Reader/The Storm Ledger',
   component: Pilot,
   parameters: { layout: 'fullscreen' },
+  play: async ({ canvasElement, args }) => {
+    const book = within(canvasElement);
+    await book.findByRole('heading', { level: 1 }, { timeout: 20_000 });
+    if (args.scenario === 'handoff') await book.findByRole('complementary', {}, { timeout: 20_000 });
+  },
 } satisfies Meta<typeof Pilot>;
 export default meta;
 type Story = StoryObj<typeof meta>;

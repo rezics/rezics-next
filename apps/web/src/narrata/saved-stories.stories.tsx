@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
 import { useMemo } from 'react';
 import { getLocale } from '../paraglide/runtime';
 import { PatternStory } from '../stories/page';
@@ -108,6 +109,9 @@ const meta = {
   title: 'Library/Interactive Reading',
   component: Window,
   parameters: { layout: 'fullscreen' },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('listitem', {}, { timeout: 20_000 });
+  },
 } satisfies Meta<typeof Window>;
 export default meta;
 type Story = StoryObj<typeof meta>;
