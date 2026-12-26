@@ -54,7 +54,7 @@ test('appends a reviewed host command without disclosing or rewriting other Stea
   expect(added.readUInt32LE(start.length)).toBe(appId);
   expect(preview.gameId).toBe(String((BigInt(appId) << 32n) | 0x0200_0000n));
   expect(added.includes(`\x01exe\x00${exe}\x00`)).toBe(true);
-  expect(added.includes(`\x01LaunchOptions\x00--data-dir "${dataDir}" start-game ${request.instanceId}\x00`)).toBe(
+  expect(added.includes(`\x01LaunchOptions\x00--data-dir "${dataDir}" steam-play ${request.instanceId}\x00`)).toBe(
     true,
   );
   expect(added.subarray(-4)).toEqual(Buffer.from([8, 8, 8, 8]));

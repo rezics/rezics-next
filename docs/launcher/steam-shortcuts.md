@@ -1,10 +1,9 @@
 # Start an installed game from Steam
 
 Use the [local host module](../../examples/launcher/steam-shortcuts.mjs) to add a non-Steam shortcut for
-an existing Launcher installation. It targets the packaged Windows host. At play time, keep Launcher
-open on that profile or start the [terminal host](../../apps/launcher/README.md#game-sessions-without-a-window).
-The shortcut sends `start-game` to that host. The host owns the game process and session, so Steam
-can report the shortcut has exited while the game is still running.
+an existing Launcher installation. The packaged Windows host can start a local game or visual novel
+with Launcher closed. For Minecraft, prepare the instance and keep Launcher open with a signed-in
+account, or sign in on a running [terminal host](../../apps/launcher/README.md#game-sessions-without-a-window).
 
 ## Add a shortcut
 
@@ -32,9 +31,20 @@ can report the shortcut has exited while the game is still running.
    Type `ADD` only if Steam is closed and you approve the write. Any other response cancels.
    Redirecting input or output only prints the preview. If two installations have the same name, set
    `$env:REZICS_STEAM_TITLE` to a distinct title and review again.
-4. Reopen Launcher on the same profile and start Steam. Choose the new game in the Steam Library.
-   Minecraft still requires the usual preparation, sign-in and entitlement checks. The shortcut
-   stores the profile path and instance ID. No game arguments, account data or tokens are copied.
+4. Start Steam and choose the new game in your Library. The shortcut stores the profile path
+   and instance ID. No game arguments, account data or tokens are copied.
+
+## Who runs the game
+
+The shortcut calls `steam-play <instance-id>` on the installed host with the reviewed `--data-dir`.
+If Launcher or `serve` owns the profile, the command sends `start-game` to that host and returns.
+Steam may then show the shortcut as closed while Launcher is still tracking the game.
+
+With the profile free, the command opens a temporary terminal host, starts the same direct play
+session and schedules the host to quit. Leave the terminal open while playing. You can inspect
+`game-status` or send `stop-game` for the exact session ID. The host keeps the profile until the
+game, launch report, automatic backup and Overlay shutdown finish. The temporary host has no access
+to desktop credentials. Minecraft sign-in and entitlement checks still apply.
 
 ## Review and recovery
 
