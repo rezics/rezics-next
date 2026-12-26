@@ -229,7 +229,7 @@ const routeSplitOptions = {
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['index', '/routes/-home'],
-  ['books', '/books/catalogue/route.tsx'],
+  ['books', '/books/catalogue/route.tsx', ['loadBooksZone', 'loadBookCatalogue']],
   ['drafts', '/threads/index.ts'],
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],
@@ -249,7 +249,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ],
 ];
 
-test('Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
+test('Books, Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
   runNodeProbe(
     25_000,
     `
