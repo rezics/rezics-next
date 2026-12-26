@@ -191,7 +191,7 @@ Apply pending migrations before starting the application.
 AUTH_DATABASE_URL='postgres://…/rezics_auth' bun run --cwd services/auth db migrate
 ```
 
-Use the [shared migration version rules](../kernel/README.md#database-changes). Auth and Kernel
+Use the [shared migration version rules](../kernel/docs/database.md#database-changes). Auth and Kernel
 share a migration ledger only in the compiler database.
 Regenerate and commit [the schema dump](db/schema.sql) from a freshly migrated database with
 `AUTH_DATABASE_URL=… bun run --cwd services/auth db dump`. The pinned PostgreSQL image dumps

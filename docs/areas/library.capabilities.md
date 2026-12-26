@@ -718,7 +718,7 @@ effects; accepted keys, canonical operands and receipts survive retries. Focused
 `services/kernel/test/library/library-archive-merge.test.ts`. Client transport coverage in
 `packages/client/tests/library-archive-merge.test.ts` preserves original JSON text and envelope upload through preview.
 The typed journey uses the [generated upload, review and exact returned-revision apply contract](../library/archive-merge.md#current-native-journey).
-[Kernel declaration output](../../services/kernel/README.md#client-declaration-output-placement) owns publication;
+[Kernel declaration output](../../services/kernel/docs/client.md#client-declaration-output-placement) owns publication;
 the [Web archive visit](../../apps/web/src/library/archive-entry-recovery.md) owns file admission and recovery UI.
 Frozen acceptance and composed native cost measurements remain required.
 

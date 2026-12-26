@@ -157,7 +157,7 @@ effects at native64/512/4096 remain deferred to integration. Native setup failur
 The native acceptance entrypoint is `test/library/label-consolidation-native.test.ts`.
 Current Subject admission is repeated before effects. The accepting type and security revision come from the same
 authorized Subject read snapshot. A stale binding requires a fresh review even when the Subject remains readable.
-Use the [generated Kernel client](../../services/kernel/README.md#client-declaration-output-placement) for the mounted
+Use the [generated Kernel client](../../services/kernel/docs/client.md#client-declaration-output-placement) for the mounted
 journey and measure the full caller at the native scales above.
 
 Sources read: `docs/library/labels.md`, native metadata/assignment commands and storage, reservation/parent/tuple SQL
