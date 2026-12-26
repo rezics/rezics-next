@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -65,17 +66,21 @@ export function RelatedCatalogueReports({
                   >
                     {row.revisionId === selected.revisionId ? m.gapmoddesk_same() : m.gapmoddesk_different()}
                   </Badge>
-                  <code dir="ltr" className="select-text break-all">
-                    {row.revisionId}
-                  </code>
+                  <ResourceIdentifier
+                    label={m.moderation_reported_revision_label()}
+                    value={row.revisionId}
+                    peers={group.flatMap((item) => (item.revisionId ? [item.revisionId] : []))}
+                  />
                 </p>
               ) : null}
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <span className="min-w-0 text-muted-foreground">
                   {m.moderation_queue_details_report_id()}{' '}
-                  <code dir="ltr" className="select-text break-all">
-                    {row.id}
-                  </code>
+                  <ResourceIdentifier
+                    label={m.moderation_queue_details_report_id()}
+                    value={row.id}
+                    peers={group.map((item) => item.id)}
+                  />
                 </span>
                 <Button
                   type="button"

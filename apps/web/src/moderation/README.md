@@ -126,7 +126,7 @@ Realm management checks `realm.reports` for that queue and `publication_place.re
 advice is bounded by a read deadline. Returning to a scope or reader prepares a fresh observation.
 
 An admitted directory row links its label to the public scope or catalogue and offers the available queues.
-Denied or unavailable rows keep their status without links. A moderator can also enter a publication place ID,
+Denied or unavailable rows keep their status without links. A moderator can paste a local queue, case or publication signal link that explicitly identifies a publication place, or enter its ID,
 choose the queue and open it directly, or open the catalogue. Each destination checks access again.
 Return to queues rechecks the captured directory page. Only publication places offer appeals, history and
 automated signals. Reports about a Realm and catalogue reports each keep their own submitted and resolved
@@ -262,9 +262,10 @@ The public report dialog names the kind of item and includes the supplied discus
 A failed or expired verification offers another challenge in the same form. Retry preserves the draft and never
 submits it. An uncertain delivery opens a separate recovery dialog. Closing it preserves the same request
 for fresh verification in the current visit. Stopping retry drops that option without withdrawing a report.
-The signed-in receipt link, history and receipt show the last eight characters of the report ID. This helps match
-reports made in the same minute even when their targets are unavailable. The suffix is a reading aid only.
-Use the full report ID for navigation and selection, and expand references to compare matching suffixes.
+The receipt link, history, timeline and withdrawal confirmation show a short copyable report reference.
+Use the exact report ID for navigation and selection. Compare history references against the admitted page
+to distinguish similar reports. Keep the copy control separate from the link that opens a report.
+A reason code without a known label remains available in the history details.
 
 Each admitted history entry includes its own report GET. A single ListRowLink opens that exact private
 receipt under fresh reporter admission. Keep the target reader and reference disclosure independent.

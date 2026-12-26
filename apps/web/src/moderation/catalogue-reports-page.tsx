@@ -1,3 +1,5 @@
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { csrfHeaders } from '../session/browser-state';
@@ -42,8 +44,14 @@ import { indexCatalogueReports, RelatedCatalogueReports } from './catalogue-rela
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import { workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './workbench-queue/scope';
-import { ReportTime, submittedReason } from '../report/submission';
-import { DismissReport, ModerationDisclosure, ModerationReadNotice, moderationLink } from './presentation';
+import { ReportTime, submittedReason, reportTargetKind, ReportMarker } from '../report/submission';
+import {
+  DismissReport,
+  ModerationDisclosure,
+  ModerationReference,
+  ModerationReadNotice,
+  moderationLink,
+} from './presentation';
 
 const loading: CatalogueReportsPageState = { state: 'loading', reports: [], next: null };
 
@@ -441,7 +449,11 @@ function CatalogueReview({
                             </span>
                           ) : null}
                           <span className="sr-only">
-                            {report.target.id} {report.id}
+                            {reportTargetKind(report.target.kind)}{' '}
+                            {shortenIdentifier(
+                              report.id,
+                              page.reports.map((row) => row.id),
+                            )}
                           </span>
                         </Button>
                       </li>
@@ -527,30 +539,16 @@ function CatalogueReview({
                     onDetailChange={setAppealDetail}
                   />
                 ) : null}
-                <dl className="grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.moderation_queue_details_report_id()}</dt>
-                    <dd dir="ltr" className="mt-1 font-mono text-xs leading-5 select-text break-all">
-                      {selected.id}
-                    </dd>
-                  </div>
-                  {selected.target.kind !== 'account' ? (
-                    <div className="min-w-0">
-                      <dt className="text-muted-foreground">{m.moderation_case_details_target_id()}</dt>
-                      <dd dir="ltr" className="mt-1 font-mono text-xs leading-5 select-text break-all">
-                        {selected.target.id}
-                      </dd>
-                    </div>
-                  ) : null}
-                  {selected.revisionId ? (
-                    <div className="min-w-0">
-                      <dt className="text-muted-foreground">{m.moderation_reported_revision_label()}</dt>
-                      <dd dir="ltr" className="mt-1 font-mono text-xs leading-5 select-text break-all">
-                        {selected.revisionId}
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
+                <ModerationReference
+                  label={m.moderation_workbench_case_reference()}
+                  fields={[
+                    { label: m.moderation_queue_details_report_id(), value: selected.id },
+                    { label: m.moderation_case_details_target_id(), value: selected.target.id },
+                    ...(selected.revisionId
+                      ? [{ label: m.moderation_reported_revision_label(), value: selected.revisionId }]
+                      : []),
+                  ]}
+                />
                 {!locked && (canDismiss || visibilityAction) ? (
                   <div className="space-y-4 border-t pt-5">
                     {canDismiss ? (
@@ -563,9 +561,14 @@ function CatalogueReview({
                             <p className="font-semibold">
                               {actionLabel(visibilityAction)} ·{' '}
                               <bdi>
-                                {page.subject.state === 'loaded' && page.subject.subject.label
-                                  ? page.subject.subject.label
-                                  : selected.target.id}
+                                {page.subject.state === 'loaded' && page.subject.subject.label ? (
+                                  page.subject.subject.label
+                                ) : (
+                                  <ResourceIdentifier
+                                    label={m.moderation_case_details_target_id()}
+                                    value={selected.target.id}
+                                  />
+                                )}
                               </bdi>
                             </p>
                             <p id="catalogue-effect">
@@ -666,6 +669,15 @@ function CatalogueTarget({
     return (
       <section className="min-w-0 space-y-2">
         <h2 {...headingProps}>{m.decision_manuscript()}</h2>
+        <div className="flex flex-wrap items-center gap-x-2 text-sm">
+          <ResourceIdentifier label={m.decision_manuscript()} value={selected.target.id} />
+          {selected.revisionId && (
+            <>
+              {m.moderation_reported_revision_label()}{' '}
+              <ResourceIdentifier label={m.moderation_reported_revision_label()} value={selected.revisionId} />
+            </>
+          )}
+        </div>
         {takenDown ? (
           <p className="text-sm text-muted-foreground">{m.moderation_target_taken_down()}</p>
         ) : page.manuscript?.state === 'loaded' ? (
@@ -750,10 +762,7 @@ function CatalogueTarget({
               m.moderation_current_target_label()
             )}
           </h2>
-          <dl className="text-sm">
-            <dt className="font-semibold">{m.lifecycle_account_id()}</dt>
-            <dd className="mt-1 break-all">{selected.target.id}</dd>
-          </dl>
+          {!profile && <ResourceIdentifier label={m.lifecycle_account_id()} value={selected.target.id} />}
           {page.account?.state === 'loading' ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.moderation_queue_loading()}
@@ -828,21 +837,21 @@ function CatalogueReceipt({
       ) : null}
       {page.command ? (
         <>
+          <div className="flex flex-wrap items-center gap-x-2 text-sm">
+            {!page.command.targetLabel && (
+              <>
+                {reportTargetKind(page.command.report.target.kind)}{' '}
+                <ResourceIdentifier
+                  label={m.moderation_case_details_target_id()}
+                  value={page.command.report.target.id}
+                />
+              </>
+            )}
+            {submittedReason(page.command.report.reason)}
+            <ReportTime instant={page.command.report.createdAt} />
+            <ReportMarker id={page.command.report.id} />
+          </div>
           <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="font-medium">{m.moderation_queue_details_report_id()}</dt>
-              <dd className="mt-1 break-all">{page.command.report.id}</dd>
-            </div>
-            <div>
-              <dt className="font-medium">
-                {{
-                  account: m.lifecycle_account_id,
-                  manuscript: m.decision_manuscript,
-                  subject: m.moderation_workbench_triage_target_subject,
-                }[page.command.report.target.kind]()}
-              </dt>
-              <dd className="mt-1 break-all">{page.command.report.target.id}</dd>
-            </div>
             {'reason' in page.command.input ? (
               <div className="sm:col-span-2">
                 <dt className="font-medium">{m.moderation_reason_label()}</dt>
@@ -852,17 +861,13 @@ function CatalogueReceipt({
           </dl>
           <ModerationDisclosure label={m.moderation_queue_submission()} className="mt-5">
             <dl className="mt-4 grid gap-3 text-sm">
-              <div>
-                <dt className="font-medium">{m.moderation_reason_label()}</dt>
-                <dd className="mt-1 whitespace-pre-wrap wrap-anywhere">
-                  {submittedReason(page.command.report.reason)}
-                </dd>
-              </div>
+              <IdentifierDetail label={m.moderation_queue_details_report_id()} value={page.command.report.id} />
+              <IdentifierDetail label={m.moderation_case_details_target_id()} value={page.command.report.target.id} />
               {page.command.report.revisionId ? (
-                <div>
-                  <dt className="font-medium">{m.moderation_reported_revision_label()}</dt>
-                  <dd className="mt-1 break-all">{page.command.report.revisionId}</dd>
-                </div>
+                <IdentifierDetail
+                  label={m.moderation_reported_revision_label()}
+                  value={page.command.report.revisionId}
+                />
               ) : null}
               {page.command.report.evidence ? (
                 <div>
@@ -881,7 +886,14 @@ function CatalogueReceipt({
           {page.command && page.selectedId !== page.command.report.id ? (
             <p id="catalogue-retry-target" className="text-sm font-semibold">
               {actionLabel(page.command.input.action)} ·{' '}
-              <bdi>{page.command.targetLabel || page.command.report.target.id}</bdi>
+              {page.command.targetLabel ? (
+                <bdi>{page.command.targetLabel}</bdi>
+              ) : (
+                <ResourceIdentifier
+                  label={m.moderation_case_details_target_id()}
+                  value={page.command.report.target.id}
+                />
+              )}
             </p>
           ) : null}
           <Button

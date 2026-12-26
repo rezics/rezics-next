@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -226,12 +227,12 @@ test('reporter cases keep full submitted evidence, UTC timeline and identifiers 
           m.reporter_status_target(),
           m.reporter_status_revision(),
         ]);
-        expect(values).toEqual([reportId, `post ${reportTargetId}`, revisionId]);
+        expect(values).toEqual([reportId, reportTargetId, revisionId]);
         expect(details?.querySelector('button')?.closest('a')).toBeNull();
 
         const visibleCase = host.cloneNode(true) as HTMLElement;
         visibleCase.querySelector('details')?.remove();
-        expect(visibleCase.textContent).not.toContain(reportId);
+        expect(visibleCase.textContent).toContain(shortenIdentifier(reportId));
         expect(visibleCase.textContent).not.toContain(reportTargetId);
         expect(visibleCase.textContent).not.toContain(revisionId);
         expect(visibleCase.textContent).not.toContain(reporterId);
