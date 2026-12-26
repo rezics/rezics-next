@@ -52,6 +52,7 @@ export function verifyInstallation(accountId: string, purpose: string, challenge
 
 async function verifyKey(issuer: string, challenge: string, response: unknown, hardware = true) {
   const result = await verifyRegistrationResponse({
+    supportedAlgorithmIDs: [-7, -257], // Match createDeviceCredential in the Auth client.
     response: response as RegistrationResponseJSON,
     expectedChallenge: challenge,
     expectedOrigin: issuer,

@@ -119,8 +119,14 @@ test('unknown, expired, replayed, PKCE and redirect-mismatched codes return inva
     'invalid_grant',
   );
   const code = await grant(cookie);
-  expect((await exchange(code.code, code.verifier)).status).toBe(200);
+  const redeemed = await exchange(code.code, code.verifier);
+  expect(redeemed.status).toBe(200);
+  // Only reuse with the original PKCE proof can revoke the family, even after rotation.
+  await refused(await exchange(code.code, randomBytes(48).toString('base64url')), 'invalid_grant');
+  const rotated = await f.refresh((await redeemed.json()).refresh_token);
+  expect(rotated.status).toBe(200);
   await refused(await exchange(code.code, code.verifier), 'invalid_grant');
+  await refused(await f.refresh((await rotated.json()).refresh_token), 'invalid_grant');
 });
 
 test('Access-invalidated accounts return invalid_grant', async () => {

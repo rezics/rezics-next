@@ -29,6 +29,10 @@ export function websiteProvider(scopes: string[], claims?: () => Promise<Record<
     idTokenExpiresIn: 300,
     codeExpiresIn: 120,
     refreshTokenReuseInterval: 0,
+    // Password reset ends native sessions and advances the Access floor. Each
+    // grant requires that same live session, including offline_access. Skip
+    // the provider's additional request-time walk of all historical tokens.
+    revokeGrantsOnPasswordReset: false,
     allowDynamicClientRegistration: false,
     allowUnauthenticatedClientRegistration: false,
     allowClientKeyRotation: false,

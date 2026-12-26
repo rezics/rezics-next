@@ -66,15 +66,16 @@ export const signInProofBytes = (profile: SignInProfile) =>
 
 export type SignInOptions = { rpId: 'rezics.com'; challenge: string; timeout: 60000; userVerification: 'required' };
 // Pinned generator: base64url(32 bytes), configured RP, default timeout; no session header means no allow list.
-const optionsBytes = (verification: string) =>
-  JSON.stringify({ rpId: 'rezics.com', challenge: 'A'.repeat(43), timeout: 60000, userVerification: verification })
-    .length;
 export const signInResponseBytes = Object.freeze({
-  options: optionsBytes('required'),
-  pluginOptions: optionsBytes('preferred'),
+  options: JSON.stringify({
+    rpId: 'rezics.com',
+    challenge: 'A'.repeat(43),
+    timeout: 60000,
+    userVerification: 'required',
+  }).length,
   error: JSON.stringify({ error: 'account_suspended', code: 'ACCOUNT_SUSPENDED' }).length,
 });
-export function parseSignInOptions(v: unknown, plugin = false): SignInOptions | null {
+export function parseSignInOptions(v: unknown): SignInOptions | null {
   if (
     !record(v) ||
     !exact(v, ['rpId', 'challenge', 'timeout', 'userVerification']) ||
@@ -82,7 +83,7 @@ export function parseSignInOptions(v: unknown, plugin = false): SignInOptions | 
     typeof v.challenge !== 'string' ||
     !/^[A-Za-z0-9_-]{43}$/.test(v.challenge) ||
     v.timeout !== 60000 ||
-    v.userVerification !== (plugin ? 'preferred' : 'required')
+    v.userVerification !== 'required'
   )
     return null;
   return { rpId: 'rezics.com', challenge: v.challenge, timeout: 60000, userVerification: 'required' };

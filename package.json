@@ -26,7 +26,7 @@
     "@xmcl/file-transfer@2.1.4": "patches/@xmcl%2Ffile-transfer@2.1.4.patch",
     "@xmcl/unzip@2.2.0": "patches/@xmcl%2Funzip@2.2.0.patch",
     "@dbos-inc/dbos-sdk@5.9.0": "patches/@dbos-inc%2Fdbos-sdk@5.9.0.patch",
-    "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
+    "@better-auth/oauth-provider@1.8.0-beta.13": "patches/@better-auth%2Foauth-provider@1.8.0-beta.13.patch",
     "elysia@2.0.0-rc.13": "patches/elysia@2.0.0-rc.13.patch",
     "typebox@1.4.12": "patches/typebox@1.4.12.patch"
   },

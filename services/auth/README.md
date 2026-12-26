@@ -490,7 +490,7 @@ and both `GET /registration-page` reads use their C-independent `securityFixedRe
 service/database code. Browser parsing/migration and native journey qualification remain separate work; sign-in's
 installed 16,384-byte cap is unchanged.
 
-Better Auth 1.8.0-beta.3's installed public `$context.adapter` types support
+Better Auth 1.8.0-beta.13's installed public `$context.adapter` types support
 `create({ forceAllowId: true })` and `transaction()`. Provisioning uses that
 facility with `user.id = account_id`, and credential `accountId = userId`.
 No internal identity mapping is necessary. The tests inspect actual PostgreSQL
@@ -672,11 +672,10 @@ sign in and approve a sensitive action alongside the approver proof. Recovery re
 Decision: admit discoverable authentication options at the plugin HTTP boundary using the pinned producer's
 closed output, and use the shared fixed-profile acknowledgement receiver in every installed browser sign-in caller.
 Authentication options are exactly `{rpId:"rezics.com", challenge, timeout:60000, userVerification:"required"}`.
-The plugin generates 32 challenge bytes (43 base64url characters), `preferred` UV and no allowCredentials or
-extensions when called without session cookies; the service projects UV to required and preserves Set-Cookie.
-The byte ceiling is the compact JSON size of those fixed fields and the 43-character challenge, using preferred
-for plugin ingress and required for browser ingress. Count actual bytes before fatal UTF-8 and JSON decoding;
-malformed/excess plugin output publishes no challenge cookie. Registration retains its separate receiving owner.
+The plugin generates 32 challenge bytes (43 base64url characters) and requires user verification.
+With no session cookies it emits neither allowCredentials nor extensions. The plugin and browser use the
+same compact JSON byte ceiling. Count actual bytes before fatal UTF-8 and JSON decoding. Malformed or
+excess plugin output publishes no challenge cookie. Registration retains its separate receiving owner.
 
 Installed ordinary login, account-operation step-up, management and rename review, automated-account creation,
 operator transfer and organization membership reauthentication submit their selected fixed profile through the
@@ -696,7 +695,7 @@ The attempt handler projects both the plugin limit and the per-account factor bu
 `authentication_denied`, with the wait in `Retry-After`. The largest refusal body sets the byte limit.
 Native credential acceptance and real-browser integration remain independently qualified by their existing tests.
 
-Better Auth's `@better-auth/passkey` plugin is pinned to `1.8.0-beta.3`, matching
+Better Auth's `@better-auth/passkey` plugin is pinned to `1.8.0-beta.13`, matching
 `better-auth`. It uses RP ID `rezics.com`, RP name `REZICS`, the configured issuer
 as its expected origin, and requires a resident credential and user verification.
 The native `/api/auth/passkey/*` routes remain private. Auth aliases require the
@@ -730,18 +729,18 @@ enroll an actual native passkey; independent account keys alone do not qualify t
 Enrollment responses use `packages/auth-contract/src/passkey-enrollment-response-bounds.ts`.
 Decision: bound the pinned complete creation DTO and exact credential-effect acknowledgement; stop malformed
 preparation before the browser prompt and retain unknown custody after ambiguous dispatch, without retries or new calls.
-Sources are the installed Better Auth passkey 1.8.0-beta.3 registration producer, SimpleWebAuthn server 13.3.3
+Sources are the installed Better Auth passkey 1.8.0-beta.13 registration producer, SimpleWebAuthn server 14.2.1
 `generateRegistrationOptions`/`generateChallenge`/`parseAuthenticatorData`, native `registrationInput`, credential effects,
 and the passkey/user SQL schema. RP ID/name are the literals `rezics.com`/`REZICS`; issuer origin is verification
-configuration, not an emitted creation label. The plugin generates 32 random ASCII characters for the user handle
-(base64url ≤43), independently of the account ID, and a 32-byte challenge (base64url ≤43). Native owners have an empty
-name, so both user labels fall back to their existing Security-bounded account ID (≤1024 UTF-16 units).
-Historical nonempty user names/display names are PostgreSQL text without a database length constraint: only values
-within that same label allowance are qualified, with no clipping or fallback to a different identity.
+configuration. The plugin generates 32 random ASCII characters for the user handle (base64url ≤43),
+independently of the account ID, and a 32-byte challenge (base64url ≤43). Both user labels come from
+the authenticated user's email or, if absent, the account ID. Both must fit the Security limit of 1024
+UTF-16 units. Oversized labels fail enrollment before the browser prompt.
 
-The supported configured DTO preserves algorithms `[-8,-7,-257]`, timeout 60000, attestation `none`, required resident
-key/UV with `requireResidentKey: true`, `extensions: { credProps: true }`, and empty hints. No custom extensions,
-authenticator attachment or alternate algorithm policy is configured. Exclusion retains ≤32 credentials and the
+Enrollment and bootstrap explicitly offer and verify EdDSA, ES256 and RS256 (`[-8,-7,-257]`) in that order.
+This keeps the browser contract independent of the runtime's default algorithms. The configured DTO uses timeout
+60000, attestation `none`, required resident key and UV with `requireResidentKey: true`,
+`extensions: { credProps: true }`, and empty hints. No custom extensions or authenticator attachment are configured. Exclusion retains ≤32 credentials and the
 seven pinned transport spellings; absent transports and the native empty-string storage default mean no hint.
 Credential IDs are base64url. The authenticator length field is uint16; the tighter existing 16384-byte native
 registration request ceiling also bounds each admitted ID's encoded length by 16384. SQL text alone gives no such
@@ -2890,18 +2889,20 @@ relies on the Access floor rather than on token rows.
 
 ### Refresh families (provider patch)
 
-`patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch`, registered in the root
-`patchedDependencies`, fixes a provider defect: reuse detection did not
-linearize with rotation. A rotation revoked its parent, then inserted the child
-in a separate write. A concurrent replay, even in another process, deleted the
-client/user refresh history (a request-time scan) between those writes, and the
-child stayed usable. The patch header names the defect; drop the patch once
-upstream ships an equivalent fix.
+`patches/@better-auth%2Foauth-provider@1.8.0-beta.13.patch`, registered in the root
+`patchedDependencies`, serializes rotation with reuse detection. The provider
+checks a temporary grant revocation mark after issuance, but still reads every
+page of refresh history on replay. Parent revocation and child insertion are
+separate writes. A rotation that loses its compare-and-swap does not revoke the
+winner. Drop the patch once the provider offers atomic rotation and durable
+family revocation without history scans.
 
 With the patch, each authorization grant has one `oauthRefreshFamily` row keyed
 by the code's stored identifier, which every rotated token carries as
-`authorizationCodeId`. The code grant creates the family before consuming the
-code. Rotation locks the family row and performs the parent compare-and-swap
+`authorizationCodeId`. The provider records the issuing client and verified S256
+challenge on the family before consuming the code. A repeat exchange must prove
+the same client and verifier to revoke that family. Rotation locks the family
+row and performs the parent compare-and-swap
 and child insert in one transaction on the bound native adapter. Only adapter
 calls run inside it, so hooks and signing never hold its connection. The
 refresh grant re-reads the presented token under the same lock before issuance
@@ -2920,17 +2921,20 @@ The probe owns a disposable database through `testDatabase`, registers the
 client through `registerWebsiteClient` and runs the native provider in two
 processes with `pool.max=1` over loopback HTTP. It pauses one rotation just
 before its child insert, replays the parent from the other process, resumes the
-rotation, restarts the replay process and presents the child. It requires the
-child to fail: it passes with the patch and fails on the unpatched provider,
-where the child refresh returns HTTP 200. `--observe-native` instead asserts
-that race. The probe prints only statuses and counts.
+rotation, restarts the replay process and presents the child. The patched
+provider must wait on the lock, retain both rows and refuse that child after
+restart. With an unpatched beta.13 install, `--observe-native` instead checks
+that replay deletes the parent without waiting and the grant mark rejects
+the paused rotation. The probe prints only statuses and counts.
 
 The Cost table records complete website refresh/replay work and its native growth
-series alongside the other protocol handlers. Session logout does not enumerate
-token history: the provider's optional front/back-channel notification hooks are omitted because this sole native client
-has no such delivery registered. Native RP logout still deletes the actual session
+series alongside the other protocol handlers. Neither native client registers
+front-channel or back-channel logout delivery. Omitting those optional provider
+hooks keeps session logout independent of token history. Native RP logout still deletes the actual session
 and expires its cookie. Access-first deletion raises the floor, and native token
-admission requires the same live session; expired physical rows wait for retention.
+admission requires the same live session. Password reset ends sessions and
+raises the Access floor too, so the provider's optional reset-time grant scan
+is disabled. Expired physical rows wait for retention.
 
 `internal.pruneExpiredProtocolState(batch)` removes at most one batch (1 through
 1000, default 1000) of expired access tokens, refresh tokens, refresh families,
