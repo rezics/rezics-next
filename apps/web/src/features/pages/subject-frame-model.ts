@@ -114,6 +114,7 @@ export async function loadViewPages(
       (!selectedNode || selectedNode === node) &&
       (read?.kind === 'links' ||
         read?.kind === 'relations' ||
+        read?.kind === 'relatedWorks' ||
         read?.kind === 'subjectThreads' ||
         read?.kind === 'collections')
     );

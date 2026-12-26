@@ -23,7 +23,11 @@ export function useRelatedBookOpen(reader: string | null | undefined) {
 }
 
 /** A title may be shared by several works. Restore the disclosed statement and target together. */
-export function relatedBookVisit(value: OverviewValue, item: Item) {
+export function relatedBookVisit(
+  value: OverviewValue,
+  item: Pick<Item, 'statement' | 'gated' | 'label' | 'id'>,
+  directory?: { node: string; cursor?: string | undefined },
+) {
   if (!value.subject || !item.statement || item.gated || !item.label.text) return;
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
   const focus = `related:${item.statement}:${item.id}`;
@@ -31,7 +35,8 @@ export function relatedBookVisit(value: OverviewValue, item: Item) {
     id: value.subject,
     label: value.subjectLabel ?? '',
     locale: value.locale,
-    view: 'overview',
+    view: directory ? 'relations' : 'overview',
+    ...(directory?.cursor ? { continuation: { node: directory.node, cursor: directory.cursor } } : {}),
     realm,
     context: value.context,
     focus,
@@ -80,7 +85,7 @@ export function LiteraryOverviewFocus({
           ?.querySelector<HTMLElement>(
             series
               ? '[data-slot="literary-series-preview"]'
-              : '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
+              : '[data-slot="reading-overview-sections"] :is([data-slot="book-related-works"],[data-slot="relation-groups"])',
           );
         // A Back step takes precedence over an older explicit return in this history entry.
         const findLink = (id: string) => {

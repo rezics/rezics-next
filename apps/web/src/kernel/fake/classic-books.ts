@@ -591,6 +591,8 @@ export async function classicBookPage(
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (descriptor.kind === 'subject') {
       reads[key] = { status: 200, body: read };
+    } else if (descriptor.kind === 'relatedWorks') {
+      reads[key] = { status: 200, body: { items: [], next: null } };
     } else if (descriptor.kind === 'links' || descriptor.kind === 'relations') {
       const inverse = descriptor.kind === 'links';
       reads[key] =

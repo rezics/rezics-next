@@ -7,7 +7,8 @@ import { BookReviewsContext } from './subject-community-view';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
-import { SubjectStreamDirectory } from './subject-streams';
+import { relatedWorkDirectory } from '@rezics/composition';
+import { SubjectStreamDirectory, subjectStreamHref } from './subject-streams';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { GameProfileEntry } from '../catalogue/game-profile-entry';
@@ -568,6 +569,7 @@ export function SubjectViewPage({
   const ownHeading =
     !credits && visibleStreams.length === 1 && !bookContents && !gameContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
+  const bookRelations = relatedWorkDirectory(page.page.document);
   const streamDirectory = (
     <SubjectStreamDirectory
       streams={directory}
@@ -588,7 +590,17 @@ export function SubjectViewPage({
       {!catalogueDetail &&
         !bookContents &&
         !credits &&
-        (personRoles ? (
+        (bookRelations ? (
+          directory?.selected &&
+          page.currentHref && (
+            <a
+              href={subjectStreamHref(page.currentHref, bookRelations)}
+              className="ui-touch-target font-medium underline"
+            >
+              {m.book_related_all({}, { locale: page.locale as never })}
+            </a>
+          )
+        ) : personRoles ? (
           <NativeDisclosure
             key={directory.selected}
             label={m.subject_credit_role({}, { locale: page.locale as never })}

@@ -90,12 +90,8 @@ function findReadingNode(content: readonly ReadingNode[], matches: (node: Readin
 
 /** Rearrange only leaves already requested by the mounted composition. */
 export function bookOverviewParts(document: PageDocument, edition: boolean) {
-  const similarNode = findReadingNode(
-    document.content,
-    (node) => node.type === 'OutgoingRelations' && node.props.property === 'rezics:bangumiRelatedTo',
-  );
   return {
-    similarNode,
+    relatedNode: findReadingNode(document.content, (node) => node.type === 'RelatedWorks'),
     authorNode: findReadingNode(
       document.content,
       (node) => node.type === 'Credits' && node.props.property === 'schema:author',
@@ -115,8 +111,7 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
       (node) =>
         node.type === 'OutgoingRelations' &&
         node.props.property !== 'schema:exampleOfWork' &&
-        (edition || node.props.property !== 'rezics:sideStoryOf') &&
-        node.props.id !== similarNode,
+        (edition || node.props.property !== 'rezics:sideStoryOf'),
     ),
   };
 }

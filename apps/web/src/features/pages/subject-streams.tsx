@@ -1,4 +1,4 @@
-import { pickText, type SubjectStreams } from '@rezics/composition';
+import { relatedWorkDirectory, pickText, type SubjectStreams } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
@@ -12,6 +12,12 @@ type StreamRelation = { label: string; forwardLabel?: string };
 
 /** Keep the original document for planning. Only its selected stream participates in rendering. */
 export function selectedStreamDocument(document: PageDocument, streams: SubjectStreams | undefined): PageDocument {
+  const directory = relatedWorkDirectory(document);
+  if (directory)
+    return {
+      ...document,
+      content: document.content.filter(({ props }) => props.id === (streams?.selected ?? directory)),
+    };
   if (!streams?.selected) return document;
   const other = new Set(streams.entries.filter(({ node }) => node !== streams.selected).map(({ node }) => node));
   const visit = (nodes: PageDocument['content']): PageDocument['content'] =>
@@ -96,6 +102,8 @@ function SubjectStreamNav({
           titles.get(entry.node) ||
           (entry.direction === 'forward' ? relation?.forwardLabel : relation?.label) ||
           m.subject_value_unlabelled({}, { locale: locale as never });
+        const disambiguate =
+          relatedWorkDirectory(document) && relation?.label && relation.label === relation.forwardLabel;
         return (
           <a
             key={entry.node}
@@ -107,6 +115,11 @@ function SubjectStreamNav({
             )}
           >
             {label}
+            {disambiguate &&
+              ' · ' +
+                (entry.direction === 'inverse'
+                  ? m.subject_connections_in({}, { locale: locale as never })
+                  : m.subject_connections_out({}, { locale: locale as never }))}
           </a>
         );
       })}

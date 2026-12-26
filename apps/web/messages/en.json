@@ -1537,6 +1537,8 @@
   "book_reader_tools": "Tools",
   "book_reader_unavailable": "This reading is unavailable. Try again.",
   "book_reader_work_discussion": "Book discussion",
+  "book_related_all": "All related works",
+  "book_related_browse": "Browse by relationship",
   "book_return_missing": "The original item isn’t on this page.",
   "book_share_copied": "Link copied.",
   "book_share_copy": "Copy link",

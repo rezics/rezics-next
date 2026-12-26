@@ -34,6 +34,7 @@ export function readingOverviewDomain({
 
 const destinationNodes = new Set([
   'SubjectList',
+  'RelatedWorks',
   'RelationGroups',
   'OutgoingRelations',
   'Appearances',
