@@ -1,3 +1,4 @@
+import { steamShortcuts } from './steam';
 import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
@@ -74,6 +75,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   const api: Partial<DesktopApi> = {
     ...journalsFor(() => library, false),
     ...presetFixture(),
+    ...steamShortcuts(instance, profile === 'steam-changed'),
     ...imports?.api,
     onInstalledChanged: installed.subscribe,
     listCreativeTools: async () => [],

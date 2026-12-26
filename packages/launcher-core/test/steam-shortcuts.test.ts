@@ -27,7 +27,9 @@ async function fixture(profile = 'Launcher profile') {
     launcherVersion: '0.1.0',
     openExternal: async () => {},
   });
-  const instance = await launcher.createMinecraft({ name: '森 & Sea', loader: 'vanilla' });
+  const executable = join(root, 'Game.exe');
+  await writeFile(executable, 'fixture', { mode: 0o700 });
+  const instance = await launcher.importInstance({ name: '森 & Sea', kind: 'local', executable });
   const request = { instanceId: instance.id, configDirectory, hostExecutable };
   const file = join(configDirectory, 'shortcuts.vdf');
   return { request, launcher, shortcuts: launcher.steamShortcuts, dataDir, file };
@@ -66,7 +68,8 @@ test('a new Steam file needs both confirmations and a current installation and d
   const { revision } = await shortcuts.preview(request);
   await expect(shortcuts.apply(request, { ...consent, revision, steamStopped: false })).rejects.toThrow();
   await expect(shortcuts.apply(request, { ...consent, revision, confirmWrite: false })).rejects.toThrow();
-  await launcher.renameMinecraft(request.instanceId, 'New title');
+  const settings = await launcher.readLocalGameSettings(request.instanceId);
+  await launcher.updateLocalGameSettings(request.instanceId, { name: 'New title' }, settings.revision);
   await expect(shortcuts.apply(request, { ...consent, revision })).rejects.toThrow('changed');
   expect(await readdir(request.configDirectory)).toEqual([]);
   const approval = { ...consent, revision: (await shortcuts.preview(request)).revision };
@@ -75,7 +78,13 @@ test('a new Steam file needs both confirmations and a current installation and d
   expect(await readFile(file)).toEqual(prior);
   await rm(file);
   expect((await shortcuts.apply(request, approval)).backup).toBeNull();
-  const other = await launcher.createMinecraft({ name: 'New title', loader: 'vanilla' });
+  const unprepared = await launcher.createMinecraft({ name: 'New title', loader: 'vanilla' });
+  await expect(shortcuts.preview({ ...request, instanceId: unprepared.id })).rejects.toThrow('Install');
+  const other = await launcher.importInstance({
+    name: 'New title',
+    kind: 'visual-novel',
+    executable: settings.executable,
+  });
   const second = { ...request, instanceId: other.id };
   await expect(shortcuts.preview(second)).rejects.toThrow('app ID');
   expect((await shortcuts.preview({ ...second, title: 'Second' })).title).toBe('Second');
@@ -99,4 +108,34 @@ test('refuses malformed or linked Steam files and mismatched backups without rep
 test('rejects Steam command substitution in a real profile path', async () => {
   const { request, shortcuts } = await fixture('profile %command%');
   await expect(shortcuts.preview(request)).rejects.toThrow('represented safely');
+});
+
+test('Steam accounts disclose only the local display name and distinguish a friend from the player', async () => {
+  const { request, shortcuts } = await fixture();
+  const first = request.configDirectory;
+  const userdata = dirname(dirname(first));
+  const second = join(userdata, '456', 'config');
+  await mkdir(second, { recursive: true });
+  await mkdir(join(userdata, '789'));
+  await writeFile(
+    join(first, 'localconfig.vdf'),
+    `"UserLocalConfigStore" {
+    "friends" {
+      "456" { "PersonaName" "Private friend" }
+      "PersonaName" "嵐"
+    }
+    "Software" { "LaunchOptions" "private" }
+  }`,
+  );
+  await writeFile(
+    join(second, 'localconfig.vdf'),
+    '"UserLocalConfigStore" { "friends" { "456" { "PersonaName" "Wrong user" } } }',
+  );
+  expect(await shortcuts.accounts(userdata)).toEqual([
+    { id: '123', name: '嵐', configDirectory: first },
+    { id: '456', configDirectory: second },
+  ]);
+  await rm(join(second, 'localconfig.vdf'));
+  await link(join(first, 'localconfig.vdf'), join(second, 'localconfig.vdf'));
+  expect(await shortcuts.accounts(second)).toEqual([{ id: '456', configDirectory: second }]);
 });
