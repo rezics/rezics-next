@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { MalRowReview, draftFromRow } from '../../../library/personal-mal-import/row';
 import { MalConfirmPage } from '../../../library/personal-mal-import/confirm';
 import { MalResultPage } from '../../../library/personal-mal-import/results';
@@ -23,11 +25,14 @@ type Story = StoryObj<typeof meta>;
 export const Review: Story = {
   args: { draft: draftFromRow(row), question: null, onChange: () => {}, onReadCurrent: () => {} },
 };
-export const Confirmation: StoryObj = {
-  render: () => (
+const chosen = { id: '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa', revision: 3, name: 'Winter reading' };
+
+function confirmation(previousRevision: number) {
+  const draft = draftFromRow(row, { ...draftFromRow(row), pickedLabels: [{ ...chosen, revision: previousRevision }] });
+  return (
     <MalConfirmPage
       rows={[row]}
-      drafts={{}}
+      drafts={{ [row.index]: draft }}
       question={null}
       voteReadbacks={new Map()}
       busy={false}
@@ -37,7 +42,23 @@ export const Confirmation: StoryObj = {
       onConfirm={() => {}}
       onConfirmSource={() => {}}
     />
-  ),
+  );
+}
+export const Confirmation: StoryObj = {
+  render: () => confirmation(chosen.revision),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByText(chosen.name)[0]).toBeVisible();
+    await expect(canvas.queryByText(shortenIdentifier(chosen.id))).toBeNull();
+  },
+};
+export const ChangedLabel: StoryObj = {
+  render: () => confirmation(chosen.revision - 1),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText(chosen.name)).toBeNull();
+    await expect(canvas.getAllByText(shortenIdentifier(chosen.id))[0]).toBeVisible();
+  },
 };
 export const PartialResults: StoryObj = {
   render: () => (

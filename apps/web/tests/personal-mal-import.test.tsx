@@ -586,7 +586,9 @@ test('explicit unmatched target, status selection, confirmation and partial resu
   expect(reviews).toHaveLength(1);
   expect(reviews[0]).toMatchObject({ input: { row: 0, target: subject, skip: false, replace: false } });
   await click(m.library_mal_continue_confirm());
-  expect(host.textContent).toContain(subject);
+  expect(
+    host.querySelector('[data-mal-stage="confirm"] [data-import-chosen-target] a')?.getAttribute('href'),
+  ).toContain(subject);
   await clickLabel(m.library_import_source_privacy_confirm());
   await clickLabel(m.library_import_source_timestamps_confirm());
   await click(m.library_mal_confirm());
@@ -1139,24 +1141,82 @@ test('native adapter preserves the score guard and replays an uncertain apply wi
   expect(await retryPort.apply(command)).toMatchObject({ kind: 'unknown', command });
 });
 
+test('native tag indices and reviewed label targets survive a tags-only confirmation while unsupported evidence stays private', async () => {
+  const unavailable = async () => ({ kind: 'unavailable' as const });
+  const unsupported = row({
+    index: 1,
+    tagEvidence: {
+      grammar: 'mal-comma-v1',
+      kind: 'unsupported',
+      raw: 'a,"b,c"',
+      values: [],
+      reason: 'ambiguous-quoting-or-escaping',
+    },
+  });
+  const version = '0192f3a0-6c1e-7b2a-9d4e-00000000dd01';
+  let current = labelReviewRow;
+  const review = mock<MalImportPort['review']>(async () => {
+    current = { ...current, review: { ...current.review!, version } };
+    return { kind: 'reviewed', id };
+  });
+  const apply = mock<MalImportPort['apply']>(unavailable);
+  await mount({
+    readQuestion: unavailable,
+    readVote: unavailable,
+    review,
+    apply,
+    admitSource: unavailable,
+    cancel: unavailable,
+    delete: unavailable,
+    preview: async () => ({ kind: 'previewed', id }),
+    page: async () => ({ kind: 'page', page: pageOf([current, unsupported]) }),
+  });
+  await uploadXml();
+  expect(malRow(0).textContent).toContain(' A & B,second,A & B');
+  expect(malRow(0).textContent).toContain(m.library_mal_label_duplicate({ index: 0 }));
+  expect(malRow(1).textContent).toContain('a,"b,c"');
+  expect(malRow(1).textContent).toContain('ambiguous-quoting-or-escaping');
+  expect(malRow(1).textContent).not.toContain(m.library_mal_label_select({ index: 0 }));
+  await clickControlWithin(malRow(0), m.library_mal_select_status());
+  await clickWithin(malRow(0), m.library_mal_save_review());
+  expect(review.mock.calls[0]?.[0].input.labels).toEqual(
+    labelReviewRow.review!.labels!.selections.map(({ value, target }) => ({ value, target })),
+  );
+  await click(m.library_mal_continue_confirm());
+  const confirmation = host.querySelector('[data-mal-stage="confirm"]')!;
+  expect(confirmation.querySelector('details button[aria-label$="' + version + '"]')).not.toBeNull();
+  expect(confirmation.textContent).toContain('MAL Café');
+  await clickLabel(m.library_import_source_privacy_confirm());
+  await clickLabel(m.library_import_source_timestamps_confirm());
+  await click(m.library_mal_confirm());
+  expect(apply.mock.calls[0]?.[0].body.rows).toEqual([{ row: 0, version, fields: ['tags'] }]);
+});
+
 test('retained upload reopens private native evidence and results without a second upload', async () => {
   const opened: string[] = [];
-  let assignmentReads = 0;
+  const assignmentReads: string[] = [];
   const unavailable = async () => ({ kind: 'unavailable' as const });
   const current = row({
+    target: subject,
+    match: 'matched',
     outcome: {
       row: 0,
       status: 'applied',
       applied: ['tags'],
       retained: [],
       reason: null,
-      labels: [{ value: 0, status: 'accepted', labelId: id, assignment: { id: subject, revision: 1 }, reason: null }],
+      labels: [
+        { value: 0, status: 'accepted', labelId: id, assignment: { id: thirdSubject, revision: 1 }, reason: null },
+      ],
+      remainingLabels: [1],
     },
   });
   await mount({
     preview: async () => {
       throw new Error('Must not upload');
     },
+    readVote: unavailable,
+    readQuestion: unavailable,
     review: unavailable,
     apply: unavailable,
     admitSource: unavailable,
@@ -1167,7 +1227,7 @@ test('retained upload reopens private native evidence and results without a seco
       return { kind: 'page', page: pageOf([current]) };
     },
     assignments: async (subjectId) => {
-      assignmentReads++;
+      assignmentReads.push(subjectId);
       return {
         kind: 'assignments',
         assignments: [{ id, name: 'Winter reading', subjectId, labelId: subject, revision: 4 }],
@@ -1185,14 +1245,17 @@ test('retained upload reopens private native evidence and results without a seco
   await act(async () => button(m.library_mal_label_reopen())!.click());
   await settle();
   expect(opened).toEqual([id]);
-  expect(assignmentReads).toBe(0);
+  expect(assignmentReads).toEqual([]);
   await click(m.library_mal_label_results());
-  expect(assignmentReads).toBe(0);
+  expect(assignmentReads).toEqual([]);
   expect(host.textContent).toContain(m.library_mal_label_result_accepted());
-  expect(host.textContent).toContain(subject);
+  const receipt = host.querySelector('[data-mal-outcome]')!;
+  expect(receipt.textContent).toContain(m.library_mal_label_remaining({ values: '1' }));
+  expect(receipt.querySelector('details button[aria-label$="' + thirdSubject + '"]')).not.toBeNull();
+  expect(receipt.textContent).not.toContain('Winter reading');
   await click(m.library_anilist_labels_read());
-  expect(assignmentReads).toBe(1);
-  expect(host.querySelector('[data-mal-outcome]')!.textContent).toContain(m.library_mal_label_current());
+  expect(assignmentReads).toEqual([subject]);
+  expect(receipt.textContent).toContain('Winter reading');
 });
 
 test('refused replacement cannot confirm a retained score review after page navigation', async () => {
@@ -1344,7 +1407,9 @@ test('MAL retains eight observed predecessors, rereads sparse pages and confirms
     m.library_mal_next_page(),
   ]);
   await click(m.library_mal_continue_confirm());
-  expect(host.querySelector('[data-mal-stage="confirm"]')?.textContent).toContain(subject);
+  expect(
+    host.querySelector('[data-mal-stage="confirm"] [data-import-chosen-target] a')?.getAttribute('href'),
+  ).toContain(subject);
   expect(f.applies).toEqual([]);
 });
 

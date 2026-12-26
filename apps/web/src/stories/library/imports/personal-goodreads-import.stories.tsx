@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { GoodreadsImportPage } from '../../../library/personal-goodreads-import/page';
@@ -23,12 +24,14 @@ const sample = [
   '',
 ].join('\r\n');
 const edition = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
+const reprint = '0192f3a0-6c1e-7b2a-a314-00000000aaaa';
 const previous = '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb';
 const illustrated = reviewLiterary[1]!;
 const paperback = title + ' · Paperback';
 function prepareCatalogue() {
   return cataloguePreviews({
     [edition]: { ...reviewBooks[0]!, id: edition, type: 'bf:Instance', labels: { en: paperback } },
+    [reprint]: { ...reviewBooks[0]!, id: reprint, type: 'bf:Instance', labels: { en: paperback } },
     [illustrated.id]: illustrated,
     [previous]: { ...reviewBooks[1]!, id: previous, type: 'bf:Instance' },
   });
@@ -38,7 +41,10 @@ const states = [
   { id: 'reading', label: 'Reading' },
 ];
 
-function fixture(uncertain: boolean): GoodreadsPort {
+function fixture(uncertain: boolean, matchingEditions: boolean): GoodreadsPort {
+  const second = matchingEditions
+    ? { id: reprint, label: paperback }
+    : { id: illustrated.id, label: illustrated.labels.en! };
   let received: Parameters<GoodreadsPort['apply']>[0] | undefined;
   type Choice = { targetId: string; state: string };
   const choices = new Map<string, Choice>();
@@ -71,10 +77,9 @@ function fixture(uncertain: boolean): GoodreadsPort {
                       existingState: added?.targetId === edition ? added.state : null,
                     },
                     {
-                      id: illustrated.id,
-                      label: illustrated.labels.en!,
+                      ...second,
                       states,
-                      existingState: added?.targetId === illustrated.id ? added.state : null,
+                      existingState: added?.targetId === second.id ? added.state : null,
                     },
                   ],
                 },
@@ -126,8 +131,16 @@ function fixture(uncertain: boolean): GoodreadsPort {
   };
 }
 
-function GoodreadsStory({ uncertain = false, catalogue = false }: { uncertain?: boolean; catalogue?: boolean }) {
-  const [port] = useState(() => fixture(uncertain));
+function GoodreadsStory({
+  uncertain = false,
+  catalogue = false,
+  matchingEditions = false,
+}: {
+  uncertain?: boolean;
+  catalogue?: boolean;
+  matchingEditions?: boolean;
+}) {
+  const [port] = useState(() => fixture(uncertain, matchingEditions));
   const [visit] = useState<VndbVisit>(() => {
     const controller = new AbortController();
     return {
@@ -209,6 +222,31 @@ async function upload(canvasElement: HTMLElement) {
 export const CatalogueEditions: Story = {
   args: { catalogue: true },
   play: async ({ canvasElement }) => upload(canvasElement),
+};
+
+export const MatchingEditions: Story = {
+  args: { catalogue: true, matchingEditions: true },
+  play: async ({ canvasElement }) => {
+    await upload(canvasElement);
+    const canvas = within(canvasElement);
+    const first = within(canvas.getByRole('listitem', { name: title }));
+    const options = [edition, reprint];
+    const codes = options.map((id) => shortenIdentifier(id, options));
+    await expect(codes[0]).not.toBe(codes[1]);
+    for (const code of codes) {
+      await userEvent.click(first.getByRole('radio', { name: paperback + ' · ' + code }));
+      await expect(first.getByRole('combobox', { name: m.library_goodreads_state() })).toHaveValue('');
+      await userEvent.selectOptions(first.getByRole('combobox', { name: m.library_goodreads_state() }), 'completed');
+    }
+    await userEvent.click(first.getByRole('button', { name: m.library_goodreads_review_choice() }));
+    await expect(await first.findByRole('button', { name: m.library_goodreads_reviewed() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() }));
+    const selected = canvas.getByRole('link', { name: new RegExp(codes[1]!) });
+    await expect(selected).toHaveAttribute('href', expect.stringContaining(reprint));
+    await expect(
+      canvas.getByRole('button', { name: [m.resource_id_copy(), m.content_edition_id(), codes[1]].join(' · ') }),
+    ).toBeVisible();
+  },
 };
 
 async function review(canvasElement: HTMLElement) {

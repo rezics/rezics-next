@@ -1,6 +1,12 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import { ImportDetails, ImportEmpty, ImportReturn, ImportTarget } from '../personal-list-import/presentation';
+import {
+  ImportLabelReferences,
+  ImportDetails,
+  ImportEmpty,
+  ImportReturn,
+  ImportTarget,
+} from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import { ImportSourceEvidence, ImportSourceOutcome } from '../rich-private-entry/source-confirm';
@@ -88,13 +94,10 @@ function Outcome({
               {row?.tagEvidence?.values.find((source) => source.index === label.value)?.value ?? '#' + label.value} ·{' '}
               {malLabelOutcomeStatus(label.status)}
               {label.reason ? ` · ${label.reason}` : null}
-              {label.labelId || label.assignment ? (
-                <ImportDetails>
-                  <p>
-                    {label.labelId} · {label.assignment?.id} · {label.assignment?.revision}
-                  </p>
-                </ImportDetails>
-              ) : null}
+              <ImportLabelReferences
+                label={label.labelId ? { id: label.labelId } : null}
+                assignment={label.assignment}
+              />
             </li>
           ))}
         </ul>

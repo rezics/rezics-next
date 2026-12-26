@@ -3,7 +3,7 @@ import { ImportChoice, ImportDetails, ImportTarget } from '../personal-list-impo
 import { m } from '../../paraglide/messages.js';
 import type { AniListRow, AniListRowMeta, AniListScoreFormat } from './contract';
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
-import { AniListEvidencePanel } from './fields';
+import { AniListEvidencePanel, AniListVoteTarget } from './fields';
 import {
   aniListCanChooseTarget,
   aniListHasAdmittedStatus,
@@ -260,14 +260,7 @@ export function AniListRowReview({
                         reason: meta.scoreReview.currentVoteReason ?? meta.scoreReview.availabilityReason ?? '',
                       })}
               </p>
-              {meta.scoreReview.targetId ? (
-                <ImportDetails>
-                  <p className="h-auto text-sm [overflow-wrap:anywhere]">
-                    {m.library_anilist_score_target({ target: meta.scoreReview.targetId })}
-                    {meta.scoreReview.identityEpoch ? ` · ${meta.scoreReview.identityEpoch}` : ''}
-                  </p>
-                </ImportDetails>
-              ) : null}
+              <AniListVoteTarget review={meta.scoreReview} />
             </div>
           ) : null}
           <fieldset className="space-y-2" disabled={busy || started}>
