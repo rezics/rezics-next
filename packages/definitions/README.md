@@ -1218,6 +1218,11 @@ Labels belong to `presentation/<declaring-schema-group>/<locale>` under
 locales and 1–80 Unicode code point bound apply recursively. Source labels,
 foreign homes, duplicate contributions and unknown members reject.
 
+From release 1.0.37, entry states describe the activity of the exact profile. A reader sees
+“Want to read” on a book and “Want to play” on a game. Both retain the same `planned` ID and role.
+Use the neutral `legacy-fixed-v1` labels for states shared across activities in a mixed filter.
+A profile-specific selection keeps its own label even when the result is empty.
+
 Unit leaves also accept the closed object `{ label, countForms }`. `label` retains the
 singular label; `countForms` requires `other` and optionally supplies `zero`, `one`,
 `two`, `few` and `many`, each using the same 1–80 code point bound. The binder emits

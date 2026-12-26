@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '観たい'
+      in_progress: '視聴中'
+      completed: '視聴済み'
       paused: '中断'
       dropped: '断念'
     units:
@@ -55,9 +55,9 @@ libraryProfiles:
         owned: '所持'
   anime.season:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '観たい'
+      in_progress: '視聴中'
+      completed: '視聴済み'
       paused: '中断'
       dropped: '断念'
     units:
@@ -77,9 +77,9 @@ libraryProfiles:
         owned: '所持'
   anime.episode:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '観たい'
+      in_progress: '視聴中'
+      completed: '視聴済み'
       paused: '中断'
       dropped: '断念'
     units:
@@ -99,9 +99,9 @@ libraryProfiles:
         owned: '所持'
   anime.film:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '観たい'
+      in_progress: '視聴中'
+      completed: '視聴済み'
       paused: '中断'
       dropped: '断念'
     units:

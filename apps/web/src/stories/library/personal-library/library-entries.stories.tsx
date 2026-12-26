@@ -17,7 +17,7 @@ import {
 import { pickText } from '@rezics/composition';
 import { displayTypeLabel, type Release } from '../../../subject/definitions';
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { libraryStateLabel } from '../../../library/profiles';
+import { libraryAnyStateLabel, libraryStateLabel } from '../../../library/profiles';
 import {
   chapterReaderId,
   prepareLibraryChapter,
@@ -41,7 +41,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-const stateFilterEntry = entries.libraryEntries.find((entry) => entry.state === 'planned')!;
 
 function filteredEntriesPath(title: string): string {
   const row = entries.libraryEntries.find(
@@ -175,12 +174,7 @@ export const StateFilterCleared: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const canvas = within(context.canvasElement);
-    const status = libraryStateLabel(
-      definitions.release as unknown as Release,
-      stateFilterEntry.subject.type,
-      stateFilterEntry.state,
-      getLocale(),
-    )!.text;
+    const status = libraryAnyStateLabel(definitions.release as unknown as Release, 'planned', getLocale())!.text;
     await canvas.findByRole('heading', { name: m.library_tracked_entries_state({ status }) });
     const clear = await canvas.findByRole('link', { name: m.library_clear_state() });
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
@@ -537,6 +531,9 @@ export const StateSelector: Story = {
     await expect(menu.querySelectorAll('a')).toHaveLength(6);
     await expect(menu.querySelector('[aria-current="page"]')).toHaveTextContent(m.library_state_all());
     const planned = menu.querySelector<HTMLAnchorElement>('a[href*="state=planned"]')!;
+    await expect(planned).toHaveTextContent(
+      libraryStateLabel(definitions.release as unknown as Release, 'schema:Movie', 'planned', getLocale())!.text,
+    );
     await expect(planned).toHaveAttribute(
       'href',
       `/${getLocale()}/library?type=schema%3AMovie&state=planned&orderBy=createdAt&direction=asc&layout=list&size=l`,

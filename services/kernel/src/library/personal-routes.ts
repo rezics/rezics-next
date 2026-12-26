@@ -43,6 +43,8 @@ import type { CopyListContext } from './copy-list-context.ts';
 import type { CopyInventory } from './copy-inventory.ts';
 import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
+import { AvatarSummarySchema } from '../content/schemas.ts';
+import { readWorkAudience } from './work-audience.ts';
 import { readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
@@ -190,6 +192,20 @@ function copyInventorySchema() {
     t.Object({ kinds: copyInventoryFacetSchema(), statuses: copyInventoryFacetSchema() }, closed),
   );
 }
+const audienceRole = t.Union([t.Literal('active'), t.Literal('planned')]);
+const audiencePerson = t.Object(
+  {
+    accountId: id,
+    handle: t.String(),
+    displayName: nullable,
+    avatar: AvatarSummarySchema,
+    targetId: nullable,
+    following: t.Union([t.Boolean(), t.Null()]),
+    state: libraryStoredVocabularySchema,
+    label: t.Object({ value: t.String(), language: t.String() }, closed),
+  },
+  closed,
+);
 const recordAudience = t.Union([t.Literal('private'), t.Literal('public')]);
 const recordSelection = {
   scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
@@ -1418,6 +1434,61 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
           command(() => readLibraryRecords(config(), actor, query, job.deadline)),
+        );
+      },
+    )
+    .get(
+      '/v1/workAudience',
+      {
+        query: t.Object(
+          {
+            subjectId: id,
+            role: t.Optional(audienceRole),
+            following: t.Optional(t.Literal('true')),
+            cursor: t.Optional(t.String({ maxLength: 4096 })),
+          },
+          closed,
+        ),
+        response: {
+          200: t.Object(
+            {
+              subjectId: id,
+              groups: t.Array(
+                t.Object(
+                  {
+                    role: audienceRole,
+                    count: t.Integer({ minimum: 0 }),
+                    records: t.Array(audiencePerson, { maxItems: 20 }),
+                    next: nullable,
+                  },
+                  closed,
+                ),
+                { maxItems: 2 },
+              ),
+            },
+            closed,
+          ),
+          ...shelfFailures(),
+        },
+        detail: {
+          operationId: 'library_record.audience',
+          'x-action': 'collection:read',
+          'x-exposure': 'gate:collections',
+          'x-resource-types': ['library.collection'],
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ actor, admission, job, query, request, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return admission.run('normal', job, () =>
+          command(() =>
+            readWorkAudience(
+              { ...config(), actor, deadline: job.deadline },
+              query,
+              languageRanges(request.headers.get('accept-language')),
+            ),
+          ),
         );
       },
     )

@@ -58,15 +58,17 @@ function OmittedKindsNotice({
 }
 
 function ViewerFactsRow({
+  type,
   row,
   question,
   locale,
 }: {
+  type: string;
   row: DiscoveryViewerFact;
   question: DiscoveryViewerQuestion | null;
   locale: string;
 }) {
-  const state = row.entry.state === 'present' ? readerStateText(row.entry.entryState ?? '', locale) : null;
+  const state = row.entry.state === 'present' ? readerStateText(type, row.entry.entryState ?? '', locale) : null;
   const score = row.vote.state === 'present' && question ? displayRating(row.vote.units, question.scale) : null;
   if (!state && score === null) return null;
   return (
@@ -340,7 +342,9 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                 />
               ) : null}
-              {facts ? <ViewerFactsRow row={facts} question={viewerQuestion} locale={locale} /> : null}
+              {facts ? (
+                <ViewerFactsRow type={hit.key.kind} row={facts} question={viewerQuestion} locale={locale} />
+              ) : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">
                   {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}

@@ -11,9 +11,9 @@ inverseProperties:
 libraryProfiles:
   recipe.cooking:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de cuisiner'
+      in_progress: 'Préparation en cours'
+      completed: 'Préparée'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:

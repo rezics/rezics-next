@@ -57,7 +57,7 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     const authorization = viewerCredential(request);
     if ((sessionSubject(request) ?? null) !== data.viewer || (!data.accountId && (!authorization || !data.viewer)))
       throw new Error('Library reader changed');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale(request) ?? 'en';
     const client = kernelClient(locale);
     const query = {
       scope: data.scope,
@@ -106,15 +106,19 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     const states = new Map<string, string>();
     for (const profile of Object.values(release?.libraryProfiles ?? {})) {
       for (const state of profile.entryStateSet?.states ?? []) {
+        if (states.has(state.id) && profile.id !== 'legacy-fixed-v1') continue;
         const label = localizedLibraryLabel(state.labels, locale)?.text;
-        if (label && !states.has(state.id)) states.set(state.id, label);
+        if (label) states.set(state.id, label);
       }
     }
     return {
       states: [...states],
       records,
       next: result.data.next,
-      stateLabel: data.state && release ? (libraryAnyStateLabel(release, data.state, locale)?.text ?? null) : null,
+      stateLabel:
+        data.state && release
+          ? (libraryAnyStateLabel(release, data.state, locale, data.profileId)?.text ?? null)
+          : null,
     };
   });
 

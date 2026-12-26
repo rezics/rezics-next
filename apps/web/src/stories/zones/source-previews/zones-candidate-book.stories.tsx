@@ -5,6 +5,8 @@ import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { collectionItemCount } from '../../../shell/collection-item-count';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { readerStateText } from '../../../shell/reader-facts';
 import { m } from '../../../paraglide/messages.js';
 import { BOOK_CANDIDATE_SUBJECT_IDS, BOOK_CANDIDATE_ZONE_IDS, bookZoneName } from '../../../zones/candidates/book';
 
@@ -93,7 +95,7 @@ export const CreateFirstCollection: Story = {
     });
     await waitFor(() => expect(opener).toHaveAttribute('data-add-to-collection'));
     const shelf = await page.findByRole('combobox', { name: m.library_subject_entry() });
-    await expect(shelf).toHaveTextContent(m.library_state_completed());
+    await expect(shelf).toHaveTextContent(readerStateText('schema:Book', 'completed', getLocale())!);
     await expect(canvasElement).not.toHaveTextContent(m.subject_rating_control_preparing());
     await expect(canvasElement).not.toHaveTextContent(m.subject_synopsis_unavailable());
     await expect(canvasElement).toHaveTextContent('A poetic novella');

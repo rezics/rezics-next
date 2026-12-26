@@ -21,9 +21,9 @@ inverseProperties:
 libraryProfiles:
   book.reading:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to read'
+      in_progress: 'Currently reading'
+      completed: 'Read'
       paused: 'Paused'
       dropped: 'Dropped'
     units:
@@ -44,9 +44,9 @@ libraryProfiles:
         owned: 'Owned'
   book.edition:
     states:
-      planned: 'Planned'
-      in_progress: 'In progress'
-      completed: 'Completed'
+      planned: 'Want to read'
+      in_progress: 'Currently reading'
+      completed: 'Read'
       paused: 'Paused'
       dropped: 'Dropped'
     units:

@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de voir'
+      in_progress: 'Visionnage en cours'
+      completed: 'Vu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -57,9 +57,9 @@ libraryProfiles:
         owned: 'Possédé'
   anime.season:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de voir'
+      in_progress: 'Visionnage en cours'
+      completed: 'Vu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -81,9 +81,9 @@ libraryProfiles:
         owned: 'Possédé'
   anime.episode:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de voir'
+      in_progress: 'Visionnage en cours'
+      completed: 'Vu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:
@@ -105,9 +105,9 @@ libraryProfiles:
         owned: 'Possédé'
   anime.film:
     states:
-      planned: 'Prévu'
-      in_progress: 'En cours'
-      completed: 'Terminé'
+      planned: 'Envie de voir'
+      in_progress: 'Visionnage en cours'
+      completed: 'Vu'
       paused: 'En pause'
       dropped: 'Abandonné'
     units:

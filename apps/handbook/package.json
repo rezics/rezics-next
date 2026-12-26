@@ -13,6 +13,7 @@
     "@astrojs/markdown-satteri": "0.5.1",
     "@astrojs/starlight": "0.43.4",
     "@types/node": "26.6.12",
-    "astro": "7.5.3"
+    "astro": "7.5.3",
+    "cf": "1.4.0"
   }
 }

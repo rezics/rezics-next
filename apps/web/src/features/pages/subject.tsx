@@ -1751,7 +1751,12 @@ export function SubjectPage({
       ? libraryProfile(releasedDefinitions, read.subject.type)
       : undefined;
   const audience = read && audienceProfile?.entryStateSet && (
-    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} />
+    <WorkAudienceStatus
+      subjectId={read.subject.id}
+      locale={locale}
+      profile={audienceProfile}
+      title={subjectPageTitle(page, locale)}
+    />
   );
   const seriesOrigin =
     bookParts && !framed && visitReturn && mangaSubject?.type === 'schema:PublicationVolume'

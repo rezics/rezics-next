@@ -23,7 +23,7 @@ export type LibraryUnitPresentation = {
   dimension?: string;
 };
 export type LibraryStateRole = NonNullable<ProfileState['role']>;
-export type LibraryStateChoice = { id: string; label: LibraryLabel };
+export type LibraryStateChoice = { id: string; label: LibraryLabel; sharedLabel?: LibraryLabel };
 
 export type LibraryChoices = {
   states: { id: string; role?: LibraryStateRole }[];
@@ -87,13 +87,20 @@ export function libraryChoices(release: Release, type: string): LibraryChoices |
 /** The accepting type's writable entry states, in the order declared by its current profile. */
 export function libraryStateOptions(release: Release, type: string, locale: string): LibraryStateChoice[] {
   const states = libraryProfile(release, type)?.entryStateSet?.states ?? [];
-  return states.map((state) => ({
-    id: state.id,
-    label:
-      localizedLibraryLabel(state.labels, locale) ??
-      libraryStateLabel(release, type, state.id, locale) ??
-      ({ text: m.library_other({}, { locale: locale as Locale }), lang: locale } satisfies LibraryLabel),
-  }));
+  const legacy = legacyProfile(release);
+  return states.map((state) => {
+    const fixed = legacy && index(legacy).states.get(state.id);
+    const sharedLabel =
+      state.role && fixed?.role === state.role ? localizedLibraryLabel(fixed.labels, locale) : undefined;
+    return {
+      id: state.id,
+      label: localizedLibraryLabel(state.labels, locale) ?? {
+        text: m.library_other({}, { locale: locale as Locale }),
+        lang: locale,
+      },
+      ...(sharedLabel && { sharedLabel }),
+    };
+  });
 }
 
 // A filtered command may span types and pages. Presentation type and visible rows
@@ -108,7 +115,10 @@ export function collectionStatusChoices(release: Release, locale: string): Libra
     for (const choice of libraryStateOptions(release, type, locale)) {
       const existing = choices.get(choice.id);
       if (!existing) choices.set(choice.id, choice);
-      else if (existing.label.text !== choice.label.text) existing.label = { text: choice.id, lang: locale };
+      else if (existing.label.text !== choice.label.text) {
+        if (existing.sharedLabel && choice.sharedLabel) existing.label = existing.sharedLabel;
+        else choices.set(choice.id, { id: choice.id, label: { text: choice.id, lang: locale } });
+      }
     }
   }
   const labels = new Set<string>();
@@ -191,19 +201,36 @@ export function libraryStateLabel(
   return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
-/** Resolve a filter title without a subject type by searching released profiles, then the fixed legacy vocabulary. */
-export function libraryAnyStateLabel(release: Release, stateId: string, locale: string): LibraryLabel | undefined {
+/** Shelf filters belong to the selected type even if no results are visible. */
+export function shelfFilterLabels(release: Release, type: string | undefined, locale: string): Record<string, string> {
+  const profile = (type ? libraryProfile(release, type) : undefined) ?? legacyProfile(release);
+  return Object.fromEntries(
+    (profile?.entryStateSet?.states ?? []).flatMap(({ id, labels }) => {
+      const label = localizedLibraryLabel(labels, locale);
+      return label ? [[id, label.text] as const] : [];
+    }),
+  );
+}
+
+// An untyped filter covers all media, including entries on later pages.
+export function libraryAnyStateLabel(
+  release: Release,
+  stateId: string,
+  locale: string,
+  profileId?: string,
+): LibraryLabel | undefined {
   const profiles = release.libraryProfiles;
   if (!profiles) return undefined;
-  for (const [id, profile] of Object.entries(profiles)) {
-    if (id === 'legacy-fixed-v1') continue;
+  const preferred = profileId && Object.hasOwn(profiles, profileId) ? profiles[profileId] : undefined;
+  const current = preferred && index(preferred).states.get(stateId);
+  if (current) return localizedLibraryLabel(current.labels, locale);
+  const common = libraryLegacyStateLabel(release, stateId, locale);
+  if (common || profileId) return common;
+  for (const profile of Object.values(profiles)) {
     const state = index(profile).states.get(stateId);
-    const label = state ? localizedLibraryLabel(state.labels, locale) : undefined;
-    if (label) return label;
+    if (state) return localizedLibraryLabel(state.labels, locale);
   }
-  const legacy = profiles['legacy-fixed-v1'];
-  const state = legacy ? index(legacy).states.get(stateId) : undefined;
-  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
+  return undefined;
 }
 
 /** Resolve a legacy value when its subject type is unavailable. */

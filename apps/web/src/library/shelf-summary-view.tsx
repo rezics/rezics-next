@@ -65,20 +65,22 @@ export function ShelfStateFilter({
   locale,
   view,
   stateLabel,
+  filterLabels,
   interactive = false,
 }: {
   summary?: ShelfSummaryPresentation | undefined;
   locale: string;
   view: ShelfPresentationIntent;
   stateLabel?: string | undefined;
+  filterLabels?: Record<string, string> | undefined;
   interactive?: boolean;
 }) {
   const labels = {
-    in_progress: m.library_state_in_progress(),
-    planned: m.library_state_planned(),
-    completed: m.library_state_completed(),
-    paused: m.library_state_paused(),
-    dropped: m.library_state_dropped(),
+    in_progress: filterLabels?.in_progress ?? m.library_state_in_progress(),
+    planned: filterLabels?.planned ?? m.library_state_planned(),
+    completed: filterLabels?.completed ?? m.library_state_completed(),
+    paused: filterLabels?.paused ?? m.library_state_paused(),
+    dropped: filterLabels?.dropped ?? m.library_state_dropped(),
   };
   const states = Object.keys(labels) as (keyof typeof labels)[];
   const selected = states.find((state) => state === view.state);

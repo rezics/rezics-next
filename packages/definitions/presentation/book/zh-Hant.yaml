@@ -21,9 +21,9 @@ inverseProperties:
 libraryProfiles:
   book.reading:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想讀'
+      in_progress: '正在讀'
+      completed: '已讀'
       paused: '暫停'
       dropped: '放棄'
     units:
@@ -43,9 +43,9 @@ libraryProfiles:
         owned: '擁有'
   book.edition:
     states:
-      planned: '計劃'
-      in_progress: '進行中'
-      completed: '已完成'
+      planned: '想讀'
+      in_progress: '正在讀'
+      completed: '已讀'
       paused: '暫停'
       dropped: '放棄'
     units:

@@ -35,30 +35,19 @@ when rendering, preserving section links and the source files.
 Its content comes from [the product guide](../../docs/products/index.md). A push, merge or pull
 request never starts this workflow.
 
-### One-time setup
-
-1. Create a [Direct Upload project](https://developers.cloudflare.com/pages/get-started/direct-upload/)
-   named `rezics-docs` with production branch `dev`. Leave Git integration disconnected. With an
-   authenticated Cloudflare account and the dependencies installed, run from the repository root.
-
-   ```sh
-   apps/web/node_modules/.bin/wrangler pages project create rezics-docs --production-branch dev
-   ```
-
-2. In the repository's GitHub settings, create the `handbook` environment. Restrict deployments
-   to the `dev` branch. Add the environment secrets `CLOUDFLARE_ACCOUNT_ID` and
-   `CLOUDFLARE_API_TOKEN`. Scope the [token](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/)
-   to **Cloudflare Pages → Edit** for the destination account.
-3. In Cloudflare Pages, open `rezics-docs` and use [Custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/)
-   to attach `docs.rezics.com`. Follow the DNS instructions for that zone. The workflow leaves
-   domain settings unchanged.
+The [static Worker](cloudflare.config.ts) serves the output directory at `docs.rezics.com`. Astro generates
+permanent redirects to each article's canonical URL. Missing articles use the Starlight error page and HTTP 404.
+Pagefind runs in the reader's browser.
 
 ### Release a revision
 
-Once the workflow is on the default branch, open **Actions → Deploy handbook → Run workflow**.
-Select `dev`. Check **Build and check the handbook without uploading to Cloudflare** for a rehearsal.
-Leave it unchecked to publish the selected revision. The workflow checks the static home page,
-search files and sitemap before uploading. A production run also checks the Pages production branch.
+Open **Actions → Deploy handbook → Run workflow** and select `dev`. Check **Build and check the handbook
+without uploading to Cloudflare** to exercise the build and the CLI upload preview without credentials.
+Leave it unchecked to deploy. The workflow checks the home page, 404 page, redirects, search files and sitemap
+before upload. It compares the live home page, search metadata and sitemap with the built files after activation.
 
-Wrangler prints the deployment URL in the run log. Open the guide, search for Inventory and
-follow its link to Library. After the custom domain is active, use `https://docs.rezics.com`.
+For a local rehearsal, build first, then run `bun scripts/publish-static-worker.ts handbook --dry-run` from
+the repository root. See [static Worker releases](../../docs/development/README.md#static-worker-releases)
+for the environment, domain and rollback procedures.
+
+After a release, open [the guide](https://docs.rezics.com), search for Inventory and follow its link to Library.

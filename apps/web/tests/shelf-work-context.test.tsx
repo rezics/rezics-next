@@ -119,7 +119,8 @@ test('actual label shelf list, grid and table retain context, state and progress
       );
       expect(output.match(/data-slot="shelf-work-context"/g)).toHaveLength(3);
       expect(output).toContain('Director');
-      expect(output).toContain('In progress');
+      expect(output).toContain('Currently reading');
+      expect(output).toContain('Currently watching');
       expect(output).toContain('data-slot="tombstone"');
       expect(output).not.toContain(`/subjects/${entries[4]!.subjectId}/`);
       expect(output).not.toContain('href=""');
@@ -236,8 +237,8 @@ test('an uncertain state action leaves the last received value as the reader sta
   );
   const record = output.slice(output.indexOf('data-received-entry-record'));
 
-  expect(record).toContain('In progress');
+  expect(record).toContain('Currently reading');
   expect(record).toContain(m.library_entry_reading_state_unknown());
   expect(record).toContain(m.library_entry_reading_last_received());
-  expect(record).not.toContain('Completed');
+  expect(record).not.toContain('>Read<');
 });
