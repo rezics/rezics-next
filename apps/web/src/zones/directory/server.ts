@@ -1,5 +1,5 @@
 import type { ZoneDirectoryPage } from '@rezics/client';
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { capturePageRead, pageReadError, PageReadError } from '../../features/pages/page-read-failure';
@@ -15,7 +15,11 @@ import {
   type ZoneDirectorySearch,
 } from './role';
 
-async function publicDirectoryZoneId(role: DirectoryZoneRole | 'catalogue' | 'books', locale: string, signal: AbortSignal) {
+async function publicDirectoryZoneId(
+  role: DirectoryZoneRole | 'catalogue' | 'books',
+  locale: string,
+  signal: AbortSignal,
+) {
   const id = configuredDirectoryZoneId(env as DirectoryZoneEnvironment, role);
   if (!id) return;
   const client = kernelClient(locale, undefined, anonymousZoneFetch);
@@ -72,11 +76,11 @@ export const loadCatalogueZoneId = createServerFn({ method: 'GET' }).handler(asy
 export type BooksZone = { kind: 'builtin' } | { kind: 'zone'; id: string } | { kind: 'unavailable' };
 
 /** An explicit binding never widens to the built-in catalogue if its host disappears. */
-export async function resolveBooksZone(locale: string, signal: AbortSignal): Promise<BooksZone> {
+export const resolveBooksZone = createServerOnlyFn(async (locale: string, signal: AbortSignal): Promise<BooksZone> => {
   if ((env as DirectoryZoneEnvironment).BOOKS_ZONE_ID === undefined) return { kind: 'builtin' };
   const id = await publicDirectoryZoneId('books', locale, signal);
   return id ? { kind: 'zone', id } : { kind: 'unavailable' };
-}
+});
 
 export const loadBooksZone = createServerFn({ method: 'GET' }).handler(async () => {
   setResponseHeader('cache-control', 'private, no-store');
