@@ -198,6 +198,15 @@ binds the ordered originals and lookahead, release and original enrollment. No r
 missing baseline. An ambiguous write can restart from the retained key or original predecessor.
 Account inventory, creation windows, receiver ACK, writer settlement and live disclosure still run.
 
+A mixed scan can record a full empty span just before a Subject is created. If replay now encounters
+a key, [reopen the same homes](public-filter-source-binding-replay-empty-homes.sql) only for an
+original scan starting at a home boundary. Seek at most 17 keys in route order. At most 16 may be
+present. Each must have a creation on the original owner after enrollment, with the pinned checkpoint,
+write transaction and single intact creation event for that Subject. Reserve the span again and six
+probes per key including lookahead. A full lookahead or missing proof blocks replay. Recompute the
+original receipt from the ordered owner epochs. The later creation window still processes those keys
+and must settle before publication. Held inventories and nonempty receipts keep their own checks.
+
 A mixed worker keeps its scheduler lease only while the same repair job makes progress and the
 original deadline has room for another turn. Every verified cursor remains durable. The worker
 releases the lease for a changed locator or retry, and a lost delivery recovers from the expired

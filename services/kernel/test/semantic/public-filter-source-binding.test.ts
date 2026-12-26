@@ -1,6 +1,7 @@
 import { runCommand } from '../../src/command/command.ts';
 import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
 import { CommandUnavailableError } from '../../src/access/unavailable.ts';
+import { nativeSourceQuery } from '../../src/database/native-source-query.ts';
 import { createPool, withConnection, withQueryAccounting } from '../../src/database/pool.ts';
 import type { PoolClient } from 'pg';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -17,6 +18,9 @@ import type { DiscoveryConsumerCaptureInput } from '../../src/search/discovery-a
 import * as discoveryFilter from '../../src/search/discovery-filter.ts';
 import { admitText } from '../../src/search/text.ts';
 import lookupDefinition from '../../src/semantic/public-filter-source-binding-lookup.sql';
+import { publicFilterCreationConsumer } from '../../src/semantic/public-filter-creation-consumer.ts';
+import replayEmptyHomes from '../../src/semantic/public-filter-source-binding-replay-empty-homes.sql';
+import repairSourceScan from '../../src/semantic/public-filter-source-binding-repair-source-scan.sql';
 import { checkGrowth, seed } from '../support/growth.ts';
 import { publicationJob } from './support/public-filter-binding.ts';
 import { expect, spyOn, test } from 'bun:test';
@@ -2480,7 +2484,22 @@ test('native Source replays its original creation window after the same home adv
       step: page.frontier,
       receipts: [],
     });
-    const openHome = 40;
+    const openHome = partitionOf(routeOf(author)!) === 40 ? 41 : 40;
+    const span = { partition_no: openHome, through: openHome };
+    const empty = await nativeSourceQuery(f.db.pool, repairSourceScan, {
+      ...span,
+      after_route: openHome * 16,
+      after_id: '00000000-0000-0000-0000-000000000000',
+    });
+    expect(empty).toMatchObject([{ partition_no: openHome, subject_id: null }]);
+    const bootstrap = request.bootstrap.slice(2);
+    const reopenEmpty = (lookahead = 17) =>
+      nativeSourceQuery(f.db.pool, replayEmptyHomes, {
+        ...span,
+        bootstrap,
+        consumer: publicFilterCreationConsumer(bootstrap),
+        lookahead,
+      });
     const changedHomes = [openHome - 2, openHome - 1];
     const appendUnrelated = (partition: number) =>
       runCommand(f.db.pool, { maintenance: true, partition }, async () => ({
@@ -2508,6 +2527,11 @@ test('native Source replays its original creation window after the same home adv
     while (partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, String(nextKey)).route) !== openHome)
       nextKey++;
     const second = await f.create('schema:Person', {}, String(nextKey));
+
+    // A mixed reader may have retained this empty range before either
+    // creation. A full lookahead cannot establish that all keys are covered.
+    expect(await reopenEmpty()).toEqual(empty);
+    expect(await reopenEmpty(2)).toEqual([]);
 
     let checkedRange = false;
     let frontier: string | null = page.frontier;
@@ -2680,6 +2704,7 @@ test('native Source replays its original creation window after the same home adv
     expect(closed.rows).toEqual([{ verified_home: openHome }]);
     const windowRequest = { ...read, predecessor: fallbackPredecessor };
     await setNativePartitionEpochForFixture(f.db, openHome, 2);
+    expect(await reopenEmpty()).toEqual([]);
     expect(await recovered.readRepairStep(windowRequest, readContext())).toMatchObject({
       status: 'unavailable',
       reason: 'owner_unavailable',
@@ -2708,6 +2733,7 @@ test('native Source replays its original creation window after the same home adv
       status: 'unavailable',
       reason: 'owner_unavailable',
     });
+    expect(await reopenEmpty()).toEqual([]);
     const positions: bigint[] = [];
     const firstMixedHome = 4000;
     const accountHome = firstMixedHome + 47;
