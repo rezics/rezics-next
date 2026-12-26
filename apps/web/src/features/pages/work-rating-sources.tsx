@@ -11,7 +11,7 @@ export type WorkRatingSource = {
   name: string;
   question: RatingQuestion;
   figure: Figure;
-  /** Only a configured, disclosed work question supplies a voting destination. */
+  /** A disclosed question can target the exact Work or the release selected on its own page. */
   answerTarget?: string;
 };
 export type WorkRatingSources = {

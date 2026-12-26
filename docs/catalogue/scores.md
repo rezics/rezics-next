@@ -18,8 +18,15 @@ The named members are the population for that figure. Following the community or
 does not establish that your vote counts in that population. An admitted question can have zero ratings.
 Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
 Reopen that question to edit or confirm a clear. The cover keeps the separate overall rating.
-For example, 8.5/10 for a book and 4/4 for a question about its translation can coexist. A question
-defined for a specific release belongs on that release.
+For example, 8.5/10 for a book and 4/4 for how distinct its two narrators sound can coexist.
+
+To rate a translation, open its edition and choose **Rate this edition**. Check the translator,
+ISBN or Subject identifier. For software, open the precise version and choose **Rate this release**.
+Use the current Realm or choose a community you have joined. Select an active release question
+whose wording fits this version. A page can have no matching questions even when another page follows.
+Realm managers maintain these questions under Publishing. The directory can span books and software.
+Return to the same edition or release, community and question to reopen the answer. A title match
+never transfers a vote between versions.
 
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer

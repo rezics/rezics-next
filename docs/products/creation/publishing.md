@@ -40,11 +40,15 @@ Save the correction, choose **Review outline change**, then **Use this version i
 outline**. This updates the selected placement. To show the correction to readers, review
 and publish the next release. Check **Publication history** to find an earlier release.
 
-## Withdraw the opening
+## Hide the entire book or withdraw a chapter release
 
-Choose **Review opening withdrawal**, then **Withdraw opening** to suspend public access to
-the opening and chapters. This keeps your latest draft and releases. Publishing the opening
-again can make earlier releases accessible.
+- In **Book opening**, choose **Hide entire book…**. Check the published title, which may differ
+  from the one in your draft. **Hide book and all releases** stops access to the opening and
+  every chapter, even from old links. Your draft and releases stay saved. Publishing the
+  opening again can restore access.
+- In **Prepare and publish**, choose **Withdraw current chapter release…** to remove the current
+  contents from discovery. Review the listed chapters and confirm. The opening keeps its
+  visibility. Existing chapter links still depend on current access.
 
 ## Include an existing Post
 
