@@ -563,12 +563,19 @@ export function HostedPublicationPointView({
               <GamebookReleaseError
                 locale={locale}
                 problem={state.error.gamebook}
-                source={state.chapter?.item.occurrenceId === state.error.gamebook.occurrenceId &&
-                  state.chapter.revisionId === state.owner.headRevisionId ? {
-                  catalogueId: state.owner.catalogueId, revision: state.chapter.revisionId,
-                  viewer: visit.viewer, current: visit.isCurrent,
-                  bookHref: state.owner.threadId === null ? localizeHref(visit.editorHref, { locale }) : undefined,
-                } : undefined}
+                source={
+                  state.chapter?.item.occurrenceId === state.error.gamebook.occurrenceId &&
+                  state.chapter.revisionId === state.owner.headRevisionId
+                    ? {
+                        catalogueId: state.owner.catalogueId,
+                        revision: state.chapter.revisionId,
+                        viewer: visit.viewer,
+                        current: visit.isCurrent,
+                        bookHref:
+                          state.owner.threadId === null ? localizeHref(visit.editorHref, { locale }) : undefined,
+                      }
+                    : undefined
+                }
                 title={(id) => (state.chapter?.item.occurrenceId === id ? state.chapter.item.title : undefined)}
               />
             ) : phase === 'rejected' ? (

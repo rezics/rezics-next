@@ -84,32 +84,52 @@ export function ManuscriptOutlineEditor({
   const base = canonical?.kind === 'chapter' ? canonical.placement : undefined;
   const language = base?.sourceJump?.language;
   const translated = !!language && language !== base?.language;
-  const [resolved, setResolved] = useState<{ revision: string; occurrenceId: string; selection: ManuscriptSelection | null }>();
+  const [resolved, setResolved] = useState<{
+    revision: string;
+    occurrenceId: string;
+    selection: ManuscriptSelection | null;
+  }>();
   const locale = binding.locale;
   useEffect(() => {
     if (!translated || !language || !base || !current()) return;
     const request = new AbortController();
     const { signal } = request;
-    const data = { catalogueId, revisionId: revision, occurrenceId, expectedViewer: owner.viewer, query: { language }, locale };
-    void readHostedDraftLanguages({ data, signal }).catch(() => null).then((result) => {
-      if (signal.aborted || !current()) return;
-      const row = result?.ok && 'occurrence' in result.value ? result.value.occurrence : null;
-      const target = row?.target;
-      const selection: ManuscriptSelection | null =
-        row && row.selectedLanguage === language && target && 'documentId' in target && target.catalogueId === catalogueId
-          ? {
-              kind: 'chapter',
-              catalogueId,
-              documentId: target.documentId,
-              placement: { ...base, language, title: row.title, target, translation: true },
-            }
-          : null;
-      setResolved({ revision, occurrenceId, selection });
-    });
+    const data = {
+      catalogueId,
+      revisionId: revision,
+      occurrenceId,
+      expectedViewer: owner.viewer,
+      query: { language },
+      locale,
+    };
+    void readHostedDraftLanguages({ data, signal })
+      .catch(() => null)
+      .then((result) => {
+        if (signal.aborted || !current()) return;
+        const row = result?.ok && 'occurrence' in result.value ? result.value.occurrence : null;
+        const target = row?.target;
+        const selection: ManuscriptSelection | null =
+          row &&
+          row.selectedLanguage === language &&
+          target &&
+          'documentId' in target &&
+          target.catalogueId === catalogueId
+            ? {
+                kind: 'chapter',
+                catalogueId,
+                documentId: target.documentId,
+                placement: { ...base, language, title: row.title, target, translation: true },
+              }
+            : null;
+        setResolved({ revision, occurrenceId, selection });
+      });
     return () => request.abort();
   }, [base, catalogueId, current, language, locale, occurrenceId, owner.viewer, revision, translated]);
-  const selection = !translated ? canonical :
-    resolved?.revision === revision && resolved.occurrenceId === occurrenceId ? resolved.selection : undefined;
+  const selection = !translated
+    ? canonical
+    : resolved?.revision === revision && resolved.occurrenceId === occurrenceId
+      ? resolved.selection
+      : undefined;
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
   if (selection === undefined) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
   if (!selection)
@@ -210,10 +230,11 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
   );
 }
 
-type WorkspaceProps = ManuscriptBinding & BookEntry & {
-  owner?: HostedOwnedBook;
-  point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
-};
+type WorkspaceProps = ManuscriptBinding &
+  BookEntry & {
+    owner?: HostedOwnedBook;
+    point?: { selection: ManuscriptSelection; current: () => boolean; back: (refresh: boolean) => void };
+  };
 
 function ManuscriptWorkspace(props: WorkspaceProps) {
   const { owner, viewer, source, locale, point } = props;

@@ -183,14 +183,30 @@ export function BookPublicationSelection({
           locale={locale}
           title={chapterTitle}
           problem={problem}
-          source={owner ? { catalogueId: structure.catalogueId, revision: structure.revision,
-            viewer: owner.viewer, current: controller.current, bookHref: manuscriptHref } : undefined}
-          action={excluded && positions.has(excluded) && !state.selectedOccurrences.has(excluded) ? (
-            <Button type="button" disabled={disabled} variant="outline" className="ui-control mt-2 h-auto whitespace-normal text-foreground"
-              onClick={() => controller.toggleOccurrence(excluded, true)}>
-              {m.studio_book_release_chapter({ title: chapterTitle(excluded)! }, options)}
-            </Button>
-          ) : null}
+          source={
+            owner
+              ? {
+                  catalogueId: structure.catalogueId,
+                  revision: structure.revision,
+                  viewer: owner.viewer,
+                  current: controller.current,
+                  bookHref: manuscriptHref,
+                }
+              : undefined
+          }
+          action={
+            excluded && positions.has(excluded) && !state.selectedOccurrences.has(excluded) ? (
+              <Button
+                type="button"
+                disabled={disabled}
+                variant="outline"
+                className="ui-control mt-2 h-auto whitespace-normal text-foreground"
+                onClick={() => controller.toggleOccurrence(excluded, true)}
+              >
+                {m.studio_book_release_chapter({ title: chapterTitle(excluded)! }, options)}
+              </Button>
+            ) : null
+          }
         />
       ) : null}
     </div>

@@ -24,7 +24,12 @@ import { chapterEditor } from './chapter-editor';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
 import { focusStoryBlock, sourceMarker } from './narrata-source-address';
 import { TrialActions, TrialHost } from './narrata-trial-entry';
-import { hostedBookNative, hostedDraftPointNative, hostedOutlineWindowNative, hostedRootAppendNative } from './hosted-actions';
+import {
+  hostedBookNative,
+  hostedDraftPointNative,
+  hostedOutlineWindowNative,
+  hostedRootAppendNative,
+} from './hosted-actions';
 import {
   sameHostedTarget,
   sameHostedViewer,
@@ -127,10 +132,7 @@ function BookLinks({
           {manuscriptCopy[locale].newChapter}
         </ShellPathLink>
       ) : null}
-      <ShellPathLink
-        className="studio-skip min-h-11 font-semibold"
-        {...manuscriptBookLink(href)}
-      >
+      <ShellPathLink className="studio-skip min-h-11 font-semibold" {...manuscriptBookLink(href)}>
         {manuscriptCopy[locale].openBook}
       </ShellPathLink>
       <a className="studio-skip" href={href + '&points=1'}>
@@ -182,7 +184,10 @@ function Editor({
       documentId: () => visit.snapshot().saved?.documentId ?? selection.documentId,
       body() {
         const draft = visit.snapshot();
-        return draft.phase === 'editing' && draft.snapshot === 'ready' && !draft.uploading && draft.error?.kind !== 'stale'
+        return draft.phase === 'editing' &&
+          draft.snapshot === 'ready' &&
+          !draft.uploading &&
+          draft.error?.kind !== 'stale'
           ? draft.working.body
           : null;
       },
@@ -205,7 +210,10 @@ function Editor({
     const observer = new MutationObserver(focus);
     observer.observe(canvas, { childList: true, subtree: true });
     const frame = requestAnimationFrame(focus);
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [visit, placement, phase, saved, dirty]);
   const title = placementTitle ?? placement?.title ?? saved?.title ?? '';
   const alreadyPinned = saved && placement && sameHostedTarget(saved, placement.target);
@@ -244,13 +252,8 @@ function Editor({
   const form = useRef<HTMLFormElement>(null);
   const copyNotice = useRef<HTMLDivElement>(null);
   const imageSource = state.copiedFrom ?? saved;
-  const renderImage = useManuscriptImages(
-    binding,
-    published || state.placed ? null : imageSource,
-    visit.isCurrent,
-  );
-  const placementDirty =
-    placementTitle !== undefined && !state.placed && title !== (placement?.title ?? saved?.title);
+  const renderImage = useManuscriptImages(binding, published || state.placed ? null : imageSource, visit.isCurrent);
+  const placementDirty = placementTitle !== undefined && !state.placed && title !== (placement?.title ?? saved?.title);
   const imageUploads = useMemo(
     () => (selection.kind === 'create' ? {} : manuscriptUploader(visit, binding, selection.catalogueId)),
     [visit, binding, selection],
@@ -259,7 +262,11 @@ function Editor({
     if (!visit.isCurrent()) return;
     const target = visit.savedTarget();
     visit.dispose();
-    onBack(stale || visit.outlineAdvanced || (placement ? Boolean(state.placed) : state.acknowledged), target?.revisionId, target?.documentId);
+    onBack(
+      stale || visit.outlineAdvanced || (placement ? Boolean(state.placed) : state.acknowledged),
+      target?.revisionId,
+      target?.documentId,
+    );
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
@@ -267,9 +274,7 @@ function Editor({
     else if (visit.isCurrent()) reopen();
   };
   const departure = useAuthoringDeparture(
-    () =>
-      visit.isCurrent() &&
-      (visit.snapshot().dirty || visit.snapshot().uploading || unresolved() || placementDirty),
+    () => visit.isCurrent() && (visit.snapshot().dirty || visit.snapshot().uploading || unresolved() || placementDirty),
     unresolved,
     id,
     discard,
@@ -352,21 +357,31 @@ function Editor({
   const editable = !published && !done && !loading && phase !== 'failed-read';
   const recover = editable && !busy && dirty && stale && visit.isCurrent();
   const changedAfterSave = phase === 'failed-read' && stale && state.acknowledged && selection.kind !== 'create';
-  const editLatest = stale && visit.savedTarget() && selection.kind !== 'create' ? (
-    <Button
-      type="button"
-      className="ui-control w-fit"
-      variant="outline"
-      disabled={uploading || snapshot === 'pending'}
-      onClick={() => {
-        afterDiscard.current = 'reopen';
-        departure.requestDiscard(discard);
-      }}
-    >
-      {opening ? m.studio_workspace_reload({}, options) : m.studio_release_edit_draft({}, options)}
-    </Button>
-  ) : null;
-  const canReview = !placement?.translation && saved && !dirty && !uploading && !stale && !alreadyPinned && !done && !review && !history;
+  const editLatest =
+    stale && visit.savedTarget() && selection.kind !== 'create' ? (
+      <Button
+        type="button"
+        className="ui-control w-fit"
+        variant="outline"
+        disabled={uploading || snapshot === 'pending'}
+        onClick={() => {
+          afterDiscard.current = 'reopen';
+          departure.requestDiscard(discard);
+        }}
+      >
+        {opening ? m.studio_workspace_reload({}, options) : m.studio_release_edit_draft({}, options)}
+      </Button>
+    ) : null;
+  const canReview =
+    !placement?.translation &&
+    saved &&
+    !dirty &&
+    !uploading &&
+    !stale &&
+    !alreadyPinned &&
+    !done &&
+    !review &&
+    !history;
   const destination = state.created ?? owner;
   const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : copy.reviewAddition;
   const reviewControl = canReview ? (
@@ -425,10 +440,16 @@ function Editor({
             {m.studio_books_reopen({}, options)}
           </a>
         ) : (
-          <Button className="ui-control" type="button" variant="outline" ref={back} onClick={() => {
-            afterDiscard.current = 'leave';
-            departure.requestDiscard(discard);
-          }}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            ref={back}
+            onClick={() => {
+              afterDiscard.current = 'leave';
+              departure.requestDiscard(discard);
+            }}
+          >
             {fromChapterList ? (
               <>
                 <ArrowLeft aria-hidden="true" />
@@ -515,7 +536,11 @@ function Editor({
         </div>
       ) : null}
       {recover ? (
-        <div ref={failure} tabIndex={-1} className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4">
+        <div
+          ref={failure}
+          tabIndex={-1}
+          className="studio-stack scroll-mt-20 rounded-md focus-visible:outline-offset-4"
+        >
           <ManuscriptRecovery visit={visit} state={state} locale={locale} />
           {editLatest}
         </div>
@@ -526,166 +551,190 @@ function Editor({
           restore={() => caret.restore({ preventScroll: true })}
           bookHref={bookHref}
           disabled={!canPreview || stale}
-          binding={placement && saved && selection.kind === 'chapter' ? {
-            locale, viewer: binding.viewer, current: visit.isCurrent, publicationId: owner?.item.publicationId,
-            outline: { catalogueId: selection.catalogueId, revision: placement.revisionId, native: hostedOutlineWindowNative },
-            local: {
-              occurrenceId: placement.occurrenceId, language: placement.language ?? null, exact: exactTarget(saved),
-              title: working.title, body: working.body, dirty,
-            },
-          } : null}
-        >
-        <form
-          className="studio-stack"
-          ref={form}
-          hidden={Boolean(review) || history}
-          aria-label={documentHeading}
-          onSubmit={(event) => {
-            event.preventDefault();
-            savingPreview.current = previewing;
-            void visit.save();
-          }}
-          onInvalidCapture={(event) => {
-            const disclosure = (event.target as HTMLElement).closest('details');
-            if (disclosure) disclosure.open = true;
-          }}
-        >
-          {placement && saved && !previewing && !dirty ? (
-            <div className="studio-action-row">
-              <p className="studio-help" role="status">{placement.translation && placement.language ? placement.language + ' · ' : null}{alreadyPinned ? copy.pinned : copy.olderPin}</p>
-              {placement.translation && !alreadyPinned ? <p className="studio-help">{gamebookReleaseCopy[locale].translationHelp}</p> : null}
-              {reviewActions}
-            </div>
-          ) : null}
-          {state.copiedFrom && saved && dirty ? (
-            <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
-              <p>{m.studio_workspace_restored({}, options)}</p>
-              {!stale ? <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} /> : null}
-            </div>
-          ) : null}
-          <div className="studio-document-toolbar studio-manuscript-toolbar">
-            {!previewing ? <ScrolledTitle canvas={writing} title={working.title} /> : null}
-            <div className="studio-action-row">
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                aria-controls={id + '-body'}
-                disabled={!canPreview}
-                onClick={togglePreview}
-              >
-                {previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
-              </Button>
-              {!previewing ? <TrialActions /> : null}
-              <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
-                {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
-              </Button>
-            </div>
-            <p role="status" className="studio-help">
-              {saveStatus()}
-            </p>
-          </div>
-          <div
-            id={id + '-body'}
-            ref={writing}
-            className="studio-stack"
-            hidden={previewing}
-            onBlurCapture={(event) => caret.remember(event.target)}
-          >
-            <Field>
-              <WritingTitle
-                label={opening ? copy.title : m.studio_workspace_title({}, options)}
-                placeholder={opening ? copy.title : m.studio_root_append_title({}, options)}
-                id={id + '-title'}
-                required
-                maxLength={512}
-                value={working.title}
-                disabled={busy}
-                aria-invalid={working.title.length > 0 && !validManuscriptTitle(working.title)}
-                onTitle={(title) => visit.edit({ title })}
-              />
-              {working.title.length && !validManuscriptTitle(working.title) ? (
-                <p role="alert">{copy.titleLimit}</p>
-              ) : null}
-            </Field>
-            {opening ? <p className="font-semibold">{copy.opening}</p> : null}
-            <PreferredRichTextEditor
-              {...extensions}
-              className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
-              toolbar="auto"
-              lang={language}
-              labels={labels}
-              label={opening ? m.studio_account_body({}, options) : copy.chapterText}
-              value={working.body}
-              disabled={busy}
-              renderImage={renderImage}
-              mediaVisitKey={imageSource?.revisionId}
-              {...imageUploads}
-              onUploadState={(value) => visit.uploadState(value !== 'ready')}
-              onSnapshotPending={() => visit.edit({}, 'pending')}
-              onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
-              onChange={(body) => visit.edit({ body }, 'ready')}
-              onSave={() => form.current?.requestSubmit()}
-            />
-            <NativeDisclosure label={m.studio_native_metadata({}, options)}>
-              <div className="studio-stack">
-                <Field>
-                  <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
-                  <Input
-                    id={id + '-licence'}
-                    required
-                    maxLength={128}
-                    value={working.licence}
-                    disabled={busy}
-                    onChange={(event) => visit.edit({ licence: event.target.value })}
-                  />
-                </Field>
-                <Field aria-labelledby={id + '-subjects'}>
-                  <FieldTitle id={id + '-subjects'}>{m.own_drafts_subjects({}, options)}</FieldTitle>
-                  <ManuscriptSubjects
-                    key={imageSource?.revisionId ?? 'new'}
-                    subjectIds={working.subjectIds}
-                    locale={locale}
-                    current={visit.isCurrent}
-                    disabled={busy}
-                    onChange={(subjectIds) => {
-                      if (visit.snapshot().working.subjectIds === working.subjectIds) visit.edit({ subjectIds });
-                    }}
-                  />
-                </Field>
-              </div>
-            </NativeDisclosure>
-          </div>
-          {!placement ? reviewActions : null}
-          {previewing ? (
-            <div
-              className="outline-offset-4"
-              ref={previewPanel}
-              tabIndex={-1}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
-                  event.preventDefault();
-                  togglePreview();
+          binding={
+            placement && saved && selection.kind === 'chapter'
+              ? {
+                  locale,
+                  viewer: binding.viewer,
+                  current: visit.isCurrent,
+                  publicationId: owner?.item.publicationId,
+                  outline: {
+                    catalogueId: selection.catalogueId,
+                    revision: placement.revisionId,
+                    native: hostedOutlineWindowNative,
+                  },
+                  local: {
+                    occurrenceId: placement.occurrenceId,
+                    language: placement.language ?? null,
+                    exact: exactTarget(saved),
+                    title: working.title,
+                    body: working.body,
+                    dirty,
+                  },
                 }
-              }}
-            >
-              <StudioDraftPreview
-                heading={Subheading}
-                title={working.title.trim() || documentHeading}
-                unsaved={dirty || pending}
-                locale={locale}
-              >
-                <DocumentBody
-                  renderExtension={previewBookAtlas}
-                  document={working.body}
-                  renderImage={renderImage}
-                  locale={locale}
-                  visitKey={id}
-                />
-              </StudioDraftPreview>
+              : null
+          }
+        >
+          <form
+            className="studio-stack"
+            ref={form}
+            hidden={Boolean(review) || history}
+            aria-label={documentHeading}
+            onSubmit={(event) => {
+              event.preventDefault();
+              savingPreview.current = previewing;
+              void visit.save();
+            }}
+            onInvalidCapture={(event) => {
+              const disclosure = (event.target as HTMLElement).closest('details');
+              if (disclosure) disclosure.open = true;
+            }}
+          >
+            {placement && saved && !previewing && !dirty ? (
+              <div className="studio-action-row">
+                <p className="studio-help" role="status">
+                  {placement.translation && placement.language ? placement.language + ' · ' : null}
+                  {alreadyPinned ? copy.pinned : copy.olderPin}
+                </p>
+                {placement.translation && !alreadyPinned ? (
+                  <p className="studio-help">{gamebookReleaseCopy[locale].translationHelp}</p>
+                ) : null}
+                {reviewActions}
+              </div>
+            ) : null}
+            {state.copiedFrom && saved && dirty ? (
+              <div role="status" tabIndex={-1} ref={copyNotice} className="studio-stack">
+                <p>{m.studio_workspace_restored({}, options)}</p>
+                {!stale ? <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} /> : null}
+              </div>
+            ) : null}
+            <div className="studio-document-toolbar studio-manuscript-toolbar">
+              {!previewing ? <ScrolledTitle canvas={writing} title={working.title} /> : null}
+              <div className="studio-action-row">
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  aria-controls={id + '-body'}
+                  disabled={!canPreview}
+                  onClick={togglePreview}
+                >
+                  {previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
+                </Button>
+                {!previewing ? <TrialActions /> : null}
+                <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
+                  {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
+                </Button>
+              </div>
+              <p role="status" className="studio-help">
+                {saveStatus()}
+              </p>
             </div>
-          ) : null}
-        </form>
+            <div
+              id={id + '-body'}
+              ref={writing}
+              className="studio-stack"
+              hidden={previewing}
+              onBlurCapture={(event) => caret.remember(event.target)}
+            >
+              <Field>
+                <WritingTitle
+                  label={opening ? copy.title : m.studio_workspace_title({}, options)}
+                  placeholder={opening ? copy.title : m.studio_root_append_title({}, options)}
+                  id={id + '-title'}
+                  required
+                  maxLength={512}
+                  value={working.title}
+                  disabled={busy}
+                  aria-invalid={working.title.length > 0 && !validManuscriptTitle(working.title)}
+                  onTitle={(title) => visit.edit({ title })}
+                />
+                {working.title.length && !validManuscriptTitle(working.title) ? (
+                  <p role="alert">{copy.titleLimit}</p>
+                ) : null}
+              </Field>
+              {opening ? <p className="font-semibold">{copy.opening}</p> : null}
+              <PreferredRichTextEditor
+                {...extensions}
+                className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
+                toolbar="auto"
+                lang={language}
+                labels={labels}
+                label={opening ? m.studio_account_body({}, options) : copy.chapterText}
+                value={working.body}
+                disabled={busy}
+                renderImage={renderImage}
+                mediaVisitKey={imageSource?.revisionId}
+                {...imageUploads}
+                onUploadState={(value) => visit.uploadState(value !== 'ready')}
+                onSnapshotPending={() => visit.edit({}, 'pending')}
+                onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
+                onChange={(body) => visit.edit({ body }, 'ready')}
+                onSave={() => form.current?.requestSubmit()}
+              />
+              <NativeDisclosure label={m.studio_native_metadata({}, options)}>
+                <div className="studio-stack">
+                  <Field>
+                    <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
+                    <Input
+                      id={id + '-licence'}
+                      required
+                      maxLength={128}
+                      value={working.licence}
+                      disabled={busy}
+                      onChange={(event) => visit.edit({ licence: event.target.value })}
+                    />
+                  </Field>
+                  <Field aria-labelledby={id + '-subjects'}>
+                    <FieldTitle id={id + '-subjects'}>{m.own_drafts_subjects({}, options)}</FieldTitle>
+                    <ManuscriptSubjects
+                      key={imageSource?.revisionId ?? 'new'}
+                      subjectIds={working.subjectIds}
+                      locale={locale}
+                      current={visit.isCurrent}
+                      disabled={busy}
+                      onChange={(subjectIds) => {
+                        if (visit.snapshot().working.subjectIds === working.subjectIds) visit.edit({ subjectIds });
+                      }}
+                    />
+                  </Field>
+                </div>
+              </NativeDisclosure>
+            </div>
+            {!placement ? reviewActions : null}
+            {previewing ? (
+              <div
+                className="outline-offset-4"
+                ref={previewPanel}
+                tabIndex={-1}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === 'Escape' &&
+                    !event.defaultPrevented &&
+                    event.currentTarget.contains(event.target as Node)
+                  ) {
+                    event.preventDefault();
+                    togglePreview();
+                  }
+                }}
+              >
+                <StudioDraftPreview
+                  heading={Subheading}
+                  title={working.title.trim() || documentHeading}
+                  unsaved={dirty || pending}
+                  locale={locale}
+                >
+                  <DocumentBody
+                    renderExtension={previewBookAtlas}
+                    document={working.body}
+                    renderImage={renderImage}
+                    locale={locale}
+                    visitKey={id}
+                  />
+                </StudioDraftPreview>
+              </div>
+            ) : null}
+          </form>
         </TrialHost>
       ) : null}
       {published && !review && !history && !done && saved && phase !== 'failed-read' ? (
@@ -819,7 +868,9 @@ function Editor({
           ) : (
             <>
               {review.kind === 'append' ? (
-                <p>{copy.appendEnd} · <strong>{review.title}</strong></p>
+                <p>
+                  {copy.appendEnd} · <strong>{review.title}</strong>
+                </p>
               ) : (
                 <p>{m.studio_point_update_selected({ title: review.title }, options)}</p>
               )}
@@ -864,7 +915,13 @@ function Editor({
                   ? copy.pin
                   : m.studio_root_append_submit({}, options)}
             </Button>
-            <Button className="ui-control" type="button" variant="outline" disabled={phase !== 'review'} onClick={visit.cancelReview}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={phase !== 'review'}
+              onClick={visit.cancelReview}
+            >
               {m.action_cancel({}, options)}
             </Button>
           </div>

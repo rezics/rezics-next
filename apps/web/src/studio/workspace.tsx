@@ -382,19 +382,34 @@ function StudioWorkbenchVisit({
     (selected.source.visibility === undefined || selected.source.visibility === 'draft'),
   );
   const outline = state.structure ?? chapterOutline;
-  const language = editorPresentation?.lang ?? state.structure?.placements.find(({ target }) =>
-    target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
-  )?.defaultLanguage ?? locale;
-  const placements = outline && 'placements' in outline ? outline.placements.filter(({ target }) =>
-    target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
-  ) : [];
+  const language =
+    editorPresentation?.lang ??
+    state.structure?.placements.find(
+      ({ target }) => target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
+    )?.defaultLanguage ??
+    locale;
+  const placements =
+    outline && 'placements' in outline
+      ? outline.placements.filter(
+          ({ target }) => target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
+        )
+      : [];
   const trialViewer = deviceDraftViewer ?? chapterLanguageOwner?.viewer;
   const activeOccurrenceId = chapterOccurrenceId ?? (placements.length === 1 ? placements[0]?.occurrenceId : undefined);
   const extensions = useMemo(() => {
-    if (input.profile.kind !== 'book' || !postId || !outline || outline.catalogueId !== input.projectId ||
-        (chapterLanguageOwner?.item.threadId && chapterLanguageOwner.item.catalogueId === postId)) return atlasEditor;
+    if (
+      input.profile.kind !== 'book' ||
+      !postId ||
+      !outline ||
+      outline.catalogueId !== input.projectId ||
+      (chapterLanguageOwner?.item.threadId && chapterLanguageOwner.item.catalogueId === postId)
+    )
+      return atlasEditor;
     return chapterEditor({
-      outline, language, locale, current: controller.current,
+      outline,
+      language,
+      locale,
+      current: controller.current,
       viewer: deviceDraftViewer ?? chapterLanguageOwner?.viewer,
       occurrenceId: activeOccurrenceId,
       documentId: () => postId,
@@ -402,14 +417,32 @@ function StudioWorkbenchVisit({
       body() {
         const live = controller.snapshot();
         const draft = live.selected;
-        return controller.isEditorCurrent(postId, editorGeneration) && !live.operation &&
-          !controller.hasUnresolvedCommand() && draft?.source.permissions.edit &&
-          !draft.conflicted && !draft.snapshotPending && !draft.invalid && !draft.uploading
-            ? draft.body
-            : null;
+        return controller.isEditorCurrent(postId, editorGeneration) &&
+          !live.operation &&
+          !controller.hasUnresolvedCommand() &&
+          draft?.source.permissions.edit &&
+          !draft.conflicted &&
+          !draft.snapshotPending &&
+          !draft.invalid &&
+          !draft.uploading
+          ? draft.body
+          : null;
       },
     });
-  }, [activeOccurrenceId, chapterCsrfToken, chapterLanguageOwner, controller, deviceDraftViewer, editorGeneration, input.profile.kind, input.projectId, language, locale, outline, postId]);
+  }, [
+    activeOccurrenceId,
+    chapterCsrfToken,
+    chapterLanguageOwner,
+    controller,
+    deviceDraftViewer,
+    editorGeneration,
+    input.profile.kind,
+    input.projectId,
+    language,
+    locale,
+    outline,
+    postId,
+  ]);
 
   function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
     const live = controller.snapshot();
@@ -731,7 +764,10 @@ function StudioWorkbenchVisit({
   }
   if (!port.isCurrent()) return <p role="status">{m.studio_workspace_ended({}, { locale: getLocale() })}</p>;
   return (
-    <section className={discussion ? 'studio-workspace studio-discussion' : 'studio-workspace'} aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
+    <section
+      className={discussion ? 'studio-workspace studio-discussion' : 'studio-workspace'}
+      aria-label={m.studio_workspace_region({ title: workTitle }, options)}
+    >
       <header
         className={
           discussion || manuscriptHref
@@ -772,13 +808,12 @@ function StudioWorkbenchVisit({
               {copy.newDraft}
             </Button>
           ) : null}
-          {canvas === 'document' && selected && !chapterOnly && input.canPublish && !input.publicationUnavailableReason ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control"
-              onClick={() => revealPublication.current?.()}
-            >
+          {canvas === 'document' &&
+          selected &&
+          !chapterOnly &&
+          input.canPublish &&
+          !input.publicationUnavailableReason ? (
+            <Button type="button" variant="ghost" className="ui-control" onClick={() => revealPublication.current?.()}>
               {m.studio_release_region({}, options)}
             </Button>
           ) : null}
@@ -814,15 +849,20 @@ function StudioWorkbenchVisit({
       </header>
       {showPublishingLimit ? (
         <p className="studio-help mb-3" role="status">
-          {selected?.source.permissions.edit ? <>{m.studio_book_draft_effect({}, options)}{' '}</> : null}
+          {selected?.source.permissions.edit ? <>{m.studio_book_draft_effect({}, options)} </> : null}
           <span>{publishingLimit}</span>
         </p>
       ) : null}
       <div className="studio-status" aria-live="polite" aria-atomic="true">
-        {!localProgress && (state.busy || (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
+        {!localProgress &&
+        (state.busy ||
+          (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
         ) : null}
-        {state.issue && !state.issue.gamebook && !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
+        {state.issue &&
+        !state.issue.gamebook &&
+        !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) &&
+        !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
@@ -983,7 +1023,8 @@ function StudioWorkbenchVisit({
                 disabled={blocked}
                 onOpen={open}
               />
-              {!manuscriptHref && !visibleDrafts.length &&
+              {!manuscriptHref &&
+                !visibleDrafts.length &&
                 (draftQuery ? (
                   <p role="status">{copy.noMatchingDrafts}</p>
                 ) : (
@@ -1089,26 +1130,34 @@ function StudioWorkbenchVisit({
               restore={() => authoringSelection.restore({ preventScroll: true })}
               bookHref={manuscriptHref}
               opening={state.gamebookEntryId}
-              disabled={blocked || selected.conflicted || selected.snapshotPending || selected.uploading || !!selected.invalid}
-              binding={activeOccurrenceId && outline && trialViewer && exact && selected.source.permissions.edit ? {
-                locale, viewer: trialViewer, outline, current: controller.current,
-                local: {
-                  occurrenceId: activeOccurrenceId,
-                  language: placements[0]?.defaultLanguage ?? editorPresentation?.lang ?? null,
-                  exact, body: selected.body, title: selected.title, dirty: selected.dirty,
-                },
-              } : null}
+              disabled={
+                blocked || selected.conflicted || selected.snapshotPending || selected.uploading || !!selected.invalid
+              }
+              binding={
+                activeOccurrenceId && outline && trialViewer && exact && selected.source.permissions.edit
+                  ? {
+                      locale,
+                      viewer: trialViewer,
+                      outline,
+                      current: controller.current,
+                      local: {
+                        occurrenceId: activeOccurrenceId,
+                        language: placements[0]?.defaultLanguage ?? editorPresentation?.lang ?? null,
+                        exact,
+                        body: selected.body,
+                        title: selected.title,
+                        dirty: selected.dirty,
+                      },
+                    }
+                  : null
+              }
             >
               <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
                 {view === 'write' && !historyOpen && !readOnlyDocument ? (
                   <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
                 ) : null}
                 <div className="min-w-0 flex-1">
-                  <h2
-                    ref={editorHeading}
-                    tabIndex={-1}
-                    className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}
-                  >
+                  <h2 ref={editorHeading} tabIndex={-1} className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}>
                     {documentTitle}
                   </h2>
                   {!selected.source.permissions.edit && !publishedDiscussion ? (
@@ -1132,9 +1181,9 @@ function StudioWorkbenchVisit({
                                   : publishedDiscussion
                                     ? m.studio_workspace_published_document({}, options)
                                     : m.studio_workspace_saved_at(
-                                      { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
-                                      options,
-                                    )}
+                                        { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
+                                        options,
+                                      )}
                   </p>
                 </div>
                 <div className="studio-toolbar-actions">
@@ -1398,7 +1447,12 @@ function StudioWorkbenchVisit({
                         >
                           {m.studio_workspace_discard({}, options)}
                         </Button>
-                        <Button className="ui-control" type="button" variant="outline" onClick={() => setDiscard(false)}>
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          onClick={() => setDiscard(false)}
+                        >
                           {m.studio_workspace_keep_changes({}, options)}
                         </Button>
                       </>
@@ -1431,7 +1485,11 @@ function StudioWorkbenchVisit({
                   ref={previewCanvas}
                   tabIndex={-1}
                   onKeyDown={(event) => {
-                    if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+                    if (
+                      event.key === 'Escape' &&
+                      !event.defaultPrevented &&
+                      event.currentTarget.contains(event.target as Node)
+                    ) {
                       event.preventDefault();
                       closePreview();
                     }
@@ -1491,7 +1549,9 @@ function StudioWorkbenchVisit({
               ) : null}
               {!input.publicationUnavailableReason || publicationTools || hostedReleaseReader ? (
                 <WorkbenchRegion
-                  title={state.published?.readbackSelection ? m.studio_article_acknowledged({}, options) : copy.publication}
+                  title={
+                    state.published?.readbackSelection ? m.studio_article_acknowledged({}, options) : copy.publication
+                  }
                   initiallyOpen={Boolean(chapterLanguageOwner && state.currentBookPublication && !selected)}
                   revealRef={revealPublication}
                   attention={
@@ -1500,7 +1560,9 @@ function StudioWorkbenchVisit({
                     state.operation === 'withdraw-review'
                   }
                 >
-                  {!discussion && !chapterLanguageOwner ? <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p> : null}
+                  {!discussion && !chapterLanguageOwner ? (
+                    <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+                  ) : null}
                   {!input.publicationUnavailableReason ? (
                     <StudioPublication
                       controller={controller}
