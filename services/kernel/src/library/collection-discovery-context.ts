@@ -37,6 +37,39 @@ export type CollectionDiscoveryContextFilters = Readonly<{
 type AccountSummary = NonNullable<
   Awaited<ReturnType<typeof readAccountDiscoverySummaries>> extends Map<string, infer Value> ? Value : never
 >;
+type PublicContextDependencies = Omit<SummaryReaderDependencies, 'actor'> & { readResources?: ResourceReader };
+
+/** Share curator reads only within one native page. The closing observation always calls Access again. */
+export async function prepareDiscoveryCurators(
+  dependencies: PublicContextDependencies | null,
+  sources: readonly ContextSource[],
+  languages: readonly string[],
+  coLocatedHomes: boolean,
+  filter?: string,
+) {
+  const ids = [
+    ...new Set([
+      ...sources.flatMap((source) => (source.curatorAccountId ? [source.curatorAccountId] : [])),
+      ...(filter ? [filter] : []),
+    ]),
+  ];
+  const observe = async () => {
+    const result = new Map<string, AccountSummary | null>();
+    if (!dependencies) return result;
+    // The queried curator can add one identity beyond a full hundred Collections.
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      const summaries = await readAccountDiscoverySummaries(
+        { ...dependencies, actor: { kind: 'anonymous' } },
+        ids.slice(offset, offset + 100),
+        { languages, ...(coLocatedHomes && { coLocatedHomes: true as const }) },
+      );
+      for (const [id, value] of summaries) result.set(id, value);
+    }
+    return result;
+  };
+  const values = await observe();
+  return { values, current: async () => isDeepStrictEqual(values, await observe()) };
+}
 
 function disclosedCurator(
   account: AccountSummary | null,
@@ -142,9 +175,10 @@ export async function readDiscoverySubjectMembership(
 
 /** Withhold optional context if the native foreign projection is not installed. */
 export async function prepareCollectionDiscoveryContext(
-  dependencies: (Omit<SummaryReaderDependencies, 'actor'> & { readResources?: ResourceReader }) | null,
+  dependencies: PublicContextDependencies | null,
   sources: readonly ContextSource[],
   members: ReadonlyMap<string, readonly DiscoveryMemberKey[]>,
+  pageCurators: ReadonlyMap<string, AccountSummary | null>,
   languages: readonly string[] = [],
   filters: CollectionDiscoveryContextFilters = {},
 ): Promise<
@@ -187,7 +221,8 @@ export async function prepareCollectionDiscoveryContext(
       ...(filters.curatorAccountId ? [filters.curatorAccountId] : []),
     ]),
   ];
-  const curators = await readAccountDiscoverySummaries(deps, curatorIds, { languages });
+  // An unrelated home can disappear between Search selection and recheck.
+  const curators = new Map(curatorIds.map((id) => [id, pageCurators.get(id) ?? null]));
   const targets = sources.flatMap(({ id }) => (members.get(id) ?? []).map(({ target }) => target));
   const resources = [
     ...new Map(
@@ -303,8 +338,6 @@ export async function prepareCollectionDiscoveryContext(
     ...(filters.subjectId ? { querySubject: subjects.get(filters.subjectId) ?? null } : {}),
     observation,
     current: async () => {
-      if (!isDeepStrictEqual(curators, await readAccountDiscoverySummaries(deps, curatorIds, { languages })))
-        return false;
       for (const observation of observations) if (!(await observation.current())) return false;
       return isDeepStrictEqual(publicResources, await readPublicResources());
     },

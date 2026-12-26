@@ -2821,6 +2821,13 @@ Subject uses current disclosure plus exact native membership, not the four-row p
   full-key validation, duplicate handling, hidden/missing/removed candidates, completed A with pending B,
   absent native output, Access denial, terminal lifecycle change, withdrawal and final revision changes.
 
+Search can use `readCollectionDiscoverySelection` for up to 100 full keys grouped by owner partition
+under one actor, deadline and query. Both snapshots verify the same native partition coverage generation.
+When all homes share one node the snapshots each read all requested owner stamps and run one Collection
+and Access batch. Both anonymous curator observations use the same co-located source, at most 100 accounts
+per call including the optional filter. Each owner retains its own context and query observation.
+Missing coverage at entry keeps the single-partition reads. Lost coverage at recheck withholds the selection.
+
 ### Collection comparison context and private follow discovery
 
 Decision: public cards show at most three admitted members from the first four native occurrences, with separate
