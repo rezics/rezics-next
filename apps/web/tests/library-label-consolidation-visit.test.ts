@@ -1,5 +1,9 @@
 import { expect, test } from 'bun:test';
-import { ConsolidationVisit, type ConsolidationEnvelope } from '../src/library/label-consolidation/visit';
+import {
+  ConsolidationVisit,
+  type ConsolidationEnvelope,
+  type RestoreSource,
+} from '../src/library/label-consolidation/visit';
 import { ConsolidationReview } from '../src/library/label-consolidation/review';
 import type { consolidationClient, ReviewPage } from '../src/library/label-consolidation/client';
 
@@ -193,3 +197,49 @@ for (const reason of ['expired', 'changed'])
     expect(f.calls.at(-1)).toEqual(f.calls.at(-2));
     expect(f.refreshes).toEqual([]);
   });
+
+test('a lost source restore replays only the exact removal and survives a move result refresh', async () => {
+  const f = fixture();
+  await f.visit.nextPage();
+  await f.visit.confirm();
+  await f.visit.apply();
+  const attempts: unknown[] = [];
+  const send: RestoreSource = async ({ data, headers }) => {
+    attempts.push([data, headers.get('x-csrf-token')]);
+    if (attempts.length === 1) throw new Error('Lost response');
+    return { ok: true, assignment: { id: data.assignmentId, revision: data.revision + 1 } };
+  };
+  await f.visit.restore(0, send);
+  expect(f.visit.restoration(0)?.state).toBe('unknown');
+  f.result.items[0]!.sourceUnassignRevision = 6;
+  await f.visit.readResult();
+  expect(f.visit.restoration(0)).toBeNull();
+  await f.visit.restore(0, send);
+  expect(attempts).toHaveLength(1);
+  f.result.items[0]!.sourceUnassignRevision = 4;
+  await f.visit.readResult();
+  const before = f.refreshes.length;
+  await f.visit.restore(0, async () => ({ ok: false, reason: 'restore-stale' }));
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
+  expect(f.refreshes.slice(before)).toEqual([['source', 'target']]);
+  await f.visit.readResult();
+  expect(f.visit.restoration(0)?.state).toBe('restored');
+  await f.visit.restore(0, send);
+  expect(attempts).toHaveLength(2);
+  f.retire();
+  expect(f.visit.restoration(0)).toBeNull();
+});
+
+test('a replaced reader cannot disclose a late source restore or refresh its shelves', async () => {
+  const f = fixture();
+  await f.visit.nextPage();
+  await f.visit.confirm();
+  await f.visit.apply();
+  await f.visit.restore(0, async ({ data }) => {
+    f.retire();
+    return { ok: true, assignment: { id: data.assignmentId, revision: data.revision + 1 } };
+  });
+  expect(f.visit.restoration(0)).toBeNull();
+  expect(f.refreshes).toEqual([['source', 'target']]);
+});

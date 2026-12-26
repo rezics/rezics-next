@@ -114,6 +114,10 @@ report disposition even after an appeal. The original submission survives remova
 Availability uses the existing exact native target, container and Realm disclosure with the request deadline;
 removed targets are unavailable. Infrastructure failures propagate rather than becoming unavailable. Reads release
 each home before touching another, perform bounded point/ancestry checks and never enumerate descendants.
+For an available Account only, the reporter can also receive `currentAccountHandle`. The same
+[public Account observation](../access/public-identity.ts) checks the submitted Account ID and active handle
+claim. A rename changes this label on the next read. The handle is never stored with the submission.
+An unavailable Account retains its submitted ID without a handle. This adds no lookup or permission.
 This owner read does not disclose target document bytes, titles, snippets, links, moderator notes or other reports.
 Availability grants no subsequent target read. Report ownership is never moderation inspection authority; lists
 retain their independently authorized moderator DTO with required partition and transaction metadata. Moderators retain the existing

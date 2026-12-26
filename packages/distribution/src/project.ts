@@ -154,7 +154,8 @@ export function compareProjects(previous: ProjectManifest, next: ProjectManifest
   };
 }
 
-function notices(project: ProjectManifest, input: unknown) {
+/** Read only the supplied reference and text pairs for this exact selection. The sheet cannot prove authorship. */
+export function readProjectCreditSheet(project: ProjectManifest, input: unknown): ReadonlyMap<string, string> {
   const values = new Map<string, string>();
   if (input === undefined) return values;
   const sheet = record(input);
@@ -189,7 +190,7 @@ export function auditProject(
     intake?: unknown;
   } = {},
 ) {
-  const noticesByRef = notices(project, options.notices);
+  const noticesByRef = readProjectCreditSheet(project, options.notices);
   const local = options.intake === undefined ? undefined : inventory(options.intake);
   const usage: ProjectUsage = options.use === undefined ? {} : options.use;
   const purposes = ['commercial', 'modify', 'redistribute', 'training'] as const;
@@ -274,7 +275,7 @@ export function auditProject(
 
 /** A plain-text draft excludes private order IDs, file paths and payment details. */
 export function projectCredits(project: ProjectManifest, input?: unknown) {
-  const lines = notices(project, input);
+  const lines = readProjectCreditSheet(project, input);
   const result = ['Project credits draft', 'Check the sources, terms and individual credit lines before publishing.'];
   for (const [index, file] of (project.local ?? []).entries()) {
     result.push(

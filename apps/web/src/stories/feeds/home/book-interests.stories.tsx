@@ -179,7 +179,7 @@ export const EmptyShelf: StoryObj<typeof meta> = {
     />
   ),
   play: async ({ canvas, userEvent }) => {
-    const button = await canvas.findByRole('button', { name: m.book_curate_find() });
+    const button = await canvas.findByRole('button', { name: m.books_discovery_find() });
     await userEvent.click(button);
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expect(await canvas.findByRole('button', { name: m.books_discovery_shuffle() })).toBeVisible();

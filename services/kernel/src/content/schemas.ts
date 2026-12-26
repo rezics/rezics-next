@@ -275,6 +275,7 @@ const reporterReport = t.Unsafe<ReporterReportView>(
       resolvedAt: t.Union([t.String({ format: 'date-time' }), t.Null()]),
       createdAt: t.String({ format: 'date-time' }),
       targetAvailability: t.Union([t.Literal('available'), t.Literal('unavailable')]),
+      currentAccountHandle: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
     },
     closed,
   ),

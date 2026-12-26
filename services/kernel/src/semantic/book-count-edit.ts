@@ -4,12 +4,20 @@ import {
   runCommand,
   type CommandAuthorization,
   type CommandEvent,
+  type CommandResult,
   type CommandTransaction,
 } from '../command/command.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import type { AccessCheck } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { StaleRevisionAuthorshipError } from './authorship.ts';
+import {
+  checkMaintenanceInput,
+  MAINTAIN_WORD_COUNT,
+  requireMaintenanceOwner,
+  requireManagedSelection,
+  type WordCountMaintenance,
+} from './book-count-maintenance.ts';
 import { recordGlobalSelection } from './candidate-adoption.ts';
 import { checkAuthoredValues } from './candidate-authored.ts';
 import { appendEditorialRevision, retryEditorialUniqueness } from './candidate-command.ts';
@@ -38,13 +46,15 @@ type CountEdit = {
   statement: unknown;
 };
 
-type CountCommand = EditorialWriteOptions & {
+type CountTarget = EditorialWriteOptions & {
   routeKey: Uint8Array;
-  input: CountEdit;
   release: DefinitionReleaseSelection;
   prepareSubject: () => Promise<AccessCheck>;
-  nextRevision: number;
 };
+type CountCommand = CountTarget & { input: CountEdit } & (
+  | { nextRevision: number; maintenance?: never }
+  | { maintenance: WordCountMaintenance; nextRevision?: never }
+);
 
 function countRank({ statement, property, expectedCandidate }: CountEdit) {
   if (statement === null) {
@@ -61,6 +71,8 @@ function countRank({ statement, property, expectedCandidate }: CountEdit) {
 }
 
 type CurrentCount = { revision: number; adoption: Adoption | null };
+type CountValue = { subject: string; property: CountEdit['property']; candidate: string | null; revision: number };
+type MaintenanceValue = CountValue & { head: number; sourceRevision: string; active: boolean };
 
 /** A withheld selection is never an empty field. Recheck visibility before every receipt lookup. */
 function countAuthorization(
@@ -81,6 +93,10 @@ function countAuthorization(
       const state = await readState.run(tx, { route, subject_id: subject });
       if (!state?.revision || state.visibility !== 'visible' || state.redirect || !(await proof.read(tx, attempt.time)))
         throw new SubjectNotFoundError();
+      if (options.maintenance) {
+        if (state.type !== 'schema:Book' || state.derived) throw new SubjectNotFoundError();
+        await requireMaintenanceOwner(tx, options, options.maintenance.source);
+      }
       const field = release.release.properties[input.property];
       if (
         (state.type !== 'schema:Book' && state.type !== 'bf:Instance') ||
@@ -132,14 +148,17 @@ async function writeCount(
   options: CountCommand,
   slot: string,
   current: CurrentCount,
-) {
-  const { subject, input, release, routeKey, nextRevision: revision } = options;
+): Promise<CommandResult<CountValue | MaintenanceValue>> {
+  const { subject, input, release, routeKey, maintenance } = options;
+  const revision = options.nextRevision ?? current.revision + 1;
   const { property, statement, expectedCandidate } = input;
   const rank = countRank(input);
   const route = routeOf(subject)!;
   const { adoption } = current;
   const previous = adoption?.selection ?? [];
   if ((previous[0]?.candidate ?? null) !== expectedCandidate) throw new StaleBookCountError();
+  if (maintenance) await requireManagedSelection(tx, maintenance, options, slot, adoption);
+  if (revision > 2147483647) throw new StaleBookCountError();
   // Rebuild only the server's revision declaration. Never advance the caller's expected candidate.
   if (current.revision + 1 !== revision) throw new StaleRevisionAuthorshipError();
   const sources = await beginSemanticRecordSourceSet(tx);
@@ -148,6 +167,8 @@ async function writeCount(
   const events: CommandEvent[] = [];
   const selection: Adoption['selection'] = [];
   if (rank === null) {
+    // Stopping records the same selection under a new editorial head. A manual clear selects nothing.
+    if (maintenance?.action === 'stop') selection.push(...previous);
     await expandSlot(tx, subject, property, transactionId, slot, false);
     await appendEditorialRevision(tx, {
       subject,
@@ -165,6 +186,7 @@ async function writeCount(
       release,
       routeKey,
       expectedRevision: revision,
+      ...(maintenance && { source: maintenance.source }),
     });
     const { candidate } = proposal.value;
     events.push(...proposal.events);
@@ -198,14 +220,40 @@ async function writeCount(
   const after = await subjectPageSlot(tx, subject, property, slot, release.release, routeKey);
   await recordSubjectPageDiff(tx, subject, transactionId, before, after, events);
   await sealSemanticRecordSourceSet(tx, sources);
-  await declareCommandHistory(tx, EDIT_BOOK_COUNT, {
+  await declareCommandHistory(tx, maintenance ? MAINTAIN_WORD_COUNT : EDIT_BOOK_COUNT, {
     response: { artifactType: 'command-receipt/v1', accounts: [] },
     events: events.map(() => ({ artifactType: 'outbox-event/v1', accounts: [] })),
   });
-  return { value: { subject, property, candidate: selection[0]?.candidate ?? null, revision }, events };
+  const value = { subject, property, candidate: selection[0]?.candidate ?? null, revision };
+  return {
+    value: maintenance
+      ? { ...value, head, sourceRevision: maintenance.source.record_revision, active: maintenance.action !== 'stop' }
+      : value,
+    events,
+  };
 }
 
-export async function editBookCount(pool: Pool, options: CountCommand) {
+export function editBookCount(pool: Pool, options: CountTarget & { input: CountEdit; nextRevision: number }) {
+  return runCountCommand(pool, options);
+}
+
+export async function maintainWordCount(pool: Pool, options: CountTarget & { maintenance: WordCountMaintenance }) {
+  const { maintenance } = options;
+  checkMaintenanceInput(maintenance);
+  const result = await runCountCommand(pool, {
+    ...options,
+    input: {
+      property: 'schema:wordCount',
+      expectedCandidate: maintenance.expected?.candidate ?? null,
+      statement: maintenance.statement,
+    },
+  });
+  const { value } = result;
+  if (!('head' in value) || !value.candidate) throw new Error('Invalid word count receipt');
+  return { ...result, value: { ...value, candidate: value.candidate, property: 'schema:wordCount' as const } };
+}
+
+async function runCountCommand(pool: Pool, options: CountCommand) {
   const route = routeOf(options.subject);
   if (route === null) throw new SubjectNotFoundError();
   const slot = slotId(options.subject, options.input.property);
@@ -218,7 +266,11 @@ export async function editBookCount(pool: Pool, options: CountCommand) {
       deadline: options.deadline,
       clock: options.clock,
       ...principalCommandIdentity(options.actor),
-      receipt: { kind: EDIT_BOOK_COUNT, key: options.idempotencyKey, digest: options.digest },
+      receipt: {
+        kind: options.maintenance ? MAINTAIN_WORD_COUNT : EDIT_BOOK_COUNT,
+        key: options.idempotencyKey,
+        digest: options.digest,
+      },
       authorization: countAuthorization(options, route, slot, (snapshot) => {
         current = snapshot;
       }),

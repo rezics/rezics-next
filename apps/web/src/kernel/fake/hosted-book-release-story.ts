@@ -8,7 +8,7 @@ const catalogueId = catalogueStressId(970_100);
 const occurrenceId = catalogueStressId(970_101);
 const threadId = catalogueStressId(970_102);
 const postId = catalogueStressId(970_103);
-const afterwordCatalogue = catalogueStressId(970_130);
+export const afterwordCatalogue = catalogueStressId(970_130);
 const afterwordOccurrence = catalogueStressId(970_131);
 export const releaseStoryChapterTitle = 'Les lanternes du port';
 
@@ -124,7 +124,14 @@ function publication(catalogue: string, chapter: string): FakeRoute {
       if (release !== null && release !== identity.revisionId) return { status: 404, code: 'not_found' };
       const path = match?.[1];
       if (!path)
-        return { status: 200, ...identity, title: manuscript ? 'The Lantern Ships · Archive notes' : harborBook.label };
+        return {
+          status: 200,
+          ...identity,
+          title: manuscript ? 'The Lantern Ships · Archive notes' : harborBook.label,
+          ...(manuscript && !release && query.get('includeEstimates') === '1'
+            ? { estimates: { chapterCount: 1, characterCount: 62, wordCount: 11 } }
+            : {}),
+        };
       if (withdrawal && edition === 'earlier') return { status: 403, code: 'denied' };
       if (path === '/children' || path === '/outline') {
         return { status: 200, ...identity, items: [occurrence], nextCursor: null };

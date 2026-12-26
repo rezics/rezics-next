@@ -21,6 +21,7 @@ import {
 } from '../../../kernel/fixtures/book-showcase';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
+import { bookContentsChaptersFragment } from '../../../books/reader/book-link';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -473,6 +474,18 @@ export const Contents: Story = {
   parameters: { __id: 'book-works-the-atlas-of-borrowed-days--contents' },
   render: () => <BookStory view="contents" />,
   play: (context) => atView(context, 'contents'),
+};
+export const EditionContents: Story = {
+  name: 'Edition contents · two online chapters',
+  render: () => (
+    <BookStory
+      state="edition-reading"
+      subject="serial"
+      view="contents"
+      fragment={bookContentsChaptersFragment}
+      member={false}
+    />
+  ),
 };
 export const Credits: Story = {
   render: () => <BookStory view="credits" />,

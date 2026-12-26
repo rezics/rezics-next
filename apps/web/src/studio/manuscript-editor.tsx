@@ -395,7 +395,7 @@ function Editor({
     trigger.current = action;
     void visit.reviewOpening(action);
   };
-  const reviewControl = canReview ? (
+  const reviewControl = canReview && (!opening || saved?.title) ? (
     <Button
       className="ui-control"
       type="button"
