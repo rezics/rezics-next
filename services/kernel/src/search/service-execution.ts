@@ -93,7 +93,14 @@ import { bindReleaseSearchText } from './release-search-text.ts';
 import { ReleaseSearchCursorInvalid } from './release-search-cursor.ts';
 import { OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { publicHitFigures } from './public-figures.ts';
-import { installTemplates, searchSubjectHits, suggestSubjects, type SubjectHit, type SearchPlan } from './query.ts';
+import {
+  hasReleasedTemplates,
+  installTemplates,
+  searchSubjectHits,
+  suggestSubjects,
+  type SubjectHit,
+  type SearchPlan,
+} from './query.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { admitHitPayload } from './query-payload.ts';
 import { observeSearchIdentityEpoch, pairedCanonicalKeyset, resolveCanonicalKeyset } from './canonical-keyset.ts';
@@ -416,6 +423,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   const freshness = new Map<number, ReturnType<typeof createFreshness>>();
 
   let templatesInstalled = false;
+  let requireInstall = false;
+  async function readyTemplates(installationClient: OpenSearch) {
+    // A metered page reserves the fixed install set. Keep that path and
+    // every retry after a missing or failed installation on the same budget.
+    if (!requireInstall && installationClient === client && (await hasReleasedTemplates(client, prefix))) return;
+    requireInstall = true;
+    await installTemplates(installationClient, prefix);
+  }
   let installing: { deadline: number; done: Promise<void> } | undefined;
   function requestIndex(installationClient = client) {
     return createSearchIndexRequest({
@@ -424,7 +439,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const deadline = requestDeadline();
         // A caller with a shorter lifetime must keep its own transport deadline.
         if (installing && installing.deadline <= deadline) return installing.done;
-        const done = installTemplates(installationClient, prefix);
+        const done = readyTemplates(installationClient);
         installing = { deadline, done };
         try {
           await done;
@@ -438,6 +453,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         const body = error.body as { error?: unknown } | null;
         if (missingTemplate(body?.error)) {
           templatesInstalled = false;
+          requireInstall = true;
           return true;
         }
         return error.type === 'index_not_found_exception';
