@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { link, open, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { LocalInstance } from '../instances.ts';
+import { steamBuild } from '../steam-installation.ts';
 import { checkLocalDirectory, fileInfo, writeJson } from '../storage.ts';
 import { checkLoaderScopes, destination, modDirectory, scan, sortMods, stale } from './mod-files.ts';
 import { publishToggle, recoverToggle } from './mod-toggle.ts';
@@ -205,16 +206,23 @@ async function backupFor(profile: string, key: string, state: string | null) {
   return { checkpoint, pending, committed, prior, status: status() };
 }
 
-export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
-  checkLoaderScopes(access, selection.loader);
+// Launch recovery must never evaluate the loader script or parse its configuration.
+export async function recoverLoader(access: LoaderAccess, loader: string) {
+  checkLoaderScopes(access, loader);
   const directory = await modDirectory(access);
   const recovered = await recoverToggle(access, directory);
   const recovery = (await recoverImport(access, directory)) ?? recovered;
+  return { directory, recovery };
+}
+
+export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
+  const { directory, recovery } = await recoverLoader(access, selection.loader);
   const { loader, owner, targetRevision } = access;
   const { files, fingerprint, identities } = await scan(access);
   const roots = loaderRoots(loader);
   const config = loader.strategy === 'rename' ? undefined : join(directory, loader.stateFile);
   const state = config ? await readState(config) : null;
+  const build = await steamBuild(access.instance);
   const mods = await decode(access, files, state ?? '');
   const key = revisionOf(selection.instanceId, selection.loader, directory, config, roots);
   const backup = config ? await backupFor(access.profile, key, state) : undefined;
@@ -231,6 +239,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
       key,
       owner.activationRevision ?? owner.revision,
       targetRevision,
+      build,
       identities,
       fingerprint,
       state,
@@ -239,6 +248,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
   };
   async function checkSnapshot() {
     await access.verifyTarget?.();
+    if (build !== (await steamBuild(access.instance))) throw new Error(stale);
     const current = await scan(access);
     if (
       current.fingerprint !== fingerprint ||

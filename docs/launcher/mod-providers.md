@@ -90,31 +90,47 @@ contents and identity, the selected installation and the active game and loader 
   complete batch before publishing any mod. The game and profile filesystems must each support
   hard links. They may be on different drives. Configuration restore does not undo imports.
 
+## Play after an interruption
+
+Play checks unfinished imports and renames before it starts a local game. This includes direct play,
+child tracking, the terminal host and [Steam shortcuts](steam-shortcuts.md). Launcher holds the launch
+locks while it checks the installed game and active loader, verifies the receipt and reconciles the
+files. This step uses the loader's declared destinations without running its script. It leaves unrelated
+installations and files alone.
+
+A protected play review never changes mods. If it finds a pending change, open **Manage mods** for
+that loader first, then review protected play again. An interruption after approval triggers the same
+recovery checks at launch. The recovered game must still match the approved review.
+
+If Play stops with a mod issue, keep the game closed and preserve the profile's `workbench` folder.
+Each receipt name includes the installation, extension and loader IDs. The installation that made the
+change owns recovery. When another registration shares the affected folder, switch to the owner,
+restore it from the archive if necessary and open **Manage mods** there. Restore missing registration
+records from a trusted backup. If a loader is unavailable, check safe mode, restore the matching game
+and loader extensions and enable them. The loader view gives more detail about changed files or
+conflicting paths. Retry Play after resolving the discrepancy.
+
 ## Recover an interrupted rename
 
 With a **File renaming** loader, compare both names and optionally expand **SHA-256 checksum**
 before applying. The file stays in its folder. Review the opposite toggle to reverse a change.
 
-If Launcher stops mid-change, keep the game closed. Reopen **Manage mods** for the same game
-and loader before playing. The loader read that recovers the change reports the resulting state.
-A later read shows the ordinary file list. With the original name present, Launcher keeps it and
-rolls back any verified second link. With only the reviewed destination present, the rename
-completed and Launcher keeps the new name.
+To check the result before playing, reopen **Manage mods** for the same game and loader.
+When this read recovers the change, it reports the resulting state. A later read shows the ordinary
+file list. With the original name present, Launcher keeps it and rolls back any verified second link.
+With only the reviewed destination present, the rename completed and Launcher keeps the new name.
 
 The host writes an exclusive flushed `mod-toggle-*.json` receipt under the profile's `workbench`
 folder before linking the new name. Removing the original link commits the rename. Recovery checks
 the loader scope, destination directory identity, file identity, link count, size and SHA-256.
 If these checks fail, preserve the game folder and receipt. Check for changed names, outside links,
 a moved installation or a damaged receipt. Resolve discrepancies from a trusted backup before
-reopening the loader. Unrecorded hard links remain blocked. Recovery runs on loader access.
-Startup and Play do not trigger it.
+reopening the loader. Unrecorded hard links remain blocked.
 
 ## Recover an interrupted import
 
-Keep the game closed. Reopen **Manage mods** for the same loader and installation. Launcher checks
-for unfinished work before reading the folder, including when a preview or apply request reads it.
-The original ZIP is unnecessary. This check runs on the next loader access, so open the loader
-before starting the game if Launcher stopped during an import.
+Launcher also checks for unfinished imports when reading the loader folder, including during
+preview and apply. Recovery does not need the original ZIP.
 
 The profile's `workbench` folder holds a flushed `mod-import-*.before.json` receipt before the first
 file is published. The receipt binds the loader, routing rules and destination directory identities to the staged file identities, names,
@@ -158,3 +174,8 @@ with the returned `revision` to `apply-extension-mod`. Use `extension-mods` with
 with the operation kind, completion flag and either the import count or toggle name and enabled state. Repeat the preview and apply steps for `toggle` with `name` and
 `enabled`, `move` with `name` and `direction` (`up` or `down`), or `restore` by itself.
 Change a file between preview and apply to verify that a stale review cannot be reused.
+
+For an [associated Steam installation](local-game.md#shared-installations-across-launcher-profiles),
+the manifest digest participates in both the review and the recovery receipt. If Steam changes it
+after a partial import or rename, preserve the receipt and both versions of the files. Check the
+installed build before retrying. Restoring an individual file cannot roll back a Steam update.

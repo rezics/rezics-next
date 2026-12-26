@@ -17,8 +17,9 @@ import { isAbsolute, join } from 'node:path';
 import { lt } from 'semver';
 import { checkLocalDirectory, fileInfo, Locks, writeJson } from '../storage.ts';
 import { DependencyGraph } from './dependencies.ts';
-import { checkOrigin, type ExtensionCatalogue } from './catalogue.ts';
+import { checkOrigin, type ExtensionCatalogue, type RevokedRelease } from './catalogue.ts';
 import { assertGitHubExtensionUpdate, fetchGitHubExtension } from './github.ts';
+import { ProviderError } from './provider-protocol.ts';
 import { checkScripts } from './runtime.ts';
 
 function sha256(bytes: Uint8Array | string) {
@@ -61,13 +62,17 @@ function parse(bytes: Uint8Array) {
   return validateExtensionManifest(value);
 }
 
-export async function validateExtensionFile(file: string) {
+async function readExtensionFile(file: string) {
   if (typeof file !== 'string' || !isAbsolute(file)) throw new Error('Choose an absolute extension file path.');
   const bytes = await readBounded(file, maxExtensionBytes);
   const source = { kind: 'file' as const, sha256: sha256(bytes) };
-  const manifest = parse(bytes);
-  await checkScripts(manifest);
-  return { manifest, source, bytes };
+  return { manifest: parse(bytes), source, bytes };
+}
+
+export async function validateExtensionFile(file: string) {
+  const result = await readExtensionFile(file);
+  await checkScripts(result.manifest);
+  return result;
 }
 
 export async function packExtension(manifest: string, file: string) {
@@ -178,10 +183,19 @@ function saveRecord(current: Copy, enabled: boolean, previous?: Copy): Saved {
   return { current, enabled, generation, checksum, ...(previous && { previous, previousReceipt: previous.receipt }) };
 }
 
+function artifactKey({ id, version }: Pick<ExtensionManifest, 'id' | 'version'>, digest: string) {
+  return revisionOf(id, version, digest);
+}
+
+const revokedMessage = 'REZICS revoked this extension file. Choose another release.';
+
 export class ExtensionRegistry {
   private readonly directory: string;
   private readonly preferences: string;
+  private readonly revocations: string;
   private readonly queue = new Locks();
+  private readonly pendingRevocations = new Map<string, RevokedRelease>();
+  private readonly running = new Map<AbortController, Set<string>>();
 
   constructor(
     root: string,
@@ -190,10 +204,93 @@ export class ExtensionRegistry {
   ) {
     this.directory = join(root, 'workbench');
     this.preferences = join(this.directory, 'preferences.json');
+    this.revocations = join(this.directory, 'revocations');
   }
 
   private path(id: string) {
     return join(this.directory, 'extension-' + checkId(id) + '.json');
+  }
+
+  private async checkDirectories() {
+    await checkLocalDirectory(this.directory, 'workbench');
+    await checkLocalDirectory(this.revocations, 'extension revocations');
+  }
+
+  private revocationFile(key: string) {
+    return join(this.revocations, key + '.json');
+  }
+
+  async revoke(release: RevokedRelease) {
+    const key = artifactKey(release, release.sha256);
+    // Stop admitted scripts immediately, even if a loader still holds the registry lock.
+    this.pendingRevocations.set(key, release);
+    for (const [controller, keys] of this.running) {
+      if (keys.has(key)) controller.abort(new Error(revokedMessage));
+    }
+    await this.queue.run('registry', async () => {
+      try {
+        await this.checkDirectories();
+        await writeJson(this.revocationFile(key), release);
+        this.pendingRevocations.delete(key);
+      } catch {
+        // Keep enforcing the decision in this host if storage fails.
+        throw new Error(
+          'REZICS revoked this file. Check profile storage and retry the status check before closing Launcher.',
+        );
+      }
+    });
+  }
+
+  private async revocation(manifest: ExtensionManifest, source: ExtensionOrigin) {
+    const key = artifactKey(manifest, source.sha256);
+    const file = this.revocationFile(key);
+    const pending = this.pendingRevocations.get(key);
+    if (!pending && !(await fileInfo(file))) return;
+    try {
+      const entry: RevokedRelease = pending ?? JSON.parse((await readBounded(file, 8192)).toString());
+      if (
+        entry.id === manifest.id &&
+        entry.version === manifest.version &&
+        entry.sha256 === source.sha256 &&
+        typeof entry.reason === 'string' &&
+        entry.reason.length <= 1000
+      )
+        return { reason: entry.reason };
+    } catch {
+      // A damaged reason must not lift the block on the file named by this marker.
+    }
+    return {};
+  }
+
+  async execute<T>(
+    state: WorkbenchState,
+    owner: WorkbenchExtension,
+    game: string | undefined,
+    run: (signal: AbortSignal) => Promise<T>,
+  ) {
+    const ids = new Set([owner.manifest.id]);
+    if (game?.includes('/')) ids.add(game.split('/')[0]!);
+    const keys = new Set<string>();
+    for (const id of ids) {
+      const entry = state.extensions.find((extension) => extension.manifest.id === id)!;
+      const key = artifactKey(entry.manifest, entry.source.sha256);
+      if (entry.revocation || this.pendingRevocations.has(key)) throw new Error(revokedMessage);
+      keys.add(key);
+      for (const dependency of entry.manifest.dependencies ?? []) if (!dependency.optional) ids.add(dependency.id);
+    }
+    const controller = new AbortController();
+    this.running.set(controller, keys);
+    try {
+      const value = await run(controller.signal);
+      controller.signal.throwIfAborted();
+      return value;
+    } catch (error) {
+      // Preserve the applied outcome when a mod write committed before an interrupted refresh.
+      if (error instanceof ProviderError && error.code === 'interrupted') controller.signal.throwIfAborted();
+      throw error;
+    } finally {
+      this.running.delete(controller);
+    }
   }
 
   private async initialRevision() {
@@ -221,12 +318,14 @@ export class ExtensionRegistry {
     )
       throw new Error('Invalid installed extension.');
     const manifest = readCopy(id, current);
+    const revocation = await this.revocation(manifest, current.source);
     const extension: WorkbenchExtension = {
       manifest,
+      ...(revocation && { revocation }),
       source: current.source,
       enabled,
       settings: current.settings,
-      revision: sha256(bytes),
+      revision: revocation ? revisionOf(sha256(bytes), 'revoked') : sha256(bytes),
       installationRevision: saved.checksum,
     };
     if (previous || previousReceipt) {
@@ -234,6 +333,11 @@ export class ExtensionRegistry {
         if (!previous || previous.receipt !== previousReceipt) throw new Error('Invalid previous copy.');
         const prior = readCopy(id, previous);
         verifyUpdate({ manifest: prior, source: previous.source }, current.source, manifest);
+        const revoked = await this.revocation(prior, previous.source);
+        if (revoked) {
+          extension.revokedBackup = { version: prior.version, source: previous.source, ...revoked };
+          return { saved, extension };
+        }
         extension.rollback = {
           version: prior.version,
           source: previous.source,
@@ -289,7 +393,7 @@ export class ExtensionRegistry {
   }
 
   private async inspect() {
-    await checkLocalDirectory(this.directory, 'workbench');
+    await this.checkDirectories();
     const issues: string[] = [];
     const repairs: NonNullable<WorkbenchState['repairs']> = [];
     const offerRepair = async (id: string) => {
@@ -361,7 +465,7 @@ export class ExtensionRegistry {
         : await this.queue.run(
             'registry',
             async () => {
-              await checkLocalDirectory(this.directory, 'workbench');
+              await this.checkDirectories();
               const installed = (await this.read(updateId))?.extension;
               if (installed?.source.kind !== 'github')
                 throw new Error('Choose an installed GitHub extension to update.');
@@ -379,16 +483,19 @@ export class ExtensionRegistry {
           })
         : source.kind === 'catalogue'
           ? await this.catalogue!.download(source, signal)
-          : await validateExtensionFile(source.file);
+          : await readExtensionFile(source.file);
     const { manifest } = result;
     if (update && manifest.id !== updateId) throw new Error('This GitHub release belongs to another extension.');
-    if (source.kind !== 'file') await checkScripts(manifest);
+    await this.checkDirectories();
+    if (await this.revocation(manifest, result.source)) throw new Error(revokedMessage);
+    await checkScripts(manifest);
     // Close the download window before taking the local registry lock.
     if (revision !== undefined && source.kind === 'catalogue') await this.catalogue!.published(source, signal);
     return this.queue.run(
       'registry',
       async () => {
         const { graph, records, ids } = await this.inspect();
+        if (await this.revocation(manifest, result.source)) throw new Error(revokedMessage);
         const installed = records.get(manifest.id);
         if (!installed && (await fileInfo(this.path(manifest.id))))
           throw new Error('Repair the installed extension before replacing it.');
@@ -409,6 +516,7 @@ export class ExtensionRegistry {
             manifest.id,
             result.source,
             previous?.revision ?? (await this.initialRevision()),
+            previous?.revokedBackup,
             permissions,
             graph.pins(manifest.id, true),
             candidate,
@@ -433,7 +541,9 @@ export class ExtensionRegistry {
             manifest,
             settingsFor(manifest, previous?.settings),
           );
-          const saved = saveRecord(current, previous?.enabled ?? true, installed?.saved.current);
+          const backup = previous?.revocation ? installed?.prior && installed.saved.previous : installed?.saved.current;
+          const saved = saveRecord(current, previous?.enabled ?? true, backup);
+          if (this.pendingRevocations.has(artifactKey(manifest, result.source.sha256))) throw new Error(revokedMessage);
           signal?.throwIfAborted();
           await writeJson(this.path(manifest.id), saved);
           // Capture the committed record under the lock. A later list may already see a replacement.
@@ -481,13 +591,23 @@ export class ExtensionRegistry {
         const { saved, extension } = current;
         if (change.action === 'remove') await this.removeRecord(this.path(change.id));
         else if (change.action === 'rollback') {
+          if (extension.revokedBackup) throw new Error(revokedMessage);
           if (!saved.previous || !current.prior) throw new Error('No verified previous copy is available.');
           await checkScripts(current.prior);
           const refreshed = (await this.snapshot()).extensions.find((entry) => entry.manifest.id === change.id);
           if (refreshed?.revision !== change.revision)
             throw new Error('The extension changed. Review the previous copy again.');
+          if (this.pendingRevocations.has(artifactKey(current.prior, saved.previous.source.sha256)))
+            throw new Error(revokedMessage);
           await writeJson(this.path(change.id), saveRecord(saved.previous, saved.enabled));
         } else {
+          if (
+            change.action === 'enable' &&
+            (extension.revocation ||
+              this.pendingRevocations.has(artifactKey(extension.manifest, extension.source.sha256)))
+          ) {
+            throw new Error(revokedMessage);
+          }
           let copy = saved.current;
           if (change.action === 'configure') {
             if (
@@ -505,7 +625,7 @@ export class ExtensionRegistry {
           else throw new Error('Choose an extension action.');
           await writeJson(
             this.path(change.id),
-            saveRecord(copy, saved.enabled, current.prior ? saved.previous : undefined),
+            saveRecord(copy, saved.enabled, current.prior || extension.revokedBackup ? saved.previous : undefined),
           );
         }
       }
