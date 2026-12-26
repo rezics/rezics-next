@@ -86,6 +86,13 @@ IDs and assigns absent/duplicate IDs without changing the source object. IDs
 identify units within a document; precise external references also pin the
 document revision. Ordinary text spans do not receive permanent IDs.
 
+`realmRuleSections` from [`@rezics/document/realm-rules`](src/realm-rules.ts) lists named, top-level
+level-two headings in a valid Text snapshot. Each section ends at the next top-level heading of level
+one or two, even if it has no visible title. Nested headings stay in the description. Previews exclude
+spoilers and separate footnote definitions. Repeated titles retain distinct block IDs. Use the
+original heading ID with the exact Post revision. A selectable ID contains at least one non-whitespace
+character, at most 256 Unicode scalars and no NUL.
+
 Decision: shared schema tag import rules restore `data-block-id`, `lang` and
 `dir` alongside their existing node attributes. Native DOM serialization and
 import retain these facts on paragraphs, all heading levels, quotations,

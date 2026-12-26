@@ -2505,6 +2505,7 @@
         "@rezics/document",
         "@rezics/document/atlas",
         "@rezics/document/benchmarks",
+        "@rezics/document/realm-rules",
         "@rezics/document/schema/*.json"
       ],
       "allowedDependencies": ["benchmark-reports", "benchmark-tasks", "document-schema"],
