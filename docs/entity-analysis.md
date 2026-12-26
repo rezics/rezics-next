@@ -67,7 +67,7 @@ named fields already admitted to the row. The bar for each group uses the number
 distinct Subjects on this page as its denominator. Order links by descending count,
 years by newest first and entries by search order.
 
-[Web](../apps/web/src/search/README.md#catalogue-presentation) recomputes this view from the
+[Web](../apps/web/src/search/results.md#catalogue-presentation) recomputes this view from the
 present page. Opening a result keeps its ordinary destination. Back targets the matching
 ranked row even when several groups included it. A page change replaces the sample. No
 additional read, event collection, persistent aggregate or catalogue-wide count is required.

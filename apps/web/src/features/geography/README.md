@@ -62,7 +62,7 @@ Prefer the selected point when labels compete for space. A label selects its pin
 names and keyboard actions even when labels do not fit or the map cannot render.
 Choosing a row frames its admitted geometry. Device coordinates never drive that camera.
 
-The admitted map registers its text search with the [page header](../../search/README.md#page-presets).
+The admitted map registers its text search with the [page header](../../search/header.md#page-presets).
 Use the inline field only until that composer mounts. The list and pins share a single query. Camera moves
 and pin selections preserve an unfinished draft. Changes to the search, window or reader retire that draft.
 Clearing the text keeps the layer and location filters. Choosing a layer suggestion applies it together
