@@ -1,5 +1,6 @@
 import { createKernelClient } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
+import { choiceBlock } from '@rezics/narrata';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -68,6 +69,8 @@ type Scenario =
   | 'endings'
   | 'release'
   | 'replaced'
+  | 'gamebook'
+  | 'repeated-entry'
   | 'correction'
   | 'published'
   | 'changed-outline';
@@ -75,7 +78,8 @@ type Scenario =
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const correction = scenario === 'correction' || scenario === 'replaced';
+  const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
+  const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
   let advanceFirstSave = scenario === 'first-save-changed';
@@ -195,8 +199,10 @@ async function manuscriptResponses(scenario: Scenario) {
 
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
-  function release(selected: string[]) {
+  const entries = new Map<string, string>();
+  function release(selected: string[], gamebookEntryId?: string) {
     publicationId = id(++sequence);
+    if (gamebookEntryId) entries.set(publicationId, gamebookEntryId);
     releases.set(publicationId, {
       catalogueId,
       revisionId: publicationId,
@@ -209,13 +215,30 @@ async function manuscriptResponses(scenario: Scenario) {
   }
   if (scenario === 'release') release([id(74)]);
   if (correction) {
-    const write = (document: number, title: string, text: string) =>
-      save(id(document), {
+    const write = (document: number, title: string, text: string, interactive = false) => {
+      const body = fromPlainText(text, 'blocks');
+      const choice = choiceBlock(
+        'tickets',
+        {
+          choicePointId: 'choice-point:' + '1'.repeat(32),
+          options: [
+            {
+              id: 'option:' + '2'.repeat(32),
+              label: 'Take the midnight boat',
+              outcome: { kind: 'goto', occurrenceId: id(77) },
+            },
+            { id: 'option:' + '3'.repeat(32), label: 'Leave the tickets for someone else', outcome: { kind: 'end' } },
+          ],
+        },
+        'Take the midnight boat or leave the tickets?',
+      );
+      return save(id(document), {
         title,
-        body: fromPlainText(text, 'blocks'),
+        body: interactive ? { ...body, doc: { ...body.doc, content: [...body.doc.content!, choice] } } : body,
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
       });
+    };
     const title = 'The other bank';
     await write(76, title, 'From the far bank, the lamps looked like a string of tiny moons.');
     items.push({
@@ -228,7 +251,7 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(76))![0]!),
     });
     release([id(74), id(77)]);
-    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.');
+    await write(73, chapter.title, chapter.text + ' Both tickets were for the midnight boat.', gamebook);
     items[0] = {
       kind: 'chapter',
       availability: 'available',
@@ -239,6 +262,10 @@ async function manuscriptResponses(scenario: Scenario) {
       target: target(versions.get(id(73))![0]!),
     };
     headRevisionId = id(++sequence);
+    if (scenario === 'repeated-entry') {
+      items.push({ ...items[0]!, occurrenceId: id(78), position: 2 });
+      release([id(74), id(77), id(78)], id(78));
+    }
     await write(73, chapter.title, chapter.text + ' One ticket bore my name. The other was blank.');
   }
   let lostReceipt: { key: string; revisionId: string } | undefined;
@@ -287,7 +314,11 @@ async function manuscriptResponses(scenario: Scenario) {
         const frozen = releases.get(selected ?? publicationId ?? '');
         if (!frozen) return missing();
         const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
-        return Response.json(pathname === catalogue ? { catalogueId, revisionId, kind, sourceRevisionId } : frozen);
+        return Response.json(
+          pathname === catalogue
+            ? { catalogueId, revisionId, kind, sourceRevisionId, gamebookEntryId: entries.get(revisionId) }
+            : frozen,
+        );
       }
       if (searchParams.get('kind') !== 'structure' || (selected && selected !== headRevisionId)) return missing();
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
@@ -309,8 +340,18 @@ async function manuscriptResponses(scenario: Scenario) {
         body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
-      const result = release(body.occurrenceIds);
-      if (correction && key && !lostReceipt && publicationId) {
+      if (body.gamebookEntryId) {
+        const occurrenceId = body.gamebookEntryId;
+        if (!gamebook || ![id(74), id(78)].includes(occurrenceId))
+          return Response.json({ gamebook: { reason: 'empty_entry', occurrenceId } }, { status: 400 });
+        if (!body.occurrenceIds.includes(id(77)))
+          return Response.json(
+            { gamebook: { reason: 'missing_destination', occurrenceId, destinationId: id(77) } },
+            { status: 400 },
+          );
+      }
+      const result = release(body.occurrenceIds, body.gamebookEntryId);
+      if (correction && scenario !== 'repeated-entry' && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
         // Another device releases its selection before the first device recovers the receipt.
         if (scenario === 'replaced') release([id(74)]);

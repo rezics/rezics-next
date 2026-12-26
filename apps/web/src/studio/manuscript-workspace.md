@@ -139,6 +139,27 @@ again. Review numbers follow the proposed reading order. When they differ, the t
 number identifies the source placement. Removing a currently released placement from the next release
 requires confirmation. Cancel to change the selection.
 
+To publish a Gamebook, include the chapter where readers should start and every chapter reached
+by a choice. Choose the numbered placement under **Gamebook starting chapter**. You can use the
+same document twice and choose either placement. The starting chapter needs at least one choice.
+Check the starting chapter and reading order again in **Review publication**.
+
+A new Book starts in reading-only mode. The next review of a current Gamebook keeps its starting
+chapter visible even when you leave it out. Include it again, pick another selected chapter, or
+explicitly choose reading only to end play in the new release. Earlier releases retain their own
+starting chapters. Replacing or adding a single chapter preserves the current starting chapter.
+
+For a long Book, confirm the draft and publication versions in **Prepare the whole Book**. Enable
+**Let readers play this book** and choose the starting chapter from the draft pages before starting
+preparation. In a partial release, include that placement, every destination and their parent parts
+in the submitted pages. A preparation keeps its original entry when resumed. To change it, start
+a new preparation.
+
+If a choice prevents publication, check the indicated placement, destination and body language.
+Translations can change the prose and option text. They must keep the same choice and option IDs,
+order, conditions, effects and outcomes. After editing a body, use that saved version in the
+outline before preparing again. The previous release stays available.
+
 For an original chapter, **Edit latest draft** opens the working document for the inspected placement.
 The working text can be newer. Leaving clears the selection. Save the correction, choose **Review outline change**,
 then **Use this version in the outline**. Open the Book to review the corrected placement before publishing.

@@ -831,7 +831,7 @@ function StudioWorkbenchVisit({
         {!localProgress && (state.busy || (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
         ) : null}
-        {state.issue && !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
+        {state.issue && !state.issue.gamebook && !(chapterLanguageOwner && ((unresolved && state.review) || state.issue.replacedPublicationId)) && !(selected?.conflicted && state.issue.kind === 'stale') ? (
           <div role="alert" className="studio-stack">
             <p>{workspaceFailureMessage(state.issue.kind, locale)}</p>
             {state.issue.message !== workspaceFailureMessage(state.issue.kind, locale) ? (
