@@ -6,7 +6,6 @@ const meta = {
   title: 'Library/Mod profiles',
   component: LauncherApp,
   args: { development: false },
-  tags: ['api-owner'],
   parameters: {
     docs: {
       description: {
