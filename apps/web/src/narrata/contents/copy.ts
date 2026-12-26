@@ -154,7 +154,7 @@ const copy: Record<Locale, typeof en> = {
     failed: '이야기 경로를 불러오지 못했습니다.',
   },
   de: {
-    route: 'Handlungsverlauf',
+    route: 'Lesepfad',
     chapters: 'Kapitel',
     history: 'Verlauf',
     browse: 'Beim Lesen dieser Kapitel bleibt dein Spielstand unverändert.',
@@ -181,7 +181,7 @@ const copy: Record<Locale, typeof en> = {
     more: 'Weitere Optionen',
     earlier: 'Frühere Schritte',
     recent: 'Letzte Schritte',
-    failed: 'Der Handlungsverlauf konnte nicht geladen werden.',
+    failed: 'Der Lesepfad konnte nicht geladen werden.',
   },
   fr: {
     route: 'Parcours',

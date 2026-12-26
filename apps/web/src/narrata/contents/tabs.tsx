@@ -66,7 +66,8 @@ export function GamebookContents({
     setSelection('route');
     routeTab.current?.focus();
   };
-  const tab = 'ui-control min-w-0 flex-initial px-1 py-2 text-center text-base whitespace-normal max-[370px]:text-sm';
+  const tab = 'ui-control min-w-0 px-1 py-2 text-center text-base max-[370px]:text-sm';
+  const label = 'text-balance wrap-normal';
   return (
     <Tabs
       className="mx-auto w-full min-w-0 max-w-3xl"
@@ -81,18 +82,18 @@ export function GamebookContents({
         <TabsList
           variant="line"
           activateOnFocus
-          className="max-w-full gap-2 px-0 group-data-horizontal/tabs:h-auto sm:gap-4"
+          className="grid max-w-full grid-flow-col auto-cols-[minmax(min-content,auto)] items-stretch gap-2 px-0 group-data-horizontal/tabs:h-auto max-[370px]:gap-1 sm:gap-4"
           aria-label={m.book_reader_contents({}, { locale })}
         >
           <TabsTrigger className={tab} ref={routeTab} value="route">
-            {copy.route}
+            <span className={label}>{copy.route}</span>
           </TabsTrigger>
           <TabsTrigger className={tab} value="chapters">
-            {copy.chapters}
+            <span className={label}>{copy.chapters}</span>
           </TabsTrigger>
           {history && (
             <TabsTrigger className={tab} value="visits">
-              {copy.history}
+              <span className={label}>{copy.history}</span>
             </TabsTrigger>
           )}
         </TabsList>

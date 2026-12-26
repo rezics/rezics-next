@@ -15,6 +15,7 @@ export function VisitMarker({
   disabled,
   compact,
   ending,
+  onRemoved,
 }: {
   session: GamebookSession;
   reading: Reading;
@@ -22,6 +23,7 @@ export function VisitMarker({
   disabled: boolean;
   compact?: boolean;
   ending: boolean;
+  onRemoved?: (() => void) | undefined;
 }) {
   const { locale } = session.scope;
   const copy = narrataReaderCopy(locale);
@@ -51,6 +53,10 @@ export function VisitMarker({
     if (disabled) return;
     setFailed(false);
     if (await session.rename(step, name)) {
+      if (name === null && onRemoved) {
+        restoreFocus.current = false;
+        onRemoved();
+      }
       setSaved(name !== null);
       close();
     } else setFailed(true);
@@ -70,7 +76,13 @@ export function VisitMarker({
         )}
         disabled={disabled}
         title={label}
-        aria-label={compact ? label + ' · ' + copy.visit + ' ' + (step + 1) : undefined}
+        aria-label={
+          compact
+            ? label + ' · ' + copy.visit + ' ' + (step + 1)
+            : marker?.name
+              ? label + ' · ' + marker.name
+              : undefined
+        }
         aria-expanded={open}
         aria-controls={open ? form : undefined}
         onClick={() => {

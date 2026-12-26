@@ -1,45 +1,17 @@
 import { cn } from '@rezics/ui/utils';
 import { BookOpen, Check } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { bookDisplayAttributes, BookDisplaySettings, useBookDisplay } from '../books/reader/display-settings';
 import { dismissReadingDisclosure } from '../books/reader/reader-workspace';
-import { confirmedChoices } from './atlas-choices';
+import { StoryAccountActions } from './account-actions';
+import { ReadingFlow } from './reading-flow';
+import { VisitMarker } from './visit-marker';
 import { useReading } from './browser-session';
 import { OtherEdition, Recovery } from './feedback';
 import { ReadingLanguage } from './language';
 import { PreviousStep, ReadingHistory } from './reading-history';
 import { narrataReaderCopy } from './reader-copy';
-import type { GamebookSession, Reading } from './session';
-
-import { GamebookPassage } from './passage';
-
-type Props = { session: GamebookSession; reading: Reading; disabled: boolean };
-
-function StoryPassage({ session, reading, disabled }: Props) {
-  const { chapter, selection, timeline, passage } = reading;
-  const disclosure = useMemo(() => confirmedChoices(timeline), [timeline]);
-  if (!chapter.document) return null;
-  return (
-    <GamebookPassage
-      locale={session.scope.locale}
-      language={chapter.language}
-      document={chapter.document}
-      selection={selection}
-      passage={passage}
-      disabled={disabled || !timeline.page.writable}
-      visitKey={JSON.stringify([
-        session.scope.release,
-        timeline.page.generation,
-        chapter.occurrenceId,
-        reading.step,
-        chapter.language,
-      ])}
-      disclosure={disclosure}
-      onChoose={(selected) => void session.choose(selected)}
-      showReturnHint={!!reading.step}
-    />
-  );
-}
+import type { GamebookSession } from './session';
 
 export function NarrataReaderView({ session, preview = false }: { session: GamebookSession; preview?: boolean }) {
   const state = useReading(session);
@@ -49,7 +21,6 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
   const display = useBookDisplay();
   const heading = useRef<HTMLHeadingElement>(null);
   const recovery = useRef<HTMLDivElement>(null);
-  const lastStep = useRef<number>(undefined);
   const disabled = !!busy || !!refresh;
   useEffect(() => {
     if (problem && recovery.current) {
@@ -57,13 +28,6 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
       recovery.current.scrollIntoView({ block: 'nearest' });
     }
   }, [problem]);
-  useEffect(() => {
-    if (reading && lastStep.current !== undefined && lastStep.current !== reading.step) {
-      heading.current?.focus({ preventScroll: true });
-      heading.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
-    }
-    lastStep.current = reading?.step ?? state.unavailableStep?.timeline.page.cursor;
-  }, [reading, state.unavailableStep]);
   if (!reading)
     return (
       <div ref={recovery} tabIndex={-1} className="mx-auto w-full max-w-3xl py-6 outline-none sm:py-8">
@@ -78,6 +42,7 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
         <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} />
         <BookDisplaySettings {...display} locale={locale} />
       </div>
+      <StoryAccountActions session={session} />
       <div
         className={cn(
           'book-reading-display mx-auto grid w-full min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',
@@ -91,9 +56,22 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
       >
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm text-muted-foreground">
-            <span className="tabular-nums">
-              {copy.visit} {String(reading.step + 1).padStart(2, '0')}
-            </span>
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="tabular-nums">
+                {copy.visit} {String(reading.step + 1).padStart(2, '0')}
+              </span>
+              {reading.passage.status !== 'finished' && (
+                <VisitMarker
+                  key={key}
+                  session={session}
+                  reading={reading}
+                  step={reading.step}
+                  disabled={disabled}
+                  ending={false}
+                  compact
+                />
+              )}
+            </div>
             <a
               href={chapter.href}
               className="ui-control inline-flex items-center gap-1.5 font-medium hover:text-foreground hover:underline"
@@ -112,10 +90,26 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
             {chapter.title}
           </h1>
         </div>
-        <StoryPassage session={session} reading={reading} disabled={disabled} />
+        <ReadingFlow
+          session={session}
+          reading={reading}
+          disabled={disabled}
+          heading={heading}
+          display={display.display}
+        />
         <footer className="grid gap-3 border-t pt-3">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <PreviousStep session={session} reading={reading} disabled={disabled} />
+            {reading.passage.status === 'finished' && (
+              <VisitMarker
+                key={key}
+                session={session}
+                reading={reading}
+                step={reading.step}
+                disabled={disabled}
+                ending
+              />
+            )}
             <div className="ms-auto flex min-w-0 flex-wrap items-center gap-x-1">
               <ReadingHistory session={session} reading={reading} disabled={disabled} />
             </div>
@@ -123,7 +117,7 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
           <div ref={recovery} tabIndex={-1} className="text-sm text-muted-foreground outline-none empty:hidden">
             {busy || problem ? (
               <Recovery session={session} />
-            ) : !timeline.page.writable ? (
+            ) : session.source.trial ? null : !timeline.page.writable ? (
               <p role="status">{copy.readOnly}</p>
             ) : preview ? (
               <p>{copy.previewOnly}</p>
