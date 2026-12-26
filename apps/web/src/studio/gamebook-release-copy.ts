@@ -16,6 +16,7 @@ const en = {
     'Check the rules for choices and conditional text. Each decision, option and alternative needs a distinct ID.',
   missing_destination: 'Include the destination chapter or change the choice that leads to it.',
   translation_mismatch: 'Match the default chapter’s choices, destinations and conditions. The wording can differ.',
+  missingRule: 'Rule missing',
   translationHelp: (section: string) => `After saving, attach the new version in ${section}.`,
 };
 export const gamebookReleaseCopy = {
@@ -33,6 +34,7 @@ export const gamebookReleaseCopy = {
     invalid_choice: '請檢查選擇與條件文字的規則。決策、選項和替代段落各需獨立的 ID。',
     missing_destination: '請納入目標章節或修改指向該章節的選項。',
     translation_mismatch: '請對照預設章節，確認選項、去向與條件一致。譯文可以不同。',
+    missingRule: '缺少這條規則',
     translationHelp: (section: string) => `儲存後，請在「${section}」中連結新版本。`,
   },
   'zh-Hans': {
@@ -48,6 +50,7 @@ export const gamebookReleaseCopy = {
     invalid_choice: '请检查选择与条件文本的规则。决策、选项和替代段落各需独立的 ID。',
     missing_destination: '请包含目标章节或修改指向该章节的选项。',
     translation_mismatch: '请对照默认章节，确保选项、去向和条件一致。译文可以不同。',
+    missingRule: '缺少这条规则',
     translationHelp: (section: string) => `保存后，在“${section}”里关联新版本。`,
   },
   ja: {
@@ -63,6 +66,7 @@ export const gamebookReleaseCopy = {
     invalid_choice: '選択と条件付き文章のルールを確認し、選択、選択肢、代替文にそれぞれ異なる ID を使ってください。',
     missing_destination: '移動先の章を含めるか、移動先を変更してください。',
     translation_mismatch: '選択肢、移動先、条件を既定の章に合わせてください。文言は変えてかまいません。',
+    missingRule: 'このルールがありません',
     translationHelp: (section: string) => `保存後に「${section}」で新しい版を関連付けてください。`,
   },
   ko: {
@@ -78,6 +82,7 @@ export const gamebookReleaseCopy = {
     invalid_choice: '선택과 조건부 문구 규칙을 확인하세요. 각 선택, 선택지와 대체 문구에 고유 ID가 필요합니다.',
     missing_destination: '대상 장을 포함하거나 해당 장으로 이어지는 선택지를 변경하세요.',
     translation_mismatch: '선택지, 이동할 장, 조건을 기본 장과 맞춰 주세요. 문구는 달라도 됩니다.',
+    missingRule: '이 규칙이 없습니다',
     translationHelp: (section: string) => `저장한 후 ‘${section}’에서 새 버전을 연결하세요.`,
   },
   de: {
@@ -97,6 +102,7 @@ export const gamebookReleaseCopy = {
     missing_destination: 'Nimm das Zielkapitel auf oder ändere die Option, die dorthin führt.',
     translation_mismatch:
       'Gleiche Auswahlmöglichkeiten, Ziele und Bedingungen mit dem Standardkapitel ab. Der Wortlaut darf sich unterscheiden.',
+    missingRule: 'Diese Regel fehlt',
     translationHelp: (section: string) => `Ordne nach dem Speichern unter „${section}“ die neue Version zu.`,
   },
   fr: {
@@ -115,6 +121,7 @@ export const gamebookReleaseCopy = {
     missing_destination: 'Incluez le chapitre de destination ou modifiez le choix qui y mène.',
     translation_mismatch:
       'Vérifiez que les choix, les destinations et les conditions correspondent au chapitre par défaut. La formulation peut varier.',
+    missingRule: 'Règle manquante',
     translationHelp: (section: string) => `Après avoir enregistré, associez la nouvelle version dans « ${section} ».`,
   },
   es: {
@@ -132,6 +139,7 @@ export const gamebookReleaseCopy = {
     missing_destination: 'Incluye el capítulo de destino o cambia la opción que lleva a él.',
     translation_mismatch:
       'Comprueba que las opciones, los destinos y las condiciones coincidan con el capítulo predeterminado. El texto puede variar.',
+    missingRule: 'Falta esta regla',
     translationHelp: (section: string) => `Tras guardar, vincula la nueva versión en «${section}».`,
   },
 } satisfies Record<Locale, typeof en>;

@@ -15,6 +15,7 @@ import {
   type Choice,
   type Variant,
 } from '@rezics/narrata';
+import { compareReleaseRules } from './gamebook-release-rules';
 import { chapterRuleVocabulary, describeRule } from './narrata-rule-text';
 import { applyTranslation, independentChoice, planTranslation } from './narrata-translation';
 
@@ -67,6 +68,33 @@ test('new rules and reordered options follow identities across languages without
     { ...revised.options[0]!, label: 'Garder', disabledReason: 'La lampe est cassée.' },
     { ...revised.options[1]!, label: 'Prêter', reply: 'Le passeur remercie.' },
   ]);
+});
+
+test('publication identifies a missing condition and separates equally worded choices without exposing keys', async () => {
+  const occurrence = '00000000-0000-7000-8000-000000000001';
+  const options = [newOptionId(), newOptionId()].map((id) => ({
+    id,
+    label: 'Wait',
+    remember: true,
+    outcome: { kind: 'continue' as const },
+  }));
+  const body = chapter(choiceBlock('quay', { choicePointId: newChoiceId(), options }, 'Wait / Wait'));
+  const read = async (id: string) => (id === occurrence ? { title: 'The quay', body } : undefined);
+  const prior = (index: number) => ({
+    key: choiceMemoryKey(occurrence, options[index]!.id),
+    op: 'eq' as const,
+    value: 1,
+  });
+  const missing = await compareReleaseRules('en', prior(0), undefined, read);
+  expect(missing.before).toContain('The quay');
+  expect(missing.before).toContain('Wait');
+  expect(missing.after).toBe('Rule missing');
+  const pair = await compareReleaseRules('en', prior(0), prior(1), read);
+  expect(pair.before).toContain('Option 1');
+  expect(pair.after).toContain('Option 2');
+  const unknown = await compareReleaseRules('en', prior(0), prior(1), async () => undefined);
+  expect(unknown.before).not.toBe(unknown.after);
+  expect(unknown.before + unknown.after).not.toContain('picked:');
 });
 
 test('a new alternative needs its own text and removal of translated wording needs approval', () => {

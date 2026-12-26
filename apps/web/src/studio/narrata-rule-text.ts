@@ -45,6 +45,14 @@ export function chapterRuleVocabulary(body: DocumentSnapshot | null, occurrenceI
   return { names, remembered };
 }
 
+export function describeRememberedRule(locale: Locale, rule: Condition | Effect, name: string) {
+  const words = authorCopy[locale];
+  if (rule.op === 'eq' && (rule.value === 0 || rule.value === 1)) {
+    return name + ' = ' + (rule.value ? words.chosen : words.skipped);
+  }
+  return ruleText(rule, name);
+}
+
 export function describeRule(
   locale: Locale,
   rule: Condition | Effect,
@@ -52,12 +60,12 @@ export function describeRule(
 ) {
   const words = authorCopy[locale];
   const { key, op, value } = rule;
-  const linked = key.startsWith('picked:');
-  const option = remembered.get(key);
-  const name = option ? '“' + option + '”' : linked ? words.prior : key;
-  if (op === 'eq' && (value === 0 || value === 1)) {
-    if (linked) return name + ' = ' + (value ? words.chosen : words.skipped);
-    if (names.get(key) === 'flag') return name + ' = ' + (value ? words.yes : words.no);
+  if (key.startsWith('picked:')) {
+    const option = remembered.get(key);
+    return describeRememberedRule(locale, rule, option ? '“' + option + '”' : words.prior);
   }
-  return ruleText(rule, name);
+  if (op === 'eq' && (value === 0 || value === 1) && names.get(key) === 'flag') {
+    return key + ' = ' + (value ? words.yes : words.no);
+  }
+  return ruleText(rule);
 }

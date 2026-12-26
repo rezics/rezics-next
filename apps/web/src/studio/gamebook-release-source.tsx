@@ -9,8 +9,8 @@ import { hostedOutlineWindowNative } from './hosted-actions';
 import type { HostedOwnerViewer } from './hosted-contract';
 import { createDraftSource, DraftIssue, type DraftChapter } from './narrata-draft';
 import { sourceHash, sourceMarker } from './narrata-source-address';
-import { ruleLabel, ruleText } from './narrata-rule-text';
-import { authorCopy } from './narrata-author-copy';
+import { ruleLabel } from './narrata-rule-text';
+import { compareReleaseRules } from './gamebook-release-rules';
 import { trialCopy } from './narrata-trial-copy';
 import { translationAttachmentHelp } from './gamebook-release-copy';
 
@@ -41,31 +41,13 @@ function excerpt(body: DocumentSnapshot, problem: GamebookProblem): Excerpt | un
   return { text: documentText({ ...body, doc: { type: 'doc', content: [block] } }) };
 }
 
-function ruleDifference(locale: Locale, problem: GamebookProblem, a?: Excerpt, b?: Excerpt) {
-  const { ruleGroup, ruleRow } = problem;
-  if (!a || !b || !ruleGroup || ruleRow === undefined) return;
-  const before = a.rules?.[ruleRow],
-    after = b.rules?.[ruleRow];
-  const words = authorCopy[locale];
-  const format = (rule?: Rule) => {
-    if (!rule) return '—';
-    const key = rule.key.startsWith('picked:') && before?.key === after?.key ? words.prior : rule.key;
-    return ruleText(rule, key);
-  };
-  return {
-    title: ruleLabel(locale, ruleGroup),
-    before: format(before),
-    after: format(after),
-  };
-}
-
 type SourceView = {
   problem: GamebookProblem;
   source: ReleaseSource;
   row: DraftChapter;
   destinationTitle?: string;
   text: string | undefined;
-  comparison?: { language: string | null; difference: ReturnType<typeof ruleDifference> };
+  comparison?: { language: string | null; title: string; before: string; after: string };
 };
 
 /** Show only the indicated version and language. An inaccessible candidate never falls back to today's head. */
@@ -95,6 +77,17 @@ export function GamebookReleaseSource({
       locale,
       outline: { catalogueId, revision, native: hostedOutlineWindowNative },
     });
+    const readDefault = async (id: string) => {
+      try {
+        const chapter = await book.chapter(id, null, signal);
+        const { body } = await book.read(chapter, signal);
+        return { title: chapter.title, language: chapter.language, body };
+      } catch (error) {
+        if (signal.aborted || (error instanceof DraftIssue && error.kind === 'retired')) throw error;
+        // A missing comparison or linked option must not hide the verified translation.
+        return undefined;
+      }
+    };
     const load = async () => {
       const row = await book.chapter(problem.occurrenceId, problem.language ?? null, signal);
       if (problem.language && problem.language !== row.language) return;
@@ -119,17 +112,17 @@ export function GamebookReleaseSource({
           // A removed placement has only its original identifier.
         }
       }
-      if (problem.reason === 'translation_mismatch' && problem.ruleGroup && snippet && row.language) {
-        try {
-          const canonical = await book.chapter(problem.occurrenceId, null, signal);
-          const baseline = excerpt((await book.read(canonical, signal)).body, problem);
-          view.comparison = {
-            language: canonical.language,
-            difference: ruleDifference(locale, problem, baseline, snippet),
-          };
-        } catch (error) {
-          // A failed comparison can still leave a verified source for the mismatched translation.
-          if (signal.aborted || (error instanceof DraftIssue && error.kind === 'retired')) return;
+      const { ruleGroup, ruleRow } = problem;
+      if (problem.reason === 'translation_mismatch' && ruleGroup && ruleRow !== undefined && snippet && row.language) {
+        const canonical = await readDefault(problem.occurrenceId);
+        const baseline = canonical && excerpt(canonical.body, problem);
+        const before = baseline?.rules?.[ruleRow];
+        const after = snippet.rules?.[ruleRow];
+        if (canonical && baseline && (before || after)) {
+          const difference = await compareReleaseRules(locale, before, after, async (id) =>
+            id === problem.occurrenceId ? canonical : readDefault(id),
+          );
+          view.comparison = { language: canonical.language, title: ruleLabel(locale, ruleGroup), ...difference };
         }
       }
       if (!signal.aborted && current()) setOrigin(view);
@@ -149,7 +142,7 @@ export function GamebookReleaseSource({
     current?.()
       ? origin
       : undefined;
-  const difference = selected?.comparison?.difference;
+  const difference = selected?.comparison;
   const link =
     bookHref && revision && selected && 'documentId' in selected.row.target
       ? manuscriptPlacementLink(bookHref, problem.occurrenceId, revision).href +
@@ -175,7 +168,7 @@ export function GamebookReleaseSource({
           <div className="grid gap-1">
             <strong>{difference.title}</strong>
             <p>
-              {selected.comparison?.language} · <bdi>{difference.before}</bdi>
+              {difference.language} · <bdi>{difference.before}</bdi>
             </p>
             <p>
               {selected.row.language} · <bdi>{difference.after}</bdi>
