@@ -29,7 +29,7 @@ import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './h
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
 const readPreview: HostedCheckpointRead = (data, signal) =>
   readLibraryHostedCheckpoints({ data: { ...data, preview: true }, signal });
-type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean };
+type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean | 'books' };
 
 /** Mounted alongside Entry progress, with no shared address or cursor state. */
 export function HostedCheckpointBooks(props: Props) {
@@ -147,7 +147,7 @@ function CurrentHostedCheckpointBooks(props: Props) {
             key,
             page,
             subjectId,
-            preview: !!preview,
+            preview: preview ?? false,
             current: (cache, language, viewer) =>
               cache === client && locale === language && viewer === subject && observer.read().identity === identity,
           });
@@ -273,6 +273,38 @@ export function HostedCheckpointBooksView({
   if (preview && empty && !continuation && !requested) return null;
   const compactNotice = preview && message !== null;
   const items = result.state === 'loaded' ? result.items : [];
+  if (preview === 'books') {
+    const item = items.find((entry) => entry.availability === 'available');
+    if (!item) return null;
+    const language = item.bodyLanguage ?? item.resolvedLanguage;
+    return (
+      <ul ref={listRef} className="min-w-0 border-b">
+        <li>
+          <a
+            data-history-return-key={item.subjectId}
+            href={hostedCheckpointHref(item, locale, bookHref)}
+            hrefLang={language}
+            onClick={openChapter}
+            className="group flex min-w-0 items-center gap-3 py-2 text-sm"
+          >
+            <span className="min-w-0 flex-1">
+              <bdi className="line-clamp-1 font-semibold group-hover:underline" lang={item.work?.language ?? language}>
+                {item.work?.value ?? item.title}
+              </bdi>
+              {item.work && (
+                <bdi className="line-clamp-1 text-muted-foreground" lang={language}>
+                  {item.title}
+                </bdi>
+              )}
+            </span>
+            <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+              {m.library_continue({}, options)}
+            </span>
+          </a>
+        </li>
+      </ul>
+    );
+  }
   return (
     <section
       ref={section}

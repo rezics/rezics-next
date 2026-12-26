@@ -9,16 +9,30 @@ import {
 } from '@rezics/composition';
 import { pageText } from '../features/pages/shared';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
-import { isCatalogueHit, readDiscovery } from '../search/discovery';
-import { discoveryRequest } from '../search/search-request';
+import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
+import { bookCatalogueSearchRequest, discoveryRequest } from '../search/search-request';
+import { readSearchOutcome } from '../search/search-recovery';
+import { facetRequest, readFacetPage } from '../search/refinement/request';
+import type { SearchLoaderDeps } from '../search/search-params';
+import { interestLabel } from './interest-label';
 import { appliesBookFilters, validZoneCursor } from '../zones/visit';
 import type { ReceivedZonePage } from '../zones/receive';
 import { readZonePage } from '../zones/zone-read';
-import { bookSearch, topicSelection, type TopicBook, type TopicPage, type TopicQuery, type TopicZone } from './topics';
+import {
+  bookSearch,
+  catalogueSearch,
+  topicSelection,
+  type BookFacet,
+  type CatalogueQuery,
+  type TopicBook,
+  type TopicPage,
+  type TopicQuery,
+  type TopicZone,
+} from './topics';
 
 type Reader = {
   client: KernelClient;
-  authorization: string;
+  authorization?: string;
   locale: string;
   signal: AbortSignal;
   kernelSession?: string;
@@ -72,8 +86,18 @@ function zoneTopicPage(page: ReceivedZonePage, zone: TopicZone, terms: TopicQuer
     const fallback =
       label && typeof label !== 'string' && row.labels[label.language] === label.value ? label.language : undefined;
     const title = pickText(row.labels, locale, fallback);
+    const { context } = row.catalogue;
+    if (!context.target) continue;
+    const authors =
+      context.state === 'ready'
+        ? context.creators
+            .filter(({ property }) => property === 'schema:author')
+            .map(({ name }) => pickText(name, locale).text)
+            .filter(Boolean)
+        : [];
     books.push({
       id: row.id,
+      ...credit(authors, locale),
       title: title.text,
       ...(title.lang ? { language: title.lang } : {}),
       summary: row.summary,
@@ -102,8 +126,7 @@ export async function readTopic(
         selection: topicSelection(zone, terms),
       },
       {
-        authorization,
-        session: true,
+        ...(authorization ? { authorization, session: true } : {}),
         ...(reader.kernelSession ? { kernelSession: reader.kernelSession } : {}),
         ...(cursor ? { cursor } : {}),
         signal,
@@ -117,12 +140,40 @@ export async function readTopic(
     return zoneTopicPage(outcome.page, zone, terms, locale);
   }
 
-  const request = discoveryRequest(bookSearch(terms, locale, cursor), [locale]);
+  if (!authorization) return { state: 'denied' };
+  return readFilteredBooks(reader, bookSearch(terms, locale, cursor));
+}
+
+type Facts = CatalogueSearchPage['subjects'][number]['facts'];
+
+function authorCredit(facts: Facts, locale: string) {
+  const names = (facts?.['schema:author'] ?? []).flatMap((fact) => {
+    if (fact.kind !== 'item') return [];
+    const name = pickText(fact.labels, locale).text;
+    return name ? [name] : [];
+  });
+  return credit(names, locale);
+}
+
+function credit(names: string[], locale: string) {
+  return names.length ? { author: new Intl.ListFormat(locale, { style: 'short' }).format(names) } : {};
+}
+
+/** One native page for each visible selection. Never fetch extra books to fill a sparse preview. */
+async function readFilteredBooks(
+  { locale, client, authorization, signal }: Reader,
+  state: SearchLoaderDeps,
+): Promise<TopicPage> {
+  const request = discoveryRequest(state, [locale]);
   const { discovery } = await readDiscovery({ ...request, spoilerThreshold: 0 }, (body) =>
-    client.subjects.$search.post(body, { headers: { authorization }, fetch: { signal, cache: 'no-store' } }),
+    client.subjects.$search.post(body, {
+      ...(authorization ? { headers: { authorization } } : {}),
+      fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
+    }),
   );
   if (discovery.status !== 'ready') {
     switch (discovery.status) {
+      case 'not-ready':
       case 'preparing':
         return { state: 'preparing' };
       case 'restart':
@@ -147,9 +198,68 @@ export async function readTopic(
     books.push({
       id: summary.id,
       title: summary.label?.value ?? '',
+      ...authorCredit(hit.facts, locale),
       ...(summary.label?.language ? { language: summary.label.language } : {}),
       summary,
     });
   }
   return { state: 'ready', books, next: discovery.page.next };
+}
+
+export async function readCataloguePreview(reader: Reader, query: CatalogueQuery): Promise<TopicPage> {
+  const { client, locale, signal } = reader;
+  const state = catalogueSearch(query, locale);
+  if (query.kind !== 'all') return readFilteredBooks(reader, state);
+  const request = bookCatalogueSearchRequest(state, [locale])!;
+  const outcome = await readSearchOutcome(
+    { ...request, spoilerThreshold: 0 },
+    (body) =>
+      client.subjects.$search.post(body, {
+        fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
+      }),
+    signal,
+  );
+  if (!outcome.result) {
+    const status = outcome.recovery.status;
+    if (status === 'closed' || status === 'denied') return { state: 'denied' };
+    return { state: status === 'index-not-ready' || status === 'source-not-ready' ? 'preparing' : 'unavailable' };
+  }
+  const books: TopicBook[] = [];
+  for (const { id, type, summary, facts } of outcome.result.subjects) {
+    if (type !== 'schema:Book') return { state: 'unavailable' };
+    if (!summary) continue;
+    books.push({
+      id,
+      title: summary.label?.value ?? '',
+      ...(summary.label?.language ? { language: summary.label.language } : {}),
+      ...authorCredit(facts, locale),
+      summary,
+    });
+  }
+  return { state: 'ready', books, next: outcome.result.next };
+}
+
+/** The native facet page identifies Concepts but does not supply scheme membership. */
+export async function readBookFacets({ client, locale, signal }: Reader): Promise<BookFacet[] | null> {
+  const request = facetRequest({ filter: { type: { in: ['schema:Book'] } }, languages: [locale] }, [
+    { property: 'schema:keywords', size: 8 },
+    { property: 'schema:genre', size: 8 },
+  ]);
+  const result = await readFacetPage(request, (body) =>
+    client.subjects.$facets.post(body, {
+      fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
+    }),
+  );
+  if (result.status !== 'ready') return null;
+  const terms: BookFacet[] = [];
+  for (let index = 0; index < 8; index++) {
+    for (const { property, values } of result.page.facets) {
+      const item = values[index];
+      if (!item || (property !== 'schema:keywords' && property !== 'schema:genre')) continue;
+      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(item.value)) continue;
+      const label = interestLabel(pickText(item.labels, locale).text);
+      if (label) terms.push({ property, concept: item.value, label });
+    }
+  }
+  return terms;
 }

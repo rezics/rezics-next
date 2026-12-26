@@ -1,3 +1,4 @@
+import { BooksZoneBar } from '../books/catalogue/zone-bar';
 import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -686,6 +687,7 @@ function ZonePageLinks({
 }
 
 export function ZoneComposedPage({
+  booksHome,
   page,
   visit,
   nonce,
@@ -693,6 +695,7 @@ export function ZoneComposedPage({
   embedded,
 }: {
   embedded?: boolean;
+  booksHome?: boolean;
   page: ReceivedZonePage;
   visit: ZoneVisit;
   nonce?: string;
@@ -751,6 +754,7 @@ export function ZoneComposedPage({
       statistic={slots.statistic}
       navigationAfterContent={navigationAfterContent}
     >
+      {booksHome && <BooksZoneBar />}
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const content = (

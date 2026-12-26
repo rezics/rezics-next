@@ -27,7 +27,7 @@ export function Books({
   preview?: string;
 }) {
   const locale = getLocale();
-  const cards = books.map(({ id, title, summary, language }) => {
+  const cards = books.map(({ id, title, summary, language, author }) => {
     const label = title || m.subject_value_unlabelled();
     const href = topic?.zone
       ? zoneSubjectHref(locale, topic.zone.id, id) + '?' + new URLSearchParams({ via: topicHref(topic, locale) })
@@ -39,6 +39,7 @@ export function Books({
         {...(language ? { titleLang: language } : {})}
         href={href}
         onClick={remember}
+        secondary={author}
         compactTitle
         cover={{
           subject: coverSubject(id, label, summary, 'schema:Book'),
@@ -65,7 +66,7 @@ export function Books({
       role="group"
       ratio="5:7"
       layout="discovery"
-      navigation={{ previous: m.home_continue_previous(), next: m.home_continue_next() }}
+      navigation={{ previous: m.book_contents_previous_works(), next: m.book_contents_next_works() }}
     >
       {cards}
     </CoverRow>

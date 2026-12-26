@@ -69,6 +69,7 @@ export type ZonePageRouteOutcome = ZoneWindow &
         directory?:
           | { kind: 'catalogue'; occupations: ReturnType<typeof occupationIds> }
           | { kind: 'realms' }
+          | { kind: 'books' }
           | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
         common?: {
           page: SubjectPageData;
@@ -375,7 +376,7 @@ async function readForRequest(input: ZonePageInput, followContinuations: boolean
           occupations: occupationIds((env as { DISCOVER_OCCUPATIONS?: string }).DISCOVER_OCCUPATIONS),
         },
       };
-    if (role === 'realms') outcome = { ...outcome, directory: { kind: role } };
+    if (role === 'realms' || role === 'books') outcome = { ...outcome, directory: { kind: role } };
     if (role === 'zones') {
       const { readZoneDirectoryPage } = await import('./directory/server');
       const listing = await capturePageRead(async () => ({

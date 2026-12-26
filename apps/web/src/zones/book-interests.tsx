@@ -4,9 +4,12 @@ import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { OverviewContext, type Section } from '../features/pages/overview';
 import { isRecord, pageText } from '../features/pages/shared';
 import { interestLabel } from '../feeds/interest-label';
-import { BookInterests } from '../feeds/topic-books';
+import { BookInterests } from '../feeds/book-discovery';
+import { useRouter } from '@tanstack/react-router';
+import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { TopicAction } from '../feeds/topic-editor';
-import { interestKey, matchingInterests, type Interest, type TopicZone } from '../feeds/topics';
+import { interestKey, matchingInterests, visibleInterests, type Interest, type TopicZone } from '../feeds/topics';
 import { SidebarContext } from '../shell/sidebar-controls';
 import type { ReceivedZonePage } from './receive';
 import { appliesBookFilters, type ZoneVisit } from './visit';
@@ -95,7 +98,16 @@ function preferredSource(context: Source, sections: Map<string, Section>, intere
 export function ZoneBookInterests({ context, node }: { context: Source; node: string }) {
   const overview = useContext(OverviewContext);
   const { enabled, pending, failed, settings } = useContext(SidebarContext);
-  if (!enabled || pending || failed || !overview || !context.page.classifications?.length || context.visit.cursor)
+  const router = useRouter({ warn: false });
+  const guest = useSession().state === 'signed-out';
+  if (
+    (!enabled && !guest) ||
+    pending ||
+    failed ||
+    !overview ||
+    !context.page.classifications?.length ||
+    context.visit.cursor
+  )
     return null;
   const { page, visit, nodes } = context;
   const filters = visit.selection?.filters;
@@ -121,8 +133,18 @@ export function ZoneBookInterests({ context, node }: { context: Source; node: st
     ]
       .filter(Boolean)
       .join(' · ');
-    return <TopicAction topic={{ zone: host.zone, terms }} source={source} />;
+    return (
+      <TopicAction
+        topic={{ zone: host.zone, terms }}
+        source={source}
+        signInHref={guest && router ? websiteSignInHref(router.state.location.publicHref) : undefined}
+      />
+    );
   }
-  const host = preferredSource(context, overview.sections, settings.interests ?? []);
+  const host = preferredSource(
+    context,
+    overview.sections,
+    guest ? [] : visibleInterests(settings.interests ?? [], settings.hiddenBookInterests ?? []),
+  );
   return host?.zone.node === node ? <BookInterests host={host} /> : null;
 }

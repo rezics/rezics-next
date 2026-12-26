@@ -1,4 +1,6 @@
-import { BookInterests } from '../../feeds/topic-books';
+import { BookInterests } from '../../feeds/book-discovery';
+import type { BooksZone } from '../../zones/directory/server';
+import { BooksZoneBar } from './zone-bar';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
@@ -220,10 +222,12 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
 export function BookCataloguePage({
   locale,
   choices,
+  host,
   ...lookup
 }: {
   locale: string;
   choices: readonly BookCatalogueChoice[];
+  host?: BooksZone;
 } & BookLookup) {
   const options = { locale: locale as never };
   const session = useSession();
@@ -234,9 +238,23 @@ export function BookCataloguePage({
   );
   const ready = named.filter((choice) => choice.state === 'ready');
   const searchLocale = locales.find((candidate) => candidate === locale);
+  const discover = host?.kind === 'builtin' && ready.some(({ type }) => type === 'schema:Book');
   return (
-    <section className="mx-auto min-w-0 max-w-3xl space-y-3" data-slot="book-catalogue">
-      <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
+    <section className="mx-auto min-w-0 max-w-5xl space-y-3" data-slot="book-catalogue">
+      <PageHeading className="text-2xl sm:text-3xl">{m.rw_home_books({}, options)}</PageHeading>
+      {host?.kind === 'unavailable' && (
+        <div role="status" className="space-y-2">
+          <p>{m.zone_unavailable_message({}, options)}</p>
+          <a href={`/${locale}/books`} className={bookLinkClass}>
+            {m.library_follow_retry({}, options)}
+          </a>
+        </div>
+      )}
+      {host?.kind === 'zone' && (
+        <a href={`/${locale}/zones/${host.id}`} className={bookLinkClass}>
+          {m.books_discovery_return({}, options)}
+        </a>
+      )}
       {searchLocale && (ready.length > 0 || lookup.readIsbn) && (
         <BookSearch
           key={ready.map(({ type }) => type).join('|')}
@@ -246,53 +264,64 @@ export function BookCataloguePage({
           {...lookup}
         />
       )}
-      <ul className="min-w-0 divide-y border-y" data-slot="book-catalogue-types">
-        {named.map((choice) => (
-          <TypeRow key={choice.type} locale={locale} choice={choice} />
-        ))}
-      </ul>
+      {discover && (
+        <>
+          <BooksZoneBar builtin />
+          <BookInterests />
+        </>
+      )}
+      {named.length > 0 && (
+        <ul
+          id="book-catalogue-types"
+          className="min-w-0 scroll-mt-20 divide-y border-y"
+          data-slot="book-catalogue-types"
+          aria-label={m.books_catalogue_title({}, options)}
+        >
+          {named.map((choice) => (
+            <TypeRow key={choice.type} locale={locale} choice={choice} />
+          ))}
+        </ul>
+      )}
       {choices.some((choice) => choice.state === 'unavailable') && (
         <a className={bookLinkClass} href={`/${locale}/books`}>
           {m.books_catalogue_retry({}, options)}
         </a>
       )}
-      <div
-        className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3"
-        data-slot="book-catalogue-personal"
-      >
-        {session.state !== 'signed-in' ? (
-          <a
-            href={`/${locale}/library`}
-            className="ui-touch-target inline-flex items-center gap-2 text-sm font-medium hover:underline"
-          >
-            <LibraryBig aria-hidden="true" className="size-4" />
-            {session.state === 'signed-out' ? m.library_sign_in({}, options) : m.library_shelf_private({}, options)}
-            <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
-          </a>
-        ) : (
-          <>
-            <h2 className="text-sm font-medium">{m.library_shelf_private({}, options)}</h2>
-            <ul className="flex min-w-0 flex-wrap items-center gap-y-1">
-              {ready.map((choice) => (
-                <li key={choice.type} className="min-w-0 max-w-full">
-                  <BookShelfLink
-                    locale={locale}
-                    type={choice.type}
-                    label={choice.label}
-                    language={choice.language ?? null}
-                  />
+      {named.length > 0 && (!discover || session.state === 'signed-in') && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-1" data-slot="book-catalogue-personal">
+          {session.state !== 'signed-in' ? (
+            <a
+              href={`/${locale}/library`}
+              className="ui-touch-target inline-flex items-center gap-2 text-sm font-medium hover:underline"
+            >
+              <LibraryBig aria-hidden="true" className="size-4" />
+              {session.state === 'signed-out' ? m.library_sign_in({}, options) : m.library_shelf_private({}, options)}
+              <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
+            </a>
+          ) : (
+            <>
+              <h2 className="text-sm font-medium">{m.library_shelf_private({}, options)}</h2>
+              <ul className="flex min-w-0 flex-wrap items-center gap-y-1">
+                {ready.map((choice) => (
+                  <li key={choice.type} className="min-w-0 max-w-full">
+                    <BookShelfLink
+                      locale={locale}
+                      type={choice.type}
+                      label={choice.label}
+                      language={choice.language ?? null}
+                    />
+                  </li>
+                ))}
+                <li className="min-w-0">
+                  <a className={bookLinkClass} href={`/${locale}/library/continue`}>
+                    <span className="underline underline-offset-4">{m.library_continue({}, options)}</span>
+                  </a>
                 </li>
-              ))}
-              <li className="min-w-0">
-                <a className={bookLinkClass} href={`/${locale}/library/continue`}>
-                  <span className="underline underline-offset-4">{m.library_continue({}, options)}</span>
-                </a>
-              </li>
-            </ul>
-          </>
-        )}
-      </div>
-      {session.state === 'signed-in' && ready.some(({ type }) => type === 'schema:Book') && <BookInterests />}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
     </section>
   );
 }
