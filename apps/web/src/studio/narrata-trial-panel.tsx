@@ -126,7 +126,6 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function inspect() {
-    remember(play);
     run(async (signal) => {
       const book = await fresh(signal);
       const frame = await book.frame(book.local.occurrenceId, signal);
@@ -317,7 +316,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                   }}
                   record={() => remember(play)}
                   replay={() => replay(recordedRoute(play))}
-                  inspect={inspect}
+                  inspect={() => {
+                    remember(play);
+                    inspect();
+                  }}
                 />
               )
             )}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { CornerUpLeft, RotateCcw, SquarePen } from 'lucide-react';
 import {
   allows,
@@ -258,6 +258,8 @@ export function TrialPlayView({
   const current = visits.at(-1)!;
   const view = passage(frame.chapter, current);
   const { row } = frame;
+  const recordable = !problem && !simulation && steps.length > 0;
+  const recordNote = useId();
   const disclosure = useMemo<AtlasChoiceSource>(
     () => ({
       async read(keys, signal) {
@@ -329,6 +331,11 @@ export function TrialPlayView({
           onChoose={choose}
         />
         <div className="flex flex-wrap items-center gap-1 border-t pt-2">
+          {recordable && (
+            <p id={recordNote} className="w-full text-sm text-muted-foreground">
+              {copy.replayWindow}
+            </p>
+          )}
           {!problem && view.choice && (
             <Button
               type="button"
@@ -341,20 +348,29 @@ export function TrialPlayView({
               {copy.source}
             </Button>
           )}
-          {!problem && !simulation && steps.length > 0 && (
+          {recordable && (
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="ui-control-sm"
+              className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere"
+              aria-describedby={recordNote}
+              focusableWhenDisabled
               disabled={recorded}
               onClick={record}
             >
-              {recorded ? copy.captured : copy.record}
+              <span aria-live="polite">{recorded ? copy.captured : copy.record}</span>
             </Button>
           )}
-          <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={inspect}>
-            {copy.inspect}
+          <Button
+            className="ui-control-sm h-auto max-w-full whitespace-normal wrap-anywhere"
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-describedby={recordable ? recordNote : undefined}
+            onClick={inspect}
+          >
+            {recordable && !recorded ? copy.recordAndInspect : copy.openInspector}
           </Button>
         </div>
       </div>
