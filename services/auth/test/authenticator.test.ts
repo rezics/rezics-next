@@ -594,7 +594,8 @@ test('factor failures from different peers, methods and challenges spend one bou
   }
   const denied = await factor(challenges[0], 'backup_code', codes[0], '', '192.0.2.99');
   expect(denied.status).toBe(429);
-  expect(Number(denied.headers.get('retry-after'))).toBeGreaterThan(0);
+  expect(denied.headers.get('retry-after')).toBe('300');
+  expect(await denied.json()).toEqual({ error: 'authentication_denied' });
   expect(denied.headers.getSetCookie()).toEqual([]);
 }, 120_000);
 

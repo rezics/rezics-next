@@ -86,7 +86,7 @@ export function signInResult(result: AuthPostResult | SignInTransportResult, fac
   if (factor && [401, 409].includes(result.status) && result.code === 'authentication_denied')
     return { ok: false, reason: 'factor-expired' };
   if (result.status === 401 && result.code === 'authentication_denied') return { ok: false, reason: 'credentials' };
-  if (result.status === 429 && ['authentication_denied', 'rate_limited'].includes(result.code))
+  if (result.status === 429 && result.code === 'authentication_denied')
     return { ok: false, reason: 'rate-limited', retryAfter: result.retryAfter };
   if (result.status === 403 && result.code === 'ACCOUNT_SUSPENDED') return { ok: false, reason: 'suspended' };
   return { ok: false, reason: 'unavailable' };
