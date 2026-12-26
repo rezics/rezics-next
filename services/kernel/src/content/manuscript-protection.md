@@ -75,9 +75,9 @@ The response contains only `securityRevision`. A still-authorized identical repl
 The erasure worker verifies the exact committed request and rechecks the terminal root and author in each
 transaction. A chapter request covers that document alone. An opening request includes every same-author
 document in the Book, including unplaced drafts. Each transaction takes at most 25 available revisions from
-one document and releases at most 100 conversion input references on an opening. Revision tombstones lose
-title, body, digest, licence, subjects and media references. Repeated delivery can revisit documents safely.
-Terminal opening disposal redacts private placement, language and construction titles in bounded pages.
+one document. Revision tombstones lose title, body, digest, licence, subjects and media references.
+Repeated delivery can revisit documents safely. Terminal opening disposal redacts private occurrence, index
+and language titles in [bounded pages](hosted-title-lifecycle.md#private-title-pages).
 Previously public placement labels retained by the structure owner remain subject to current disclosure.
 
 Account deletion runs the manuscript phase after authored items and before Knowledge. A new page requires

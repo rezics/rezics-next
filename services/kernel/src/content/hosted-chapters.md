@@ -31,9 +31,9 @@ See [storage and retries](manuscript-store.md) and [manuscript media](manuscript
 | `hosted_catalogue.prepare_release_cancel`           | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:cancel`               | empty object                                                                                              |
 | `hosted_catalogue.prepare_release_seal`             | `POST /v1/hostedCatalogues/{id}/publicationPreparations/{stageId}:seal`                 | empty object                                                                                              |
 
-Every command requires an Idempotency-Key and returns `catalogueId`. Create returns 201; revise, root append, draft
-point writes, conversion steps and publish return 200. Conversion returns private phase/count progress and adds the
-new `revisionId` only after activation. A fresh command with a stale head or release returns 412.
+Every command requires an Idempotency-Key. Create returns 201. Revise, root append, draft point writes and
+publish return 200. Each successful write returns the catalogue and revision IDs. A fresh command with a
+stale head or release returns 412.
 Native authorization precedes receipt lookup, while concurrency comparisons follow it: an authorized exact retry
 can return its original immutable revision after later changes. An altered request under the same key conflicts.
 
@@ -85,12 +85,10 @@ ordinary Post publication and target disclosure remain necessary. Published byte
 and digest, never replaced with the current head. Later draft edits do not change a release. The three registered
 events contain only catalogue/revision identities; no private target selections enter the outbox.
 
-Decision: nonempty publication resolves the expected structure's immutable append descriptor and reads only the
-bounded explicit IDs, once per sealed-base/prefix segment. Legacy snapshots use their original revision key;
-stream hits use the base stream identity and inclusive pinned high-water. Base ordinal order followed by append
-offset order preserves native preorder and exact targets. Empty withdrawal verifies that the source is a structure
-but reads no descriptor or placement rows. The shared release validator still rejects duplicate and unknown IDs
-and missing ancestors, then assigns dense sibling positions and preorder; the direct publish selection cap remains 512.
+Direct publication resolves the ordered draft selected by the expected revision, including for an empty
+withdrawal. It reads only the requested occurrences and sorts them by their stored preorder ranks. The release
+validator rejects duplicate or unknown IDs and missing ancestors, then assigns dense sibling positions and
+preorder. A direct selection accepts up to 512 IDs. An empty selection performs no occurrence reads.
 
 Decision: hosted structure create/revise/root append/direct publish, point insertion and chapter-target update first
 run `preflightCommandReceipt` with the original kind, key, digest, principal, partition and deadline under
@@ -193,16 +191,13 @@ lifetime; native and mounted acceptance remain separate release obligations.
 
 Public create and full revise initialize the ordered draft directly, including nonempty nested placements. The
 bounded input is the ordinary authoring request; point editing and chapter-language binding work immediately on
-its returned head. Root append uses the same ordered owner. Larger input uses bounded native preparation rather
-than a technical draft conversion surface. The mutable draft manifest writer, fallback reader and conversion API
-are retired after their callers move; existing development data is handled by one-time maintenance rather than
-a permanent second runtime. Immutable publication selections retain their exact snapshot and current-disclosure
-semantics. A full replacement preserves occurrence kinds and their canonical source identities.
+its returned head. Root append uses the same ordered insertion as a draft point write. A full replacement
+preserves occurrence kinds and canonical source identities.
 
-Bounded direct publication initializes an immutable ordered candidate selection in that same engine. It retains
-the public TOC, exact body revisions and native read authority as its own domain; it does not publish a mutable
-draft. Single-chapter publication can extend that selection immediately, without a technical public-baseline
-conversion control. Larger complete releases keep the ordinary bounded preparation and atomic activation path.
+Direct publication creates an immutable ordered candidate selection with its own contents and exact body
+revisions. Single-chapter publication can extend that selection immediately. Larger complete releases use
+bounded preparation and atomic activation. Historical publication IDs continue to select the same snapshots
+under current source disclosure.
 
 ## Ordered selection model
 
@@ -211,7 +206,7 @@ with its own placement values, permanent occurrence identities, source authority
 Knowledge's notebook/document schema and sharing scope do not become Book storage or permission sources. Parts
 may parent children; chapters cannot. A title, placement or exact body-revision change keeps its logical occurrence.
 
-The native descriptor binds `(route, catalogue, revision)` to one generation, kind and as-of sequence. Structure
+The database requires a matching descriptor for every revision at commit. The descriptor binds `(route, catalogue, revision)` to one generation, kind and as-of sequence. Structure
 revisions select draft generations; publication revisions select immutable candidate snapshots. Point lookup,
 children, outline, rank/select and chapter navigation all read that same descriptor. Sibling, preorder and chapter
 indexes carry bounded subtree/chapter/depth summaries. Historical selections use their exact version, never the
@@ -229,14 +224,6 @@ Language alternatives count as real ingestion/target work. Snapshot reads expand
 physical node batches remain bounded at 512 and foreground pages at the hosted page budget plus lookahead.
 Metadata pages never hydrate chapter bodies. Logical index work and physical SQL, Access, bytes and cleanup work
 are counted independently under the [Cost contract](#cost-and-integration-boundaries).
-
-### Development maintenance
-
-Existing development snapshots and append streams are inputs to one-time maintenance. Use the retained bounded
-input, ordered builder and materialization primitives to install canonical descriptors while preserving occurrence
-identities, exact body selections, immutable publication IDs, receipts and current source authority. This is not a
-product route, Studio control, automatic read fallback or a second mutable draft model. New public create, revise,
-append and publication commands use the canonical initialization and point paths above.
 
 ## Book publication contract
 
@@ -277,7 +264,6 @@ Point publication resolves the expected immutable candidate descriptor directly.
 authority vector before observing the opening and changed targets, then locks only those sources' dependency homes
 on the writer's connection. The Content writer stages its bounded index delta and commits the revision descriptor,
 namespace selection and publication pointer under the ordinary native command and CAS.
-Technical mutable-draft and public-baseline conversion APIs are retired.
 
 Copy only the affected sibling, preorder and chapter index paths and at most H explicitly selected ancestors; create
 one small version root/count summary and atomically CAS the publication pointer with receipt/identity-only event.
@@ -479,15 +465,10 @@ materialization/page writes occur; otherwise the wrong-route ID can consume a pa
 The pure route precondition runs only on a receipt miss after current authorization; exact committed receipts replay
 unchanged. It reuses the staging conflict response and adds no storage query.
 
-Decision: one immutable receipt keyed by catalogue, stage and routed `stepId` preserves the exact preparation response
-across source pages, candidate creation/pages and exhausted acknowledgements; indexed legacy source receipts remain
-intact and are consulted before phase dispatch.
-
-Decision: new advance receipts also retain the bounded staging checkpoint in `result_checkpoint`. The column stays
-nullable for immutable receipts written before this snapshot existed; retries of those rows return HTTP 503
-(`dependency_unavailable`) without replacing the receipt or advancing work. The author reads current progress and
-uses a new step ID to continue. Never reconstruct historical counters or frontiers from the live stage. Rollback
-refuses after any checkpoint has been acknowledged.
+Every advance step stores its bounded progress checkpoint in `result_checkpoint`. The immutable receipt key
+includes the catalogue, stage and routed `stepId`. The preparation endpoint checks that key before dispatching
+the current phase. It replays the original response for a source page, candidate step or exhausted
+acknowledgement even after the stage moves on. Historical counters and frontiers come from the receipt.
 
 Decision: materialize a sealed exact stage into one private candidate generation using the shared hosted version store and sequence builder; consume at most 20 source-ordered rows per replayable step, densify sparse selected ranks, rederive selected sibling positions, and require the pinned source fence at coverage seal.
 
@@ -510,8 +491,7 @@ query, and exact replay P95 covers the repeated transaction with the same batch 
 input persistence; later source selection, closure and candidate building continue in separate 20-row steps.
 
 Ordered staging pins the current immutable revision, generation and sequence, pages whole sources through bounded
-preorder reads, and resolves selected points and candidate titles from that same snapshot; legacy snapshot and prefix
-sources retain their existing readers.
+preorder reads, and resolves selected points and candidate titles from that same snapshot.
 
 Cleanup enters only cancelled, expired or failed unsealed stages under the exact owner epoch and stage lock.
 Private language rows, candidates, inputs and targets share one 100-row budget. Cleanup records the full target
@@ -519,7 +499,7 @@ key in both its frontier and step receipt so a lost response replays even after 
 Terminal progress, existing staging receipts and source records survive.
 
 Decision: sealed whole and explicit-selection Book candidate reclamation follows the
-[terminal source claim contract](hosted-append-lifecycle.md#cancelled-sealed-book-candidate-reclamation),
+[terminal source claim contract](hosted-title-lifecycle.md#cancelled-sealed-book-candidate-reclamation),
 including cancelled sources reaching their normal expiry, exact-generation pins and retained receipts.
 
 Decision: the existing hourly Content collection sweep scans one global expiry-index keyset of at most 100 stage keys and advances at most one existing 100-row cleanup step per pass; pinned or unsupported states advance with the exact source, owner epoch, candidate and reason retained for recovery, while each cleanup owner resumes its own persisted frontier.
@@ -672,16 +652,16 @@ physical-growth evidence remain separate release gates under the [Content Goal](
 | `outline.scale`               | At >512 and 1k/10k/100k placements exercise the row-per-node temporal adapter. Repeat hot-gap edits beyond numeric-window exhaustion and move a large unchanged subtree; count logical probes separately from SQL/I/O, descendant rows (zero), reads/WAL/retained bytes. Denied/private siblings neither become visible nor trigger whole-list refill. Grow width/history/subtree independently; record values against the derived bounds. A fixed-page alternative needs the same native evidence.                                                                                                                                                                                                                                                                |
 | `book.serial-point`           | On thousands of chapters append one public chapter and replace exactly one selected revision without manifest rewrite, full revalidation or other draft/public changes. Unpublished catalogue refuses before pointer advance. An already-public target uses Access public eligibility with no consent row. A private opening becomes Book-readable only after exact Book-scoped consent of one selected revision under proved published membership; the direct Post, other Books and unselected revisions stay private. Revoke between observation and commit, and after success: fail or neutral unavailable under native rules, never draft/title/body leakage or newer-byte substitution. Preserve exact old cursor/link/checkpoint, stale and replay outcomes. |
 | `book.complete-batch`         | Whole and explicit ancestor-closed selection exceed 512 at 1k/10k/100k; complete publish and withdrawal, not just initial pages. With two real pools and barriers, check 21 targets in two pages, revoke across homes after seal, preserve A, then renew eligibility and repeat only the authority pass. Interrupt a page, reverse dependency lock order, roll back, and cover early erasure/container/takedown invalidators, stale CAS, lost-response replay and current reader denial. An unrelated-home writer proceeds. Count vector rows/locks separately and assert zero final target reads for 1 and 21 targets. Bound each step and final activation; verify zero bodies and no rescanned prefix.                                                          |
-| `outline.migration-retention` | Legacy and sealed-prefix pinned baselines equal independent traversal; later appends are excluded and stale activation fails. Resume crash/expiry/erasure. Old releases, receipts/cursors/checkpoints and shared prefixes survive held-root cleanup; abandoned roots reclaim in bounded steps. Withdrawal is bounded; total cleanup is measured separately.                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `outline.retention` | Exact ordered snapshots match independent traversal after later appends. Stale activation fails. Resume after a crash, expiry or erasure. Earlier releases, receipts, cursors and checkpoints survive cleanup. Unreferenced candidates retire in bounded steps. |
 | `outline.mounted-review`      | Native HTTP repeats admission on page/confirmation/replay; Studio and Knowledge preserve choices after 412/409 and require review. Point publication distinguishes unpublished-catalogue refusal, missing-consent refusal and Book-scoped selected-revision success; batch progress displays A until B activates. Anonymous/other-account responses expose no private siblings/progress. Session changes retire stale results.                                                                                                                                                                                                                                                                                                                                     |
 
 Run native cases with explicit files through the owning Kernel `check` runner and mounted cases through the owning
 Web runner after implementation. Add stories only for review, preparing-with-old-release, conflict and unavailable
 states backed by native DTOs. Keep existing
 [`hosted-root-append`](../../test/content/hosted-root-append.test.ts),
-[`hosted-append-read`](../../test/content/hosted-append-read.test.ts),
-[`hosted-append-lifecycle`](../../test/content/hosted-append-lifecycle.test.ts),
-[`hosted-release-selection`](../../test/content/hosted-release-selection.test.ts),
+[`hosted-ordered-navigation`](../../test/content/hosted-ordered-navigation.test.ts),
+[`hosted-ordered-title-lifecycle`](../../test/content/hosted-ordered-title-lifecycle.test.ts),
+[`hosted-ordered-append-publication`](../../test/content/hosted-ordered-append-publication.test.ts),
 [`hosted-release-selection-admission`](../../test/content/hosted-release-selection-admission.test.ts) and
 [`hosted-append-release`](../../test/content/hosted-append-release.test.ts) assertions. Growth/currentness/mounted proof
 is required before release and remains unverified here; ordinary acceptance runs after landing in the dev verifier.
@@ -692,8 +672,7 @@ is required before release and remains unverified here; ordinary acceptance runs
 opening edit authority, the expected draft head, native receipt replay and the same point writer as insertion.
 It never changes the public selection or copies prior chapters. Later publication explicitly chooses the exact
 chapter revision and language alternatives. Indexed sibling, preorder and chapter changes follow the selected
-paths; the total draft and release size has no direct-request ceiling. Existing development append streams belong
-to the one-time maintenance input, not a parallel runtime writer or reader.
+paths. The direct request limit applies to the submitted input and permits larger drafts and releases.
 
 ## Author inventory
 
@@ -945,14 +924,13 @@ IDs and sibling positions retain their tree meaning; preorder does not renumber
 siblings. Available parts retain titles and null targets. Withheld chapters keep
 only their occurrence, parent, position, kind and unavailable status.
 
-One route/catalogue/revision/ordinal index seek selects at most `limit+1` raw
-rows. The last consumed ordinal advances the cursor even when target metadata
+The selected preorder index provides at most `limit+1` raw entries. The last consumed ordinal advances the cursor even when target metadata
 is withheld; there is no per-parent traversal, refill, total count or manuscript
 body selection. Retained native metadata disclosure, exact catalogue/revision
 and partition epoch, private/no-store and session anchors follow ordinary hosted
 reads. Tokens bind the acting account/session, original selector and distinct
 outline mode, preserving the first page's revision, epoch and lifetime. The installed full-replacement outline
-retains its 512-placement and depth-16 limits; mixed-prefix outline exposure follows the prerequisites above.
+retains its 512-placement and depth-16 limits.
 
 Decision: versioned Book pages use the selected sibling, preorder or chapter read set, prove every retained anchor in that root, and traverse one bounded in-order window; bigint ranks become numeric positions only at the existing wire projection, while route selection and disclosure remain with the hosted reader. Outline and chapter pages hydrate only visible candidates with one temporal occurrence batch and one distinct-parent sibling-root batch, preserve exact point reads, and resolve chapter-origin membership and rank in one chapter-weighted traversal.
 
@@ -1017,8 +995,8 @@ single-key pages per segment, then enqueues a bounded maintenance continuation w
 Content keeps its hourly `content.collection.hourly` schedule and does not add a scheduler or continuation queue. Each
 scheduled Content sweep runs at most 16 retention segments, and each segment runs at most one existing staging or
 candidate cleanup step. That caps cleanup at 1,600 deleted rows per sweep, or 1,600 rows per hour. Each segment also
-examines at most 100 due keys and advances at most 100 legacy stage keys, for at most 3,200 returned stage keys per
-sweep while legacy adoption is active.
+examines at most 100 due keys and advances at most 100 stage keys for adoption, for at most 3,200 returned stage keys per
+sweep while adoption is active.
 
 The indexed pending projection contains only unfinished stages. New stages enter it in their creation transaction;
 completed cleanup removes the projection row in the same transaction while retaining stage and cleanup receipts.
@@ -1038,8 +1016,7 @@ and candidate cleanup, page replay, the per-segment key/write caps and an empty 
 Direct create, complete replacement and publication validate at most 512 explicit placements and the admitted
 combined language-selection work. Distinct exact target checks select metadata only. Ordered initialization builds
 occurrence facts, sibling/preorder/chapter indexes and summaries in O(N) work and memory for the explicit input;
-point append/edit/move uses bounded index and ancestor paths rather than a prior-book copy. No mutable manifest or
-append-stream writer/reader remains on the public path. Complete larger releases use retained bounded preparation.
+point append, edit and move use bounded index and ancestor paths. Complete larger releases use bounded preparation.
 A language enumeration examines at most 21 indexed keys and discloses at most 20 current alternatives. Exact
 language selection is a full-key lookup; preference selection tries at most one explicit plus sixteen preferred
 keys before the declared default. Contents/navigation compose that bounded work per returned chapter, never all

@@ -714,8 +714,9 @@ Book withdrawal does not erase retained releases; Knowledge restore never republ
 old disclosure. Transactional holds cover heads, exact revisions/receipts/releases, preparation/migration roots,
 unexpired cursors and legal holds. Bounded durable mark/sweep fences new holds and includes abandoned/rotation nodes;
 retire reader holds before sweep. Opaque value references let owners redact private payloads separately from shared
-structural nodes. Book's [sealed-prefix lifecycle](../services/kernel/src/content/hosted-append-lifecycle.md) still
-protects old bases/prefixes; Knowledge's [lifecycle](#access-and-lifecycle) owns trash/restore/erasure.
+structural nodes. Book's [title lifecycle](../services/kernel/src/content/hosted-title-lifecycle.md) protects
+published snapshot labels and governs private title erasure. Knowledge's [lifecycle](#access-and-lifecycle)
+owns trash, restore and erasure.
 
 ### Owned notebook organization consumer
 
