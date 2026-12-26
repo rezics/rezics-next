@@ -524,16 +524,17 @@ export function stormHarbor(language: StormLanguage, quay: string) {
     ],
   };
   function draft(source: AtlasSource): AtlasDraft {
+    const minutesToMidnight = 3;
     return {
       title,
       description: '',
       subjectIds: [],
       definition: {
         format: 1,
-        calendar: t('Minutes to midnight', '零点前'),
-        start: -5,
-        end: 0,
-        initial: -3,
+        calendar: t('Minutes to midnight', '距午夜（分钟）'),
+        start: 0,
+        end: 5,
+        initial: minutesToMidnight,
         branches: [],
         sheets: [
           {
@@ -549,7 +550,7 @@ export function stormHarbor(language: StormLanguage, quay: string) {
         events: [
           {
             key: 'lantern',
-            at: null,
+            at: minutesToMidnight,
             title: t('The ferryman signals from the water', '船夫从水面发来信号'),
             sheet: 'bay',
             marker: 'lamp',
@@ -557,7 +558,7 @@ export function stormHarbor(language: StormLanguage, quay: string) {
           },
           {
             key: 'switch',
-            at: null,
+            at: minutesToMidnight,
             title: t('A glint among the sleepers', '枕木间的一点光'),
             sheet: 'bay',
             marker: 'rail',

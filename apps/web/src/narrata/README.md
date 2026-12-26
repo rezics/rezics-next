@@ -114,6 +114,11 @@ selected edition's paths, names and reached endings. Starting again keeps them.
 
 ## Atlas blocks in a passage
 
+Keep the next story decision beside the text. A passage shows the atlas title and up to two labeled
+markers from enabled layers whose choices the current path confirms. **Expand map** opens the full
+[atlas reader](../atlas/reader.md) and closing it returns to the passage. A manual reveal inside the
+map cannot add a choice to the path. Free reading keeps the full map inline.
+
 The [Atlas disclosure adapter](atlas-choices.tsx) supplies the option IDs on the confirmed parent path
 only when an admitted Atlas has a choice hint it can use. The timeline checks the current page
 first. It batches outstanding keys in groups of 24 against the same saved generation and revision.
