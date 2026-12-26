@@ -114,6 +114,19 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     };
   });
 
+async function recordOwnerHandle(accountId: string, signal: AbortSignal) {
+  const { accountOf } = await import('../features/pages/account-profile-reading');
+  const { isCanonicalPublicHandle } = await import('../accounts/public-profile/handle');
+  const result = await kernelClient().accounts.get({
+    query: { ids: accountId },
+    fetch: { signal, cache: 'no-store', redirect: 'manual' },
+  });
+  if (result.error || result.status !== 200) return null;
+  const account = accountOf(result.data);
+  if (account?.id !== accountId || account.movedTo || !isCanonicalPublicHandle(account.handle)) return null;
+  return account.publicViews.collections ? account.handle : null;
+}
+
 /** Resolve the link from the account ID. Never trust a caller-supplied handle or label. */
 export const loadRecordOwner = createServerFn({ method: 'GET' })
   .validator((input: { accountId: string }) => {
@@ -123,18 +136,38 @@ export const loadRecordOwner = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const { accountOf } = await import('../features/pages/account-profile-reading');
-    const { isCanonicalPublicHandle } = await import('../accounts/public-profile/handle');
+    return recordOwnerHandle(data.accountId, getRequest().signal);
+  });
+
+/** Only the follower can distinguish their own disabled switch from an unavailable profile here. */
+export const readMyProfileCollections = createServerFn({ method: 'GET' })
+  .validator((subject: string) => {
+    if (typeof subject !== 'string' || !accountPattern.test(subject)) throw new Error('Invalid record owner');
+    return subject;
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const request = new Request(getRequest());
+    if (await prepareSession(request, env, { refresh: false })) return null;
+    if (!viewerCredential(request) || sessionSubject(request) !== data) return null;
+    // The ID lookup only establishes the current handle. Publication comes from the profile itself.
+    const handle = await recordOwnerHandle(data, request.signal);
+    if (!handle) return null;
     const result = await kernelClient().accounts.get({
-      query: { ids: data.accountId },
-      fetch: { signal: getRequest().signal, cache: 'no-store', redirect: 'manual' },
+      query: { handle },
+      fetch: { signal: request.signal, cache: 'no-store', redirect: 'manual' },
     });
     if (result.error || result.status !== 200) return null;
-    const account = accountOf(result.data);
-    return account?.id === data.accountId &&
-      account.publicViews.collections &&
-      !account.movedTo &&
-      isCanonicalPublicHandle(account.handle)
-      ? account.handle
-      : null;
+    const profile = result.data.accounts[0];
+    if (
+      !profile ||
+      !('publicViews' in profile) ||
+      profile.id !== data ||
+      profile.state !== 'active' ||
+      profile.handle !== handle ||
+      profile.movedTo
+    )
+      return null;
+    const collections = profile.publicViews?.collections;
+    return typeof collections === 'boolean' ? collections : null;
   });

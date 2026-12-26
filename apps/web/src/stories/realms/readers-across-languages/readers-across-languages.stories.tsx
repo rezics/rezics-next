@@ -760,7 +760,7 @@ export const Participation: Story = {
     const bellName = m.realm_follow_notifications();
     await expect(view.queryByRole('button', { name: bellName })).toBeNull();
     await userEvent.click(await more());
-    await userEvent.click(await portal.findByText(m.library_follow(), { exact: true }));
+    await userEvent.click(await portal.findByText(m.library_follow_privately(), { exact: true }));
     const bell = await view.findByRole('button', { name: bellName });
     await expect(join()).toBeVisible();
     const otherActions = header.queryByRole('button', { name: `${m.report_more()}: ${interfaceRealmTitle}` });
