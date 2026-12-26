@@ -5,6 +5,16 @@ export function savesCopy(locale: Locale) {
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
     edition: t('Edition', '版本', '版本', '版', '판본', 'Ausgabe', 'Édition', 'Edición'),
+    current: t(
+      'Latest edition',
+      '最新版',
+      '最新版',
+      '最新版',
+      '최신판',
+      'Neueste Ausgabe',
+      'Dernière édition',
+      'Última edición',
+    ),
     latest: t(
       'Open latest edition',
       '打开最新版',

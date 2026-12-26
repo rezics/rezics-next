@@ -310,9 +310,13 @@ extra reads, lookup, refill or enrichment authority.
 
 The unfiltered shelf shows the three most recently changed [Gamebook saves](../narrata/README.md#trial-and-library).
 [Continue](../routes/library/continue.tsx) offers eight editions per page, independent of the
-ordinary chapter list. Each row identifies the edition, visit, saved language and last change. The
+ordinary chapter list. Each row identifies the visit, saved language and last change. Earlier editions
+are labelled. A missing title or a visible tie adds a distinguishing release reference. Confirmation
+keeps the exact edition and saved language in view before deletion. The
 [Website](../narrata/saved-editions.server.ts) reopens the current publication and that exact edition
-before offering a link. The latest interactive release is a separate destination.
+before offering a link. Each current interactive release has a single destination on the page, either
+its own save or a link from an earlier save. A newer reading-only release keeps the earlier label
+without offering an interactive route.
 
 The [private section](interactive-reading.tsx) follows the current Library reader. A change of account
 or credentials retires outstanding work. **Manage story saves** shows record and byte usage. It opens

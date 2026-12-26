@@ -18,6 +18,7 @@ export async function describeSaves(api: HostedCatalogueApi, body: unknown, prev
       const hidden = (state: string): SavedEdition => ({
         ...item,
         title: null,
+        earlier: false,
         latest: null,
         availability: state === 'unavailable' || state === 'changed' ? 'unavailable' : 'denied',
       });
@@ -43,6 +44,7 @@ export async function describeSaves(api: HostedCatalogueApi, body: unknown, prev
         ...item,
         title: edition.title?.trim() || null,
         availability: 'ready',
+        earlier: latest.revisionId !== releaseId,
         latest: latest.gamebookEntryId && latest.revisionId !== releaseId ? latest.revisionId : null,
       };
     }),

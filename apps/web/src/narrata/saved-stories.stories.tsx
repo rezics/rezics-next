@@ -9,13 +9,17 @@ import type { SavedEdition, SavesTransport } from './saved-editions';
 
 const current = () => true;
 const onRetire = () => () => {};
-function shelf(chinese: boolean, scenario: 'preview' | 'manage' | 'interrupted' | 'read-only'): SavesTransport {
+function shelf(
+  chinese: boolean,
+  scenario: 'preview' | 'manage' | 'interrupted' | 'read-only' | 'same-title',
+): SavesTransport {
   const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + n.toString(16).padStart(12, '0');
   const current = id(742);
   const saved: SavedEdition[] = [
     {
       catalogueId: id(1),
       releaseId: current,
+      earlier: false,
       title: chinese ? '港湾灯火 · 风暴日志' : 'Harbor Lights · The Storm Ledger',
       latest: null,
       availability: 'ready',
@@ -31,6 +35,7 @@ function shelf(chinese: boolean, scenario: 'preview' | 'manage' | 'interrupted' 
     {
       catalogueId: id(1),
       releaseId: id(617),
+      earlier: true,
       title: chinese ? '港湾灯火 · 风暴日志' : 'Harbor Lights · The Storm Ledger',
       latest: current,
       availability: 'ready',
@@ -46,6 +51,7 @@ function shelf(chinese: boolean, scenario: 'preview' | 'manage' | 'interrupted' 
     {
       catalogueId: id(2),
       releaseId: id(587),
+      earlier: false,
       title: null,
       latest: null,
       availability: 'denied',
@@ -59,6 +65,11 @@ function shelf(chinese: boolean, scenario: 'preview' | 'manage' | 'interrupted' 
       updatedAt: '2026-11-18T06:18:41Z',
     },
   ];
+  if (scenario === 'same-title') {
+    const earlier = saved[1]!;
+    saved.splice(2, 0, { ...earlier, releaseId: earlier.releaseId.replace('-6c1e-', '-6d1e-') });
+  }
+  if (scenario === 'read-only') saved.shift();
   let interrupt = scenario === 'interrupted';
   const receipts = new Set<string>();
   return {
@@ -119,3 +130,4 @@ export const Manage: Story = { args: { scenario: 'manage' } };
 export const Preview: Story = { args: { scenario: 'preview' } };
 export const LostConfirmation: Story = { args: { scenario: 'interrupted' } };
 export const ReadOnly: Story = { args: { scenario: 'read-only' } };
+export const MatchingEarlierEditions: Story = { args: { scenario: 'same-title' } };

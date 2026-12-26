@@ -127,6 +127,8 @@ export async function readAcrossDevices(
     const account = await auth.signIn('bob', { context: await here('bob'), returnTo: '/en/library/continue' });
     const desktop = account.continueOnPage();
     const saves = desktop.locator('#interactive-reading');
+    await saves.getByRole('link', { name: /Open latest edition/ }).waitFor();
+    expect(await saves.locator('a[href*="' + next + '"]').count()).toBe(1);
     await saves.locator('a[href*="' + first + '"]').click();
     await heading(desktop, 'A pair of boots').waitFor();
     await desktop.getByText(/which way is home,” she says\.$/).waitFor();
@@ -222,6 +224,8 @@ export async function readAcrossDevices(
     await desktop.goto(new URL('/en/library/continue', stack.web).href, { waitUntil: 'domcontentloaded' });
     await saves.locator('a[href*="' + first + '"]').waitFor();
     await saves.locator('a[href*="' + next + '"]').waitFor();
+    expect(await saves.getByText('Earlier edition', { exact: true }).count()).toBe(2);
+    expect(await saves.getByRole('link', { name: /Open latest edition/ }).count()).toBe(0);
     await press(desktop, 'Manage story saves');
     const old = saves.getByRole('listitem').filter({ has: desktop.locator('a[href*="' + first + '"]') });
     await old.getByRole('button', { name: /Delete progress/ }).click();

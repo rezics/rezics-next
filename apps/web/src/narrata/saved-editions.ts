@@ -39,6 +39,7 @@ const item = v.strictObject({
   ...progress,
   title: v.nullable(v.pipe(v.string(), v.maxLength(512))),
   availability: v.picklist(['ready', 'denied', 'unavailable']),
+  earlier: v.boolean(),
   latest: v.nullable(hostedId),
 });
 export const savedEditions = v.strictObject({ ...catalogue, items: v.pipe(v.array(item), v.maxLength(8)) });
