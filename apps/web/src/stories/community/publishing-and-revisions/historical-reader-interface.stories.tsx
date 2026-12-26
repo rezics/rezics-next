@@ -132,9 +132,9 @@ export const SameImmutableRevision: Story = {
       canvas.getByRole('region', { name: 'Exact reader 1' }),
       canvas.getByRole('region', { name: 'Exact reader 2' }),
     ];
-    const triggers = readers.map((reader) =>
-      within(reader).getByRole('button', { name: m.thread_content_more_actions() }),
-    );
+    const actions = (reader: HTMLElement) =>
+      within(reader).getByRole('button', { name: m.thread_content_more_actions() });
+    const trigger = actions(readers[0]!);
     for (const reader of readers) {
       await readable(reader);
       await expect(within(reader).queryByText(identity.revisionId, { exact: true })).toBeNull();
@@ -147,11 +147,11 @@ export const SameImmutableRevision: Story = {
     // Reach the actual primitive through the keyboard; no controlled open state is supplied.
     const source = within(readers[0]!).getByRole('link', { name: m.exact_revision_back() });
     source.focus();
-    for (let step = 0; step < 20 && source.ownerDocument.activeElement !== triggers[0]; step += 1)
-      await userEvent.tab();
-    await expect(triggers[0]).toHaveFocus();
-    await expect(triggers[0]!.matches(':focus-visible')).toBe(true);
-    await expect(parseFloat(getComputedStyle(triggers[0]!).outlineWidth)).toBeGreaterThanOrEqual(2);
+    const unfocusedRing = getComputedStyle(trigger).boxShadow;
+    for (let step = 0; step < 20 && source.ownerDocument.activeElement !== trigger; step += 1) await userEvent.tab();
+    await expect(trigger).toHaveFocus();
+    await expect(trigger.matches(':focus-visible')).toBe(true);
+    await waitFor(() => expect(getComputedStyle(trigger).boxShadow).not.toBe(unfocusedRing));
     const details = await openRevisionDetails(readers[0]!);
     await expect(details.getByText(shortenIdentifier(identity.postId), { exact: true })).toBeVisible();
     await expect(details.getByText(shortenIdentifier(identity.revisionId), { exact: true })).toBeVisible();
@@ -161,11 +161,11 @@ export const SameImmutableRevision: Story = {
     await expect(details.getByText((text) => text.includes(shortenIdentifier(questionReference)))).toBeVisible();
     await readable(details.getByText(reference).closest<HTMLElement>('[role="dialog"]')!);
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(triggers[0]).toHaveFocus());
+    await waitFor(() => expect(actions(readers[0]!)).toHaveFocus());
     const second = await openRevisionDetails(readers[1]!);
     await expect(second.getByText(reference)).not.toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(triggers[1]).toHaveFocus());
+    await waitFor(() => expect(actions(readers[1]!)).toHaveFocus());
     const reopened = await openRevisionDetails(readers[0]!);
     await expect(reopened.getByText(reference)).toBeVisible();
   },

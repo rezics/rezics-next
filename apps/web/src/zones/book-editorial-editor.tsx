@@ -120,6 +120,13 @@ export function BookEditorialEntries({
           isZoneSubjectId(entry.workId) &&
           (entry.catalogueId || entry.chapterId)
         );
+        const entryNeedsAttention =
+          (section === 'featured' &&
+            !!entry.workId &&
+            value.some((item) => item.id !== entry.id && item.workId === entry.workId)) ||
+          (section === 'guide' &&
+            (entry.catalogueId !== undefined || entry.chapterId !== undefined) &&
+            (!isZoneSubjectId(entry.catalogueId ?? '') || !isZoneSubjectId(entry.chapterId ?? '')));
         function replace(next: BookEditorialEntry) {
           if (readOnly) return;
           onChange(value.map((item) => (item.id === entry.id ? next : item)));
@@ -228,22 +235,24 @@ export function BookEditorialEntries({
               {section === 'guide' && (
                 <>
                   {' · '}
-                  {entry.chapterId !== undefined ? m.book_reader_chapter({}, options) : m.bd_guidelimit_classic({}, options)}
+                  {entry.chapterId !== undefined
+                    ? m.book_reader_chapter({}, options)
+                    : m.bd_guidelimit_classic({}, options)}
                 </>
               )}
             </legend>
             {section === 'daily' && target('day', `${m.correction_date({}, options)} (UTC)`, true)}
-            {section !== 'themed' && !readOnly && (
+            {section !== 'themed' && (
               <BookEditorialWork
                 locale={locale}
                 workId={entry.workId}
                 locked={pairedWork}
+                disabled={readOnly}
                 onSelect={(workId) => {
                   if (!pairedWork) replace({ ...entry, workId });
                 }}
               />
             )}
-            {section !== 'themed' && target('workId', `${m.subject_work({}, options)} ID`, true)}
             {(section === 'featured' || section === 'themed') && (
               <>
                 <BookEditorialCollection
@@ -258,11 +267,6 @@ export function BookEditorialEntries({
                     replace(next);
                   }}
                 />
-                {target(
-                  'collectionId',
-                  m.library_saved_query_management_collection_id({}, options),
-                  section === 'themed',
-                )}
               </>
             )}
             {section === 'guide' && (
@@ -284,21 +288,36 @@ export function BookEditorialEntries({
                     replace(next);
                   }}
                 />
-                {target('catalogueId', `${m.studio_book_catalogue({}, options)} ID`, entry.chapterId !== undefined)}
-                {target(
-                  'chapterId',
-                  `${m.book_reader_chapter({}, options)} · ${m.library_diary_occurrence_id({}, options)}`,
-                  entry.catalogueId !== undefined,
-                )}
               </>
             )}
+            <details open={entryNeedsAttention || undefined}>
+              <NativeDisclosureSummary>{m.bd_names_ids({}, options)}</NativeDisclosureSummary>
+              <div className="space-y-3 pt-2">
+                {section !== 'themed' && target('workId', m.subject_work({}, options), true)}
+                {(section === 'featured' || section === 'themed') &&
+                  target('collectionId', m.bulk_operation_collection({}, options), section === 'themed')}
+                {section === 'guide' && (
+                  <>
+                    {target('catalogueId', m.studio_book_catalogue({}, options), entry.chapterId !== undefined)}
+                    {target('chapterId', m.library_diary_occurrence_id({}, options), entry.catalogueId !== undefined)}
+                  </>
+                )}
+              </div>
+            </details>
             {note(locale)}
             <details>
               <NativeDisclosureSummary>{m.zone_name_translations({}, options)}</NativeDisclosureSummary>
               <div className="space-y-3 pt-2">{UI_LOCALES.filter((language) => language !== locale).map(note)}</div>
             </details>
             <div className="flex flex-wrap gap-1">
-              <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={!index} onClick={() => move(index, -1)}>
+              <Button
+                className="ui-control-sm"
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!index}
+                onClick={() => move(index, -1)}
+              >
                 {m.library_member_move_up({}, options)}
               </Button>
               <Button
@@ -324,7 +343,13 @@ export function BookEditorialEntries({
           </fieldset>
         );
       })}
-      <Button className="ui-control" type="button" variant="outline" disabled={value.length >= limit} onClick={() => add()}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={value.length >= limit}
+        onClick={() => add()}
+      >
         {m.correction_add({}, options)}
       </Button>
     </fieldset>
