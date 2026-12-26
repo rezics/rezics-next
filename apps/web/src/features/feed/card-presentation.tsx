@@ -9,7 +9,7 @@ import {
   MessageSquareQuoteIcon,
   MessagesSquareIcon,
 } from 'lucide-react';
-import { Cover } from '@rezics/ui/cover';
+import { Cover, type CoverRatio } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
@@ -142,10 +142,12 @@ export function FeedCardVisual({
   item,
   title,
   wide = false,
+  frame,
 }: {
   item: FeedItem;
   title: string;
   wide?: boolean;
+  frame?: CoverRatio | 'artwork' | undefined;
 }): ReactNode {
   const summary = item.summary;
   if ('label' in summary) {
@@ -165,7 +167,7 @@ export function FeedCardVisual({
           cover={cover}
           size="fill"
           src={coverSrc}
-          {...(item.source !== 'continue' && summary.creativeWork ? { ratio: 'artwork' as const } : {})}
+          {...(frame ? { ratio: frame } : {})}
           {...(wide ? { frameClassName: 'rounded-xl' } : {})}
           decorative
         />
@@ -213,7 +215,9 @@ export function feedCardText(item: FeedItem) {
   const summary = item.summary;
   if ('label' in summary) {
     if (item.source === 'continue') return;
-    return (admittedFeedWorkId(item) && summary.about?.text) || summary.description?.value;
+    if (admittedFeedWorkId(item) && summary.about?.text) return summary.about.text;
+    const description = summary.description?.value.trim();
+    return description === summary.label?.value.trim() ? undefined : description;
   }
   if ('excerpt' in summary) return summary.excerpt;
   if ('description' in summary) return summary.description;
@@ -222,7 +226,7 @@ export function feedCardText(item: FeedItem) {
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const text = feedCardText(item);
   if (!text) return null;
-  const className = 'max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
+  const className = 'max-w-prose text-pretty whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
   const summary = item.summary;
   const work = item.source !== 'continue' && admittedFeedWorkId(item);
   if (work && 'label' in summary) {

@@ -3845,8 +3845,14 @@ Correction entry comes from the mounted `subject.propose` operation and is evalu
 
 ## Qualified list work context
 
-`readListPresentationFacts(..., {workContext: true})` extends the existing reader for Search only. Its default remains
-the existing generic facts contract used by Commerce. It reads the current terminal Type's admitted credit properties,
+`readListPresentationFacts(..., {workContext: true})` supplies Search. The default supplies generic facts to Commerce.
+Home requests `prepareListPresentationFacts(..., {recommendation: true})` for the selected works. This limits the
+plan to released author credits, the Global About selection and the name and language facts needed for fallback.
+The provisional pin is internal to the [Home composition](../../../../docs/feeds.md#work-recommendations).
+Content can publish the body only after this observation closes on the same work and its own exact revision
+checks succeed.
+
+The complete Search plan uses the following selection rules. It reads the current terminal Type's admitted credit properties,
 forward order/derivation/world/membership/association properties and time properties. The Type owns each category;
 no credit graph or inverse traversal runs. Exact candidate, originating immutable release, revision, rank, main value
 and that candidate's qualifiers stay together. Only current original AND terminal disclosure supplies related IDs,

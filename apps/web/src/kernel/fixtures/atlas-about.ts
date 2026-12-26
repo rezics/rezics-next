@@ -29,7 +29,7 @@ At dusk the people waiting for the ferry take over the telling. Each knows a dif
 Leave the back cover open as you turn the final page. A line from the harbour wall meets a pencil mark on the endpaper. Together they trace the footpath from the lost property office to the water.`);
 
 export const atlasAboutChinese =
-  fromMarkdown(`每天清晨六点，港口的钟都会敲十三下。多出的那一下，刚好够守夜人在潮水转向前，摆好一排浅盘。
+  fromMarkdown(`每天清晨六点，港口的钟都会敲十三下。多出的那一下，正够守夜人在涨潮前摆好一排浅盘。
 
 ### 失物招领处
 

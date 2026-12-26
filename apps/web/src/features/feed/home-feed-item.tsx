@@ -1,4 +1,5 @@
 import { artworkAspectRatio } from '@rezics/composition/display';
+import { usableCoverVariants } from '@rezics/ui/cover';
 import { cn } from '@rezics/ui/utils';
 import { continueProgress } from '../../library/continue-source';
 import { shelfProgress } from '../../library/progress-label';
@@ -56,11 +57,15 @@ export function homeFeedItemPresentation(
   const workId = admittedFeedWorkId(item);
   const recommendation = item.source !== 'continue' && workId !== undefined;
   const cover = recommendation && 'label' in summary ? coverOf(summary) : null;
-  const wide = Boolean(cover && !cover.withheld && artworkAspectRatio(cover) >= 1.25);
-  const visual =
-    (kind === 'collection' && !href) || (recommendation && (wide || !cover))
+  const ratio = cover && !cover.withheld ? artworkAspectRatio(cover) : undefined;
+  const wide = ratio !== undefined && ratio >= 1.25;
+  // Extreme artwork still fits inside an ordinary row. A withheld image keeps its compact reveal control.
+  const frame = ratio === undefined ? undefined : ratio < 0.5 ? '1:2' : ratio > 3 ? '3:1' : 'artwork';
+  const illustration =
+    (kind === 'collection' && !href) || (recommendation && !usableCoverVariants(cover?.variants).length)
       ? undefined
-      : FeedCardVisual({ item, title });
+      : FeedCardVisual({ item, title, wide, frame });
+  const visual = wide ? undefined : illustration;
   const linkPreview =
     href && !conversation && !recommendation && kind !== 'collection'
       ? {
@@ -161,7 +166,7 @@ export function homeFeedItemPresentation(
     preview: (
       <>
         {(!publicOwner || href) && <FeedCardPreview key={origin?.key} item={item} locale={locale} />}
-        {wide && <FeedCardVisual item={item} title={title} wide />}
+        {wide && illustration}
         {kind === 'collection' && <HomeCollectionPreview item={item} locale={locale} />}
         {href && 'photos' in summary && summary.photos?.length ? (
           <div className="mt-2">

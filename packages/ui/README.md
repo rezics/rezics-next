@@ -669,8 +669,8 @@ Within `visual`, `context`, `metadata` and `preview`, the row raises each native
 
 `ContentItem` is also the supported composition for feed and post summaries. Put community or author links and age in
 `context`, the supplied title and destination in `title`/`href`, supplied media or text in `visual`/`preview`, and
-independent reactions, comments or sharing controls in `actions` or `trailing`. The same item family reflows on
-phones; the retired `MobileFeedCard` is no longer a package export.
+independent reactions, comments or sharing controls in `actions` or `trailing`. Use `previewPlacement="below"`
+when the body should span the whole row under a compact cover and heading.
 
 Decision: preserve caller-owned cover ratios and presentation, wrap supplied titles/context/metadata/status, and
 place the independent control rail below text until the row itself reaches 40 rem. Wide rows bound that rail to
