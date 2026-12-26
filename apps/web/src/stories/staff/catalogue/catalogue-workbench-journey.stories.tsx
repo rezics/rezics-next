@@ -70,10 +70,11 @@ export const ExactCaseAndReturn: Story = {
     await userEvent.keyboard('{Enter}');
 
     const report = await canvas.findByRole('article', { name: m.moderation_queue_submission() });
+    await userEvent.click(within(report).getByText(m.moderation_workbench_case_reference(), { selector: 'summary' }));
     await expect(within(report).getByText(selectedCatalogueReport.id, { exact: true })).toBeVisible();
     await expect(within(report).getByText(selectedCatalogueReport.evidence, { exact: true })).toBeVisible();
     await expect(canvas.queryByText(earlierCatalogueReport.evidence, { exact: true })).not.toBeInTheDocument();
-    await expect(await canvas.findByText(catalogueWorkbenchSubject, { exact: true })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: catalogueWorkbenchSubject })).toBeVisible();
     const router = visit?.router;
     if (!router) throw new Error('The mounted Workbench router is unavailable.');
     const location = () => deLocalizeUrl(new URL(router.state.location.publicHref, window.location.origin));

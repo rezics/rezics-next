@@ -63,7 +63,7 @@ export const ratingPopulationRealms = [
   { id: '01a1a000-0000-7000-8000-000000000052', name: 'Hearth and Skillet' },
   { id: '01a1a000-0000-7000-8000-000000000053', name: 'Weekend Readers' },
   { id: '01a1a000-0000-7000-8000-000000000054', name: 'Small Press Discussion' },
-  { id: '01a1a000-0000-7000-8000-000000000055', name: 'Archive Readers' },
+  { id: '01a1a000-0000-7000-8000-000000000055', name: 'Small Press Discussion' },
 ];
 
 const histogram = (entries: [number, number][]) => {

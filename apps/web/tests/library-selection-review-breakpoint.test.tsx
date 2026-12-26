@@ -96,14 +96,6 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
     expect(browser.document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
     const first = browser.document.querySelector('[data-selection-review-entry="subject-1"]');
     expect(first?.textContent).toContain('Current work');
-    const identity = first?.querySelector('code');
-    expect(identity?.hidden).toBe(true);
-    const disclose = [...browser.document.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === m.library_selection_show_ids(),
-    );
-    await act(async () => disclose?.click());
-    expect(identity?.hidden).toBe(false);
-    expect(identity?.textContent).toBe('subject-1');
     const choice = selectTrigger(browser.document);
     choice.focus();
     await chooseSelect(choice, 'Paused');
@@ -117,8 +109,7 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
     expect(browser.document.querySelector('[data-slot="dialog-content"]')).not.toBeNull();
     expect(browser.document.querySelector('[data-slot="drawer-popup"]')).toBeNull();
     expect(browser.document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    expect(browser.document.querySelector('[data-selection-review-entry="subject-1"] code')).toBe(identity);
-    expect(identity?.hidden).toBe(false);
+    expect(browser.document.querySelector('[data-selection-review-entry="subject-1"]')).toBe(first);
     expect(selectTrigger(browser.document)).toBe(choice);
     expect(selectValue(choice)).toBe('paused');
     expect(browser.document.activeElement).toBe(choice);
@@ -131,8 +122,7 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
     expect(browser.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
     expect(browser.document.querySelector('[data-slot="drawer-popup"]')).not.toBeNull();
     expect(browser.document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-    expect(browser.document.querySelector('[data-selection-review-entry="subject-1"] code')).toBe(identity);
-    expect(identity?.hidden).toBe(false);
+    expect(browser.document.querySelector('[data-selection-review-entry="subject-1"]')).toBe(first);
     expect(selectTrigger(browser.document)).toBe(choice);
     expect(selectValue(choice)).toBe('paused');
     expect(browser.document.activeElement).toBe(choice);

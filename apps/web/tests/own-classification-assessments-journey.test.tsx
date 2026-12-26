@@ -55,7 +55,7 @@ test('a promoted selection is the supplied occurrence in native order with techn
     const item = occurrences[index]!;
     if (row.state === 'available') expect(item.querySelector('h2')?.textContent).toContain(row.target.label!);
     const expanded = row === promoted;
-    expect(item.querySelector('button')?.getAttribute('aria-expanded')).toBe(String(expanded));
+    expect(item.querySelector('button[aria-expanded]')?.getAttribute('aria-expanded')).toBe(String(expanded));
     expect(!!item.querySelector('section')).toBe(expanded);
   });
   const references = document.querySelector('section details') as HTMLDetailsElement;

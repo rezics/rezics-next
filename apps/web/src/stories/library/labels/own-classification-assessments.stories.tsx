@@ -226,7 +226,13 @@ function Story({ mode }: { mode: Mode }) {
   const router = useMemo(
     () =>
       createRouter({
-        routeTree: createRootRoute({ component: () => <StoryScreen key={locale} mode={mode} /> }),
+        routeTree: createRootRoute({
+          component: () => (
+            <main>
+              <StoryScreen key={locale} mode={mode} />
+            </main>
+          ),
+        }),
         history: createMemoryHistory({ initialEntries: ['/'] }),
       }),
     [mode, locale],
@@ -267,11 +273,12 @@ export const Ready: StoryType = {
     await expect(region).toHaveAccessibleName(title);
     await expect(region).toHaveAttribute('aria-labelledby', heading.id);
     const details = within(region).getByText(m.own_classifications_technical()).closest('summary')!;
-    details.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(details).toHaveFocus();
-    await expect(within(region).getByText(m.own_classifications_original())).toBeVisible();
-    await expect(details.closest('details')).toHaveTextContent(subjectId);
+    await userEvent.click(details);
+    await expect(details.closest('details')).toHaveProperty('open', true);
+    for (const value of [subjectId, associationId, targetId, 'ab'.repeat(32)]) {
+      await expect(within(region).getAllByText(value)[0]!.closest('button')).toBeVisible();
+    }
+    await expect(within(region).queryByText('bindingHash')).toBeNull();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },
 };

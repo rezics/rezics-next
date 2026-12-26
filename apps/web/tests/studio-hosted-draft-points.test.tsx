@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -202,7 +203,7 @@ test('bounded chapter review retains exact anchors; acknowledged edits explicitl
     await inventory.load();
     root.render(<HostedBookInventory visit={inventory} locale="en" />);
   });
-  expect((getByRole(host, 'link', { name: 'Edit at outline anchors' }) as HTMLAnchorElement).href).toContain(
+  expect((getByRole(host, 'link', { name: 'Edit outline' }) as HTMLAnchorElement).href).toContain(
     'points=1',
   );
   expect(f.readDocument).not.toHaveBeenCalled();
@@ -212,10 +213,10 @@ test('bounded chapter review retains exact anchors; acknowledged edits explicitl
   host.remove();
   const ui = await mount(f);
   try {
-    expect(queryByRole(ui.host, 'button', { name: 'Use Existing chapter as parent' })).toBeNull();
+    expect(queryByRole(ui.host, 'button', { name: 'Place in Existing chapter' })).toBeNull();
     await act(async () => f.visit.observe(chapter.occurrenceId, 'parent'));
     expect(active(f).choice.parent).toBeNull();
-    await ui.click('Use Part One as parent');
+    await ui.click('Place in Part One');
     await ui.click('Insert before Nested sibling');
     await ui.click('Insert saved chapter');
     await ui.click('Open a saved account draft');
@@ -352,7 +353,7 @@ test('unknown replay keeps original key and intent; historical acknowledgement s
     await ui.click('Recover original edit');
     expect(f.native.writeDraftPoint.mock.calls.map(([request]) => request)).toEqual([intent.request, intent.request]);
     expect(active(f).phase).toBe('acknowledged');
-    expect(ui.host.textContent).toContain(receipt.revisionId);
+    expect(ui.host.textContent).toContain(shortenIdentifier(receipt.revisionId));
     await ui.click('Retry this outline page');
     await ui.click('Next outline page');
     expect(active(f).outline.snapshot()).toMatchObject({ kind: 'ready', cursor: 'opaque+/=next', page: { items: [] } });
@@ -569,8 +570,8 @@ test('mounted move retains exact cross-page source and destination, displays sup
     await ui.click('Next outline page');
     expect(getByRole(ui.host, 'list').textContent).not.toContain(chapter.title);
     expect(ui.host.textContent).toContain(chapter.title);
-    expect(ui.host.textContent).toContain(id(99));
-    await ui.click('Use Part One as parent');
+    expect(ui.host.textContent).toContain(shortenIdentifier(id(99)));
+    await ui.click('Place in Part One');
     await ui.click('Next outline page');
     expect(getByRole(ui.host, 'list').textContent).not.toContain(part.title);
     expect(ui.host.textContent).toContain('9,007,199,254,740,991');
@@ -604,8 +605,8 @@ test('mounted move retains exact cross-page source and destination, displays sup
     expect(f.reader.list).not.toHaveBeenCalled();
     await ui.click('Edit review');
     expect(document.activeElement?.textContent).toBe('Choose an edit');
-    await ui.click('Book root');
-    await ui.click('At parent’s end');
+    await ui.click('Top level');
+    await ui.click('At the end');
     await ui.click('Review edit');
     expect(active(f).intent!.request).toMatchObject({
       kind: 'move',

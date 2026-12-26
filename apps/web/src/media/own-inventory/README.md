@@ -1,7 +1,8 @@
 # Private media visit
 
 The signed-in `/library/media` route reads one window of up to 20 uploads. A row identifies the
-purpose, a collision-aware reference, processing state, local reservation date and available size.
+purpose, processing state, local reservation date and available size. Matching purpose, date and size
+add a short reference so that two similar files can still be distinguished.
 Only disclosed thread and Realm destinations navigate. Returning to a present row restores its
 inspection and keyboard target. The shared history return uses the exact media identity, viewer,
 cursor, locale and source. The newly admitted page supplies all content.
@@ -13,7 +14,7 @@ reservation is inferred from an entry.
 
 ## Removal
 
-Confirm against the same file reference. Focus starts on Cancel. Cancel and Escape return to the
+Confirm the file by purpose, local reservation time and size. Matching rows retain the short reference. Focus starts on Cancel. Cancel and Escape return to the
 removal control. The original sender and exact intent stay mounted during submission and uncertainty.
 A synchronous gate also protects the interval before the sending state renders. Other rows remain
 inspectable. The outcome names the original file and offers return and same-request retry while

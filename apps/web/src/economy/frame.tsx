@@ -1,3 +1,6 @@
+import { useRouter } from '@tanstack/react-router';
+import { createContext, useContext } from 'react';
+import { type identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
@@ -5,6 +8,16 @@ import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { economyHref, type EconomyDestination } from './address';
 import type { EconomyAdmission } from './native';
+
+export type EconomyPreview = ReturnType<typeof identifierPreview>;
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    economyPreview?: EconomyPreview;
+  }
+}
+
+/** A display hint for one exact reference. Navigation never carries the rest of a private page. */
+export const EconomyPreviewContext = createContext<EconomyPreview | undefined>(undefined);
 
 type VisiblePage = 'inventory' | 'wallet' | 'spot' | 'items' | 'prediction' | 'auctions';
 
@@ -15,6 +28,7 @@ export function EconomyFrame({
   selected,
   refresh,
   refreshing,
+  preview,
   children,
 }: {
   current: VisiblePage;
@@ -23,6 +37,7 @@ export function EconomyFrame({
   selected?: boolean;
   refresh?: () => void;
   refreshing?: boolean;
+  preview?: EconomyPreview | undefined;
   children: ReactNode;
 }) {
   const labels = {
@@ -70,7 +85,6 @@ export function EconomyFrame({
               <a
                 key={page}
                 className="inline-flex ui-control items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
-                aria-current={current === page ? 'page' : undefined}
                 href={economyHref(
                   locale,
                   page === 'wallet' || page === 'inventory'
@@ -79,23 +93,55 @@ export function EconomyFrame({
                 )}
               >
                 {current === page && <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
-                {labels[page]()}
+                {current === page ? m.economy_overview({ page: labels[page]() }) : labels[page]()}
               </a>
             ))}
           </nav>
         )}
       </header>
-      {children}
+      <EconomyPreviewContext value={preview}>{children}</EconomyPreviewContext>
     </article>
   );
 }
 
-export function EconomyLink({ href, children, current }: { href: string; children: ReactNode; current?: boolean }) {
+export function EconomyLink({
+  href,
+  children,
+  current,
+  preview,
+  className,
+}: {
+  href: string;
+  children: ReactNode;
+  current?: boolean;
+  preview?: EconomyPreview | undefined;
+  className?: string;
+}) {
+  const router = useRouter({ warn: false });
   return (
     <a
       aria-current={current ? 'page' : undefined}
-      className="ui-touch-target inline-flex items-center wrap-anywhere font-medium underline! decoration-muted-foreground underline-offset-4 hover:decoration-current aria-[current=page]:font-bold aria-[current=page]:decoration-2"
+      className={
+        className ??
+        'ui-touch-target inline-flex items-center wrap-anywhere font-medium underline! decoration-muted-foreground underline-offset-4 hover:decoration-current aria-[current=page]:font-bold aria-[current=page]:decoration-2'
+      }
       href={href}
+      onClick={(event) => {
+        if (
+          !router ||
+          !preview ||
+          preview.text === shortenIdentifier(preview.value) ||
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        void router.navigate({ href, state: { economyPreview: preview } });
+      }}
     >
       {children}
     </a>
@@ -163,26 +209,31 @@ export function EconomyFacts({ entries }: { entries: readonly (readonly [string,
   );
 }
 
+export function economyTimeText(
+  time: string,
+  locale: string,
+  timeZone?: string,
+  timeStyle: 'short' | 'medium' = 'short',
+) {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: 'medium',
+    timeStyle,
+    ...(timeZone ? { timeZone } : {}),
+  }).format(new Date(time));
+}
+
 export function EconomyTime({
   time,
   locale,
   timeZone,
-  timeStyle = 'short',
+  timeStyle,
 }: {
   time: string;
   locale: string;
   timeZone?: string;
   timeStyle?: 'short' | 'medium';
 }) {
-  return (
-    <time dateTime={time}>
-      {new Intl.DateTimeFormat(locale, {
-        dateStyle: 'medium',
-        timeStyle,
-        ...(timeZone ? { timeZone } : {}),
-      }).format(new Date(time))}
-    </time>
-  );
+  return <time dateTime={time}>{economyTimeText(time, locale, timeZone, timeStyle)}</time>;
 }
 
 export function EconomyNotice({
@@ -233,12 +284,23 @@ export function PageMoves({
   next?: EconomyDestination | undefined;
   section?: { id: string; title: string } | undefined;
 }) {
+  const preview = useContext(EconomyPreviewContext);
+  const selection = (destination: EconomyDestination) =>
+    destination.kind === 'market' && destination.search.item === preview?.value ? preview : undefined;
   if (!first && !next) return null;
   const suffix = section ? `#${section.id}` : '';
   const links = (
     <>
-      {first && <EconomyLink href={economyHref(locale, first) + suffix}>{m.economy_first_page()}</EconomyLink>}
-      {next && <EconomyLink href={economyHref(locale, next) + suffix}>{m.economy_next_page()}</EconomyLink>}
+      {first && (
+        <EconomyLink href={economyHref(locale, first) + suffix} preview={selection(first)}>
+          {m.economy_first_page()}
+        </EconomyLink>
+      )}
+      {next && (
+        <EconomyLink href={economyHref(locale, next) + suffix} preview={selection(next)}>
+          {m.economy_next_page()}
+        </EconomyLink>
+      )}
     </>
   );
   const className = 'flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center';

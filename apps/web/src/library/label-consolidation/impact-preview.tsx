@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -13,7 +14,7 @@ export function ConsolidationImpactPreview({
   stateLabel,
 }: {
   items: readonly ReviewItem[];
-  titleFor(subjectId: string): string;
+  titleFor(subjectId: string): ReactNode;
   sourceName: string;
   targetName: string;
   stateLabel(state: string): string;
@@ -31,19 +32,16 @@ export function ConsolidationImpactPreview({
             <details className="text-sm">
               <LibraryDisclosureSummary className="min-h-10 py-2">{m.subject_details()}</LibraryDisclosureSummary>
               <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
-                <EvidenceValue label={sourceName}>
-                  {item.source
-                    ? `${item.source.id} · ${item.source.revision} · effective=${item.source.effective}`
-                    : '—'}
-                </EvidenceValue>
-                <EvidenceValue label={targetName}>
-                  {item.target
-                    ? `${item.target.id} · ${item.target.revision} · effective=${item.target.effective}`
-                    : '—'}
-                </EvidenceValue>
-                <EvidenceValue label={item.selected.subjectId}>
-                  {item.selected.assignmentId} · {item.selected.revision}
-                </EvidenceValue>
+                <AssignmentDetail label={sourceName} assignment={item.source} />
+                <AssignmentDetail label={targetName} assignment={item.target} />
+                <IdentifierDetail label={m.draft_preview_subject_id()} value={item.selected.subjectId} />
+                {(item.source?.id !== item.selected.assignmentId ||
+                  item.source.revision !== item.selected.revision) && (
+                  <AssignmentDetail
+                    label={m.library_consolidation_selected_assignment()}
+                    assignment={{ id: item.selected.assignmentId, revision: item.selected.revision }}
+                  />
+                )}
               </dl>
             </details>
           </li>
@@ -53,12 +51,33 @@ export function ConsolidationImpactPreview({
   );
 }
 
-export function EvidenceValue({ label, children }: { label: string; children: ReactNode }) {
+export function AssignmentDetail({
+  label,
+  assignment,
+}: {
+  label: string;
+  assignment: { id: string; revision: number; effective?: boolean } | null;
+}) {
   return (
     <div className="min-w-0">
-      <dt className="h-auto break-words text-xs text-muted-foreground">{label}</dt>
-      <dd className="break-all">
-        <code>{children}</code>
+      <dt className="wrap-anywhere text-muted-foreground">{label}</dt>
+      <dd className="min-w-0">
+        {assignment ? (
+          <>
+            <ResourceIdentifier value={assignment.id} label={label} full />
+            <p className="text-xs">
+              {m.library_collection_metadata_history_revision({ revision: assignment.revision })}
+              {assignment.effective !== undefined && (
+                <>
+                  {' '}
+                  · <code>effective={String(assignment.effective)}</code>
+                </>
+              )}
+            </p>
+          </>
+        ) : (
+          '—'
+        )}
       </dd>
     </div>
   );

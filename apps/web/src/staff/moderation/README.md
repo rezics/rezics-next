@@ -8,7 +8,7 @@ A denied or unavailable queue never contributes a zero.
 
 My tasks previews three assignment references. The expanded view at `/platform/staff?view=tasks` reads
 at most 20 per page, retains up to eight previous addresses and supports a restart. Only matching live
-assignments and transfer offers can appear. Exact Staff search supplies one report ID and shares these
+assignments and transfer offers can appear. Exact Staff search accepts a local case, receipt or report lookup link as well as an exact report ID and shares these
 disclosure rules without requiring assignment. Publication, Realm and catalogue links go to their existing
 case readers. The Staff workspace carries no command advice, evidence, notes or reporter identity.
 

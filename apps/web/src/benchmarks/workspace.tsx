@@ -15,18 +15,20 @@ import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { readBenchmarks, sendBenchmark, type Failure, type Viewer } from './api';
 import { Directory } from './directory';
 import { Publish } from './publish';
+import { ReportEditor } from './report-editor';
+import { ReportDetail, ReportDirectory } from './reports';
 import { Version, useResultSelection } from './version';
 import { help, href, link, row, type Send } from './shared';
 
-type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string };
+type Address = Omit<BenchmarkQuery, 'cursor'> & { publish?: '1'; compare?: string; baseline?: string };
 type Intent = { command: BenchmarkCommand; key: string; confirmed?: (() => void) | undefined };
 
-function failure(reason: Failure) {
+function failure(reason: Failure, reports = false) {
   switch (reason) {
     case 'denied':
       return m.benchmark_denied();
     case 'missing':
-      return m.benchmark_missing();
+      return reports ? m.benchmark_report_missing() : m.benchmark_missing();
     case 'invalid':
       return m.benchmark_invalid();
     case 'conflict':
@@ -55,10 +57,25 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
   return (
     <div className="@container mx-auto grid w-full min-w-0 max-w-5xl gap-3 py-2 wrap-anywhere sm:gap-5 sm:py-4">
       <header className={row + ' justify-between'}>
-        {Object.keys(search).length === 0 ? (
+        {Object.keys(search).every((key) => key === 'view') ? (
           <PageHeading>{m.benchmark_title()}</PageHeading>
         ) : (
-          <DirectoryLink accountId={accountId} />
+          <DirectoryLink
+            accountId={accountId}
+            reports={!!search.view}
+            fallback={
+              search.view && search.publish
+                ? href({
+                    view: 'reports',
+                    ...(search.subjectId
+                      ? { subjectId: search.subjectId }
+                      : search.releaseId
+                        ? { releaseId: search.releaseId }
+                        : {}),
+                  })
+                : undefined
+            }
+          />
         )}
       </header>
       {session.state === 'unavailable' ? (
@@ -87,9 +104,9 @@ function Workspace({
   accountId: string | null;
   viewer: Viewer | null;
 }) {
-  const { publish, compare, ...filter } = search;
+  const { publish, compare, baseline, ...filter } = search;
   const router = useRouter();
-  const [visit] = useState(() => (search.id ? versionReturn(router, accountId) : undefined));
+  const [visit] = useState(() => (search.id && !search.view ? versionReturn(router, accountId) : undefined));
   const selection = useResultSelection(origin(router, accountId)?.cohort, visit?.choices);
   const [returned] = useState(() => returnedChoices(router, accountId));
   const [history, setHistory] = useState<string[]>(visit?.choices.history ?? returned?.history ?? []);
@@ -142,6 +159,16 @@ function Workspace({
       if (result.reason === 'uncertain') setRetry(intent);
     } else {
       intent.confirmed?.();
+      if (intent.command.kind === 'report' || intent.command.kind === 'withdrawReport') {
+        departure.release();
+        const subjectId = page?.reports?.[0]?.subjectId;
+        const next =
+          intent.command.kind === 'report'
+            ? href({ view: 'reports', id: result.value.id })
+            : href({ view: 'reports', ...(subjectId ? { subjectId } : {}) });
+        await router.navigate({ href: next, replace: true });
+        return;
+      }
       if (intent.command.kind === 'publish' || intent.command.kind === 'withdraw') {
         departure.release();
         window.location.replace(
@@ -195,7 +222,7 @@ function Workspace({
   if (blocked)
     return (
       <div className={row}>
-        <p role="alert">{failure(error)}</p>
+        <p role="alert">{failure(error, !!search.view)}</p>
         <a className={link} href={href(search)}>
           {m.knowledge_retry()}
         </a>
@@ -205,7 +232,7 @@ function Workspace({
   if (!page)
     return (
       <div className={row}>
-        <p role="alert">{failure(read.data && !read.data.ok ? read.data.reason : 'unavailable')}</p>
+        <p role="alert">{failure(read.data && !read.data.ok ? read.data.reason : 'unavailable', !!search.view)}</p>
         <Button
           ref={pageStart}
           className="scroll-mt-24"
@@ -227,7 +254,10 @@ function Workspace({
     );
 
   const pager = (cursor || page.nextCursor) && (
-    <nav className={row + ' mt-4'} aria-label={page.detail ? m.authored_evidence() : m.benchmark_versions()}>
+    <nav
+      className={row + ' mt-4'}
+      aria-label={page.reports ? m.benchmark_reports() : page.detail ? m.authored_evidence() : m.benchmark_versions()}
+    >
       {cursor && (
         <Button
           variant="outline"
@@ -256,14 +286,38 @@ function Workspace({
             {notice}
           </p>
         )}
-        {(read.isError || error) && <p role="alert">{failure(error ?? 'unavailable')}</p>}
+        {(read.isError || error) && <p role="alert">{failure(error ?? 'unavailable', !!search.view)}</p>}
         {retry && (
           <Button className="justify-self-start" disabled={busy} onClick={() => void run(retry)}>
             {m.access_retry_operation()}
           </Button>
         )}
       </div>
-      {publish ? (
+      {page.reports ? (
+        publish ? (
+          <ReportEditor subjectId={search.subjectId} releaseId={search.releaseId} send={send} locked={locked} />
+        ) : search.id ? (
+          <ReportDetail
+            reports={page.reports}
+            comparison={page.comparison}
+            send={viewer ? send : null}
+            locked={locked}
+          />
+        ) : (
+          <ReportDirectory
+            reports={page.reports}
+            refresh={refresh}
+            refreshing={locked || read.isFetching}
+            pageStart={directoryStart}
+            returned={returned}
+            history={history}
+            baseline={baseline}
+            accountId={accountId}
+            canPublish={!!viewer}
+            query={filter}
+          />
+        )
+      ) : publish ? (
         <Publish providers={page.providers} subjectId={search.subjectId} send={send} locked={locked} />
       ) : page.detail ? (
         <Version
@@ -297,8 +351,8 @@ function Workspace({
       )}
       {!publish && (
         <div className={row}>
-          {!page.detail && pager}
-          {page.detail && (
+          {!search.id && pager}
+          {search.id && (
             <Button variant="ghost" onClick={refresh} disabled={locked || read.isFetching}>
               {m.managed_refresh()}
             </Button>

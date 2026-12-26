@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import type { SubjectRead } from '@rezics/client';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
@@ -25,31 +26,13 @@ export function FictionalReferenceDetails({
     <ResourceDetails label={m.fictional_work_technical_details({}, o)} locale={locale}>
       <dl className="min-w-0 space-y-3 py-2">
         {id && (
-          <div className="min-w-0">
-            <dt className="text-muted-foreground">
-              {work ? m.fictional_work_work_reference({}, o) : m.fictional_work_subject_reference({}, o)}
-            </dt>
-            <dd className="min-w-0">
-              <code
-                tabIndex={0}
-                className="block max-w-full select-text whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {id}
-              </code>
-            </dd>
-          </div>
+          <IdentifierDetail
+            label={work ? m.fictional_work_work_reference({}, o) : m.fictional_work_subject_reference({}, o)}
+            value={id}
+            locale={locale}
+          />
         )}
-        <div className="min-w-0">
-          <dt className="text-muted-foreground">{m.fictional_work_type_reference({}, o)}</dt>
-          <dd className="min-w-0">
-            <code
-              tabIndex={0}
-              className="block max-w-full select-text whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {type}
-            </code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.fictional_work_type_reference({}, o)} value={type} locale={locale} />
       </dl>
     </ResourceDetails>
   );

@@ -1,8 +1,10 @@
+import { ReferenceMessage } from './version-reference';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { GamebookReleaseError } from './gamebook-release-view';
 import { Button } from '@rezics/ui/shadcn/button';
-import { HostedPointOccurrence, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
+import { OutlineParent, HostedPointPin, HostedPointVersion } from './hosted-draft-point-version-view';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { HistoryOutline } from './hosted-history-view';
@@ -23,9 +25,8 @@ import './studio.css';
 function Anchor({ anchor, empty, locale }: { anchor: PublicationPointAnchor | null; empty: string; locale: Locale }) {
   return anchor ? (
     <span>
-      {anchor.item.title}
-      {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : <br />}
-      <span className="studio-help break-all">{anchor.item.occurrenceId}</span>
+      <bdi>{anchor.item.title}</bdi>
+      {anchor.item.kind === 'chapter' ? <HostedPointPin item={anchor.item} locale={locale} /> : null}
     </span>
   ) : (
     <span>{empty}</span>
@@ -74,13 +75,9 @@ function Window({
       {state.kind === 'ready' ? (
         <>
           {published ? (
-            <HistoryOutline
-              page={state.page}
-              title={m.studio_book_history_release_title({ revision: state.page.revisionId }, options)}
-            />
+            <HistoryOutline page={state.page} title={m.studio_book_history_current_release({}, options)} />
           ) : (
             <>
-              <p className="studio-help break-all">{state.page.revisionId}</p>
               {!state.page.items.length ? <p>{m.studio_draft_point_empty({}, options)}</p> : null}
               <ol className="studio-draft-list">
                 {state.page.items.map((item) => (
@@ -91,14 +88,18 @@ function Window({
                     {item.availability === 'available' && item.kind === 'chapter' ? (
                       <HostedPointPin item={item} locale={locale} />
                     ) : null}
-                    <p className="studio-help break-all" id={`${outlineId}-${item.occurrenceId}`}>
+                    <p className="studio-help wrap-anywhere" id={`${outlineId}-${item.occurrenceId}`}>
                       {m.studio_draft_point_position({ position: positions.format(item.position) }, options)}
                       {' · '}
-                      {item.occurrenceId}
-                    </p>
-                    <p className="studio-help break-all">
                       {m.studio_draft_point_parent({}, options)}:{' '}
-                      {item.parentId ?? m.studio_draft_point_root({}, options)}
+                      <OutlineParent page={state.page} parentId={item.parentId} locale={locale} />
+                      {' · '}
+                      <ResourceIdentifier
+                        value={item.occurrenceId}
+                        peers={state.page.items.map((entry) => entry.occurrenceId)}
+                        label={m.studio_draft_point_occurrence({}, options)}
+                        locale={locale}
+                      />
                     </p>
                     {item.availability === 'available' ? (
                       <div className="studio-action-row">
@@ -247,6 +248,12 @@ export function HostedPublicationPointView({
     state.destination === null
       ? (state.parent?.item.occurrenceId ?? null)
       : (state.ancestors.find((a) => a.draft.item.occurrenceId === state.destination)?.draft.item.parentId ?? null);
+  const destination = state.ancestors.find((a) => a.draft.item.occurrenceId === activeParent);
+  const destinationTitle =
+    state.destination === null
+      ? state.parent?.item.title
+      : (destination?.include ? destination.draft : destination?.public)?.item.title;
+  const publication = state.publication?.snapshot();
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl px-4 py-8">
       <div className={review ? 'mx-auto max-w-prose' : ''}>
@@ -286,17 +293,27 @@ export function HostedPublicationPointView({
         <div className="studio-stack gap-8">
           {!review ? (
             <>
-              <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-                <dt>{m.studio_draft_point_head_label({}, options)}</dt>
-                <dd>{state.owner.headRevisionId}</dd>
-                <dt>{m.studio_point_public_outline({}, options)}</dt>
-                <dd>
-                  {state.owner.publicationId ??
-                    (preparationHref
-                      ? m.studio_book_first_release_pending({}, options)
-                      : m.studio_point_first_release({}, options))}
-                </dd>
-              </dl>
+              {!state.owner.publicationId && (
+                <p>
+                  {preparationHref
+                    ? m.studio_book_first_release_pending({}, options)
+                    : m.studio_point_first_release({}, options)}
+                </p>
+              )}
+              <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+                <dl className="grid min-w-0 gap-2 text-sm">
+                  <IdentifierDetail
+                    label={m.studio_draft_point_head_label({}, options)}
+                    value={state.owner.headRevisionId}
+                  />
+                  {state.owner.publicationId && (
+                    <IdentifierDetail
+                      label={m.studio_point_public_outline({}, options)}
+                      value={state.owner.publicationId}
+                    />
+                  )}
+                </dl>
+              </NativeDisclosure>
               <section className="studio-stack" aria-label={m.studio_draft_point_operation({}, options)}>
                 <h2 ref={operation} tabIndex={-1}>
                   {m.studio_draft_point_operation({}, options)}
@@ -359,11 +376,27 @@ export function HostedPublicationPointView({
                       empty={m.studio_point_choose_public({}, options)}
                     />
                     {state.replacement ? (
-                      <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
+                      <dl className="grid min-w-0 gap-2 wrap-anywhere">
                         <dt>{m.studio_draft_point_parent({}, options)}</dt>
-                        <dd>{state.replacement.item.parentId ?? m.studio_draft_point_root({}, options)}</dd>
+                        <dd>
+                          <OutlineParent
+                            page={
+                              publication?.kind === 'ready' &&
+                              publication.page.revisionId === state.replacement.revisionId
+                                ? publication.page
+                                : undefined
+                            }
+                            parentId={state.replacement.item.parentId}
+                            locale={locale}
+                          />
+                        </dd>
                         <dt>{m.studio_point_placement({}, options)}</dt>
-                        <dd>{state.replacement.item.position + 1}</dd>
+                        <dd>
+                          {m.studio_draft_point_position(
+                            { position: state.replacement.item.position.toLocaleString(locale) },
+                            options,
+                          )}
+                        </dd>
                       </dl>
                     ) : null}
                   </>
@@ -429,7 +462,7 @@ export function HostedPublicationPointView({
                     ))}
                   </ol>
                   <h3>{m.studio_point_placement({}, options)}</h3>
-                  <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
+                  <dl className="grid min-w-0 gap-2 wrap-anywhere">
                     <dt>{m.studio_draft_point_parent({}, options)}</dt>
                     <dd>
                       <Anchor locale={locale} anchor={state.parent} empty={m.studio_draft_point_root({}, options)} />
@@ -439,10 +472,19 @@ export function HostedPublicationPointView({
                       <Anchor locale={locale} anchor={state.before} empty={m.studio_draft_point_end({}, options)} />
                     </dd>
                   </dl>
-                  <p className="studio-help break-all">
-                    {m.studio_point_anchor_destination(
-                      { parent: activeParent ?? m.studio_draft_point_root({}, options) },
-                      options,
+                  <p className="studio-help wrap-anywhere">
+                    {activeParent && !destinationTitle ? (
+                      <ReferenceMessage
+                        value={activeParent}
+                        label={m.studio_draft_point_parent({}, options)}
+                        locale={locale}
+                        text={m.studio_point_anchor_destination({ parent: activeParent }, options)}
+                      />
+                    ) : (
+                      m.studio_point_anchor_destination(
+                        { parent: destinationTitle ?? m.studio_draft_point_root({}, options) },
+                        options,
+                      )
                     )}
                   </p>
                   <div className="studio-action-row">
@@ -600,33 +642,54 @@ export function HostedPublicationPointView({
                   </>
                 ) : null}
                 <NativeDisclosure label={m.studio_point_placement({}, options)}>
-                  <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
+                  <dl className="grid min-w-0 gap-2 wrap-anywhere">
                     {acknowledged ? (
                       <>
-                        <dt>{m.studio_release_published_snapshot({}, options)}</dt>
-                        <dd>{state.receipt!.revisionId}</dd>
+                        <IdentifierDetail
+                          label={m.studio_release_published_snapshot({}, options)}
+                          value={state.receipt!.revisionId}
+                        />
                       </>
                     ) : null}
-                    <dt>{m.studio_draft_point_head_label({}, options)}</dt>
-                    <dd>{state.intent.request.body.expectedRevisionId}</dd>
-                    <dt>{m.studio_point_public_outline({}, options)}</dt>
-                    <dd>{state.intent.request.body.expectedPublicationId}</dd>
+                    <IdentifierDetail
+                      label={m.studio_draft_point_head_label({}, options)}
+                      value={state.intent.request.body.expectedRevisionId}
+                    />
+                    <IdentifierDetail
+                      label={m.studio_point_public_outline({}, options)}
+                      value={state.intent.request.body.expectedPublicationId}
+                    />
                     {replacement?.kind === 'chapter' ? (
                       <>
-                        <HostedPointOccurrence item={replacement} locale={locale} />
-                        <dt>{m.studio_book_history_pinned({}, options)}</dt>
-                        <dd>{replacement.target.revisionId}</dd>
+                        <IdentifierDetail
+                          label={m.studio_draft_point_occurrence({}, options)}
+                          value={replacement.occurrenceId}
+                        />
+                        <div>
+                          <dt>{m.studio_draft_point_title({}, options)}</dt>
+                          <dd>{replacement.title}</dd>
+                        </div>
+                        <IdentifierDetail
+                          label={m.studio_book_history_pinned({}, options)}
+                          value={replacement.target.revisionId}
+                        />
                       </>
                     ) : (
                       <>
-                        <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-                        <dd>{state.intent.request.body.occurrenceId}</dd>
-                        <dt>{m.studio_draft_point_title({}, options)}</dt>
-                        <dd>{state.chapter?.item.title}</dd>
+                        <IdentifierDetail
+                          label={m.studio_draft_point_occurrence({}, options)}
+                          value={state.intent.request.body.occurrenceId}
+                        />
+                        <div>
+                          <dt>{m.studio_draft_point_title({}, options)}</dt>
+                          <dd>{state.chapter?.item.title}</dd>
+                        </div>
                       </>
                     )}
-                    <dt>{m.studio_book_language_source({}, options)}</dt>
-                    <dd>{state.intent.request.body.target.revisionId}</dd>
+                    <IdentifierDetail
+                      label={m.studio_book_language_source({}, options)}
+                      value={state.intent.request.body.target.revisionId}
+                    />
                   </dl>
                 </NativeDisclosure>
               </>

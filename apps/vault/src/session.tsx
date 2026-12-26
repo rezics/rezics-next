@@ -1,3 +1,4 @@
+import { VaultOptions } from './references';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
@@ -375,11 +376,7 @@ function Manager({
                 className="min-w-0 flex-1"
                 onChange={(event) => switchVault(event.target.value)}
               >
-                {state.vaults.map((v) => (
-                  <option key={v.directory.id} value={v.directory.id}>
-                    {v.name}
-                  </option>
-                ))}
+                <VaultOptions views={state.vaults} />
               </NativeSelect>
               <Button
                 size="icon"

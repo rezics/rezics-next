@@ -1,3 +1,5 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { OutcomeTitle } from './bulk-operation-item';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -279,7 +281,9 @@ function FilteredAddLifetime({
       <p>{m.library_filtered_add_population()}</p>
       {journey ? (
         <p className="text-sm text-muted-foreground wrap-anywhere">
-          {m.library_filtered_add_source({ id: sourceTitle || journey.capture.request.selection.sourceId })}
+          {sourceTitle
+            ? m.library_bulk_occurrence_remove_source({ title: sourceTitle })
+            : m.library_filtered_add_source()}
         </p>
       ) : null}
       {source.filter === undefined ? null : (
@@ -316,7 +320,6 @@ function FilteredAddLifetime({
           <h3 ref={destinationHeading} tabIndex={-1} className="break-words font-medium">
             {m.library_filtered_add_destination({
               title: journey.capture.destination.title,
-              id: journey.capture.destination.id,
             })}
           </h3>
           {operation ? (
@@ -387,14 +390,16 @@ function FilteredAddLifetime({
           ) : null}
           {page ? (
             <>
-              <ul className="space-y-2">
-                {page.outcomes.map((outcome) => (
-                  <li key={outcome.ordinal} className="break-all">
-                    {outcome.subjectId}: {outcomeLabel(outcome.state)}
-                    {outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}
-                  </li>
-                ))}
-              </ul>
+              <PreviewScope>
+                <ul className="space-y-2">
+                  {page.outcomes.map((outcome) => (
+                    <li key={outcome.ordinal} className="break-all">
+                      <OutcomeTitle outcome={outcome} /> · {outcomeLabel(outcome.state)}
+                      {outcome.reason ? ` · ${reasonLabel(outcome.reason)}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </PreviewScope>
               {page.next ? (
                 <Button
                   className="ui-control"

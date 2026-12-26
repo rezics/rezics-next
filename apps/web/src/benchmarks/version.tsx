@@ -12,6 +12,8 @@ import {
   type BenchmarkRanking,
 } from '@rezics/document/benchmarks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { defaults, filterLabel, rankingRows, Rankings, type RankingOrder } from './rankings';
@@ -50,15 +52,20 @@ function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { in
       <h2 className={heading}>{taskName(index)}</h2>
       {task.workId && (
         <p className={help}>
-          <SubjectLink labels={labels} id={task.workId} fallback={task.workId} /> · {m.exact_revision_id()}{' '}
-          {task.revision}
+          <SubjectLink labels={labels} id={task.workId} />
         </p>
       )}
       <p className={prose} dir="auto">
         {task.input}
       </p>
-      <NativeDisclosure label={m.creator_edition_details_digest()}>
-        <code>{task.digest}</code>
+      <NativeDisclosure label={task.revision ? m.statements_line_source_details() : m.creator_edition_details_digest()}>
+        {task.revision && (
+          <p>
+            {m.exact_revision_id()} <ResourceIdentifier label={m.exact_revision_id()} value={task.revision} full />
+          </p>
+        )}
+        {task.revision && <span>SHA-256 </span>}
+        <ResourceIdentifier label={m.creator_edition_details_digest()} value={task.digest} full />
       </NativeDisclosure>
     </section>
   );
@@ -211,7 +218,11 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
           ...(groups[1]
             ? []
             : [
-                props.labels.get(item.releaseId) ?? item.releaseId,
+                props.labels.get(item.releaseId) ??
+                  shortenIdentifier(
+                    item.releaseId,
+                    runs.map((run) => run.releaseId),
+                  ),
                 item.provider,
                 originName(item.origin),
                 conditions(item),
@@ -503,8 +514,7 @@ export function Version({
             )}
             {detail.rubric && detail.judge && (
               <NativeDisclosure label={m.benchmark_rubric()}>
-                <SubjectLink labels={labels} id={detail.judge.releaseId} fallback={detail.judge.releaseId} /> ·{' '}
-                {detail.judge.provider}
+                <SubjectLink labels={labels} id={detail.judge.releaseId} /> · {detail.judge.provider}
                 <p className={prose}>{detail.rubric}</p>
               </NativeDisclosure>
             )}
@@ -512,7 +522,7 @@ export function Version({
         </NativeDisclosure>
         {releaseId && (
           <div className={row}>
-            <SubjectLink id={releaseId} labels={labels} fallback={releaseId} />
+            <SubjectLink id={releaseId} labels={labels} />
             <a className={link} href={href({ id: detail.id })}>
               {m.benchmark_all_releases()}
             </a>

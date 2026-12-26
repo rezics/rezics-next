@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Info } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceDetailsDialog } from '../resource-details';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgeNotebookRow } from './navigation-read';
@@ -10,24 +10,23 @@ import type { KnowledgeNotebookRow } from './navigation-read';
 /** Only compare the notebook identities in the current admitted window. */
 export function notebookChoices(rows: readonly KnowledgeNotebookRow[], locale: string) {
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' });
-  const titles = new Map<string, number>();
-  const groups = new Map<string, string[]>();
-  return rows
-    .map((row) => {
-      const date = dates.format(new Date(row.createdAt));
-      const key = JSON.stringify([row.title, date]);
-      const group = groups.get(key) ?? [];
-      group.push(row.notebookId);
-      groups.set(key, group);
-      titles.set(row.title, (titles.get(row.title) ?? 0) + 1);
-      return { row, group, date };
-    })
-    .map(({ row, group, date }) => ({
-      row,
-      date,
-      repeated: titles.get(row.title)! > 1,
-      reference: group.length > 1 ? shortenIdentifier(row.notebookId, group) : undefined,
-    }));
+  const records = rows.map((row) => ({ row, date: dates.format(new Date(row.createdAt)) }));
+  const byTitle = identityPeers(
+    records,
+    ({ row }) => row.notebookId,
+    ({ row }) => [row.title],
+  );
+  const byDate = identityPeers(
+    records,
+    ({ row }) => row.notebookId,
+    ({ row, date }) => [row.title, date],
+  );
+  return records.map(({ row, date }) => ({
+    row,
+    date,
+    repeated: byTitle.has(row.notebookId),
+    reference: byDate.has(row.notebookId) ? shortenIdentifier(row.notebookId, byDate.get(row.notebookId)) : undefined,
+  }));
 }
 
 export function NotebookInformation({ notebookId, locale }: { notebookId: string; locale: string }) {
@@ -51,7 +50,7 @@ export function NotebookInformation({ notebookId, locale }: { notebookId: string
       </Button>
       <ResourceDetailsDialog label={label} locale={locale} triggerRef={trigger} open={open} onOpenChange={setOpen}>
         <p className="text-sm font-medium">{m.knowledge_private_notebook_id({}, options)}</p>
-        <ResourceIdentifier value={notebookId} locale={locale} />
+        <ResourceIdentifier value={notebookId} locale={locale} label={m.knowledge_private_notebook_id({}, options)} />
       </ResourceDetailsDialog>
     </>
   );

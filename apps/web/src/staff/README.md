@@ -8,7 +8,7 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
 ## Choose a destination
 
 - **Review** shows authorized moderation queues, catalogue reports, verification and Realm ownership claims.
-  Use My tasks to inspect assignments, transfer offers or an exact report by ID. Metrics describe the displayed
+  Use My tasks to inspect assignments, transfer offers or an exact report by site link or ID. Metrics describe the displayed
   scope and window. A continuation never implies access to a specific Board. Choose another scope or continue
   in the [workbench](../moderation/workbench-queue/README.md). Verification shows up to ten pending requests
   with a plus sign for a further page. Review account evidence in [verification](../account-verification/README.md).
@@ -22,16 +22,20 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
 
 My tasks puts the transfer offer before the current assignee. The report reference opens separately
 from the case so copying it never navigates. Inside the case, inspect the assignment and note authors
-before taking over. Return from a case to the staff list or exact lookup that opened it, including
+before taking over. Find a moderator by handle or exact account ID and check the returned account before offering a handoff. Return from a case to the staff list or exact lookup that opened it, including
 after an automatic return on resolution. A direct visit keeps the scoped queue destination. Back rereads the selected window for the same session and history entry. Keep
 continuations in memory and return focus only if the original case is still available.
 
 Press Control+K or Command+K to focus the shared search. The focus panel offers the exact account
 and report lookups admitted for this workspace. User accounts starts with the account scope and My tasks
-starts with the report ID. Remove that scope for a fresh public search. Switching lookups clears unsubmitted
-text. Returning to the page's own scope restores its committed selection. A change of reader or lookup
+starts with report lookup. Remove that scope for a fresh public search. Switching lookups clears unsubmitted
+text. A route opened with an exact ID keeps that selection in the result and leaves the search field ready for a new lookup. A change of reader or lookup
 availability retires the drafts. Return to Staff tools to see current duties.
-A claim reviewer supplies an exact Realm ID. Local membership gives no platform approval rights.
+Activity history accepts actor handles or exact account IDs and target handles prefixed with @.
+Leave bare group names and digests unchanged. Changing only the date or action keeps a resolved account
+bound to its immutable address. Applying or clearing a filter resets pagination.
+
+A claim reviewer can select a joined Realm or paste a Realm link or ID. Local membership gives no platform approval rights.
 
 ## Composition and lifetime
 

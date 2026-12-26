@@ -1,3 +1,4 @@
+import type { CollectionMoveAnchor } from './collection-placement-journey/destination';
 import type { CollectionMember, CollectionVisibility } from './reads';
 
 export type CollectionMemberEditOperation =
@@ -108,7 +109,7 @@ export type CollectionSavePlanStep =
       sourceTitle: string;
       destinationTitle: string;
       memberIds: readonly string[];
-      after: string | null;
+      anchor: CollectionMoveAnchor | null;
     }
   | { id: string; kind: 'member'; operation: ReviewedCollectionMemberOperation };
 
@@ -116,7 +117,7 @@ export type CollectionTransferReviewSnapshot = {
   sourceTitle: string;
   destinationTitle: string;
   memberIds: readonly string[];
-  after: string | null;
+  anchor: CollectionMoveAnchor | null;
 };
 
 export type CollectionSaveReviewPlan = {

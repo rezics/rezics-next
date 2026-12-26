@@ -1,3 +1,5 @@
+import { isConditionEntityIdentifier } from '../condition-entity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../../resource-details';
 import { useMemo } from 'react';
@@ -53,9 +55,13 @@ export function SearchCoverage({
   };
   const freshness = resultFreshness(observation.freshness, observation.as_of);
   const scope = state.resourceScope;
-  const localized = (labels: Record<string, string> | undefined, id: string) => {
+  const localized = (labels: Record<string, string> | undefined, id: string, peers?: readonly string[]) => {
     const label = localizedLabel(labels ?? {}, locale);
-    return <span lang={label.lang}>{label.text.trim() || id}</span>;
+    return label.text.trim() ? (
+      <span lang={label.lang}>{label.text}</span>
+    ) : (
+      <ResourceIdentifier value={id} locale={locale} peers={peers} />
+    );
   };
   const propertyName = (id: string) =>
     id === 'type' ? m.search_subject_types({}, options) : localized(data.conditionMetadata?.properties[id]?.labels, id);
@@ -71,12 +77,18 @@ export function SearchCoverage({
   };
   const discoveryType = (id: string) => {
     const labels = data.hitTypes[id] ?? data.typeChoices.find((choice) => choice.id === id)?.labels;
-    return localized(labels, id);
+    return localized(labels, id, state.kinds);
   };
   const value = (propertyId: string, id: string) => {
     if (propertyId === 'type' && data.conditionMetadata?.types[id]) return catalogueType(id);
     const label = data.selectedFacetLabels[propertyId]?.[id];
-    return label?.text.trim() ? <span lang={label.lang}>{label.text}</span> : <span>{id}</span>;
+    return label?.text.trim() ? (
+      <span lang={label.lang}>{label.text}</span>
+    ) : isConditionEntityIdentifier(id) ? (
+      <ResourceIdentifier value={id} locale={locale} peers={state.facets[propertyId]} />
+    ) : (
+      <span>{id}</span>
+    );
   };
   const presentation: PredicatePresentation = {
     property: propertyName,
@@ -85,12 +97,15 @@ export function SearchCoverage({
     value,
     conceptScheme: (id) => <span>{id}</span>,
   };
+  const reference = (id: string) => <ResourceIdentifier value={id} locale={locale} full />;
+  const technicalValue = (id: string) =>
+    isConditionEntityIdentifier(id) ? reference(id) : <code className="break-all">{id}</code>;
   const technicalPresentation: PredicatePresentation = {
-    property: (id) => <code className="break-all">{id}</code>,
-    catalogueType: (id) => <code className="break-all">{id}</code>,
-    discoveryType: (id) => <code className="break-all">{id}</code>,
-    value: (_propertyId, id) => <code className="break-all">{id}</code>,
-    conceptScheme: (id) => <code className="break-all">{id}</code>,
+    property: reference,
+    catalogueType: reference,
+    discoveryType: reference,
+    value: (_propertyId, id) => technicalValue(id),
+    conceptScheme: reference,
   };
   const invalidPredicateInput =
     state.invalidInput?.key === 'filter' ||
@@ -128,8 +143,8 @@ export function SearchCoverage({
   const invalidPredicate = invalidPredicateInput || unsupportedFilter;
   const scopeText = scope
     ? scope.kind === 'realm'
-      ? m.search_context_scope_realm({ id: scope.id }, options)
-      : m.search_context_scope_collection({ id: scope.id }, options)
+      ? m.realm_resource_label({}, options)
+      : m.library_following_kind_collection({}, options)
     : state.invalidInput || unsupportedFilter
       ? m.search_context_scope_unavailable({}, options)
       : state.filter || state.condition
@@ -180,7 +195,15 @@ export function SearchCoverage({
           </div>
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
-          <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
+          <p>
+            {m.search_context_scope({ scope: scopeText }, options)}
+            {scope && (
+              <>
+                {' '}
+                <ResourceIdentifier value={scope.id} locale={locale} label={scopeText} />
+              </>
+            )}
+          </p>
           <p>
             {m.search_context_languages(
               {
@@ -249,16 +272,16 @@ export function SearchCoverage({
             <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
               {state.type && (
                 <p>
-                  {m.search_context_catalogue_type({}, options)} <code className="break-all">{state.type}</code>
+                  {m.search_context_catalogue_type({}, options)} {reference(state.type)}
                 </p>
               )}
               {!!state.kinds?.length && (
                 <p>
                   {m.search_context_exact_type({}, options)}{' '}
                   {state.kinds.map((id) => (
-                    <code key={id} className="mr-1 break-all">
-                      {id}
-                    </code>
+                    <span key={id} className="me-1">
+                      {reference(id)}
+                    </span>
                   ))}
                 </p>
               )}
@@ -271,18 +294,17 @@ export function SearchCoverage({
               <ul className="min-w-0 space-y-1 empty:hidden">
                 {Object.entries(state.facets).map(([propertyId, values]) => (
                   <li key={propertyId}>
-                    <code className="break-all">{propertyId}</code>:{' '}
+                    {reference(propertyId)}:{' '}
                     {values.map((id) => (
-                      <code key={id} className="mr-1 break-all">
-                        {id}
-                      </code>
+                      <span key={id} className="me-1">
+                        {technicalValue(id)}
+                      </span>
                     ))}
                   </li>
                 ))}
                 {Object.entries(state.ranges ?? {}).map(([propertyId, range]) => (
                   <li key={propertyId}>
-                    <code className="break-all">{propertyId}</code>:{' '}
-                    <code className="break-all">{JSON.stringify(range)}</code>
+                    {reference(propertyId)}: <code className="break-all">{JSON.stringify(range)}</code>
                   </li>
                 ))}
               </ul>

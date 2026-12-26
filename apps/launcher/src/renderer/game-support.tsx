@@ -1,3 +1,4 @@
+import { Identifier } from './identifier';
 import { bundledSurfaces, gameSurfaceSlots, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -138,13 +139,18 @@ function InstanceTools({
                 <li key={extension} className="row-item grid gap-2 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="muted grid min-w-0 flex-[1_1_10rem] wrap-anywhere">
-                      {source && <bdi className="font-medium text-foreground">{source.name}</bdi>}
-                      <bdi dir="ltr">{extension}</bdi>
+                      {source ? (
+                        <bdi className="font-medium text-foreground">
+                          {source.name} · {source.version}
+                        </bdi>
+                      ) : (
+                        <Identifier value={extension} label="Extension" />
+                      )}
                     </span>
                     <Button
                       size="sm"
                       variant="outline"
-                      aria-label={action + ' ' + extension}
+                      aria-label={action + ' ' + (source?.name ?? extension)}
                       onClick={() => extensions(instance.id, extension)}
                     >
                       {action}
@@ -207,6 +213,7 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
   const groups = index.groups.filter((g) => g.mode === 'provider').sort((a, b) => Number(match(b)) - Number(match(a)));
   function row(group: LibraryGroup) {
     const provider = group.extension;
+    const providerName = provider && installed.get(provider)?.manifest.name;
     const optional = examples.filter((item) => item.targets.includes(group.id));
     const selected = match(group) ? instance?.id : undefined;
     const hasInstalled = optional.some(({ manifest }) => installed.has(manifest.id));
@@ -220,7 +227,8 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
               <bdi>{name}</bdi>
             </strong>
             <span className="muted">
-              {provider ?? 'Built in'} · {group.games.length} in collection
+              {provider ? (providerName ?? <Identifier value={provider} label="Extension" />) : 'Built in'} ·{' '}
+              {group.games.length} in collection
             </span>
           </div>
           <div className="actions">
@@ -236,7 +244,7 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
               <Button
                 variant="ghost"
                 size="sm"
-                aria-label={'Manage ' + provider}
+                aria-label={'Manage ' + (providerName ?? provider)}
                 onClick={() => extensions(instance?.id, provider)}
               >
                 Manage
@@ -266,11 +274,7 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
                           <bdi>{description}</bdi>
                         </p>
                       )}
-                      {current && (
-                        <span className="muted">
-                          {manifest.id} · {version}
-                        </span>
-                      )}
+                      {current && <span className="muted">Version {version}</span>}
                     </div>
                     {current ? (
                       <Button

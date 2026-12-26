@@ -13,11 +13,11 @@ off to another program, start from Launcher with [child tracking or manual confi
 
 1. In **Library**, right-click an installed game or open its **…** menu and select **Add to Steam**.
    For keyboard access, Tab to the game’s options button, press Enter and select the action with
-   the arrow keys. Compare the installation ID when two games have the same title.
+   the arrow keys. Compare the edition labels or short references when titles match.
 2. Choose the Steam account on this PC. Launcher checks the default Windows Steam folder for
    local display names and numeric account folders. If Steam is elsewhere, choose **Browse** and
    select the Steam folder, its `userdata` folder or one account’s `userdata\<number>\config`.
-   An account without a readable display name appears by number. If no account appears, sign in
+   Accounts sharing a name or missing a name show their numbers. If no account appears, sign in
    to the Steam client on this PC first.
 3. Set the title to show in Steam and choose **Review shortcut**. Compare the account number with
    the destination folder. **Launch command and backup** shows the installed host, working directory,

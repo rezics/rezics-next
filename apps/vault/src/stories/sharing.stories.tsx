@@ -15,6 +15,7 @@ export const ExistingRecipient: Story = {
     await userEvent.click(canvas.getByRole('checkbox', { name: access.includeHistory }));
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: access.scope }), 'vault');
     await userEvent.click(canvas.getByRole('button', { name: access.reuse }));
+    await expect(canvas.getByRole('combobox', { name: access.choose })).toHaveValue(sampleRecipient);
     await expect(canvas.getByRole('combobox', { name: access.scope })).toHaveValue('');
     await expect(canvas.getByRole('checkbox', { name: access.allowWrite })).not.toBeChecked();
     await expect(canvas.getByRole('checkbox', { name: access.includeHistory })).not.toBeChecked();
@@ -35,6 +36,9 @@ export const SameNameLogins: Story = {
   name: 'Share the archive login',
   args: { page: 'access', scenario: 'similar' },
   play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('combobox', { name: access.scope });
+    const known = canvas.queryByRole('combobox', { name: access.choose });
+    if (known) await userEvent.selectOptions(known, 'new');
     await userEvent.type(await canvas.findByLabelText(access.recipient), sampleRecipient);
     await userEvent.selectOptions(
       canvas.getByRole('combobox', { name: access.scope }),

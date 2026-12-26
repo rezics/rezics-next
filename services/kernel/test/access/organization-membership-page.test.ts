@@ -111,7 +111,12 @@ test('serves a bounded viewer-bound roster, observes current actions and keeps c
   expect(firstResponse.headers.get('cache-control')).toBe('private, no-store');
   const first = (await firstResponse.json()) as any;
   expect(first.organizationId).toBe(organizationId);
-  expect(first.viewer).toEqual({ accountId: owner.accountId, role: 'owner', leave: 'unavailable' });
+  expect(first.viewer).toEqual({
+    accountId: owner.accountId,
+    handle: 'membership_page_owner',
+    role: 'owner',
+    leave: 'unavailable',
+  });
   expect(first.members.state).toBe('ready');
   expect(first.members.items).toHaveLength(20);
   expect(first.members.next).toEqual(expect.any(String));
@@ -125,6 +130,8 @@ test('serves a bounded viewer-bound roster, observes current actions and keeps c
   const secondResponse = await page(owner, organizationId, first.members.next);
   expect(secondResponse.status).toBe(200);
   const second = (await secondResponse.json()) as any;
+  expect(second.organization).toEqual(first.organization);
+  expect(second.viewer).toEqual(first.viewer);
   expect(second.members.items).toHaveLength(1);
   expect(second.members.next).toBeNull();
   expect((await page(secondOwner, organizationId, first.members.next)).status).toBe(400);
@@ -133,7 +140,12 @@ test('serves a bounded viewer-bound roster, observes current actions and keeps c
   const memberResponse = await page(member, organizationId);
   expect(memberResponse.status).toBe(200);
   const memberPage = (await memberResponse.json()) as any;
-  expect(memberPage.viewer).toEqual({ accountId: member.accountId, role: 'member', leave: 'unavailable' });
+  expect(memberPage.viewer).toEqual({
+    accountId: member.accountId,
+    handle: 'membership_page_member',
+    role: 'member',
+    leave: 'unavailable',
+  });
   expect(memberPage.members.state).toBe('unavailable');
 
   const selectedOwner = await selected(owner, organizationId, secondOwner.accountId);

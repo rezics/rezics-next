@@ -1,3 +1,5 @@
+import { IdentifierDetail } from '../resource-identifier';
+import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -97,7 +99,12 @@ export function ManuscriptEnded({ locale }: { locale: Locale }) {
   );
 }
 
-function BookLinks({ owner, locale, bookHref, created }: {
+function BookLinks({
+  owner,
+  locale,
+  bookHref,
+  created,
+}: {
   owner: HostedOwnedBook;
   locale: Locale;
   bookHref?: string | undefined;
@@ -129,7 +136,16 @@ function BookLinks({ owner, locale, bookHref, created }: {
   );
 }
 
-function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, onBack, reopen }: Props & { visit: ManuscriptEditorVisit; reopen: () => void }) {
+function Editor({
+  visit,
+  binding,
+  selection,
+  owner,
+  bookHref,
+  fromChapterList,
+  onBack,
+  reopen,
+}: Props & { visit: ManuscriptEditorVisit; reopen: () => void }) {
   const { locale } = binding;
   const options = { locale };
   const copy = manuscriptCopy[locale];
@@ -369,7 +385,13 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   return (
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
       <div className="studio-section-heading">
-        {bookHref ? <h1 id={id} className="studio-manuscript-heading">{heading}</h1> : <h2 id={id}>{heading}</h2>}
+        {bookHref ? (
+          <h1 id={id} className="studio-manuscript-heading">
+            {heading}
+          </h1>
+        ) : (
+          <h2 id={id}>{heading}</h2>
+        )}
         {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
           <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
             {m.studio_books_reopen({}, options)}
@@ -384,7 +406,15 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
                 <ArrowLeft aria-hidden="true" />
                 {copy.chapters}
               </>
-            ) : placement ? (bookHref ? copy.openBook : m.studio_point_back_draft({}, options)) : copy.close}
+            ) : placement ? (
+              bookHref ? (
+                copy.openBook
+              ) : (
+                m.studio_point_back_draft({}, options)
+              )
+            ) : (
+              copy.close
+            )}
           </Button>
         )}
       </div>
@@ -410,7 +440,11 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           {state.created ? <Subheading>{state.created.item.title}</Subheading> : null}
           {state.placed ? (
             <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
-              {m.studio_draft_point_head({ revisionId: state.placed.revisionId }, options)}
+              <RevisionReference
+                message={m.studio_draft_point_head}
+                value={state.placed.revisionId}
+                locale={options.locale}
+              />
             </NativeDisclosure>
           ) : null}
           {state.placed ? <p className="studio-help">{copy.reopen}</p> : null}
@@ -426,7 +460,9 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
               <p className="wrap-anywhere">
                 <strong>{working.title}</strong> · {m.studio_workspace_saved({}, options)}
               </p>
-            ) : <p>{copy.readback}</p>
+            ) : (
+              <p>{copy.readback}</p>
+            )
           ) : null}
           <p>
             {phase === 'uncertain'
@@ -687,9 +723,21 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           ) : null}
           <NativeDisclosure label={workbenchCopy[locale].draftActions}>
             <div className="studio-stack">
-              <p>{m.studio_book_history_version_value({ revision: saved.revisionId }, options)}</p>
+              <p>
+                <RevisionReference
+                  message={m.studio_book_history_version_value}
+                  value={saved.revisionId}
+                  locale={options.locale}
+                />
+              </p>
               {placement ? (
-                <p>{m.studio_book_pinned_version({ revision: placement.target.revisionId }, options)}</p>
+                <p>
+                  <RevisionReference
+                    message={m.studio_book_pinned_version}
+                    value={placement.target.revisionId}
+                    locale={options.locale}
+                  />
+                </p>
               ) : null}
               {currentDocument && !placementDirty && visit.canCopyVersion() ? (
                 <ManuscriptPaste key={saved.revisionId} visit={visit} state={state} locale={locale} />
@@ -731,13 +779,23 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
                 <p>{m.studio_point_update_selected({ title: review.title }, options)}</p>
               )}
               <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
-                <p>{m.studio_draft_point_head({ revisionId: review.expectedRevisionId }, options)}</p>
+                <p>
+                  <RevisionReference
+                    message={m.studio_draft_point_head}
+                    value={review.expectedRevisionId}
+                    locale={options.locale}
+                  />
+                </p>
                 {placement ? (
                   <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm">
-                    <dt>{m.studio_draft_point_occurrence({}, options)}</dt>
-                    <dd>{review.occurrenceId}</dd>
-                    <dt>{m.studio_book_history_pinned({}, options)}</dt>
-                    <dd>{placement.target.revisionId}</dd>
+                    <IdentifierDetail
+                      label={m.studio_draft_point_occurrence({}, options)}
+                      value={review.occurrenceId}
+                    />
+                    <IdentifierDetail
+                      label={m.studio_book_history_pinned({}, options)}
+                      value={placement.target.revisionId}
+                    />
                   </dl>
                 ) : null}
               </NativeDisclosure>

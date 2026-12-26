@@ -224,10 +224,10 @@ test('item operands show stable native identities through entity controls while 
   expect(html).toContain('data-condition-entity-property="ex:related"');
   expect(html).toContain('data-condition-entity-property="ex:language"');
   expect(html).toContain(`data-condition-pointer="${CONDITION_POINTER}/statement/in/chooser"`);
-  expect(html).toContain(`value="${itemId}"`);
-  expect(html).toContain(`value="${itemIdTwo}"`);
-  expect(html).toContain(`value="${qualifierId}"`);
-  expect(html).toContain(`value="${qualifierIdTwo}"`);
+  for (const id of [itemId, itemIdTwo, qualifierId, qualifierIdTwo]) {
+    expect(html).toContain(id);
+    expect(html).not.toContain(`value="${id}"`);
+  }
   expect(html).not.toContain('datalist');
 
   const condition: FilterDocument = {

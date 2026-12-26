@@ -41,7 +41,7 @@ export async function disclose(
     }
     case 'zone-page': {
       const page = await zonePageById(config, actor, target.zoneId!, target.id, deadline);
-      return page ? { ...target, route: page.route } : null;
+      return page ? { ...target, route: page.route, title: page.title } : null;
     }
     case 'plugin':
       return { family: target.family, id: target.id };
@@ -74,7 +74,7 @@ async function pageBinding(
     namespaceId: zoneId,
     namespaceKind: 'zone',
     path,
-    target: { family: 'zone-page', id: page.id, zoneId, route: page.route },
+    target: { family: 'zone-page', id: page.id, zoneId, route: page.route, title: page.title },
     primary: page.route === path,
     revision: 1,
   };

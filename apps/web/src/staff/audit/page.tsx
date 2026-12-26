@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { StaffAuditQuery } from '@rezics/client';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -87,7 +88,14 @@ function AuditWindow({
     list.current?.focus();
   }
   const next = result?.state === 'ready' ? result.page.next : null;
-  const filterForm = <AuditFilters targetId={targetId} onApply={(query) => move({ filters: query, cursors: [] })} />;
+  const filterForm = (
+    <AuditFilters
+      viewer={subject}
+      current={() => source.snapshot() === revision}
+      targetId={targetId}
+      onApply={(query) => move({ filters: query, cursors: [] })}
+    />
+  );
   return (
     <div className="@container min-w-0 space-y-4 wrap-anywhere">
       {!compact && (
@@ -100,7 +108,12 @@ function AuditWindow({
                 {filters.targetId && (
                   <>
                     {' '}
-                    · <bdi>{validGroup(filters.targetId) ? exposureGroupName(filters.targetId) : filters.targetId}</bdi>
+                    ·{' '}
+                    <bdi>
+                      {validGroup(filters.targetId)
+                        ? exposureGroupName(filters.targetId)
+                        : shortenIdentifier(filters.targetId)}
+                    </bdi>
                   </>
                 )}
               </NativeDisclosureSummary>

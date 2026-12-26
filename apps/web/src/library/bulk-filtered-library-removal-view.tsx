@@ -1,3 +1,6 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { OutcomeTitle } from './bulk-operation-item';
+import { OperationReference } from './bulk-operation-presentation';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -258,7 +261,7 @@ export function FilteredLibraryRemovalReview({
       {operation ? (
         <>
           <p>{m.library_filtered_entry_remove_count({ count: operation.counts.targets })}</p>
-          <p>{m.library_filtered_entry_remove_operation({ id: operation.id })}</p>
+          <OperationReference id={operation.id} />
           <p>{m.library_filtered_entry_remove_phase({ phase: phaseLabel(progress!.phase) })}</p>
           <p>
             {m.library_filtered_entry_remove_progress({
@@ -332,21 +335,23 @@ export function FilteredLibraryRemovalReview({
           {page ? (
             <>
               {page.outcomes.length === 0 ? <p>{m.library_filtered_entry_remove_empty_page()}</p> : null}
-              <ul className="space-y-2">
-                {page.outcomes.map((outcome) => (
-                  <li key={outcome.ordinal} className="break-all">
-                    <code className="break-all">{outcome.subjectId}</code>
-                    {' · '}
-                    {outcomeLabel(outcome)}
-                    {outcome.deletion ? (
-                      <p>
-                        {m.library_filtered_entry_remove_deadline()}{' '}
-                        <time dateTime={outcome.deletion.restoreUntil}>{outcome.deletion.restoreUntil}</time>
-                      </p>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              <PreviewScope>
+                <ul className="space-y-2">
+                  {page.outcomes.map((outcome) => (
+                    <li key={outcome.ordinal} className="break-all">
+                      <OutcomeTitle outcome={outcome} />
+                      {' · '}
+                      {outcomeLabel(outcome)}
+                      {outcome.deletion ? (
+                        <p>
+                          {m.library_filtered_entry_remove_deadline()}{' '}
+                          <time dateTime={outcome.deletion.restoreUntil}>{outcome.deletion.restoreUntil}</time>
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </PreviewScope>
               {page.next ? (
                 <Button
                   className="ui-control-sm"

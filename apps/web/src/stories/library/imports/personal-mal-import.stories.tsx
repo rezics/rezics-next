@@ -238,7 +238,10 @@ function makePort(navigation?: NavigationState): MalImportPort {
       return { kind: 'source', xml };
     },
     async assignments(subjectId) {
-      return { kind: 'assignments', assignments: [{ id, labelId: target, subjectId, revision: 1 }] };
+      return {
+        kind: 'assignments',
+        assignments: [{ id, labelId: target, name: 'Winter reading', subjectId, revision: 1 }],
+      };
     },
   };
 }

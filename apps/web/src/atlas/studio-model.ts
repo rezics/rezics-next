@@ -202,14 +202,28 @@ export function usedBranches({ sheets, events }: AtlasDefinition) {
   ]);
 }
 
-export function availableTargets(sheets: AtlasSheet[], current: AtlasBinding) {
-  const values = new Set<string>();
-  for (const sheet of sheets) {
-    for (const binding of sheet.bindings) {
-      if (binding !== current && binding.target && targetPattern.test(binding.target)) values.add(binding.target);
-    }
-  }
-  return [...values];
+// Join the chosen marker's existing group. When linking two independent markers, mint their first shared key.
+export function shareMarkers(
+  sheets: AtlasSheet[],
+  active: { sheet: string; marker: string },
+  other: { sheet: string; marker: string },
+  create: () => string = () => crypto.randomUUID(),
+) {
+  const from = sheets.find((item) => item.key === active.sheet);
+  const to = sheets.find((item) => item.key === other.sheet);
+  if (!from || !to || (from === to && active.marker === other.marker)) return sheets;
+  const first = from.bindings.find((item) => item.marker === active.marker);
+  const second = to.bindings.find((item) => item.marker === other.marker);
+  if (first?.target && first.target === second?.target) return sheets;
+  const target = second?.target ?? first?.target ?? create();
+  return sheets.map((sheet) => {
+    let next = sheet;
+    if (sheet === from && first?.target !== target)
+      next = updateBinding(next, { ...first, marker: active.marker, target });
+    if (sheet === to && second?.target !== target)
+      next = updateBinding(next, { ...second, marker: other.marker, target });
+    return next;
+  });
 }
 
 export function newEvent(

@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -103,16 +104,20 @@ export function RelatedReports({
                   <p>{workbenchTriageOutcome(summary.outcome).value}</p>
                   <p>
                     {m.moderation_queue_details_report_id()}{' '}
-                    <code dir="ltr" className="select-text break-all">
-                      {summary.id}
-                    </code>
+                    <ResourceIdentifier
+                      label={m.moderation_queue_details_report_id()}
+                      value={summary.id}
+                      peers={state.cases.map((item) => item.id)}
+                    />
                   </p>
                   {summary.reporterId ? (
                     <p className="text-muted-foreground">
                       {m.moderation_workbench_related_reporter()}{' '}
-                      <code dir="ltr" className="select-text break-all">
-                        {summary.reporterId}
-                      </code>
+                      <ResourceIdentifier
+                        label={m.moderation_workbench_related_reporter()}
+                        value={summary.reporterId}
+                        peers={state.cases.flatMap((item) => (item.reporterId ? [item.reporterId] : []))}
+                      />
                     </p>
                   ) : null}
                 </div>

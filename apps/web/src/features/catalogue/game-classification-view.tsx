@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { pickText } from '@rezics/composition';
@@ -80,9 +81,13 @@ export function GameClassificationAssertion({
     <div className={compact ? 'min-w-0 space-y-1 wrap-anywhere' : 'min-w-0 space-y-3 wrap-anywhere'}>
       <div className="flex min-w-0 items-center justify-between gap-1 text-base leading-relaxed">
         <div className="min-w-0 flex-1">
-          <PartValue part={current} read={read} locale={locale} />
+          {target && !related ? (
+            m.candidate_value_unavailable({}, o)
+          ) : (
+            <PartValue part={current} read={read} locale={locale} />
+          )}
         </div>
-        {compact && target && related?.type && related.labels && named && (
+        {target && related?.type && related.labels && named && (
           <CorrectionIdentityDetails
             subject={{ id: target, type: related.type, labels: related.labels, aliases: {}, descriptions: {} }}
             locale={locale}
@@ -90,11 +95,8 @@ export function GameClassificationAssertion({
         )}
         {action}
       </div>
-      {target && (!compact || !named) && (
-        <p className="text-sm text-muted-foreground">
-          {m.game_classification_target({ id: target }, o)}
-          {!related && <> {m.candidate_value_unavailable({}, o)}</>}
-        </p>
+      {target && !named && related && (
+        <ResourceIdentifier value={target} label={m.game_classification_target({}, o)} locale={locale} />
       )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <p className="text-sm">

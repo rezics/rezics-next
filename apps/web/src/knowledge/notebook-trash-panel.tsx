@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Link } from '@tanstack/react-router';
@@ -28,7 +29,9 @@ type Terminal = Extract<KnowledgeNotebookTrashRead, { state: 'denied' | 'not-fou
 type View =
   | { state: 'closed' | 'retired' }
   | Terminal
-  | (({ state: 'loading' } | Exclude<KnowledgeNotebookTrashRead, Terminal>) & { request: KnowledgeNotebookTrashRequest });
+  | (({ state: 'loading' } | Exclude<KnowledgeNotebookTrashRead, Terminal>) & {
+      request: KnowledgeNotebookTrashRequest;
+    });
 
 export function KnowledgeNotebookTrashPanel({ binding, ...props }: Props) {
   return <NotebookTrashOwner key={JSON.stringify([binding, props.notebookId, props.locale])} {...props} />;
@@ -125,12 +128,11 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const heading = m.knowledge_notebook_trash_heading({}, options);
   const applied = 'request' in view ? view.request.q : '';
-  const titles = new Map<string, number>();
-  const titleKey = (title: string) => title.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLocaleLowerCase(locale);
-  for (const row of page?.documents ?? []) {
-    const key = titleKey(row.title);
-    titles.set(key, (titles.get(key) ?? 0) + 1);
-  }
+  const duplicates = identityPeers(
+    page?.documents ?? [],
+    (row) => row.documentId,
+    (row) => [row.title, date.format(new Date(row.trashedAt)), date.format(new Date(row.restoreUntil))],
+  );
   return (
     <section aria-labelledby={headingId} className="min-w-0 border-t border-border py-2">
       <h2 id={headingId}>
@@ -219,7 +221,7 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                     {page.documents.map((row, index) => {
                       const details = `${region}-document-${index}`;
                       const expired = Date.parse(row.restoreUntil) <= now;
-                      const duplicate = (titles.get(titleKey(row.title)) ?? 0) > 1;
+                      const peers = duplicates.get(row.documentId);
                       return (
                         <li key={row.documentId} className="min-w-0 pb-3 pt-1">
                           <Link
@@ -232,7 +234,14 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                             data-trash-next={!expired || undefined}
                             className={`${knowledgeActionLink} w-full scroll-mt-20 justify-between gap-2 py-2 text-base font-medium`}
                           >
-                            <bdi className="min-w-0 whitespace-pre-wrap">{row.title.trim() || row.documentId}</bdi>
+                            <span className="min-w-0 whitespace-pre-wrap">
+                              <bdi>{row.title.trim() || shortenIdentifier(row.documentId, peers)}</bdi>
+                              {peers && row.title.trim() && (
+                                <code dir="ltr" className="ms-2 font-mono text-xs font-normal text-muted-foreground">
+                                  {shortenIdentifier(row.documentId, peers)}
+                                </code>
+                              )}
+                            </span>
                             <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
                           </Link>
                           <div id={details} className="space-y-1 text-sm leading-relaxed text-muted-foreground">
@@ -246,16 +255,10 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                                 <time dateTime={row.restoreUntil}>{date.format(new Date(row.restoreUntil))}</time>
                               </p>
                             </div>
-                            {duplicate && (
-                              <p className="text-xs">
-                                {m.knowledge_private_document_id({}, options)}{' '}
-                                <code dir="ltr" className="select-all">
-                                  {row.documentId}
-                                </code>
-                              </p>
-                            )}
                             {expired && (
-                              <p className="font-medium text-foreground">{m.knowledge_lifecycle_expired({}, options)}</p>
+                              <p className="font-medium text-foreground">
+                                {m.knowledge_lifecycle_expired({}, options)}
+                              </p>
                             )}
                           </div>
                         </li>

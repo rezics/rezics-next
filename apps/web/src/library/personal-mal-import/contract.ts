@@ -134,7 +134,7 @@ export type MalReviewResult = { kind: 'reviewed'; id: string } | MalFailure | Ma
 export type MalApplyResult = { kind: 'applied'; result: MalApplyPage } | MalFailure | MalUnknown;
 export type MalMutateResult = { kind: 'done'; id: string } | MalFailure | MalUnknown;
 export type MalAdmitResult = { kind: 'admitted' } | { kind: 'conflict' } | MalFailure | MalUnknown;
-export type MalAssignment = { id: string; labelId: string; subjectId: string; revision: number };
+export type MalAssignment = { name: string; id: string; labelId: string; subjectId: string; revision: number };
 
 export type MalImportPort = {
   source?(id: string): Promise<{ kind: 'source'; xml: string } | MalFailure>;

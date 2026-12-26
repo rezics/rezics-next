@@ -83,7 +83,10 @@ uses the typed page, addressed review and restore routes in
 accounts with its corresponding scope. The native request independently authorizes the current reader.
 The public Subject actions issue no history read.
 
-The page previews the three newest transitions with timestamps and released labels. Expanding the list
+The page previews the three newest transitions with timestamps and released labels. Matching labels on
+different states get short references. Review shows their exact values. Change details keep the original
+command and profile references available for copying. An identical pin on both sides is shown once.
+Expanding the list
 reveals the rest of the received page and its navigation. The reader retains one newest-first page at a
 time, with an explicit signed continuation and a 20 or 50 row choice. Pruned coverage is partial and
 pre-install coverage is unknown. An empty page does not establish completeness.

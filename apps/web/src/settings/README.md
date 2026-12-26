@@ -5,8 +5,8 @@
 The guarded route and connected page examples use `SettingsWorkspacePage` to bind one [shell workspace](../shell/README.md#current-workspace-navigation).
 The heading identifies the signed-in reader even when the selected target is an organization. The personal
 Account panel places this identity at its own heading and uses its current profile read. Other panels use the
-route's current viewer. Only show a handle for that exact reader. Otherwise show the end of the account ID.
-The disclosure always makes the full ID selectable. Opening it never requests rename access.
+route's current viewer. Only show a handle for that exact reader. Otherwise show a short reference that copies the full account ID.
+A reader with a handle can copy the full reference under Account details. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. Accept a section link before dismissing the Menu so the drawer cannot unmount the link
 before its router handler runs. The navigation host can close or change size without owning an editor or
@@ -176,6 +176,12 @@ Grant management always targets the current session. An exact private reference 
 an invitation for that viewer. Store only the explicitly saved reference and display
 name in that account’s browser storage. Recheck the native grant when choosing an author.
 General Settings visits and authors with no saved invitation need no recipient lookup.
+
+For a direct grant, accept a handle or profile link. Parse the link locally and send only the handle or an
+explicit account reference to the authenticated review. A discussion or Realm link must identify a route
+on this site. A fragment pointing at one reply still scopes the grant to its discussion. Review the resolved
+account, destination and permitted actions before issuing access. Keep the exact automated account and
+operator available for verification when pairing a bot.
 
 A Telegram connection starts at `/{locale}/settings#publishing?bot={actorId}&pairing={challenge}`.
 Keep both values in the fragment, remove it on entry and carry only `#publishing` through sign-in.

@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { FilterDocument, FilterStatement } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -170,6 +171,11 @@ function ConceptPicker({
   const currentSearchView = searchView?.owner === nextSearchOwner ? searchView : undefined;
   const searchResult = currentSearchView?.phase === 'settled' ? currentSearchView.result : undefined;
   const choices = searchResult?.status === 'ready' ? searchResult.choices : [];
+  const peers = identityPeers(
+    choices,
+    (choice) => choice.id,
+    (choice) => [choice.label],
+  );
   const searchLoading = currentSearchView?.phase === 'loading';
   const currentReferenceView = referenceView?.owner === nextReferenceOwner ? referenceView : undefined;
   const reference =
@@ -184,9 +190,17 @@ function ConceptPicker({
   const selectedScheme = readyReference?.schemes.find((entry) => entry.id === scheme);
   const currentMeaning = statement.concept;
   const currentReference = !choice || choice.id === existingId ? readyReference : undefined;
-  const currentConceptLabel = currentReference?.label || existingId;
-  const currentSchemeLabel =
-    currentReference?.schemes.find((entry) => entry.id === currentMeaning?.scheme)?.label || currentMeaning?.scheme;
+  const schemePeers = identityPeers(
+    readyReference?.schemes ?? [],
+    (entry) => entry.id,
+    (entry) => [entry.label],
+  );
+  const schemeName = (id: string, label?: string) => {
+    const code = shortenIdentifier(id, schemePeers.get(id));
+    return !label || label === id ? code : schemePeers.has(id) ? label + ' · ' + code : label;
+  };
+  const currentConceptLabel = currentReference?.label;
+  const currentSchemeLabel = currentReference?.schemes.find((entry) => entry.id === currentMeaning?.scheme)?.label;
   const choiceAllowed = !!choice || !!existingId;
   const canApply =
     !disabled &&
@@ -458,8 +472,8 @@ function ConceptPicker({
         <p className="text-sm" data-condition-concept-current>
           {m.condition_concept_current(
             {
-              concept: currentConceptLabel || existingId,
-              scheme: currentSchemeLabel || currentMeaning.scheme,
+              concept: currentConceptLabel || shortenIdentifier(existingId),
+              scheme: schemeName(currentMeaning.scheme, currentSchemeLabel),
               match: currentMeaning.includeChildren
                 ? m.condition_concept_descendants({}, options)
                 : m.condition_concept_exact({}, options),
@@ -588,7 +602,10 @@ function ConceptPicker({
                     onClick={(event) => pick(entry, event.currentTarget)}
                     disabled={disabled}
                   >
-                    {entry.label} <span className="text-muted-foreground">{entry.id}</span>
+                    {entry.label && entry.label !== entry.id && <bdi>{entry.label}</bdi>}
+                    {(!entry.label || entry.label === entry.id || peers.has(entry.id)) && (
+                      <span className="text-muted-foreground">{shortenIdentifier(entry.id, peers.get(entry.id))}</span>
+                    )}
                   </Button>
                 </li>
               ))}
@@ -611,18 +628,20 @@ function ConceptPicker({
                 >
                   <SelectTrigger ref={schemeSelect} id={schemeSelectId} className="w-full min-w-0">
                     <SelectValue>
-                      {scheme ? selectedScheme?.label || scheme : m.condition_concept_choose_scheme({}, options)}
+                      {scheme
+                        ? schemeName(scheme, selectedScheme?.label)
+                        : m.condition_concept_choose_scheme({}, options)}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
                       <SelectItem value={null}>{m.condition_concept_choose_scheme({}, options)}</SelectItem>
                       {scheme && !readyReference?.schemes.some((entry) => entry.id === scheme) && (
-                        <SelectItem value={scheme}>{scheme}</SelectItem>
+                        <SelectItem value={scheme}>{schemeName(scheme)}</SelectItem>
                       )}
                       {readyReference?.schemes.map((entry) => (
                         <SelectItem key={entry.id} value={entry.id}>
-                          {entry.label || entry.id}
+                          {schemeName(entry.id, entry.label)}
                         </SelectItem>
                       ))}
                     </SelectGroup>

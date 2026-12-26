@@ -1,3 +1,5 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { AuthIdentifier } from './auth-identifier';
 import { authLinkClass } from './button';
 import { connectClaimMessages } from './connect-claim-messages';
 import type { ConnectReview } from './connect-review';
@@ -26,29 +28,33 @@ export function ReadingDetails({
           <bdi className="select-all whitespace-pre-wrap font-semibold">{preview.title}</bdi>
         </div>
       ) : null}
-      <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
-        <dt className="text-muted-foreground">{t.subjectId}</dt>
-        <dd>
-          <code dir="ltr" className="select-all text-xs">
-            {reading.subject_id}
-          </code>
-        </dd>
-        {preview ? (
-          <>
-            <dt className="text-muted-foreground">{t.subjectType}</dt>
-            <dd>
-              {preview.subject_type === 'schema:Book' ? t.book : t.edition}{' '}
-              <code dir="ltr" className="select-all text-xs">
-                {preview.subject_type}
-              </code>
-            </dd>
-            <dt className="text-muted-foreground">{t.readingState}</dt>
-            <dd>
-              <bdi className="select-all whitespace-pre-wrap font-medium">{preview.state}</bdi>
-            </dd>
-          </>
-        ) : null}
-      </dl>
+      {preview ? (
+        <>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span>{preview.subject_type === 'schema:Book' ? t.book : t.edition}</span>
+            <span aria-hidden="true">·</span>
+            <span>{t.readingState}</span>
+            <bdi className="select-all whitespace-pre-wrap font-medium">{preview.state}</bdi>
+          </div>
+          <details key={reading.subject_id}>
+            <NativeDisclosureSummary className="auth-disclosure">{t.sharedValues}</NativeDisclosureSummary>
+            <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)]">
+              <dt className="text-muted-foreground">{t.subjectId}</dt>
+              <dd>
+                <AuthIdentifier full value={reading.subject_id} label={t.subjectId} />
+              </dd>
+              <dt className="text-muted-foreground">{t.subjectType}</dt>
+              <dd>
+                <code dir="ltr" className="select-all text-xs">
+                  {preview.subject_type}
+                </code>
+              </dd>
+            </dl>
+          </details>
+        </>
+      ) : (
+        <AuthIdentifier value={reading.subject_id} label={t.subjectId} />
+      )}
       <p>{t.snapshot}</p>
       {reading.step_up && stepUpHref ? (
         <>

@@ -196,7 +196,7 @@ nativeTest(
       expect(placed.items).toHaveLength(1);
       expect(placed.items[0]!.target).toEqual(pin);
       const { occurrenceId } = placed.items[0]!;
-      await editor(page).getByRole('link', { name: 'Edit at outline anchors', exact: true }).click();
+      await editor(page).getByRole('link', { name: 'Edit outline', exact: true }).click();
       await button(page, `Edit chapter “${title}”`).click();
       await chapterText(page).fill(replacement);
       await button(editor(page), 'Save draft').click();
@@ -216,7 +216,7 @@ nativeTest(
 
       const linked = await linkWork(opening);
       await button(editor(page), 'Return to draft changes').click();
-      await page.getByRole('link', { name: 'Open complete-tree editor and native recovery', exact: true }).click();
+      await page.getByRole('link', { name: 'Open full outline', exact: true }).click();
       await newChapter(page, omitted, [omittedText]);
       await append(page, omitted);
       await openBook(page).click();

@@ -3,7 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
-import { mixedScale, prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
+import {
+  mixedScale,
+  prepareBenchmarks,
+  timetable,
+  kestrel,
+  comparison,
+  reportComparison,
+  releaseComparison,
+  reportForm,
+} from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
@@ -156,8 +165,8 @@ export const SubmittedAnswer: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    await userEvent.click(await page.findByRole('button', { name: m.bd_collection_use() }));
-    await userEvent.type(page.getByLabelText(m.draft_preview_subject_id()), kestrel);
+    await userEvent.type(await page.findByRole('combobox', { name: m.conversation_release() }), 'Kestrel');
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Kestrel 3.2/ }));
     await userEvent.type(page.getByLabelText(m.benchmark_provider()), 'Station East');
     await userEvent.type(page.getByLabelText(m.benchmark_output()), '08:45');
     await userEvent.type(page.getByLabelText(m.benchmark_source()), 'https://example.org/december-trains');
@@ -174,4 +183,47 @@ const limits = () => prepareBenchmarks('limits');
 export const SeparateScales: Story = {
   name: 'Replace an incompatible reported metric',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + mixedScale} prepareFixture={limits} />,
+};
+
+const contributions = () => prepareBenchmarks('reports');
+const retryReport = () => prepareBenchmarks('reportRetry');
+export const Reports: Story = {
+  name: 'Find a reported score',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path="/benchmarks?view=reports"
+      prepareFixture={contributions}
+    />
+  ),
+};
+export const ComparedReports: Story = {
+  name: 'Compare results across publications',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+export const ComparedReleases: Story = {
+  name: 'Compare two single-release reports',
+  render: () => <PageStory visitor="Signed Out" path={releaseComparison} prepareFixture={prepare} />,
+};
+export const RepeatedEvidence: Story = {
+  name: 'Inspect repeated and conflicting evidence',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={prepare} />,
+};
+export const MissingConditions: Story = {
+  name: 'Compare a paper with a declaration in other units',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('unknown')} prepareFixture={prepare} />,
+};
+export const RetryReport: Story = {
+  name: 'Recover an uncertain report submission',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path={reportForm}
+      prepareFixture={retryReport}
+    />
+  ),
 };

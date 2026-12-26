@@ -31,9 +31,10 @@ test('the scan keeps identically named apps distinct and refuses duplicate produ
     await render(<AppDirectory source={async () => valid} />);
     const names = [...host.querySelectorAll('h3 a')].map((link) => link.textContent);
     expect(names[0]).toContain(t.personal);
-    expect(names[0]).toContain(app.app_id);
     expect(names[1]).toContain('@' + organization.handle);
-    expect(names[1]).toContain(other.app_id);
+    expect(host.querySelector(`[role=listitem] button[aria-label^="${m.auth_owned_copy()}"]`)).toBeNull();
+    expect(text()).not.toContain(app.app_id);
+    expect(text()).not.toContain(other.app_id);
     expect(host.innerHTML).not.toContain(organization.organization_id);
     for (const invalid of [
       undefined,
@@ -49,6 +50,22 @@ test('the scan keeps identically named apps distinct and refuses duplicate produ
     expect(await read()).toBe('unavailable');
   } finally {
     globalThis.fetch = original;
+  }
+});
+
+test('when publisher and host also match, every link names the distinct visible app code', async () => {
+  const twin = { ...app, app_id: '42f20bf6-74a2-424b-a395-692284d7da70' };
+  await render(<AppDirectory source={async () => ({ apps: [app, twin], next: null })} />);
+  const rows = [...host.querySelectorAll('[role=listitem]')];
+  const codes = rows.map((row) => row.querySelector('button code')?.textContent);
+  expect(rows).toHaveLength(2);
+  expect(codes[0]).not.toBe(codes[1]);
+  for (const [index, item] of [app, twin].entries()) {
+    const row = rows[index]!;
+    expect(codes[index]).toBeTruthy();
+    expect(row.textContent).not.toContain(item.app_id);
+    expect(row.querySelector('h3 a')?.getAttribute('href')).toBe('/apps?app_id=' + item.app_id);
+    for (const link of row.querySelectorAll('a')) expect(link.textContent).toContain(codes[index]!);
   }
 });
 

@@ -209,7 +209,13 @@ test('a primary Zone name requires current ownership and follows the Zone’s vi
     namespaceKind: 'zone',
     path: 'start',
     primary: false,
-    target: { family: 'zone-page', zoneId: zone.id, id: guide.id, route: 'guide/setup' },
+    target: {
+      family: 'zone-page',
+      zoneId: zone.id,
+      id: guide.id,
+      route: 'guide/setup',
+      title: input.configuration.labels.en,
+    },
   });
 
   expect((await f.call('editor', 'POST', command, claim)).status).toBe(403);

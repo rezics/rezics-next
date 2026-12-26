@@ -1,3 +1,4 @@
+import { siteLink } from '../threads/post-link';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { Search } from 'lucide-react';
 import { useHeaderSearchPreset } from '../search/header-search/preset';
@@ -37,6 +38,35 @@ export default function StaffHeader({ route }: { route: Route }) {
       />
     </>
   );
+}
+
+// A report link supplies only the report key. Never forward another visit's queue or cursor.
+function reportAddress(value: string) {
+  const link = siteLink(value, window.location.origin);
+  let id: string | undefined = value;
+  if (link) {
+    const { parts, search } = link;
+    const [area, path, key] = parts;
+    if (
+      area === 'moderation' &&
+      (path === 'cases' || path === 'reports') &&
+      parts.length === 3 &&
+      !search.has('reportId')
+    )
+      id = key;
+    else if (
+      parts.length === 2 &&
+      search.getAll('reportId').length === 1 &&
+      ((area === 'moderation' && path === 'catalogue') ||
+        (area === 'platform' &&
+          path === 'staff' &&
+          search.getAll('view').length === 1 &&
+          search.get('view') === 'tasks'))
+    )
+      id = search.get('reportId') ?? undefined;
+    else return;
+  }
+  return staffAddress({ view: 'tasks', reportId: id?.toLowerCase() }).reportId;
 }
 
 function StaffSearch({ accountPage, reportPage }: { accountPage: boolean; reportPage: boolean }) {
@@ -80,16 +110,16 @@ function StaffSearch({ accountPage, reportPage }: { accountPage: boolean; report
     const report: SearchLookup = {
       id: 'tasks',
       label: m.staff_nav_case(),
-      pattern: '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}',
-      maxLength: 128,
+      pattern: '(?:[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}|(?:https?://|/).+)',
+      maxLength: 8192,
       onSubmit(value) {
         if (!valid(tasks) || (!value && !reportPage)) return;
-        const id = value.toLowerCase();
-        if (id && !staffAddress({ view: 'tasks', reportId: id }).reportId) return;
+        const id = reportAddress(value);
+        if (value && !id) return;
         void router.navigate({ href: localizeHref(staffHref({ view: 'tasks', ...(id ? { reportId: id } : {}) })) });
       },
     };
-    if (reportPage) primary = { ...report, query: reportId ?? '', spellCheck: false };
+    if (reportPage) primary = { ...report, query: '', draftKey: reportId ?? '', spellCheck: false };
     else lookups.push(report);
   }
   return <ShellSearch primary={primary} lookups={lookups} />;

@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import {
   useEffect,
   useId,
@@ -90,11 +92,14 @@ function versionLabel(entry: HostedHistoryEntry) {
     : m.studio_book_history_release({}, options);
 }
 
-function versionTitle(entry: HostedHistoryEntry) {
-  const options = { locale: getLocale() };
-  return entry.kind === 'structure'
-    ? m.studio_book_history_structure_title({ revision: entry.revisionId }, options)
-    : m.studio_book_history_release_title({ revision: entry.revisionId }, options);
+function versionTitle(entry: HostedHistoryEntry, peers?: readonly string[]) {
+  return [
+    versionLabel(entry),
+    fullDateTime(entry.createdAt, getLocale()),
+    peers && shortenIdentifier(entry.revisionId, peers),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /** Native failure kinds remain authoritative; their English transport copy does not enter the localized view. */
@@ -125,6 +130,17 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
   const locale = getLocale();
   const options = { locale };
   const headingId = useId();
+  const peers = useMemo(
+    () =>
+      identityPeers(
+        state.kind === 'ready' ? state.page.items : [],
+        (entry) => entry.revisionId,
+        (entry) => [versionLabel(entry), fullDateTime(entry.createdAt, locale)],
+      ),
+    [state, locale],
+  );
+  const selectedPeers =
+    state.kind === 'ready' && state.selection.kind !== 'none' ? peers.get(state.selection.entry.revisionId) : undefined;
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const inspector = useRef<HTMLElement>(null);
   const selectedTrigger = useRef<HTMLButtonElement | null>(null);
@@ -203,13 +219,24 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                     <time dateTime={entry.createdAt} title={entry.createdAt} className="studio-help">
                       {fullDateTime(entry.createdAt, locale)}
                     </time>
+                    {peers.has(entry.revisionId) && (
+                      <ResourceIdentifier
+                        value={entry.revisionId}
+                        peers={peers.get(entry.revisionId)}
+                        label={versionLabel(entry)}
+                        locale={locale}
+                      />
+                    )}
                   </div>
                   <Button
                     size="sm"
                     type="button"
                     variant="outline"
                     className="ui-control-sm text-start aria-pressed:ring-2 aria-pressed:ring-ring"
-                    aria-label={m.studio_book_history_inspect_title({ title: versionTitle(entry) }, options)}
+                    aria-label={m.studio_book_history_inspect_title(
+                      { title: versionTitle(entry, peers.get(entry.revisionId)) },
+                      options,
+                    )}
                     aria-pressed={
                       state.selection.kind !== 'none' && state.selection.entry.revisionId === entry.revisionId
                     }
@@ -266,7 +293,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               tabIndex={-1}
               className="studio-stack scroll-mt-20 outline-offset-4"
               aria-label={m.studio_book_history_inspector_title(
-                { title: versionTitle(state.selection.entry) },
+                { title: versionTitle(state.selection.entry, selectedPeers) },
                 options,
               )}
               aria-busy={state.selection.kind === 'loading'}
@@ -277,13 +304,21 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                   <time className="studio-help block font-normal" dateTime={state.selection.entry.createdAt}>
                     {fullDateTime(state.selection.entry.createdAt, locale)}
                   </time>
+                  {selectedPeers && (
+                    <ResourceIdentifier
+                      value={state.selection.entry.revisionId}
+                      peers={selectedPeers}
+                      label={versionLabel(state.selection.entry)}
+                      locale={locale}
+                    />
+                  )}
                 </h4>
                 <Button
                   type="button"
                   variant="ghost"
                   className="ui-control shrink-0"
                   aria-label={m.studio_book_history_close_title(
-                    { title: versionTitle(state.selection.entry) },
+                    { title: versionTitle(state.selection.entry, selectedPeers) },
                     options,
                   )}
                   onClick={() => {
@@ -303,14 +338,20 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                 className="studio-technical"
               >
                 <dl className="studio-help studio-break">
-                  <dt>{m.studio_book_catalogue({}, options)}</dt>
-                  <dd>{state.selection.entry.catalogueId}</dd>
-                  <dt>{versionLabel(state.selection.entry)}</dt>
-                  <dd>{state.selection.entry.revisionId}</dd>
+                  <IdentifierDetail
+                    label={m.studio_book_catalogue({}, options)}
+                    value={state.selection.entry.catalogueId}
+                  />
+                  <IdentifierDetail
+                    label={versionLabel(state.selection.entry)}
+                    value={state.selection.entry.revisionId}
+                  />
                   {state.selection.entry.sourceRevisionId ? (
                     <>
-                      <dt>{m.studio_book_history_source({}, options)}</dt>
-                      <dd>{state.selection.entry.sourceRevisionId}</dd>
+                      <IdentifierDetail
+                        label={m.studio_book_history_source({}, options)}
+                        value={state.selection.entry.sourceRevisionId}
+                      />
                     </>
                   ) : null}
                 </dl>
@@ -321,6 +362,7 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
               ) : null}
               <HistorySelection
                 selection={state.selection}
+                peers={selectedPeers}
                 onRetry={(event) => move(event, visit.retryOutline, 'outline')}
                 onPrevious={(event) => move(event, visit.previousOutline, 'outline')}
                 onNext={(event) => move(event, visit.nextOutline, 'outline')}
@@ -376,11 +418,13 @@ function HistoryReaderLink({ visit, selection }: { visit: HostedHistoryVisit; se
 
 function HistorySelection({
   selection,
+  peers,
   onRetry,
   onPrevious,
   onNext,
 }: {
   selection: HostedHistorySelection;
+  peers: readonly string[] | undefined;
   onRetry: (event: MouseEvent<HTMLButtonElement>) => void;
   onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
   onNext: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -407,7 +451,7 @@ function HistorySelection({
         <p className="studio-help">{m.studio_book_history_outline_help({}, options)}</p>
       ) : null}
       {page.items.length ? (
-        <HistoryOutline page={page} title={versionTitle(selection.entry)} />
+        <HistoryOutline page={page} title={versionTitle(selection.entry, peers)} />
       ) : (
         <p>
           {emptyVersion
@@ -478,26 +522,37 @@ export function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage;
               <dl className="studio-help studio-break">
                 {item.availability !== 'unavailable' && item.kind === 'chapter' ? (
                   <>
-                    <dt>
-                      {'documentId' in item.target
-                        ? bookDocumentCopy[options.locale].document
-                        : m.studio_revision_post({}, options)}
-                    </dt>
-                    <dd>
-                      <bdi>{hostedTargetId(item.target)}</bdi>
-                    </dd>
-                    <dt>{m.studio_book_history_pinned({}, options)}</dt>
-                    <dd>{item.target.revisionId}</dd>
-                    <dt>{m.studio_revision_digest({}, options)}</dt>
-                    <dd>{item.target.sha256}</dd>
+                    <IdentifierDetail
+                      label={
+                        'documentId' in item.target
+                          ? bookDocumentCopy[options.locale].document
+                          : m.studio_revision_post({}, options)
+                      }
+                      value={hostedTargetId(item.target)}
+                    />
+                    <IdentifierDetail
+                      label={m.studio_book_history_pinned({}, options)}
+                      value={item.target.revisionId}
+                    />
+                    <div>
+                      <dt>{m.studio_revision_digest({}, options)}</dt>
+                      <dd className="select-all">{item.target.sha256}</dd>
+                    </div>
                   </>
                 ) : null}
-                <dt>{m.studio_book_history_occurrence({}, options)}</dt>
-                <dd>{item.occurrenceId}</dd>
-                <dt>{m.studio_book_history_parent({}, options)}</dt>
-                <dd>{item.parentId ?? m.studio_book_history_none({}, options)}</dd>
-                <dt>{m.studio_book_history_position({}, options)}</dt>
-                <dd>{item.position}</dd>
+                <IdentifierDetail label={m.studio_book_history_occurrence({}, options)} value={item.occurrenceId} />
+                {item.parentId ? (
+                  <IdentifierDetail label={m.studio_book_history_parent({}, options)} value={item.parentId} />
+                ) : (
+                  <div>
+                    <dt>{m.studio_book_history_parent({}, options)}</dt>
+                    <dd>{m.studio_book_history_none({}, options)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{m.studio_book_history_position({}, options)}</dt>
+                  <dd>{item.position}</dd>
+                </div>
               </dl>
             </ResourceDetails>
           </div>

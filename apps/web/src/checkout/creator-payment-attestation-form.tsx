@@ -81,13 +81,13 @@ export function CreatorPaymentAttestationFormView({
         <div>
           <dt>{m.payment_attestation_statement()}</dt>
           <dd>
-            <ResourceIdentifier value={request.statementId} />
+            <ResourceIdentifier full label={m.payment_attestation_statement()} value={request.statementId} />
           </dd>
         </div>
         <div>
           <dt>{m.payment_attestation_request()}</dt>
           <dd>
-            <ResourceIdentifier value={request.idempotencyKey} />
+            <ResourceIdentifier full label={m.payment_attestation_request()} value={request.idempotencyKey} />
           </dd>
         </div>
       </dl>

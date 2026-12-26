@@ -348,10 +348,8 @@ test('downloads the exact label for the selected second copy of one Edition', as
   const second = { ...item('Second holding', '0192f3a0-6c1e-7b2a-9d4e-000000000002'), status: 'owned', subject };
   readOpenCopyLoan.mockClear();
   await render({ ...pageOf(first, second), subjectId: subject.id });
-  expect(rows().map((row) => row.querySelector('[data-slot="copy-label"] bdi')?.textContent)).toEqual([
-    first.id,
-    second.id,
-  ]);
+  expect(rows()[0]!.textContent).not.toContain(first.id);
+  expect(rows()[1]!.textContent).not.toContain(second.id);
 
   await edit(second);
   expect(calls.detail.map(({ input }) => input)).toEqual([{ data: { id: second.id } }]);

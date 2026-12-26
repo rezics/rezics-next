@@ -1,6 +1,8 @@
+import { expect, screen } from 'storybook/test';
+import { getLocale } from '../../../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { exampleAccountId } from '../../../kernel/fake/settings-account';
-import { discussionReaderId } from '../../../kernel/fake/board-conversation';
+import { conversationDiscussion, discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { pairingPath, publishingFixture, reference } from './publishing-fixture';
@@ -73,5 +75,27 @@ export const Recipient: Story = {
     await userEvent.type(await canvas.findByLabelText(m.publishing_invitation()), referenceText(reference));
     await userEvent.click(canvas.getByRole('button', { name: m.publishing_check() }));
     await canvas.findByRole('button', { name: m.publishing_save() });
+  },
+};
+
+export const ReviewDiscussion: Story = {
+  render: () => settings(),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.publishing_give() }));
+    const recipient = await canvas.findByRole('textbox', { name: m.publishing_recipient() });
+    await userEvent.type(recipient, 'https://foreign.example/@haruka');
+    await userEvent.click(canvas.getByRole('combobox', { name: m.composition_destination_heading() }));
+    await userEvent.click(await screen.findByRole('option', { name: m.publishing_thread() }));
+    const destination = await canvas.findByRole('textbox', { name: m.publishing_thread_input() });
+    const href = '/' + getLocale() + '/threads/' + conversationDiscussion.id;
+    await userEvent.type(destination, href);
+    await userEvent.click(canvas.getByRole('button', { name: m.publishing_review() }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.access_lookup_failed());
+    await userEvent.clear(recipient);
+    await userEvent.type(recipient, '/' + getLocale() + '/@haruka');
+    await userEvent.click(canvas.getByRole('button', { name: m.publishing_review() }));
+    await canvas.findByRole('button', { name: m.publishing_confirm() });
+    await expect(canvas.getByText('Haruka Aizawa')).toBeVisible();
+    await expect(canvas.getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
   },
 };

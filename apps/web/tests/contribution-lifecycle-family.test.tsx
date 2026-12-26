@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useState, type ReactNode } from 'react';
@@ -233,11 +234,11 @@ test('own-contribution family preserves independent panels, exact recovery and r
         expect(link?.getAttribute('href')).toBe('/de/my/withdrawn-proposals');
         expect(link?.textContent).toBe(m.proposal_recovery_find({}, de));
         expect(host.textContent).toContain(m.rwlifecyclepath_match({}, de));
-        expect(host.querySelector('details code')?.textContent).toBe(first.address.candidate);
+        expect(host.querySelector('button code')?.textContent).toBe(shortenIdentifier(first.address.candidate));
       } else {
         expect(link).toBeNull();
         expect(host.textContent).not.toContain(m.rwlifecyclepath_match({}, de));
-        expect(host.textContent).not.toContain(first.address.candidate);
+        expect(host.textContent).not.toContain(shortenIdentifier(first.address.candidate));
       }
       if (mode === 'directory') expect(button(host, m.contribution_restore({}, de)).disabled).toBe(false);
     }
@@ -313,7 +314,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     ]);
     const beforeRestore = first.calls.length;
     expect(panel('first').querySelector('a')?.getAttribute('href')).toBe('/en/my/withdrawn-proposals');
-    expect(panel('first').querySelector('details code')?.textContent).toBe(first.address.candidate);
+    expect(panel('first').querySelector('button code')?.textContent).toBe(shortenIdentifier(first.address.candidate));
     expect(panel('second').querySelector('a')).toBeNull();
     await click(button(panel('first'), m.contribution_restore()));
     await until(() => !!dialog());
@@ -326,7 +327,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
     await confirm(panel('first'), m.contribution_restore());
     await until(() => panel('first').textContent!.includes(m.contribution_restored()));
     expect(panel('first').querySelector('a')).toBeNull();
-    expect(panel('first').textContent).not.toContain(first.address.candidate);
+    expect(panel('first').textContent).not.toContain(shortenIdentifier(first.address.candidate));
     expect(commands[2]).toMatchObject({ ...first.address, operation: 'restore', session: 'contribution-session' });
     expect(commands[2]!.key).not.toBe(frozen.key);
     expect(first.calls.map((call) => call.method)).toEqual(['DELETE', 'DELETE', 'GET', 'POST', 'GET']);
@@ -476,7 +477,7 @@ test('own-contribution family preserves independent panels, exact recovery and r
       );
       expect(panel('recovery').textContent).not.toContain(m.contribution_refresh());
       expect(panel('recovery').querySelector('a')).toBeNull();
-      expect(panel('recovery').textContent).not.toContain(first.address.candidate);
+      expect(panel('recovery').textContent).not.toContain(shortenIdentifier(first.address.candidate));
       await act(async () => oldRefresh());
       expect(rereads).toBe(5);
       const oldRetry = queued(button(panel('recovery'), m.contribution_retry()));

@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
@@ -56,7 +57,7 @@ test('selected current facts and operational absence do not claim a definitive c
   const absence = renderToStaticMarkup(createElement(RealmBanCurrentObservationView, { observation: absent }));
   expect(absence).toContain(m.realm_bans_inspect_absent());
   expect(absence).not.toContain('Displayed reason');
-  expect(absence).toContain(input.accountId);
+  expect(absence).toContain(shortenIdentifier(input.accountId));
   expect(absence).not.toContain('realm-ban-outcome');
 });
 
@@ -126,7 +127,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
       await tick();
     });
     await click(m.realm_bans_next());
-    const field = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+    const field = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
     field.closest('details')!.open = true;
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(field, accountId);
@@ -163,7 +164,7 @@ test('inspection retry retains one frozen selection and leaves the list frontier
       );
       await tick();
     });
-    await edit('input[maxlength="36"]', accountId);
+    await edit('input[name="inspect-account"]', accountId);
     await click(m.realm_bans_inspect_action());
     await click(m.realm_bans_unban());
     const confirmation = () => host.querySelector('[role="group"][aria-labelledby$="-unban"]');
@@ -240,12 +241,12 @@ test('inspection retry retains one frozen selection and leaves the list frontier
     await click(m.realm_bans_confirm());
     const lifted = host.querySelector('[data-slot="realm-ban-outcome"]')!;
     await click(m.realm_bans_receipt_check());
-    const inspected = host.querySelector<HTMLInputElement>('input[maxlength="36"]')!;
+    const inspected = host.querySelector<HTMLInputElement>('input[name="inspect-account"]')!;
     expect(inspected.value).toBe(accountId);
     expect(inspected.closest('details')?.open).toBe(true);
     expect(host.textContent).toContain(m.realm_bans_inspect_absent());
     expect(host.querySelector('[data-slot="realm-ban-outcome"]')).toBe(lifted);
-    await edit('input[maxlength="2048"]', '@river');
+    await edit('input[required][maxlength="2048"]', '@river');
     await click(m.realm_bans_target_lookup());
     await click(m.realm_bans_target_select());
     await click(m.realm_bans_ban());

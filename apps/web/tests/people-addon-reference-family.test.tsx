@@ -124,9 +124,11 @@ test('People credit and Addon base references share installed parts without chan
     const codes = [...details.querySelectorAll('code')];
     expect(codes.map((code) => code.textContent)).toEqual(values);
     for (const code of codes) {
-      expect(code.tabIndex).toBe(0);
-      code.focus();
-      expect(window.document.activeElement).toBe(code);
+      const copy = code.closest('button')!;
+      expect(copy.closest('a')).toBeNull();
+      expect(copy.getAttribute('aria-label')).toContain(m.resource_id_copy());
+      copy.focus();
+      expect(window.document.activeElement).toBe(copy);
     }
     await closeResourceDetails(details);
   }

@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { OverviewContext } from './overview-context';
 import { WorkReviewLink } from './work-review-link';
 import { useQuery, useQueryClient, type QueryClient, type QueryCacheNotifyEvent } from '@tanstack/react-query';
@@ -457,6 +459,13 @@ function PopulationVisit({
     }
   }
   const choices = page?.items.filter((item) => !visibility.current.hidden.has(item.id)) ?? [];
+  const peers = identityPeers(
+    [...choices, ...(comparisons?.items ?? [])],
+    (item) => item.id,
+    (item) => [item.name],
+  );
+  const choiceLabel = (item: { id: string; name: string }) =>
+    peers.has(item.id) ? item.name + ' · ' + shortenIdentifier(item.id, peers.get(item.id)) : item.name;
   const selectedRetryAt =
     selectedOutcome.kind === 'ready'
       ? selectedOutcome.value.retryAt
@@ -566,7 +575,7 @@ function PopulationVisit({
               {choices.map((item) => (
                 <Field key={item.id} orientation="horizontal" className="min-w-0">
                   <label
-                    className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 border px-3 wrap-anywhere ${selected.includes(item.id) ? 'border-primary/50 bg-primary/5' : 'hover:bg-muted/50'}`}
+                    className={`flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 border px-3 py-2 wrap-anywhere ${selected.includes(item.id) ? 'border-primary/50 bg-primary/5' : 'hover:bg-muted/50'}`}
                   >
                     <input
                       type="checkbox"
@@ -583,7 +592,20 @@ function PopulationVisit({
                           );
                       }}
                     />
-                    <span className="min-w-0 break-words">{item.name}</span>
+                    <span className="min-w-0 wrap-anywhere">
+                      <bdi>{item.name}</bdi>
+                      {peers.has(item.id) && (
+                        <>
+                          {' '}
+                          <code
+                            dir="ltr"
+                            className="inline-block max-w-full text-xs text-muted-foreground wrap-anywhere"
+                          >
+                            {shortenIdentifier(item.id, peers.get(item.id))}
+                          </code>
+                        </>
+                      )}
+                    </span>
                   </label>
                 </Field>
               ))}
@@ -669,12 +691,25 @@ function PopulationVisit({
                     className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
                   >
                     {m.work_rating_members({ name: item.name }, options)}
+                    {peers.has(item.id) && (
+                      <>
+                        {' '}
+                        <ResourceIdentifier
+                          value={item.id}
+                          peers={peers.get(item.id)}
+                          label={m.realm_resource_label({}, options)}
+                          locale={locale}
+                        />
+                      </>
+                    )}
                   </ContentItemHeading>
                   <div data-content-item-slot="preview">
                     <PopulationFigure {...{ item, question, locale }} />
                   </div>
                   <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
-                    {reviewsHref && <WorkReviewLink href={reviewsHref} id={item.id} name={item.name} locale={locale} />}
+                    {reviewsHref && (
+                      <WorkReviewLink href={reviewsHref} id={item.id} name={choiceLabel(item)} locale={locale} />
+                    )}
                     <Button
                       className={actionClass}
                       type="button"
@@ -685,7 +720,7 @@ function PopulationVisit({
                         changeSelection(selected.filter((id) => id !== item.id));
                       }}
                     >
-                      {m.rating_population_remove({ name: item.name }, options)}
+                      {m.rating_population_remove({ name: choiceLabel(item) }, options)}
                     </Button>
                   </ListRowControl>
                 </ContentItemFrame>

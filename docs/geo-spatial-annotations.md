@@ -36,6 +36,9 @@ requires the adopted source head and native Post revision authority. An existing
 revision when a Post receives a new head. A hidden, removed or unreadable source suppresses the whole item.
 Account writes require native self-update authority. Realm writes require native Realm management and continuity.
 
+- Web accepts a link to a Post, a revision or a filtered annotation page, as well as exact references.
+  A discussion opening requires the first Post. A thread link without a selected Post cannot identify it.
+  Source titles come only from the visible annotation page.
 - List through `GET /v1/geo/annotations` with `frameId`, or with `sourceKind` and `postId`. The limit
   defaults to 10 and is at most 20. The signed cursor is bound to the viewer and filter, and follows a disclosed
   item only. Capacity is 64 live bindings per Frame and per exact source key.

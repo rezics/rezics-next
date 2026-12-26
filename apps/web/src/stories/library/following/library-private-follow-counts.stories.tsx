@@ -188,11 +188,12 @@ export const InvalidContext: Story = {
       view.getByRole('combobox', { name: m.library_follow_count_context_type_label() }),
       m.library_follow_count_context_collection(),
     );
-    const id = view.getByRole('textbox', { name: m.library_follow_count_context_id_label() });
+    await userEvent.click(view.getByText(m.library_follow_count_context_link()));
+    const id = view.getByRole('textbox', { name: m.library_follow_count_context_link() });
     await userEvent.type(id, 'bad-id');
     await expect(id).toBeInvalid();
     await userEvent.clear(id);
-    await userEvent.type(id, privateFollowCountsStoryTarget.targetId);
+    await userEvent.type(id, `/collections/${privateFollowCountsStoryTarget.targetId}`);
     await expect(id).toBeValid();
     const form = id.closest('form')!;
     await expect(form).toHaveAttribute('method', 'get');

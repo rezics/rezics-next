@@ -433,8 +433,11 @@ export const Selected: Story = { play: selectDraft };
 const inspectSubjectByKeyboard: NonNullable<Story['play']> = async (context) => {
   await selectDraft(context);
   const view = within(context.canvasElement);
+  const summary = view.getByText(m.own_drafts_edit_context());
+  summary.focus();
+  await userEvent.keyboard('{Enter}');
   const link = await view.findByRole('link', {
-    name: `${m.own_drafts_inspect_subject()}: ${subjectId}`,
+    name: (name) => name.includes(m.own_drafts_inspect_subject()),
   });
   await expect(link).toHaveAttribute('href', subjectHref({ id: subjectId, label: '' }, getLocale()).href);
   await expect(link).toHaveAttribute('target', '_blank');

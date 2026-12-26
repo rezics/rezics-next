@@ -1,3 +1,4 @@
+import { Identifier } from '../../renderer/identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   isEarlierMinecraftRelease,
@@ -120,7 +121,8 @@ function PackUpdateContents({ update }: { update: ModrinthPackUpdatePreview }) {
       <h3 className="text-sm font-semibold">Required file changes</h3>
       {update.installed ? (
         <p className="wrap-anywhere text-sm">
-          Installed pack · {update.installed.name} {update.installed.versionId}
+          Installed pack · {update.installed.name}{' '}
+          <Identifier value={update.installed.versionId} label="Installed version" />
         </p>
       ) : (
         <p className="text-sm">First pack for this instance</p>

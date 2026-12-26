@@ -374,7 +374,7 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
   const query = host.querySelector<HTMLInputElement>('#bangumi-label-query-0-0')!;
   expect(query.value).toBe('café');
   await click(m.library_bangumi_label_search_owned());
-  await click(m.library_bangumi_label_use_existing({ name: 'café', revision: 3 }));
+  await click(m.library_bangumi_label_use_existing({ name: 'café' }));
   await click(m.library_bangumi_label_review_mapping());
   expect(fixture.reviewCommands[0]).toMatchObject({
     ordinal: 0,
@@ -382,7 +382,8 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
     mappings: [{ index: 0, target: { labelId } }],
     custody,
   });
-  expect(host.textContent).toContain(m.library_bangumi_label_review_existing({ id: labelId, revision: 3 }));
+  expect(host.textContent).toContain('café');
+  expect(host.querySelector('[data-bangumi-label-target]')?.textContent).not.toContain(labelId);
   expect(host.textContent).toContain('cafe\u0301');
   await click(m.library_bangumi_label_confirm_exact());
   expect(host.textContent).toContain(m.library_bangumi_label_retry_original());
@@ -392,8 +393,18 @@ test('pages retained tags, resolves a live-name collision by explicit ID, retrie
   expect(fixture.applyCommands[0]).toMatchObject({ reviewToken, custody });
   expect(fixture.assignments).toEqual([subjectId]);
   expect(host.textContent).toContain(m.library_bangumi_label_outcome_assigned());
-  expect(host.textContent).toContain(m.library_bangumi_label_identity({ id: labelId, revision: 4 }));
-  expect(host.textContent).toContain(m.library_bangumi_label_assignment_identity({ id: assignmentId, revision: 2 }));
+  const receipt = host.querySelector('[data-bangumi-label-outcome="assigned"] details')!;
+  expect([...receipt.querySelectorAll('button')].map((node) => node.getAttribute('aria-label'))).toEqual([
+    [m.resource_id_copy(), m.library_anilist_labels_native_label(), m.changes_revision({ revision: 4 }), labelId].join(
+      ' · ',
+    ),
+    [
+      m.resource_id_copy(),
+      m.library_anilist_labels_assignment(),
+      m.changes_revision({ revision: 2 }),
+      assignmentId,
+    ].join(' · '),
+  ]);
   expect(host.textContent).toContain('café');
 });
 
@@ -446,8 +457,7 @@ test('the mounted importer keeps review, native result, assignments and departur
     expect(host.textContent).toContain(m.library_bangumi_label_exact_review());
     await click(m.library_bangumi_label_confirm_exact());
     expect(host.textContent).toContain(m.library_bangumi_label_outcome_assigned());
-    expect(host.textContent).toContain(m.library_bangumi_label_identity({ id: labelId, revision: 4 }));
-    expect(host.textContent).toContain(m.library_bangumi_label_assignment_identity({ id: assignmentId, revision: 2 }));
+
     expect(host.textContent).toContain('café');
     expect(fixture.assignments).toEqual([subjectId]);
 

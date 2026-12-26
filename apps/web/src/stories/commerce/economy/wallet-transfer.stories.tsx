@@ -1,7 +1,8 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { walletStatementEntryHref } from '../../../economy/address';
-import { formatEconomyAmount } from '../../../economy/amount';
+import { economyAmountInput, formatEconomyAmount } from '../../../economy/amount';
 import { prepareWalletTransferFixture, walletTransferFixture } from '../../../kernel/fake/economy-wallet';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -39,18 +40,21 @@ export const SendAndRecoverReceipt: Story = {
     await expect(amountInput).toHaveFocus();
     await userEvent.type(amountInput, '10000000000000000000');
     await userEvent.click(canvas.getByRole('button', { name: m.economy_wallet_review_transfer() }));
-    await expect(canvas.getByText(m.economy_wallet_transfer_invalid_amount())).toBeVisible();
+    await expect(
+      canvas.getByText(m.economy_amount_invalid({ example: economyAmountInput(getLocale(), '1', 2) })),
+    ).toBeVisible();
 
     await userEvent.clear(amountInput);
-    await userEvent.type(amountInput, amount);
+    await userEvent.type(amountInput, economyAmountInput(getLocale(), amount, 2));
     await userEvent.click(canvas.getByRole('button', { name: m.economy_wallet_review_transfer() }));
     await expect(canvas.getByRole('heading', { name: m.economy_wallet_review_transfer() })).toHaveFocus();
-    await expect(canvas.getByText(formatEconomyAmount(getLocale(), amount))).toBeVisible();
+    await expect(canvas.getByText(formatEconomyAmount(getLocale(), amount, 2))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.economy_wallet_confirm_transfer() }));
     await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.economy_wallet_retry_transfer() }));
 
-    const receipt = await canvas.findByRole('link', { name: m.economy_wallet_view_receipt() });
+    const completed = await canvas.findByRole('region', { name: m.economy_wallet_transfer_completed() });
+    const receipt = within(completed).getByRole('link', { name: m.economy_wallet_view_receipt() });
     await expect(receipt).toHaveAttribute('href', walletStatementEntryHref(getLocale(), asset, transactionId));
     await userEvent.click(receipt);
     const entry = await canvas.findByRole('listitem', { current: true });
@@ -69,7 +73,7 @@ export const ReadIncomingReceipt: Story = {
     await expect(canvas.queryByRole('textbox', { name: m.economy_wallet_recipient_handle() })).toBeNull();
     await userEvent.click(receipt);
     const entry = await canvas.findByRole('listitem', { current: true });
-    await expect(within(entry).getByText(transactionId)).toBeVisible();
-    await expect(within(entry).getByText(formatEconomyAmount(getLocale(), amount, 2))).toBeVisible();
+    await expect(within(entry).getByText(shortenIdentifier(transactionId))).toBeVisible();
+    await expect(within(entry).getByText('+' + formatEconomyAmount(getLocale(), amount, 2))).toBeVisible();
   },
 };

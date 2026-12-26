@@ -1,3 +1,4 @@
+import { AssertionIdentifiers } from '../assertion-identifiers';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useMemo, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
@@ -184,33 +185,14 @@ function Association({
       </div>
       <details>
         <DisclosureSummary className={linkClass}>{m.concept_visit_assertion({}, o)}</DisclosureSummary>
-        <dl className="grid min-w-0 gap-y-1 py-3 [&>dt]:mt-2 [&>dt]:text-muted-foreground">
-          <dt>{m.concept_visit_holder({}, o)}</dt>
-          <dd>
-            <code>{read.subject.id}</code>
-          </dd>
-          <dt>{m.concept_visit_property({}, o)}</dt>
-          <dd>
-            <code>{statement.property.id}</code>
-          </dd>
-          <dt>{m.settings_verification_statement({}, o)}</dt>
-          <dd>
-            <code>{statement.id}</code>
-          </dd>
-          <dt>{m.own_drafts_revision({}, o)}</dt>
-          <dd>{read.subject.revision}</dd>
-          <dt>{m.prq_context({}, o)}</dt>
-          <dd>
-            <code>{read.subject.context}</code>
-          </dd>
-          <dt>{m.concept_explore_source_release({}, o)}</dt>
-          <dd>
-            <code>{read.subject.release}</code>
-          </dd>
-        </dl>
-        {statement.rezics && (
-          <pre className="whitespace-pre-wrap break-all">{JSON.stringify(statement.rezics, null, 2)}</pre>
-        )}
+        <AssertionIdentifiers
+          holder={read.subject.id}
+          statement={statement}
+          revision={read.subject.revision}
+          context={read.subject.context}
+          release={read.subject.release}
+          locale={locale}
+        />
       </details>
     </div>
   );

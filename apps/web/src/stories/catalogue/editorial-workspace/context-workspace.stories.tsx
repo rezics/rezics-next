@@ -1,3 +1,4 @@
+import { pickText } from '@rezics/composition';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
@@ -411,10 +412,11 @@ export const ReviewBeforeCreate: Story = {
       await canvas.findByRole('textbox', { name: m.ctxw_label() }),
       'Night Train · Translation workshop',
     );
-    await userEvent.click(canvas.getByRole('radio', { name: /editorial/ }));
+    const policy = pickText(policies.snapshot.contexts.editorial!.labels, getLocale()).text;
+    await userEvent.click(canvas.getByRole('radio', { name: policy }));
     await userEvent.type(canvas.getByRole('searchbox', { name: m.ctxw_policy_filter() }), 'absent{Enter}');
     await expect(canvas.getByText(m.rw_curation_policy_empty())).toBeVisible();
-    await expect(canvas.getByRole('radio', { name: /editorial/ })).toBeChecked();
+    await expect(canvas.getByRole('radio', { name: policy })).toBeChecked();
     await expect(canvas.getByText(m.ctxw_suppress())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.ctxw_create() }));
     await expect(await canvas.findByText(m.ctxw_confirmed())).toBeVisible();

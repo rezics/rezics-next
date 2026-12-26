@@ -51,3 +51,22 @@ export const AcceptHandoff: StoryObj<typeof meta> = {
     await waitFor(() => expect(canvasElement.ownerDocument.activeElement?.getAttribute('href')).toBe(href));
   },
 };
+
+export const OfferHandoff: StoryObj<typeof meta> = {
+  tags: ['interaction'],
+  play: async ({ canvasElement, userEvent }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByText(m.staff_triage_incoming()));
+    await userEvent.click(await view.findByRole('button', { name: m.staff_triage_accept() }));
+    const moderator = await view.findByRole('textbox', { name: m.staff_triage_recipient() });
+    await userEvent.type(moderator, '@mira_atlas');
+    const offer = view.getByRole('button', { name: m.staff_triage_offer() });
+    await expect(offer).toBeDisabled();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByText('Mira Alvarez')).toBeVisible();
+    await userEvent.click(offer);
+    await expect(await view.findByRole('button', { name: m.staff_triage_cancel() })).toBeEnabled();
+    await expect(view.getByText('@mira_atlas')).toBeVisible();
+    await expect(view.queryByRole('textbox', { name: m.staff_triage_recipient() })).toBeNull();
+  },
+};

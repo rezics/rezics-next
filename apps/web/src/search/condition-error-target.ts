@@ -45,7 +45,7 @@ function fieldControl(field: HTMLElement, editor: HTMLElement) {
   return (
     Array.from(
       field.querySelectorAll<HTMLElement>(
-        'input:not([type="hidden"]), select, textarea, button[role="combobox"], [contenteditable="true"]',
+        'input:not([type="hidden"]), select, textarea, button[role="combobox"], button[data-resource-picker-trigger], [contenteditable="true"]',
       ),
     ).find((control) => canFocus(control, editor)) ?? undefined
   );

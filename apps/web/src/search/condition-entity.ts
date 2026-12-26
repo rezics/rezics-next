@@ -1,11 +1,11 @@
 import { FILTER_LIMITS } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { addressOrId, pastedReference, referenceId } from '../subject/pasted-reference';
 import { hitYear, localizedLabel } from './results';
 import { parseSuggestionPage } from './header-search/suggestion-page';
 import { searchResourceScopeClause, type SearchResourceScope } from './advanced-scope';
 import { validSuggestionText } from './typeahead';
 
-const entityId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const resolutionConcurrency = 4;
 
 export type ConditionEntityContext = Readonly<{
@@ -36,7 +36,7 @@ export type ConditionEntityLabelResult = Readonly<{
 }>;
 
 function identifier(value: string): string | undefined {
-  return entityId.test(value) ? value.toLowerCase() : undefined;
+  return referenceId.test(value) ? value.toLowerCase() : undefined;
 }
 
 export function isConditionEntityIdentifier(value: string): boolean {
@@ -184,15 +184,21 @@ export async function searchConditionEntities(
   context: ConditionEntityContext,
   signal: AbortSignal,
 ): Promise<EntityPickerSubject[]> {
-  const page = await readConditionEntityPage(query, targets, context, signal);
-  const labels = new Map<string, number>();
+  const precise = addressOrId(query);
+  const id = precise ? identifier(pastedReference(query, 'subject')) : undefined;
+  if (precise && !id) return [];
+  // A subject label proves its type and visibility, never membership of a Realm or collection.
+  if (id && context.release && !context.resourceScope) {
+    const result = await readConditionEntityLabel(id, targets, context, signal);
+    if ('withheld' in result) return [];
+    return [{ id, title: result.label.label, typeLabel: result.label.type, types: [result.type], cover: null }];
+  }
+  const page = await readConditionEntityPage(id ?? query, targets, context, signal);
   const labelled = page.subjects.flatMap((subject) => {
+    if (id && subject.id.toLowerCase() !== id) return [];
     const title = operandLabel(subject.labels, context);
     return title ? [{ subject, title }] : [];
   });
-  for (const { title } of labelled) {
-    labels.set(title, (labels.get(title) ?? 0) + 1);
-  }
   return labelled.map(({ subject, title }) => {
     const types = [...new Set([subject.type, ...(subject.summary?.types ?? [])])];
     const typeLabel = operandLabel(page.types[subject.type] ?? {}, context) || subject.type;
@@ -209,7 +215,7 @@ export async function searchConditionEntities(
     const titleWithContext = contextLabel ? `${title} · ${contextLabel}` : title;
     return {
       id: subject.id,
-      title: labels.get(title)! > 1 ? `${titleWithContext} (${typeLabel}; ${subject.id})` : titleWithContext,
+      title: titleWithContext,
       types,
       typeLabel,
       year: hitYear(subject.facts) ?? null,
@@ -223,7 +229,7 @@ async function readConditionEntityLabel(
   targets: readonly string[],
   context: ConditionEntityContext,
   signal: AbortSignal,
-): Promise<{ label: ResolvedConditionEntity } | { withheld: true }> {
+): Promise<{ label: ResolvedConditionEntity; type: string } | { withheld: true }> {
   signal.throwIfAborted();
   const url = entityUrl(id, targets, context);
   let response: Response;
@@ -299,7 +305,7 @@ async function readConditionEntityLabel(
   );
   const label = operandLabel(labels, context);
   if (!label) throw new ConditionEntityLookupError('invalid');
-  return { label: { label, type: operandLabel(typeLabels, context) || result.type } };
+  return { label: { label, type: operandLabel(typeLabels, context) || result.type }, type: result.type };
 }
 
 function uniqueResolvableIds(values: readonly string[]): string[] {

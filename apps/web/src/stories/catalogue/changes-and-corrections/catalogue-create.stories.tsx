@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
@@ -22,7 +23,7 @@ function CreateStory({
 }: {
   scenario?: CreateScenario;
   refreshUnavailable?: boolean;
-  guard?: 'gate' | 'outage' | 'long' | 'matches';
+  guard?: 'gate' | 'outage' | 'long' | 'matches' | 'series';
   editor?: string;
 }) {
   const locale = getLocale();
@@ -229,6 +230,27 @@ export const LongDirectoryResult: Story = {
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
   },
 };
+export const SameTypeName: Story = {
+  args: { guard: 'series' },
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const list = await openTypeDirectory(canvasElement);
+    for (const meaning of ['Books published under a shared title.', 'Episodes of a television programme.']) {
+      const name = m.catalogue_create_type_select() + ' Series · ' + meaning;
+      await expect(within(list).getByRole('button', { name })).toBeVisible();
+    }
+    await expect(list.querySelector('code')).toBeNull();
+    const canvas = within(canvasElement);
+    const first = within(list).getByRole('button', { name: /Series · Books/ });
+    first.focus();
+    await userEvent.keyboard('{Enter}');
+    const change = await canvas.findByRole('button', { name: m.rw_catalogue_change() });
+    await waitFor(() => expect(change).toHaveFocus());
+    await expect(change).toHaveAttribute('aria-description', 'Series · Books published under a shared title.');
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('textbox', { name: m.catalogue_create_type_search() })).toHaveFocus());
+  },
+};
 export const PossibleMatch: Story = {
   args: { guard: 'matches' },
   play: async ({ canvasElement }) => {
@@ -238,11 +260,24 @@ export const PossibleMatch: Story = {
     await userEvent.keyboard('{Enter}');
     const matches = await canvas.findByRole('region', { name: m.identity_intake_results() });
     const links = within(matches).getAllByRole('link');
-    await expect(links).toHaveLength(2);
-    for (const link of links) {
+    await expect(links).toHaveLength(5);
+    for (const link of links) await expect(link).toHaveAccessibleDescription(m.guide_new_tab());
+    for (const [index, cue] of [
+      'Sweetened adzuki bean filling',
+      'こしあん',
+      'A coarse paste made with whole beans',
+    ].entries()) {
+      const link = links[index]!;
+      await expect(link).toHaveAccessibleName(new RegExp(cue));
+      await expect(link.closest('article')).toHaveAccessibleName(new RegExp(cue));
+      await expect(link.closest('article')!.querySelector('code')).toBeNull();
+    }
+    for (const link of links.slice(3)) {
       const id = link.getAttribute('href')!.match(/[a-f0-9-]{36}/)![0];
-      await expect(link).toHaveAccessibleName(new RegExp(id));
-      await expect(within(matches).getByText(id)).toBeVisible();
+      const short = shortenIdentifier(id);
+      await expect(link).toHaveAccessibleName(new RegExp(short));
+      await expect(within(matches).getByText(short)).toBeVisible();
+      await expect(within(matches).queryByText(id)).toBeNull();
     }
     await expect(matches.scrollWidth).toBeLessThanOrEqual(matches.clientWidth + 1);
     await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();

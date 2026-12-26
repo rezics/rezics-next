@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import {
   reviewExtensionPermissions,
   type ExtensionEdit,
@@ -20,9 +22,11 @@ function Origin({ source, example = false }: { source: ExtensionOrigin; example?
           <p>
             GitHub · <strong>{source.repository}</strong> · {source.tag} · {source.asset}
           </p>
-          <p className="muted">
-            Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
-          </p>
+          <NativeDisclosure label="Verify GitHub release">
+            <p>
+              Repository #{source.repositoryId} · Release #{source.releaseId} · Asset #{source.assetId}
+            </p>
+          </NativeDisclosure>
           {source.catalogue && (
             <>
               <p>
@@ -34,7 +38,7 @@ function Origin({ source, example = false }: { source: ExtensionOrigin; example?
               <p>Signed release · Verify that you trust the author before granting permissions.</p>
               <NativeDisclosure label="Publisher and signature">
                 <p>
-                  Account · <code>{source.catalogue.accountId}</code>
+                  Account <Identifier full value={source.catalogue.accountId} label="Publisher account" />
                 </p>
                 <p>
                   Ed25519 public key · <code>{source.catalogue.publicKey}</code>
@@ -188,6 +192,11 @@ function effect(permission: ExtensionPermission) {
 
 function PermissionList({ title, items }: { title: string; items: ExtensionPermission[] }) {
   if (!items.length) return null;
+  const peers = identityPeers(
+    items,
+    (item) => item.id,
+    (item) => [item.title, item.kind],
+  );
   return (
     <div className="grid gap-1">
       <h4 className="font-semibold">{title}</h4>
@@ -198,7 +207,9 @@ function PermissionList({ title, items }: { title: string; items: ExtensionPermi
               '/',
             )}
           >
-            <bdi>{item.title}</bdi> <code className="muted">({item.id})</code> · {effect(item)}
+            <bdi>{item.title}</bdi>{' '}
+            {peers.has(item.id) && <Identifier value={item.id} peers={peers.get(item.id)} label="Permission" />} ·{' '}
+            {effect(item)}
           </li>
         ))}
       </ul>
@@ -330,7 +341,8 @@ export function ExtensionRollbackAction({
             Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Launcher profile?
           </h4>
           <p>
-            This replaces {manifest.id} {manifest.version} and its settings with the saved copy. It keeps the extension
+            This replaces {manifest.name} {manifest.version} and its settings with the saved copy. It keeps the
+            extension
             {extension.enabled ? ' enabled' : ' disabled'} and leaves games and mods alone. This uses the only saved
             copy.
           </p>
