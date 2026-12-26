@@ -3,6 +3,8 @@ types:
   schema:Book: '书籍'
   bf:Instance: '版本'
 properties:
+  rezics:chapterKind: '章节类型'
+  rezics:chapterPlacement: '目录条目'
   rezics:chapter: '章节'
   rezics:hostedChapter: '已发布的正文'
   schema:wordCount: '词数'
@@ -148,6 +150,8 @@ libraryProfiles:
         lent: '已借出'
         disposed: '已处置'
 propertyDescriptions:
+  rezics:chapterKind: '本章在这份目录中的类型。'
+  rezics:chapterPlacement: '与此已发布章节对应的具体目录条目。'
   rezics:chapter: '书籍或某个版本目录中的章节。'
   rezics:hostedChapter: '指向 REZICS 阅读器中该章确切发布版本的链接。'
   schema:wordCount: '书籍作品的精确单词数，以无单位整数记录；不是字符数，也不是某版页数。'

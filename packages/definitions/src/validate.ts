@@ -575,12 +575,14 @@ export function checkSubjectRelease(
                 [
                   'wdt:P642',
                   'schema:position',
+                  'rezics:chapterKind',
                   'rezics:musicUse',
                   'rezics:workUse',
                   'rezics:galleryVideoPurpose',
                   'rezics:spoilerLevel',
                 ].includes(key)
               ) &&
+              !(id === 'rezics:hostedChapter' && key === 'rezics:chapterPlacement') &&
               !(id === 'schema:contentUrl' && ['schema:sha256', 'wdt:P3575'].includes(key)))
           )
             return;
