@@ -22,17 +22,20 @@ export function GetChoiceField({ items, defaultValue, onValueChange, fallbackFor
   const [initial, setInitial] = useState(hydrated ? defaultValue : undefined);
   const fallback = useRef<HTMLSelectElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const restoreFocus = useRef(false);
+  const handoff = useRef<{ value: string; focused: boolean } | null>(null);
   useLayoutEffect(() => {
     const field = fallback.current;
     if (field) {
-      restoreFocus.current = field === field.ownerDocument.activeElement;
+      handoff.current = { value: field.value, focused: field === field.ownerDocument.activeElement };
       setInitial(field.value);
-      if (field.value !== defaultValue) onValueChange?.(field.value);
-    } else if (restoreFocus.current) {
-      restoreFocus.current = false;
-      trigger.current?.focus({ preventScroll: true });
+      return;
     }
+    // Consume the edit once, after replacement. Replayed effects must not navigate twice.
+    const edit = handoff.current;
+    if (!edit) return;
+    handoff.current = null;
+    if (edit.focused) trigger.current?.focus({ preventScroll: true });
+    if (edit.value !== defaultValue) onValueChange?.(edit.value);
   }, [initial, defaultValue, onValueChange]);
 
   if (initial !== undefined) {

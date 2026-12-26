@@ -1,9 +1,10 @@
 import { chooseSelect, selectTrigger } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { act, createElement, Fragment } from 'react';
+import { act, createElement, Fragment, StrictMode } from 'react';
 import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { searchLoaderDeps } from '../src/search/search-params';
+import { GetChoiceField } from '../src/search/get-choice-field';
 import { SearchSort, searchSortHref } from '../src/search/sort';
 import { m } from '../src/paraglide/messages.js';
 
@@ -80,7 +81,7 @@ test('coexisting page locales label and describe the retained Realm choice witho
   }
 });
 
-test('pre-hydration rating edits survive enhancement until the executed observation changes', async () => {
+async function serverForm() {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
   const restoreDomGlobals = installLayoutGlobals(window, {
@@ -93,6 +94,47 @@ test('pre-hydration rating edits survive enhancement until the executed observat
   const host = window.document.createElement('div');
   const mount = host as unknown as HTMLDivElement;
   window.document.body.append(host);
+  const restore = async () => {
+    await window.happyDOM.abort();
+    restoreDomGlobals();
+  };
+  return { window, host, mount, hydrateRoot, restore };
+}
+
+test('an immediate directory choice made before hydration navigates once when effects replay', async () => {
+  const { mount, hydrateRoot, restore } = await serverForm();
+  const changes: string[] = [];
+  const field = (
+    <StrictMode>
+      <GetChoiceField
+        id="language"
+        name="primaryLanguage"
+        defaultValue=""
+        items={[
+          { value: '', label: 'All languages' },
+          { value: 'ja', label: 'Japanese' },
+        ]}
+        fallbackForm={(control) => <form method="get">{control}</form>}
+        onValueChange={(value) => changes.push(value)}
+      />
+    </StrictMode>
+  );
+  let root: ReturnType<typeof hydrateRoot>;
+  try {
+    mount.innerHTML = renderToString(field);
+    mount.querySelector('select')!.value = 'ja';
+    await act(async () => {
+      root = hydrateRoot(mount, field);
+    });
+    expect(changes).toEqual(['ja']);
+  } finally {
+    await act(async () => root?.unmount());
+    await restore();
+  }
+});
+
+test('pre-hydration rating edits survive enhancement until the executed observation changes', async () => {
+  const { window, host, mount, hydrateRoot, restore } = await serverForm();
   let root: ReturnType<typeof hydrateRoot>;
   const population = 'c7a2a3f2-537c-4e72-b12d-8253fb240832';
   const render = async (
@@ -189,7 +231,6 @@ test('pre-hydration rating edits survive enhancement until the executed observat
   } finally {
     consoleError.mockRestore();
     await act(async () => root?.unmount());
-    await window.happyDOM.abort();
-    restoreDomGlobals();
+    await restore();
   }
 });
