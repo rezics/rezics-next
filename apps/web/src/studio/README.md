@@ -563,6 +563,13 @@ the group, row and field within the option. The
 [publication checks](../../../../services/kernel/src/content/hosted-chapters.md#gamebook-releases)
 own release acceptance for direct, prepared and single-chapter changes.
 
+In [Author with no books](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--empty-author),
+create a Book, save a chapter and add it to the outline. Open **Edit outline**, edit that chapter
+and insert a choice. Create a destination in the first option and leave **Keep reading** on the
+second. Play both paths, save the chapter and use **Review outline change** to pin it. Publish
+the Book opening, select both chapters and choose the first as the Gamebook starting chapter.
+The preview checks the selected versions and keeps the release in this story until reload.
+
 The [Play a draft stories](../stories/content/studio/narrata-trial.stories.tsx) cover two routes
 through a shared chapter, a [delayed opening](https://storybook.rezics.com/?path=/story/connected-studio-narrata-trial--delayed-opening)
 at the third placement, an interrupted read, a blocked return, an unlinked appendix, a loop and

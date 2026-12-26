@@ -2,7 +2,8 @@ import { createKernelClient } from '@rezics/client';
 import { revisedDesk } from './narrata-author-fixture';
 import { signalDesk, trialChapters } from './narrata-trial-fixture';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import { choiceBlock, compileChapter, storyMismatch } from '@rezics/narrata';
+import { choiceBlock, compileChapter, decision, InvalidStoryBlock, start, storyMismatch } from '@rezics/narrata';
+import type { GamebookProblem } from '../../../studio/gamebook-release';
 import * as v from 'valibot';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -346,6 +347,58 @@ async function manuscriptResponses(scenario: Scenario) {
   const releases = new Map<string, HostedOutlineWindowPage>();
   let publicationId: string | null = null;
   const entries = new Map<string, string>();
+  const alternate = scenario === 'translation' ? 'en' : 'fr';
+  const translationFor = (occurrenceId: string) =>
+    bilingual && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
+
+  // A writer can start with an empty Book and create new placements in the preview.
+  // Read the reviewed versions, including when a newer draft has the same title.
+  function inspectRelease(selected: string[], entry: string): Response | undefined {
+    const included = new Set(
+      items
+        .filter((row) => row.kind === 'chapter' && selected.includes(row.occurrenceId))
+        .map((row) => row.occurrenceId),
+    );
+    const reject = (gamebook: GamebookProblem) => Response.json({ gamebook }, { status: 400 });
+    if (!included.has(entry)) return reject({ reason: 'missing_entry', occurrenceId: entry });
+    for (const item of items) {
+      const { occurrenceId } = item;
+      if (item.kind !== 'chapter' || !included.has(occurrenceId)) continue;
+      if (item.availability !== 'available' || !('documentId' in item.target)) return missing();
+      const saved = versions.get(item.target.documentId)?.find((view) => sameHostedTarget(view, item.target));
+      if (!saved) return missing();
+      try {
+        const program = compileChapter(saved.body);
+        if (occurrenceId === entry) {
+          const opening = decision(program, start(entry));
+          if (opening.status !== 'choose')
+            return reject({
+              reason: 'empty_entry',
+              occurrenceId,
+              ...(opening.choice && { choicePointId: opening.choice.choicePointId }),
+            });
+        }
+        for (const choice of program.choices)
+          for (const option of choice.options) {
+            if ('occurrenceId' in option.outcome && !included.has(option.outcome.occurrenceId))
+              return reject({
+                reason: 'missing_destination',
+                occurrenceId,
+                destinationId: option.outcome.occurrenceId,
+                choicePointId: choice.choicePointId,
+                optionId: option.id,
+              });
+          }
+        const translated = translationFor(occurrenceId);
+        const mismatch = translated && storyMismatch(program, compileChapter(translated.body));
+        if (mismatch) return reject({ reason: 'translation_mismatch', occurrenceId, language: alternate, ...mismatch });
+      } catch (error) {
+        if (!(error instanceof InvalidStoryBlock)) throw error;
+        return reject({ reason: 'invalid_choice', occurrenceId, ...error.location });
+      }
+    }
+  }
+
   function release(selected: string[], gamebookEntryId?: string) {
     publicationId = id(++sequence);
     if (gamebookEntryId) entries.set(publicationId, gamebookEntryId);
@@ -478,8 +531,7 @@ async function manuscriptResponses(scenario: Scenario) {
       if (row?.availability !== 'available' || row.kind !== 'chapter' || !('documentId' in row.target))
         return missing();
       const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null };
-      const alternate = scenario === 'translation' ? 'en' : 'fr';
-      const translations = bilingual && occurrenceId === id(74) ? versions.get(id(80))?.[0] : null;
+      const translations = translationFor(row.occurrenceId);
       const language = searchParams.get('language');
       const occurrence =
         translations && language === alternate
@@ -561,11 +613,7 @@ async function manuscriptResponses(scenario: Scenario) {
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
-    if (
-      (scenario === 'release' || review || correction || scenario === 'endings') &&
-      method === 'POST' &&
-      pathname === `${catalogue}:publish`
-    ) {
+    if (method === 'POST' && pathname === `${catalogue}:publish`) {
       const body = v.parse(hostedPublish, await request.json());
       const key = headers.get('idempotency-key');
       if (lostReceipt && key === lostReceipt.key)
@@ -577,57 +625,9 @@ async function manuscriptResponses(scenario: Scenario) {
         body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
-      if (review && body.gamebookEntryId) {
-        const occurrenceId = id(74);
-        const original = compileChapter(versions.get(id(73))![0]!.body);
-        const translated = compileChapter(versions.get(id(80))![0]!.body);
-        for (const choice of original.choices)
-          for (const option of choice.options) {
-            const destinationId = 'occurrenceId' in option.outcome ? option.outcome.occurrenceId : null;
-            if (destinationId && !body.occurrenceIds.includes(destinationId))
-              return Response.json(
-                {
-                  gamebook: {
-                    reason: 'missing_destination',
-                    occurrenceId,
-                    destinationId,
-                    choicePointId: choice.choicePointId,
-                    optionId: option.id,
-                  },
-                },
-                { status: 400 },
-              );
-          }
-        const mismatch = storyMismatch(original, translated);
-        if (mismatch)
-          return Response.json(
-            {
-              gamebook: {
-                reason: 'translation_mismatch',
-                occurrenceId,
-                language: 'fr',
-                ...mismatch,
-              },
-            },
-            { status: 400 },
-          );
-      } else if (body.gamebookEntryId) {
-        const occurrenceId = body.gamebookEntryId;
-        if (!gamebook || ![id(74), id(78)].includes(occurrenceId))
-          return Response.json({ gamebook: { reason: 'empty_entry', occurrenceId } }, { status: 400 });
-        if (!body.occurrenceIds.includes(id(77)))
-          return Response.json(
-            {
-              gamebook: {
-                reason: 'missing_destination',
-                occurrenceId,
-                destinationId: id(77),
-                choicePointId: 'choice-point:' + '1'.repeat(32),
-                optionId: 'option:' + '2'.repeat(32),
-              },
-            },
-            { status: 400 },
-          );
+      if (body.gamebookEntryId) {
+        const error = inspectRelease(body.occurrenceIds, body.gamebookEntryId);
+        if (error) return error;
       }
       const result = release(body.occurrenceIds, body.gamebookEntryId);
       if (correction && scenario !== 'repeated-entry' && key && !lostReceipt && publicationId) {
