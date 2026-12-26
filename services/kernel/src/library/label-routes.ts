@@ -81,28 +81,6 @@ function assignmentPage() {
 const expected = t.Object({ subjectId: id, assignmentId: id, revision }, closed);
 const reviewAssignment = t.Union([t.Object({ ...identity.properties, effective: t.Boolean() }, closed), t.Null()]);
 const reviewLabel = t.Object({ ...identity.properties, name: t.String() }, closed);
-const subjectBinding = t.String({ pattern: LABEL_CONSOLIDATION_SUBJECT_BINDING.source });
-const confirmationEvidence = t.Object(
-  {
-    selection: t.String({ pattern: '^[0-9a-f]{64}$' }),
-    sourceLabel: reviewLabel,
-    targetLabel: reviewLabel,
-    items: t.Array(
-      t.Object(
-        {
-          selected: expected,
-          subjectBinding: t.Optional(subjectBinding),
-          source: t.Object({ ...identity.properties, effective: t.Boolean() }, closed),
-          target: reviewAssignment,
-          outcome: t.Union([t.Literal('movable'), t.Literal('already_on_target')]),
-        },
-        closed,
-      ),
-      { minItems: 1, maxItems: 16 },
-    ),
-  },
-  closed,
-);
 const consolidationResult = t.Object(
   {
     confirmationId: id,
@@ -210,6 +188,28 @@ export function personalLabelRoutes(
   app: ReturnType<typeof createApp>,
   deps: { routeKey: Uint8Array; pool: Pool; access: () => Access; tokens: KeyRing; clock: KernelClock },
 ) {
+  const subjectBinding = t.String({ pattern: LABEL_CONSOLIDATION_SUBJECT_BINDING.source });
+  const confirmationEvidence = t.Object(
+    {
+      selection: t.String({ pattern: '^[0-9a-f]{64}$' }),
+      sourceLabel: reviewLabel,
+      targetLabel: reviewLabel,
+      items: t.Array(
+        t.Object(
+          {
+            selected: expected,
+            subjectBinding: t.Optional(subjectBinding),
+            source: t.Object({ ...identity.properties, effective: t.Boolean() }, closed),
+            target: reviewAssignment,
+            outcome: t.Union([t.Literal('movable'), t.Literal('already_on_target')]),
+          },
+          closed,
+        ),
+        { minItems: 1, maxItems: 16 },
+      ),
+    },
+    closed,
+  );
   const labels = () => createPersonalLabelCommands({ ...deps, access: deps.access() });
   const assignments = () => createLabelAssignmentCommands({ ...deps, access: deps.access() });
   const consolidations = () => createLabelConsolidationCommands({ ...deps, access: deps.access() });

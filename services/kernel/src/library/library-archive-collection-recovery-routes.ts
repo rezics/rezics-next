@@ -288,38 +288,38 @@ const collectionPreview = t.Object(
   },
   closed,
 );
-const occurrencePreview = t.Object(
-  {
-    sourceOccurrenceId: id,
-    sourceTarget: collectionTargetSchema(),
-    sourceSubjectId: nullableText,
-    note: nullableText,
-    notePresent: t.Boolean(),
-    noteValid: t.Boolean(),
-    noteState: t.Union([
-      t.Literal('missing'),
-      t.Literal('invalid'),
-      t.Literal('cleared'),
-      t.Literal('empty'),
-      t.Literal('value'),
-    ]),
-    orderKey: text,
-    orderPresent: t.Boolean(),
-    orderState: t.Union([t.Literal('supported'), t.Literal('unsupported')]),
-  },
-  closed,
-);
 function occurrencesPage() {
-  return memoizedValue(occurrencesPage, () =>
-    t.Object(
+  return memoizedValue(occurrencesPage, () => {
+    const occurrencePreview = t.Object(
+      {
+        sourceOccurrenceId: id,
+        sourceTarget: collectionTargetSchema(),
+        sourceSubjectId: nullableText,
+        note: nullableText,
+        notePresent: t.Boolean(),
+        noteValid: t.Boolean(),
+        noteState: t.Union([
+          t.Literal('missing'),
+          t.Literal('invalid'),
+          t.Literal('cleared'),
+          t.Literal('empty'),
+          t.Literal('value'),
+        ]),
+        orderKey: text,
+        orderPresent: t.Boolean(),
+        orderState: t.Union([t.Literal('supported'), t.Literal('unsupported')]),
+      },
+      closed,
+    );
+    return t.Object(
       {
         ...rootPageFields(),
         collection: t.Union([collectionPreview, t.Null()]),
         occurrences: t.Array(occurrencePreview),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 const reviewSummary = t.Object(
   {
@@ -350,58 +350,63 @@ function reviewed() {
     ),
   );
 }
-const outcome = t.Object(
-  {
-    sourceOccurrenceId: id,
-    sourceTarget: collectionTargetSchema(),
-    sourceSubjectId: nullableText,
-    target: t.Union([collectionTargetSchema(), t.Null()]),
-    targetSubjectId: nullableText,
-    nativeMemberId: t.Union([id, t.Null()]),
-    note: nullableText,
-    notePresent: t.Boolean(),
-    noteValid: t.Boolean(),
-    sourceNoteState: t.Union([
-      t.Literal('missing'),
-      t.Literal('invalid'),
-      t.Literal('cleared'),
-      t.Literal('empty'),
-      t.Literal('value'),
-    ]),
-    orderKey: text,
-    orderPresent: t.Boolean(),
-    addState: t.Union([
-      t.Literal('pending'),
-      t.Literal('applied'),
-      t.Literal('failed'),
-      t.Literal('unresolved'),
-      t.Literal('unsupported'),
-    ]),
-    noteState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
-    orderState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
-    outcomeReason: nullableText,
-    outcome: t.Union([
-      t.Literal('pending'),
-      t.Literal('applied'),
-      t.Literal('failed'),
-      t.Literal('unresolved'),
-      t.Literal('unsupported'),
-      t.Literal('partial'),
-    ]),
-  },
-  closed,
-);
 function outcomesPage() {
-  return memoizedValue(outcomesPage, () =>
-    t.Object(
+  return memoizedValue(outcomesPage, () => {
+    const outcome = t.Object(
+      {
+        sourceOccurrenceId: id,
+        sourceTarget: collectionTargetSchema(),
+        sourceSubjectId: nullableText,
+        target: t.Union([collectionTargetSchema(), t.Null()]),
+        targetSubjectId: nullableText,
+        nativeMemberId: t.Union([id, t.Null()]),
+        note: nullableText,
+        notePresent: t.Boolean(),
+        noteValid: t.Boolean(),
+        sourceNoteState: t.Union([
+          t.Literal('missing'),
+          t.Literal('invalid'),
+          t.Literal('cleared'),
+          t.Literal('empty'),
+          t.Literal('value'),
+        ]),
+        orderKey: text,
+        orderPresent: t.Boolean(),
+        addState: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unresolved'),
+          t.Literal('unsupported'),
+        ]),
+        noteState: t.Union([t.Literal('pending'), t.Literal('applied'), t.Literal('failed'), t.Literal('unsupported')]),
+        orderState: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unsupported'),
+        ]),
+        outcomeReason: nullableText,
+        outcome: t.Union([
+          t.Literal('pending'),
+          t.Literal('applied'),
+          t.Literal('failed'),
+          t.Literal('unresolved'),
+          t.Literal('unsupported'),
+          t.Literal('partial'),
+        ]),
+      },
+      closed,
+    );
+    return t.Object(
       {
         ...rootPageFields(),
         collection: t.Union([t.Object({ id, visibility: t.Literal('private') }, closed), t.Null()]),
         outcomes: t.Array(outcome),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 /** Elysia checks each JSONB-derived result against the declared response schema before sending it. */
 function responseValue<S extends TSchema>(_schema: S, value: unknown): Static<S> {

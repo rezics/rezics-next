@@ -223,51 +223,53 @@ const anilistEvidenceRecord = t.Object(
   { section: t.Literal('anilistEvidence'), upload_id: text, ordinal: t.Integer({ minimum: 0 }), evidence: t.Unknown() },
   closed,
 );
-const hostedReadingFields = {
-  section: t.Literal('hostedReading'),
-  subject_id: text,
-  subject_id_reference: t.Object({ id: text, href: text }, closed),
-  catalogue_id: text,
-  publication_revision_id: text,
-  occurrence_id: text,
-  target_revision_id: hostedReadingId,
-  target_sha256: hostedReadingDigest,
-  bodyLanguage: t.Optional(nullable),
-  document_block_id: nullable,
-  document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
-  revision: text,
-  changed_at: text,
-};
-const hostedReadingRecord = t.Union([
-  t.Object({ ...hostedReadingFields, target_post_id: hostedReadingId }, closed),
-  t.Object({ ...hostedReadingFields, target_document_id: hostedReadingId }, closed),
-]);
-const exportRecord = t.Union([
-  nativeRecord,
-  t.Object(
-    {
-      section: t.Literal('occurrences'),
-      member_id: text,
-      collection_id: text,
-      target: collectionTargetSchema(),
-      subject_id: nullable,
-      subject_id_reference: t.Optional(t.Object({ id: text, href: text }, closed)),
-      note: nullable,
-      ordinal_key: text,
-      member_revision: text,
-      added_at: text,
-    },
-    closed,
-  ),
-  hostedReadingRecord,
-  annotationRecord,
-  provenanceRecord,
-  journalRecord,
-  vndbUploadRecord,
-  anilistUploadRecord,
-  vndbEvidenceRecord,
-  anilistEvidenceRecord,
-]);
+function exportRecord() {
+  const hostedReadingFields = {
+    section: t.Literal('hostedReading'),
+    subject_id: text,
+    subject_id_reference: t.Object({ id: text, href: text }, closed),
+    catalogue_id: text,
+    publication_revision_id: text,
+    occurrence_id: text,
+    target_revision_id: hostedReadingId,
+    target_sha256: hostedReadingDigest,
+    bodyLanguage: t.Optional(nullable),
+    document_block_id: nullable,
+    document_offset: t.Union([t.Integer({ minimum: 0, maximum: 2097152 }), t.Null()]),
+    revision: text,
+    changed_at: text,
+  };
+  const hostedReadingRecord = t.Union([
+    t.Object({ ...hostedReadingFields, target_post_id: hostedReadingId }, closed),
+    t.Object({ ...hostedReadingFields, target_document_id: hostedReadingId }, closed),
+  ]);
+  return t.Union([
+    nativeRecord,
+    t.Object(
+      {
+        section: t.Literal('occurrences'),
+        member_id: text,
+        collection_id: text,
+        target: collectionTargetSchema(),
+        subject_id: nullable,
+        subject_id_reference: t.Optional(t.Object({ id: text, href: text }, closed)),
+        note: nullable,
+        ordinal_key: text,
+        member_revision: text,
+        added_at: text,
+      },
+      closed,
+    ),
+    hostedReadingRecord,
+    annotationRecord,
+    provenanceRecord,
+    journalRecord,
+    vndbUploadRecord,
+    anilistUploadRecord,
+    vndbEvidenceRecord,
+    anilistEvidenceRecord,
+  ]);
+}
 function finalManifest() {
   return memoizedValue(finalManifest, () =>
     t.Object(
@@ -287,7 +289,7 @@ function pageSchema() {
       {
         exportId: text,
         state,
-        records: t.Array(exportRecord, { maxItems: 16 }),
+        records: t.Array(exportRecord(), { maxItems: 16 }),
         next: nullable,
         manifest: t.Union([finalManifest(), t.Null()]),
       },

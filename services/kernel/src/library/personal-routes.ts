@@ -148,10 +148,6 @@ const copyConditionValueSchema = t.Union([
   t.Literal('fair'),
   t.Literal('poor'),
 ]);
-// A single enum preserves the explicit clear value through OpenAPI conversion.
-const copyConditionInputSchema = t.Unsafe<(typeof COPY_CONDITION_CHOICES)[number]['id'] | null>({
-  enum: [...COPY_CONDITION_CHOICES.map(({ id }) => id), null],
-});
 function pageQuery() {
   return memoizedValue(pageQuery, () => ({
     ...viewQuery,
@@ -189,12 +185,6 @@ function copyInventorySchema() {
   );
 }
 const recordAudience = t.Union([t.Literal('private'), t.Literal('public')]);
-const recordSelection = {
-  scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
-  state: t.Optional(stateInput()),
-  profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
-  cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-};
 function profileRecordResponse() {
   return t.Object(
     {
@@ -313,17 +303,23 @@ function copyPlatformFields() {
   };
 }
 function copyFields() {
-  return memoizedValue(copyFields, () => ({
-    ...copyPlatformFields(),
-    status: t.Optional(statusInput()),
-    location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-    source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
-    acquiredOn: t.Optional(nullable),
-    disposedOn: t.Optional(nullable),
-    note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
-    mediaCondition: t.Optional(copyConditionInputSchema),
-    packagingCondition: t.Optional(copyConditionInputSchema),
-  }));
+  return memoizedValue(copyFields, () => {
+    // A single enum preserves the explicit clear value through OpenAPI conversion.
+    const copyConditionInputSchema = t.Unsafe<(typeof COPY_CONDITION_CHOICES)[number]['id'] | null>({
+      enum: [...COPY_CONDITION_CHOICES.map(({ id }) => id), null],
+    });
+    return {
+      ...copyPlatformFields(),
+      status: t.Optional(statusInput()),
+      location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+      acquiredOn: t.Optional(nullable),
+      disposedOn: t.Optional(nullable),
+      note: t.Optional(t.Union([t.String({ maxLength: 1000 }), t.Null()])),
+      mediaCondition: t.Optional(copyConditionInputSchema),
+      packagingCondition: t.Optional(copyConditionInputSchema),
+    };
+  });
 }
 const copyConditionDisplaySchema = t.Union([
   t.Object({ state: t.Literal('not_recorded') }, closed),
@@ -1132,6 +1128,12 @@ function followView({ targetId, targetType, state, reason, updatedAt, accountId 
 
 /** Private account-owned library transport. Domain commands retain authorization and receipts. */
 export function personalLibraryRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const recordSelection = {
+    scope: t.Optional(t.Union([t.Literal('everything'), t.Literal('tracked')])),
+    state: t.Optional(stateInput()),
+    profileId: t.Optional(t.String({ minLength: 1, maxLength: 256 })),
+    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+  };
   const config = () => ({ ...dependencies, access: dependencies.access() });
   const entries = () => createEntryCommands(config());
   const corrections = () =>

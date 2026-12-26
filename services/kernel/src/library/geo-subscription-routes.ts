@@ -37,23 +37,6 @@ const receipt = t.Object(
 );
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
 const responseHeaders = { [SESSION_HEADER]: t.String() };
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_argument'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  422: problemSchema('idempotency_conflict', 'too_many_events'),
-  500: problemSchema('internal_error'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-    'deadline_exceeded',
-  ),
-};
-
 function detail(operation: 'list' | 'read' | 'create' | 'update' | 'delete', write = false) {
   return {
     operationId: `geo_subscription.${operation}`,
@@ -85,6 +68,22 @@ export function geoSubscriptionRoutes(
   app: ReturnType<typeof createApp>,
   subscriptions: () => ReturnType<typeof createGeoSubscriptionCommands>,
 ) {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_argument'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    422: problemSchema('idempotency_conflict', 'too_many_events'),
+    500: problemSchema('internal_error'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+      'deadline_exceeded',
+    ),
+  };
   return app
     .get(
       '/v1/geo/subscriptions',

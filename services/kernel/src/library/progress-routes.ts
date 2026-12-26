@@ -86,7 +86,6 @@ type Dependencies = {
 };
 
 const closed = { additionalProperties: false } as const;
-const hostedProgressSource = hostedChapterAddressSchema({});
 const id = t.String({ format: 'uuid' });
 const nullableString = t.Union([t.String(), t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
@@ -417,6 +416,7 @@ async function mapped<T>(run: () => Promise<T>, denied: 'forbidden' | 'not_found
 
 /** HTTP transport for private progress sessions and their public published snapshots. */
 export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const hostedProgressSource = hostedChapterAddressSchema({});
   const { operations, ...runtimeDependencies } = dependencies;
   const config = () => ({ ...runtimeDependencies, access: runtimeDependencies.access() });
   const { pool, tokens, clock } = runtimeDependencies;
