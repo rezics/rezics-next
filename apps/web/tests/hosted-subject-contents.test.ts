@@ -83,6 +83,35 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
   expect(paths.at(-1)).toBe(`/v1/subjects/${ids.author}/hostedCatalogues`);
 });
 
+test('Read offers the story route only for the exact interactive edition and otherwise opens the first chapter', async () => {
+  const { catalogueId, revisionId, kind, sourceRevisionId } = catalogue;
+  const release = { catalogueId, revisionId, kind, sourceRevisionId };
+  let storyRevision: string | null = revisionId;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+      if (pathname.endsWith('/hostedCatalogues'))
+        return Response.json({ subjectId: ids.author, items: [catalogue], nextCursor: null });
+      if (pathname.endsWith('/children'))
+        return Response.json({ ...release, items: [{ ...chapter, parentId: null }], nextCursor: null });
+      return Response.json(
+        storyRevision ? { ...release, revisionId: storyRevision, gamebookEntryId: ids.reused } : release,
+      );
+    },
+  });
+  const action = () => resolveSubjectBookAction(client, null, ids.author, 'en', new AbortController().signal);
+  expect(await action()).toEqual({
+    chapter: hostedBookHref(ids.catalogue, 'en', { view: 'contents', release: ids.release, subject: ids.author }),
+    resume: false,
+  });
+  for (storyRevision of [ids.currentRelease, null]) {
+    expect(await action()).toEqual({
+      chapter: hostedSubjectChapterHref(ids.author, catalogue, { ...chapter, parentId: null }, null, 'en'),
+      resume: false,
+    });
+  }
+});
+
 test('the Subject outline requests one exact bounded branch and rejects mismatched pages', async () => {
   const cursor = 'branch:/+page=2';
   const withheld = {

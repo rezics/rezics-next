@@ -177,6 +177,59 @@ test('the contents page owns one chapter outline in its reading canvas', async (
   await waitForChapter('The keeper opened the eastern shutters.');
 });
 
+test('the story route protects previews and distinguishes two visits to the same passage', async () => {
+  const { GamebookContents } = await import('../src/narrata/contents/tabs');
+  const { StoryRoute } = await import('../src/narrata/contents/route');
+  const { hostedBookAddressHref } = await import('../src/books/reader/address');
+  const book = createIllustrativeHostedBook('nested', true);
+  const href = hostedBookAddressHref(await book.harborChapter(), 'en');
+  const revisit = mock((_step: number) => {});
+  const offer = { id: 'quay', label: 'Follow the tide', target: ids.harbor };
+  const scene = { id: ids.first, title: 'The signal desk' };
+  const renderContents = (revealed: boolean) => (address: ReturnType<typeof book.contents>, chapters: ReactNode) => (
+    <GamebookContents
+      address={address}
+      locale="en"
+      route={
+        <StoryRoute
+          locale="en"
+          steps={[
+            { ...scene, step: 4, choices: [{ id: 'wait', label: 'Wait until dawn', taken: true, target: scene.id }] },
+            { ...scene, step: 9, choices: [offer] },
+          ]}
+          currentStep={9}
+          busy={false}
+          onRevisit={revisit}
+          revealedNodes={new Map([[ids.harbor, { id: ids.harbor, title: 'A hidden harbor', href, choices: [] }]])}
+          revealed={revealed}
+          onReveal={() => {}}
+          onExpand={() => {}}
+        />
+      }
+    >
+      {chapters}
+    </GamebookContents>
+  );
+  const render = await mount(book.source, book.contents(), { renderContents: renderContents(false) });
+  const route = () => host.querySelector<HTMLElement>('[data-slot="story-route"]')!;
+  expect(route().textContent).not.toContain('A hidden harbor');
+  expect(route().querySelector('a')).toBeNull();
+  await render({ renderContents: renderContents(true) });
+  const link = route().querySelector<HTMLAnchorElement>('a')!;
+  expect(link.getAttribute('href')).toBe(href);
+  expect(link.target).toBe('_blank');
+  expect(revisit).not.toHaveBeenCalled();
+  const visits = [...route().querySelectorAll('button')].filter((node) => node.textContent?.includes(scene.title));
+  expect(visits).toHaveLength(2);
+  await click(visits[0]!);
+  await click(visits[1]!);
+  expect(revisit.mock.calls).toEqual([[4], [9]]);
+  const exact = { ...book.contents(ids.nested), selection: (await book.chapter(true)).selection };
+  await render({ address: exact, renderContents: renderContents(false) });
+  await waitForReader(() => host.querySelector('[data-slot="book-outline"]'), 'chapter return');
+  expect(host.querySelector('[data-slot="story-route"]')).toBeNull();
+});
+
 test('offline reading keeps local text and display while the live session and navigation are unavailable', async () => {
   const book = createIllustrativeHostedBook();
   const chapter = await book.chapter();
