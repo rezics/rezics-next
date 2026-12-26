@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { mountedSuite } from './owned-application-review-fixture';
 import { expect, test } from 'bun:test';
 import { flushSync } from 'react-dom';
@@ -47,8 +48,8 @@ test('public identity, ordered capabilities, duplicate names and local disclosur
   ).toEqual([
     m.auth_owned_details_for({ name: 'Reading companion', identifier: 'same-1' }),
     m.auth_owned_details_for({ name: 'Reading companion', identifier: 'same-2' }),
-    m.auth_owned_details_for({ name: m.auth_inventory_unnamed(), identifier: longId }),
-    m.auth_owned_details_for({ name: '<b>読書</b>', identifier: 'literal' }),
+    m.auth_owned_details_for({ name: m.auth_inventory_unnamed(), identifier: shortenIdentifier(longId) }),
+    m.auth_owned_details() + ' · <b>読書</b>',
   ]);
   expect(text()).toContain(m.auth_owned_description());
   await expand(2);

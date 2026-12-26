@@ -1,8 +1,9 @@
+import { fallbackFieldName } from './field-name';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import {
   AlertDialog,
@@ -53,6 +54,7 @@ function ContributionLifecycleLive({
   landmarkLabel,
   restoreOnly = false,
   subjectLabel,
+  candidatePeers,
   recoveryLinks,
   onClose,
 }: {
@@ -64,6 +66,7 @@ function ContributionLifecycleLive({
   landmarkLabel?: string;
   restoreOnly?: boolean;
   subjectLabel?: string | null;
+  candidatePeers?: readonly string[];
   recoveryLinks?: ReactNode;
   onClose?: () => void;
 }) {
@@ -387,15 +390,7 @@ function ContributionLifecycleLive({
             <div className="min-w-0 border-t pt-3 text-sm leading-relaxed">
               <p id={recoveryHintId}>{m.rwlifecyclepath_match({}, o)}</p>
               <div className="flex min-w-0 flex-wrap items-start gap-x-5">
-                <NativeDisclosure label={m.catalogue_statement_id({}, o)}>
-                  <code
-                    dir="ltr"
-                    tabIndex={0}
-                    className="block max-w-full select-all wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    {address.candidate}
-                  </code>
-                </NativeDisclosure>
+                <ResourceIdentifier label={m.catalogue_statement_id({}, o)} value={address.candidate} locale={locale} />
                 <a
                   href={`/${locale}/my/withdrawn-proposals`}
                   aria-describedby={recoveryHintId}
@@ -432,12 +427,24 @@ function ContributionLifecycleLive({
               <AlertDialogDescription className="min-w-0 [overflow-wrap:anywhere]">
                 {restoreOnly && (
                   <span className="mb-3 grid min-w-0 gap-1 text-foreground">
-                    <bdi className="font-medium">{subjectLabel || address.id}</bdi>
-                    <span>{m.candidate_field({}, o)} <bdi>{address.property}</bdi></span>
-                    <span className="text-xs text-muted-foreground">
-                      {m.rwproposalback_id({}, o)}
-                      <bdi className="block" dir="ltr">{address.candidate}</bdi>
+                    {subjectLabel ? (
+                      <bdi className="font-medium">{subjectLabel}</bdi>
+                    ) : (
+                      <ResourceIdentifier
+                        value={address.id}
+                        label={m.specialist_identity_subject_id({}, o)}
+                        locale={locale}
+                      />
+                    )}
+                    <span>
+                      {m.candidate_field({}, o)} <bdi>{fallbackFieldName(address.property, locale)}</bdi>
                     </span>
+                    <ResourceIdentifier
+                      value={address.candidate}
+                      peers={candidatePeers}
+                      label={m.rwproposalback_id({}, o)}
+                      locale={locale}
+                    />
                   </span>
                 )}
                 {confirmation?.operation === 'delete'
@@ -446,9 +453,7 @@ function ContributionLifecycleLive({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter className="min-w-0 max-md:gap-y-5 pointer-coarse:gap-y-5 sm:flex-wrap">
-              <AlertDialogCancel
-                className="ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
+              <AlertDialogCancel className="ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
                 {m.candidate_cancel({}, o)}
               </AlertDialogCancel>
               <AlertDialogAction

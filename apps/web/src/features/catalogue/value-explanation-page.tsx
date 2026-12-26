@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowLeft, Link2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -510,20 +511,14 @@ export function ValueExplanationPage({
           </nav>
           <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
             <dl className="mt-4 space-y-3 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-              <div>
-                <dt>{m.creator_editions_subject({}, o)}</dt>
-                <dd>{page.id}</dd>
-              </div>
+              <IdentifierDetail label={m.creator_editions_subject({}, o)} value={page.id} locale={locale} />
               <div>
                 <dt>{m.context_title({}, o)}</dt>
                 <dd>{page.context}</dd>
               </div>
               {statement && (
                 <>
-                  <div>
-                    <dt>{m.catalogue_statement_id({}, o)}</dt>
-                    <dd>{statement.id}</dd>
-                  </div>
+                  <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={statement.id} locale={locale} />
                   <div>
                     <dt>{page.propertyLabel.text || m.subject_value_unlabelled({}, o)}</dt>
                     <dd>{statement.property.id}</dd>
@@ -532,10 +527,11 @@ export function ValueExplanationPage({
                     <dt>{m.value_proposal_revision({}, o)}</dt>
                     <dd>{m.changes_revision({ revision: String(statement.rezics.revision) }, o)}</dd>
                   </div>
-                  <div>
-                    <dt>{m.value_proposal_release({}, o)}</dt>
-                    <dd>{statement.rezics.release}</dd>
-                  </div>
+                  <IdentifierDetail
+                    label={m.value_proposal_release({}, o)}
+                    value={statement.rezics.release}
+                    locale={locale}
+                  />
                 </>
               )}
               {competition?.kind === 'returned' && (
@@ -544,10 +540,11 @@ export function ValueExplanationPage({
                     <dt>{m.value_decision({}, o)}</dt>
                     <dd>{m.value_candidate_revision({ revision: String(competition.revision) }, o)}</dd>
                   </div>
-                  <div>
-                    <dt>{m.value_proposal_release({}, o)}</dt>
-                    <dd>{competition.release}</dd>
-                  </div>
+                  <IdentifierDetail
+                    label={m.value_proposal_release({}, o)}
+                    value={competition.release}
+                    locale={locale}
+                  />
                 </>
               )}
             </dl>

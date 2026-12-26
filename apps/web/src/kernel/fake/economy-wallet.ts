@@ -208,7 +208,7 @@ export const routes: FakeRoute[] = [
       )
         return;
       const handle = new URL(request.url).searchParams.get('handle');
-      return handle === recipient.handle ? { status: 200, ...recipient } : { status: 404 };
+      return handle === recipient.handle ? { status: 200, __responseBody: recipient } : { status: 404 };
     },
   },
   {
@@ -225,7 +225,7 @@ export const routes: FakeRoute[] = [
         return;
       const transfer = fixture.transfer;
       const body = (await request.json()) as { recipientId?: string; amount?: string };
-      const key = request.headers.get('idempotency-key');
+      const key = JSON.parse(request.headers.get('idempotency-key') ?? 'null') as string | null;
       if (!key || body.recipientId !== recipient.id || body.amount !== amount) return { status: 400 };
       if (transfer.operationId) {
         return transfer.operationId === key ? { status: 200, operationId: key, transactionId } : { status: 422 };

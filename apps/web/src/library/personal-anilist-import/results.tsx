@@ -1,6 +1,6 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import { ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
+import { ImportDetails, ImportEmpty, ImportTarget } from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import { ImportSourceOutcome } from '../rich-private-entry/source-confirm';
 import type { AniListOutcome, AniListRow, AniListRowMeta } from './contract';
@@ -229,17 +229,22 @@ export function AniListLabelResult({
         {outcomes.map((item) => (
           <li key={item.key} data-anilist-label-outcome={item.status}>
             <p>
-              {item.key} · {m.library_anilist_labels_outcome({ status: item.status })}
+              {labels.review?.items.find((source) => source.key === item.key)?.value} ·{' '}
+              {m.library_anilist_labels_outcome({ status: item.status })}
             </p>
-            {item.label ? (
-              <p>
-                {m.library_anilist_labels_native_label()} · {item.label.id} · {item.label.revision}
-              </p>
-            ) : null}
-            {item.assignment ? (
-              <p>
-                {m.library_anilist_labels_assignment()} · {item.assignment.id} · {item.assignment.revision}
-              </p>
+            {item.label || item.assignment ? (
+              <ImportDetails>
+                {item.label ? (
+                  <p>
+                    {m.library_anilist_labels_native_label()} · {item.label.id} · {item.label.revision}
+                  </p>
+                ) : null}
+                {item.assignment ? (
+                  <p>
+                    {m.library_anilist_labels_assignment()} · {item.assignment.id} · {item.assignment.revision}
+                  </p>
+                ) : null}
+              </ImportDetails>
             ) : null}
             {item.reason ? <p>{item.reason}</p> : null}
           </li>
@@ -249,10 +254,13 @@ export function AniListLabelResult({
         .filter(([, work]) => work.label && !work.outcome)
         .map(([index, work]) => (
           <div key={index}>
-            <p>
-              {labels.review?.items[Number(index)]?.key} · {m.library_anilist_labels_native_label()} · {work.label!.id}{' '}
-              · {work.label!.revision}
-            </p>
+            <p>{labels.review?.items[Number(index)]?.value}</p>
+            <ImportDetails>
+              <p>
+                {labels.review?.items[Number(index)]?.key} · {m.library_anilist_labels_native_label()} ·{' '}
+                {work.label!.id} · {work.label!.revision}
+              </p>
+            </ImportDetails>
             <p role="status">{m.library_anilist_labels_incomplete()}</p>
           </div>
         ))}
@@ -260,9 +268,7 @@ export function AniListLabelResult({
       {row.currentLabels ? (
         <ul>
           {row.currentLabels.map((item) => (
-            <li key={item.id}>
-              {item.name} · {item.labelId} · {item.id} · {item.revision}
-            </li>
+            <li key={item.id}>{item.name}</li>
           ))}
         </ul>
       ) : (

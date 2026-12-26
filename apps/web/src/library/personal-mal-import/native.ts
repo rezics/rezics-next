@@ -1,3 +1,4 @@
+import { readSubjectLabelAssignments } from '../subject-labels.ts';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../../session/reading-policy';
 import { archiveTransportLost } from '../archive-entry-recovery/native';
@@ -259,12 +260,12 @@ export function kernelMalPort(
     async assignments(subjectId) {
       const session = await withSession(request, sessionEnv, originConfigured);
       if ('kind' in session) return session;
-      const result = await client.libraryLabelAssignments.get({
-        query: { subjectId, limit: 32 },
-        headers: headers(session.authorization),
-      });
-      if (result.error) return failure(result.status, result.error.value);
-      return { kind: 'assignments', assignments: result.data.assignments };
+      try {
+        const assignments = await readSubjectLabelAssignments(client, subjectId, session.authorization);
+        return { kind: 'assignments', assignments: assignments.map((item) => ({ ...item, subjectId })) };
+      } catch {
+        return { kind: 'unavailable' };
+      }
     },
     async preview(command) {
       const result = await call(

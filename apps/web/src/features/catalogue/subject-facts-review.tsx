@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { candidateContext } from './candidate-context';
 import { pageText } from '../pages/data';
+import { StatementReadingProvider, useStatementReading, type StatementReadingPort } from './statement-reading';
 import { StatementSummary } from './statement-summary';
 import { statementInput } from './statement-editor';
 import {
@@ -202,6 +203,7 @@ export function FactReviewIdentity({ read, locale }: { read: FactsCurrent; local
 }
 
 export function FactsChangedReview({
+  proposedReading,
   comparison,
   items,
   read,
@@ -211,6 +213,7 @@ export function FactsChangedReview({
   returnTargets = false,
 }: {
   comparison?: RefObject<HTMLElement | null>;
+  proposedReading?: StatementReadingPort | undefined;
   items: ChangedFactView[];
   read: FactsCurrent;
   locale: string;
@@ -218,6 +221,7 @@ export function FactsChangedReview({
   onJump: (holder: string) => void;
   returnTargets?: boolean;
 }) {
+  const reading = useStatementReading();
   const o = { locale: locale as never };
   return (
     <section
@@ -259,7 +263,7 @@ export function FactsChangedReview({
                   {label}
                 </ContentItemHeading>
                 <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
-                  <div className="min-w-0 space-y-2">
+                  <section aria-label={m.facts_review_current({}, o)} className="min-w-0 space-y-2">
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
                     {existing.map((value, index) => (
                       <div key={value.id} className="min-w-0 space-y-2 wrap-anywhere">
@@ -279,11 +283,13 @@ export function FactsChangedReview({
                         {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
                       </p>
                     )}
-                  </div>
-                  <div className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
+                  </section>
+                  <section aria-label={proposed} className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
                     <h4 className="text-sm font-semibold">{proposed}</h4>
-                    <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
-                  </div>
+                    <StatementReadingProvider port={proposedReading ?? reading}>
+                      <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
+                    </StatementReadingProvider>
+                  </section>
                 </div>
                 <Button
                   type="button"

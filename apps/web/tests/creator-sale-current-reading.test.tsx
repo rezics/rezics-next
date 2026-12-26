@@ -1,4 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
@@ -298,7 +299,13 @@ test('received-page review keeps exact identities, bounded selections and origin
       await act(async () => rows()[i]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
     expect(rows()[3]!.querySelector<HTMLInputElement>('input[type=checkbox]')!.disabled).toBe(true);
     await act(async () => host.querySelector<HTMLElement>('[data-slot="native-disclosure"] summary')!.click());
-    await choose('creator-sales-review-offer', creatorSaleFixture.offerId);
+    await choose(
+      'creator-sales-review-offer',
+      shortenIdentifier(
+        creatorSaleFixture.offerId,
+        sales.map((sale) => sale.offerId),
+      ),
+    );
     expect(rows()).toHaveLength(2);
     expect(host.textContent).toContain('Showing 2 of 4 sales');
     expect(host.textContent).toContain('1 selected sales are outside the current page view');
@@ -315,7 +322,10 @@ test('received-page review keeps exact identities, bounded selections and origin
     await click('Close comparison');
     await click('Reset page view');
     expect(rows()).toHaveLength(4);
-    rows().forEach((row, i) => expect(row.textContent).toContain(sales[i]!.orderId));
+    rows().forEach((row, i) => {
+      expect(row.querySelector('[id^="inspect-sale-"]')?.id).toBe(`inspect-sale-${sales[i]!.orderId}`);
+      expect(row.textContent).not.toContain(sales[i]!.orderId);
+    });
     expect(host.textContent).toContain('3 of 3 sale references selected');
     await act(async () => root.render(<CreatorSalesPage page={{ ...page }} source={{}} locale="en" />));
     expect(host.textContent).toContain('0 of 3 sale references selected');

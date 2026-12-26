@@ -107,8 +107,10 @@ test('supplied rows keep their order and mount fields only for the deliberately 
   try {
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(
-      [...view.host.querySelectorAll('li')].map((item) => item.textContent!.includes(page.items[0]!.loan.copyId)),
-    ).toEqual([true, false, false]);
+      [...view.host.querySelectorAll('li a[href*="/library/copies/"]')].map((link) =>
+        link.getAttribute('href')?.split('?')[0]?.split('/').at(-1),
+      ),
+    ).toEqual(page.items.map((item) => item.loan.copyId));
     const review = button(view.host, m.library_loans_inspect());
     await click(review);
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
@@ -339,8 +341,8 @@ test('identical edition and borrower rows keep the second copy and loan together
     const review = button(view.host, m.library_loans_inspect(), 1);
     const identity = document.getElementById(review.getAttribute('aria-describedby')!)!;
     expect(identity.textContent).toContain('Blue cloth binding');
-    expect(identity.textContent).toContain(other.copyId);
-    expect(identity.textContent).toContain(other.id);
+    expect(identity.textContent).not.toContain(other.copyId);
+    expect(identity.textContent).not.toContain(other.id);
     await click(review);
     const mark = button(view.host, m.library_loans_return());
     await click(mark);

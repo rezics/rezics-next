@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
 import type { Locator, Page, Route } from 'playwright';
@@ -116,14 +117,20 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
     const sellerPage = sellerSession.continueOnPage();
     await open(sellerPage, stack, marketPage);
     const sell = sellerPage.getByRole('region', { name: 'Sell an item', exact: true });
+    await sell.getByText('Find by item code', { exact: true }).click();
     await sell.getByLabel('Owned item ID', { exact: true }).fill(itemId);
     await sell.getByRole('button', { name: 'Find item', exact: true }).click();
-    await sell.getByLabel('Payment asset ID', { exact: true }).fill(assetId);
-    await sell.getByLabel('Price in minor units', { exact: true }).fill(amount);
+    await sell.getByRole('combobox', { name: 'Payment asset' }).click();
+    await sellerPage.getByRole('option', { name: assetId, exact: true }).click();
+    await sell.getByLabel(`Price in ${assetId}`, { exact: true }).fill(amount);
+    await sell.getByRole('button', { name: 'Review listing', exact: true }).click();
+    await expectPage(sell.getByText(shortenIdentifier(itemId), { exact: true })).toBeVisible();
     await sell.getByRole('button', { name: 'List item', exact: true }).click();
-    const listing = fact(sell, 'Listing ID');
-    await expectPage(listing).toHaveText(/^[0-9a-f]{64}$/u);
-    const listingId = await listing.innerText();
+    await expectPage(sell.getByRole('button', { name: 'Cancel listing' })).toBeVisible();
+    const {
+      listing: { listingId },
+    } = await read<{ listing: { listingId: string } }>(stack, itemPath, 'bob');
+    await expectPage(sell.getByText(shortenIdentifier(listingId), { exact: true })).toBeVisible();
     const listingPath = `${marketApi}/listings/${listingId}`;
     expect(await read(stack, listingPath, 'alice')).toMatchObject({
       listingId,
@@ -140,9 +147,11 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
     const buyerPage = buyerSession.continueOnPage();
     await open(buyerPage, stack, marketPage);
     const openListings = buyerPage.getByRole('region', { name: 'Open listings', exact: true });
-    const offer = openListings.getByRole('listitem').filter({ has: buyerPage.getByText(itemId, { exact: true }) });
+    const offer = openListings
+      .getByRole('listitem')
+      .filter({ has: buyerPage.getByText(shortenIdentifier(itemId), { exact: true }) });
     await offer.getByRole('button', { name: 'Review purchase', exact: true }).click();
-    await expectPage(fact(offer, `${assetId} minor units`)).toHaveText(amount);
+    await expectPage(fact(offer, 'Price')).toHaveText(`${amount} ${assetId}`);
 
     const serverAction = '**/_serverFn/**';
     let first: { body: string; status: number } | undefined;
@@ -195,7 +204,7 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
       await retry.click();
       await expectAddress(buyerPage, new URL(`${marketPage}&receipt=${tradeId}`, stack.web));
       const selected = buyerPage.getByRole('region', { name: 'Selected trade', exact: true });
-      await expectPage(fact(selected, 'Trade receipt')).toHaveText(tradeId);
+      await expectPage(selected.getByText(shortenIdentifier(tradeId), { exact: true })).toBeVisible();
       await expectPage(selected.getByText('Completed', { exact: true })).toBeVisible();
       expect(replayBody).toBe(first?.body);
       await stack.syncKernelRequests();
@@ -211,7 +220,18 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
 
     const receiptPath = `${marketPage}&receipt=${tradeId}`;
     const tradePath = `${tradesPath}/${tradeId}`;
-    const receipt = { tradeId, listingId, status: 'completed', assetId, amount, fee: '0', sellerNet: amount };
+    const receipt = {
+      tradeId,
+      listingId,
+      itemId,
+      itemName: itemId,
+      scale: 0,
+      status: 'completed',
+      assetId,
+      amount,
+      fee: '0',
+      sellerNet: amount,
+    };
     // Match the ledger operations to the transaction UUIDs projected into the two Wallet statements.
     const captureOperation = `market:escrow_funds:${tradeId}`;
     const proceedsOperation = `market:release_proceeds:${tradeId}:seller`;
@@ -251,14 +271,14 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
       await open(page, stack, marketPage);
       const history = page.getByRole('region', { name: 'Your item trades', exact: true });
       await expectPage(history.getByRole('listitem')).toHaveCount(1);
-      await history.getByRole('link', { name: tradeId, exact: true }).click();
+      await history.getByRole('link', { name: shortenIdentifier(itemId), exact: true }).click();
       await expectAddress(page, new URL(receiptPath, stack.web));
       const selected = page.getByRole('region', { name: 'Selected trade', exact: true });
       await expectPage(selected.getByText('Completed', { exact: true })).toBeVisible();
-      await expectPage(fact(selected, 'Trade receipt')).toHaveText(tradeId);
-      await expectPage(fact(selected, `${assetId} minor units`)).toHaveText(amount);
-      await expectPage(fact(selected, `${assetId} fee in minor units`)).toHaveText('0');
-      await expectPage(fact(selected, 'Seller proceeds in minor units')).toHaveText(amount);
+      await expectPage(selected.getByText(shortenIdentifier(tradeId), { exact: true })).toBeVisible();
+      await expectPage(fact(selected, 'Price')).toHaveText(`${amount} ${assetId}`);
+      await expectPage(fact(selected, 'Fee')).toHaveText(`0 ${assetId}`);
+      await expectPage(fact(selected, 'Seller proceeds')).toHaveText(`${amount} ${assetId}`);
 
       const { entries } = await read<WalletStatement>(stack, `/v1/economy/wallets/${assetId}/statement`, persona);
       expect(entries.filter((entry) => entry.postedDelta !== '0' && entry.kind !== 'issue')).toEqual([
@@ -272,18 +292,26 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
       await expectPage(fact(balance, 'Posted')).toHaveText(posted);
       await expectPage(fact(balance, 'Held')).toHaveText('0');
       const statement = page.getByRole('region', { name: `${assetId} statement`, exact: true });
-      const entry = statement
-        .getByRole('listitem')
-        .filter({ has: page.getByText(posting.operationId, { exact: true }) });
+      const operation = shortenIdentifier(posting.operationId);
+      if ('transactionId' in posting) {
+        await statement.locator(`a[href*="transaction=${posting.transactionId}"]`).click();
+      } else {
+        await statement.locator('details').filter({ hasText: operation }).locator('summary').click();
+      }
+      const entry = statement.getByRole('listitem').filter({ has: page.getByText(operation, { exact: true }) });
       await expectPage(entry).toHaveCount(1);
-      await expectPage(fact(entry, 'Posted change')).toHaveText(posting.postedDelta);
-      await expectPage(fact(entry, 'Held change')).toHaveText(posting.heldDelta);
+      await expectPage(fact(entry, 'Posted change')).toHaveText(
+        posting.kind === 'transfer' ? '+' + posting.postedDelta : posting.postedDelta,
+      );
+      if (posting.heldDelta !== '0') await expectPage(fact(entry, 'Held change')).toHaveText(posting.heldDelta);
+      else await expectPage(fact(entry, 'Held change')).toHaveCount(0);
       await page.close();
     }
 
     expect(await market.item.readItem(itemId)).toMatchObject({ holderId: buyer.accountId, generation: 2n });
     expect(await read(stack, itemPath, 'alice')).toEqual({
       itemId,
+      itemName: itemId,
       generation: '2',
       marketable: true,
       reserved: false,
@@ -300,7 +328,7 @@ nativeTest('buyer and seller reopen one fixed-price trade after a lost purchase 
     await open(outsiderPage, stack, receiptPath);
     await expectPage(outsiderPage.getByRole('alert')).toContainText('This page or record is unavailable.');
     await expectPage(outsiderPage.getByRole('region', { name: 'Selected trade', exact: true })).toHaveCount(0);
-    await expectPage(outsiderPage.getByText(tradeId, { exact: true })).toHaveCount(0);
+    await expectPage(outsiderPage.getByText(shortenIdentifier(tradeId), { exact: true })).toHaveCount(0);
   } finally {
     await pool.end();
   }

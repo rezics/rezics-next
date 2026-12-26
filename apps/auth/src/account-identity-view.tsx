@@ -1,5 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { PrivateAccount } from './private-account';
+import { AccountDisclosure, PrivateAccount, AccountIdentifier } from './private-account';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
 import type { AccountIdentityState } from './account-identity';
@@ -40,7 +39,7 @@ export function AccountIdentitySummary({
                 accountId={accountId}
                 email={email}
                 label={email && <span aria-hidden="true">{m.auth_account_identity_heading()}</span>}
-                fallback={<bdi dir="ltr">{accountId}</bdi>}
+                fallback={<AccountIdentifier accountId={accountId} />}
               />
               <span className="mt-1 block text-sm font-normal text-muted-foreground">
                 {m.auth_account_identity_security_target()}
@@ -51,14 +50,7 @@ export function AccountIdentitySummary({
           m.auth_account_identity_checking()
         )}
       </p>
-      {email ? (
-        <details>
-          <NativeDisclosureSummary className="auth-disclosure">
-            {m.auth_account_identity_details()}
-          </NativeDisclosureSummary>
-          <p>{m.auth_account_identity_account_id({ accountId })}</p>
-        </details>
-      ) : null}
+      {email ? <AccountDisclosure accountId={accountId} /> : null}
       {state.kind === 'unavailable' ? (
         <Button type="button" variant="outline" onClick={retry}>
           {m.auth_account_identity_retry()}

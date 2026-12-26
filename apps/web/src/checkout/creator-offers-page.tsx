@@ -2,7 +2,9 @@ import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { startTrail, advanceTrail, type PageTrail } from '../search/visited-pages';
 import { useRouter } from '@tanstack/react-router';
 import { FullOfferTitle } from './full-offer-title';
-import { distinctOfferTitle, offerScope, historyReference } from './offer-identity';
+import { distinctOfferTitle, offerScope } from './offer-identity';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { CreatorCommerceNavigation } from './creator-commerce-navigation';
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -543,12 +545,22 @@ export function CreatorOffersPage({
           ...Object.values(retained).filter((offer) => !page.offers.some((current) => current.id === offer.id)),
         ]
       : [];
+  const peers = identityPeers(
+    offers,
+    (offer) => offer.id,
+    (offer) => [
+      offer.title,
+      offer.state,
+      offer.revision,
+      offerScope(offer),
+      offer.contentEdition?.source.licence,
+      recordedTaxBehavior(offer) === 'exclusive',
+      formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer), 'summary-with-code'),
+    ],
+  );
   function reference(offer: CreatorOffer) {
-    if (offers.some((peer) => peer.id !== offer.id && peer.title === offer.title && peer.state === offer.state))
-      return historyReference(
-        offer.id,
-        offers.map((peer) => peer.id),
-      );
+    const matches = peers.get(offer.id);
+    return matches && shortenIdentifier(offer.id, matches);
   }
   const activeOffers = offers.filter((offer) => offer.state === 'active');
   const href = creatorOffersHref(locale, cursor);
@@ -667,11 +679,12 @@ export function CreatorOffersPage({
                                   <span id={`${revisionPrefix}-${offer.id}`}>
                                     {m.offer_terms_revision({ revision: String(offer.revision) })}
                                   </span>
-                                  {reference(offer) && (
-                                    <span>
-                                      {m.creator_offers_offer_id()}{' '}
-                                      <span className="font-mono text-xs">{reference(offer)}</span>
-                                    </span>
+                                  {peers.has(offer.id) && (
+                                    <ResourceIdentifier
+                                      value={offer.id}
+                                      peers={peers.get(offer.id)}
+                                      label={m.creator_offers_offer_id()}
+                                    />
                                   )}
                                 </span>
                               }
@@ -692,12 +705,12 @@ export function CreatorOffersPage({
                                       : m.commerce_tax_unknown()}
                                   </p>
                                   {offer.contentPost ? (
-                                    <p>{offerScope(offer, offers)}</p>
+                                    <p>{offerScope(offer)}</p>
                                   ) : offer.contentEdition === null ? (
                                     <p className="basis-full leading-relaxed">{m.creator_offers_unknown()}</p>
                                   ) : (
                                     <p>
-                                      {offerScope(offer, offers)} · {offer.contentEdition.source.licence}
+                                      {offerScope(offer)} · {offer.contentEdition.source.licence}
                                     </p>
                                   )}
                                 </div>
@@ -733,7 +746,6 @@ export function CreatorOffersPage({
                 <CreatorOfferInspection
                   reading={reading}
                   locale={locale}
-                  reference={reading.observed ? reference(reading.observed) : undefined}
                   restartHref={creatorOffersHref(locale)}
                   retained={reading.observed ? retained[reading.observed.id] : undefined}
                   managementAvailable={!!data}

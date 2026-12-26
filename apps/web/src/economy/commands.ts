@@ -6,6 +6,7 @@ import {
   isPredictionMarketId,
   isSpotId,
   isWalletTransactionId,
+  isWalletRecipientHandle,
 } from './address';
 
 type OrderSide = 'buy' | 'sell';
@@ -19,7 +20,15 @@ export type PlaceOrder = {
   lots: string;
 };
 export type CancelOrder = { kind: 'cancel'; instrument: string; order: string };
-export type BuyItem = { kind: 'buy-item'; listing: string; revision: string; key: string };
+// Keep only the reviewed display facts with tab-local recovery. readCommand strips
+// these before dispatch so they can never substitute for the exact native operands.
+export type ItemReview = { itemId: string; itemName: string; assetId: string; scale: number; amount: string };
+type ReviewedItem = { review?: ItemReview | undefined };
+export function itemReview(item: Omit<ItemReview, 'amount'>, amount: string): ItemReview {
+  const { itemId, itemName, assetId, scale } = item;
+  return { itemId, itemName, assetId, scale, amount };
+}
+export type BuyItem = ReviewedItem & { kind: 'buy-item'; listing: string; revision: string; key: string };
 type ListItem = { kind: 'list-item'; item: string; generation: string; asset: string; amount: string; key: string };
 type CancelListing = { kind: 'cancel-listing'; item: string; listing: string; revision: string; key: string };
 export type ListAuction = {
@@ -41,12 +50,13 @@ type PlacePrediction = {
   stake: string;
   expectedOpposingStake: string;
 };
-export type SellerCommand = ListItem | CancelListing;
-export type AuctionCommand = ListAuction | BidAuction | CancelAuction;
+export type SellerCommand = ReviewedItem & (ListItem | CancelListing);
+export type AuctionCommand = ReviewedItem & (ListAuction | BidAuction | CancelAuction);
 export type WalletTransferCommand = {
   kind: 'transfer';
   asset: string;
   recipientId: string;
+  recipientHandle?: string;
   amount: string;
   key: string;
 };
@@ -213,7 +223,42 @@ export function pendingCommand<Kind extends RetainedCommand['kind']>(subject: st
     kind,
     (value) => {
       const command = readCommand(value);
-      return matches(command) ? command : null;
+      if (!matches(command)) return null;
+      if (value && typeof value === 'object') {
+        if (command.kind === 'transfer' && 'recipientHandle' in value && isWalletRecipientHandle(value.recipientHandle))
+          return { ...command, recipientHandle: value.recipientHandle };
+        if ('review' in value && value.review && typeof value.review === 'object') {
+          const row = value.review;
+          if (
+            'itemId' in row &&
+            isNativeEconomyId(row.itemId) &&
+            'itemName' in row &&
+            typeof row.itemName === 'string' &&
+            row.itemName.length <= 297 &&
+            'assetId' in row &&
+            isNativeEconomyId(row.assetId) &&
+            'scale' in row &&
+            typeof row.scale === 'number' &&
+            Number.isInteger(row.scale) &&
+            row.scale >= 0 &&
+            row.scale <= 18 &&
+            'amount' in row &&
+            isPositiveUnits(row.amount) &&
+            (!('item' in command) || row.itemId === command.item) &&
+            (!('asset' in command) || row.assetId === command.asset) &&
+            (!('amount' in command) || row.amount === command.amount) &&
+            (!('openingAmount' in command) || row.amount === command.openingAmount)
+          )
+            return {
+              ...command,
+              review: itemReview(
+                { itemId: row.itemId, itemName: row.itemName, assetId: row.assetId, scale: row.scale },
+                row.amount,
+              ),
+            };
+        }
+      }
+      return command;
     },
     storage,
   );

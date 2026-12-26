@@ -113,9 +113,7 @@ test('explicit destination and exact whole-population preview precede confirmati
   expect(button(m.library_filtered_add_confirm())).toBeUndefined();
   preparing = false;
   await settle(() => button(m.library_filtered_add_retry())!.click());
-  expect(host.textContent).toContain(
-    m.library_filtered_add_destination({ title: destination.title, id: destination.id }),
-  );
+  expect(host.textContent).toContain(m.library_filtered_add_destination({ title: destination.title }));
   expect(host.textContent).toContain(m.library_filtered_add_count({ count: 42 }));
   expect(confirmations).toBe(0);
   await settle(() => button(m.library_filtered_add_confirm())!.click());

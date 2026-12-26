@@ -1,3 +1,4 @@
+import { AccountIdentifier } from './private-account';
 import { developerClaims, type ConnectClaimPreview, type DeveloperClaim } from '@rezics/auth-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -112,7 +113,7 @@ export function ConnectApproval({ review, busy, login, stepUpHref, decide }: Pro
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-muted-foreground">{m.auth_account_identity_heading()}</span>
           <bdi dir="ltr" className="font-semibold">
-            {review.email ?? review.account_id}
+            {review.email ?? <AccountIdentifier accountId={review.account_id} />}
           </bdi>
           {!busy ? (
             <a referrerPolicy="no-referrer" href={login + '&prompt=select_account'} className={linkClass}>

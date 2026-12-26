@@ -27,7 +27,8 @@ const memberId = '00000000-0000-4000-8000-000000000003';
 const ownerPage: Extract<MembershipPage, { kind: 'ready' }> = {
   kind: 'ready',
   organizationId,
-  viewer: { accountId: ownerId, role: 'owner', leave: 'unavailable' },
+  organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+  viewer: { accountId: ownerId, handle: 'owner', role: 'owner', leave: 'unavailable' },
   members: {
     state: 'ready',
     holders: [
@@ -45,7 +46,8 @@ const ownerPage: Extract<MembershipPage, { kind: 'ready' }> = {
 const memberPage: Extract<MembershipPage, { kind: 'ready' }> = {
   kind: 'ready',
   organizationId,
-  viewer: { accountId: memberId, role: 'member', leave: 'unavailable' },
+  organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+  viewer: { accountId: memberId, handle: 'owner', role: 'member', leave: 'unavailable' },
   members: { state: 'unavailable' },
 };
 const host = document.body.appendChild(document.createElement('div'));
@@ -74,9 +76,12 @@ test('shows disclosed identity and last-owner advice, while a member has no owne
   expect(host.textContent).toContain('Rae Reader');
   expect(host.textContent).toContain(m.auth_members_identity_unavailable());
   const owner = host.querySelector('li')!;
-  expect(owner.querySelector('code')?.textContent).toBe(ownerId);
-  expect(owner.querySelector('details,button')).toBeNull();
-  expect(host.querySelector('details code')?.textContent).toBe(memberId);
+  expect(host.textContent).toContain('North Pier Press');
+  expect(host.textContent).toContain('@north-pier');
+  expect(owner.querySelector('button')?.getAttribute('aria-label')).toContain(m.auth_owned_copy());
+  expect(owner.textContent).not.toContain(m.auth_members_remove());
+  expect(host.querySelectorAll('li')[1]?.textContent).toContain('@reader');
+  expect(host.querySelectorAll('li')[1]?.textContent).not.toContain(memberId);
   expect(host.textContent).toContain(m.auth_members_last_owner());
   await render(memberPage);
   expect(host.textContent).toContain(m.auth_members_leave_unavailable());

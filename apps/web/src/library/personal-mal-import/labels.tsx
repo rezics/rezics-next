@@ -1,3 +1,5 @@
+import { ExistingLabelPicker } from '../existing-label-picker';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportDetails } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -132,24 +134,15 @@ function LabelTarget({
           />
         </>
       ) : (
-        <>
-          <label htmlFor={`${id}-identity`}>{m.library_mal_label_id()}</label>
-          <Input
-            id={`${id}-identity`}
-            className="min-w-0"
-            value={target.labelId}
-            onChange={(e) => onChange({ ...selection, target: { ...target, labelId: e.target.value } })}
-          />
-          <label htmlFor={`${id}-revision`}>{m.library_mal_label_revision()}</label>
-          <Input
-            id={`${id}-revision`}
-            className="min-w-0"
-            type="number"
-            min={1}
-            value={target.revision}
-            onChange={(e) => onChange({ ...selection, target: { ...target, revision: e.target.valueAsNumber } })}
-          />
-        </>
+        <ExistingLabelPicker
+          selectedId={target.labelId}
+          onChange={(label) =>
+            onChange({
+              ...selection,
+              target: label ? { labelId: label.id, revision: label.revision } : { labelId: '', revision: 1 },
+            })
+          }
+        />
       )}
     </div>
   );
@@ -166,9 +159,11 @@ export function MalReviewedLabels({ review }: { review: MalLabelReview | undefin
           {selection.reason ? ` · ${selection.reason}` : null}
           {selection.target ? (
             <p>
-              {'name' in selection.target
-                ? selection.target.name
-                : `${selection.target.labelId} · ${selection.target.revision}`}
+              {'name' in selection.target ? (
+                selection.target.name
+              ) : (
+                <ResourceIdentifier value={selection.target.labelId} />
+              )}
             </p>
           ) : null}
         </li>
@@ -226,9 +221,7 @@ export function MalCurrentAssignments({ subjectId, disabled = false }: { subject
           {!current.length ? <p>{m.library_mal_label_none()}</p> : null}
           <ul>
             {current.map((assignment) => (
-              <li key={assignment.id}>
-                {assignment.labelId} · {assignment.id} · {assignment.revision}
-              </li>
+              <li key={assignment.id}>{assignment.name || <ResourceIdentifier value={assignment.labelId} />}</li>
             ))}
           </ul>
         </>

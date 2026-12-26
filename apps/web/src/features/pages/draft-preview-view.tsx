@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { profileDigest, UI_LOCALES, VIEWS, type PresentationProfile, type View } from '@rezics/composition';
@@ -626,10 +627,11 @@ export function DraftPreviewPanel({
               )}
               <ResourceDetails label={m.draft_preview_technical_details({}, options)} locale={locale}>
                 <dl className="grid min-w-0 gap-2 pt-2 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.draft_preview_digest_label({}, options)}</dt>
-                    <dd className="break-all font-mono">{active.digest}</dd>
-                  </div>
+                  <IdentifierDetail
+                    label={m.draft_preview_digest_label({}, options)}
+                    value={active.digest}
+                    locale={locale}
+                  />
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.draft_preview_exact_target({}, options)}</dt>
                     <dd className="break-all font-mono">{JSON.stringify(active.input.target)}</dd>

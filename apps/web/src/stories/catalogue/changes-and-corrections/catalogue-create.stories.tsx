@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
@@ -238,11 +239,15 @@ export const PossibleMatch: Story = {
     await userEvent.keyboard('{Enter}');
     const matches = await canvas.findByRole('region', { name: m.identity_intake_results() });
     const links = within(matches).getAllByRole('link');
-    await expect(links).toHaveLength(2);
-    for (const link of links) {
+    await expect(links).toHaveLength(3);
+    // The first record has a visible Japanese title and an alternate label. Only the other two match.
+    await expect(links[0]!.closest('article')!.querySelector('code')).toBeNull();
+    for (const link of links.slice(1)) {
       const id = link.getAttribute('href')!.match(/[a-f0-9-]{36}/)![0];
-      await expect(link).toHaveAccessibleName(new RegExp(id));
-      await expect(within(matches).getByText(id)).toBeVisible();
+      const short = shortenIdentifier(id);
+      await expect(link).toHaveAccessibleName(new RegExp(short));
+      await expect(within(matches).getByText(short)).toBeVisible();
+      await expect(within(matches).queryByText(id)).toBeNull();
     }
     await expect(matches.scrollWidth).toBeLessThanOrEqual(matches.clientWidth + 1);
     await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();

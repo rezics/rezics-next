@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { SubjectDestination } from '../subject-destination';
 
-export function ImportTargetById({
+export function ImportTargetPicker({
   disabled,
   value,
   onChange,
@@ -18,16 +17,14 @@ export function ImportTargetById({
   validId: RegExp;
   inputMarker: `data-${string}`;
 }) {
-  const [typed, setTyped] = useState(value ?? '');
   return (
     <SubjectDestination
       disabled={disabled}
       label={label}
-      value={typed}
+      value={value ?? ''}
       help={help}
       inputMarker={inputMarker}
       onChange={(id) => {
-        setTyped(id);
         onChange(validId.test(id) ? id : null);
       }}
     />

@@ -126,6 +126,13 @@ export function catalogueIntakeFixture(
               labels: [{ language: 'en', value: 'Red bean paste' }],
               summary: null,
             },
+            {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72c',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [{ language: 'en', value: 'Red bean paste' }],
+              summary: null,
+            },
           ]
         : [],
     };

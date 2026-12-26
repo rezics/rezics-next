@@ -1,4 +1,4 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useCreatorStatementAccess } from './creator-commerce-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -50,9 +50,17 @@ export function SaleUnitDetails({ sale }: { sale: CreatorSale }) {
             <SaleFact label={m.creator_review_unit_digits()}>{sale.moneyUnit.exponent}</SaleFact>
           </>
         )}
-        <SaleFact label={m.creator_sales_reference()}>{sale.orderId}</SaleFact>
-        <SaleFact label={m.creator_sale_work_reference()}>{sale.targetSubjectId}</SaleFact>
-        <SaleFact label={m.creator_sale_offer_reference()}>{sale.offerId}</SaleFact>
+        {(
+          [
+            [m.creator_sales_reference(), sale.orderId],
+            [m.creator_sale_work_reference(), sale.targetSubjectId],
+            [m.creator_sale_offer_reference(), sale.offerId],
+          ] as const
+        ).map(([label, value]) => (
+          <SaleFact key={label} label={label}>
+            <ResourceIdentifier full value={value} label={label} />
+          </SaleFact>
+        ))}
         <SaleFact label={m.creator_review_creation_observation()}>{sale.createdAt}</SaleFact>
       </dl>
     </details>
@@ -186,9 +194,6 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
               timeZone: 'UTC',
             }).format(new Date(sale.createdAt))}
           </time>
-          <span>
-            {m.creator_sales_reference()} <code dir="ltr">{shortenIdentifier(sale.orderId)}</code>
-          </span>
         </div>
         <p className="text-sm text-muted-foreground">{m.creator_review_recorded_title_hint()}</p>
         <dl className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-3 pt-2">

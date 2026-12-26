@@ -18,7 +18,7 @@ export function AccountReference({
     <dl className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 max-w-full">
-        <ResourceIdentifier value={id} peers={otherId ? [otherId] : []} />
+        <ResourceIdentifier value={id} peers={otherId ? [otherId] : []} label={label} />
       </dd>
     </dl>
   );
@@ -67,9 +67,11 @@ export function InterventionIdentity({
           <p className="text-sm">{m.public_account_verified({ name: account.verifiedAs })}</p>
         )}
       </div>
-      <div className="col-span-full sm:col-start-2">
-        <AccountReference label={m.lifecycle_account_id()} id={id} otherId={viewerId} />
-      </div>
+      {(deleted || !handle) && (
+        <div className="col-span-full sm:col-start-2">
+          <ResourceIdentifier value={id} label={m.lifecycle_account_id()} peers={viewerId ? [viewerId] : []} />
+        </div>
+      )}
     </div>
   );
 }

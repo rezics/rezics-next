@@ -88,11 +88,13 @@ function CountOutcome({
 
 export function PrivateFollowCountsPageView({
   page,
+  viewer,
   busy = false,
   onReload,
   targetCurrent,
 }: {
   page: FollowCountsRead;
+  viewer?: string | undefined;
   busy?: boolean;
   onReload?: () => void;
   targetCurrent?: () => boolean;
@@ -163,7 +165,7 @@ export function PrivateFollowCountsPageView({
               )}
             </>
           ) : context.invalidContext ? (
-            <FollowCountContextRecovery />
+            <FollowCountContextRecovery viewer={viewer} />
           ) : context.targetType && context.targetId ? (
             <>
               <CountOutcome
@@ -310,6 +312,7 @@ export function PrivateFollowCountsPage({
   return (
     <PrivateFollowCountsPageView
       key={lifetime.key}
+      viewer={accepted?.viewer?.subject}
       page={page}
       busy={busy}
       {...(query.isFetchedAfterMount && !query.isStale ? { targetCurrent } : {})}

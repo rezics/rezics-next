@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
 import { MusicList, MusicQualifierLabel } from '../music-overview';
@@ -367,18 +368,9 @@ export function AlbumTrackWindow({
         )}
         <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
           <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
-            <div>
-              <dt>{m.work_parts_holder({}, o)}</dt>
-              <dd>{selected.holder}</dd>
-            </div>
-            <div>
-              <dt>{m.album_tracks_membership({}, o)}</dt>
-              <dd>{selected.statementId}</dd>
-            </div>
-            <div>
-              <dt>{m.album_tracks_target({}, o)}</dt>
-              <dd>{summary.id}</dd>
-            </div>
+            <IdentifierDetail label={m.work_parts_holder({}, o)} value={selected.holder} locale={locale} />
+            <IdentifierDetail label={m.album_tracks_membership({}, o)} value={selected.statementId} locale={locale} />
+            <IdentifierDetail label={m.album_tracks_target({}, o)} value={summary.id} locale={locale} />
             <div>
               <dt>{m.work_parts_relation({}, o)}</dt>
               <dd>{page.stream.property}</dd>

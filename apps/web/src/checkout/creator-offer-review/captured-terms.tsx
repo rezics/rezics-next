@@ -84,7 +84,12 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
         <div>
           <dt>{m.creator_offers_offer_id({}, { locale })}</dt>
           <dd>
-            <ResourceIdentifier value={offer.id} locale={locale} />
+            <ResourceIdentifier
+              full
+              label={m.creator_offers_offer_id({}, { locale })}
+              value={offer.id}
+              locale={locale}
+            />
           </dd>
         </div>
         <div>
@@ -124,7 +129,12 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
         <div>
           <dt>{m.creator_inspect_subject_reference({}, { locale })}</dt>
           <dd>
-            <ResourceIdentifier value={offer.targetSubjectId} locale={locale} />
+            <ResourceIdentifier
+              full
+              label={m.creator_inspect_subject_reference({}, { locale })}
+              value={offer.targetSubjectId}
+              locale={locale}
+            />
           </dd>
         </div>
         {terms !== null && (
@@ -136,7 +146,16 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
                   : m.benefit_post_id({}, { locale })}
               </dt>
               <dd>
-                <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
+                <ResourceIdentifier
+                  full
+                  value={`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}
+                  locale={locale}
+                  label={
+                    terms.delivery === 'fixed-content-edition'
+                      ? m.creator_offers_edition_locator({}, { locale })
+                      : m.benefit_post_id({}, { locale })
+                  }
+                />
               </dd>
             </div>
             {terms.delivery === 'fixed-content-edition' && (
@@ -144,13 +163,23 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
                 <div>
                   <dt>{m.creator_inspect_revision_reference({}, { locale })}</dt>
                   <dd>
-                    <ResourceIdentifier value={terms.benefit.version.revisionId} locale={locale} />
+                    <ResourceIdentifier
+                      full
+                      label={m.creator_inspect_revision_reference({}, { locale })}
+                      value={terms.benefit.version.revisionId}
+                      locale={locale}
+                    />
                   </dd>
                 </div>
                 <div>
                   <dt>{m.creator_inspect_hash_label({}, { locale })}</dt>
                   <dd>
-                    <ResourceIdentifier value={terms.benefit.version.sha256} locale={locale} />
+                    <ResourceIdentifier
+                      full
+                      label={m.creator_inspect_hash_label({}, { locale })}
+                      value={terms.benefit.version.sha256}
+                      locale={locale}
+                    />
                   </dd>
                 </div>
               </>
@@ -158,13 +187,23 @@ export function CapturedOfferReferences({ offer, locale = getLocale() }: { offer
             <div>
               <dt>{m.creator_inspect_sale_reference({}, { locale })}</dt>
               <dd>
-                <ResourceIdentifier value={terms.saleTermsReference} locale={locale} />
+                <ResourceIdentifier
+                  full
+                  label={m.creator_inspect_sale_reference({}, { locale })}
+                  value={terms.saleTermsReference}
+                  locale={locale}
+                />
               </dd>
             </div>
             <div>
               <dt>{m.creator_inspect_creator_reference({}, { locale })}</dt>
               <dd>
-                <ResourceIdentifier value={terms.creatorAccountId} locale={locale} />
+                <ResourceIdentifier
+                  full
+                  label={m.creator_inspect_creator_reference({}, { locale })}
+                  value={terms.creatorAccountId}
+                  locale={locale}
+                />
               </dd>
             </div>
             <div>

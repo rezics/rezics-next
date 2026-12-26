@@ -11,7 +11,8 @@ import type { InitialSubject } from './create-subject';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { PartValue, type StatementFieldsRead } from './statement-editor-view';
 import type { SnakInput, StatementInput } from './statement-editor';
-import { StatementSummary } from './statement-summary';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { StatementSummary, StatementTechnicalDetails } from './statement-summary';
 
 type ReviewStatement = Omit<StatementInput, 'rank'> & { rank?: StatementInput['rank'] | 'deprecated' };
 
@@ -35,7 +36,6 @@ function RecipeEvidencePart({ part, read, locale }: { part: SnakInput; read: Sta
         {label.text || part.property.id}
       </dt>
       <dd className="min-w-0 space-y-1">
-        <code className="block break-all text-xs text-muted-foreground">{part.property.id}</code>
         <PartValue part={part} read={read} locale={locale} />
       </dd>
     </div>
@@ -134,7 +134,6 @@ function RecipeAssertionPreview({
         <p lang={label.lang ?? undefined} className="font-medium">
           {label.text || statement.property.id}
         </p>
-        <code className="break-all text-xs text-muted-foreground">{statement.property.id}</code>
       </div>
       <RecipeAuthoredPreview statement={statement} locale={locale} />
       {original !== undefined && (
@@ -163,6 +162,7 @@ function RecipeAssertionPreview({
         <div className="min-w-0 space-y-2">
           <p className="font-medium">{m.correction_references({}, o)}</p>
           <StatementReferenceGroups
+            showPropertyIds={false}
             references={statement.references}
             locale={locale}
             label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
@@ -170,13 +170,12 @@ function RecipeAssertionPreview({
           />
         </div>
       )}
-      <p className="rounded-lg bg-muted/50 p-3">
-        {statement.rank === 'preferred'
-          ? m.candidate_rank_preferred({}, o)
-          : statement.rank === 'deprecated'
-            ? m.changes_rank_deprecated({}, o)
-            : m.candidate_rank_normal({}, o)}
-      </p>
+      <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)} className="text-xs text-muted-foreground">
+        <StatementTechnicalDetails statement={statement} release={read.release} locale={locale} />
+      </NativeDisclosure>
+      {statement.rank && statement.rank !== 'normal' && (
+        <p>{statement.rank === 'preferred' ? m.candidate_rank_preferred({}, o) : m.changes_rank_deprecated({}, o)}</p>
+      )}
     </div>
   );
 }

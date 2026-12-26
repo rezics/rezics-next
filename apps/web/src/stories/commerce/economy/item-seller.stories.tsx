@@ -1,3 +1,6 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { economyAmountInput, formatEconomyAmount } from '../../../economy/amount';
+import { getLocale } from '../../../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import {
@@ -6,6 +9,8 @@ import {
   releaseSellerFixtureCustody,
   sellerAssetId,
   sellerItemId,
+  sellerItemName,
+  otherSellerItemId,
   sellerListingId,
   sellerPrice,
   sellerProceeds,
@@ -31,36 +36,58 @@ type Story = StoryObj<typeof meta>;
 
 const marketPath = '/economy/market?panel=items';
 const available = prepareItemSellerFixture('available');
+const directLookup = prepareItemSellerFixture('market-only');
 const sold = prepareItemSellerFixture('sold');
 const denied = prepareItemSellerFixture('denied');
+
+export const SelectedCopy: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" path={`${marketPath}&item=${sellerItemId}`} prepareFixture={available} />
+  ),
+};
+
+export const ChooseCopy: Story = {
+  render: () => <PageStory visitor="Signed In" path={marketPath} prepareFixture={available} />,
+};
+
+export const MarketOnly: Story = {
+  render: () => <PageStory visitor="Signed In" path={marketPath} prepareFixture={directLookup} />,
+};
 
 export const SellerLifecycle: Story = {
   render: () => <PageStory visitor="Signed In" path={marketPath} prepareFixture={available} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const seller = () => canvas.getByRole('region', { name: m.economy_sell_item() });
-    const search = within(await canvas.findByRole('region', { name: m.economy_sell_item() }));
-    await userEvent.type(search.getByLabelText(m.economy_owned_item_id()), sellerItemId);
-    await userEvent.click(search.getByRole('button', { name: m.economy_find_owned_item() }));
-
-    // Editing the lookup must retire the previous copy's sale form before a second lookup.
-    await canvas.findByLabelText(m.economy_listing_asset());
-    const lookup = within(seller()).getByLabelText(m.economy_owned_item_id());
-    await userEvent.clear(lookup);
-    await expect(within(seller()).queryByRole('button', { name: m.economy_list_item() })).toBeNull();
-    await userEvent.type(lookup, sellerItemId);
-    const asset = await canvas.findByLabelText(m.economy_listing_asset());
-    await userEvent.type(asset, sellerAssetId);
-    await userEvent.type(within(seller()).getByLabelText(m.economy_listing_price()), sellerPrice);
-    await userEvent.click(within(seller()).getByRole('button', { name: m.economy_list_item() }));
+    const choose = async (id: string) => {
+      const copy = await canvas.findByText(shortenIdentifier(id));
+      await userEvent.click(
+        within(copy.closest('li')!).getByRole('button', { name: new RegExp(m.economy_choose_copy()) }),
+      );
+    };
+    await choose(otherSellerItemId);
+    await userEvent.click(await canvas.findByRole('button', { name: m.economy_change_item() }));
+    await choose(sellerItemId);
+    const price = await canvas.findByLabelText(m.economy_asking_price({ asset: sellerAssetId }));
+    await userEvent.type(price, economyAmountInput(getLocale(), sellerPrice, 2) + '1');
+    const review = within(seller()).getByRole('button', { name: m.economy_review_listing() });
+    await expect(review).toBeDisabled();
+    await userEvent.keyboard('{Backspace}');
+    await userEvent.click(review);
+    const reviewed = within(await canvas.findByRole('region', { name: m.economy_review_listing() }));
+    await expect(reviewed.getByText(sellerItemName)).toBeVisible();
+    await expect(
+      reviewed.getByText(`${formatEconomyAmount(getLocale(), sellerPrice, 2)} ${sellerAssetId}`),
+    ).toBeVisible();
+    await userEvent.click(reviewed.getByRole('button', { name: m.economy_list_item() }));
     await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.economy_retry_listing() }));
     const cancel = await canvas.findByRole('button', { name: m.economy_cancel_listing() });
-    await expect(within(seller()).getByText(sellerListingId)).toBeVisible();
+    await expect(within(seller()).getByText(shortenIdentifier(sellerListingId))).toBeVisible();
 
     await userEvent.click(cancel);
     await expect(await canvas.findByText(m.economy_cancelled(), { exact: true })).toBeVisible();
-    await expect(within(seller()).getByText(sellerListingId)).toBeVisible();
+    await expect(within(seller()).getByText(shortenIdentifier(sellerListingId))).toBeVisible();
     await expect(within(seller()).getByText(m.economy_releasing_item())).toBeVisible();
     await expect(within(seller()).queryByRole('button', { name: m.economy_list_item() })).toBeNull();
     await expect(within(seller()).queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
@@ -72,7 +99,7 @@ export const SellerLifecycle: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
     await expect(await canvas.findByLabelText(m.economy_listing_asset())).toBeVisible();
     await expect(within(seller()).getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
-    await expect(within(seller()).getByText(sellerListingId)).toBeVisible();
+    await expect(within(seller()).getByText(shortenIdentifier(sellerListingId))).toBeVisible();
     await expect(within(seller()).queryByText(m.economy_releasing_item())).toBeNull();
   },
 };
@@ -82,12 +109,14 @@ export const SellerReceipt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const trades = within(await canvas.findByRole('region', { name: m.economy_your_item_trades() }));
-    await userEvent.click(trades.getByRole('link', { name: sellerTradeId }));
+    await userEvent.click(trades.getByRole('link', { name: /Northwind/ }));
     const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
     await expect(receipt.getByText(m.economy_completed_item())).toBeVisible();
-    await expect(receipt.getByText(sellerTradeId)).toBeVisible();
-    await expect(receipt.getByText(m.economy_seller_net())).toBeVisible();
-    await expect(receipt.getByText(sellerProceeds)).toBeVisible();
+    await expect(receipt.getByText(shortenIdentifier(sellerTradeId))).toBeVisible();
+    await expect(receipt.getByText(m.economy_auction_seller_proceeds())).toBeVisible();
+    await expect(
+      receipt.getByText(`${formatEconomyAmount(getLocale(), sellerProceeds, 2)} ${sellerAssetId}`),
+    ).toBeVisible();
   },
 };
 

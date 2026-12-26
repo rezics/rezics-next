@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../resource-identifier';
 import { ScreenPartCreation } from './screen-part-actions';
 import { ResourceDetails } from '../../resource-details';
 import { CorrectionIdentityDetails } from './correction-identity-details';
@@ -472,7 +473,7 @@ function WorkPartsPageLive({
                   <>
                     {' '}
                     <a className={linkClassName} href={subjectHref({ id: locatedChild, label: '' }, locale).href}>
-                      <code className="break-all">{locatedChild}</code>
+                      {m.screen_episode_open_created({}, o)}
                     </a>
                   </>
                 )}
@@ -697,18 +698,20 @@ function WorkPartsPageLive({
                             )}
                             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-                                <div>
-                                  <dt>{m.work_parts_holder({}, o)}</dt>
-                                  <dd>{row.holder}</dd>
-                                </div>
+                                <IdentifierDetail
+                                  label={m.work_parts_holder({}, o)}
+                                  value={row.holder}
+                                  locale={locale}
+                                />
                                 <div>
                                   <dt>{m.work_parts_relation({}, o)}</dt>
                                   <dd>{stream.property}</dd>
                                 </div>
-                                <div>
-                                  <dt>{m.catalogue_statement_id({}, o)}</dt>
-                                  <dd>{row.statementId}</dd>
-                                </div>
+                                <IdentifierDetail
+                                  label={m.catalogue_statement_id({}, o)}
+                                  value={row.statementId}
+                                  locale={locale}
+                                />
                               </dl>
                               {row.statement && (
                                 <pre className="mt-3 whitespace-pre-wrap break-all text-xs">
@@ -803,10 +806,7 @@ function WorkPartsPageLive({
             )}
             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-                <div>
-                  <dt>{m.creator_editions_subject({}, o)}</dt>
-                  <dd>{id}</dd>
-                </div>
+                <IdentifierDetail label={m.creator_editions_subject({}, o)} value={id} locale={locale} />
                 <div>
                   <dt>{m.catalogue_create_type({}, o)}</dt>
                   <dd>{read.public.subject.type}</dd>
@@ -832,9 +832,9 @@ function WorkPartsPageLive({
             <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
             {draftSource(draft)}
             <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
-              <p className="mt-3 break-all">
-                {m.work_parts_holder({}, o)}: <code>{draft.id}</code>
-              </p>
+              <dl className="mt-3">
+                <IdentifierDetail label={m.work_parts_holder({}, o)} value={draft.id} locale={locale} />
+              </dl>
             </ResourceDetails>
             <RelationEditor
               id={draft.id}

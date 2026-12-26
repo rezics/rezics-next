@@ -518,20 +518,14 @@ export const SelectedAmbiguousTitles: Story = {
   name: 'Selected entries, missing and repeated titles across review pages',
   play: async ({ canvasElement }) => {
     const review = await reviewSelection(canvasElement);
-    await expect(review.getByText(selectionId(1))).toBeVisible();
     await expect(review.getByText('Min Park')).toBeVisible();
-    await expect(review.getByText(selectionId(3))).toBeVisible();
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
+    await expect(review.queryByText(selectionId(1))).toBeNull();
+    await expect(review.getByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.library_next_page() }));
-    await expect(review.getByText(selectionId(6))).toBeVisible();
     await expect(review.getByText('Elena Costa')).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_show_ids() }));
-    await expect(review.getByText(selectionId(7))).toBeVisible();
+    await expect(review.queryByRole('button', { name: (label) => label.startsWith(m.resource_id_copy()) })).toBeNull();
     await userEvent.click(review.getByRole('button', { name: m.library_window_previous() }));
-    await expect(review.getByText(selectionId(2))).toBeVisible();
-    await userEvent.click(review.getByRole('button', { name: m.library_selection_hide_ids() }));
-    await expect(review.getByText(selectionId(2))).not.toBeVisible();
-    await expect(review.getByText(selectionId(1))).toBeVisible();
+    await expect(review.getByText('Min Park')).toBeVisible();
   },
 };
 
