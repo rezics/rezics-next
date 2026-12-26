@@ -20,6 +20,8 @@ import namespaceRead from './namespace-read.sql';
 import namespaceLock from './namespace-lock.sql';
 import gamebookErase from './gamebook-erase.sql';
 import gamebookList from './gamebook-list.sql';
+import gamebookHints from './gamebook-choice-hints.sql';
+import gamebookAncestors from './gamebook-ancestors.sql';
 import gamebookLatest from './gamebook-latest.sql';
 import type { CommandTransaction } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -28,7 +30,7 @@ import { createApplicationDataStore, type Owner } from './store.ts';
 
 type Edition = { catalogueId: string; releaseId: string };
 // Keep administrative metadata off the public save shape. Each edition holds its creation generation.
-type DatedHead = { head: Head; updatedAt: string };
+type DatedHead = { head: Head; active: string; updatedAt: string };
 type Records = { head: DatedHead; page: { visits: Visit[] } };
 function isDatedHead(value: unknown): value is DatedHead {
   return (
@@ -36,6 +38,10 @@ function isDatedHead(value: unknown): value is DatedHead {
     typeof value === 'object' &&
     'head' in value &&
     isHead(value.head) &&
+    'active' in value &&
+    typeof value.active === 'string' &&
+    value.active.length === value.head.cursor &&
+    /^[01]*$/.test(value.active) &&
     'updatedAt' in value &&
     typeof value.updatedAt === 'string' &&
     Number.isFinite(Date.parse(value.updatedAt))
@@ -155,6 +161,80 @@ export async function readGamebook(db: ReadDb, owner: Owner, edition: Edition, s
   return page;
 }
 
+const hintKey = /^(?:picked:[a-f0-9-]{36}\/)?option:[a-f0-9]{32}$/;
+export async function readGamebookHints(
+  db: ReadDb,
+  owner: Owner,
+  edition: Edition,
+  query: { keys: string; generation: number; revision: number },
+) {
+  const requested = [...new Set(query.keys.split(','))];
+  if (requested.length > 24 || requested.some((key) => !hintKey.test(key))) throw new ProblemError('invalid_request');
+  const key = keys(edition);
+  const record = await stored(db, owner, key.head);
+  if ((record.value?.head.epoch ?? record.generation) !== query.generation || record.revision !== query.revision)
+    throw new ProblemError('conflict');
+  if (!record.value?.active.length) return { chosen: [] as string[] };
+  const chosen = await nativeSourceQuery(db, gamebookHints, {
+    route: owner.route,
+    account_id: owner.id,
+    edition: key.head.id,
+    active: record.value.active,
+    keys: requested,
+    options: [...new Set(requested.map((key) => key.slice(-39)))],
+  });
+  return { chosen };
+}
+
+/** One bit per visit in the active prefix, represented as text for SQL substring access.
+ * Only an explicit jump to an abandoned branch reads historical parent columns. Appending,
+ * rewinding, ordinary reads and map requests never walk the account's save pages. */
+async function activePath(
+  db: ReadDb,
+  owner: Owner,
+  edition: string,
+  current: DatedHead | null,
+  change: SaveChange['change'],
+) {
+  const active = current?.active ?? '';
+  const count = current?.head.count ?? 0;
+  if (change.kind === 'marker') return active;
+  if (change.kind === 'visit') return active.padEnd(count, '0') + '1';
+  if (change.kind === 'import') {
+    if (!change.trial.cursor) return '';
+    const selected = Array<string>(change.trial.cursor).fill('0');
+    for (let n = change.trial.cursor; n; n = change.trial.visits[n - 1]!.parent) selected[n - 1] = '1';
+    return ''.padEnd(count, '0') + selected.join('');
+  }
+  if (change.kind !== 'revisit') throw new ProblemError('invalid_request');
+  const target = change.step;
+  if (!target || active[target - 1] === '1') return active.slice(0, target);
+  const pages = await nativeSourceQuery(db, gamebookAncestors, {
+    route: owner.route,
+    account_id: owner.id,
+    edition,
+    target,
+  });
+  const parent = new Map<number, number>();
+  for (const row of pages) {
+    if (!Array.isArray(row.parents) || typeof row.page_start !== 'number')
+      throw new ProblemError('dependency_unavailable');
+    for (const [index, step] of row.parents.entries()) {
+      if (typeof step !== 'number' || !Number.isInteger(step) || step < 0 || step >= row.page_start + index)
+        throw new ProblemError('dependency_unavailable');
+      parent.set(row.page_start + index, step);
+    }
+  }
+  const selected = Array<string>(target).fill('0');
+  for (let at = target; at;) {
+    selected[at - 1] = '1';
+    const next = parent.get(at);
+    if (next === undefined) throw new ProblemError('dependency_unavailable');
+    at = next;
+  }
+  return selected.join('');
+}
+
 /** The namespace generation is the birth generation of a future save. Existing editions keep
  * their own generation when a neighbour is erased. A late first write cannot resurrect a deletion. */
 async function eraseGamebook(tx: CommandTransaction, owner: Owner, key: ReturnType<typeof keys>, input: SaveChange) {
@@ -197,12 +277,13 @@ export async function writeGamebook(
     );
   }
   const { head, appended } = updated;
+  const active = await activePath(tx, owner, key.head.id, record.value, input.change);
   const receipt = await gamebooks.mutateRecords(tx, tokens, owner, {
     operation: 'write',
     key: key.head,
     generation,
     expectedRevision: record.revision,
-    value: { head, updatedAt: now.toISOString() },
+    value: { head, active, updatedAt: now.toISOString() },
   });
   let index = 0;
   while (index < appended.length) {

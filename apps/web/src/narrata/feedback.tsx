@@ -1,6 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayHref } from './book';
+import { storyAccountCopy } from './account-copy';
 import { useReading } from './browser-session';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
@@ -25,8 +26,9 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
 }
 
 export function Recovery({ session, onSaved }: { session: GamebookSession; onSaved?: () => void }) {
-  const { problem, busy, refresh, reading, unavailableStep } = useReading(session);
+  const { problem, busy, refresh, reading, unavailableStep, conflict } = useReading(session);
   const copy = narrataReaderCopy(session.scope.locale);
+  const account = storyAccountCopy(session.scope.locale);
   if (busy)
     return (
       <span className="text-sm text-muted-foreground" role="status">
@@ -47,7 +49,32 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
           <h2 className="font-work-title text-xl font-semibold">{copy.unavailableChapter}</h2>
         </div>
       ) : (
-        <span className="basis-full text-destructive">{copy[problem]}</span>
+        !(problem === 'limit' && session.source.trial === 'tab') && (
+          <span className="basis-full text-destructive">{copy[problem]}</span>
+        )
+      )}
+      {conflict && reading && (
+        <>
+          <p className="flex basis-full flex-wrap gap-x-4 gap-y-1 text-muted-foreground tabular-nums">
+            <span>
+              {account.device} · {copy.visit} {conflict.local + 1}
+            </span>
+            <span>
+              {account.account} · {copy.visit} {conflict.server.cursor + 1}
+            </span>
+          </p>
+          {conflict.server.writable && conflict.server.cursor !== conflict.local && (
+            <Button
+              type="button"
+              className="ui-control h-auto whitespace-normal"
+              onClick={async () => {
+                if (await session.restoreLocal()) onSaved?.();
+              }}
+            >
+              {account.returnHere}
+            </Button>
+          )}
+        </>
       )}
       {unavailableStep && !refresh && (
         <>
@@ -67,7 +94,8 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
           type="button"
           className="ui-control"
           onClick={async () => {
-            if (await session.retry()) onSaved?.();
+            const kind = session.pendingKind;
+            if ((await session.retry()) && kind !== 'marker') onSaved?.();
           }}
         >
           {copy.verify}

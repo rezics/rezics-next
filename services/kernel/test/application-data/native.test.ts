@@ -544,6 +544,7 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
   const first = options();
   const entry = {
     parent: 0,
+    chosenAt: occurrenceId,
     selected: ['option:' + 'c'.repeat(32)],
     position: { occurrenceId, point: 1 },
     returns: [],
@@ -577,6 +578,20 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
     endings: [2],
     lastRelease: releaseId,
   });
+  const hintKeys = [
+    entry.selected[0]!,
+    'picked:' + occurrenceId + '/' + alternative.selected[0]!,
+    'picked:' + newId(0x7315) + '/' + alternative.selected[0]!,
+  ];
+  const hints = (revision: number) =>
+    endpoint.hints.get({ query: { generation: 0, revision, keys: hintKeys.join(',') } });
+  expect((await hints(3)).data?.chosen).toEqual([hintKeys[1]]);
+  expect(
+    (await endpoint.put({ generation: 0, expectedRevision: 3, change: { kind: 'revisit', step: 1 } }, options())).data
+      ?.revision,
+  ).toBe(4);
+  expect((await hints(3)).status).toBe(409);
+  expect((await hints(4)).data?.chosen).toEqual([entry.selected[0]]);
   const later = client
     .accounts({ accountId })
     .gamebooks({ catalogueId })

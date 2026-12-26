@@ -134,6 +134,7 @@ export function advance(
   const next: Visit = {
     parent,
     transition: kind,
+    ...(selected.length > 0 && { chosenAt: visit.position.occurrenceId }),
     ...(lastFork !== undefined && { lastFork }),
     ...(resumeStep !== undefined && { resumeStep }),
     selected: selected.map((o) => o.id),

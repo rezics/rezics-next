@@ -3,6 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BrowserSession, useReading } from './browser-session';
+import { StoryAccountActions } from './account-actions';
 import { StoryRoute, type StoryNode } from './contents/route';
 import type { ReaderScope } from './contract';
 import { OtherEdition, Recovery } from './feedback';
@@ -15,7 +16,7 @@ import type { GamebookSession, Reading } from './session';
 type PanelProps = ReaderScope & { playHref: string };
 export function GamebookRoutePanel({ playHref, ...scope }: PanelProps) {
   return (
-    <BrowserSession scope={scope} allowGuest>
+    <BrowserSession scope={scope} contents>
       {(session) => <ContentsRoute session={session} playHref={playHref} />}
     </BrowserSession>
   );
@@ -48,6 +49,7 @@ export function ContentsRoute({
   );
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
+      <StoryAccountActions session={session} />
       <Recovery session={session} onSaved={enter} />
       {reading && !reading.timeline.page.writable && reading.timeline.page.count > 0 && (
         <p className="text-sm text-muted-foreground">{copy.readOnly}</p>

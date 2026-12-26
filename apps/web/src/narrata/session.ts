@@ -1,5 +1,6 @@
 import {
   advance,
+  choiceMemoryKey,
   compileChapter,
   decision,
   firstOnPage,
@@ -40,6 +41,7 @@ export type ReaderState = {
   busy?: 'loading' | 'saving';
   problem?: ReaderFailure['kind'];
   refresh?: boolean;
+  conflict?: { server: SavePage; local: number };
 };
 const empty: SavePage = {
   count: 0,
@@ -58,7 +60,7 @@ export class Timeline {
   private pages = new Map<number, Promise<SavePage>>();
   constructor(
     readonly page: SavePage,
-    private readonly source: Pick<GamebookSource, 'read'>,
+    private readonly source: Pick<GamebookSource, 'read' | 'hints'>,
     private readonly entryId: string,
   ) {
     this.pages.set(page.first, Promise.resolve(page));
@@ -102,6 +104,35 @@ export class Timeline {
       if (!step) break;
       step = visit.parent;
     }
+  }
+
+  async confirmed(keys: ReadonlySet<string>, signal: AbortSignal) {
+    const selected = new Set<string>();
+    const { cursor, first, revision, generation } = this.page;
+    if (!cursor || !keys.size || signal.aborted) return selected;
+    const missing = new Set(keys);
+    let step = cursor;
+    while (step && !signal.aborted && missing.size) {
+      if (this.source.hints && step < first) {
+        const query = [...missing];
+        for (let i = 0; i < query.length && !signal.aborted; i += 24) {
+          const ask = query.slice(i, i + 24);
+          const chosen = await this.source.hints(ask, generation, revision, signal);
+          for (const key of chosen) if (ask.includes(key)) selected.add(key);
+        }
+        break;
+      }
+      const visit = await this.at(step);
+      for (const id of visit.selected) {
+        if (missing.delete(id)) selected.add(id);
+        if (visit.chosenAt) {
+          const exact = choiceMemoryKey(visit.chosenAt, id);
+          if (missing.delete(exact)) selected.add(exact);
+        }
+      }
+      step = visit.parent;
+    }
+    return signal.aborted ? new Set<string>() : selected;
   }
 
   async history(last: number): Promise<Stop[]> {
@@ -189,6 +220,9 @@ export class GamebookSession {
   get anchorKey() {
     return this.source.anchorKey;
   }
+  get pendingKind() {
+    return this.pending?.input.change.kind;
+  }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -220,6 +254,7 @@ export class GamebookSession {
     try {
       const page = this.mode === 'guest' ? empty : await this.source.read();
       if (this.opening !== opening) return;
+      if (!preference && page.language) preference = { language: page.language, preferredLanguages: [] };
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
       const current = page.cursor > 0 && page.visits[page.cursor - page.first];
       if (current && page.writable) unavailableStep = { timeline, preference, parent: current.parent };
@@ -275,7 +310,16 @@ export class GamebookSession {
     const { reading, busy, refresh } = this.state;
     if (this.disposed || !reading?.timeline.page.writable || busy || refresh || this.pending || !trial.visits.length)
       return false;
-    return this.commit(reading, { kind: 'import', trial });
+    return this.commit(reading, { kind: 'import', trial }, this.source.offer?.pending);
+  }
+  async restoreLocal() {
+    const { reading, busy, conflict } = this.state;
+    if (!reading || busy || !conflict || this.disposed) return false;
+    const { local, server } = conflict;
+    if (!server.writable || server.generation !== reading.timeline.page.generation || local > server.count)
+      return false;
+    const timeline = new Timeline(server, this.source, this.scope.gamebookEntryId);
+    return this.commit({ timeline, preference: reading.preference, parent: local }, { kind: 'revisit', step: local });
   }
   async retry() {
     const { reading, unavailableStep, busy } = this.state;
@@ -286,11 +330,15 @@ export class GamebookSession {
 
   private async commit(origin: Reading | UnavailableStep, change: SaveRequest['input']['change'], retry?: SaveRequest) {
     const { generation, revision } = origin.timeline.page;
-    const prior = 'chapter' in origin ? { reading: origin } : { unavailableStep: origin };
+    const prior = this.state.reading ? { reading: this.state.reading } : { unavailableStep: origin as UnavailableStep };
     this.show({ ...prior, busy: 'saving' });
     let acknowledged = false;
     try {
-      const read = chapterReader(this.source, origin.preference);
+      const preference =
+        change.kind === 'import' && change.trial.language
+          ? { language: change.trial.language, preferredLanguages: [] }
+          : origin.preference;
+      const read = chapterReader(this.source, preference);
       const input: SaveChange = retry?.input ?? { generation, expectedRevision: revision, change };
       if (!retry && change.kind !== 'marker') {
         if (change.kind === 'erase') throw new ReaderFailure('unavailable');
@@ -307,7 +355,10 @@ export class GamebookSession {
         if (change.kind === 'visit' && view.status === 'finished') change.ending = true;
         if (target.language) input.language = target.language;
       }
-      const expected = reviseStory(origin.timeline.page, input).head;
+      const expected =
+        retry && (input.expectedRevision !== revision || input.generation !== generation)
+          ? undefined
+          : reviseStory(origin.timeline.page, input).head;
       if (this.disposed) return false;
       const command = retry ?? { key: crypto.randomUUID(), input };
       this.pending = command;
@@ -316,6 +367,7 @@ export class GamebookSession {
       this.pending = undefined;
       if (this.disposed) return false;
       if (
+        !expected ||
         page.revision !== revision + 1 ||
         page.generation !== generation ||
         page.count !== expected.count ||
@@ -324,11 +376,32 @@ export class GamebookSession {
         throw new ReaderFailure('conflict');
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
       if (change.kind === 'marker' && 'chapter' in origin) this.show({ reading: { ...origin, timeline } });
-      else this.show({ reading: await readStop(timeline, read, origin.preference, this.mode === 'play') });
+      else this.show({ reading: await readStop(timeline, read, preference, this.mode === 'play') });
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
       if (kind !== 'uncertain') this.pending = undefined;
+      if (kind === 'conflict' && !this.disposed) {
+        try {
+          const server = await this.source.read();
+          if (server.generation !== generation || server.count < origin.timeline.page.count) {
+            this.show({ problem: kind, refresh: true });
+          } else {
+            this.show({
+              ...prior,
+              problem: kind,
+              refresh: true,
+              conflict: { server, local: origin.timeline.page.cursor },
+            });
+          }
+          return false;
+        } catch (cause) {
+          if (problem(cause) === 'denied') {
+            this.show({ problem: 'denied', refresh: true });
+            return false;
+          }
+        }
+      }
       this.show({ ...prior, problem: kind, refresh: acknowledged || kind === 'conflict' || kind === 'uncertain' });
       return false;
     }
