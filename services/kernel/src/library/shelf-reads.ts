@@ -119,9 +119,12 @@ async function presentShelfProgress(
   deadline: number,
 ) {
   if (entries.length > MAX_SHELF_PAGE_SIZE) throw new RangeError('Shelf page exceeds the session presentation bound');
-  const facts = entries.flatMap(({ activeProgressSession: session }) =>
-    session ? [{ session, profilePin: sessionPins?.get(session.id) ?? null }] : [],
-  );
+  const facts = entries.flatMap(({ activeProgressSession: session }) => {
+    if (!session) return [];
+    const profilePin = sessionPins?.get(session.id);
+    if (!profilePin) throw new ProblemError('semantic_not_ready');
+    return [{ session, profilePin }];
+  });
   // Recheck private pins here. The route compares the entire ordered BASIC window, including mode and unit.
   if (window.observed) {
     for (const { session, profilePin } of facts) {
