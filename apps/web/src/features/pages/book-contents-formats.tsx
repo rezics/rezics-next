@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router';
 import { useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { appearanceSelection, restoreChapterSearch, type DiscoveryVisit } from '../../books/reader/chapter-discovery';
@@ -70,6 +71,7 @@ function Formats({
   workReturn,
   children,
 }: Props & { reader: string | null | undefined; generation: number }) {
+  const router = useRouter({ warn: false });
   const reading = useContext(BookReadActionContext);
   const catalogue = ['schema:Book', 'bf:Instance', 'schema:PublicationVolume', 'schema:ComicSeries'].includes(
     book.type,
@@ -78,7 +80,9 @@ function Formats({
   const scope = { id: subjectId, context: book.context, locale, realm: subjectPageRealm(page), spoiler };
   const holder = { ...scope, label };
   const [visit] = useState<DiscoveryVisit | undefined>(() =>
-    reader === undefined ? undefined : restoreChapterSearch(holder, reader, chapterFocus),
+    reader === undefined
+      ? undefined
+      : restoreChapterSearch(holder, reader, chapterFocus, router?.history.location.state.__TSR_key),
   );
   const start = appearanceSelection(chapterFocus);
   const discovery = reader !== undefined ? { book: holder, viewer: reader, generation } : undefined;

@@ -9,7 +9,7 @@ import { chapterKinds } from '../../../kernel/fixtures/chapter-kinds';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { withSubjectVisitReturn } from '../../../features/pages/subject-visit-return';
-import { PageStory } from '../../page';
+import { PageStory, type PageStoryContext } from '../../page';
 
 const meta = {
   title: 'Book/Works/The Lantern Ships',
@@ -27,7 +27,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function Serial({ removed = false, subject = longSerial.id }: { removed?: boolean; subject?: string }) {
+let searchVisit: PageStoryContext | undefined;
+function captureVisit(context: PageStoryContext) {
+  searchVisit = context;
+  return () => {
+    if (searchVisit === context) searchVisit = undefined;
+  };
+}
+
+function Serial({
+  removed = false,
+  subject = longSerial.id,
+  history = false,
+}: {
+  removed?: boolean;
+  subject?: string;
+  history?: boolean;
+}) {
   prepareLongSerial();
   const locale = getLocale();
   const address = (id: string, view: string, query = '') =>
@@ -46,6 +62,7 @@ function Serial({ removed = false, subject = longSerial.id }: { removed?: boolea
     : address(subject, subject === longSerial.keeper ? 'overview' : 'contents');
   return (
     <PageStory
+      {...(history ? { onReady: captureVisit } : {})}
       previewNewTabs
       accountId={catalogueContributor}
       prepareFixture={prepareClassicBookFixture}
@@ -98,7 +115,7 @@ export const Repeated: Story = {
 export const ExtraWithBoth: Story = {
   name: 'Interaction · extras with two characters in the same chapter',
   tags: ['!dev', 'interaction'],
-  render: () => <Serial />,
+  render: () => <Serial history />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const trigger = await page.findByRole('button', { name: m.book_chapter_search_open() });
@@ -123,7 +140,12 @@ export const ExtraWithBoth: Story = {
     await userEvent.click(matches()[0]!);
     const parent = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
     await waitFor(() => expect(parent).toHaveValue(longSerial.membership(1600)));
-    const contents = within(page.getByRole('navigation', { name: m.subject_contents() }));
+    if (!searchVisit) throw new Error('Missing the mounted chapter visit');
+    searchVisit.router.history.back();
+    await waitFor(() => expect(matches()[0]).toHaveFocus());
+    await userEvent.click(matches()[0]!);
+    await page.findByRole('combobox', { name: m.book_catalogue_parent() });
+    const contents = within(await page.findByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(contents.getByRole('link'));
     await waitFor(() => expect(matches()[0]).toHaveFocus());
     await userEvent.click(page.getByRole('button', { name: m.book_chapter_search_browse() }));

@@ -101,12 +101,11 @@ const identity = (book: ChapterBook, viewer: string | null) =>
 export function rememberChapterSearch(
   book: ChapterBook,
   viewer: string | null,
-  state: Omit<DiscoveryVisit, 'expires' | 'history' | 'identity'>,
+  state: Omit<DiscoveryVisit, 'expires' | 'identity'>,
 ) {
   try {
     const saved: DiscoveryVisit = {
       ...state,
-      history: window.history.state?.__TSR_key ?? null,
       identity: identity(book, viewer),
       expires: Date.now() + 30 * 60 * 1000,
     };
@@ -120,16 +119,27 @@ export function restoreChapterSearch(
   book: ChapterBook,
   viewer: string | null,
   focus?: string,
+  history?: string,
 ): DiscoveryVisit | undefined {
   try {
     const parsed = v.safeParse(visit, JSON.parse(window.sessionStorage.getItem(visitKey) ?? 'null'));
     if (!parsed.success) return;
     const saved = parsed.output;
     if (saved.expires < Date.now() || saved.identity !== identity(book, viewer)) return;
-    const back = !!saved.history && saved.history === window.history.state?.__TSR_key;
+    const back = !!saved.history && saved.history === history;
     if (back || focus?.endsWith(':' + saved.token)) return saved;
   } catch {
     return;
+  }
+}
+
+export function forgetChapterSearch(visit: DiscoveryVisit | undefined) {
+  if (!visit) return;
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(visitKey) ?? 'null');
+    if (saved?.token === visit.token) window.sessionStorage.removeItem(visitKey);
+  } catch {
+    // Storage may be unavailable in this tab.
   }
 }
 

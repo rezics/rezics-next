@@ -1,6 +1,7 @@
 import type { ChapterQuery, ChapterSearchPage, ChapterPreparing } from '@rezics/client/chapter-discovery';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { useRouter } from '@tanstack/react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -12,6 +13,7 @@ import {
   chapterQuery,
   facets,
   filteredBy,
+  forgetChapterSearch,
   noFilters,
   rememberChapterSearch,
   resultLink,
@@ -220,6 +222,7 @@ function SearchResults({
   renderChips: (labels: Choice[]) => ReactNode;
   restart: () => void;
 }) {
+  const router = useRouter({ warn: false });
   const { book, viewer, source, publicationCursor = null } = entry;
   const query = { ...chapterQuery(book, source, selection), limit: contentsPreviewSize };
   const locale = book.locale as Locale;
@@ -240,7 +243,10 @@ function SearchResults({
     if (!visit || page.busy || restored.current || !selected.current || !selected.current.getClientRects().length)
       return;
     restored.current = true;
-    if (document.activeElement && document.activeElement !== document.body) return;
+    // On Back the router can focus the containing main while the page is loading.
+    // Leave a reader's own move to a different control alone.
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== selected.current.closest('main')) return;
     selected.current.focus({ preventScroll: true });
     window.scrollBy(0, selected.current.getBoundingClientRect().top - visit.top);
     selected.current.scrollIntoView({ block: 'nearest' });
@@ -292,6 +298,7 @@ function SearchResults({
                       onClick={(event) => {
                         if (event.button || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
                         rememberChapterSearch(book, viewer, {
+                          history: router?.history.location.state.__TSR_key ?? null,
                           token,
                           source,
                           selection,
@@ -379,9 +386,13 @@ function SearchPanel({ entry, children, jump }: { entry: ChapterSearchEntry; chi
     setField(undefined);
     trigger.current?.focus();
   };
+  const restart = () => {
+    forgetChapterSearch(visit);
+    setVisit(undefined);
+  };
   const commit = (next: ChapterFilters) => {
     setSelection(next);
-    setVisit(undefined);
+    restart();
     close();
   };
   const chip = (title: string, next: ChapterFilters, key: string) => (
@@ -536,7 +547,7 @@ function SearchPanel({ entry, children, jump }: { entry: ChapterSearchEntry; chi
           selection={selection}
           visit={visit}
           renderChips={chips}
-          restart={() => setVisit(undefined)}
+          restart={restart}
         />
       )}
       <div hidden={active}>{children}</div>
