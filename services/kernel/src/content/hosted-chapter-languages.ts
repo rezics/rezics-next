@@ -14,7 +14,7 @@ import {
   readHostedLanguageBinding,
   type HostedLanguageBinding,
 } from './hosted-chapter-language-store.ts';
-import { readHostedDraftPointSnapshot } from './hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from './hosted-version-draft-write.ts';
 import { readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
 import type { AccessClient } from '../request/access.ts';
 import {
@@ -319,7 +319,7 @@ export async function retainHostedChapterLanguageAssociations(
 ): Promise<readonly OrderedHostedPlacement[]> {
   return (
     await snapshot(deps, catalogueId, context, async (tx) => {
-      const version = await readHostedDraftPointSnapshot(tx, catalogueId, revisionId);
+      const version = await readHostedRevisionSnapshot(tx, catalogueId, revisionId);
       if (!version) throw new InvalidHostedStructureError('The draft has no canonical ordered selection');
       const result: OrderedHostedPlacement[] = [];
       for (const placement of placements) {

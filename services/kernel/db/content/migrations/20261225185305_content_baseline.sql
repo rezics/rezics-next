@@ -2935,12 +2935,6 @@ CREATE TABLE content.hosted_publication_staging (
     expected_head_revision_id uuid NOT NULL,
     expected_publication_id uuid,
     mode text NOT NULL,
-    source_has_descriptor boolean NOT NULL,
-    source_descriptor_revision_id uuid,
-    source_base_revision_id uuid NOT NULL,
-    source_base_placement_count bigint,
-    source_base_root_count bigint,
-    source_high_water bigint NOT NULL,
     status text NOT NULL,
     input_version bigint DEFAULT 0 NOT NULL,
     input_count bigint DEFAULT 0 NOT NULL,
@@ -2960,16 +2954,14 @@ CREATE TABLE content.hosted_publication_staging (
     expires_at timestamp with time zone NOT NULL,
     created_at timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
     sealed_at timestamp with time zone,
-    source_kind text NOT NULL,
-    source_ordered_generation_id uuid,
-    source_ordered_sequence bigint,
+    source_ordered_generation_id uuid NOT NULL,
+    source_ordered_sequence bigint NOT NULL,
     language_occurrence_count bigint DEFAULT 0 NOT NULL,
     CONSTRAINT hosted_publication_staging_candidate_count_check CHECK ((candidate_count >= 0)),
     CONSTRAINT hosted_publication_staging_check CHECK ((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11)))),
     CONSTRAINT hosted_publication_staging_check1 CHECK ((route = ((get_byte(uuid_send(stage_id), 10) * 256) + get_byte(uuid_send(stage_id), 11)))),
     CONSTRAINT hosted_publication_staging_check2 CHECK ((expected_head_revision_id = source_revision_id)),
     CONSTRAINT hosted_publication_staging_check3 CHECK (((expected_publication_id IS NULL) OR (route = ((get_byte(uuid_send(expected_publication_id), 10) * 256) + get_byte(uuid_send(expected_publication_id), 11))))),
-    CONSTRAINT hosted_publication_staging_check4 CHECK (((source_has_descriptor AND (source_descriptor_revision_id = source_revision_id) AND (source_base_placement_count BETWEEN 0 AND '9007199254740991'::bigint) AND (source_base_root_count BETWEEN 0 AND source_base_placement_count) AND (source_high_water BETWEEN '-1'::integer AND '9007199254740990'::bigint)) OR ((NOT source_has_descriptor) AND (source_descriptor_revision_id IS NULL) AND (source_base_revision_id = source_revision_id) AND (source_base_placement_count IS NULL) AND (source_base_root_count IS NULL) AND (source_high_water = '-1'::integer)))),
     CONSTRAINT hosted_publication_staging_check5 CHECK (((input_frozen_version IS NULL) OR (input_frozen_version <= input_version))),
     CONSTRAINT hosted_publication_staging_check6 CHECK ((settled_input_count <= input_count)),
     CONSTRAINT hosted_publication_staging_check7 CHECK (((duplicate_input_count + unknown_input_count) <= settled_input_count)),
@@ -2985,13 +2977,10 @@ CREATE TABLE content.hosted_publication_staging (
     CONSTRAINT hosted_publication_staging_input_version_check CHECK ((input_version >= 0)),
     CONSTRAINT hosted_publication_staging_language_occurrence_count_check CHECK ((language_occurrence_count >= 0)),
     CONSTRAINT hosted_publication_staging_mode_check CHECK ((mode = ANY (ARRAY['whole'::text, 'selection'::text]))),
-    CONSTRAINT hosted_publication_staging_ordered_generation_route_check CHECK (((source_ordered_generation_id IS NULL) OR (route = ((get_byte(uuid_send(source_ordered_generation_id), 10) * 256) + get_byte(uuid_send(source_ordered_generation_id), 11))))),
-    CONSTRAINT hosted_publication_staging_ordered_source_shape_check CHECK ((((source_kind = 'ordered'::text) AND (NOT source_has_descriptor) AND (source_ordered_generation_id IS NOT NULL) AND (source_ordered_sequence IS NOT NULL) AND (source_ordered_sequence >= 0)) OR ((source_kind = 'prefix'::text) AND source_has_descriptor AND (source_ordered_generation_id IS NULL) AND (source_ordered_sequence IS NULL)) OR ((source_kind = 'snapshot'::text) AND (NOT source_has_descriptor) AND (source_ordered_generation_id IS NULL) AND (source_ordered_sequence IS NULL)))),
     CONSTRAINT hosted_publication_staging_owner_epoch_check CHECK ((owner_epoch >= 0)),
     CONSTRAINT hosted_publication_staging_sealed_at_check CHECK (((sealed_at IS NULL) OR isfinite(sealed_at))),
     CONSTRAINT hosted_publication_staging_settled_input_count_check CHECK ((settled_input_count >= 0)),
     CONSTRAINT hosted_publication_staging_source_frontier_check CHECK ((source_frontier >= '-1'::integer)),
-    CONSTRAINT hosted_publication_staging_source_kind_check CHECK ((source_kind = ANY (ARRAY['snapshot'::text, 'prefix'::text, 'ordered'::text]))),
     CONSTRAINT hosted_publication_staging_status_check CHECK ((status = ANY (ARRAY['collecting'::text, 'building'::text, 'closing'::text, 'ready'::text, 'sealed'::text, 'cancelled'::text, 'expired'::text, 'failed'::text]))),
     CONSTRAINT hosted_publication_staging_target_observation_count_check CHECK ((target_observation_count >= 0)),
     CONSTRAINT hosted_publication_staging_unknown_input_count_check CHECK ((unknown_input_count >= 0)),
@@ -3026,7 +3015,6 @@ CREATE TABLE content.hosted_publication_staging_candidate (
     occurrence_id uuid NOT NULL,
     parent_id uuid,
     "position" bigint NOT NULL,
-    source_segment text NOT NULL,
     kind text NOT NULL,
     source_key text COLLATE pg_catalog."C",
     document_id uuid,
@@ -3039,7 +3027,6 @@ CREATE TABLE content.hosted_publication_staging_candidate (
     CONSTRAINT hosted_publication_staging_candidate_kind_check CHECK ((kind = ANY (ARRAY['part'::text, 'chapter'::text]))),
     CONSTRAINT hosted_publication_staging_candidate_position_check CHECK (("position" >= 0)),
     CONSTRAINT hosted_publication_staging_candidate_source_order_check CHECK ((source_order >= 0)),
-    CONSTRAINT hosted_publication_staging_candidate_source_segment_check CHECK ((source_segment = ANY (ARRAY['snapshot'::text, 'base'::text, 'append'::text, 'ordered'::text]))),
     CONSTRAINT hosted_publication_staging_ca_route_catalogue_id_stage_id_o_key UNIQUE (route, catalogue_id, stage_id, occurrence_id),
     CONSTRAINT hosted_publication_staging_candidate_pkey PRIMARY KEY (route, catalogue_id, stage_id, source_order)
 );
@@ -5820,7 +5807,7 @@ CREATE INDEX hosted_publication_activation_state_idx ON content.hosted_publicati
 
 CREATE INDEX hosted_publication_retention_pending_due ON content.hosted_publication_retention_pending (available_at, route, catalogue_id, stage_id);
 
-CREATE INDEX hosted_publication_staging_active_ordered_generation ON content.hosted_publication_staging (route, catalogue_id, source_ordered_generation_id) WHERE ((source_kind = 'ordered'::text) AND (status <> ALL (ARRAY['cancelled'::text, 'expired'::text, 'failed'::text])));
+CREATE INDEX hosted_publication_staging_active_ordered_generation ON content.hosted_publication_staging (route, catalogue_id, source_ordered_generation_id) WHERE (status <> ALL (ARRAY['cancelled'::text, 'expired'::text, 'failed'::text]));
 
 CREATE INDEX hosted_publication_staging_candidate_parent ON content.hosted_publication_staging_candidate (route, catalogue_id, stage_id, parent_id);
 
@@ -6787,16 +6774,6 @@ ALTER TABLE content.hosted_publication_staging
     REFERENCES content.hosted_catalogue(route, catalogue_id);
 
 ALTER TABLE content.hosted_publication_staging
-    ADD CONSTRAINT hosted_publication_staging_route_catalogue_id_source_base__fkey
-    FOREIGN KEY (route, catalogue_id, source_base_revision_id)
-    REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_publication_staging
-    ADD CONSTRAINT hosted_publication_staging_route_catalogue_id_source_descr_fkey
-    FOREIGN KEY (route, catalogue_id, source_descriptor_revision_id)
-    REFERENCES content.hosted_append_descriptor(route, catalogue_id, revision_id);
-
-ALTER TABLE content.hosted_publication_staging
     ADD CONSTRAINT hosted_publication_staging_route_catalogue_id_source_revis_fkey
     FOREIGN KEY (route, catalogue_id, source_revision_id)
     REFERENCES content.hosted_structure_revision(route, catalogue_id, revision_id);
@@ -6860,6 +6837,11 @@ ALTER TABLE content.hosted_sibling_root_version
     ADD CONSTRAINT hosted_sibling_root_version_route_catalogue_id_root_node_i_fkey
     FOREIGN KEY (route, catalogue_id, root_node_id)
     REFERENCES content.hosted_occurrence(route, catalogue_id, occurrence_id);
+
+ALTER TABLE content.hosted_structure_revision
+    ADD CONSTRAINT hosted_structure_revision_ordered_snapshot_fkey
+    FOREIGN KEY (route, catalogue_id, revision_id)
+    REFERENCES content.hosted_version_revision(route, catalogue_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE content.hosted_structure_revision
     ADD CONSTRAINT hosted_structure_revision_route_catalogue_id_fkey

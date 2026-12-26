@@ -51,7 +51,7 @@ WITH input AS MATERIALIZED (
   FROM content.hosted_publication_staging stage
   CROSS JOIN input
   WHERE stage.route=input.route AND stage.catalogue_id=input.catalogue_id
-    AND stage.source_kind='ordered' AND stage.source_ordered_generation_id=input.generation_id
+    AND stage.source_ordered_generation_id=input.generation_id
     AND stage.status NOT IN ('cancelled','expired','failed')
 )
 SELECT pin_kind FROM pins LIMIT 1;

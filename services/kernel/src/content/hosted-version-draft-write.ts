@@ -227,28 +227,25 @@ export async function resolveHostedDraftPointSnapshot(
 ): Promise<HostedVersionSnapshot> {
   const resolved = await resolveHostedVersionRevision(client, catalogueId, expectedRevisionId);
   if (resolved.kind === 'missing') throw new ContentNotFoundError();
-  if (resolved.kind === 'ordered') {
-    if (resolved.revisionKind !== 'structure' || resolved.snapshot.generationKind !== 'draft') {
-      throw new InvalidHostedStructureError('Hosted draft point writes require an activated versioned draft');
-    }
-    return snapshotForDescriptor(
-      client,
-      catalogueId,
-      resolved.snapshot.generationId,
-      resolved.snapshot.generationKind,
-      resolved.snapshot.sequence,
-    );
+  if (resolved.revisionKind !== 'structure' || resolved.snapshot.generationKind !== 'draft') {
+    throw new InvalidHostedStructureError('Hosted point writes require an ordered draft');
   }
-  throw new InvalidHostedStructureError('Hosted point writes require the canonical ordered draft');
+  return snapshotForDescriptor(
+    client,
+    catalogueId,
+    resolved.snapshot.generationId,
+    resolved.snapshot.generationKind,
+    resolved.snapshot.sequence,
+  );
 }
 
-export async function readHostedDraftPointSnapshot(
+export async function readHostedRevisionSnapshot(
   client: AccessClient,
   catalogueId: string,
   revisionId: string,
 ): Promise<HostedVersionSnapshot | null> {
   const resolved = await resolveHostedVersionRevision(client, catalogueId, revisionId);
-  if (resolved.kind === 'missing' || resolved.kind === 'compatibility') return null;
+  if (resolved.kind === 'missing') return null;
   return snapshotForDescriptor(
     client,
     catalogueId,

@@ -493,31 +493,27 @@ async function exactPublicationSnapshot(
   selection: HostedPointSelection,
 ): Promise<HostedVersionSnapshot> {
   const resolved = await resolveHostedVersionRevision(client, catalogueId, selection.expectedPublicationId);
-  if (resolved.kind === 'missing' || resolved.revisionKind !== 'publication') {
+  if (
+    resolved.kind === 'missing' ||
+    resolved.revisionKind !== 'publication' ||
+    resolved.snapshot.generationKind !== 'candidate'
+  ) {
     throw new HostedVersionPublicationWriteError('stale-publication');
   }
-
-  if (resolved.kind === 'ordered') {
-    if (resolved.snapshot.generationKind !== 'candidate') {
-      throw new HostedVersionPublicationWriteError('stale-publication');
-    }
-    const snapshot = await readHostedVersionSnapshot(
-      client,
-      catalogueId,
-      resolved.snapshot.generationId,
-      resolved.snapshot.sequence,
-    );
-    if (
-      snapshot === null ||
-      snapshot.generationKind !== 'candidate' ||
-      snapshot.sequence !== resolved.snapshot.sequence
-    ) {
-      throw new HostedVersionPublicationWriteError('stale-publication');
-    }
-    return snapshot;
+  const snapshot = await readHostedVersionSnapshot(
+    client,
+    catalogueId,
+    resolved.snapshot.generationId,
+    resolved.snapshot.sequence,
+  );
+  if (
+    snapshot === null ||
+    snapshot.generationKind !== 'candidate' ||
+    snapshot.sequence !== resolved.snapshot.sequence
+  ) {
+    throw new HostedVersionPublicationWriteError('stale-publication');
   }
-
-  throw new HostedVersionPublicationWriteError('stale-publication');
+  return snapshot;
 }
 
 function nativePublicationPort(
