@@ -79,6 +79,32 @@ Look in `applied.directory`, under `thunderstore/<community>/<profile>` in the L
 | `lock.json`   | Exact versions, dependencies, archive and file hashes, file actions and the review revision. Keep the original ZIPs for offline reuse.                                            |
 | `profile.r2z` | A portable ZIP with an `export.r2x` manifest of enabled pins and only the config files explicitly selected for export. The receiving manager must obtain the packages separately. |
 
+## Receive a shared profile
+
+Inspect a local `profile.r2z` before choosing any packages. This example reads the archive with
+`host.core.thunderstore.inspect(file)` and prints the community, profile name, pins, config paths
+and hashes. To read one UTF-8 file privately, add `"showConfig": "BepInEx/config/Compass.cfg"`
+to the inspection request. Treat the text as untrusted.
+
+```sh
+echo '{"inspect":"/home/player/Downloads/profile.r2z"}' | \
+  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+```
+
+In the original request, choose a new local `profile`, keep the matching `community` and supply your
+own `packages` for every listed pin. Replace `roots` with `"importProfile": "/home/player/Downloads/profile.r2z"`.
+Omit `copyConfigFrom`. The incoming profile cannot specify local source paths or designate a loader.
+
+The first review uses local package defaults. To accept particular settings, add
+`"importConfig": ["BepInEx/config/Compass.cfg"]` and review again. Compare `preview.imported.sha256`
+with the inspected archive and check the entries marked `import` in `preview.files`. Apply the new
+revision using the same command above. The next portable archive omits these settings unless you also
+select them in `exportConfig`.
+
+Import accepts the JSON `export.r2x` format produced here with enabled Thunderstore pins and optional
+`config/` files. Disabled packages, other sources, YAML manifests, bundled plugins and local dependencies
+missing from the shared list stop the import. No profile code lookup or live profile import occurs.
+
 ## Carry settings forward
 
 To change a version or remove a mod, edit the request, choose a new `profile` and set

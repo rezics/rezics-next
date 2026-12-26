@@ -111,6 +111,56 @@ test('Thunderstore resolves a pack once per exact pin and separates loader files
   const shared = await portable(second.directory);
   expect([...shared.keys()]).toEqual(['export.r2x', 'config/main.cfg']);
   expect(shared.get('config/main.cfg')).toBe('revised');
+
+  const player = new ThunderstoreProfiles(await directories.create());
+  const importProfile = join(second.directory, 'profile.r2z');
+  const configPath = 'BepInEx/config/main.cfg';
+  const incoming = await player.inspect(importProfile);
+  expect(incoming.pins).toEqual([pack.pin, mod.pin, loader.pin]);
+  expect(incoming.config.map((entry) => entry.path)).toEqual([configPath]);
+  expect(incoming.text).toBeUndefined();
+  expect((await player.inspect(importProfile, configPath)).text).toBe('revised');
+  const receive = { importProfile, community: request.community, profile: 'friend', packages: request.packages };
+  await expect(player.review({ ...receive, community: 'other' })).rejects.toThrow('another community');
+  const defaults = await player.review(receive);
+  expect(defaults.files.find((file) => file.path === configPath)?.action).toBe('seed');
+  const accepted = { ...receive, importConfig: [configPath] };
+  await expect(player.apply(accepted, defaults.revision)).rejects.toThrow('changed');
+  const preview = await player.review(accepted);
+  expect(preview.imported?.sha256).toBe(incoming.sha256);
+  expect(preview.files.find((file) => file.path === configPath)?.action).toBe('import');
+  await player.apply(accepted, preview.revision);
+  expect(await readFile(join(preview.directory, 'overlay', configPath), 'utf8')).toBe('revised');
+  expect([...(await portable(preview.directory)).keys()]).toEqual(['export.r2x']);
+});
+
+test('Portable profiles cannot enable disabled pins, bundle plugins or introduce undeclared local dependencies', async () => {
+  const root = await directories.create();
+  const player = new ThunderstoreProfiles(root);
+  const file = join(root, 'profile.r2z');
+  const mod = { name: 'Team-Mod', version: { major: 1, minor: 0, patch: 0 }, source: 'Thunderstore', enabled: true };
+  async function write(mods: (typeof mod)[], extra?: string) {
+    const zip = new ZipFile();
+    zip.addBuffer(Buffer.from(JSON.stringify({ profileName: 'original', community: 'test', mods })), 'export.r2x');
+    if (extra) zip.addBuffer(Buffer.from('plugin'), extra);
+    zip.end();
+    await writeFile(file, await buffer(zip.outputStream));
+  }
+  await write([{ ...mod, enabled: false }]);
+  await expect(player.inspect(file)).rejects.toThrow('disabled packages');
+  await write([mod], 'plugins/plugin.dll');
+  await expect(player.inspect(file)).rejects.toThrow('under config/');
+  await write([mod]);
+  const extra = await archive(root, 'Team-Library-1.0.0', { 'other.dll': 'extra' });
+  const main = await archive(root, 'Team-Mod-1.0.0', { 'main.dll': 'main' }, [extra.pin]);
+  await expect(
+    player.review({
+      community: 'test',
+      profile: 'friend',
+      importProfile: file,
+      packages: [main, extra],
+    }),
+  ).rejects.toThrow('absent from the shared profile');
 });
 
 test('Missing, incompatible, changed or misidentified archives cannot silently change an exact profile', async () => {

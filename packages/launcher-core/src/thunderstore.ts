@@ -8,17 +8,32 @@ import { moveDirectoryIfVacant, type LinuxDirectoryRename } from './directory-mo
 import { identityOf, importInfo } from './extensions/mod-files.ts';
 import { readBounded, revisionOf } from './extensions/registry.ts';
 import { fileInfo, reclaimLocalTree } from './storage.ts';
-import { digest, packageSource, parsePin, readThunderstorePackage, ThunderstorePaths } from './thunderstore-package.ts';
+import {
+  digest,
+  packageSource,
+  parsePin,
+  readArchive,
+  readArchiveFile,
+  readThunderstorePackage,
+  ThunderstorePaths,
+} from './thunderstore-package.ts';
 
 const slug = v.pipe(v.string(), v.regex(/^[a-z0-9][a-z0-9_-]{0,63}$/u), v.check(isPortableFilename));
-const requestSchema = v.strictObject({
+const configSelection = v.optional(v.pipe(v.array(v.string()), v.maxLength(256)));
+const fields = {
   community: slug,
   profile: slug,
-  roots: v.pipe(v.array(v.string()), v.minLength(1), v.maxLength(256)),
   packages: v.pipe(v.array(packageSource), v.minLength(1), v.maxLength(256)),
-  copyConfigFrom: v.optional(slug),
-  exportConfig: v.optional(v.pipe(v.array(v.string()), v.maxLength(256))),
-});
+  exportConfig: configSelection,
+};
+const requestSchema = v.union([
+  v.strictObject({
+    ...fields,
+    roots: v.pipe(v.array(v.string()), v.minLength(1), v.maxLength(256)),
+    copyConfigFrom: v.optional(slug),
+  }),
+  v.strictObject({ ...fields, importProfile: v.string(), importConfig: configSelection }),
+]);
 
 export type ThunderstoreRequest = v.InferOutput<typeof requestSchema>;
 export type ThunderstoreReview = Awaited<ReturnType<ThunderstoreProfiles['review']>>;
@@ -26,7 +41,7 @@ type OverlayFile = {
   path: string;
   pin?: string;
   source: string;
-  action: 'install' | 'seed' | 'preserve';
+  action: 'install' | 'seed' | 'preserve' | 'import';
   data: Buffer;
 };
 const config = 'BepInEx/config/';
@@ -54,10 +69,10 @@ async function location(root: string, { community, profile }: ThunderstoreReques
   return { parent, folder, directory, identities };
 }
 
-async function resolvePackages(input: ThunderstoreRequest, signal?: AbortSignal) {
+async function resolvePackages(input: ThunderstoreRequest, roots: string[], signal?: AbortSignal) {
   const sources = new Map(input.packages.map((source) => [source.pin, source]));
   if (sources.size !== input.packages.length) throw new Error('Provide each Thunderstore archive pin once.');
-  const budget = { bytes: 0, expanded: 0, entries: 0 };
+  const budget = { bytes: 512 * 1024 ** 2, expanded: 512 * 1024 ** 2, entries: 20_000 };
   const paths = new ThunderstorePaths();
   const files = new Map<string, OverlayFile>();
   const records = [];
@@ -71,7 +86,7 @@ async function resolvePackages(input: ThunderstoreRequest, signal?: AbortSignal)
     if (prior && prior !== pin) throw new Error(`Conflicting Thunderstore pins ${prior} and ${pin}.`);
     selected.set(key, pin);
   }
-  for (const pin of input.roots) select(pin);
+  for (const pin of roots) select(pin);
   for (const pin of selected.values()) {
     signal?.throwIfAborted();
     const source = sources.get(pin);
@@ -82,7 +97,12 @@ async function resolvePackages(input: ThunderstoreRequest, signal?: AbortSignal)
     }
     const pkg = await readThunderstorePackage(source, budget, signal);
     records.push(pkg.record);
-    for (const dependency of pkg.record.dependencies) select(dependency);
+    for (const dependency of pkg.record.dependencies) {
+      if ('importProfile' in input && !roots.includes(dependency)) {
+        throw new Error(`${pin} depends on ${dependency}, which is absent from the shared profile.`);
+      }
+      select(dependency);
+    }
     for (const { source, path, seed, data } of pkg.files) {
       paths.add(path, pin);
       files.set(path, { path, pin, source, action: seed ? 'seed' : 'install', data });
@@ -125,6 +145,66 @@ async function preserveConfig(
   if (await fileInfo(join(bepinex, 'config'))) await copy('BepInEx/config', true);
 }
 
+const part = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+const portableMod = v.strictObject({
+  name: v.string(),
+  version: v.strictObject({ major: part, minor: part, patch: part }),
+  source: v.literal('Thunderstore'),
+  enabled: v.literal(true, 'Profiles with disabled packages are unsupported. No packages were enabled.'),
+});
+const portableManifest = v.strictObject({
+  profileName: slug,
+  community: slug,
+  mods: v.pipe(v.array(portableMod), v.minLength(1), v.maxLength(256)),
+});
+
+async function readPortable(file: string, signal?: AbortSignal) {
+  const bytes = await readArchiveFile(file, 16 * 1024 ** 2);
+  const entries = await readArchive(
+    bytes,
+    'profile.r2z',
+    { entries: 257, expanded: 8 * 1024 ** 2 + 256 * 1024 },
+    signal,
+  );
+  const manifest = entries.get('export.r2x');
+  if (!manifest || manifest.length > 256 * 1024) throw new Error('Expected a portable profile with export.r2x.');
+  let metadata: unknown;
+  try {
+    metadata = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(manifest));
+  } catch {
+    throw new Error('Only JSON export.r2x manifests are supported.');
+  }
+  const { profileName, community, mods } = v.parse(portableManifest, metadata);
+  const pins = mods.map(({ name, version }) => {
+    const pin = `${name}-${version.major}.${version.minor}.${version.patch}`;
+    parsePin(pin);
+    return pin;
+  });
+  if (new Set(mods.map((mod) => mod.name.toLowerCase())).size !== mods.length) {
+    throw new Error('The shared profile lists a package more than once.');
+  }
+  entries.delete('export.r2x');
+  const files = new Map<string, Buffer>();
+  const paths = new ThunderstorePaths();
+  let remaining = 8 * 1024 ** 2;
+  for (const [source, data] of entries) {
+    remaining -= data.length;
+    if (!source.startsWith('config/') || remaining < 0)
+      throw new Error('A shared profile can only bundle up to 8 MiB under config/.');
+    const path = 'BepInEx/' + source;
+    paths.add(path, 'shared configuration');
+    files.set(path, data);
+  }
+  const config = [...files].map(([path, data]) => ({ path, ...digest(data) }));
+  return { info: { profileName, community, pins, config, ...digest(bytes) }, files };
+}
+
+function sharedConfig(files: Map<string, Buffer>, path: string) {
+  const data = files.get(path);
+  if (!data) throw new Error(`Missing shared config file (${path}).`);
+  return data;
+}
+
 // This portable profile carries exact pins and only the configuration files chosen for sharing.
 async function portableProfile(input: ThunderstoreRequest, pins: string[], files: Map<string, OverlayFile>) {
   const mods = pins.map((pin) => {
@@ -155,9 +235,21 @@ async function plan(root: string, request: ThunderstoreRequest, signal?: AbortSi
   signal?.throwIfAborted();
   const input = v.parse(requestSchema, request);
   const target = await location(root, input);
-  const selection = await resolvePackages(input, signal);
-  if (input.copyConfigFrom) await preserveConfig(join(target.folder, input.copyConfigFrom), selection, signal);
-  const { files, records } = selection;
+  const incoming = 'importProfile' in input ? await readPortable(input.importProfile, signal) : undefined;
+  if (incoming && incoming.info.community !== input.community)
+    throw new Error('The shared profile belongs to another community.');
+  const roots = 'roots' in input ? input.roots : incoming!.info.pins;
+  const selection = await resolvePackages(input, roots, signal);
+  const copyConfigFrom = 'copyConfigFrom' in input ? input.copyConfigFrom : undefined;
+  if (copyConfigFrom) await preserveConfig(join(target.folder, copyConfigFrom), selection, signal);
+  const { files, records, paths } = selection;
+  if (incoming && 'importConfig' in input) {
+    for (const path of input.importConfig ?? []) {
+      const data = sharedConfig(incoming.files, path);
+      if (files.get(path)?.action !== 'seed') paths.add(path, 'shared configuration');
+      files.set(path, { path, source: path.slice('BepInEx/'.length), action: 'import', data });
+    }
+  }
   const portable = await portableProfile(
     input,
     records.map((pkg) => pkg.pin),
@@ -167,12 +259,18 @@ async function plan(root: string, request: ThunderstoreRequest, signal?: AbortSi
   const summary = {
     community: input.community,
     profile: input.profile,
-    roots: input.roots,
-    copyConfigFrom: input.copyConfigFrom,
+    roots,
+    copyConfigFrom,
+    imported: incoming?.info,
     files: output.map(({ data, ...file }) => ({ ...file, ...digest(data) })),
     portable: { config: input.exportConfig ?? [], ...digest(portable) },
   };
-  const detail = { ...summary, directory: target.directory, packages: records };
+  const detail = {
+    ...summary,
+    directory: target.directory,
+    packages: records,
+    importProfile: 'importProfile' in input ? input.importProfile : undefined,
+  };
   const revision = revisionOf('thunderstore-v1', target.identities, detail);
   const review = { ...detail, revision };
   // Do not include personal archive paths or the Launcher data directory in the saved receipt.
@@ -185,6 +283,15 @@ export class ThunderstoreProfiles {
     private readonly root: string,
     private readonly linuxRename?: LinuxDirectoryRename,
   ) {}
+
+  async inspect(file: string, showConfig?: string, signal?: AbortSignal) {
+    const { info, files } = await readPortable(file, signal);
+    const text =
+      showConfig === undefined
+        ? undefined
+        : new TextDecoder('utf-8', { fatal: true }).decode(sharedConfig(files, showConfig));
+    return { ...info, text };
+  }
 
   async review(request: ThunderstoreRequest, signal?: AbortSignal) {
     return (await plan(this.root, request, signal)).review;

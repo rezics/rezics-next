@@ -97,13 +97,19 @@ function targetPath(source: string, id: string, loaderRoot?: string) {
   return `BepInEx/${folder}/${id}/${name}`;
 }
 
-type ArchiveBudget = { bytes: number; expanded: number; entries: number };
+type ArchiveBudget = { expanded: number; entries: number };
 
-async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBudget, signal?: AbortSignal) {
+export async function readArchiveFile(file: string, limit: number) {
+  if (file !== resolve(file) || relative(file, await realpath(file)) || (await importInfo(file))?.links !== 1) {
+    throw new Error('Choose an absolute, unlinked Thunderstore archive file.');
+  }
+  return readBounded(file, limit);
+}
+
+export async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBudget, signal?: AbortSignal) {
   const zip = await fromBufferPromise(bytes, { strictFileNames: true, validateEntrySizes: true });
   try {
-    if (zip.entryCount + budget.entries > 20_000)
-      throw new Error('The Thunderstore profile exceeds 20,000 ZIP entries.');
+    if (zip.entryCount > budget.entries) throw new Error('The Thunderstore profile has too many ZIP entries.');
     const paths = new ThunderstorePaths();
     const files = new Map<string, Buffer>();
     const central = Number(zip.readEntryCursor);
@@ -114,11 +120,11 @@ async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBudget, si
       const path = directory ? entry.fileName.slice(0, -1) : entry.fileName;
       paths.add(path, pin, directory);
       const mode = (entry.externalFileAttributes >>> 16) & 0xf000;
-      budget.expanded += entry.uncompressedSize;
+      budget.expanded -= entry.uncompressedSize;
       compressed += entry.compressedSize;
       if (
-        ++budget.entries > 20_000 ||
-        budget.expanded > 512 * MiB ||
+        --budget.entries < 0 ||
+        budget.expanded < 0 ||
         compressed > bytes.length ||
         (mode && mode !== (directory ? 0x4000 : 0x8000)) ||
         entry.externalFileAttributes & (directory ? 0x400 : 0x410) ||
@@ -148,16 +154,13 @@ async function readArchive(bytes: Buffer, pin: string, budget: ArchiveBudget, si
 
 export async function readThunderstorePackage(
   { pin, file, sha256, loaderRoot }: v.InferOutput<typeof packageSource>,
-  budget: ArchiveBudget,
+  budget: ArchiveBudget & { bytes: number },
   signal?: AbortSignal,
 ) {
   const { id, name, version } = parsePin(pin);
   if (loaderRoot !== undefined) safeParts(loaderRoot);
-  if (file !== resolve(file) || relative(file, await realpath(file)) || (await importInfo(file))?.links !== 1) {
-    throw new Error(`Choose an absolute, unlinked ZIP file for ${pin}.`);
-  }
-  const bytes = await readBounded(file, Math.min(256 * MiB, 512 * MiB - budget.bytes));
-  budget.bytes += bytes.length;
+  const bytes = await readArchiveFile(file, Math.min(256 * MiB, budget.bytes));
+  budget.bytes -= bytes.length;
   const archive = digest(bytes);
   if (sha256 && sha256 !== archive.sha256) throw new Error(`SHA-256 mismatch for ${pin}.`);
   const entries = await readArchive(bytes, pin, budget, signal);
