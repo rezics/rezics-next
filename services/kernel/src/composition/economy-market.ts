@@ -38,15 +38,20 @@ function validFeeAccount(value: string): boolean {
   return feeAccountPattern.test(value) && value !== issuer;
 }
 
-export function readEconomyMarketConfig(env: NodeJS.ProcessEnv): MarketConfig | undefined {
+export function readEconomyItemHome(env: NodeJS.ProcessEnv): string | undefined {
   const itemHomeId = env.KERNEL_ECONOMY_MARKET_ITEM_HOME_ID;
+  if (itemHomeId !== undefined && !isEconomyBookId(itemHomeId))
+    throw new ConfigError('KERNEL_ECONOMY_MARKET_ITEM_HOME_ID');
+  return itemHomeId;
+}
+
+export function readEconomyMarketConfig(env: NodeJS.ProcessEnv): MarketConfig | undefined {
+  const itemHomeId = readEconomyItemHome(env);
   const feeAccountId = env.KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID;
   const configuredFeeBps = env.KERNEL_ECONOMY_MARKET_FEE_BPS;
   const configuredPolicyVersion = env.KERNEL_ECONOMY_MARKET_POLICY_VERSION;
-  if ([itemHomeId, feeAccountId, configuredFeeBps, configuredPolicyVersion].every((value) => value === undefined))
-    return;
-  if (itemHomeId === undefined || !isEconomyBookId(itemHomeId))
-    throw new ConfigError('KERNEL_ECONOMY_MARKET_ITEM_HOME_ID');
+  if ([feeAccountId, configuredFeeBps, configuredPolicyVersion].every((value) => value === undefined)) return;
+  if (itemHomeId === undefined) throw new ConfigError('KERNEL_ECONOMY_MARKET_ITEM_HOME_ID');
   if (feeAccountId === undefined || !validFeeAccount(feeAccountId))
     throw new ConfigError('KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID');
   const feeBps = integer(configuredFeeBps ?? '');

@@ -1,8 +1,28 @@
 import type { Pool } from 'pg';
-import { type Admission } from '../http/request.ts';
-import { type AccessCheck, type Resource } from '../request/access.ts';
+import { type Admission, type JobContext } from '../http/request.ts';
+import { type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import type { createApp } from '../http/app.ts';
-import { type EconomyWalletPort } from './contract.ts';
+import { type EconomyResult, type EconomyWalletPort } from './contract.ts';
+export type EconomyScope = {
+    actor: Actor;
+    authorize(resource: Resource): Promise<AccessCheck>;
+    admission: Admission;
+    job: JobContext;
+};
+export declare const walletBalanceSchema: import("typebox").TObject<{
+    asset: import("typebox").TObject<{
+        id: import("typebox").TString;
+        scale: import("typebox").TInteger;
+        transferable: import("typebox").TBoolean;
+    }>;
+    posted: import("typebox").TString;
+    held: import("typebox").TString;
+    restricted: import("typebox").TString;
+    pending: import("typebox").TString;
+    available: import("typebox").TString;
+}>;
+export declare function economyValue<T>(result: EconomyResult<T>): T;
+export declare function requireEconomyAccount(pool: Pool, { actor, authorize, job, admission }: EconomyScope): Promise<string>;
 export declare function economyRoutes(app: ReturnType<typeof createApp>, deps: {
     pool: Pool;
     economy?: EconomyWalletPort;

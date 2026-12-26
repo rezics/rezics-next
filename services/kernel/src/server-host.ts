@@ -6,11 +6,15 @@ import { createNativeRatingCapabilities } from './rating/module.ts';
 import { readCommerceMoneyPolicy, type CommerceMoneyPolicy } from './commerce/money.ts';
 import { isEconomyBookId } from './economy/contract.ts';
 import { enqueueMarketRepair } from './economy/storage/market-repair.ts';
-import { createNativeEconomyWallet } from './composition/economy.ts';
+import { createNativeEconomyInventory, createNativeEconomyWallet } from './composition/economy.ts';
 import { createNativeEconomySpot } from './composition/economy-spot.ts';
 import { withCommittedSpotWake } from './composition/economy-spot-wake.ts';
 import { createNativeEconomyAuction, readEconomyAuctionConfig } from './composition/economy-auction.ts';
-import { createNativeEconomyMarket, readEconomyMarketConfig } from './composition/economy-market.ts';
+import {
+  createNativeEconomyMarket,
+  readEconomyItemHome,
+  readEconomyMarketConfig,
+} from './composition/economy-market.ts';
 import { createNativeEconomyMarketRepair } from './composition/economy-market-repair.ts';
 import { bindEconomyTestFunding, readEconomyTestFundingConfig } from './composition/economy-test-funding.ts';
 import { bindAssetShop, readAssetShopConfig } from './composition/asset-shop.ts';
@@ -128,6 +132,7 @@ export type ServerConfig = {
   }>;
   economyBookId?: string;
   economyNode?: string;
+  economyItemHomeId?: string;
   economyMarket?: NonNullable<ReturnType<typeof readEconomyMarketConfig>>;
   economyAuction?: NonNullable<ReturnType<typeof readEconomyAuctionConfig>>;
   economyTestFunding?: NonNullable<ReturnType<typeof readEconomyTestFundingConfig>>;
@@ -165,6 +170,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
   const economyNode = env.KERNEL_ECONOMY_NODE;
   if (economyNode !== undefined && (!economyNode.trim() || economyNode.length > 255))
     throw new ConfigError('KERNEL_ECONOMY_NODE');
+  const economyItemHomeId = readEconomyItemHome(env);
   const economyMarket = readEconomyMarketConfig(env);
   const economyAuction = readEconomyAuctionConfig(env, economyMarket);
   const economyTestFunding = readEconomyTestFundingConfig(env);
@@ -174,7 +180,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     throw new ConfigError('KERNEL_TEST_LIBRARY_WORKSPACE_NODE');
   const economyPrediction = readEconomyPredictionConfig(env);
   const firstPostTrial = readFirstPostTrialConfig(env);
-  const requiresEconomyOwner = economyMarket || economyTestFunding || economyPrediction;
+  const requiresEconomyOwner = economyItemHomeId || economyTestFunding || economyPrediction;
   if (requiresEconomyOwner && economyBookId === undefined) throw new ConfigError('KERNEL_ECONOMY_BOOK_ID');
   if (requiresEconomyOwner && economyNode === undefined) throw new ConfigError('KERNEL_ECONOMY_NODE');
   if ((economyPrediction || economyAuction) && !economyBookId?.startsWith('test:'))
@@ -194,6 +200,7 @@ export function readConfig(env: NodeJS.ProcessEnv): ServerConfig {
     commerce,
     ...(economyBookId === undefined ? {} : { economyBookId }),
     ...(economyNode === undefined ? {} : { economyNode }),
+    ...(economyItemHomeId === undefined ? {} : { economyItemHomeId }),
     ...(economyMarket === undefined ? {} : { economyMarket }),
     ...(economyAuction === undefined ? {} : { economyAuction }),
     ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
@@ -439,6 +446,10 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
         ? {}
         : {
             economy: createNativeEconomyWallet(pool, economyConfig),
+            economyInventory: createNativeEconomyInventory(pool, {
+              ...economyConfig,
+              ...(config.economyItemHomeId === undefined ? {} : { itemHomeId: config.economyItemHomeId }),
+            }),
             economySpot: withCommittedSpotWake(
               createNativeEconomySpot(pool, economyConfig),
               economyConfig,

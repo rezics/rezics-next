@@ -11,7 +11,7 @@ import { createRealAccess } from '../semantic/real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { bookFixtureDatabase } from './fixtures/book-reconciliation-native.ts';
 
-test('Launcher publication and separate approval qualify one copy while withdrawal prevents new intake', async () => {
+test('Launcher publication and per-copy approval qualify items while withdrawal prevents new intake', async () => {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated Kernel test database');
   const pool = createPool(url);
@@ -102,6 +102,22 @@ test('Launcher publication and separate approval qualify one copy while withdraw
       generation: 1n,
       releaseSource: { ...release, ...provenance, decisionId: 'approval-1', policyVersion: 'open-copy-v1' },
     });
+
+    // The same release can supply a copy whose issuer forbids resale.
+    decisions.set('bound-copy', 'approval-bound');
+    expect(
+      await market.item.registerReleaseItem({
+        itemId: 'bound-copy',
+        holderId: sellerId,
+        release,
+        marketable: false,
+      }),
+    ).toMatchObject({ kind: 'ok' });
+    expect(await market.item.readItem('bound-copy')).toMatchObject({
+      marketable: false,
+      definitionId: accepted!.definitionId,
+    });
+    expect(await register('bound-copy')).toEqual({ kind: 'conflict' });
 
     // Withdrawal closes the source for new intake and leaves the accepted copy's evidence stable.
     decisions.set('later-copy', 'approval-2');
