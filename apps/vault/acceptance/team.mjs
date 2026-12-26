@@ -17,6 +17,10 @@ await fixture(async (ctx) => {
   await onboard(a);
   await save(a, 'Related account');
   await click(a, 'New item');
+  await dialog(a)
+    .locator('select')
+    .filter({ has: a.locator('option[value="password"]') })
+    .selectOption('password');
   await field(dialog(a), 'Title').fill('Shared login');
   await field(dialog(a), 'Secret').fill(secret);
   await dialog(a).getByText('Related items · 0', { exact: true }).click();
@@ -63,7 +67,8 @@ await fixture(async (ctx) => {
   const commits = b.locator('select').filter({ has: b.locator('option', { hasText: '#3 ·' }) });
   const third = await commits.locator('option', { hasText: '#3 ·' }).getAttribute('value');
   assert.equal(await commits.locator('option').count(), 5);
-  await commits.selectOption(third);
+  if (await commits.isVisible()) await commits.selectOption(third);
+  else await b.getByRole('navigation', { name: 'Saved changes' }).getByRole('button', { name: /#3 ·/ }).click();
   const pick = b.getByRole('checkbox', { name: 'Select for restore Shared login' });
   await click(b.getByRole('listitem').filter({ has: pick }), 'Compare versions');
   const column = (label) => b.getByRole('heading', { name: label, exact: true }).locator('..');
@@ -71,6 +76,9 @@ await fixture(async (ctx) => {
   await shown(column('Now'), 'Related account · In trash');
   await pick.click();
   await click(b, 'Restore selected (1)');
+  await dialog(b)
+    .getByRole('checkbox', { name: /Share the restored values/ })
+    .click();
   await click(dialog(b), 'Restore selected');
   await shown(b, 'Restored as a new commit.');
   await shown(b, 'Synced');
@@ -115,14 +123,38 @@ await fixture(async (ctx) => {
   assert.equal(await button(b, 'Edit').count(), 0);
   await click(b, 'History');
   const remaining = b.locator('select').filter({ has: b.locator('option', { hasText: '#6 ·' }) });
-  await remaining.waitFor();
+  await remaining.waitFor({ state: 'attached' });
   assert.equal(await remaining.locator('option').count(), 1);
   await recoverPrivately('Private draft');
   assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');
-  assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '1');
+  assert.equal(sql("SELECT count(*) FROM vaults WHERE id<>owner AND owner='" + id + "'"), '1');
   console.info(
     'Passed · withdrawing whole-vault access preserves a read grant and recovers the offline edit privately',
   );
+
+  // An item-only reader can organize privately without writing a new
+  // revision or making that information available to the vault owner.
+  await field(b, 'Vault').selectOption(source);
+  await row(b, 'Shared login').click();
+  await click(b, 'Organize');
+  await field(dialog(b), 'New tag').fill('Personal filing');
+  await dialog(b).getByRole('checkbox', { name: 'Favorite' }).click();
+  await click(dialog(b), 'Save');
+  await shown(b, 'Personal filing');
+  await shown(b, 'Synced');
+  assert.equal(sql("SELECT head FROM vaults WHERE id='" + source + "'"), '6');
+  assert.equal(sql("SELECT count(*) FROM vault_grants WHERE vault='" + id + "' AND recipient='" + id + "'"), '1');
+  assert.equal(
+    sql(
+      "SELECT count(*) FROM vault_boxes b JOIN vault_grants g ON g.vault=b.vault AND g.id=b.access_id WHERE b.vault='" +
+        id +
+        "' AND recipient<>'" +
+        id +
+        "'",
+    ),
+    '0',
+  );
+  assert.equal(sql("SELECT count(*) FROM vault_revisions WHERE vault='" + id + "' AND ciphertext IS NOT NULL"), '3');
 
   // A new item is outside the surviving item grant. Its previous version will become
   // inaccessible when the owner replaces the whole-vault grant without history.
@@ -194,6 +226,6 @@ await fixture(async (ctx) => {
   assert.equal(await row(b, 'Queued before refusal').count(), 0);
   assert.equal(await row(b, 'Independent update').count(), 0);
   assert.equal(await row(b, 'Accepted before disconnect').count(), 0);
-  assert.equal(sql("SELECT count(*) FROM vaults WHERE owner='" + id + "'"), '2');
+  assert.equal(sql("SELECT count(*) FROM vaults WHERE id<>owner AND owner='" + id + "'"), '2');
   console.info('Passed · a hidden parent isolates only dependent drafts and independent edits still sync');
 });

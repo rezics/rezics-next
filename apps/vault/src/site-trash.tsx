@@ -55,6 +55,7 @@ export function SiteTrash({
         throw Error('Check your site access and try again.');
       if (!ready()) return;
       identity.check();
+      const preview = await client.previewRestore(login.vaultId, { mode: 'trash', source: login.revision });
       const [entry] = await client.entries(login.vaultId, [login.revision]);
       if (!matchesLogin(entry, login, site, true))
         throw Error('No available password for this login. Check Trash and History in its vault.');
@@ -62,7 +63,7 @@ export function SiteTrash({
       identity.check();
       if (!trashedLogins(client.snapshot(), site).some((current) => current.id === login.id && personal(current)))
         throw Error('The login or its access changed. Review Trash again.');
-      await client.save(login.vaultId, [{ item: login.item, parents: [login.revision], value: entry.value }]);
+      await client.restore(login.vaultId, preview);
       const saved = logins(client.snapshot(), site).find(
         (current) =>
           current.vaultId === login.vaultId &&

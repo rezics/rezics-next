@@ -86,6 +86,8 @@ export function initialize(root: string, environment: Environment, domain: strin
   file('platform.env', { DATABASE_URL, ...access, VAULT_ACCESS_ENABLED: 'false' });
   file('governor.env', { DATABASE_URL, KERNEL_RECEIPT_KEYS, ...identity });
   file('vault-sync.env', {
+    VAULT_RECOVERY_KEY: secret(),
+    VAULT_AUTHORITY_KEY: secret(),
     ...hosted,
     DATABASE_URL: connection('vault', db.VAULT_PASSWORD),
     VAULT_WEBSITE: VAULT_ORIGIN,

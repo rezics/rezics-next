@@ -2964,6 +2964,7 @@ dependencies = [
  "base64 0.23.1",
  "cc",
  "hmac",
+ "jni",
  "rezics-vault-core",
  "rusqlite",
  "serde",
@@ -4297,6 +4298,16 @@ dependencies = [
  "js-sys",
  "serde_core",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "vault-provider"
+version = "0.1.0"
+dependencies = [
+ "rezics-vault-core",
+ "rusqlite",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

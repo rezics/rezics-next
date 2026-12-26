@@ -11,7 +11,8 @@ import { SiteControl, exceptionsUnavailable } from './site-exceptions';
 import { loginFields, missingFields } from './site-origin';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
-import { folderPath } from './folders';
+import { credentialsFor, folderPath, matchesAccount, passwordItem } from '@rezics/vault/view';
+import { library as indexLibrary } from './folders';
 import { itemAddress, useItemList } from './item-list';
 import { access, items, kinds } from './messages';
 import { group, itemAudience, writable } from './model';
@@ -23,13 +24,19 @@ function account(row: Entry) {
     !row.destroyed &&
     !row.invalid &&
     !row.redacted &&
-    ['login', 'password', 'website'].includes(row.value.kind)
+    ['login', 'password', 'passkey', 'website'].includes(row.value.kind)
   );
 }
 
-function website(row: Entry) {
-  if (!account(row) || row.value.kind !== 'login') return;
-  const fields = loginFields(row.value.url, row.value.username, row.hasSecret);
+function website(row: Entry, methods: Entry[] = []) {
+  if (!account(row) || (row.value.kind !== 'login' && !passwordItem(row.value))) return;
+  const hasPasskey = methods.some((e) => e.value.kind === 'passkey' && !!e.credential);
+  const fields = loginFields(
+    row.value.url,
+    row.value.username,
+    row.hasSecret || methods.some((e) => passwordItem(e.value) && e.hasSecret && matchesAccount(e.value, row.value)),
+  );
+  if (hasPasskey) return { site: fields.site, missing: '' };
   return { site: fields.site, missing: missingFields(fields) };
 }
 
@@ -39,22 +46,25 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
   const sources = new Map<string, number>();
   const rows = vaults.flatMap((view) => {
     sources.set(view.name, (sources.get(view.name) ?? 0) + 1);
-    const groups = group(view.heads);
+    const { groups, personal: org, children } = indexLibrary(view);
     return [...groups.values()].flatMap((versions) => {
       const visible = versions.filter(account);
       if (!visible.length) return [];
       const item = visible[0]!.item;
+      const parent = visible[0]!.value.account;
+      if (parent && children.get(parent)?.includes(visible[0]!)) return [];
+      const methods = children.get(item) ?? [];
       const vault = view.directory.id;
       const audience = itemAudience(view, profile, item);
       const readOnly = !writable(view, profile, item);
-      const login = versions.length === 1 ? website(visible[0]!) : undefined;
+      const login = versions.length === 1 ? website(visible[0]!, methods) : undefined;
       const denied = !!login?.site && blockedSites.has(login.site);
       const missing = login?.missing;
       const keys = new Set<string>();
       const labels = visible.map(({ value }) => {
         const site = itemAddress(value);
-        const path = folderPath(groups, value.folder)
-          .map((row) => row.value.title)
+        const path = folderPath(org, org.places.get(item)?.folder)
+          .map((row) => row.title)
           .join(' / ');
         const identity = [
           value.title,
@@ -77,6 +87,13 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           view.name,
           path,
           kinds[value.kind],
+          ...methods.flatMap((e) => [
+            kinds[e.value.kind],
+            e.value.title,
+            e.credential?.rpId,
+            ...[...(org.places.get(e.item)?.tags ?? [])].map((id) => org.labels.get(id)?.title),
+          ]),
+          ...[...(org.places.get(item)?.tags ?? [])].map((id) => org.labels.get(id)?.title),
           readOnly ? 'read-only' : '',
           denied ? 'site blocked' : '',
           missing,
@@ -93,6 +110,7 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
           name: view.name,
           item,
           labels,
+          methods: [...new Set(methods.map((e) => kinds[e.value.kind]))],
           readOnly,
           denied,
           missing,
@@ -212,7 +230,13 @@ export function LoginLibrary({
   const groups = useMemo(() => group(view?.heads ?? []), [view?.heads]);
   const versions = selected && groups.get(selected.item);
   const accountRow = versions?.length === 1 ? versions[0] : undefined;
-  const login = accountRow && website(accountRow);
+  const login =
+    accountRow &&
+    view &&
+    website(
+      accountRow,
+      credentialsFor(view, accountRow.item).filter((e) => groups.get(e.item)?.length === 1),
+    );
   const missing = login?.missing;
   const site = siteControls && login?.site;
   const denied = !!site && !!exceptions?.includes(site);
@@ -339,6 +363,7 @@ export function LoginLibrary({
                             {row.conflict && <strong>{items.conflicts} · </strong>}
                             {row.readOnly && 'Read-only · '}
                             {access.readers(row.readers)}
+                            {!!row.methods.length && ' · ' + row.methods.join(' · ')}
                           </span>
                           {(occurrences.get(row.key) ?? 0) > 1 && (
                             <ChoiceHint

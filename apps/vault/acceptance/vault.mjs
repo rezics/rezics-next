@@ -132,7 +132,7 @@ await fixture(async (ctx) => {
   await click(copy, 'Show codes');
   await shown(copy, '94287082');
 
-  // Add an embedded code under a nested folder in a second, independent vault.
+  // Save a grouped login and two methods under a nested folder in another vault.
   await click(copy, 'All items');
   await click(copy, 'Create vault');
   await field(dialog(copy), 'Vault name').fill('Archive');
@@ -151,7 +151,7 @@ await fixture(async (ctx) => {
   await click(dialog(copy), 'Add authenticator');
   await field(dialog(copy), 'Base32 setup key').fill('GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ');
   await click(dialog(copy), 'Save');
-  await click(copy, 'Reveal Secret');
+  await click(copy, 'Reveal Password');
   await shown(copy, secret);
   await click(copy, 'Authenticator');
   await shown(copy, '94287082');
@@ -163,13 +163,12 @@ await fixture(async (ctx) => {
   await field(copy, 'Filter codes by folder').selectOption({ label: 'Archive / Travel / Bookings' });
   await shown(copy, '287082');
   await click(copy, 'Add code');
-  const folder = dialog(copy).getByRole('combobox', { name: 'Folder', exact: true });
+  const folder = dialog(copy).getByRole('combobox', { name: 'Personal folder', exact: true });
   assert.equal(await folder.locator('option:checked').textContent(), 'Travel / Bookings');
   await click(dialog(copy), 'Cancel');
-  await click(copy, 'All items');
+  await copy.getByRole('combobox', { name: 'View', exact: true }).selectOption('folders');
   await copy.getByRole('button', { name: /^Travel/ }).click();
-  await click(copy, 'Folder details');
-  await click(copy, 'Edit');
+  await click(copy, 'Edit folder');
   const parent = dialog(copy).getByRole('combobox', { name: 'Parent folder' });
   await parent.waitFor();
   assert.equal(
@@ -179,11 +178,11 @@ await fixture(async (ctx) => {
       .count(),
     0,
   );
+  assert.ok(await button(dialog(copy), 'Delete folder').isDisabled());
   await click(dialog(copy), 'Cancel');
-  assert.ok(await button(copy, 'Move to trash').isDisabled());
   assert.ok(await copy.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await copy.context().close();
-  console.info('Passed · narrow layout, standalone and embedded codes, cross-vault search and nested folders');
+  console.info('Passed · narrow layout, standalone and linked codes, cross-vault search and nested folders');
   console.info('Passed · offline create, lock, reload, unlock, encrypted export and import');
   await a.context().setOffline(false);
   await pair(a, ctx, account);
@@ -289,7 +288,7 @@ await fixture(async (ctx) => {
   assert.equal(await button(c, 'Edit').count(), 0);
   await click(c, 'History');
   const history = c.locator('select').filter({ has: c.locator('option', { hasText: '#7 ·' }) });
-  await history.waitFor();
+  await history.waitFor({ state: 'attached' });
   assert.equal(await history.locator('option').count(), 1);
   await click(c, 'All items');
   await click(b, 'Lock');

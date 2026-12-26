@@ -7,6 +7,8 @@
     "allow-vault-supports-device-lock",
     "allow-vault-device-key",
     "allow-vault-remove-device-key",
+    "allow-vault-scope",
+    "allow-vault-select",
     "allow-vault-manifest",
     "allow-vault-scan",
     "allow-vault-count",

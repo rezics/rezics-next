@@ -51,6 +51,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
   const key = randomBytes(32).toString('base64url');
   const accessKey = randomBytes(32).toString('base64url');
   const grants = new Map();
+  const recoveryKey = randomBytes(32).toString('base64url');
+  const authorityKey = randomBytes(32).toString('base64url');
   const sessionKey = randomBytes(32).toString('base64url');
   const sessions = new Map();
   let api,
@@ -164,6 +166,8 @@ export async function fixture(run, startAuthority, origins = [], alerts) {
         VAULT_ACCESS_SECRET: accessKey,
         VAULT_SESSION_ORIGIN: url,
         VAULT_SESSION_SECRET: sessionKey,
+        VAULT_RECOVERY_KEY: recoveryKey,
+        VAULT_AUTHORITY_KEY: authorityKey,
       }),
       ...(alerts ? { VAULT_ALERT_URL: url + '/notify', VAULT_ALERT_SECRET: relayKey } : {}),
       VAULT_JOURNAL: journal,

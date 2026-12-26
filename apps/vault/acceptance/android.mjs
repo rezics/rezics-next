@@ -37,6 +37,7 @@ await fixture(
       async ({ adb, api, pkg, open, stop, link, unlink, launch }) => {
         link();
         const phone = await open();
+        await click(phone, 'Use local profile');
         await field(phone, 'New master password').waitFor();
         await pair(phone, ctx, account);
         await unlock(phone);

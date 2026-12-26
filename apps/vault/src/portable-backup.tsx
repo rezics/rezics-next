@@ -9,7 +9,9 @@ import { text } from './messages';
 import { Failure, Prompt, useClient, useTask } from './ui';
 import { ProfileIdentity } from './vault-profile';
 
-function recovery(password: boolean) {
+function recovery(password: boolean, managed?: boolean) {
+  if (managed)
+    return 'To restore offline, enter the backup password used for this export. Account recovery does not unlock the file.';
   return password
     ? 'Keep the RV1 recovery code or the master password used at export separate from the file.'
     : 'You need the RV1 recovery code to restore this copy. Keep it separate from the file.';
@@ -54,7 +56,7 @@ function CheckBackup({ state, close }: { state: State; close: () => void }) {
               {result.vaults === 1 ? '1 vault' : result.vaults.toLocaleString() + ' vaults'} in this file.
               {result.isolatedEdits && ' Includes separate unsent edits.'}
             </p>
-            <p>{recovery(result.passwordProtected)}</p>
+            <p>{recovery(result.passwordProtected, state.managed)}</p>
           </div>
         )}
         <p className="text-sm text-muted-foreground">
@@ -87,7 +89,7 @@ export function PortableBackup({ state }: { state: State }) {
     <FormSection id="portable-backup" tabIndex={-1} title={text.backup} description={text.backupDetail}>
       <ProfileIdentity state={state} />
       <div className="grid gap-2 text-sm">
-        <p>{recovery(state.passwordProtected)}</p>
+        <p>{recovery(state.passwordProtected, state.managed)}</p>
         {localCodes && (
           <p className="font-medium">
             Device-only setup keys are in use. Arrange another sign-in method before losing access to this device.

@@ -7,6 +7,7 @@
 /* An extracted source archive has no Git worktree to exclude dependencies and previous builds. */
 @source not "../node_modules";
 @source not "../dist";
+@source not "../dist-provider";
 @source not "../dist-extension";
 @source not "../src-tauri/target";
 @source not "../src-tauri/gen";

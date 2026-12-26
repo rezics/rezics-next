@@ -1,13 +1,13 @@
 import { proveSession } from './session-key';
-import { mutationMessage, pushLimit } from './protocol';
+import { audience, mutationMessage, pushLimit } from './protocol';
 import { verifyDirectory } from './attestation';
 import { syncPassword } from './password';
-import type { Batch, Commit, Directory, Page, Receipt, Revision, SyncOverview, Profile } from './protocol';
+import type { Batch, Commit, Directory, Page, Receipt, SyncOverview, Profile } from './protocol';
 import type { PairingAccount, Transfer } from './client';
 import { log, root, type Reader, type Disk, type Replica } from './storage';
 import { downloadObjects, uploadObjects } from './objects';
 import type { Platform } from './ports';
-import { context, ownBox } from './history';
+import { ownBox } from './history';
 
 export class Refused extends Error {
   constructor(readonly status: number) {
@@ -20,6 +20,7 @@ export class Refused extends Error {
           404: 'No matching record.',
           409: 'The vault changed. Sync and try again.',
           410: 'This record was destroyed or the request expired.',
+          412: 'The reviewed versions changed. Recover the private draft to review it again.',
           413: 'This batch exceeds the server upload size.',
           423: 'This device was revoked. Approve a new pairing to reconnect.',
         } as Record<number, string>
@@ -217,18 +218,22 @@ export function recipients(d: Directory, item: string) {
 export const writable = (d: Directory, profile: string, item: string) =>
   d.members.some((m) => m.id === profile && m.write && (m.item === null || m.item === item));
 
-async function prepare(host: Platform, profile: Profile, d: Directory, b: Batch): Promise<Batch> {
-  const revisions: Revision[] = [];
-  for (const r of b.revisions) {
+// Offline approval covers the recipients already sealed into this revision.
+// Revocation can narrow delivery. An added reader needs a new human decision,
+// even for a registration or password saved before the access change arrived.
+function prepare(d: Directory, batch: Batch): Batch | undefined {
+  const revisions = [];
+  for (const row of batch.revisions) {
+    const approved = new Map(row.keys.map((key) => [key.recipient, key]));
     const keys = [];
-    for (const member of recipients(d, r.item)) {
-      const prior = r.keys.find((k) => k.recipient === member.id);
-      const box = prior?.box ?? (await host.rebox(context(d.id, b, r), ownBox(r, profile.id), member));
-      keys.push({ recipient: member.id, box });
+    for (const member of recipients(d, row.item)) {
+      const key = approved.get(member.id);
+      if (!key) return;
+      keys.push(key);
     }
-    revisions.push({ ...r, keys });
+    revisions.push({ ...row, keys });
   }
-  return { ...b, revisions };
+  return { ...batch, revisions };
 }
 
 async function send(api: Remote, d: Directory, batches: Batch[]) {
@@ -323,7 +328,6 @@ function confirm(cursor: number, sent: Batch, receipt: Receipt, actor: string, d
 // Read the immutable source queue in order. Only a bounded upload window lives in memory.
 // A refusal and all dependent edits go to a private, encrypted recovery log.
 async function upload(
-  host: Platform,
   api: Remote,
   profile: Profile,
   r: Replica,
@@ -348,30 +352,42 @@ async function upload(
     );
   }
   async function eligible(batch: Batch) {
-    if (!batch.revisions.every((v) => writable(d, profile.id, v.item))) return false;
-    if (!isolated.length) return true;
-    const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
-    return !(await reader.rows(dependencies.map((id) => blocked + id))).size;
+    if (!batch.revisions.every((v) => writable(d, profile.id, v.item))) return;
+    if (
+      batch.review &&
+      (batch.review.epoch !== d.epoch ||
+        batch.review.audience !==
+          (await audience(
+            d,
+            batch.revisions.map((v) => v.item),
+          )))
+    )
+      return;
+    if (isolated.length) {
+      const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
+      if ((await reader.rows(dependencies.map((id) => blocked + id))).size) return;
+    }
+    return prepare(d, batch);
   }
-  async function publish(batches: Batch[]): Promise<void> {
-    if (failure) return reader.append(retained, batches);
-    const prepared: Batch[] = [];
-    for (const b of batches) prepared.push(await prepare(host, profile, d, b));
+  async function publish(prepared: Batch[]): Promise<void> {
+    if (failure) return reader.append(retained, prepared);
     let receipts: Receipt[];
     try {
       await uploadObjects(reader.objects, api, d.id, prepared, progress);
       receipts = await send(api, d, prepared);
     } catch (error) {
-      if (!(error instanceof Refused) || ![400, 403, 410, 413].includes(error.status)) throw error;
-      if (batches.length > 1) {
-        for (const b of batches) {
+      if (!(error instanceof Refused) || ![400, 403, 410, 412, 413].includes(error.status)) throw error;
+      if (prepared.length > 1) {
+        // A refusal can isolate a parent inside the same push. Recheck its
+        // descendants as we split the rejected transaction.
+        for (const b of prepared) {
           if (failure || (await eligible(b))) await publish([b]);
           else await isolate(b);
         }
       } else if (error.status === 400) {
         failure = error;
-        await reader.append(retained, batches);
-      } else await isolate(batches[0]!);
+        await reader.append(retained, prepared);
+      } else await isolate(prepared[0]!);
       return;
     }
     if (!Array.isArray(receipts) || receipts.length !== prepared.length)
@@ -407,12 +423,14 @@ async function upload(
       continue;
     }
     const size = estimatedBytes(b);
-    if (group.length >= pushLimit || bytes + size > 256 * 1024 || !(await eligible(b))) await flush();
+    if (group.length >= pushLimit || bytes + size > 256 * 1024) await flush();
+    const prepared = unlocked && !failure ? await eligible(b) : undefined;
+    if (!prepared) await flush();
     completed++;
     if (!unlocked || failure) await reader.append(retained, [b]);
-    else if (!(await eligible(b))) await isolate(b);
+    else if (!prepared) await isolate(b);
     else {
-      group.push(b);
+      group.push(prepared);
       bytes += size;
     }
   }
@@ -463,12 +481,14 @@ export async function synchronize(
     const old = next.replicas.find((r) => r.directory.id === d.id);
     if (
       old &&
-      (old.directory.destroyKey !== d.destroyKey ||
+      ((old.directory.destroyKey !== d.destroyKey && (old.published || d.id !== profile.id)) ||
         old.directory.owner !== d.owner ||
         old.cursor > d.head ||
         old.directory.epoch > d.epoch)
     )
       throw Error('Server history changed unexpectedly. Local copy retained.');
+    if (d.id === profile.id && next.organizationKey && d.destroyKey !== next.organizationKey)
+      delete next.organizationKey;
     const part = reader.store.resume(d.id);
     if (
       part &&
@@ -487,7 +507,7 @@ export async function synchronize(
     await pull(api, r, d.head, progress, reader);
     replicas.push(r);
     if (!r.pending.length || (!unlocked && !rescan && r.cursor === old?.cursor)) continue;
-    const { isolated, failure } = await upload(host, api, profile, r, progress, reader, unlocked);
+    const { isolated, failure } = await upload(api, profile, r, progress, reader, unlocked);
     if (failure) failures.push(failure);
     if (isolated.length) (next.unsent ??= []).push({ directory: d, batches: isolated });
   }

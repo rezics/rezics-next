@@ -6,9 +6,27 @@ export type Profile = {
   publicKey: string;
   protectionId: string;
   wrappedKey: string | null;
-  recovery: string;
-  recoveryVerifier: string;
+  recovery: string | null;
+  recoveryVerifier: string | null;
 };
+export type Domain = 'managed' | 'independent';
+export const domainOf = (id: string): Domain => (id[14] === '8' ? 'managed' : 'independent');
+
+// An ID received out of band commits to both keys and the recovery policy.
+// Changing any of the three must change the address users verify.
+export async function profileAddress(domain: Domain, publicKey: string, signingKey: string) {
+  const digest = await checksum(JSON.stringify(['rezics-vault-address-v1', domain, publicKey, signingKey]));
+  const bytes = Uint8Array.from(atob(digest), (c) => c.charCodeAt(0)).slice(0, 16);
+  bytes[6] = (bytes[6]! & 15) | (domain === 'managed' ? 128 : 64);
+  bytes[8] = (bytes[8]! & 63) | 128;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+}
+
+export type ManagedRelease = { created: boolean; profile: Identity; content: string; authority: string };
+export const releaseLabel = (account: string, device: string, profile: string, purpose: 'content' | 'authority') =>
+  new TextEncoder().encode(JSON.stringify(['rezics-vault-release-v1', account, device, profile, purpose]));
+
 export type Identity = Profile & { account: string };
 export type Member = {
   emergency?: string;
@@ -50,10 +68,14 @@ export type Attachment = {
   size: number;
   vault: string;
   item: string;
+  // A revision authorizes access. Several revisions of the same item may
+  // point at one immutable version of the bytes.
   revision: string;
+  version: string;
   key: string;
 };
 export type Revision = {
+  fileVersion?: string;
   // Ordered SHA-256 checksums of the encoded encrypted chunks. Bound by the revision context.
   chunks?: string[];
   id: string;
@@ -63,7 +85,34 @@ export type Revision = {
   ciphertext: string;
   keys: Envelope[];
 };
-export type Batch = { id: string; created: string; revisions: Revision[] };
+// Reviewed writes are conditional until accepted. A full-vault decision also
+// fixes the accepted prefix. Item decisions allow unrelated work to continue.
+export type Review = { epoch: number; audience: string; through?: number };
+export type Batch = { id: string; created: string; revisions: Revision[]; review?: Review };
+
+export function audience(directory: Directory, items: Iterable<string>) {
+  const scope = new Set(items);
+  const members = (rows: Member[]) =>
+    rows
+      .filter((row) => row.item === null || scope.has(row.item))
+      .map((m) => JSON.stringify([m.id, m.publicKey, m.signingKey, m.item, m.write, m.history, m.emergency ?? null]))
+      .sort();
+  return checksum(
+    JSON.stringify([
+      'rezics-vault-audience-v1',
+      directory.id,
+      directory.owner,
+      directory.destroyKey,
+      directory.epoch,
+      [...scope].sort(),
+      members(directory.members),
+      members(directory.standby ?? []),
+    ]),
+  );
+}
+
+export const reviewFields = (review?: Review) =>
+  review ? [review.epoch, review.audience, review.through ?? null] : null;
 export const pushLimit = 32;
 export type Commit = Batch & { seq: number; recorded: string; actor: string; device: string };
 // Only a fresh insert binds this device's exact submission to a recorded time.

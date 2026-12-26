@@ -1,9 +1,11 @@
+import { verifyPeer } from './attestation';
 import type { Platform } from './ports';
 import type { Recipient } from './client';
 import { type Delegation, type Profile, takeoverContext, delegationProof, replacementProof } from './protocol';
 import type { Remote } from './sync';
 
 export async function prepareTakeover(host: Platform, id: string, owner: Profile, contact: Recipient) {
+  await verifyPeer(owner.id, contact);
   return host.delegate(takeoverContext(id, owner, contact), contact);
 }
 
@@ -22,6 +24,7 @@ export async function takeOver(
   if ('completed' in delivery) return 'already-reset' as const;
   const { owner, transfer } = delivery;
   if (owner.id !== expectedOwner || owner.id === contact.id) throw Error('Check the owner of this request.');
+  await verifyPeer(contact.id, owner, expectedOwner);
   const context = takeoverContext(id, owner, contact);
   await host.verify(owner.signingKey, delegationProof(context, transfer.box), transfer.proof);
   const protectionId = crypto.randomUUID();

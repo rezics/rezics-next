@@ -171,21 +171,27 @@ await fixture(async (ctx) => {
   await peer.getByRole('heading', { name: draft, exact: true }).waitFor();
   await peer.getByRole('combobox', { name: 'View' }).selectOption('history');
   const commits = peer.locator('select').filter({ has: peer.locator('option', { hasText: '#5 ·' }) });
+  await peer.getByRole('button', { name: /On this device · 1/ }).click();
+  const pending = await peer
+    .locator('select')
+    .filter({ has: peer.locator('option', { hasText: 'Local ·' }) })
+    .inputValue();
   const cutoff = await peer.evaluate(() =>
     new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, -1),
   );
   await click(peer, 'Filter commits');
   const time = field(peer, 'At or before local time');
   await time.fill(cutoff);
-  const pending = await commits.inputValue();
-  assert.equal(pending, await commits.locator('option').first().getAttribute('value'));
+  assert.notEqual(await commits.inputValue(), pending);
+  assert.equal(await commits.inputValue(), await commits.locator('option').first().getAttribute('value'));
   await peer.context().setOffline(false);
   await owner.getByRole('button', { name: draft }).waitFor();
   await shown(peer, 'Synced');
-  const accepted = commits.locator('option', { hasText: '#6 ·' });
-  assert.equal(await accepted.getAttribute('value'), pending);
+  assert.equal(await commits.locator('option', { hasText: '#6 ·' }).count(), 0);
   assert.equal(await commits.inputValue(), await commits.locator('option', { hasText: '#5 ·' }).getAttribute('value'));
   assert.equal(Date.parse(await time.inputValue()), Date.parse(cutoff));
+  await time.fill('');
+  assert.equal(await commits.locator('option', { hasText: '#6 ·' }).getAttribute('value'), pending);
   console.info('Passed · the selected instant stayed fixed when an offline draft acquired a later commit time');
 
   await suspend();

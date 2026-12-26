@@ -133,9 +133,12 @@ export function publishStorybookMetadata(root: string) {
   for (const [key, group] of groups) {
     const candidates = group.length === 1 ? group : group.filter((item) => item.owner);
     const owner = candidates[0];
-    if (candidates.length !== 1 || !owner?.entry.docgen) {
-      throw new Error(`Expected one api-owner for ${key}: ${group.map((item) => item.data.id).join(', ')}`);
+    if (candidates.length !== 1) {
+      const ids = (candidates.length ? candidates : group).map((item) => item.data.id).sort().join(', ');
+      const action = candidates.length ? `Keep the tag on just one of ${ids}.` : `Add the tag to one of ${ids}.`;
+      throw new Error(`Expected one api-owner for ${key}. ${action}`);
     }
+    if (!owner?.entry.docgen) throw new Error(`Missing Storybook docgen reference for ${owner?.data.id}`);
     for (const item of group) {
       if (item === owner) continue;
       const { data, entry } = item;

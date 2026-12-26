@@ -36,6 +36,7 @@ export async function trustDevice(
 ) {
   if (!disk.deviceLock && master === passphrase) throw Error('Choose a different passphrase for approvals.');
   const profile = disk.profile!;
+  if (!profile.recoveryVerifier) throw Error('Only independent profiles can enroll recovery devices.');
   if (!disk.deviceLock) await host.confirm(profile, master, false);
   const id = crypto.randomUUID();
   const enroll = (key: string) => host.enroll(disk.device, id, key);

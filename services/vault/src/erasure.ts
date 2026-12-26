@@ -56,17 +56,23 @@ async function apply(s: Session, entry: Receipt) {
     return;
   }
   const field = kind === 'item' ? 'item' : 'id';
-  // The journal can be newer than the backup. Also erase any in-flight upload
-  // that had not yet acquired a committed revision when the snapshot was taken.
+  // Erase a file version only with its last retained reference. A replay can
+  // also find a staged upload in a backup that predates the first commit.
   await s.tx.rows(
-    `DELETE FROM vault_objects WHERE vault=$1 AND ${kind === 'item' ? 'item' : 'revision'}=$2`,
+    kind === 'item'
+      ? 'DELETE FROM vault_objects WHERE vault=$1 AND item=$2'
+      : `DELETE FROM vault_objects o WHERE o.vault=$1
+           AND (o.revision=$2 OR o.revision=(SELECT file_version FROM vault_revisions WHERE vault=$1 AND id=$2))
+           AND (o.touched IS NOT NULL OR NOT EXISTS (
+             SELECT 1 FROM vault_revisions r WHERE r.vault=o.vault AND r.file_version=o.revision AND r.id<>$2
+           ))`,
     vault,
     target,
   );
   // Keep edges and prior visibility, without any ciphertext or decryption envelope.
   await s.tx.rows(
     `WITH purged AS (
-       UPDATE vault_revisions SET ciphertext=NULL,chunks=NULL,is_head=false
+       UPDATE vault_revisions SET ciphertext=NULL,chunks=NULL,file_version=NULL,is_head=false
        WHERE vault=$1 AND ${field}=$2 RETURNING seq,ordinal
      )
      UPDATE vault_boxes SET box=NULL WHERE vault=$1 AND (seq,ordinal) IN (SELECT seq,ordinal FROM purged)`,

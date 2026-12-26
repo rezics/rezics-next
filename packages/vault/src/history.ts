@@ -1,24 +1,27 @@
-import { checkAttachment, content } from './content';
+import { checkAttachment, content, identifier } from './content';
 import { readContent } from './attestation';
+import { reviewFields } from './protocol';
 import type { Batch, Commit, Directory, Revision } from './protocol';
 import type { Platform } from './ports';
 
-import type { Content, Entry, Moment, View } from './client';
+import { restoreFields, type Content, type Entry, type Moment, type View } from './client';
 
 export const context = (
   vault: string,
   batch: Batch,
-  r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom' | 'chunks'>,
+  r: Pick<Revision, 'id' | 'item' | 'parents' | 'restoredFrom' | 'chunks' | 'fileVersion'>,
 ) =>
   JSON.stringify([
-    'rezics-vault-item-v1',
+    'rezics-vault-item-v2',
     vault,
     batch.id,
     batch.created,
+    reviewFields(batch.review),
     r.item,
     r.id,
     r.parents,
     r.restoredFrom ?? null,
+    r.fileVersion ?? null,
     r.chunks ?? null,
   ]);
 
@@ -52,7 +55,7 @@ export async function decrypt(
 ): Promise<Entry> {
   const { id, item, parents, restoredFrom } = r;
   const actor = 'actor' in batch ? batch.actor : profile;
-  const moment = { actor, recorded: 'recorded' in batch ? batch.recorded : batch.created };
+  const moment = { id: batch.id, actor, recorded: 'recorded' in batch ? batch.recorded : batch.created };
   if (!r.ciphertext) {
     // Keep the edge so destroying this value can never revive its predecessor.
     return {
@@ -68,13 +71,31 @@ export async function decrypt(
   }
   try {
     const aad = context(directory.id, batch, r);
-    const { value, deleted } = JSON.parse(
+    const { value, deleted, credentialVersion, restoredFields } = JSON.parse(
       await readContent(host, directory, actor, item, aad, await host.open(aad, r.ciphertext, ownBox(r, profile))),
     );
     content(value);
+    const org = value.organization;
+    if (
+      directory.id === directory.owner
+        ? !org
+        : org && (org.vault !== directory.id || org.type === 'filter' || org.type === 'favorite')
+    )
+      throw Error('Incorrect organization scope.');
     checkAttachment(value, directory.id, r);
     if (typeof deleted !== 'boolean') throw Error('Invalid deletion.');
-    return { id, item, parents, restoredFrom, value, deleted, moment };
+    if (credentialVersion !== undefined && !identifier(credentialVersion)) throw Error('Invalid credential version.');
+    if (
+      restoredFields !== undefined &&
+      (!restoredFrom ||
+        deleted ||
+        !Array.isArray(restoredFields) ||
+        !restoredFields.length ||
+        restoredFields.some((f) => !restoreFields.includes(f) && f !== 'secret'))
+    )
+      throw Error('Invalid restore scope.');
+    if (item === value.account) throw Error('Invalid credential account.');
+    return { id, item, parents, restoredFrom, restoredFields, value, deleted, moment, credentialVersion };
   } catch (error) {
     if (strict) throw error;
     // Never allow an unverified parent edge to hide a readable credential.
@@ -92,18 +113,22 @@ export async function decrypt(
 }
 
 export function summary(entry: Entry): Entry {
-  const { kind, title, username, url, links, tags, folder, otp, localOtp } = entry.value;
+  const { kind, title, username, url, links, account, organization, otp, localOtp } = entry.value;
   return {
     ...entry,
+    credential: entry.value.passkey
+      ? { rpId: entry.value.passkey.rpId, credentialId: entry.value.passkey.credentialId }
+      : entry.credential,
     hasSecret: !!entry.value.secret,
+    hasFile: !!entry.value.file,
     value: {
       kind,
       title,
+      account,
       username,
       url,
       links,
-      tags,
-      folder,
+      organization,
       localOtp: localOtp && { id: localOtp.id },
       otp: otp && { algorithm: otp.algorithm, digits: otp.digits, period: otp.period },
     },
