@@ -7,6 +7,9 @@ and item trades, and resolve failures without double effects. Authorized operato
 
 ## Done when
 
+- [Inventory](../inventory.md) lets a holder identify retained and reserved items, inspect confirmed
+  quantities and open the exact copy in Market. Verify restricted copies, independent admission,
+  owner changes and a personal Library record that survives a sale.
 - Wallets show exact per-asset posted, available, held, restricted and pending values with an auditable statement.
   Issuance, spend, transfer, partial capture, final capture, expiry and release uphold conservation under concurrency,
   lost responses, retries and restart. Unavailable or unauthorized calls disclose no wallet facts.

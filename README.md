@@ -21,7 +21,7 @@ source, open the novel, and return to the same conversation.
 REZICS is in development. The [first release](docs/scope.md) focuses on books and hosted novels.
 The index also describes software and its releases, films, games, music, people, characters and credits.
 
-**[How REZICS works](docs/README.md)** · [First release scope](docs/scope.md) ·
+**[Product guide](docs/products/index.md)** · [How REZICS works](docs/README.md) · [First release scope](docs/scope.md) ·
 [Architecture](docs/architecture.md) · [Development setup](docs/development/README.md#commands)
 
 ## Explore the project

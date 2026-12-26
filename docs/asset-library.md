@@ -14,6 +14,7 @@ by submitting a fresh search. Opening one scope never imports another person's d
 | --- | --- |
 | Which work, release or file is this? | [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) |
 | Do I want it, have a copy or keep it on a list? | [Library](library-and-collections.md) |
+| Which issued copies or quantities can this account dispose of? | [Inventory](inventory.md), including reservations and sale restrictions |
 | May the buyer obtain the file from the seller? | [Commerce](commerce.md) and current order or subscription terms |
 | Where are my local files and which exact copies changed? | [Local index](../packages/distribution/LOCAL.md) |
 | What does our team keep private and who has a seat? | The private workspace below |

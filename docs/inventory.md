@@ -48,6 +48,10 @@ account, operation and configured home or book. Responses stay private and uncac
 section, failed read or withdrawn grant must never present stale holdings as current or claim zero
 holdings. A new account starts a fresh visit.
 
+Configure the book and node for quantities and the item home for copies. Discover each section
+independently. The trusted ledger operation `provisionAsset` takes `inventory: true` for materials.
+Item registration accepts a definition ID for related copies. A standalone item defaults to its own ID.
+
 - `GET /v1/economy/inventory/items` (`inventory.items`) seeks by current holder and item ID at the
   configured home. Inspect current-generation reservations and matching fixed-price listings only
   for this bounded page. Read current custody directly so delivery cannot leave a second owner.

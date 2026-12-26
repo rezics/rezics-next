@@ -16,16 +16,18 @@ deterministic provider adapters for development. The deployed system starts clos
 separately authorized instrument, provider and operating policy.
 
 Grant `gate:economy` directly to the active account on the Global Context through the existing access controls. Register
-only the required client actions with Auth. Wallet access uses `wallet:read` and `wallet:transfer`. Spot uses
+only the required client actions with Auth. [Inventory](inventory.md) uses `inventory:read`.
+Wallet access uses `wallet:read` and `wallet:transfer`. Spot uses
 `spot:read`, `spot:place` and `spot:cancel`. The fixed-price market uses `market:read`, `market:list`, `market:buy`
 and `market:cancel`.
 
-The signed-in Website account menu offers Wallet when discovery returns `wallet.list` for the current account.
+The signed-in Website account menu offers Inventory independently when the current account
+has either Inventory directory. It offers Wallet when discovery returns `wallet.list` for the current account.
 Without Wallet admission, it offers Market at an admitted landing, checking Spot, Item market, then Item
 auctions. Discovery reads only current operations when the menu opens or revalidates. The destination checks
 admission again before loading balances, listings or transactions.
 
-Wallet and Market are separate private destinations. Both offer a return to account settings. Only admitted
+Inventory, Wallet and Market are separate private destinations. Each offers a return to account settings. Only admitted
 directories appear as links. A prediction needs its exact market address. Without script, explain how to load
 the private view and keep the settings link usable. Never include balances or orders in that fallback.
 
@@ -41,7 +43,8 @@ withdrawal against the refreshed balance. A changed listing revision requires a 
 An uncertain command keeps its original operands and key. Denial removes private details and actions together.
 
 `KERNEL_ECONOMY_BOOK_ID` selects the installed book and `KERNEL_ECONOMY_NODE` selects the local native owner. Both
-settings are required to bind the wallet and spot adapters. Fixed-price market requests also require
+settings are required to bind the wallet, spot and inventory quantity adapters. Inventory items
+also require `KERNEL_ECONOMY_MARKET_ITEM_HOME_ID`. Fixed-price market requests require
 `KERNEL_ECONOMY_MARKET_ITEM_HOME_ID`, `KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID`, `KERNEL_ECONOMY_MARKET_FEE_BPS`
 and `KERNEL_ECONOMY_MARKET_POLICY_VERSION`. Native requests lock the current account and direct grant in the same
 transaction as protected reads and writes. Both sides of a wallet transfer and of a new market purchase require the
@@ -233,7 +236,7 @@ commit and license, and a matching custody decision. The source snapshot follows
 generations. Launcher withdrawal prevents new intake once the exact release ceases to be published. An accepted
 trade completes from its retained custody decision and ledger reservations. Free release installation uses Launcher.
 
-In the private Web Item Market, a seller enters the exact custody item ID. Under `market:read`,
+In the private Web Item Market, a seller selects a copy in [Inventory](inventory.md) or enters its exact item ID. Under `market:read`,
 `GET /v1/economy/market/items/:itemId` returns the current holder's generation, marketability, and reservation state.
 It includes the active reservation's listing when it binds that holder and generation in the configured market.
 The read checks current direct Economy admission. Missing items and items held by another account have the same result.

@@ -173,7 +173,8 @@ optionally name a Platform Subject. Record a platform item ID and a private acco
 Never enter credentials. A book and a game use the same Copy contract. An owner may record several copies of
 one Subject, even on the same platform. Filtering by Steam and Owned selects only matching copies. An order,
 a purchase link, a catalogue availability claim and a local installation are separate facts. None creates a
-holding and no holding grants an entitlement.
+holding and no holding grants an entitlement. [Inventory](inventory.md) reads controlled assets independently.
+Even a verified report from an outside platform cannot issue a copy for sale.
 
 The [native Copy contract](../services/kernel/src/library/README.md#platform-references-on-copies) owns admission,
 retention and list windows. [Owner filters](library-owner-queries.md) define matching in saved rules.

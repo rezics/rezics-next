@@ -144,6 +144,12 @@ REZICS will grow over successive releases. A shared capability can work for many
 a polished interface or opens to the public. [First public scope](scope.md#what-a-release-promises)
 identifies what people can expect at launch.
 
+## Find a product
+
+Use the [product guide](products/index.md) to choose an application or follow a task across
+products. The [local handbook](../apps/handbook/README.md) reads those same Markdown pages.
+[Release scope](scope.md) governs public availability.
+
 ## Where things belong
 
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
@@ -162,6 +168,9 @@ identifies what people can expect at launch.
   A discussion tag points to a Concept referenced by the opening post. A Realm can host that discussion
   even if its editors have never selected the Concept for the encyclopedia.
   Finding a discussion through a different path leaves its home and access rules intact.
+- **Which copy can I sell?** [Inventory](inventory.md) shows the assets an account actually
+  holds, including restricted items. Market checks the exact copy again before reserving it.
+  Library records a person's own history. A mod can be in both places or either one alone.
 - **Where do I work?** Readers keep their place in **Library**. Authors prepare and publish in **Studio**.
   Organizers run a Realm through its management tools. Reading a work, joining a Realm and having permission
   to change it are separate decisions.
