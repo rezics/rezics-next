@@ -182,13 +182,15 @@ export const ReviseTheSignal: Story = {
     const canvas = within(canvasElement);
     const copy = narrataReaderCopy(getLocale());
     const press = async (name: RegExp | string) => userEvent.click(await canvas.findByRole('button', { name }));
+    const ferry = getLocale().startsWith('zh-') ? '敲两下钟，通知渡轮' : 'Ring twice for the ferry';
     await press(/Lift the lantern|提起灯笼/);
-    await press(/Ring twice|敲两下钟/);
+    await press(ferry);
     await press(/Unfold the chart|展开海图/);
     await press(/Search the quay|去码头找找/);
     await press(/Take the page|带回楼上/);
     await expect(await canvas.findByRole('region', { name: /The ink runs|墨水便晕开了/ })).toHaveFocus();
     await press(copy.reconsider + ' · ' + copy.visit + ' 2');
+    await expect(await canvas.findByRole('button', { name: ferry })).toHaveAccessibleDescription(copy.priorAnswer);
     await press(/Wait for the fishing boat|等待渔船/);
     await expect(await canvas.findByRole('region', { name: /A net drips|渔网搭在/ })).toHaveFocus();
     await expect(canvas.queryByText(/The ferry answers|渡轮发出/)).toBeNull();

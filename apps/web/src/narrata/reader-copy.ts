@@ -48,6 +48,16 @@ export function narrataReaderCopy(locale: Locale) {
       'Revenir au dernier choix',
       'Volver a la última decisión',
     ),
+    priorAnswer: t(
+      'Chosen last time',
+      '上次选择',
+      '上次選擇',
+      '前回の選択',
+      '지난번 선택',
+      'Zuletzt gewählt',
+      'Choix précédent',
+      'Elección anterior',
+    ),
     reconsider: t(
       'Return to this decision',
       '回到这个选择',

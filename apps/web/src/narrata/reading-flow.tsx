@@ -179,6 +179,7 @@ export function ReadingFlow({ session, reading, disabled, display, heading }: Pr
                 locale={locale}
                 passage={view}
                 disabled={locked}
+                previous={reading.forkAnswer?.step === row.step && !locked ? reading.forkAnswer.selected : undefined}
                 showReturnHint={!!reading.step}
                 onChoose={(selected) => void session.choose(selected)}
               />

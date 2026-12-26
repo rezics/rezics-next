@@ -52,6 +52,12 @@ names to bookmarks and endings. **Previous step** goes to the parent of
 the current visit. At an ending, the reader can also go back to the last meaningful decision or choose
 **Start again**. Choosing another answer preserves the earlier paths.
 
+**Chosen last time** identifies the answer when a reader returns to the most recent decision with
+alternatives. The current session keeps that visit number and the confirmed option IDs through any
+required steps. Only the same visit can show the hint, beside an option that is still available.
+The reader chooses again from scratch. A new visit to the same question or a new session starts
+without a hint.
+
 If a saved chapter becomes unavailable, the reader can retry or explicitly return to its parent or
 the opening. The reader needs current access to the destination and a writable save. Losing access
 does not move the cursor, erase visits or reveal the missing chapter's title.
