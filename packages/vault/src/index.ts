@@ -22,6 +22,7 @@ import { readAttachment } from './objects';
 import { encryptEdits, makeGrant, purgeLocal } from './operations';
 import { prepareRestore, restoreWrites } from './restore';
 import { passwordPage, splitLogin, validateLinks } from './credentials';
+import { assertPasskey, passkeyHead } from './passkey';
 import type { Review } from './protocol';
 import { identifier } from './content';
 import { organizationEdits } from './organization';
@@ -46,7 +47,7 @@ function checkPassword(password: string) {
   if (password.length < 12) throw Error('Choose a passphrase of at least 12 characters.');
 }
 // Each provider interaction has an isolated session. It can only start with an
-// explicit local unlock. No account restoration or automatic unlock can supply UV.
+// explicit local unlock or a system check followed by a fresh account pairing.
 export async function createClient(
   browser?: BrowserAccount,
   provider?: { command?: ProviderCommand },
@@ -1617,7 +1618,34 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
     },
     async entries(id, ids) {
       const entries = await timeline(id).entries(ids);
-      return provider ? entries : entries.map((e) => (e.value.passkey ? summary(e) : e));
+      return entries.map((e) => (e.value.passkey ? summary(e) : e));
+    },
+    async signPasskey(id, revision, request) {
+      const denied = () => Error('Choose a current passkey on the website.');
+      if (!provider || store.state.delegation || accountPaused || !(await client.siteAllowed(request.origin)))
+        throw denied();
+      const history = timeline(id);
+      const head = passkeyHead(view(id), active().id, revision, request);
+      if (!head) throw denied();
+      const stored = await history.find(revision);
+      const entry = await history.entry(revision);
+      const key = entry?.value.passkey;
+      if (
+        !stored ||
+        !entry ||
+        !key ||
+        entry.deleted ||
+        entry.redacted ||
+        entry.item !== head.item ||
+        key.credentialId !== head.credential?.credentialId
+      )
+        throw denied();
+      // A successful sync of some other vault says nothing about this registration.
+      const backedUp = history.replica.published && stored.l.key === history.replica.commits.key;
+      const response = await assertPasskey(request, key, backedUp);
+      if (accountPaused || !(await client.siteAllowed(request.origin))) throw denied();
+      history.check();
+      return response;
     },
     async at(id, moment) {
       return timeline(id).at(moment);

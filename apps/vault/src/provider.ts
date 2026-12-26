@@ -1,5 +1,5 @@
 import type { Client, Content, Edit, Entry, State, View } from '@rezics/vault';
-import { assertPasskey, checkOrigin, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
+import { checkOrigin, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
 import { group, itemAudience, writable } from './model';
 import { blocked } from './site-exceptions';
 import { logins, matchesLogin } from './site-logins';
@@ -149,7 +149,12 @@ export async function approve(client: Client, request: CredentialRequest, select
     return choice;
   }
   const choice = await current();
-  if (request.kind === 'get' || request.kind === 'password') {
+  if (request.kind === 'get') {
+    const response = await client.signPasskey(choice.vault, choice.revision!, request);
+    await current();
+    return response;
+  }
+  if (request.kind === 'password') {
     const [entry] = await client.entries(choice.vault, [choice.revision!]);
     if (
       !entry ||
@@ -161,21 +166,10 @@ export async function approve(client: Client, request: CredentialRequest, select
       entry.destroyed
     )
       throw expired();
-    if (request.kind === 'password') {
-      await current();
-      const match = logins(client.snapshot(), request.origin).find((l) => l.id === choice.key);
-      if (!match || !matchesLogin(entry, match, request.origin)) throw expired();
-      return { username: match.username, password: entry.value.secret };
-    }
-    if (!entry.value.passkey) throw expired();
-    const state = client.snapshot();
-    const response = await assertPasskey(
-      request,
-      entry.value.passkey,
-      !!state.server && state.signedIn && !state.pending && !!state.lastSync,
-    );
     await current();
-    return response;
+    const match = logins(client.snapshot(), request.origin).find((l) => l.id === choice.key);
+    if (!match || !matchesLogin(entry, match, request.origin)) throw expired();
+    return { username: match.username, password: entry.value.secret };
   }
   const user = requestUser(request);
   if (!user?.trim()) throw expired();
@@ -186,13 +180,11 @@ export async function approve(client: Client, request: CredentialRequest, select
   let response: object;
   if (request.kind === 'save') {
     if (!request.password) throw expired();
-    if (!choice.item) edits[0]!.value.secret = request.password;
-    else
-      edits.push({
-        item: crypto.randomUUID(),
-        parents: [],
-        value: { ...base, kind: 'password', secret: request.password, account },
-      });
+    edits.push({
+      item: crypto.randomUUID(),
+      parents: [],
+      value: { ...base, kind: 'password', secret: request.password, account },
+    });
     response = { saved: true };
   } else {
     const registration = await registerPasskey(request);
@@ -211,9 +203,19 @@ export async function approve(client: Client, request: CredentialRequest, select
   const saved = client.snapshot().vaults.find((v) => v.directory.id === choice.vault);
   if (
     !saved ||
-    !edits.every((edit) =>
-      saved.heads.some((e) => e.item === edit.item && !e.deleted && !e.redacted && !e.invalid && !e.destroyed),
-    )
+    !edits.every((edit) => {
+      const rows = saved.heads.filter((e) => e.item === edit.item);
+      const e = rows[0];
+      return (
+        rows.length === 1 &&
+        e &&
+        !e.parents.length &&
+        readable(saved, client.snapshot().profileId!, e) &&
+        e.value.kind === edit.value.kind &&
+        e.value.account === edit.value.account &&
+        (e.value.kind !== 'passkey' || e.credential?.credentialId === edit.value.passkey?.credentialId)
+      );
+    })
   )
     throw expired();
   return response;

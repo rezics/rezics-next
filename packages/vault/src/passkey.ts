@@ -1,5 +1,5 @@
 import { getDomain } from 'tldts';
-import type { Passkey } from './client';
+import type { Passkey, View } from './client';
 
 const utf8 = (text: string) => new TextEncoder().encode(text);
 const algorithm = { name: 'ECDSA', namedCurve: 'P-256' };
@@ -92,6 +92,28 @@ export type PasskeyRequest = {
   // Apple can provide only the validated RP and the client-data digest.
   rpOnly?: boolean;
 };
+
+// An item grant is enough even when the account itself is private. Never
+// accept a historical revision, an unresolved branch or a withdrawn grant.
+export function passkeyHead(view: View, profile: string, revision: string, request: PasskeyRequest) {
+  const head = view.heads.find((row) => row.id === revision);
+  if (
+    request.kind !== 'get' ||
+    !head ||
+    head.value.kind !== 'passkey' ||
+    head.deleted ||
+    head.redacted ||
+    head.invalid ||
+    head.destroyed ||
+    !head.credential ||
+    head.credential.rpId !== request.rpId ||
+    (request.ids.length && !request.ids.includes(head.credential.credentialId)) ||
+    view.heads.some((e) => e.item === head.item && e.id !== head.id) ||
+    !view.directory.members.some((m) => m.id === profile && (m.item === null || m.item === head.item))
+  )
+    return;
+  return head;
+}
 
 export function passkeyRequest(
   kind: 'create' | 'get',

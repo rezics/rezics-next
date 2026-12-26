@@ -1,4 +1,5 @@
 import type { Client, Content, Edit, Entry, Member, Moment, State as Snapshot, View as Preview } from '@rezics/vault';
+import { assertPasskey, passkeyHead } from '@rezics/vault/passkey';
 import {
   at,
   heads,
@@ -1066,23 +1067,34 @@ export function previewClient(scenario: Scenario): Client {
             { type: 'location', target: item, folder: initialFolder.id },
           ]);
     },
+    async signPasskey(key, revision, request) {
+      const projected = published.vaults.find((v) => v.directory.id === key);
+      if (!projected || !passkeyHead(projected, state.profileId!, revision, request)) return unavailable();
+      const credential = view(key).heads.find((row) => row.id === revision)?.value.passkey;
+      if (!credential) return unavailable();
+      return assertPasskey(request, credential, false);
+    },
     async entries(key, ids) {
       const history = view(key).history;
       const revisions = history.flatMap((m) => m.entries);
       return history.flatMap(({ actor, recorded, entries }) =>
         entries
           .filter((e) => ids.includes(e.id))
-          .map((e) => ({
-            ...e,
-            moment: { actor, recorded },
-            value:
-              e.value.kind === 'recovery'
-                ? safeContent(
-                    e.value,
-                    revisions.filter((r) => r.item === e.item),
-                  )
-                : e.value,
-          })),
+          .map((e) =>
+            e.value.passkey
+              ? summary(e)
+              : {
+                  ...e,
+                  moment: { actor, recorded },
+                  value:
+                    e.value.kind === 'recovery'
+                      ? safeContent(
+                          e.value,
+                          revisions.filter((r) => r.item === e.item),
+                        )
+                      : e.value,
+                },
+          ),
       );
     },
     async choices(key) {

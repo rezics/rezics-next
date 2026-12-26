@@ -282,6 +282,7 @@ export interface Client {
   organizationDestruction(): Promise<string>;
   organize(view: View, scope: Scope, changes: OrganizationChange[]): Promise<void>;
   entries(vault: string, ids: string[]): Promise<Entry[]>;
+  signPasskey(vault: string, revision: string, request: import('./passkey').PasskeyRequest): Promise<object>;
   history(vault: string, query: HistoryQuery): Promise<HistoryPage>;
   choices(vault: string): Promise<HistoryChoices>;
   at(vault: string, momentId: string): Promise<Entry[]>;

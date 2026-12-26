@@ -1,8 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createHash, createPublicKey, verify } from 'node:crypto';
-import { passkeyRequest, registerPasskey, assertPasskey } from '../src/passkey';
+import { passkeyRequest, registerPasskey, assertPasskey, passkeyHead } from '../src/passkey';
 import { summary } from '../src/history';
-import { restorable } from '../src/operations';
+import { restorable } from '../src/restore';
 import type { Entry, View } from '../src/client';
 
 const challenge = 'AQIDBAUGBwgJCgsMDQ4PEA';
@@ -55,6 +55,13 @@ test('a registered ES256 credential verifies an assertion after storage and neve
     allowCredentials: [{ type: 'public-key', id: response.rawId }],
   });
   const saved = JSON.parse(JSON.stringify(entry)).value.passkey;
+  const view = { heads: [description], directory: { members: [{ id: 'casey', item: entry.item }] } } as View;
+  expect(passkeyHead(view, 'casey', entry.id, get)).toBe(description);
+  expect(passkeyHead(view, 'riley', entry.id, get)).toBeUndefined();
+  const deleted = { ...description, id: crypto.randomUUID(), deleted: true };
+  expect(passkeyHead({ ...view, heads: [description, deleted] }, 'casey', entry.id, get)).toBeUndefined();
+  expect(passkeyHead({ ...view, heads: [deleted] }, 'casey', entry.id, get)).toBeUndefined();
+  expect(passkeyHead({ ...view, heads: [deleted] }, 'casey', deleted.id, get)).toBeUndefined();
   const result = await assertPasskey(get, saved, true);
   const data = bytes(result.response.clientDataJSON!);
   expect(JSON.parse(data.toString())).toEqual({ type: 'webauthn.get', origin, challenge, crossOrigin: false });
