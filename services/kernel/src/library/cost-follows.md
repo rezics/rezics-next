@@ -56,7 +56,7 @@ partition bootstrap coverage is unchanged. The private target-count HTTP vocabul
 Collection and Realm; Zones add no public counts, recommendation or ranking projection.
 Zone follows do not enqueue activity backfill.
 
-Each [Realm category](../community/README.md#realm-home-publication-shelf) is a separate routed Follow target.
+Each [Realm category](../community/docs/publications.md#realm-home-publication-shelf) is a separate routed Follow target.
 The target ID comes from the exact shelf. Following one category leaves the other categories, Realm membership
 and individual Subject follows unchanged. A Realm without a Context has no category targets. Knowing a target ID
 does not grant access.
@@ -244,7 +244,7 @@ The sealed cursor binds account, viewer, operation, filter and home epoch.
 under People and `accountKind=organization` selects followed Organizations. Supplying an account kind without
 the Subject selector is invalid. A catalogue Person or Organization alone does not establish an account.
 
-Explicit and Library-implied follows record only the [agent's account kind](../access/README.md#followed-account-attribution)
+Explicit and Library-implied follows record only the [agent's account kind](../access/identity-contract.md#followed-account-attribution)
 during preparation of a new live edge. Existing agent edges enter the index from their native binding, including
 verified originals. The selector belongs to the private follow. The original Subject ID remains the key for removal,
 replay and cursor ordering. Following an ordinary catalogue Subject before an account links to it records an

@@ -186,7 +186,7 @@ genuine exhaustion. The [native growth case](../../services/kernel/test/library/
 holds 102 selected Subject edges fixed while separately growing unrelated
 follows and receipt, outbox and write history at 64, 512 and 4,096.
 Retain actual SQL, positional bindings, plans, examined rows, buffers,
-statements and bytes against the [operation budget](../../services/kernel/src/library/performance-contract.md#follow-operation-composition).
+statements and bytes against the [operation budget](../../services/kernel/src/library/cost-follow-composition.md#follow-operation-composition).
 
 ## Native notice consumption
 

@@ -113,7 +113,7 @@ and [consumer advancement](../../../services/kernel/test/history/growth-consumer
 
 ### Library
 
-[Library composition](../../../services/kernel/src/library/README.md#module-layers-and-measured-boundary)
+[Library composition](../../../services/kernel/src/library/composition.md#module-layers-and-measured-boundary)
 binds native and foreign adapters for Source capture, member preparation,
 Search owner-query preparation, publication, presentation, Entry and
 progress. Verify actor, original deadline, private working versus activated
@@ -122,14 +122,14 @@ disclosure, and filter-leaf classification. An unbound Access decision
 defers to the native owner. An explicit denial still refuses. Prepare
 journal dates before the owner transaction.
 
-For [captured selections](../../../services/kernel/src/library/performance-contract.md#captured-owner-query-and-bulk-selection-work),
+For [captured selections](../../../services/kernel/src/library/cost-publication.md#captured-owner-query-and-bulk-selection-work),
 charge descendant work to the supplied ledger. Keep the original pool and
 deadline, SQL and bind bytes, failed dispatches and separate commit and
 rollback reservations. Include these receipts with the public output’s
 own SQL. `CollectionSourceObservation.sourceIdentity` carries the verified
 identity from current-owner reads. It supplies no extra query or independent
 proof of native growth. Compare [domain composition](../../../services/kernel/test/library/domain-composition.test.ts)
-with [Collection costs](../../../services/kernel/src/library/performance-contract.md#collection-operation-costs)
+with [Collection costs](../../../services/kernel/src/library/cost-publication.md#collection-operation-costs)
 and [private Following](../performance.capabilities.md#private-follow-edge).
 
 ### Access

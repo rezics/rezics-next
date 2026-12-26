@@ -115,7 +115,7 @@ the current owner credential floor. A changed Loan or Copy revision or a changed
 no list, generation or cursor work and creates no receipt.
 
 The request access seam binds prepared History accounts to the live loan command transaction. The
-[mounted work contract](../../services/kernel/src/library/performance-contract.md#private-physical-copy-loans)
+[mounted work contract](../../services/kernel/src/library/cost-personal.md#private-physical-copy-loans)
 covers the manifest owner's original funding, current authorization before receipt replay, and one request deadline
 through retries and response handling.
 

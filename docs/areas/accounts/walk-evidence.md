@@ -34,7 +34,7 @@ Keep runtime identifiers, credentials and delivery contents private.
 
 Resolve a follow target's actual `subject.id` from the
 [public handle](../../../services/kernel/src/access/identity-contract.md#public-profile-by-handle) before the
-[native follow](../../../services/kernel/src/library/README.md#follow). Send the PUT without a body.
+[native follow](../../../services/kernel/src/library/cost-follows.md#follow). Send the PUT without a body.
 For a protected Realm, add the member with `POST /v1/realms/{id}/members` and inspect the member's
 own `GET /v1/realms/{id}/members/me`. An accepted request alone cannot establish settlement.
 

@@ -155,7 +155,7 @@ and receipt; invent no observation signature or public private-key log. Public/f
 individually pending until delivered, without weakening full required outcomes.
 
 Every directory/support/change/registration/frontier/prepared/intent store joins the exact Library
-[A5 retention inventory](../../services/kernel/src/library/README.md#retention-inventory) and terminal fence.
+[A5 retention inventory](../../services/kernel/src/library/retention-inventory.md#retention-inventory) and terminal fence.
 Shared artifacts join their actual store-owner custody with exact native transactionId/component/job and workflow/
 input/output locators. Fence delayed apply, repair, bootstrap and enqueue at terminal T. Erase children first,
 heads/counters last after fact hooks cannot recreate them; native exhaustion alone proves no shared payload erasure.

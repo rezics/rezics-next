@@ -293,7 +293,7 @@ it does not change the owner's label facts.
 ## Performance
 
 The current nine-axis native declarations and their receiving scope are maintained in the
-[Kernel private-label operation cost contract](../../services/kernel/src/library/performance-contract.md#private-label-operations).
+[Kernel private-label operation cost contract](../../services/kernel/src/library/cost-labels.md#private-label-operations).
 This page remains authoritative for label behavior, privacy and supported limits; the Kernel contract owns SQL
 derivations, caller composition and receiving evidence.
 

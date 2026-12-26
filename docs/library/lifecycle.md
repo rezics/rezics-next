@@ -31,7 +31,7 @@ retain de-identified published material. Keep the last complete dynamic output A
 pending B. Never rerun a private query to replace it. Eligible curated output preserves permitted
 published occurrences. Unlisted output cannot survive.
 
-The [native retention inventory](../../services/kernel/src/library/README.md#retention-inventory)
+The [native retention inventory](../../services/kernel/src/library/retention-inventory.md#retention-inventory)
 covers the whole graph. Include directories, support and change records, registrations, work frontiers,
 preparations, intents, retained commands and receipts, first-apply records and acknowledgement
 evidence. [Owner query dependencies](owner-observations.md#shared-operational-identity-and-disclosure-producers)
@@ -70,7 +70,7 @@ or acknowledgement.
 
 ### Plan and verify an exact Source
 
-The [native planner](../../services/kernel/src/library/performance-contract.md#native-identity-scope-planning-and-current-seals)
+The [native planner](../../services/kernel/src/library/cost-identity.md#native-identity-scope-planning-and-current-seals)
 owns the manifest for one admitted job, native Source identity and `collection-source` scope.
 Ordinary Source readiness and receiving acknowledgement are independent of planning.
 
@@ -90,18 +90,18 @@ The supported path requires an admitted same-home job, account and Source. Publi
 physical execution have separate authority requirements. Scope verification grants no permission,
 query publication, follow completion, Library-wide acknowledgement, storage release or erasure.
 Retain plan-held captures and detached old metadata until a real control handoff. The
-[identity dependency inventory](../../services/kernel/src/library/README.md#native-identity-participant-prerequisites)
+[identity dependency inventory](../../services/kernel/src/library/identity.md#native-identity-participant-prerequisites)
 records which receiving, account, follow and History obligations remain separate.
 
 ### Cost of identity planning
 
-The [native scope contract](../../services/kernel/src/library/README.md#native-identity-scope-planning-and-current-seals)
+The [native scope contract](../../services/kernel/src/library/cost-preparation.md#native-identity-scope-planning-and-current-seals)
 limits a page to 1–100 raw keys with an independent aggregate input cap of 256. Charge route-leading
 driver, effect and OLD ranges, retained plans, source, account, owner, capture, admission, generation,
 claim, prearm, seal, receipt and command controls. Include indexed exhaustion, foreign-key and control
 work. Bound bytes by schema or actual size admission in the same snapshot.
 
-Use the [eight-axis declarations](../../services/kernel/src/library/performance-contract.md#native-identity-scope-planning-and-current-seals)
+Use the [eight-axis declarations](../../services/kernel/src/library/cost-identity.md#native-identity-scope-planning-and-current-seals)
 for successful, unavailable, failed, repeated and rolled-back work. Include receiving and foreign
 Source and History producers in the parent allowance. Unknown child terms remain unknown.
 [Scope scenarios](../../services/kernel/test/library/identity-scope-effects.test.ts) cover all six
@@ -111,7 +111,7 @@ and failure accounting. Integrated receiving and measured growth still require s
 ## Native foreign listing copies
 
 A public Collection listing replicated from the Collection home to a Subject home is separate from
-a person’s [Copy](copies.md). The [listing contract](../../services/kernel/src/library/README.md#native-foreign-listing-copies)
+a person’s [Copy](copies.md). The [listing contract](../../services/kernel/src/library/cost-discovery.md#native-foreign-listing-copies)
 uses a live-copy transition. Hold the original curator, writer and outbox roles under account lifecycle
 checks. Release source clients before the Subject home atomically applies the monotone listing and
 count update, role inventory and immutable receiver result.

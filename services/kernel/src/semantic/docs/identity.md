@@ -8,7 +8,7 @@ Native account-context reading brackets anonymous hydration with two repeatable-
 
 Mapping and publication retain opaque proofs, exact hash and custody rules, pre-arm, independently observed native state, and resumable jobs. Participant classification remains O(N) for N≤100. Cross-home enrollment, movement and abort remain deferred wherever atomic_guard_unavailable applies; no partial protocol is promised. Detailed execution, SQL and publication custody remain in the [identity epoch contract](../identity-epoch-contract.md).
 
-Library owns its canonical Source participant and cost: the raw-key page remains capped at 100, the aggregate input is independently capped at 256, and native row and identity-metadata bounds remain separate. See the [Library identity participant](../../library/README.md#native-identity-scope-planning-and-current-seals). A same-query aggregate does not expand its Source page cap.
+Library owns its canonical Source participant and cost: the raw-key page remains capped at 100, the aggregate input is independently capped at 256, and native row and identity-metadata bounds remain separate. See the [Library identity participant](../../library/cost-preparation.md#native-identity-scope-planning-and-current-seals). A same-query aggregate does not expand its Source page cap.
 `stepIdentityEpochMapping(pool, job)` in `identity-epoch-mapping.ts` is the native mapping step. It retains
 immutable input generations, bounded link/member phases and released per-home effect receipt custody. It
 accepts no caller page, frontier, affected-ID vector or completion callback. Terminal repoint retains the smallest

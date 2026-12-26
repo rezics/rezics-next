@@ -6,7 +6,7 @@ Use Semantic’s scoped capture to relate originals. Use the owner sequence to o
 
 ## Native identity participant prerequisites
 
-The [Semantic contract](../semantic/identity-epoch-contract.md#complete-library-canonical-coverage-under-the-fixed-participant)
+The [Semantic contract](../semantic/docs/identity-participants.md#complete-library-canonical-coverage-under-the-fixed-participant)
 owns the fixed participant protocol. The following inventory identifies existing native seams and their missing
 custody; it defines no replacement writer or completion interface.
 

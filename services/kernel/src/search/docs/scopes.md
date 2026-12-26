@@ -247,7 +247,7 @@ Unrelated native batch/string/byte/cursor limits remain in force.
 ## Collection comparison and following
 
 The live mixed Collection card carries current native curator attribution, bounded admitted member context and source
-incarnation through Library's [public producer](../../library/README.md#collection-comparison-context-and-private-follow-discovery).
+incarnation through Library's [public producer](../../library/cost-collection-reads.md#collection-comparison-context-and-private-follow-discovery).
 A separate `collectionFollows` envelope carries the requesting actor's native account-home state and exact action advice,
 never index/private card fields. Its rows match the page's Collection identities, native source generation, revision and
 order epoch or published output generation in order. The real closed HTTP schema, generated client and Web receiver

@@ -25,7 +25,7 @@ actual released Source and physical authority; reservation metadata never establ
 Prepared-result readback rechecks current Source and disclosure after the producer commits. Native end-to-end and
 growth evidence remains owned by the receiving Semantic and Search walks after integration.
 [The interface](members-preparation.ts) implements private native episode reservation, read touch and exact step
-admission. The [runtime inventory](README.md#members-costs-and-unavailable-authority) distinguishes installed owned
+admission. The [runtime inventory](cost-preparation.md#members-costs-and-unavailable-authority) distinguishes installed owned
 bodies from missing foreign authority. Runtime admission (`runtime: true`) opens History from documented static
 bounds without a NativeCollectionWork parent; production Source and native authority declarations remain unavailable
 for useful prepared pages. Native metadata reservation and the request seam remain available. Duplicate admission, actual-read touch,

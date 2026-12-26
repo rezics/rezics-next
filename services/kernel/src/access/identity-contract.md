@@ -120,7 +120,7 @@ current ID, kind, display name and available handle. Missing, suspended, fenced 
 
 The read groups graph probes by partition and account probes by route. Each input needs at most one link,
 one verification page and one keyed account read under the caller's deadline. Library owns the
-[private follow selector and FULL disclosure](../library/README.md#follow-page).
+[private follow selector and FULL disclosure](../library/cost-follows.md#follow-page).
 
 ## Bounded public identity/avatar observation
 

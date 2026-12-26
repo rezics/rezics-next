@@ -6,7 +6,7 @@ handoff.
 
 This is the owner contract for the private Library Continue row. It adopts the bounded native read required by
 [Tracked entries](visits.md#tracked-entries-and-continue) and the
-[Library module](../../services/kernel/src/library/README.md#required-built-ins-and-personal-space).
+[Library module](../../services/kernel/src/library/builtins.md#required-built-ins-and-personal-space).
 [Profile consumers](profile-consumers.md) own accepted meaning and independent facts;
 [filtered lists](../filtered-lists.md) own canonical identity, disclosure, admission, readiness and useful pages.
 This specification and its native red cases precede runtime implementation. They do not establish a working route,

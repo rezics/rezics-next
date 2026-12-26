@@ -103,7 +103,7 @@ related works, seasons or releases. Reviews, ratings, wishes and progress supply
 Omit records whose original meaning cannot be confirmed. The sample gives no total, rank or timing,
 and its absence says nothing about a person's activity.
 
-[Native reads](../../services/kernel/src/library/README.md#live-library-records),
+[Native reads](../../services/kernel/src/library/visibility.md#live-library-records),
 [Web’s visibility controls](../../apps/web/src/library/records.md#record-visibility) and
 [Subject pages](../subject-pages.md) consume these records. See [Liked](liked.md) for the private
 Subject list, [Collections](collections.md#indexed-filtering-and-disclosure) for publication rules

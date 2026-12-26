@@ -139,7 +139,7 @@ describes the reached phase only. Availability failure cannot prove an authoriza
    change and before publication or replay. Missing context leaves the Source unready. Use
    `source.kind`, a labelled member, routed labels and native UUID assignments. Require explicit
    empty capture, selected-member publication, exact replay and refusals with the initial response
-   body available for diagnosis. Follow [generation replacement](../../../services/kernel/src/library/README.md#working-source-generation-replacement).
+   body available for diagnosis. Follow [generation replacement](../../../services/kernel/src/library/builtins.md#working-source-generation-replacement).
 4. **Authority.** Owner-presence rules read Entry, progress session and holding populations.
    Include `library_entry:list`, `progress_session:list` and `copy:list` with the read scopes.
    The reduced credential must omit `library_entry:read`.

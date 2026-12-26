@@ -100,7 +100,7 @@ per-id disclosed operands and an opaque `queryObservation`; the adapter checks s
 presentation, membership and popularity against final current hydration before forwarding the operand. Search
 translates the agreed tuples into its existing sort contract and keeps the native ascending identity continuation.
 See the
-[native owner inventory](../../services/kernel/src/library/README.md#public-collection-discovery-source) for exact types
+[native owner inventory](../../services/kernel/src/library/cost-discovery.md#public-collection-discovery-source) for exact types
 and illustrative responses.
 
 Curated listing-freshness defects remain with their current owner. Shared monotonic ordering, revoke-before-disclosure, rebuild, and
@@ -248,7 +248,7 @@ participant owns this work; shared Core/DBOS history and foreign Source holds st
 Ordinary saved-view Undo preserves the in-place rule, immutable release and identity without new rule admission.
 
 Every new directory/support/change/registration/frontier/prepared/intent store, identity effect and first-apply
-custody joins the exact Library [A5 inventory](../../services/kernel/src/library/README.md#retention-inventory), bound
+custody joins the exact Library [A5 inventory](../../services/kernel/src/library/retention-inventory.md#retention-inventory), bound
 to native transactionId/component/job and terminal T. Shared history/work artifacts join their actual owner custody;
 missing whole-role proof stays pending. Heads/counters are removed last after fact hooks cannot recreate them.
 

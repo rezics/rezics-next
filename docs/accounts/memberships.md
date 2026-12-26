@@ -131,7 +131,7 @@ participant, Realm state and claim requests. Only their joint Realm transaction 
 
 ## Follows boundary
 
-Commerce owns the [Library follow edge](../../services/kernel/src/library/README.md#follow), derived maintenance
+Commerce owns the [Library follow edge](../../services/kernel/src/library/cost-follows.md#follow), derived maintenance
 and Library erasure. Accounts supplies current actor, client and principal authority and membership and
 lifecycle boundaries. Web owns controls.
 

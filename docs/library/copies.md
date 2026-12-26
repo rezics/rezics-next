@@ -15,7 +15,7 @@ a purchase link, a catalogue availability claim and a local installation are sep
 holding and no holding grants an entitlement. [Inventory](../inventory.md) reads controlled assets independently.
 Even a verified report from an outside platform cannot issue a copy for sale.
 
-The [native Copy contract](../../services/kernel/src/library/README.md#platform-references-on-copies) owns admission,
+The [native Copy contract](../../services/kernel/src/library/imports.md#platform-references-on-copies) owns admission,
 retention and list windows. [Owner filters](owner-queries.md) define matching in saved rules.
 
 ## Open and compare the right Copies
