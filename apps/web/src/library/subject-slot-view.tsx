@@ -105,6 +105,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  History,
   Library,
   LockKeyhole,
   Plus,
@@ -1934,46 +1935,58 @@ function SubjectLibrarySlotView({
   const showingLabels = labelsInPanel && labelsOpen;
   // A guest can ask to sign in, never open a private chooser or submit a default.
   const guest = quick && data.session === 'signed-out';
-  const guestPanel = guest && (collectionList || (grouped && entryPutAdmitted));
-  const stateInCollections = (showPanel || guestPanel) && grouped;
-  const collectionState = stateInCollections && !reading;
-  const primaryCollection = collectionState && subject.type !== 'schema:Chapter';
-  const showEntryState = collectionState && data.session === 'signed-in' && data.entryAvailable && !!entry;
-  const hasManagement = canChooseState || (data.entryAvailable && !!entry);
-  const progress = useOperation('progress_session.create');
+  const guestPanel = guest && collectionList;
+  const guestEntry = guest && entryPutAdmitted;
+  const saved = data.session === 'signed-in' && data.entryAvailable && !!entry;
+  const startProgress = useOperation('progress_session.create');
   const historyAvailable = useOperation('progress_session.list');
   const copies = useOperation('copy.list');
-  const savedPanel = stateInCollections && data.session === 'signed-in' && data.entryAvailable && !!entry;
-  const records = savedPanel && historyAvailable;
-  const shelfLinks = (data.session === 'signed-in' || allowLike) && (records || progress || copies) && (
+  const records = saved && historyAvailable;
+  const progressLabel = records ? m.library_progress_index_list_heading() : m.library_subject_start_progress();
+  const progressAction = (compact: boolean) =>
+    (records || startProgress) && (
+      <Link
+        data-slot="button"
+        to="/library/progress"
+        search={{ subjectId: subject.id }}
+        state={subjectProgressEntryLocationState(returnTo) as never}
+        preload={false}
+        className={
+          compact
+            ? cn(
+                buttonVariants({ variant: reading ? 'ghost' : 'default' }),
+                'relative h-auto min-h-11 min-w-11 max-w-[52%] border-0 px-3 text-center whitespace-normal focus-visible:ring-2 focus-visible:ring-ring before:absolute before:inset-y-2.5 before:start-0 before:w-px before:bg-current/25',
+                reading && 'hover:bg-input/50',
+              )
+            : personalLinkClass
+        }
+        aria-description={subject.label}
+        aria-label={compact ? progressLabel : undefined}
+        title={compact ? progressLabel : undefined}
+      >
+        {compact && <History aria-hidden className="size-4 shrink-0" />}
+        <span className={compact ? 'hidden min-w-0 wrap-anywhere @[21rem]:inline' : undefined}>{progressLabel}</span>
+      </Link>
+    );
+  const copiesLink = copies && (
+    <Link
+      to="/library/copies"
+      search={{ subjectId: subject.id }}
+      preload={false}
+      className={personalLinkClass}
+      aria-description={subject.label}
+    >
+      {m.library_subject_your_copies()}
+    </Link>
+  );
+  const shelfLinks = (data.session === 'signed-in' || allowLike) && (records || startProgress || copies) && (
     <nav
       data-library-subject-links
       aria-label={m.library_subject_more_options()}
       className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full"
     >
-      {(records || progress) && (
-        <Link
-          to="/library/progress"
-          search={{ subjectId: subject.id }}
-          state={subjectProgressEntryLocationState(returnTo) as never}
-          preload={false}
-          className={personalLinkClass}
-          aria-description={subject.label}
-        >
-          {records ? m.library_progress_index_list_heading() : m.library_subject_start_progress()}
-        </Link>
-      )}
-      {copies && (
-        <Link
-          to="/library/copies"
-          search={{ subjectId: subject.id }}
-          preload={false}
-          className={personalLinkClass}
-          aria-description={subject.label}
-        >
-          {m.library_subject_your_copies()}
-        </Link>
-      )}
+      {progressAction(false)}
+      {copiesLink}
     </nav>
   );
   const publicCollections = (
@@ -2012,20 +2025,15 @@ function SubjectLibrarySlotView({
       data-subject-label-access={labelsInPanel ? '' : undefined}
       data-book-action={bookLayout ? 'collection' : undefined}
       type="button"
-      variant={primaryCollection ? 'default' : 'outline'}
+      variant="outline"
       className={cn(
         bookLayout && 'w-full',
-        !primaryCollection && 'border-border bg-background',
+        'border-border bg-background',
         'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
       )}
     >
       <Library aria-hidden className="size-4" />
       <span className="min-w-0 wrap-anywhere">{collectionsTitle}</span>
-      {showEntryState && (
-        <span className="min-w-0 border-s border-current/40 ps-2 text-sm font-normal wrap-anywhere">
-          {entryStateLabel}
-        </span>
-      )}
     </Button>
   );
   function leaveLabels() {
@@ -2104,24 +2112,7 @@ function SubjectLibrarySlotView({
       content={
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
           <p className="mb-1 text-base font-semibold">{collectionSubject.label}</p>
-          <div hidden={showingLabels}>
-            {stateInCollections && !editing && (
-              <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
-                {stateControl(false)}
-                {savedPanel && shelfLinks}
-                {!canChooseState && entry && data.entryAvailable && (
-                  <div className="flex flex-wrap items-center justify-between gap-1">
-                    {manageLink}
-                    <span data-library-entry-state className="wrap-anywhere">
-                      {entryStateLabel}
-                    </span>
-                  </div>
-                )}
-                {feedback}
-              </div>
-            )}
-            {like}
-          </div>
+          <div hidden={showingLabels}>{like}</div>
           {labelsInPanel && !editing && (
             <>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
@@ -2227,15 +2218,7 @@ function SubjectLibrarySlotView({
               className="mt-2 grid min-w-0 border-t pt-2 empty:hidden sm:mt-0 sm:pt-0"
             >
               {publicCollections}
-              {!hasManagement && shelfLinks && (
-                <details className="group/options">
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-1 text-muted-foreground">
-                    {m.library_subject_more_options()}
-                    <ChevronDown aria-hidden className="size-4 group-open/options:rotate-180" />
-                  </summary>
-                  {shelfLinks}
-                </details>
-              )}
+              {canChooseState && copiesLink}
             </div>
           </div>
         </div>
@@ -2284,7 +2267,8 @@ function SubjectLibrarySlotView({
             entry={entry}
             receivedLabel={entryStateLabel}
             bookLayout={bookLayout}
-            inCollections={stateInCollections}
+            withReader={!!reading}
+            progressAction={grouped && progressAction(true)}
             stateOptions={stateOptions}
             mode={managing ? 'manage' : saveOnly ? 'save' : 'quick'}
             locale={locale}
@@ -2563,43 +2547,51 @@ function SubjectLibrarySlotView({
           <p role="status">{m.library_subject_unavailable()}</p>
         )
       ) : (
-        <>
+        <div
+          data-slot="library-primary-actions"
+          className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
+        >
           <div
-            data-slot="library-primary-actions"
-            className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
+            className={
+              reading && (guestEntry || canChooseState) ? 'grid min-w-0 grid-cols-1 rounded-3xl bg-muted' : 'contents'
+            }
           >
-            {readAction ??
-              (!stateInCollections &&
-                (guest && entryPutAdmitted ? (
-                  <SubjectEntryTrigger bookLayout={bookLayout} guest={{ returnTo, target: subject.label }} />
-                ) : (
-                  stateControl(false)
-                )))}
-            {reading && !showPanel && canChooseState && manageLink}
-            {!stateInCollections && !canChooseState && entry && data.entryAvailable && (
-              <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
-                <span data-library-entry-state className="min-w-0 wrap-anywhere">
-                  {entryStateLabel}
-                </span>
-                {manageLink}
-              </div>
-            )}
-            {showPanel ? (
-              allowLike ? (
-                <LikeAction target={{ kind: 'subject', id: subject.id }} collectionPanel={collectionPanel} />
-              ) : (
-                collectionPanel(null)
-              )
-            ) : guestPanel ? (
-              <AccountActionDialog
-                returnTo={returnTo}
-                action={{ label: m.library_subject_sign_in(), target: subject.label }}
-                trigger={collectionsTrigger}
+            {readAction}
+            {guestEntry ? (
+              <SubjectEntryTrigger
+                bookLayout={bookLayout}
+                withReader={!!reading}
+                guest={{ returnTo, target: subject.label }}
               />
-            ) : null}
+            ) : (
+              stateControl(false)
+            )}
           </div>
-          {(!stateInCollections || !panelOpen) && feedback}
-        </>
+          {!canChooseState && saved && (
+            <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
+              <span data-library-entry-state className="min-w-0 wrap-anywhere">
+                {entryStateLabel}
+              </span>
+              {manageLink}
+            </div>
+          )}
+          {feedback}
+          {quick && !canChooseState && shelfLinks}
+          {quick && canChooseState && !showPanel && copiesLink}
+          {showPanel ? (
+            allowLike ? (
+              <LikeAction target={{ kind: 'subject', id: subject.id }} collectionPanel={collectionPanel} />
+            ) : (
+              collectionPanel(null)
+            )
+          ) : guestPanel ? (
+            <AccountActionDialog
+              returnTo={returnTo}
+              action={{ label: m.library_subject_sign_in(), target: subject.label }}
+              trigger={collectionsTrigger}
+            />
+          ) : null}
+        </div>
       )}
       {creatingCollection && showChooser && data.csrfToken && (
         <Exposure operation="collection.create">
@@ -2625,12 +2617,7 @@ function SubjectLibrarySlotView({
         </Button>
       ) : null}
 
-      {quick && !showPanel && (
-        <>
-          {!hasManagement && shelfLinks}
-          {publicCollections}
-        </>
-      )}
+      {quick && !showPanel && publicCollections}
       {wishControl}
       {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>

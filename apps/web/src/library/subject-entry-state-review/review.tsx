@@ -1,6 +1,7 @@
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { cn } from '@rezics/ui/utils';
 import {
   Select,
@@ -11,7 +12,7 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { ChevronDownIcon, GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { AccountActionDialog } from '../../session/account-action-dialog';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -25,19 +26,19 @@ import type { SubjectReference } from '../subject-ref';
 /** A guest gets a dialog button in the same place as the member’s status selector. */
 export function SubjectEntryTrigger({
   bookLayout,
-  inCollections,
+  withReader,
   guest,
   ...select
 }: ComponentProps<typeof SelectTrigger> & {
   bookLayout: boolean;
-  inCollections?: boolean;
+  withReader?: boolean;
   guest?: { returnTo: string; target: string };
 }) {
   const className = bookLayout
     ? cn(
         'min-h-11 w-full min-w-0 justify-center px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
-        inCollections
-          ? 'border-border bg-background hover:bg-muted'
+        withReader
+          ? 'border-transparent bg-transparent text-foreground hover:bg-input/50 data-placeholder:text-foreground'
           : 'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85 [&>svg:last-child]:text-current',
       )
     : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9';
@@ -50,7 +51,7 @@ export function SubjectEntryTrigger({
         trigger={
           <Button
             type="button"
-            variant={bookLayout ? 'default' : 'outline'}
+            variant={bookLayout ? (withReader ? 'ghost' : 'default') : 'outline'}
             className={cn(className, 'h-auto font-normal')}
             data-book-action={action}
             data-library-sign-in="entry"
@@ -126,7 +127,8 @@ type Props = {
   mode?: 'quick' | 'manage' | 'save';
   locale?: string;
   bookLayout?: boolean;
-  inCollections?: boolean;
+  withReader?: boolean;
+  progressAction?: ReactNode;
   pickerKey?: string;
   originKey: string;
   lifetime: SlotLifetime;
@@ -141,7 +143,8 @@ type Props = {
 
 function LibraryStateSelect({
   bookLayout,
-  inCollections = false,
+  withReader = false,
+  progressAction,
   disabled,
   busy,
   entry,
@@ -154,7 +157,8 @@ function LibraryStateSelect({
   control,
 }: {
   bookLayout: boolean;
-  inCollections?: boolean;
+  withReader?: boolean;
+  progressAction?: ReactNode;
   disabled: boolean;
   busy: boolean;
   entry: SubjectSlotEntry | null;
@@ -177,7 +181,6 @@ function LibraryStateSelect({
   const secondary = useSecondaryAction(() => {
     if (!open) onChoose(visibilityValue, audience);
   }, disabled || !audience);
-  const showLabel = bookLayout && inCollections && !!entry;
   const selectedState = draft?.state ?? entry?.state;
   const knownState = stateOptions.find(({ id }) => id === selectedState);
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
@@ -186,8 +189,12 @@ function LibraryStateSelect({
     ...stateOptions.map(({ id, label }) => ({ value: id, label: label.text })),
   ];
 
+  const Group = bookLayout ? ButtonGroup : 'div';
   return (
-    <div className={cn('min-w-0', bookLayout ? 'w-full' : 'max-w-full')}>
+    <Group
+      aria-label={progressAction ? m.library_label_table_status_progress() : undefined}
+      className={cn('min-w-0', bookLayout ? '@container w-full' : 'max-w-full')}
+    >
       <Select
         disabled={disabled}
         items={choices}
@@ -201,7 +208,7 @@ function LibraryStateSelect({
       >
         <SubjectEntryTrigger
           bookLayout={bookLayout}
-          inCollections={inCollections}
+          withReader={withReader}
           ref={control}
           {...(audience && secondary)}
           aria-keyshortcuts={audience ? 'Shift+F10' : undefined}
@@ -218,9 +225,6 @@ function LibraryStateSelect({
           aria-label={m.library_subject_entry()}
           data-entry-state-trigger
         >
-          {showLabel && (
-            <span className="me-auto min-w-0 text-start text-muted-foreground">{m.library_subject_entry()}</span>
-          )}
           {busy && <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" />}
           <SelectValue
             data-library-entry-state={bookLayout && entry && !draft ? '' : undefined}
@@ -274,7 +278,8 @@ function LibraryStateSelect({
           ) : null}
         </SelectContent>
       </Select>
-    </div>
+      {progressAction}
+    </Group>
   );
 }
 
@@ -333,7 +338,8 @@ function EntryStateEditor({
   mode = 'quick',
   locale,
   bookLayout = false,
-  inCollections = false,
+  withReader = false,
+  progressAction,
   originKey,
   lifetime,
   disabled,
@@ -575,7 +581,8 @@ function EntryStateEditor({
         <>
           <LibraryStateSelect
             bookLayout={bookLayout && mode !== 'manage'}
-            inCollections={inCollections}
+            withReader={withReader}
+            progressAction={progressAction}
             disabled={locked}
             busy={mode === 'quick' && (busy || saving)}
             entry={entry}

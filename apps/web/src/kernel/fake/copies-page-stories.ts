@@ -185,19 +185,18 @@ export const routes: FakeRoute[] = [
         }));
         return { status: 200, copies, next: null };
       }
+      const subjectId = new URL(request.url).searchParams.get('subjectId');
+      const copies =
+        mode === 'none'
+          ? storyAccountId() === accounts.accounts[0]!.id
+            ? [...created.values()]
+            : []
+          : mode === 'one' || mode === 'stale-delete' || mode === 'denied-detail'
+            ? base.slice(0, 1)
+            : many;
       return {
         status: 200,
-        copies:
-          mode === 'none'
-            ? storyAccountId() === accounts.accounts[0]!.id
-              ? [...created.values()].filter((copy) => {
-                  const id = new URL(request.url).searchParams.get('subjectId');
-                  return !id || id === copy.subjectId;
-                })
-              : []
-            : mode === 'one' || mode === 'stale-delete' || mode === 'denied-detail'
-              ? base.slice(0, 1)
-              : many,
+        copies: subjectId ? copies.filter((copy) => copy.subjectId === subjectId) : copies,
         next: null,
       };
     },

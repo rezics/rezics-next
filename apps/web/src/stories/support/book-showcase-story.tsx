@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { openBookShelf } from './book-shelf';
+import { bookShelfState } from './book-shelf';
 import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { prepareReplyVisit } from './linked-replies';
 import {
@@ -154,7 +154,7 @@ export async function openBookDetails({ canvasElement }: Context) {
 
 export async function openReadingStatus(context: Context) {
   const canvas = within(context.canvasElement);
-  const { state } = await openBookShelf(context);
+  const state = await bookShelfState(context);
   const name = m.library_entry_management_reading();
   await chooseSelectOptionByName(state, name);
   await expect(await canvas.findByRole('heading', { level: 1, name }, { timeout: 8_000 })).toBeVisible();

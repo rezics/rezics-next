@@ -89,16 +89,15 @@ export const CreateFirstCollection: Story = {
     item.focus();
     await userEvent.keyboard('{Enter}');
     const opener = await page.findByRole('button', {
-      name: m.library_subject_add_collection() + ' ' + m.library_state_completed(),
+      name: m.library_subject_add_collection(),
     });
     await waitFor(() => expect(opener).toHaveAttribute('data-add-to-collection'));
-    await expect(page.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    const shelf = await page.findByRole('combobox', { name: m.library_subject_entry() });
+    await expect(shelf).toHaveTextContent(m.library_state_completed());
     await expect(canvasElement).not.toHaveTextContent(m.subject_rating_control_preparing());
     await expect(canvasElement).not.toHaveTextContent(m.subject_synopsis_unavailable());
     await expect(canvasElement).toHaveTextContent('A poetic novella');
     await userEvent.click(opener);
-    const shelf = await body.findByRole('combobox', { name: m.library_subject_entry() });
-    await expect(shelf).toHaveTextContent(m.library_state_completed());
     await userEvent.click(await body.findByRole('link', { name: m.library_collection_new() }));
     await userEvent.type(await body.findByRole('textbox', { name: m.library_collection_title() }), title);
     await userEvent.click(await body.findByRole('button', { name: m.library_collection_create() }));
