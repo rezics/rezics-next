@@ -403,7 +403,7 @@ function VndbImportSession({
             onDownload={downloadResults}
           />
           <CurrentImportLibrary
-            key={`${snap.uploadId}:${snap.outcomes.map((row) => `${typeof row.scoreReviewId === 'string' ? 'score' : 'entry-state'}:${typeof row.scoreReviewId === 'string' ? row.scoreReviewId : row.reviewId}:${row.status}`).join(',')}`}
+            key={`${snap.uploadId}:${snap.outcomes.map((row) => `${'scoreReviewId' in row ? `score:${row.scoreReviewId}` : `entry-state:${row.reviewId}`}:${row.status}`).join(',')}`}
             visit={visit}
             returned={libraryReturn}
           />

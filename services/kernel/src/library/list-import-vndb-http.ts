@@ -18,16 +18,7 @@ import { progressResult as adoptionResult } from './list-import-progress-http.ts
 import { VNDB_LABEL_LIMITS } from './list-import-vndb-label-model.ts';
 
 const reviewStatus = strings('reviewed', 'applying', 'applied', 'skipped', 'stale', 'unsupported', 'failed');
-const scoreStatus = strings(
-  'reviewed',
-  'applying',
-  'applied',
-  'skipped',
-  'stale',
-  'unsupported',
-  'failed',
-  'unavailable',
-);
+const scoreStatus = strings('reviewed', 'applying', 'applied', 'skipped', 'stale', 'failed', 'unavailable');
 const baseline = t.Union([
   t.Null(),
   object({ state: t.String(), revision: t.Integer({ minimum: 1 }), incarnationId: nullableText }),
@@ -177,7 +168,7 @@ export function vndbApplySchema() {
           object({
             ordinal: count,
             scoreReviewId: uuid,
-            status: strings('applied', 'skipped', 'stale', 'unsupported', 'failed', 'unavailable'),
+            status: strings('applied', 'skipped', 'stale', 'failed', 'unavailable'),
             currentVote: t.Optional(nativeVoteObservation),
           }),
         ]),

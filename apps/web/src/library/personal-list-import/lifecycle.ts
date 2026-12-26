@@ -277,7 +277,7 @@ export function vndbLifecyclePort(page: VndbPage, overrides: Partial<VndbPort> =
               : action === 'retain'
                 ? ('unsupported' as const)
                 : ('applied' as const);
-          return { ordinal: row.ordinal, reviewId: row.reviewId!, status };
+          return { ordinal: row.ordinal, reviewId: row.reviewId!, status, progress: null };
         }),
         stopped: null,
       },

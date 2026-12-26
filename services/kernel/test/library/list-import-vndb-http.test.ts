@@ -477,6 +477,9 @@ test('reviewed conflicts preserve facts, revision and release guards reject stal
   const kept = await review(id, choice);
   expect((await apply(id, [{ ordinal: 0, reviewId: kept.reviewId }])).outcomes[0].status).toBe('skipped');
   const replaced = await review(id, { ...choice, replace: true });
+  expect((await apply(id, [{ ordinal: 0, reviewId: kept.reviewId }])).outcomes).toEqual([
+    { ordinal: 0, reviewId: kept.reviewId, status: 'stale', progress: null },
+  ]);
   const local = await f.commands.readEntry(f.owner.actor, target);
   await f.commands.putEntry(
     f.owner.actor,

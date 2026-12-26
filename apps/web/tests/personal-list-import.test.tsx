@@ -266,7 +266,7 @@ test('keeps score and state reviews independent and retries exact score outcomes
             outcomes: [
               item.scoreReviewId
                 ? { ordinal: item.ordinal, scoreReviewId: item.scoreReviewId, status: 'unavailable' as const }
-                : { ordinal: item.ordinal, reviewId: item.reviewId!, status: 'applied' as const },
+                : { ordinal: item.ordinal, reviewId: item.reviewId!, status: 'applied' as const, progress: null },
             ],
             stopped: null,
           },
@@ -423,7 +423,7 @@ test('confirms only reviewed rows and retries an unknown apply with the identica
               kind: 'applied',
               value: {
                 uploadId,
-                outcomes: [{ ordinal: 0, reviewId: reviewIds[0]!, status: 'applied' }],
+                outcomes: [{ ordinal: 0, reviewId: reviewIds[0]!, status: 'applied', progress: null }],
                 stopped: null,
               },
             };
@@ -470,7 +470,7 @@ test('keeps acknowledged outcomes and retires private review after native cancel
         kind: 'applied',
         value: {
           uploadId,
-          outcomes: [{ ordinal: 0, reviewId: reviewIds[0]!, status: 'skipped' }],
+          outcomes: [{ ordinal: 0, reviewId: reviewIds[0]!, status: 'skipped', progress: null }],
           stopped: 'cancelled',
         },
       }),
