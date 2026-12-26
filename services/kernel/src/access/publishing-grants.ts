@@ -99,7 +99,8 @@ function change(config: Config, context: Context, input: Operation) {
         const recipient = input.kind === 'create' ? input.grant.recipient : { kind: 'account', id: actor.accountId };
         const [account] = await publishingRecipients(client, [recipient.id]);
         if (!account || account.kind !== (recipient.kind === 'organization' ? 'organization' : 'actor')) return false;
-        if (input.kind !== 'revoke' && input.digest !== null && !account.automated) return false;
+        if (input.kind === 'create' && account.operatorId !== (input.grant.expectedOperatorId ?? null)) return false;
+        if (input.kind !== 'revoke' && input.digest !== null && account.operatorId === null) return false;
         recipientVersion = account.version;
         return true;
       },

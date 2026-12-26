@@ -14,9 +14,11 @@ export type PublishingGrantInput = {
   expiresAt: string;
   /** Optional one-time proof exchanged privately with an automated account. */
   pairing?: string;
+  /** Required for an automated recipient, matching the operator reviewed at issue. */
+  expectedOperatorId?: string;
 };
 
-export type PublishingGrant = Omit<PublishingGrantInput, 'pairing'> &
+export type PublishingGrant = Omit<PublishingGrantInput, 'pairing' | 'expectedOperatorId'> &
   PublishingAs & {
     createdAt: string;
     status: 'active' | 'pending' | 'expired' | 'revoked';

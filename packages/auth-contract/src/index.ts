@@ -1,3 +1,4 @@
+export * from './publishing.ts';
 import type { EmailChangeAccessPorts } from './email-change-barrier.ts';
 export type {
   EmailChangePrincipal,
@@ -47,6 +48,8 @@ export interface AccessAccount {
   state: 'pending' | 'active' | 'suspended' | 'deleted';
   authnEpoch: number;
   automated: boolean;
+  /** Native Auth only. A transfer invalidates the old deployment's publisher keys. */
+  operatorVersion?: string;
   fenced?: boolean;
 }
 

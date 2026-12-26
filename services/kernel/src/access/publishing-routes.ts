@@ -148,7 +148,7 @@ export function publishingRoutes(app: ReturnType<typeof createApp>, config: Conf
       {
         params: account,
         headers,
-        body: strict(t.Object({ ...fields, pairing: t.Optional(pairing) }, closed)),
+        body: strict(t.Object({ ...fields, expectedOperatorId: t.Optional(id), pairing: t.Optional(pairing) }, closed)),
         response: { 201: withHeaders(envelope, sessionHeader), ...failures },
         detail: detail('create', 'manage'),
       },
