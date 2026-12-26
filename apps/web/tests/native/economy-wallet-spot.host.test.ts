@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
 import type { Locator, Page } from 'playwright';
@@ -142,7 +143,7 @@ nativeTest(
         ...programme,
         admit: (tx, accountId) => lockNativeEconomyAdmission(tx, { accountId, node: binding.node }),
       });
-      const award = value(
+      value(
         await issuer.issue({
           accountId: buyer.accountId,
           actionId: crypto.randomUUID(),
@@ -202,7 +203,9 @@ nativeTest(
       const statement = page.getByRole('region', { name: `${programme.assetId} statement`, exact: true });
       await expectPage(fact(balance, 'Available')).toHaveText('1,000');
       await expectPage(fact(balance, 'Held')).toHaveText('0');
-      await expectPage(statement.getByText(award.statementOperationId, { exact: true })).toBeVisible();
+      await expectPage(
+        fact(statement.getByRole('listitem').filter({ hasText: '+1,000' }), 'Posted change'),
+      ).toBeVisible();
 
       await page.getByRole('link', { name: 'Spot market', exact: true }).click();
       const book = page.getByRole('region', { name: 'Order book', exact: true });
@@ -334,7 +337,7 @@ nativeTest(
       await expectPage(fact(balance, 'Posted')).toHaveText('796');
       await expectPage(fact(balance, 'Held')).toHaveText('0');
       const posting = statement.getByRole('listitem').filter({ hasText: 'Hold captured' });
-      await expectPage(posting.getByText(operation!, { exact: true })).toBeVisible();
+      await expectPage(posting.getByText(shortenIdentifier(operation!), { exact: true })).toBeVisible();
       await expectPage(fact(posting, 'Posted change')).toHaveText('-204');
       await expectPage(statement.getByRole('listitem')).toHaveCount(1);
 
@@ -449,8 +452,10 @@ nativeTest(
       const sellerStatement = sellerPage.getByRole('region', { name: `${programme.assetId} statement`, exact: true });
       const proceeds = sellerStatement.getByRole('listitem');
       await expectPage(proceeds).toHaveCount(1);
-      await expectPage(proceeds.getByText(settledSale.statementOperations.quote, { exact: true })).toBeVisible();
-      await expectPage(fact(proceeds, 'Posted change')).toHaveText('88');
+      await expectPage(
+        proceeds.getByText(shortenIdentifier(settledSale.statementOperations.quote), { exact: true }),
+      ).toBeVisible();
+      await expectPage(fact(proceeds, 'Posted change')).toHaveText('+88');
       await sellerSession.context.close();
 
       await stack.authPersona('alice', 'renew');

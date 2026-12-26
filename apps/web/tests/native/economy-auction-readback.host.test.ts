@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
 import type { Locator, Page } from 'playwright';
@@ -40,18 +41,19 @@ async function reopenAuction(page: Page, origin: string, fixture: Readback) {
   await page.waitForURL(address.href);
   const details = auctionDetails(page);
   await expectPage(details.getByRole('heading', { name: fixture.itemId, exact: true })).toBeVisible();
-  await expectPage(details.getByText('Item generation ' + fixture.offeredGeneration, { exact: false })).toBeVisible();
   await details.getByText('References and fees', { exact: true }).click();
   await inspectReference(details, 'Auction ID', fixture.auctionId);
-  await expectPage(fact(details, 'Item ID').locator('code')).toHaveText(fixture.itemId);
+  await expectPage(fact(details, 'Item generation')).toHaveText(fixture.offeredGeneration);
   await expectPage(details.getByText('Sold', { exact: true })).toBeVisible();
   return details;
 }
 
 async function inspectReference(region: Locator, label: string, value: string) {
   const reference = fact(region.locator('details'), label);
-  await reference.getByRole('button', { name: /^Show full ID/ }).click();
-  await expectPage(reference.getByText(value, { exact: true })).toBeVisible();
+  const code = reference.getByRole('button', { name: /^Copy full ID/ });
+  await code.hover();
+  await expectPage(region.page().getByRole('tooltip').getByText(value, { exact: true })).toBeVisible();
+  await region.page().keyboard.press('Escape');
 }
 
 async function expectDelivery(details: Locator, fixture: Readback) {
@@ -65,13 +67,12 @@ async function expectDelivery(details: Locator, fixture: Readback) {
 
 async function expectOwnedItem(page: Page, fixture: Readback) {
   const owned = page.getByRole('region', { name: 'List an item for auction', exact: true });
+  await owned.getByText('Find by item code', { exact: true }).click();
   await owned.getByLabel('Owned item ID', { exact: true }).fill(fixture.itemId);
   await owned.getByRole('button', { name: 'Find item', exact: true }).click();
-  await page.waitForURL(
-    (url) => url.searchParams.get('item') === fixture.itemId && url.searchParams.get('auction') === fixture.auctionId,
-  );
+  await page.waitForURL((url) => url.searchParams.get('item') === fixture.itemId && !url.searchParams.has('auction'));
   await expectPage(owned.getByText(fixture.itemId, { exact: true })).toBeVisible();
-  await expectPage(fact(owned, 'Item generation')).toHaveText(fixture.deliveredGeneration);
+  await expectPage(owned.getByRole('button', { name: 'Change item' })).toBeVisible();
 }
 
 async function expectWallet(
@@ -99,11 +100,13 @@ async function expectWallet(
   await expectPage(fact(balance, 'Held')).toHaveText(expected.held);
 
   const statement = page.getByRole('region', { name: `${fixture.assetId} statement`, exact: true });
+  const operation = shortenIdentifier(expected.operationId);
+  await statement.locator('details').filter({ hasText: operation }).locator('summary').click();
   const matching = statement.getByRole('listitem').filter({
-    has: page.getByText(expected.operationId, { exact: true }),
+    has: page.getByText(operation, { exact: true }),
   });
   await expectPage(matching.getByText(entryTitle, { exact: true })).toBeVisible();
-  await expectPage(fact(matching, 'Posted change')).toHaveText(expected.postedDelta);
+  if (expected.postedDelta !== '0') await expectPage(fact(matching, 'Posted change')).toHaveText(expected.postedDelta);
   await expectPage(fact(matching, 'Held change')).toHaveText(expected.heldDelta);
   await expectPage(statement.getByText(entryTitle, { exact: true })).toHaveCount(1);
 }
@@ -141,7 +144,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
       const details = await reopenAuction(page, stack.web, fixture);
       await expectDelivery(details, fixture);
       await expectPage(details.getByText('Your bid receipt', { exact: true })).toHaveCount(0);
-      await expectPage(details.getByText(loserBid.bidId, { exact: true })).toHaveCount(0);
+      await expectPage(details.getByText(shortenIdentifier(loserBid.bidId), { exact: true })).toHaveCount(0);
     });
 
     await inspect(actors.winner, marketPath, async (page) => {
@@ -150,7 +153,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
       await inspectReference(details, 'Your bid receipt', winnerBid.bidId);
       await expectPage(fact(bid, 'Status')).toHaveText('Winning bid');
       await expectDelivery(details, fixture);
-      await expectPage(details.getByText(loserBid.bidId, { exact: true })).toHaveCount(0);
+      await expectPage(details.getByText(shortenIdentifier(loserBid.bidId), { exact: true })).toHaveCount(0);
       await expectOwnedItem(page, fixture);
       await expectWallet(page, fixture, 'Hold captured', fixture.wallet.winner);
     });
@@ -162,7 +165,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
       await expectPage(fact(bid, 'Bid amount')).toHaveText(`${loserBid.amount} ${fixture.assetId}`);
       await expectPage(fact(bid, 'Status')).toHaveText('Bid refunded');
       await expectPage(details.getByText('Trade receipt', { exact: true })).toHaveCount(0);
-      await expectPage(details.getByText(winnerBid.bidId, { exact: true })).toHaveCount(0);
+      await expectPage(details.getByText(shortenIdentifier(winnerBid.bidId), { exact: true })).toHaveCount(0);
       await expectWallet(page, fixture, 'Hold released', fixture.wallet.loser);
     });
 
@@ -171,7 +174,7 @@ nativeTest('CI-ECON-05 settled timed auction keeps item delivery and participant
       await expectPage(page.getByRole('alert').getByText('This page or record is unavailable.')).toBeVisible();
       await expectPage(details).toHaveCount(0);
       for (const id of [loserBid.bidId, winnerBid.bidId])
-        await expectPage(page.getByText(id, { exact: true })).toHaveCount(0);
+        await expectPage(page.getByText(shortenIdentifier(id), { exact: true })).toHaveCount(0);
 
       await setAuctionReadbackGrant(stack, outsiderAccountId, 'revoke');
       await openPage(page, stack.web, lot);

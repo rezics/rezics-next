@@ -50,6 +50,14 @@ export async function requestShop(
 ): Promise<ShopResult> {
   const shop = client.assetShop;
   const fetch = { cache: 'no-store', redirect: 'manual', ...(signal ? { signal } : {}) } as const;
+  // Shop is mounted under wallet:read. Use one exact balance to learn the asset scale,
+  // including assets outside the current wallet page. Do not forward any balance here.
+  async function currency(assetId: string) {
+    const result = await client.economy.wallets({ assetId }).get({ fetch });
+    if ([401, 403].includes(result.status)) return { kind: 'denied' } as const;
+    if (result.error || !result.data || result.data.asset.id !== assetId) return null;
+    return { assetId, scale: result.data.asset.scale };
+  }
   const fallback = 'key' in request ? 'uncertain' : 'unavailable';
   function failure(status: number): ShopResult {
     if (status === 401 || status === 403) return { kind: 'denied' };
@@ -60,7 +68,10 @@ export async function requestShop(
   try {
     if (request.kind === 'subscriptions') {
       const result = await shop.subscriptions.get({ query: request.before ? { before: request.before } : {}, fetch });
-      return !result.error && result.data ? { kind: 'subscriptions', page: result.data } : failure(result.status);
+      if (result.error || !result.data) return failure(result.status);
+      const terms = await currency(result.data.assetId);
+      if (terms && 'kind' in terms) return terms;
+      return terms ? { kind: 'subscriptions', page: { ...result.data, ...terms } } : { kind: 'unavailable' };
     }
     if (request.kind === 'benefit') {
       const { kind: _, ...input } = request;
@@ -69,7 +80,11 @@ export async function requestShop(
     }
     if (request.kind === 'submissions') {
       const result = await shop.submissions.get({ query: request.before ? { before: request.before } : {}, fetch });
-      return !result.error && result.data ? { kind: 'submissions', page: result.data } : failure(result.status);
+      if (result.error || !result.data) return failure(result.status);
+      const first = result.data.submissions[0];
+      const terms = first ? await currency(first.assetId) : null;
+      if (terms && 'kind' in terms) return terms;
+      return { kind: 'submissions', page: { ...result.data, currency: terms } };
     }
     if (request.kind === 'publish') {
       const result = await shop.submissions.post(request.command, { fetch });
@@ -78,7 +93,10 @@ export async function requestShop(
     if (request.kind === 'page') {
       const route = request.seller ? shop.sales : shop;
       const result = await route.get({ query: request.before ? { before: request.before } : {}, fetch });
-      return !result.error && result.data ? { kind: 'page', page: result.data } : failure(result.status);
+      if (result.error || !result.data) return failure(result.status);
+      const terms = await currency(result.data.assetId);
+      if (terms && 'kind' in terms) return terms;
+      return terms ? { kind: 'page', page: { ...result.data, ...terms } } : { kind: 'unavailable' };
     }
     if (request.kind === 'quote') {
       const result = await shop.quote.post(

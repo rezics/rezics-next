@@ -8,6 +8,7 @@ import { useSession } from '../session/query';
 import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
 import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
+import { readCommand } from './commands';
 import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
 import { InventoryView } from './inventory';
 import { ItemView } from './items';
@@ -101,7 +102,15 @@ export function EconomyCurrent({
     const search = destination.kind === 'market' ? destination.search : null;
     const target =
       fragment ||
-      (search?.receipt ? 'market-receipt' : search?.auction ? 'market-auction' : search?.order ? 'market-order' : '');
+      (search?.receipt
+        ? 'market-receipt'
+        : search?.auction
+          ? 'market-auction'
+          : search?.order
+            ? 'market-order'
+            : search?.item
+              ? 'market-sell'
+              : '');
     const address = `${href}#${target}`;
     if (focusedAddress.current === address || failure) return;
     focusedAddress.current = address;
@@ -115,7 +124,7 @@ export function EconomyCurrent({
       return;
     heading?.focus({ preventScroll: true });
     heading?.closest('section')?.scrollIntoView({ block: 'start' });
-  }, [data?.kind, destination, failure, fragment, href]);
+  }, [data, destination, failure, fragment, href]);
 
   if (failure || !observation || !data || !('admission' in data)) {
     const restart = economyHref(
@@ -161,8 +170,10 @@ export function EconomyCurrent({
   const submit: SubmitEconomyCommand = async (command) => {
     if (!stillOwns() || !session.csrfToken) return { kind: 'denied' };
     try {
+      const input = readCommand(command);
+      if (!input) return { kind: 'rejected' };
       const result = await commitEconomyCommand({
-        data: { subject: observation.subject, locale, command },
+        data: { subject: observation.subject, locale, command: input },
         headers: { 'X-CSRF-Token': session.csrfToken },
       });
       if (!stillOwns()) return { kind: 'denied' };
@@ -175,15 +186,22 @@ export function EconomyCurrent({
       return { kind: 'uncertain' };
     }
   };
-  const readSellerItem = (item: string, cancelledListing?: string) => {
+  const readSellerItem = (item?: string, cancelledListing?: string) => {
     if (!stillOwns() || destination.kind !== 'market' || !navigateMarket) return;
-    const { cancelledListing: prior, ...search } = destination.search;
-    if (search.panel === 'items' && search.item === item && prior === cancelledListing) {
+    const {
+      cancelledListing: prior,
+      item: selected,
+      assets: _assets,
+      receipt: _receipt,
+      ...search
+    } = destination.search;
+    if (search.panel === 'items' && selected === item && prior === cancelledListing) {
+      focusedAddress.current = null;
       refresh();
       return;
     }
     navigateMarket(
-      { ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) },
+      { ...search, panel: 'items', ...(item ? { item } : {}), ...(cancelledListing ? { cancelledListing } : {}) },
       'market-sell',
     );
   };
@@ -350,13 +368,19 @@ export function EconomyCurrent({
           findItem={(item) => {
             if (!stillOwns()) return;
             if (item === destination.search.item) refresh();
-            else navigateMarket({ ...destination.search, panel: 'auctions', item }, 'market-sell');
+            else {
+              const { item: _item, auction: _auction, ...search } = destination.search;
+              navigateMarket({ ...search, panel: 'auctions', ...(item ? { item } : {}) }, 'market-sell');
+            }
           }}
           submit={submit}
           readAccepted={(auction) => {
             if (!stillOwns()) return;
             if (!data.admission.readAuction || auction === destination.search.auction) refresh();
-            else navigateMarket({ ...destination.search, panel: 'auctions', auction });
+            else {
+              const { item: _item, ...search } = destination.search;
+              navigateMarket({ ...search, panel: 'auctions', auction });
+            }
           }}
         />
       )}
@@ -366,7 +390,13 @@ export function EconomyCurrent({
             data.seller &&
             navigateMarket && (
               <SellerItemView
-                key={`${observation.subject}:${destination.search.item ?? ''}`}
+                key={JSON.stringify([
+                  observation.subject,
+                  data.admission.listItem,
+                  data.admission.cancelListing,
+                  data.seller.ownedItem,
+                ])}
+                search={destination.search}
                 data={data.seller}
                 locale={locale}
                 subject={observation.subject}
