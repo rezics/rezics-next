@@ -14,27 +14,34 @@ export async function readCommunityRoute<T>(
   mode: ReadCredentialMode,
   read: (credentialMode: ReadCredentialMode, expectedReaderSubject?: string) => Promise<T>,
 ): Promise<T> {
-  try {
-    return await read(mode);
-  } catch (error) {
-    if (!isNotFound(error) || mode !== 'anonymous' || !personalRead.enabled) throw error;
-    const source = browserObservation(client);
-    const before = source.getSnapshot();
-    if (before.state !== 'signed-in') throw error;
-    const tryPersonal = () => read('session', before.observation.subject);
-    const current = () => {
-      const after = source.getSnapshot();
-      return after.state === 'signed-in' && after.observation.id === before.observation.id;
-    };
+  if (!personalRead.enabled) return read(mode);
+  const source = browserObservation(client);
+  if (mode === 'anonymous') {
     try {
-      const value = await tryPersonal();
-      if (!current()) throw error;
-      return value;
-    } catch (personalError) {
-      if (!current()) throw error;
-      if (!isNotFound(personalError)) throw personalError;
-      throw notFound({ data: { checkedReader: before.observation.id } });
+      return await read(mode);
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
     }
+  }
+  // The root can also start a session read directly after an anonymous document miss.
+  // Both paths must finish a miss for this reader even if the router remounts the fallback.
+  const before = source.getSnapshot();
+  if (before.state !== 'signed-in') {
+    if (mode === 'anonymous') throw notFound();
+    return read(mode);
+  }
+  const current = () => {
+    const after = source.getSnapshot();
+    return after.state === 'signed-in' && after.observation.id === before.observation.id;
+  };
+  try {
+    const value = await read('session', before.observation.subject);
+    if (!current()) throw notFound();
+    return value;
+  } catch (error) {
+    if (!current()) throw notFound();
+    if (!isNotFound(error)) throw error;
+    throw notFound({ data: { checkedReader: before.observation.id } });
   }
 }
 
@@ -51,6 +58,8 @@ export function CommunityRouteNotFound({ data }: { data?: unknown }) {
   const attempted = useRef<string | null>(null);
   useEffect(() => {
     if (!readKey || attempted.current === readKey || router.state.location.href !== href) return;
+    // The root owns the initial switch to session credentials.
+    if (router.options.context.credentialMode === 'anonymous') return;
     const current = source.getSnapshot();
     if (current.state !== 'signed-in' || current.observation.id !== readerId) return;
     attempted.current = readKey;

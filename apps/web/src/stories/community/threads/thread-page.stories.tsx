@@ -31,7 +31,7 @@ import {
 import { threadHref, threadLocation } from '../../../threads/thread-href';
 import { websiteSignInHref } from '../../../session/return-target';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
+import { placementCount, prepareFavoriteChoices, readingGroupTitle } from '../../../kernel/fake/favorite-defaults';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import { PageStory } from '../../page';
 
@@ -81,7 +81,61 @@ const participantWithSaves = {
     },
   },
 };
-export const PopulatedDiscussion: Story = participantWithSaves;
+export const PopulatedDiscussion: Story = {
+  ...participantWithSaves,
+  play: async ({ canvas, canvasElement }) => {
+    await canvas.findByRole('heading', { level: 1, name: conversationDiscussion.title! }, { timeout: 15_000 });
+    const firstReply = `#post-${conversationDiscussionReplies[0]!.id}`;
+    await waitFor(() => expect(canvasElement.querySelector(firstReply)).toBeVisible());
+  },
+};
+export const InterruptedCollectionChoice: Story = {
+  name: 'Public collection selected above its private namesake',
+  parameters: {
+    ...favoriteControls,
+    docs: {
+      description: {
+        story:
+          'At phone390, return to the checked public collection or cancel while its private namesake is in view. Like visibility is independent.',
+      },
+    },
+  },
+  args: {
+    ...participant,
+    prepareFixture() {
+      const clear = participantWithSaves.args.prepareFixture();
+      const resetLikes = prepareLikes(false, discussionReaderId);
+      return () => {
+        resetLikes();
+        clear();
+      };
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const reply = await waitFor(() => {
+      const row = canvasElement.querySelector<HTMLElement>('#post-' + conversationDiscussionReplies[0]!.id);
+      if (!row) throw new Error('Waiting for the reply');
+      return row;
+    });
+    await openConversationTool(reply, m.favorites_save_to());
+    const page = within(canvasElement.ownerDocument.body);
+    const dialog = within(await page.findByRole('dialog', { name: m.favorites_save_to() }));
+    const choice = await dialog.findByRole('radio', { name: readingGroupTitle + ' ' + m.library_visibility_public() });
+    await userEvent.click(choice);
+    dialog.getAllByRole('radio').at(-1)!.scrollIntoView({ block: 'nearest' });
+    const namesake = await dialog.findByRole('radio', {
+      name: readingGroupTitle + ' ' + m.library_visibility_private(),
+    });
+    namesake.scrollIntoView({ block: 'nearest' });
+    await expect(choice).toBeChecked();
+    await expect(namesake).not.toBeChecked();
+    await expect(await dialog.findByText(m.like_visibility())).toBeVisible();
+    await expect(dialog.getByRole('button', { name: m.library_subject_add_public() })).toHaveAccessibleDescription(
+      new RegExp(readingGroupTitle),
+    );
+    await expect(placementCount()).toBe(0);
+  },
+};
 export const CheckWatchOptions: Story = {
   tags: ['interaction'],
   args: participant,

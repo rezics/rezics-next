@@ -10,7 +10,12 @@ accessible page heading and show it visibly if the header holds a different draf
 [filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
 including on an empty page. Elsewhere show the first two filters and one more if both a Subject
 family and an exact kind would hide the next facet. Expand the rest in place.
-Number duplicate labels to match the operands in details. Show the current order above the rows.
+Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
+by its current public label and stable reference. Keep the reference visible if the name disappears.
+Label a whole expression by its outer operator. Its details show exactly what that action removes,
+apart from separately controlled resource scopes, ranges and Book tags.
+
+Show the current order above the rows.
 Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
 a selected Realm population so readiness and recovery stay visible.
 
@@ -52,6 +57,11 @@ Compare visible titles in the current window. Include the displayed authors and 
 in the accessible names of same-title links and shelf actions. Use the description if those
 facts leave a tie, then a short reference only for Books that remain indistinguishable.
 Keep the same choice in the sign-in prompt. A named Books scope already supplies the type.
+
+When a Work and an Edition share a displayed title, name the target on each signed-in shelf
+action. Keep **Manage shelf status** for a confirmed entry and **Choose shelf status** for
+confirmed absence. Missing or unavailable entry facts warrant only **Shelf options**.
+Opening these options keeps the exact result’s `slot=collections` destination and writes nothing.
 
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
@@ -166,7 +176,8 @@ the named discovery region. Passive reads never take focus.
 
 [Same-tab return](search-window/result-return.ts) retains one identity and viewport position
 in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
-read focus the unique surviving link once. For linked facts combine the result, property and
+read focus the unique surviving link once. Keep the shelf action distinct from the same Subject’s
+title and visible when personal rows appear. For linked facts combine the result, property and
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.

@@ -194,6 +194,25 @@ export const ContinueReading: Story = {
   },
 };
 
+export const SavedPlaceAfterTurn: Story = {
+  ...ContinueReading,
+  name: 'Reading chapter 3 with chapter 2 saved',
+  play: async (context) => {
+    await ContinueReading.play!(context);
+    const { canvas, userEvent } = context;
+    const next = chapterTitle(stressCheckpointChapter + 1);
+    const step = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${next}` });
+    step.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: next })).toBeVisible();
+    const saved = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
+    const cue = within(saved).getByText('Chapter 0002');
+    await expect(cue).toBeVisible();
+    await expect(cue.scrollWidth).toBeLessThanOrEqual(cue.clientWidth);
+    await expect(saved).toHaveAccessibleDescription(expect.stringContaining(chapterTitle(stressCheckpointChapter)));
+  },
+};
+
 function ExactRelease({ edition, withdrawn }: { edition: ReleaseStoryEdition; withdrawn?: boolean }) {
   const { address } = use(releaseStoryChapter(edition));
   return (

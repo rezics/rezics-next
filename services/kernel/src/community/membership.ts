@@ -120,6 +120,15 @@ export function membershipOperationAction(
   return initiatorAccountId === memberAccountId ? 'realm:join' : 'realm:manage';
 }
 
+/** A manager adding their own account still requests self-join. */
+export function realmJoinAllowedByVisibility(
+  visibility: string | null,
+  initiatorAccountId: string,
+  memberAccountId: string,
+): boolean {
+  return visibility === 'public' || (visibility === 'protected' && initiatorAccountId !== memberAccountId);
+}
+
 /** Realm owners are identity grants, not membership rows. */
 export class RealmMembershipRoleError extends Error {
   readonly code = 'realm_owner_membership';
@@ -585,7 +594,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     );
     const visibility = text(realm, 'visibility');
     if (visibility !== 'public' && visibility !== 'protected') throw new GrantDeniedError();
-    if (seal.kind === 'join' && initiator === seal.memberAccountId && visibility !== 'public')
+    if (seal.kind === 'join' && !realmJoinAllowedByVisibility(visibility, initiator, seal.memberAccountId))
       throw new GrantDeniedError();
     if (seal.kind === 'leave' && initiator !== seal.memberAccountId) throw new GrantDeniedError();
     if (seal.kind === 'manager_removal' && initiator === seal.memberAccountId) throw new GrantDeniedError();
@@ -784,6 +793,15 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         const at = authoritativeTimeValue(command.time);
         const active = await readOne(realmActive.run(tx, { route, id: realmId, at }));
         denyUnless(text(active, 'realmId') === realmId);
+        // A visibility change can land between workflow authorization and the publication lock.
+        if (operation?.kind === 'join')
+          denyUnless(
+            realmJoinAllowedByVisibility(
+              text(active, 'visibility'),
+              operation.initiator.accountId,
+              input.memberAccountId,
+            ),
+          );
         if (role === null && (operation?.kind === 'removal' || operation?.kind === 'manager_removal'))
           await assertRealmBanTarget(tx, {
             resource: target,

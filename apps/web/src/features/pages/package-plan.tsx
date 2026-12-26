@@ -13,14 +13,16 @@ import type { Reader } from '../../subject/reader';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { downloadLocalBlob } from '../../shell/local-download';
 import type { AssetField } from './asset-publication';
+import { requiredDependency } from './package-dependency-levels';
 import { PreviousProject, ProjectEvidence } from './package-project';
 import { loadPackagePlan, type PackageReview, type PlanChoices } from './package-plan-query';
-import { linkClass, linkColor, type Subject, type PageLink } from './shared';
+import { linkClass, linkColor, pageText, type Related, type Subject, type PageLink } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 
 type Props = {
   subject: Subject;
   fields: AssetField[];
+  related: Related;
   locale: string;
   viewer: string | null | undefined;
   realm: string | undefined;
@@ -64,7 +66,16 @@ export function PackagePlan(props: Props) {
   return <Planner {...props} key={lifetime.key} current={lifetime.isCurrent} />;
 }
 
-function Planner({ subject, fields, locale, realm, viewer, link: Link, current }: Props & { current: () => boolean }) {
+function Planner({
+  subject,
+  fields,
+  related,
+  locale,
+  realm,
+  viewer,
+  link: Link,
+  current,
+}: Props & { current: () => boolean }) {
   const o = { locale: locale as never };
   const [choices, setChoices] = useState(defaults);
   const [snapshot, setSnapshot] = useState<PackageReview & { input: PlanChoices }>();
@@ -84,8 +95,14 @@ function Planner({ subject, fields, locale, realm, viewer, link: Link, current }
     subject.type === 'rezics:Package' ? subject.id : parents?.length === 1 ? parents[0]?.content : undefined;
   const entries = new Map(previous?.entries.map((row) => [row.id, row]));
   const versions = new Map(previous?.candidates.map(({ releaseId, version }) => [releaseId, version]));
+  // A reopened snapshot can refer to external software before the first solve.
+  const requirements = new Map(
+    fields
+      .find((field) => field.property === requiredDependency)
+      ?.rows.map(({ content }) => [content, pageText(related[content]?.labels, locale).text] as const),
+  );
   const entryName = (id: string) => {
-    const label = entries.get(id)?.label.trim();
+    const label = entries.get(id)?.label.trim() || requirements.get(id);
     const version = versions.get(id);
     const title = label && label !== id ? label : '';
     return version && title !== version && !title.endsWith(' · ' + version)
@@ -241,7 +258,14 @@ function Planner({ subject, fields, locale, realm, viewer, link: Link, current }
             </>
           }
         >
-          <ProjectEvidence previous={baseline} proposed={null} locale={locale} name={entryName} show={show} />
+          <ProjectEvidence
+            previous={baseline}
+            proposed={null}
+            locale={locale}
+            name={entryName}
+            show={show}
+            current={current}
+          />
         </NativeDisclosure>
       )}
       <fieldset disabled={busy} className="min-w-0 space-y-3">
@@ -386,7 +410,14 @@ function Planner({ subject, fields, locale, realm, viewer, link: Link, current }
           {(plan.incomplete.length > 0 || plan.unavailable > 0) && <p>{m.package_plan_partial({}, o)}</p>}
           {lock && !project && <p role="alert">{m.package_project_failed({}, o)}</p>}
           {project && (
-            <ProjectEvidence previous={baseline} proposed={project} locale={locale} name={entryName} show={show} />
+            <ProjectEvidence
+              previous={baseline}
+              proposed={project}
+              locale={locale}
+              name={entryName}
+              show={show}
+              current={current}
+            />
           )}
           {lock && (
             <div className="flex flex-wrap items-center gap-2">

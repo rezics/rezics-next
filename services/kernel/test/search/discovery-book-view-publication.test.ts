@@ -29,6 +29,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   const identitiesLocked: string[] = [];
   let stored = { ...old, release_head: 10 };
   let storedReceipt = 'previous-receipt';
+  let generationState = 'ready';
   let original = true;
   let storedLineage: string | null = null;
   let storedRanges: Buffer | null = null;
@@ -162,8 +163,8 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
         return { rows: [{ locked: true }] };
       }
       if (sql.includes('pg_advisory_xact_lock_shared')) return { rows: [] };
-      if (sql.includes('FROM search.discovery_generation g') || sql.includes('FROM core.partition_coverage topology'))
-        return { rows: [{}], rowCount: 1 };
+      if (sql.includes('FROM search.discovery_generation g')) return { rows: [{ state: generationState }], rowCount: 1 };
+      if (sql.includes('FROM core.partition_coverage topology')) return { rows: [{}], rowCount: 1 };
       throw new Error('Unaccounted publication SQL');
     },
   } as PoolClient;
@@ -215,8 +216,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(engineReads).toEqual([2, 2, 2, 2]);
 
   sourceReceipt = 'restored-receipt';
-  // Model a settled write followed by a quiet reader interval on the same allocation.
-  // Its checkpoint is newer than the original repair checkpoint.
+  // A ready candidate leaves the prior receipt in place until settlement.
   position++;
   expect(await publishDiscoveryBookView(client, next, named, open)).toBe('current');
   expect(await publishDiscoveryBookView(client, next, named, open, { ...renewal, bootstrap: 'other' })).toBe('waiting');
@@ -243,6 +243,7 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
   expect(opening).toMatchObject({ uuid: next.uuid, refresh: 30 });
   expect(await readTerminalPhysicalCut(engine, index, work, opening)).toEqual(opening);
   const advancedCheckpoint = await observeDiscoveryShardCheckpoint(engine, next);
+  if (!advancedCheckpoint) throw new Error('Missing advanced engine checkpoint');
   expect(checkDiscoveryShardCheckpoint(next, repairProof, named, advancedCheckpoint).current).toBe(false);
   expect(await publishDiscoveryBookView(client, next, named, open, settled)).toBe('waiting');
   expect(renewals).toEqual([]);
@@ -368,11 +369,34 @@ test('Book cutover keeps the predecessor until the named Source and engine recei
     captures++;
     return pendingCapture.promise;
   };
-  expect(
-    await publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, { prepare }),
-  ).toMatchObject({ published: true, changed: false, rank: undefined });
+  const maintain = () =>
+    publishBookViewAtCheckpoint(pool, engine, next, named, Date.now() + 1000, undefined, { prepare });
+  generationState = 'active';
+  const priorRenewals = renewals.length;
+  const priorWrites = writes.length;
+  position++;
+  sourceReceipt = 'advanced-receipt';
+  expect(await maintain()).toMatchObject({
+    published: false,
+    repair: {
+      consumer: { physicalTarget: index, incarnation: next.uuid, readDefinition: named.definition },
+      job: '0:bootstrap:0%3Abook-origin',
+    },
+  });
+  repairProof.bootstrap = 'sibling';
+  expect(await maintain()).toMatchObject({ published: false, repair: undefined });
+  repairProof.bootstrap = 'book-origin';
+  expect(storedReceipt).toBe('restored-receipt');
+  expect(renewals).toHaveLength(priorRenewals);
+  repairProof.engine_checkpoint = advancedCheckpoint;
+  expect(await maintain()).toMatchObject({ published: true, changed: true, repair: undefined });
+  expect(storedReceipt).toBe('advanced-receipt');
+  expect(await maintain()).toMatchObject({ published: true, changed: false, rank: undefined });
+  expect(renewals).toHaveLength(priorRenewals + 1);
+  expect(writes).toHaveLength(priorWrites);
   expect(captures).toBe(0);
-  expect(rankOrder.splice(0)).toEqual(['COMMIT']);
+  expect(rankOrder.splice(0)).toEqual(['COMMIT', 'COMMIT', 'COMMIT', 'COMMIT']);
+  sourceReceipt = 'restored-receipt';
   stored = { ...old, release_head: 10 };
   try {
     physicalUuid = 'replaced-engine';

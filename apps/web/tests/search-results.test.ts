@@ -82,6 +82,7 @@ test('namesake Book links and shelf actions use displayed credits and break rema
     expect(choice).toContain(writer.labels.en);
     expect(row.querySelector('[data-property] a')!.getAttribute('href')).toContain(writer.id);
     const shelf = row.querySelector('[data-slot="feed-library-action"]')!;
+    expect(shelf.textContent).toBe('Shelf options');
     expect(shelf.getAttribute('aria-label')).toContain(choice);
     expect(shelf.getAttribute('href')).toContain(hit.id);
     const short = row.querySelector('[data-content-item-slot="metadata"] bdi')?.textContent;

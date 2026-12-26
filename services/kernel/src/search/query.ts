@@ -15,7 +15,7 @@ import {
   validateSearchAfter,
 } from './query-payload.ts';
 import { subjectAlias, subjectIndexName } from './indices.ts';
-import { type OpenSearch, type SearchRequestWork, SearchUnavailableError } from './opensearch.ts';
+import { type OpenSearch, OpenSearchError, type SearchRequestWork, SearchUnavailableError } from './opensearch.ts';
 import type { RatingPhase } from './rating-cursor.ts';
 import { searchRatingSubjectHits, searchRatingSubjects } from './rating-query.ts';
 import type { PublicRatingEpoch } from './rating-source.ts';
@@ -150,6 +150,28 @@ function subjectHit(hit: StoredHit): SubjectHit {
   };
 }
 
+// StoredScriptSource emits string sources verbatim and omits empty compiler
+// options. Compare the complete receipt without normalizing template literals.
+async function exactTemplate(search: OpenSearch, id: string, body: unknown): Promise<boolean> {
+  const stored = await search.request('GET', `/_scripts/${id}`);
+  const script = (body as { script: unknown }).script;
+  return stored.status === 200 && isDeepStrictEqual(stored.body, { _id: id, found: true, script });
+}
+
+/** A new serving process can verify existing releases without changing cluster state. */
+export async function hasReleasedTemplates(search: OpenSearch, prefix: string): Promise<boolean> {
+  subjectAlias(prefix);
+  try {
+    for (const { name, body } of templates) {
+      if (!(await exactTemplate(search, prefix + name, body))) return false;
+    }
+    return true;
+  } catch (error) {
+    if (error instanceof OpenSearchError && error.status === 404) return false;
+    throw new SearchUnavailableError('OpenSearch template verification is unavailable');
+  }
+}
+
 export async function installTemplates(search: OpenSearch, prefix: string): Promise<void> {
   subjectAlias(prefix);
   try {
@@ -161,12 +183,7 @@ export async function installTemplates(search: OpenSearch, prefix: string): Prom
       if (installed.status !== 200 || !isDeepStrictEqual(installed.body, { acknowledged: true }))
         throw new SearchUnavailableError();
 
-      // StoredScriptSource emits string sources verbatim and omits empty compiler options. All released
-      // templates use strings without options; do not normalize whitespace, escaping or template params.
-      const stored = await search.request('GET', path);
-      const script = (body as { script: unknown }).script;
-      if (stored.status !== 200 || !isDeepStrictEqual(stored.body, { _id: id, found: true, script }))
-        throw new SearchUnavailableError();
+      if (!(await exactTemplate(search, id, body))) throw new SearchUnavailableError();
     }
   } catch {
     // A partial write or lost response is unavailable, even if native state changed. A later invocation
