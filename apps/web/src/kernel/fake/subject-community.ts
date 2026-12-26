@@ -471,8 +471,7 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
           id: club.realm.contextId,
           population: { kind: 'realm' as const, id: club.realm.realmId, title: visit.title ?? club.realm.title },
         });
-  // A repeat selection can recover independently of a refused review leaf.
-  if (visit?.fallback) visit.fallback = false;
+  // Canonical redirects and repeated reads of the same fixture must agree on publication.
   const { pageRead } = await import('../fake');
   const response = await pageRead(demoFixtures as unknown as Fixtures, request.clone() as Request);
   const page = (await response.json()) as SubjectPageData;
@@ -486,13 +485,14 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   });
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
   for (const [key, read] of Object.entries(plan.reads)) {
-    const book = read.kind === 'subject' && labelStoryBookRead(read.id);
-    if (book)
-      page.reads[key] = {
-        status: 200,
-        body: context ? { ...book, subject: { ...book.subject, context: context.id } } : book,
-      };
-    else if (
+    if (read.kind === 'subject') {
+      const book = labelStoryBookRead(read.id) ?? page.reads[key]?.body;
+      if (isRecord(book) && isRecord(book.subject) && book.subject.id === read.id)
+        page.reads[key] = {
+          status: 200,
+          body: context ? { ...book, subject: { resolution: {}, ...book.subject, context: context.id } } : book,
+        };
+    } else if (
       selected &&
       key !== selected &&
       (read.kind === 'links' || read.kind === 'relations' || read.kind === 'subjectThreads')

@@ -67,6 +67,7 @@ export function readRealmAnchor(
       contextId: row.context_id,
       headRevisionId: row.head_revision_id,
       realmVersion: version,
+      address: row.address,
     }),
   );
 }

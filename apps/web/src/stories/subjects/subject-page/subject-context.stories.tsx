@@ -12,7 +12,7 @@ import { subjectHref } from '../../../subject/subject-href';
 import recording from '../../../kernel/recorded/subject-page.json';
 import realmRecording from '../../../kernel/recorded/realm.json';
 import { communityAuthor, prepareNovelClubReading } from '../../../kernel/fake/subject-community';
-import { PageStory, PatternStory, pagePaths } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 
 /** Constructed caller states reuse recorded subject values and delivered Realm metadata; they assert no grant. */
 function reading(fallback = false): SubjectPageData {
@@ -49,12 +49,14 @@ const scenarios = {
 };
 
 function ContextPage({ scenario }: { scenario?: keyof typeof scenarios }) {
+  const locale = getLocale();
+  const entry = subjectHref({ id: recording.subject, label: subjectPageTitle(reading(), locale) }, locale).href;
   return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
       accountId={communityAuthor.id}
-      path={scenario ? pagePaths.subject + '?realm=' + realmRecording.realm.realmId : pagePaths.subject}
+      path={scenario ? entry + '?realm=' + realmRecording.realm.realmId : entry}
       {...(scenario ? { prepareFixture: scenarios[scenario] } : {})}
       ratingsFixture={scenario === 'long' ? 'subject-ratings-global' : 'subject-ratings-realms'}
       previewNewTabs
@@ -160,10 +162,11 @@ export const SelectedRealm: Story = {
       'href',
       `/${getLocale()}/realms/${realmId}`,
     );
-    const book = subjectHref(
+    const entry = subjectHref(
       { id: recording.subject, label: subjectPageTitle(reading(), getLocale()) },
       getLocale(),
     ).href;
+    const book = new URL(entry, document.baseURI).pathname;
     await expect(context.getByRole('link', { name: m.subject_context_switch_global() })).toHaveAttribute('href', book);
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="work-rating-panel"]')).toHaveAttribute('data-source', realmId),
@@ -196,9 +199,8 @@ export const GlobalFallback: Story = {
     const reviews = await within(canvasElement).findByRole('link', { name: m.work_global_reviews() });
     await expect(reviews).toHaveAttribute('href', expect.stringMatching(/\/reviews$/));
     await waitFor(() =>
-      expect(canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
-        'href',
-        reviews.getAttribute('href'),
+      expect(canvasElement.querySelector<HTMLAnchorElement>('[data-slot="work-rating-headline"]')?.href).toBe(
+        (reviews as HTMLAnchorElement).href,
       ),
     );
     await expect(

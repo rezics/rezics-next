@@ -257828,6 +257828,9 @@
                             {
                               "additionalProperties": false,
                               "properties": {
+                                "address": {
+                                  "type": "string"
+                                },
                                 "id": {
                                   "type": "string"
                                 },
@@ -258965,6 +258968,9 @@
                                 {
                                   "additionalProperties": false,
                                   "properties": {
+                                    "address": {
+                                      "type": "string"
+                                    },
                                     "id": {
                                       "type": "string"
                                     },
@@ -319778,6 +319784,18 @@
                           },
                           "type": "array"
                         },
+                        "statementSelections": {
+                          "patternProperties": {
+                            "^.*$": {
+                              "enum": [
+                                "inherit",
+                                "replace"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
                         "statements": {
                           "patternProperties": {
                             "^.*$": {
@@ -322464,6 +322482,18 @@
                             "type": "object"
                           },
                           "type": "array"
+                        },
+                        "statementSelections": {
+                          "patternProperties": {
+                            "^.*$": {
+                              "enum": [
+                                "inherit",
+                                "replace"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
                         },
                         "statements": {
                           "patternProperties": {
@@ -331049,6 +331079,9 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "address": {
+                            "type": "string"
+                          },
                           "id": {
                             "format": "uuid",
                             "type": "string"
@@ -396030,6 +396063,9 @@
                                 {
                                   "additionalProperties": false,
                                   "properties": {
+                                    "address": {
+                                      "type": "string"
+                                    },
                                     "id": {
                                       "type": "string"
                                     },

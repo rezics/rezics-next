@@ -27,6 +27,7 @@ import {
   readPublicationFence,
 } from './publication-admission.ts';
 import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import { PUBLIC_FILTER_PREPARATION_INPUT_LIMIT } from './public-filter-budget.ts';
 import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerUnavailable,
@@ -1609,8 +1610,13 @@ export function createSearchWriterGuard(options: {
       clearTimeout(timer);
     }
   }
-  const publicationWriterPageSize = 32;
-  const publicationHomeInputLimit = publicationWriterPageSize + 3; // Two target heads and a writer lookahead.
+  const publicationHomeInputLimit = 35; // Two target heads, 32 writers and a lookahead for a direct drain.
+  function writerPageSize(inputLimit: number, cost: PublicationCost) {
+    // Charge both target seeks for every home already admitted. Keep the same
+    // minimum reservation on a cursor replay, which skips the occupied-home seek.
+    const remaining = inputLimit - Math.max(2, cost.inputKeys);
+    return remaining < publicationHomeInputLimit - 2 ? 0 : Math.min(256, remaining - 1);
+  }
   async function drainPublicationHome(
     input: SearchWriterPublicationFence,
     context: PublicFilterConsumerContext,
@@ -1668,6 +1674,8 @@ export function createSearchWriterGuard(options: {
             return cleanup.changed ? { value: progress, events: changed() } : noEffect(progress);
           }
         }
+        const limit = writerPageSize(inputLimit, cost);
+        if (!limit) return pendingPublication();
         const page = (
           await tx.query<{
             copies: {
@@ -1682,12 +1690,12 @@ export function createSearchWriterGuard(options: {
             `WITH page AS MATERIALIZED (
            SELECT original_id,dispatch_state,writer_token,incarnation,owner_epoch FROM search.identity_writer
            WHERE partition_no=$1 AND physical_target=$2 AND ($3::uuid IS NULL OR original_id>$3)
-           ORDER BY original_id LIMIT ${publicationWriterPageSize} FOR UPDATE
+           ORDER BY original_id LIMIT $4 FOR UPDATE
          ) SELECT COALESCE(jsonb_agg(to_jsonb(page) ORDER BY original_id),'[]') AS copies,
            EXISTS(SELECT 1 FROM search.identity_writer WHERE partition_no=$1 AND physical_target=$2
              AND original_id>COALESCE((SELECT max(original_id::text)::uuid FROM page),$3::uuid)
              LIMIT 1) AS more FROM page`,
-            [home, options.index, before.publication_after],
+            [home, options.index, before.publication_after, limit],
           )
         ).rows[0]!;
         cost.inputKeys += page.copies.length + Number(page.more);
@@ -1811,6 +1819,7 @@ export function createSearchWriterGuard(options: {
       return publicationCall(context, async (cost, context) => {
         // Direct guard callers retain their one-home allowance.
         if (!Number.isSafeInteger(inputLimit) || inputLimit < 0) throw new TypeError('Invalid drain input limit');
+        inputLimit = Math.min(inputLimit, PUBLIC_FILTER_PREPARATION_INPUT_LIMIT);
         const homeLimit = Math.min(8, Math.floor(inputLimit / publicationHomeInputLimit));
         await publicationPhysical(input, context);
         const { before, homes } = await withReadTransaction(
@@ -1852,7 +1861,7 @@ export function createSearchWriterGuard(options: {
         let longest = 0;
         for (const home of homes) {
           nextHome = home;
-          if (home === 4096) break;
+          if (home === 4096 || !writerPageSize(inputLimit, cost)) break;
           const homeStarted = Date.now();
           if (longest && homeStarted + 2 * longest >= context.deadline) break;
           const progress = await drainPublicationHome(input, context, cost, before, home, inputLimit);

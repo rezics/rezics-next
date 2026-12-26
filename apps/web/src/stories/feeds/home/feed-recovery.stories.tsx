@@ -220,7 +220,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
     'href',
     `/${getLocale()}/search`,
   );
-  await userEvent.click(within(frame()).getByRole('button', { name: m.library_follow_retry() }));
+  await userEvent.click(within(frame()).getByRole('button', { name: m.home_feed_retry_page() }));
   await select('partial-rows');
   await expect(canvas.getAllByRole('listitem').length).toBeGreaterThan(0);
   await expect(canvasElement.querySelector('[data-slot=empty-state]')).toBeNull();

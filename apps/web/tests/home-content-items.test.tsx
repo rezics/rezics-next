@@ -182,14 +182,20 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(host.querySelector('[data-home-feed-source-status="following"]')?.textContent).toBe(
       m.home_feed_source_unavailable({ source: m.home_feed_following() }),
     );
-    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_follow_retry())).toBe(
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.home_feed_retry_page())).toBe(
       true,
     );
 
     const preparing: HomeFeedResult = { state: 'ready', page: homeFeedStoryPage('en', true, 'preparing') };
     await act(async () => root.render(<ComposedHome result={preparing} />));
     expect(host.querySelector('[data-feed-empty-state="partial"]')?.textContent).toContain(
-      m.home_feed_source_preparing({ source: m.home_feed_following() }),
+      m.home_feed_sources_preparing({
+        source: new Intl.ListFormat('en').format([
+          m.home_feed_discovery(),
+          m.home_feed_following(),
+          m.library_continue(),
+        ]),
+      }),
     );
     expect(host.querySelector('[data-home-outline]')).toBeNull();
     expect(host.textContent).not.toContain(m.home_feed_empty());

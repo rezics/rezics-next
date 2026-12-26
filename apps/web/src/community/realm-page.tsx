@@ -915,7 +915,20 @@ function RealmHome({
       </div>
       {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
-        {unconfiguredView ? <p role="status">{m.realm_catalogue_not_configured()}</p> : null}
+        {unconfiguredView ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+            <p role="status">{m.realm_catalogue_not_configured()}</p>
+            {navigation && (
+              <RealmPageLink
+                navigation={navigation}
+                to="home"
+                className="ui-touch-target inline-flex min-h-11 items-center font-medium underline"
+              >
+                {m.realm_board_recent()}
+              </RealmPageLink>
+            )}
+          </div>
+        ) : null}
         {hasCatalogue && currentView !== 'tags' ? (
           <RealmCatalogueCurrent
             page={page}

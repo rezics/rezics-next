@@ -51,8 +51,8 @@ unrelated failures remain visible.
 ## Empty feed and recovery
 
 `FeedEmptyState` composes the optional shared `@rezics/ui/empty-state` frame with a decorative state icon,
-a short heading and separate recovery controls. A partial page can add the affected sources below the heading.
-When the page already has rows, only those statuses appear, with the partial heading as a fallback.
+a short heading and separate recovery controls. The affected sources explain a partial page, with a
+general partial heading only when their statuses are absent. With rows, the same explanation follows the list.
 The explanation alone is live, so controls are not repeatedly announced. Ordinary empty, sparse, partial,
 loading, auth and closed states use status; a failed request, denied access, expired cursor, timeout or fully
 unavailable result uses alert. No frame moves focus. Home owns explicit continuation focus. Automatic loading and background refresh leave focus in place.
