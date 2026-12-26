@@ -96,7 +96,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
           </a>
         </div>
         <Text name="method" label={m.benchmark_report_method()} maxLength={160} required />
-        <div className="grid min-w-0 grid-cols-2 gap-4 @2xl:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-2 items-end gap-4 @2xl:grid-cols-3">
           <Text name="metric" label={m.benchmark_report_metric()} maxLength={80} required />
           <Text name="unit" label={m.correction_unit()} maxLength={40} required />
           <div className="col-span-full @2xl:col-span-1">
@@ -137,7 +137,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
                 }}
                 {...initial(key === 0 ? releaseId : undefined)}
               />
-              <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:contents">
+              <div className="grid min-w-0 grid-cols-2 items-end gap-3 @2xl:contents">
                 <Text
                   name={'score' + key}
                   type="number"
@@ -193,7 +193,7 @@ export function ReportEditor({ subjectId, releaseId, send, locked }: Props) {
           )}
         </section>
         <div className="grid min-w-0 gap-2">
-          <div className={columns}>
+          <div className={columns + ' items-end'}>
             <Text name="citation" label={m.benchmark_report_citation()} maxLength={500} />
             <Text name="source" label={m.benchmark_source()} type="url" pattern="https://.+" maxLength={2048} />
           </div>

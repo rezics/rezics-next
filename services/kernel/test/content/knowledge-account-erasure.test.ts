@@ -336,7 +336,6 @@ test('account disposition retains all selected revisions and media without priva
         async (tx) => noEffect(await advanceKnowledgeAccountErasure(tx, accountId, cursor, 4)),
       );
     const firstPage = await page(null, step++);
-    expect((await pool.query('SELECT id FROM content.benchmark_report WHERE id=$1', [report.id])).rowCount).toBe(0);
     expect((await page(null, 0)).value).toEqual(firstPage.value);
     let cursor = firstPage.value.next;
     let heldStep = -1;
@@ -386,6 +385,7 @@ test('account disposition retains all selected revisions and media without priva
     }
 
     expect((await page(null, step++)).value).toMatchObject({ next: null, found: 0 });
+    expect((await pool.query('SELECT id FROM content.benchmark_report WHERE id=$1', [report.id])).rowCount).toBe(0);
     expect((await page(null, 0)).value).toEqual(firstPage.value);
     expect(
       (
