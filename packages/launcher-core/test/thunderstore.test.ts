@@ -363,6 +363,24 @@ test('Play requires the reviewed executable and exact setup, and never overwrite
   expect((await readdir(folder)).some((name) => name.startsWith('.rezics-'))).toBeFalse();
 });
 
+test('returning to original preserves the last choice for this installation without granting Play', async () => {
+  const { id, selection, check, play, instances, restart } = await playable();
+  await play.api.apply(id, selection, check.revision);
+  const original = await play.api.review(id, null);
+  await play.api.apply(id, null, original.revision);
+  const reopened = restart();
+  const key = { community: selection.community, profile: selection.profile };
+  expect((await reopened.api.profile(id, key)).previousRoots).toEqual(selection.roots);
+  const game = await instances.find(id);
+  expect(game.modProfile).toBeUndefined();
+  await reopened.beforePlay(game, null);
+  expect(await reopened.api.pending(id)).toBeFalse();
+  const executable = join(await directories.create(), 'another.exe');
+  await writeFile(executable, 'other');
+  const other = await instances.local({ kind: 'local', name: 'Other', executable });
+  expect((await reopened.api.profile(other.id, key)).previousRoots).toBeUndefined();
+});
+
 test('a missing save folder still belongs to its archived registration during setup', async () => {
   const { folder, id, selection, check, play, instances } = await playable();
   const saveDirectory = join(folder, 'BepInEx');

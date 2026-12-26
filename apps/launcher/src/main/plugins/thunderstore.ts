@@ -81,7 +81,7 @@ export function thunderstoreDesktop(
   const handlers: Pick<DesktopRpcHandlers, keyof ThunderstoreApi> = {
     listThunderstoreProfiles: () => profiles.list(),
     hasThunderstoreRecovery: (id) => play.pending(text(id)),
-    readThunderstoreProfile: (key) => profiles.read(profileKey(key)),
+    readThunderstoreProfile: (id, key) => play.profile(text(id), profileKey(key)),
     checkThunderstoreProfile(value, key) {
       const instanceId = text(value);
       return tasks.run({ kind: 'mod-verify', instanceId }, ({ signal }) => profiles.check(profileKey(key), signal));

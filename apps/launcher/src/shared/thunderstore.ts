@@ -4,7 +4,7 @@ import type { Launcher, ThunderstoreReview } from '@rezics/launcher-core';
 type Profiles = Launcher['thunderstore'];
 export type LocalPackage = Awaited<ReturnType<Profiles['inspectPackages']>>[number] & { ticket: string };
 export type SharedProfile = Omit<Awaited<ReturnType<Profiles['inspect']>>, 'text'> & { ticket: string };
-export type SavedProfile = Awaited<ReturnType<Profiles['read']>>;
+export type SavedProfile = Awaited<ReturnType<Launcher['thunderstorePlay']['profile']>>;
 export type ProfileHealth = Awaited<ReturnType<Profiles['check']>>;
 export type PlayReview = Awaited<ReturnType<Launcher['thunderstorePlay']['review']>>;
 // No native source paths travel from the renderer to the host.
@@ -19,7 +19,7 @@ export type ProfileDraft = ThunderstoreProfile & { exportConfig: string[] } & (
 export interface ThunderstoreApi {
   listThunderstoreProfiles(): Promise<ThunderstoreProfile[]>;
   hasThunderstoreRecovery(id: string): Promise<boolean>;
-  readThunderstoreProfile(key: ThunderstoreProfile): Promise<SavedProfile>;
+  readThunderstoreProfile(id: string, key: ThunderstoreProfile): Promise<SavedProfile>;
   checkThunderstoreProfile(id: string, key: ThunderstoreProfile): Promise<ProfileHealth>;
   chooseThunderstorePackages(id: string): Promise<LocalPackage[]>;
   chooseThunderstoreShare(id: string): Promise<SharedProfile | null>;

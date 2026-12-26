@@ -40,8 +40,8 @@ function ModSelection({
 }) {
   const { community, profile, portable } = data;
   const validActive = active?.roots.every((pin) => portable.pins.includes(pin));
-  const defaults = validActive ? active!.roots : portable.roots;
-  const key = [profileId(data), portable.sha256, active?.revision].join('/');
+  const defaults = validActive ? active!.roots : (data.previousRoots ?? portable.roots);
+  const key = [profileId(data), portable.sha256, active?.revision, defaults.join(',')].join('/');
   const busy = !!flow.pending;
   const roots = flow.choices?.key === key ? flow.choices.roots : thunderstoreRoots(portable.packages, defaults);
   const choose = (roots: string[]) => flow.patch({ choices: { key, roots }, message: '', error: '' });
@@ -60,6 +60,9 @@ function ModSelection({
           {same ? 'Review current setup' : 'Review for Play'}
         </Button>
       </div>
+      {!active && data.previousRoots && !added.length && !removed.length && (
+        <p className="muted">Using the last selection for this game. Review it before switching.</p>
+      )}
       {active && !validActive && (
         <p role="alert">This profile changed. Review the available packages again before playing.</p>
       )}
@@ -121,7 +124,7 @@ export function InstalledProfile(props: ProfileProps) {
     preview,
   } = props;
   const { data, pending, error, reload } = useRemote(
-    useCallback(() => api.readThunderstoreProfile({ community, profile }), [api, community, profile]),
+    useCallback(() => api.readThunderstoreProfile(id, { community, profile }), [api, id, community, profile]),
   );
   const [health, report] = useState<ProfileHealth>();
   const [exporting, setExporting] = useState(false);

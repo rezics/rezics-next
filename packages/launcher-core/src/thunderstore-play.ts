@@ -25,7 +25,7 @@ import {
   verifyRuntime,
 } from './thunderstore-deployment.ts';
 import { slug, treeDigest } from './thunderstore-share.ts';
-import { directoryId, readProfile, treeFiles } from './thunderstore-storage.ts';
+import { directoryId, readProfile, treeFiles, type ProfileKey } from './thunderstore-storage.ts';
 import type { ProfileOperation } from './thunderstore.ts';
 
 const select = v.object({
@@ -141,6 +141,8 @@ export function createThunderstorePlay(
     const active: ActiveThunderstoreProfile = { community, profile, roots, revision, enabled: selected.size };
     return {
       active,
+      profileDigest: stored.portable.sha256,
+      customized: selected.size !== stored.portable.pins.length,
       key,
       runtime,
       directory: stored.directory,
@@ -173,6 +175,18 @@ export function createThunderstorePlay(
   }
 
   const api = {
+    async profile(id: string, key: ProfileKey, signal?: AbortSignal) {
+      const game = imported(await instances.find(id));
+      const saved = await readProfile(root, key, signal);
+      const { sha256, pins } = saved.portable;
+      const roots = game.modChoices?.[sha256];
+      return {
+        ...saved,
+        ...(Array.isArray(roots) &&
+          roots.length <= pins.length &&
+          roots.every((pin) => pins.includes(pin)) && { previousRoots: roots }),
+      };
+    },
     async pending(id: string) {
       return !busy(id) && (await hasReceipt(imported(await instances.find(id))));
     },
@@ -193,6 +207,11 @@ export function createThunderstorePlay(
           await requireVacant(next.gameFolder);
           if ((await installation(root, game, operation?.signal)) !== next.installationId) throw new Error(changed);
           updated.modProfile = next.active;
+          const choices = { ...game.modChoices };
+          if (next.customized) choices[next.profileDigest] = next.active.roots;
+          else delete choices[next.profileDigest];
+          if (Object.keys(choices).length) updated.modChoices = choices;
+          else delete updated.modChoices;
         } else delete updated.modProfile;
         operation?.signal.throwIfAborted();
         if (!next || next.existing) operation?.commit?.();

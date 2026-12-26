@@ -22,7 +22,16 @@ export const thunderstoreCommands = {
     run: async (core) => ({ value: await core.thunderstore.list() }),
   },
   'read-thunderstore-profile': {
-    run: async (core, value, signal) => ({ value: await core.thunderstore.read(profileKey(value), signal) }),
+    async run(core, value, signal) {
+      const key = profileKey(value);
+      const { instanceId } = record(value);
+      return {
+        value:
+          instanceId === undefined
+            ? await core.thunderstore.read(key, signal)
+            : await core.thunderstorePlay.profile(text(instanceId), key, signal),
+      };
+    },
   },
   'preview-thunderstore-play': {
     async run(core, value, signal) {

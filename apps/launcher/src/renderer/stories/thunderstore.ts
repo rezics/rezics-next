@@ -99,12 +99,19 @@ export function modProfiles(
       enabled: 4,
       revision: sha,
     };
+  const choices = new Map<string, Map<SavedProfile, string[]>>();
+  const initial = profiles.length ? instance('game-harbor').modProfile : undefined;
+  if (initial) choices.set('game-harbor', new Map([[find(initial), initial.roots]]));
   let picks = 0;
   return {
     ...manualModFixture(jobs),
     listThunderstoreProfiles: async () => profiles.map(({ profile, community }) => ({ profile, community })),
     hasThunderstoreRecovery: async () => recovery,
-    readThunderstoreProfile: async (key) => structuredClone(find(key)),
+    readThunderstoreProfile: async (id, key) => {
+      const profile = find(key);
+      const previousRoots = choices.get(id)?.get(profile);
+      return structuredClone({ ...profile, ...(previousRoots && { previousRoots }) });
+    },
     checkThunderstoreProfile: async (_, key) => {
       const profile = find(key);
       const rebuildable = profile.portable.pins.every((pin) =>
@@ -219,8 +226,14 @@ export function modProfiles(
     },
     async selectThunderstoreProfile(id) {
       const game = instance(id);
-      if (review?.selection) game.modProfile = review.selection;
-      else delete game.modProfile;
+      if (review?.selection) {
+        game.modProfile = review.selection;
+        const saved = find(review.selection);
+        const selected = choices.get(id) ?? new Map<SavedProfile, string[]>();
+        if (review.selection.enabled < saved.portable.pins.length) selected.set(saved, review.selection.roots);
+        else selected.delete(saved);
+        choices.set(id, selected);
+      } else delete game.modProfile;
       changed();
       return structuredClone(game);
     },

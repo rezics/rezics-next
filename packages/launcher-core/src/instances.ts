@@ -59,6 +59,8 @@ export type LocalInstance = Omit<Instance, 'kind' | 'openSource'> & {
   kind: 'local' | 'visual-novel';
   executable: string;
   launchArguments?: string[];
+  // Per-profile defaults for the selector. Only modProfile authorizes a session.
+  modChoices?: Record<string, string[]>;
   workingDirectory: string;
   saveDirectory?: string;
   renpySaveName?: string;
