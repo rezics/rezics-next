@@ -19,7 +19,7 @@ import { m } from '../../../paraglide/messages.js';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 // Explicit inert profile data exercises the real editor. These are behavior states, not native publication receipts.
 const pageDocument = (id: string, level = 2): CompositionDocument => ({
@@ -178,8 +178,8 @@ function headingTextField(canvasElement: HTMLElement) {
 async function editDetails(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const controls = templateControls(canvasElement);
-  await selectSharedOption(controls.template, templateLabel('type', 'schema:Book'));
-  await selectSharedOption(controls.view, viewLabel('details'));
+  await chooseSelectOptionByName(controls.template, templateLabel('type', 'schema:Book'));
+  await chooseSelectOptionByName(controls.view, viewLabel('details'));
   await selectDetailsHeading(canvasElement);
   const field = await headingTextField(canvasElement);
   await userEvent.clear(field);
@@ -191,10 +191,10 @@ export const RetainedViewDraft: Story = {
   ...Authoring,
   play: async ({ canvasElement }) => {
     const canvas = await editDetails(canvasElement);
-    await selectSharedOption(templateControls(canvasElement).view, viewLabel('overview'));
-    await selectSharedOption(templateControls(canvasElement).template, templateLabel('generic', null));
-    await selectSharedOption(templateControls(canvasElement).template, templateLabel('type', 'schema:Book'));
-    await selectSharedOption(templateControls(canvasElement).view, viewLabel('details'));
+    await chooseSelectOptionByName(templateControls(canvasElement).view, viewLabel('overview'));
+    await chooseSelectOptionByName(templateControls(canvasElement).template, templateLabel('generic', null));
+    await chooseSelectOptionByName(templateControls(canvasElement).template, templateLabel('type', 'schema:Book'));
+    await chooseSelectOptionByName(templateControls(canvasElement).view, viewLabel('details'));
     await expect(canvas.getByText(m.curation_unsaved())).toBeVisible();
     // Restoring a view restores the document even though Puck's selected block may be reset.
     await selectDetailsHeading(canvasElement);
@@ -383,14 +383,17 @@ export const IndependentEditors: Story = {
     }
     const ids = [...canvasElement.querySelectorAll('[id]')].map((node) => node.id);
     await expect(new Set(ids).size).toBe(ids.length);
-    await selectSharedOption(templateControls(first).template, templateLabel('type', longType));
-    await selectSharedOption(templateControls(first).view, viewLabel('details'));
+    await chooseSelectOptionByName(templateControls(first).template, templateLabel('type', longType));
+    await chooseSelectOptionByName(templateControls(first).view, viewLabel('details'));
     await expect(templateControls(second).template).toHaveTextContent(templateLabel('generic', null));
     await expect(templateControls(second).view).toHaveTextContent(viewLabel('overview'));
     await userEvent.click(within(second).getByRole('button', { name: m.rw_editions_edit_view() }));
     await expect(within(first).getByRole('region', { name: m.curation_editor() })).toBeVisible();
     await expect(within(second).getByRole('region', { name: m.curation_editor() })).toBeVisible();
-    await selectSharedOption(within(second).getByRole('combobox', { name: m.curation_scope() }), m.curation_route());
+    await chooseSelectOptionByName(
+      within(second).getByRole('combobox', { name: m.curation_scope() }),
+      m.curation_route(),
+    );
     await userEvent.type(within(second).getByRole('textbox', { name: m.curation_key() }), '/second-editor');
     await expect(within(first).getByRole('combobox', { name: m.curation_scope() })).toHaveTextContent(
       m.curation_type(),
@@ -410,7 +413,7 @@ export const LongKeysFocus: Story = {
   render,
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(templateControls(canvasElement).template, templateLabel('route', longRoute));
+    await chooseSelectOptionByName(templateControls(canvasElement).template, templateLabel('route', longRoute));
     await expect(templateControls(canvasElement).view).toHaveTextContent(viewLabel('overview'));
     const selected = templateControls(canvasElement).template;
     await expect(selected).toHaveTextContent(`${m.curation_route()}: ${longRoute}`);
@@ -435,7 +438,7 @@ export const LongKeysFocus: Story = {
       await userEvent.keyboard(' ');
       await expect(summary.closest('details')).not.toHaveAttribute('open');
     }
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.curation_scope() }), m.curation_route());
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.curation_scope() }), m.curation_route());
     const key = canvas.getByRole('textbox', { name: m.curation_key() });
     await userEvent.type(key, longRoute);
     await expect(key).toHaveValue(longRoute);

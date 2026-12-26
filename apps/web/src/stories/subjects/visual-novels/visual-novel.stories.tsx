@@ -7,7 +7,7 @@ import { gameDirector, gameSummary, letterReleases, visualNovel } from '../../..
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory } from '../../page';
 
 function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' }) {
@@ -77,7 +77,7 @@ export const WindowsReleases: Story = {
       { name: m.game_reader_compare_platform_label() },
       { timeout: 15000 },
     );
-    await selectSharedOption(platform, 'Windows');
+    await chooseSelectOptionByName(platform, 'Windows');
     const matches = page.getAllByRole('link', { name: /Windows/ });
     await expect(matches).toHaveLength(2);
     await expect(matches[0]).toHaveAttribute('href', expect.stringContaining(letterReleases[0]!.id));

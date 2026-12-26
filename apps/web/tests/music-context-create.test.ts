@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -156,9 +157,7 @@ async function musicContextSession(locale = 'en') {
 }
 
 async function chooseTypeAndName(page: Awaited<ReturnType<typeof musicContextSession>>, type: string, label: string) {
-  await act(async () =>
-    page.user.selectOptions(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), type),
-  );
+  await chooseSelect(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), type);
   await act(async () =>
     page.user.type(page.canvas.getByRole('textbox', { name: page.m.catalogue_create_language() }), 'en'),
   );
@@ -233,11 +232,9 @@ test('an admitted music-context Type creates once after a current eligibility re
     page.window.dispatchEvent(dirty);
     expect(dirty.defaultPrevented).toBe(true);
     if (page.urlFact) {
-      await act(async () =>
-        page.user.selectOptions(
-          page.canvas.getByRole('combobox', { name: page.m.music_context_create_add_fact() }),
-          page.urlFact!,
-        ),
+      await chooseSelect(
+        page.canvas.getByRole('combobox', { name: page.m.music_context_create_add_fact() }),
+        page.urlFact,
       );
       const button = page.canvas
         .getAllByRole('button', { name: page.m.correction_add() })

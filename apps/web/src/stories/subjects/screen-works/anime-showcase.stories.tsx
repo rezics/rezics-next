@@ -31,7 +31,6 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -283,7 +282,7 @@ export const SynopsisLanguages: Story = {
       [animeSynopsisChoices[0]!, otherEnglish, 'On the last train home'],
       [animeSynopsisChoices[1]!, names.of('ja')!, '海辺の天文台'],
     ] as const) {
-      await selectSharedOption(choice, label);
+      await chooseSelectOptionByName(choice, label);
       await waitFor(() => {
         expect(choice).toHaveTextContent(label);
         expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);

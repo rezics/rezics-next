@@ -27,7 +27,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
 });
 const { createRoot } = await import('react-dom/client');
 const { userEvent } = await import('storybook/test');
-const { selectSharedOption } = await import('../src/stories/support/shared-select-interaction');
+const { chooseSelect } = await import('./support/select');
 const { ContextCreateView } = await import('../src/features/contexts/view');
 const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
 const { withPageVisitHost } = await import('../src/subject/page-visit-binding');
@@ -174,7 +174,7 @@ test('both surfaces review multilingual labels, post the selected settings ID an
     const rows = [...panel.host.querySelectorAll('[data-context-label-row]')];
     expect(rows).toHaveLength(2);
     const second = rows[1]!.querySelector('[role="combobox"]') as HTMLButtonElement;
-    await act(async () => selectSharedOption(second, 'Japanese'));
+    await chooseSelect(second, 'Japanese');
     await act(async () => userEvent.type(rows[1]!.querySelector('input[id$="-text"]') as HTMLInputElement, '机'));
     await act(async () =>
       userEvent.click(

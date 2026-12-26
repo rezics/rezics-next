@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useMemo, useRef, useState } from 'react';
@@ -194,18 +195,18 @@ test('A contributor reviews a file grain, repairs a nested citation, copies evid
       ),
     );
     const type = canvas.getByRole('combobox', { name: m.catalogue_create_type() });
-    await act(async () => user.selectOptions(type, 'schema:MediaObject'));
+    await chooseSelect(type, 'schema:MediaObject');
     expect(host.textContent).toContain(m.catalogue_file_create_file_grain());
     expect(host.textContent).toContain(m.catalogue_file_create_identity());
-    await act(async () => user.selectOptions(type, 'rezics:ReleaseGroup'));
+    await chooseSelect(type, 'rezics:ReleaseGroup');
     expect(host.textContent).toContain(m.catalogue_file_create_group_grain());
-    await act(async () => user.selectOptions(type, 'schema:MediaObject'));
+    await chooseSelect(type, 'schema:MediaObject');
     await act(async () =>
       user.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Reviewed file'),
     );
     async function addProperty(property: string) {
       const add = canvas.getByRole('combobox', { name: m.catalogue_file_create_add_fact() });
-      await act(async () => user.selectOptions(add, property));
+      await chooseSelect(add, property);
       const button = canvas
         .getAllByRole('button', { name: m.correction_add() })
         .find((node) => !(node as HTMLButtonElement).disabled);
@@ -290,9 +291,7 @@ async function fileCreateSession() {
 }
 
 async function chooseTypeAndName(page: Awaited<ReturnType<typeof fileCreateSession>>, type: string, label: string) {
-  await act(async () =>
-    page.user.selectOptions(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), type),
-  );
+  await chooseSelect(page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() }), type);
   await act(async () =>
     page.user.type(page.canvas.getByRole('textbox', { name: page.m.catalogue_create_language() }), 'en'),
   );

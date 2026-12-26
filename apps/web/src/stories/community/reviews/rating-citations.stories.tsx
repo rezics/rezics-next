@@ -1,4 +1,4 @@
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BOOK_REVIEW_QUESTION_ID, PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -470,7 +470,7 @@ export const IncludeRealmScores: Story = {
     const other = await ui.findByRole('button', { name: m.review_rating_cite_others() });
     for (const question of questions) {
       await userEvent.click(other);
-      await selectSharedOption(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmLabel);
+      await chooseSelectOptionByName(ui.getByRole('combobox', { name: m.review_rating_source() }), question.realmLabel);
       await ui.findByText(question.label, { exact: true });
       await expect(ui.queryByRole('combobox', { name: m.home_question_label() })).not.toBeInTheDocument();
       const cite = await ui.findByRole('button', { name: m.review_rating_cite({ units: `${question.units}/10` }) });

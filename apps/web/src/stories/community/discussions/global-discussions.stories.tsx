@@ -1,4 +1,4 @@
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -379,7 +379,7 @@ export const SortAndReturnInteraction: Story = {
     await userEvent.click(pages().getByRole('link', { name: m.board_directory_next() }));
     const choice = await canvas.findByRole('combobox', { name: m.library_shelf_address_cursor() });
     await expect(choice).toHaveTextContent(m.library_window_number({ page: 3 }));
-    await selectSharedOption(choice, m.library_window_number({ page: 1 }));
+    await chooseSelectOptionByName(choice, m.library_window_number({ page: 1 }));
     await canvas.findByRole('region', { name: m.board_pin_section_heading() });
     await expect(pages().getByText(m.library_window_number({ page: 1 }))).toBeVisible();
     await expect(canvas.getByRole('button', { name: `${m.board_sort_label()} ${m.board_sort_hot()}` })).toBeVisible();

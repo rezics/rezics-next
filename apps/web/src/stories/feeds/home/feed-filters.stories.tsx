@@ -1,4 +1,4 @@
-import { chooseSelectValue } from '../../support/select-option';
+import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import { prepareDirectories } from '../../discover/browse-directories';
@@ -20,7 +20,6 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed';
@@ -159,7 +158,7 @@ async function chooseQuestion(dialog: ReturnType<typeof within>, label: string |
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
   const select = dialog.getByRole('combobox', { name: m.home_question_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await selectSharedOption(select, label);
+  await chooseSelectOptionByName(select, label);
 }
 
 async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -182,7 +181,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
   const type = dialog.getByRole('combobox', { name: m.home_kind_label() });
   await waitFor(() => expect(type).toBeEnabled());
-  await selectSharedOption(type, kind.text);
+  await chooseSelectOptionByName(type, kind.text);
   await userEvent.type(dialog.getByRole('textbox', { name: m.home_realm_label() }), homeStorySpace.address);
   await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
   await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));

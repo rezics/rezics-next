@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, type ReactNode } from 'react';
@@ -57,13 +58,11 @@ test('standalone Screen creation reviews evidence, copies references, and retrie
   }
   async function choose(type: string) {
     await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+    await chooseSelect(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type);
   }
   async function add(property: string) {
     const select = canvas().getByRole('combobox', { name: m.character_add_fact() });
-    await act(async () => user.selectOptions(select, property));
+    await chooseSelect(select, property);
     const addButton = [...select.closest('fieldset')!.querySelectorAll('button')].find(
       (button) => button.textContent === m.correction_add() && !button.closest('section'),
     )!;
@@ -471,13 +470,11 @@ async function mountScreenCreate(options: {
     render,
     async chooseMovie() {
       await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-      await act(async () =>
-        user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Movie'),
-      );
+      await chooseSelect(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), 'schema:Movie');
     },
     async submit() {
-      const review = canvas().queryByRole('button', {name:m.rw_catalogue_review()});
-      if(review) return act(async () => user.click(review));
+      const review = canvas().queryByRole('button', { name: m.rw_catalogue_review() });
+      if (review) return act(async () => user.click(review));
       const retry = canvas().queryByRole('button', { name: m.catalogue_create_retry() });
       if (retry) return act(async () => user.click(retry));
       await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));

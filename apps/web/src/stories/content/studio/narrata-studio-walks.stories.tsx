@@ -1,4 +1,4 @@
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DocumentNode } from '@rezics/document';
 import { readChoice, sameChoices } from '@rezics/narrata';
@@ -44,7 +44,7 @@ export const EditsAndPlacesChoice: Story = {
     await expect(label).toHaveValue(before.options[0]!.label);
     await userEvent.clear(label);
     await userEvent.type(label, editedLabel);
-    await selectSharedOption(dialog.getByRole('combobox', { name: copy.after }), copy.start);
+    await chooseSelectOptionByName(dialog.getByRole('combobox', { name: copy.after }), copy.start);
     await userEvent.click(dialog.getByRole('button', { name: m.editor_apply() }));
 
     await waitFor(() => expect(canvas.getByText(editedLabel)).toBeVisible());
@@ -58,12 +58,12 @@ export const EditsAndPlacesChoice: Story = {
 
     await userEvent.click(canvas.getByText(language === 'en' ? /^Browse 1,000/ : /^浏览 1,000/));
     const languages = canvas.getByRole('combobox', { name: language === 'en' ? 'Chapter language' : '章节语言' });
-    await selectSharedOption(languages, otherLanguage === 'en' ? 'English' : '简体中文');
+    await chooseSelectOptionByName(languages, otherLanguage === 'en' ? 'English' : '简体中文');
     await canvas.findByRole('heading', { name: stormLedgerChapter(1, otherLanguage) });
     const otherLabel = otherLanguage === 'en' ? 'Save the trapped runner' : '救出受困的传令员';
     await expect(await canvas.findByText(otherLabel)).toBeVisible();
     await expect(sameChoices([before], [readChoice(blocks()[1]!)!])).toBe(true);
-    await selectSharedOption(languages, language === 'en' ? 'English' : '简体中文');
+    await chooseSelectOptionByName(languages, language === 'en' ? 'English' : '简体中文');
     await expect(await canvas.findByText(editedLabel)).toBeVisible();
     await expect(readChoice(blocks()[0]!)).toEqual(moved);
   },

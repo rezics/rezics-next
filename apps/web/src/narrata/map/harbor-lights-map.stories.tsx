@@ -1,4 +1,4 @@
-import { selectSharedOption } from '../../stories/support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../stories/support/select-option';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -184,7 +184,7 @@ export const AtlasWalk: Story = {
     await expect(sealed.queryByRole('link', { name: 'Open chapter' })).toBeNull();
     await userEvent.click(sealed.getByRole('button', { name: 'Close details' }));
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
-    await selectSharedOption(canvas.getByRole('combobox', { name: 'Map language' }), '繁體中文');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: 'Map language' }), '繁體中文');
     await expect(await canvas.findByRole('button', { name: stormSignalTitle[1] + ' 章節' })).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: '返回上一層地圖' }));
     await expect(await canvas.findByRole('region', { name: '舊碼頭' })).toBeVisible();

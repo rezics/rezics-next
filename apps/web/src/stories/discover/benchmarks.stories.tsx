@@ -1,5 +1,4 @@
-import { chooseSelectValue } from '../support/select-option';
-import { selectSharedOption } from '../support/shared-select-interaction';
+import { chooseSelectOptionByName, chooseSelectValue } from '../support/select-option';
 import accounts from '../../kernel/recorded/accounts.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -44,16 +43,19 @@ export const MeasuredAnswers: Story = {
     const page = within(canvas.getByRole('main'));
     await userEvent.click(await page.findByRole('link', { name: m.discover_benchmarks() }));
     await userEvent.click(await page.findByRole('link', { name: 'Timetable extraction · 2.0' }));
-    await selectSharedOption(await page.findByRole('combobox', { name: m.candidate_source() }), m.benchmark_platform());
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.candidate_source() }),
+      m.benchmark_platform(),
+    );
     const [first, second] = page.getAllByRole('button', { name: m.board_compare_action() });
     await userEvent.click(first!);
     await userEvent.click(second!);
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await page.findByRole('combobox', { name: m.benchmark_evidence_task() }),
       m.benchmark_task({ n: '2' }),
     );
     const answer = { name: 'A · ' + m.benchmark_output() };
-    await selectSharedOption(page.getByRole('combobox', answer), /^#2 ·/);
+    await chooseSelectOptionByName(page.getByRole('combobox', answer), /^#2 ·/);
     const method = page.getByText(m.benchmark_method(), { exact: false }).closest('summary')!;
     await userEvent.click(method);
     await userEvent.click(await page.findByRole('link', { name: m.benchmark_versions() }));
@@ -77,7 +79,10 @@ export const RetryEvidence: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(within(canvasElement).getByRole('main'));
-    await selectSharedOption(await page.findByRole('combobox', { name: m.candidate_source() }), m.benchmark_external());
+    await chooseSelectOptionByName(
+      await page.findByRole('combobox', { name: m.candidate_source() }),
+      m.benchmark_external(),
+    );
     await userEvent.click(page.getByRole('button', { name: m.authored_evidence() }));
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
@@ -99,7 +104,7 @@ export const SplitEvidence: Story = {
     await userEvent.click(buttons[2]!);
     await expect(await page.findByText(m.benchmark_no_evidence())).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.geography_next() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await page.findByRole('combobox', { name: m.benchmark_tasks() }),
       m.benchmark_task({ n: '3' }),
     );
@@ -162,11 +167,14 @@ export const PublishVersion: Story = {
     const page = within(within(canvasElement).getByRole('main'));
     const method = await page.findByRole('combobox', { name: m.benchmark_method() });
     const data = () => new FormData(method.closest('form')!);
-    await selectSharedOption(method, m.benchmark_arena());
-    await selectSharedOption(page.getByRole('combobox', { name: m.benchmark_output_type() }), m.benchmark_image());
+    await chooseSelectOptionByName(method, m.benchmark_arena());
+    await chooseSelectOptionByName(
+      page.getByRole('combobox', { name: m.benchmark_output_type() }),
+      m.benchmark_image(),
+    );
     await expect(data().get('visibility')).toBe('public');
     await expect(data().get('outputType')).toBe('image');
-    await selectSharedOption(method, m.benchmark_exact());
+    await chooseSelectOptionByName(method, m.benchmark_exact());
     await expect(data().get('visibility')).toBe('private');
     await expect(data().get('outputType')).toBe('text');
   },

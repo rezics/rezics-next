@@ -21,7 +21,7 @@ import {
   type RealmCountStory,
 } from '../../../kernel/fake/private-follow-counts-stories';
 import { m } from '../../../paraglide/messages.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
 const countsPath = '/library/follow-counts';
@@ -184,7 +184,7 @@ export const InvalidContext: Story = {
     const region = await within(canvasElement).findByRole('region', { name: m.library_follow_counts_target() });
     const view = within(region);
     await expect(view.getByRole('status')).toHaveTextContent(m.library_follow_counts_invalid_context());
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       view.getByRole('combobox', { name: m.library_follow_count_context_type_label() }),
       m.library_follow_count_context_collection(),
     );

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { providerQueueFixture } from '../../../kernel/fake/provider-review-queue';
 import { m } from '../../../paraglide/messages.js';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { personComparisonFixture } from './person-comparison-fixture';
 import { ReviewJourney } from './review-journey';
 
@@ -37,7 +37,7 @@ async function compare(canvasElement: HTMLElement, comparison: ReturnType<typeof
   for (const [index, original] of comparison.originals.entries()) {
     const group = within(view.getByRole('group', { name: index === 0 ? /^Bangumi/ : /^VNDB/ }));
     const source = group.getByRole('combobox', { name: m.person_review_claim_source() });
-    await selectSharedOption(source, index === 0 ? 'Bangumi' : 'VNDB');
+    await chooseSelectOptionByName(source, index === 0 ? 'Bangumi' : 'VNDB');
     if (index === 0) {
       await userEvent.click(group.getByRole('button', { name: m.presentation_preview_exact() }));
       await userEvent.type(group.getByRole('textbox', { name: m.person_review_original() }), original.subject);
