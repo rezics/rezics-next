@@ -13,6 +13,7 @@ type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 const serial = v.pipe(v.number(), v.integer(), v.minValue(0));
 const record = v.strictObject({
   id: v.pipe(v.string(), v.uuid()),
+  subject: v.exactOptional(v.pipe(v.string(), v.minLength(1))),
   revision: serial,
   route: v.custom<GuestRoute>(isGuestRoute),
   // Keep the route only once. The receipt key and original preconditions reproduce the exact command.
@@ -57,12 +58,13 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
   let current: Trial = { id: crypto.randomUUID(), revision: 0, route: { cursor: 0, visits: [] } };
   if (storage) {
     try {
-      const [saved] = load(storage, key);
+      const trials = load(storage, key);
+      const saved = trials.find((item) => !item.subject);
       if (saved) current = saved;
       else {
         // An empty or quota-restricted tab may support reads but reject the very first write.
         if (anchorKey) storage.removeItem(anchorKey);
-        store(storage, key, [current]);
+        store(storage, key, [...trials, current]);
       }
     } catch {
       storage = undefined;
@@ -70,7 +72,7 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
   }
   async function read(step?: number): Promise<SavePage> {
     if (storage) {
-      const [fresh] = load(storage, key);
+      const fresh = load(storage, key).find((item) => !item.subject);
       if (!fresh || fresh.id !== current.id) throw new ReaderFailure('denied');
       current = fresh;
     }
@@ -112,10 +114,15 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
       if (count > saveLimits.trialVisits || !isGuestRoute(candidate)) throw new ReaderFailure('limit');
       const updated = { id, route: candidate, revision: revision + 1 };
       if (storage) {
-        const [fresh] = load(storage, key);
+        const trials = load(storage, key);
+        const fresh = trials.find((item) => !item.subject);
         if (!fresh || fresh.id !== id || fresh.revision !== revision) throw new ReaderFailure('conflict');
         try {
-          store(storage, key, [updated]);
+          store(
+            storage,
+            key,
+            trials.map((item) => (item === fresh ? updated : item)),
+          );
         } catch {
           throw new ReaderFailure('limit');
         }
@@ -143,12 +150,12 @@ export function withTrial(
   const key = ['rezics.trial', catalogueId, release].join('/');
   if (!subject) return guest(source, storage, key);
   if (!storage) return source;
-  const owned = key + '/' + subject;
   const port = storage;
+  const mine = (item: Trial) => item.subject === subject;
   let offer: TrialOffer | undefined;
 
   function present() {
-    const [first] = load(port, owned);
+    const first = load(port, key).find(mine);
     if (!first) {
       offer = undefined;
       return;
@@ -162,8 +169,8 @@ export function withTrial(
         try {
           store(
             port,
-            owned,
-            load(port, owned).filter((other) => other.id !== first.id),
+            key,
+            load(port, key).filter((other) => !mine(other) || other.id !== first.id),
           );
           present();
         } catch {
@@ -174,11 +181,17 @@ export function withTrial(
     };
   }
   try {
-    const [incoming] = load(port, key);
-    if (incoming?.route.visits.length) {
-      const queue = load(port, owned);
-      if (!queue.some((saved) => saved.id === incoming.id)) store(port, owned, [...queue, incoming]);
-      port.removeItem(key);
+    // Claim in place. Copying to another key can exceed the tab quota or leave a
+    // second guest copy available to the next reader after an interrupted move.
+    const queue = load(port, key);
+    const incoming = queue.find((item) => !item.subject);
+    if (incoming) {
+      if (incoming.route.visits.length) incoming.subject = subject;
+      store(
+        port,
+        key,
+        queue.filter((item) => item.subject),
+      );
     }
     present();
     if (!offer) return source;
@@ -195,13 +208,13 @@ export function withTrial(
       if (request.input.change.kind !== 'import') return source.save(request);
       if (!active || (active.pending && active.pending.key !== request.key)) throw new ReaderFailure('conflict');
       const { generation, expectedRevision, language } = request.input;
-      const queue = load(port, owned);
-      const first = queue[0];
+      const queue = load(port, key);
+      const first = queue.find(mine);
       if (!first || first.id !== active.id || first.pending?.key !== active.pending?.key)
         throw new ReaderFailure('conflict');
       first.pending = { key: request.key, generation, expectedRevision, ...(language && { language }) };
       try {
-        store(port, owned, queue);
+        store(port, key, queue);
         active.pending = request;
       } catch {
         throw new ReaderFailure('limit');
@@ -213,10 +226,11 @@ export function withTrial(
       } catch (error) {
         if (error instanceof ReaderFailure && error.applied) active.dismiss();
         else if (error instanceof ReaderFailure && error.kind !== 'uncertain' && error.kind !== 'denied') {
-          const fresh = load(port, owned);
-          if (fresh[0]?.pending?.key === request.key) {
-            delete fresh[0].pending;
-            store(port, owned, fresh);
+          const fresh = load(port, key);
+          const saved = fresh.find(mine);
+          if (saved?.pending?.key === request.key) {
+            delete saved.pending;
+            store(port, key, fresh);
             delete active.pending;
           }
         }
