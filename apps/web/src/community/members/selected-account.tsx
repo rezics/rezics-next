@@ -18,6 +18,7 @@ export type SelectedRealmMember = Readonly<{
   realmId: string;
   realmLabel: string;
   accountId: string;
+  accountKind?: 'actor' | 'organization';
   reference: string;
   label: string;
   membershipInterval: string | null;

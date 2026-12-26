@@ -1,6 +1,8 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItemHeading } from '@rezics/ui/content-item';
+import { parseRealmBanTarget } from '../realm-ban-target';
+import { currentBanAccountKey } from '../realm-ban-current';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -20,7 +22,13 @@ import { MemberAddition } from './addition';
 import { MemberRemoval } from './removal';
 import { MemberRefreshBlocks, SelectedRealmMemberContext } from './selected-account';
 import { RealmBansPanel } from '../realm-bans-panel';
-import { ManagementField, ManagementIdentity, ManagementNotice, ManagementReference } from './management-ui';
+import {
+  ManagementField,
+  ManagementIdentity,
+  ManagementNotice,
+  ManagementReference,
+  MemberReferences,
+} from './management-ui';
 
 const addWithAccountsWorkflow: NonNullable<RealmMembersSource['addMember']> = async (intent) =>
   (await import('./commands')).addSelectedRealmMember(intent);
@@ -53,11 +61,13 @@ function Identity({ identity }: { identity: MemberIdentity }) {
     <ManagementIdentity
       label={<bdi>{identity.label}</bdi>}
       reference={
-        identity.reference === identity.accountId
-          ? ''
-          : identity.accountKind
-            ? '@' + identity.reference
-            : identity.reference
+        identity.reference === identity.accountId ? (
+          <ManagementReference label={m.realm_bans_details_account()}>{identity.accountId}</ManagementReference>
+        ) : identity.accountKind ? (
+          '@' + identity.reference
+        ) : (
+          identity.reference
+        )
       }
     />
   );
@@ -98,8 +108,14 @@ function MembersView({
   const heading = useRef<HTMLHeadingElement>(null);
   const inspection = useRef<HTMLHeadingElement>(null);
   const removalNotice = useRef<HTMLDivElement>(null);
-  const [lookup, setLookup] = useState({ visit, value: '', invalid: false });
-  if (lookup.visit !== visit) setLookup({ visit, value: '', invalid: false });
+  const [lookup, setLookup] = useState({ visit, value: '', error: '' });
+  if (lookup.visit !== visit) setLookup({ visit, value: '', error: '' });
+  const lookupRequest = useRef<AbortController | null>(null);
+  const [finding, setFinding] = useState(false);
+  useLayoutEffect(() => {
+    setFinding(false);
+    return () => lookupRequest.current?.abort();
+  }, [snapshot]);
   useLoadingFeedback(Boolean(snapshot.moving));
   const rowButtons = useRef(new Map<string, HTMLButtonElement>());
   const returnFocus = useRef<{ visit: RealmMembersVisit; accountId: string; from: Element | null } | null>(null);
@@ -218,6 +234,7 @@ function MembersView({
       realmId: address.realmId,
       realmLabel: read.page.realm.label,
       accountId: selected.identity.accountId,
+      ...(selected.identity.accountKind ? { accountKind: selected.identity.accountKind } : {}),
       reference: selected.identity.reference,
       label: selected.identity.label,
       membershipInterval: selected.membershipInterval,
@@ -251,16 +268,35 @@ function MembersView({
     return value;
   }, [read, selection, selected, visit]);
 
-  function inspectAccount(event: FormEvent<HTMLFormElement>) {
+  async function inspectAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (snapshot.moving || !visit.isCurrent()) return;
-    const accountId = lookup.value.trim().toLowerCase();
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) {
-      setLookup({ ...lookup, invalid: true });
-      event.currentTarget.querySelector('input')?.focus();
-      return;
+    if (snapshot.moving || finding || !visit.isCurrent()) return;
+    let accountId = currentBanAccountKey(lookup.value);
+    if (!accountId) {
+      const handle = parseRealmBanTarget(lookup.value, window.location.origin);
+      if (!handle || !source.findAccountId) {
+        setLookup({ ...lookup, error: m.realm_members_invalid_account_id() });
+        event.currentTarget.querySelector('input')?.focus();
+        return;
+      }
+      const request = new AbortController();
+      lookupRequest.current?.abort();
+      lookupRequest.current = request;
+      setFinding(true);
+      setLookup({ ...lookup, error: '' });
+      try {
+        accountId = currentBanAccountKey((await source.findAccountId(handle, request.signal)) ?? '');
+      } catch {
+        accountId = null;
+      }
+      if (request.signal.aborted || !visit.isCurrent() || visit.snapshot() !== snapshot) return;
+      setFinding(false);
+      if (!accountId) {
+        setLookup({ ...lookup, error: m.realm_bans_target_unavailable() });
+        return;
+      }
     }
-    setLookup({ visit, value: '', invalid: false });
+    setLookup({ visit, value: '', error: '' });
     void visit.inspectAccount(accountId);
   }
 
@@ -339,27 +375,29 @@ function MembersView({
             </label>
             <Input
               id={`${id}-account`}
-              className="font-mono text-sm"
+              className="text-sm"
               readOnly={snapshot.moving}
               autoComplete="off"
               spellCheck={false}
-              maxLength={36}
-              aria-invalid={lookup.invalid || undefined}
-              aria-describedby={lookup.invalid ? `${id}-invalid-account` : undefined}
+              maxLength={2048}
+              aria-invalid={!!lookup.error || undefined}
+              aria-describedby={lookup.error ? `${id}-invalid-account` : undefined}
               value={lookup.value}
               onChange={(event) => {
-                setLookup({ visit, value: event.target.value, invalid: false });
+                lookupRequest.current?.abort();
+                setFinding(false);
+                setLookup({ visit, value: event.target.value, error: '' });
               }}
             />
           </div>
-          <Button type="submit" aria-disabled={snapshot.moving} className="ui-control w-full sm:w-auto">
+          <Button type="submit" aria-disabled={snapshot.moving || finding} className="ui-control w-full sm:w-auto">
             <Search aria-hidden="true" className="size-4" />
-            {m.realm_members_lookup_account()}
+            {finding ? m.realm_bans_target_pending() : m.realm_members_lookup_account()}
           </Button>
           <p className="w-full text-sm leading-5 text-muted-foreground">{m.rw_governance_lookup()}</p>
-          {lookup.invalid ? (
+          {lookup.error ? (
             <p id={`${id}-invalid-account`} role="alert" className="w-full text-sm">
-              {m.realm_members_invalid_account_id()}
+              {lookup.error}
             </p>
           ) : null}
         </form>
@@ -421,22 +459,7 @@ function MembersView({
           </header>
           <div className="min-w-0 space-y-5">
             {selected.kind === 'ready' ? (
-              !refreshBlocks && (
-                <dl className="grid min-w-0 gap-x-3 text-sm sm:grid-cols-2">
-                  <ManagementField
-                    className="flex flex-wrap items-center justify-between gap-x-2"
-                    label={m.realm_bans_details_account()}
-                  >
-                    <ResourceIdentifier value={selected.identity.accountId} peers={peers} />
-                  </ManagementField>
-                  <ManagementField
-                    className="flex flex-wrap items-center justify-between gap-x-2"
-                    label={m.realm_review_realm()}
-                  >
-                    <ResourceIdentifier value={realmId} />
-                  </ManagementField>
-                </dl>
-              )
+              !refreshBlocks && <MemberReferences accountId={selected.identity.accountId} realmId={realmId} />
             ) : (
               <ManagementNotice>
                 {selected.kind === 'loading'
