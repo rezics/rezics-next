@@ -42,7 +42,7 @@ type EntryResult = Omit<
 type CopyResult = Omit<
   NonNullable<Awaited<ReturnType<typeof copyRead.run>>>,
   'status' | 'kind' | 'libraryProfilePin' | 'mediaCondition' | 'packagingCondition'
-> & { status: string; kind?: string | null; mediaCondition?: unknown; packagingCondition?: unknown };
+> & { status: string; kind: string; mediaCondition?: unknown; packagingCondition?: unknown };
 type CopyAcceptance = Readonly<{ pin: LibraryProfilePin; kind: string; statusSupplied?: boolean }>;
 
 function iso(value: string): string {
@@ -70,7 +70,7 @@ function asCopy(row: CopyResult): Copy {
     id: row.id,
     accountId: row.accountId,
     subjectId: row.subjectId,
-    ...(row.kind === undefined ? {} : { kind: row.kind }),
+    kind: row.kind,
     status: row.status,
     ...(row.platformId
       ? {
@@ -260,7 +260,7 @@ export async function readCopyFact(
   client: Client,
   route: number,
   copyId: string,
-): Promise<{ copy: Copy; pin: LibraryProfilePin; kind: string | null } | null> {
+): Promise<{ copy: Copy; pin: LibraryProfilePin; kind: string } | null> {
   const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(client);
   return row ? { copy: asCopy(row), pin: decodeLibraryProfilePin(row.libraryProfilePin), kind: row.kind } : null;
 }

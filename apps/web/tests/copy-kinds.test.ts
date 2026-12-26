@@ -115,7 +115,6 @@ const page = (profile = resolved()) => ({
   next: null,
   addKey: key,
   profile,
-  sendKind: true,
 });
 
 function transport(refusal = false) {

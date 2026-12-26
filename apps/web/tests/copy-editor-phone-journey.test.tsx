@@ -95,7 +95,7 @@ const render = (editing = true, inline = false) =>
   act(async () =>
     root.render(
       <CopyForm
-        {...(editing ? { copy } : { profile, sendKind: true })}
+        {...(editing ? { copy } : { profile })}
         inline={inline}
         subjectId="edition"
         addKey="create-key"

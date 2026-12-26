@@ -117,7 +117,6 @@ export type CopiesOrigin = {
 export function CopyForm({
   copy: initialCopy,
   profile,
-  sendKind = false,
   inline = false,
   showLoans = true,
   openLoan,
@@ -142,7 +141,6 @@ export function CopyForm({
   originating?: CopiesOrigin | undefined;
   copy?: CopyItem;
   profile?: CopyProfile | undefined;
-  sendKind?: boolean | undefined;
   inline?: boolean;
   showLoans?: boolean;
   openLoan?: boolean | undefined;
@@ -424,7 +422,7 @@ export function CopyForm({
             data: {
               subjectId: subjectId ?? editionBinding!.subject.id,
               idempotencyKey: addKey,
-              ...(sendKind ? { kind } : {}),
+              kind,
               status: draft.status,
               ...fields,
             },
@@ -702,7 +700,6 @@ export function CopyForm({
           name="subjectId"
           value={subjectId ?? (editionProfile.state === 'ready' ? (edition?.id ?? '') : '')}
         />
-        <input type="hidden" name="sendKind" value={String(sendKind)} />
         {!copy && !subjectId ? (
           <CopyEditionPicker
             value={edition}
@@ -2039,7 +2036,6 @@ function LoadedCopiesPage({
           onRetryDetail={editing ? () => void inspect(editing) : undefined}
           {...(editing ? { copy: editing } : {})}
           profile={editing ? undefined : page.profile}
-          sendKind={page.sendKind}
           subjectId={page.subjectId}
           selectedSubject={selectedSubject}
           addKey={addKey}

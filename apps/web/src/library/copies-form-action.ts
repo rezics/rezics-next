@@ -26,7 +26,5 @@ export async function postCopyForm(client: KernelClient, request: Request, env: 
   };
   if (data.intent === 'delete') return removeCopy(client, request, env, input);
   if (data.intent === 'update') return saveCopy(client, request, env, input);
-  // A form from an older kernel omits kind. A profiled owner view includes it, including null on historical rows.
-  if (data.sendKind === 'false') delete data.kind;
-  return submitCopy(client, request, env, { ...input, kind: data.kind });
+  return submitCopy(client, request, env, input);
 }

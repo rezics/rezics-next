@@ -233,7 +233,6 @@ const pageOf = (...copies: CopyItem[]): CopiesPageData => ({
   next: null,
   addKey: crypto.randomUUID(),
   profile,
-  sendKind: true,
 });
 const receipt = (): CopyRemoved => ({ ok: true, undo: { deletionId: crypto.randomUUID(), revision: 4 } });
 const latest = (operation: Operation) => calls[operation].at(-1)!;

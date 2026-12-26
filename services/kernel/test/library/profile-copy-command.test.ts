@@ -150,7 +150,6 @@ test('compiled data and native identity publication activation and readonly insp
   }
   expect(replacement.types[entryTypes.record]!.library).toBeUndefined();
   expect(replacement.types[entryTypes.unprofiled]!.library).toBeUndefined();
-  expect(replacement.libraryProfiles!['legacy-fixed-v1']).toBeDefined();
   const subjectId = await native.createSubject('game');
   expect((await native.send(owner.bearer, 'GET', `/v1/subjects/${subjectId}`)).status).toBe(200);
   expect(await commands.listCopies(owner.actor)).toEqual({ copies: [], next: null });
@@ -276,7 +275,6 @@ test('well formed absent pairs and old status names are unsupported capability d
     { kind: 'absent', status: 'licensed' },
     { kind: 'installation', status: 'undeclared' },
     ...['ordered', 'owned', 'lent', 'disposed'].map((status) => ({ kind: 'installation', status })),
-    { kind: 'legacy-unspecified', status: 'owned' },
   ]) {
     const before = await inspect();
     await problem(
@@ -330,10 +328,15 @@ test('malformed generic identifiers and caller supplied pin profile or release m
       400,
       'invalid_request',
     );
+  await problem(
+    await native.send(owner.bearer, 'PATCH', path(subjectId), { revision: 1, kind: 'installation' }),
+    400,
+    'invalid_request',
+  );
   expect(await inspect()).toEqual(before);
 });
 
-test('readable unprofiled subjects reject new holdings without enabling an unattached legacy profile', async () => {
+test('readable unprofiled subjects reject new holdings', async () => {
   const subjectId = await native.createSubject('unprofiled');
   expect((await native.send(owner.bearer, 'GET', `/v1/subjects/${subjectId}`)).status).toBe(200);
   const before = await inspect();

@@ -100,7 +100,6 @@ function response(search: Search, page: Partial<CopiesPageData> = {}, viewer = '
       next: null,
       addKey: id(90),
       profile,
-      sendKind: true,
       ...page,
     },
   };

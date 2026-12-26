@@ -24,7 +24,6 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
     <>
       {hidden('csrf_token', csrfToken ?? '')}
       {hidden('idempotencyKey', page.addKey)}
-      {hidden('sendKind', String(page.sendKind ?? false))}
       {hidden('subjectId', page.subjectId ?? '')}
     </>
   );

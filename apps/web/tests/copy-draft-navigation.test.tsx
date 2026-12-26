@@ -109,7 +109,7 @@ function mount(mode: 'create' | 'edit' | 'picker') {
       <>
         {open && (
           <CopyForm
-            {...(mode === 'edit' ? { copy } : { profile: mode === 'picker' ? undefined : profile, sendKind: true })}
+            {...(mode === 'edit' ? { copy } : { profile: mode === 'picker' ? undefined : profile })}
             inline
             subjectId={mode === 'picker' ? null : 'edition'}
             addKey="create-key"

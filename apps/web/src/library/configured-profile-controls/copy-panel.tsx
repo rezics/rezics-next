@@ -50,7 +50,6 @@ export function ConfiguredCopyPanel({
   items,
   next,
   addKey,
-  sendKind,
   originating,
   onPage,
   onCreated,
@@ -64,7 +63,6 @@ export function ConfiguredCopyPanel({
   items: CopyItem[];
   next: string | null;
   addKey: string;
-  sendKind: boolean;
   originating: ConfiguredCopyOrigin;
   onPage?: (cursor: string) => void;
   onCreated: (copy: CopyItem) => void;
@@ -153,7 +151,6 @@ export function ConfiguredCopyPanel({
           originating={originating}
           {...(editing ? { copy: editing } : {})}
           profile={profile}
-          sendKind={sendKind}
           inline
           subjectId={subjectId}
           addKey={editorKey}

@@ -128,7 +128,7 @@ function Editor({ inline }: { inline: boolean }) {
         <CopyForm
           key={mode}
           inline={inline}
-          {...(mode === 'edit' && copy ? { copy } : { profile, sendKind: true })}
+          {...(mode === 'edit' && copy ? { copy } : { profile })}
           subjectId={original.subjectId}
           selectedSubject={fixture.subject}
           addKey={key}
@@ -253,7 +253,9 @@ export const HistoricalClose: Story = {
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       expect(control.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     }
-    within(dialog as HTMLElement).getByRole('button', { name: m.library_copy_cancel() }).focus();
+    within(dialog as HTMLElement)
+      .getByRole('button', { name: m.library_copy_cancel() })
+      .focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(body.queryByRole('form')).not.toBeInTheDocument());
   },
