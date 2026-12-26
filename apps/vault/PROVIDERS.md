@@ -63,7 +63,9 @@ Chromium validates the caller and supplies its origin and ancestor status. The s
 worker opens one isolated Vault window for the live request. It uses no site script or URL
 from the currently active tab. The Chromium patch leaves extension-local device verification
 on the platform authenticator, respects blocked extensions on that site and excludes non-HTTPS
-origins. The standalone extension and hosted manager have no WebAuthn proxy permission.
+origins. REZICS Account and hosted Vault also keep the system picker so access to Vault never
+depends on a passkey stored inside it. The standalone extension and hosted manager have no
+WebAuthn proxy permission.
 
 The [Android provider](https://developer.android.com/identity/sign-in/credential-provider)
 accepts only system requests from browsers whose signing certificates match its allowlist.

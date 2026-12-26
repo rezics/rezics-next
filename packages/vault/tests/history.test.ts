@@ -52,6 +52,10 @@ test('sharing a password from one save cannot reveal the account notes, path, fi
     secret: 'setup',
   });
   expect(() => content({ ...password!.value, notes: 'leak' })).toThrow();
+  const changed = { ...password!, parents: [crypto.randomUUID()], value: { ...password!.value, url: root!.value.url } };
+  expect(splitLogin(changed)[0]!.value.url).toBe('https://shop.example');
+  expect(() => content(changed.value)).toThrow();
+  expect(() => splitLogin({ ...changed, value: { ...changed.value, url: 'https://user@shop.example' } })).toThrow();
   const view = await timeline().project();
   expect(() => validateLinks(view, [password!])).toThrow();
   validateLinks(view, drafts);

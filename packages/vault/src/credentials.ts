@@ -15,6 +15,13 @@ export const passwordItem = (value: Content) => value.kind === 'password' && !!v
 // A single create form is one atomic action. Each method has its own parents,
 // grant and disclosure boundary. Keep paths, notes and files on the account.
 export function splitLogin(edit: Edit): Edit[] {
+  if (!edit.deleted && edit.value.account && (edit.value.kind === 'password' || edit.value.kind === 'totp')) {
+    // The same disclosure boundary applies when editing an existing method
+    // or linking a formerly standalone credential from its editor.
+    const url = credentialOrigin(edit.value.url?.trim());
+    if (edit.value.url?.trim() && !url) throw Error('Enter an HTTPS address or leave the website blank.');
+    return [{ ...edit, value: { ...edit.value, url } }];
+  }
   if (edit.value.kind !== 'login' || edit.deleted) return [edit];
   const { secret, otp, otpSecret, localOtp, ...account } = edit.value;
   if (edit.parents.length && (secret || otp || otpSecret || localOtp))

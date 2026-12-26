@@ -9,7 +9,7 @@ diff --git a/chrome/browser/extensions/api/web_authentication_proxy/web_authenti
  #include "extensions/common/permissions/permissions_data.h"
  #include "third_party/abseil-cpp/absl/functional/overload.h"
  #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
-@@ -39,6 +40,14 @@
+@@ -39,6 +40,16 @@
  
  bool ProxyMayAttachToHost(const Extension& extension,
                            const url::Origin& origin) {
@@ -18,6 +18,8 @@ diff --git a/chrome/browser/extensions/api/web_authentication_proxy/web_authenti
 +  // which normally works without host access.
 +  if (extension.id() == extension_misc::kRezicsVaultExtensionId &&
 +      (origin.opaque() || origin.scheme() != "https" ||
++       origin.host() == "auth.rezics.com" ||
++       origin.host() == "vault.rezics.com" ||
 +       extension.permissions_data()->IsUrlBlockedByUser(origin.GetURL()))) {
 +    return false;
 +  }

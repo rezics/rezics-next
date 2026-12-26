@@ -1,4 +1,5 @@
 import { checkPasskey } from './passkey';
+import { credentialOrigin } from './credentials';
 import { chunkCount, type Revision } from './protocol';
 import { categories, itemKinds, type Content } from './client';
 
@@ -80,6 +81,7 @@ export function content(v: unknown): asserts v is Content {
   if (v.kind === 'login' && [v.secret, v.otp, v.localOtp, v.otpSecret, v.spent].some((f) => f !== undefined))
     throw invalid();
   if (v.account && (v.kind === 'password' || v.kind === 'passkey' || v.kind === 'totp')) {
+    if (v.url !== undefined && (!text(v.url) || credentialOrigin(v.url) !== v.url)) throw invalid();
     const extra = v.kind === 'totp' ? ['otp', 'localOtp', 'secret'] : v.kind === 'passkey' ? ['passkey'] : ['secret'];
     const allowed = new Set(['title', 'kind', 'url', 'account', 'username', ...extra]);
     if (Object.keys(v).some((k) => v[k] !== undefined && !allowed.has(k))) throw invalid();

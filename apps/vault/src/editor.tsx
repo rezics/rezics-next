@@ -520,9 +520,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               <Field
                 label={items.address}
                 hint={
-                  login
-                    ? 'Use a full address like https://example.com/login. Keep your username and password out of the address.'
-                    : undefined
+                  method
+                    ? 'This method saves only the HTTPS site and port. Keep private paths and query parameters on the login.'
+                    : login
+                      ? 'Use a full address like https://example.com/login. Keep your username and password out of the address.'
+                      : undefined
                 }
                 value={value.url ?? ''}
                 onChange={(e) => change({ url: e.target.value })}
