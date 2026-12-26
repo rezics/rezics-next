@@ -111,6 +111,14 @@ export type {
   ZoneSubjectsQuery,
 } from './zones.ts';
 export {
+  arrangeSources,
+  defaultSidebar,
+  isSidebarPath,
+  placement,
+  sidebarPinLimit,
+  sourcePreset,
+} from './feed-layout.ts';
+export {
   decodePreferenceAdvice,
   decodePreferencePage,
   decodePreferenceShelfAdvice,

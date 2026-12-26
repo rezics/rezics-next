@@ -37,9 +37,18 @@ token returned by the kernel. Use `onSession` to observe token changes, for exam
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`
-for [read-only curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model).
+for [curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model) and [Feed configuration](../../examples/agents/README.md#edit-private-feeds-and-sidebar-groups).
 The `feed_read` tool projects compact previews from one `client.feedItems.get` result. It omits
 viewer actions, votes, progress sessions and parent context. Signed-in pages remain private.
+An authenticated first page can return a private `replay` cursor. Signed-in Home accepts
+`mix: 'explore'` with optional, explicitly selected `focus` terms. The local `feed_tuning_preview`
+applies the same ranking as Web to at most 20 supplied rows. It reports matched signals and
+omissions without making requests. Pass `tail` as `previous` across pages with identical caps.
+`feed_configuration_read` and `feed_configuration_preview` require a private grant.
+`feed_configuration_save` requires draft access, a reviewed change, its expected version and a
+fresh idempotency key. It confirms the resulting layout with a fresh owner read. The
+[Feeds skill](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
+describes row updates, full-list replacements, removals and retry behavior.
 `@rezics/client/conversation-agent` retains the focused Conversation entry and its own tool set.
 
 Generate `src/kernel/` and the public documents together with
@@ -54,8 +63,10 @@ with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePa
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
 `sidebar` value and an idempotency key. When replacing the layout, preserve `sidebar.feeds`, `feedTabs`,
-`feedMixes`, `feedTuning`, `interests` and `topicFeeds`. Preserve the layout when changing feeds.
-Use `feedEventsBySource` to offer compatible sources and events.
+`feedMixes`, `feedTuning`, `interests`, `hiddenBookInterests`, `searchFeeds`, `topicFeeds` and
+`bookShelfPins`. Preserve the layout when changing feeds.
+Use `feedEventsBySource` and `sourcePreset` for compatible sources and events. Use `defaultSidebar`,
+`placement` and `arrangeSources` for the displayed layout. Pin membership belongs to each feed.
 Other preferences stay unchanged.
 
 `client.follows.get` accepts `targetType: 'subject'` and an optional `accountKind` of `'actor'` or
