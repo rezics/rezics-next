@@ -32,9 +32,9 @@
   },
   "overrides": {
     "get-uri": "8.0.3",
-    "happy-dom": "21.0.4",
     "tar": "8.2.1",
     "ws": "8.23.4",
+    "@xmcl/unzip": "2.2.0",
     "@xmcl/yauzl": "2.10.0"
   },
   "devDependencies": {

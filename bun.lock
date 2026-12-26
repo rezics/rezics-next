@@ -621,9 +621,9 @@
         "@rezics/composition": "workspace:*",
         "@rezics/distribution": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
-        "@xmcl/core": "2.16.3",
+        "@xmcl/core": "2.17.2",
         "@xmcl/file-transfer": "2.1.4",
-        "@xmcl/installer": "6.3.7",
+        "@xmcl/installer": "6.4.3",
         "@xmcl/unzip": "2.2.0",
         "@xmcl/user": "4.4.2",
         "quickjs-emscripten-core": "0.32.0",
@@ -882,9 +882,9 @@
     "@dbos-inc/dbos-sdk@5.9.0": "patches/@dbos-inc%2Fdbos-sdk@5.9.0.patch",
   },
   "overrides": {
+    "@xmcl/unzip": "2.2.0",
     "@xmcl/yauzl": "2.10.0",
     "get-uri": "8.0.3",
-    "happy-dom": "21.0.4",
     "tar": "8.2.1",
     "ws": "8.23.4",
   },
@@ -2379,13 +2379,13 @@
 
     "@xmcl/asm": ["@xmcl/asm@1.0.1", "", {}, "sha512-7vCVgm1E1IZ2cujiitFk9550Vgu2XAOn1ff90di638fMmTK0XkFMXKsSR/nGZmYKt+XiTMI/0B3TvreqbVjOug=="],
 
-    "@xmcl/core": ["@xmcl/core@2.16.3", "", { "dependencies": { "@xmcl/unzip": "^2.2.0" } }, "sha512-6TXKVsqbi/FlBn6rNiubm1IkZhq8cDHnsvG7SVAW0PR+hAU/8ibj9hrZPOYyW3btgHJIUIln1rvo0ywAu5i5IQ=="],
+    "@xmcl/core": ["@xmcl/core@2.17.2", "", { "dependencies": { "@xmcl/unzip": "^2.2.1" } }, "sha512-YssCliJLSX4sPsL7MpG6qk+YB88wZPYpUqNFvxubTa6S2P1Y4oKDe8O3IzhnEz6lbQ/Xf39VaR60kVG4TGK2Kw=="],
 
     "@xmcl/file-transfer": ["@xmcl/file-transfer@2.1.4", "", { "dependencies": { "undici": "^7.29.0" } }, "sha512-XnujVvlS1UH+5XohLaqyiGnHf3Zmu3O0kDtTmBF+cq6atK1j9lUYrqYwJMNJjuAhllHbbLIO+Wex4lWD6sp56w=="],
 
     "@xmcl/forge-site-parser": ["@xmcl/forge-site-parser@2.0.9", "", { "dependencies": { "node-html-parser": "^6.1.5" } }, "sha512-OHKG2KYE+F6TSeOQmymuGoqEifxbJb3w3X/hmxMNeqtewiYukJldPmKO559ZFnZnOuMQEnr+X0dMbTQwWs5dFg=="],
 
-    "@xmcl/installer": ["@xmcl/installer@6.3.7", "", { "dependencies": { "@xmcl/asm": "^1.0.1", "@xmcl/core": "^2.16.3", "@xmcl/file-transfer": "^2.1.4", "@xmcl/forge-site-parser": "^2.0.9", "@xmcl/unzip": "^2.2.0", "@xmcl/yauzl": "^2.10.0", "tar-stream": "^3.1.7", "undici": "^7.30.1", "yazl": "^2.5.1" } }, "sha512-onv8ig2C3HMJOf3Oqeilt/LWhFkUASQls23WNEJeGuhs1G2B6E4GqnKxbg8ilNt0rvZyxOxQh3PcebtCcNmJ+Q=="],
+    "@xmcl/installer": ["@xmcl/installer@6.4.3", "", { "dependencies": { "@xmcl/asm": "^1.0.1", "@xmcl/core": "^2.17.2", "@xmcl/file-transfer": "^2.1.4", "@xmcl/forge-site-parser": "^2.0.9", "@xmcl/unzip": "^2.2.1", "@xmcl/yauzl": "^2.10.0", "tar-stream": "^3.1.7", "undici": "^7.30.1", "yazl": "^2.5.1" } }, "sha512-D9L8bUgZ57M5/gxidDNw1etKT+3La+b2TYMGTAo9fGso1gaoFoXwijPzQCsCtWXybv+yJ/fuXkQknEMAnYxDXg=="],
 
     "@xmcl/unzip": ["@xmcl/unzip@2.2.0", "", { "dependencies": { "@xmcl/yauzl": "workspace:^*" } }, "sha512-W2Uw1OHtEqnCmxeZXgF+QO+2GKSy4upX+IXXUrNDVnW8a6SkiQV6z5q3fGIM5I9ry3TMP1STZ60mnovhz69uxg=="],
 
