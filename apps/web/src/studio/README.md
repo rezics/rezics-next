@@ -541,7 +541,10 @@ the last action for retry. Missing destinations remain distinct from interrupted
 
 [Trial routes](../../../../packages/narrata/src/trial.ts) record the entry and ordered occurrence,
 decision and option IDs with each expected transition and destination. Replay checks each input
-against the current decision and stops at the first divergence. Labels can change freely. The
+against the current decision and stops at the first divergence. The last observed ending, return
+or unanswered decision also belongs to the route. Adding a choice after an ending is visible even
+when all earlier inputs still match. A paused failed replay keeps the remaining inputs for the next
+attempt after the author repairs the draft. Labels can change freely. The
 inspector exposes the route and any failing step under **Source details**. Simulations use a local
 starting decision and supplied values. They never enter the saved route set or the coverage report.
 

@@ -271,6 +271,16 @@ export function trialCopy(locale: Locale) {
       'La décision a été déplacée ou remplacée.',
       'La decisión cambió de sitio o se sustituyó.',
     ),
+    changed_ending: t(
+      'This route used to end here.',
+      '这条路线原本在这里结束。',
+      '這條路線原本在這裡結束。',
+      '以前はここでエンディングを迎えていました。',
+      '이 경로는 원래 여기서 끝났어요.',
+      'Hier endete dieser Weg bisher.',
+      'Ce parcours se terminait ici.',
+      'Esta ruta terminaba aquí.',
+    ),
     changed_outcome: t(
       'This option now leads somewhere else.',
       '此选项的去向已改变。',

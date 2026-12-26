@@ -6,6 +6,7 @@ import {
   replayTrial,
   start,
   trialMove,
+  trialStop,
   type Chapter,
   type ChoiceOption,
   type TrialAddress,
@@ -186,10 +187,19 @@ export type TrialPlay = {
   selected: ChoiceOption[] | null;
   simulation: boolean;
   problem?: TrialProblem;
+  interrupted?: TrialRoute;
 };
 
 export function recordedRoute(play: TrialPlay): TrialRoute {
-  return { entry: play.visits[0]!.position.occurrenceId, steps: play.steps };
+  // Resume can open an earlier failed replay after a repair. Its visible prefix
+  // still needs to replay the rest of the original input, including the failed choice.
+  return (
+    play.interrupted ?? {
+      entry: play.visits[0]!.position.occurrenceId,
+      steps: play.steps,
+      stop: trialStop(play.frame.chapter, play.visits.at(-1)!),
+    }
+  );
 }
 
 export async function startTrial(
@@ -262,7 +272,7 @@ export async function rerunTrial(book: TrialBook, route: TrialRoute, signal: Abo
   const last = steps.at(-1);
   const selected = last ? selectedOptions(seen.get(last.occurrenceId)!, last) : null;
   const frame = await book.frame(visits.at(-1)!.position.occurrenceId, signal);
-  return { book, frame, visits, steps, selected, simulation: false, ...(problem && { problem }) };
+  return { book, frame, visits, steps, selected, simulation: false, ...(problem && { problem, interrupted: route }) };
 }
 
 export async function rewindTrial(play: TrialPlay, step: number, signal: AbortSignal): Promise<TrialPlay> {

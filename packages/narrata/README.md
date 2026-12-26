@@ -70,7 +70,8 @@ A visit also records where the reader chose, the transition taken and the last f
 alternative. Calls retain their exact origin step. Returning resumes the caller's next passage
 with the state acquired during the visit. A jump to that same chapter starts it again.
 The [draft trial](src/trial.ts) records the identities of the chosen inputs and the resulting
-transitions. Replay stops at the first incompatible input. The Studio inspector can sample
+transitions. Replay stops at the first incompatible input and checks that the route still ends
+at the same decision, return or ending. The Studio inspector can sample
 additional paths within a fixed budget.
 
 ## The Storm Ledger

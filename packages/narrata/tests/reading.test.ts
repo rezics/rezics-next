@@ -9,7 +9,10 @@ import {
   variantBlock,
   InvalidMove,
   passage,
+  replayTrial,
+  sampleTrials,
   start,
+  trialStop,
   type ChoiceOption,
   type Outcome,
 } from '../src/index.ts';
@@ -60,6 +63,31 @@ test('an indirect detour returns to the next decision even when translated parag
   expect(passage(home, skipped).status).toBe('blocked');
   expect(() => advance(home, skipped, 5, [choose.id])).toThrow(InvalidMove);
   expect(startHere.counters).toEqual([]);
+});
+
+test('replay recognises an ending extended by a new choice and a replaced unanswered decision', async () => {
+  const entry = id(1);
+  const shore = id(2);
+  const departure = book(point(1, [option(1, { kind: 'goto', occurrenceId: shore })]));
+  let arrival = book(text('You are home.'));
+  const read = async (occurrenceId: string) => (occurrenceId === entry ? departure : arrival);
+  const [sample] = (await sampleTrials(read, entry, [])).samples;
+  expect(sample!.route.stop).toEqual({ kind: 'finished' });
+  arrival = book(text('The lamp is still on.'));
+  expect((await replayTrial(read, sample!.route)).status).toBe('finished');
+  const more = point(2, [option(2, { kind: 'end' })]);
+  arrival = book(text('The lamp is still on.'), more);
+  const changed = (await sampleTrials(read, entry, [sample!.route])).recorded[0]!;
+  expect(changed.problem).toEqual({
+    reason: 'changed_ending',
+    occurrenceId: shore,
+    choicePointId: arrival.choices[0]!.choicePointId,
+    step: 1,
+  });
+  const paused = { ...sample!.route, stop: trialStop(arrival, changed.visits.at(-1)!) };
+  expect((await replayTrial(read, paused)).status).toBe('open');
+  arrival = book(point(3, [option(3, { kind: 'end' })]));
+  expect((await replayTrial(read, paused)).problem).toMatchObject({ reason: 'changed_decision', step: 1 });
 });
 
 test('selection checks use pre-choice state and effects run once in author order', () => {

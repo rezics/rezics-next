@@ -11,13 +11,16 @@ export type TrialStep = {
   transition: NonNullable<Visit['transition']>;
   destinationId?: string;
 };
-export type TrialRoute = { entry: string; steps: TrialStep[] };
+type TrialStop = { kind: 'decision'; choicePointId: string } | { kind: 'finished' | 'return' };
+// A sample that never reached its destination has no observed stop.
+export type TrialRoute = { entry: string; steps: TrialStep[]; stop: TrialStop | null };
 export type TrialProgram = { choices: Choice[] };
 export type TrialRead = (occurrenceId: string) => Promise<TrialProgram | null>;
 export type TrialReason =
   | 'missing'
   | 'invalid'
   | 'changed_decision'
+  | 'changed_ending'
   | 'changed_outcome'
   | 'removed'
   | 'hidden'
@@ -43,6 +46,19 @@ export function trialAddress(chapter: TrialProgram, visit: Visit): TrialAddress 
   const { occurrenceId, point } = visit.position;
   const choice = visit.ended ? undefined : chapter.choices[point];
   return { occurrenceId, ...(choice && { choicePointId: choice.choicePointId }) };
+}
+
+/** The last unanswered decision matters even when every recorded input still matches. */
+export function trialStop(chapter: TrialProgram, visit: Visit): TrialStop {
+  const { choicePointId } = trialAddress(chapter, visit);
+  if (choicePointId) return { kind: 'decision', choicePointId };
+  return { kind: visit.returns.length ? 'return' : 'finished' };
+}
+
+function sameStop(expected: TrialStop, actual: TrialStop) {
+  if (expected.kind === 'decision')
+    return actual.kind === 'decision' && actual.choicePointId === expected.choicePointId;
+  return actual.kind === expected.kind;
 }
 
 type Move = { ok: true; step: TrialStep; visit: Visit } | { ok: false; problem: TrialProblem };
@@ -139,6 +155,13 @@ export async function replayTrial(
     const { chapter } = result;
     observe?.(chapter, visit);
     if (!expected) {
+      const last = route.stop;
+      if (last && !sameStop(last, trialStop(chapter, visit)))
+        return stop({
+          ...trialAddress(chapter, visit),
+          step,
+          reason: last.kind === 'finished' ? 'changed_ending' : 'changed_decision',
+        });
       const status = decision(chapter, visit).status;
       if (status === 'blocked') return stop({ ...trialAddress(chapter, visit), step, reason: 'blocked' });
       return { route, visits, status: status === 'finished' ? 'finished' : 'open' };
@@ -247,7 +270,7 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
     const { visits, steps, seen } = pending.shift()!;
     const step = steps.length;
     const visit = visits[step]!;
-    const route = { entry, steps };
+    const route: TrialRoute = { entry, steps, stop: null };
     const stop = (problem: TrialProblem) => {
       samples.push({ route, visits, status: 'stopped', problem });
       if (problem.reason === 'limit') truncated = true;
@@ -259,6 +282,7 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
       continue;
     }
     const { chapter } = result;
+    route.stop = trialStop(chapter, visit);
     const address = { ...trialAddress(chapter, visit), step };
     observe(chapter, visit);
     const { status, options, min, max } = decision(chapter, visit);
