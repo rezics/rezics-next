@@ -80,12 +80,10 @@ export type FeedSubjectReactions = {
 };
 
 /** The selected Post supplies only the body. The Subject remains the title, byline and action target. */
-export type FeedWorkIntroduction = Readonly<{
-  language: string;
-  text: string;
-  /** Rich or long bodies open the exact admitted revision on demand. */
-  revision?: { postId: string; revisionId: string };
-}>;
+export type FeedWorkIntroduction =
+  | Readonly<{ language: string; text: string; revision?: never }>
+  // A rich document can have no visible text before disclosure.
+  | Readonly<{ language: string; text?: string; revision: { postId: string; revisionId: string } }>;
 export type FeedWorkAuthor = Readonly<{ id: string; label: { value: string; language: string } }>;
 export type FeedPublicSummary = SubjectSummary & {
   subjectReactions?: FeedSubjectReactions;

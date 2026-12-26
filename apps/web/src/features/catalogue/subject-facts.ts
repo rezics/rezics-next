@@ -74,7 +74,10 @@ export function stageFact(read: FactsCurrent, property: string, source: string |
       : {
           property: { id: property },
           value: { type: 'value', content: '' },
-          qualifiers: [],
+          qualifiers:
+            property === 'schema:image'
+              ? [{ property: { id: 'rezics:imageRole' }, value: { type: 'value', content: 'cover' } }]
+              : [],
           references: [],
           rank: 'normal',
         },

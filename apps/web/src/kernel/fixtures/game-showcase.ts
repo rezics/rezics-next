@@ -1008,6 +1008,21 @@ primary.statements['rezics:aboutPost'] = Object.entries(gameIntroduction).map(([
   gameStatement('rezics:aboutPost', { language, text: `/posts/${target.postId}/revisions/${target.revisionId}` }),
 );
 
+export const gameCovers = [
+  gameStatement('schema:image', gameId(2080), [
+    gameSnak('rezics:imageRole', 'cover'),
+    gameSnak('rezics:imageAspectRatio', '16:9'),
+    gameSnak('rezics:imageFocusX', '24'),
+  ]),
+  gameStatement('schema:image', gameId(81), [gameSnak('rezics:imageRole', 'cover')]),
+  gameStatement('schema:image', gameId(2080), [
+    gameSnak('rezics:imageRole', 'cover'),
+    gameSnak('rezics:imageAspectRatio', '1:1'),
+    gameSnak('rezics:imageFocusX', '94'),
+    gameSnak('rezics:imageZoom', '120'),
+  ]),
+];
+
 export function gameSubjectRead(id: string, locale = 'en', context = PAGE_GLOBAL_CONTEXT): SubjectRead {
   const item = gameSubjectMap.get(id)!;
   const targets = Object.values(item.statements)

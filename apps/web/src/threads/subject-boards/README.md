@@ -53,8 +53,11 @@ A custom name never alters the linked identity. Reader links expose the actual c
 A board carries no prefetched Subject names, source URLs, byte permissions or artwork summaries. Mounted references
 share a reader-scoped batch. Only a disclosed branch may request an identity. The current authorized selection and
 native media lifecycle still govern each image. A missing Subject gets an unavailable label and no destination.
-A missing role falls back to the current cover or another available image. If the picture is absent, retain the
-name. A transport failure allows a new lookup. Local files use the ordinary Post upload, ownership, limit and retry
+Each placement asks for its own role and frame. A missing role can use an admitted cover. If the picture
+is absent, retain the name. An explicit choice stores only the current `style.artworkStatement` UUID. Two
+crops of one file remain independently selectable. Choosing that thumbnail again removes the pin. A
+withdrawn statement falls back to automatic selection within the role. The frame control changes only the
+placement, preserving its pin until removal. PNG export keeps the displayed crop inside its placement. A transport failure allows a new lookup. Local files use the ordinary Post upload, ownership, limit and retry
 paths. Only exact delivered and declared attachments can render in the published Post or an immutable revision.
 The editor releases temporary object URLs at the end of its visit.
 

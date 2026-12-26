@@ -17,6 +17,11 @@ test('Feed excerpts use disclosed native text and stop before a grapheme crosses
 
 test('Work introductions preserve a rich continuation even when the opening fits on a card', () => {
   const pin = { language: 'en', postId: 'guide', revisionId: 'selected' };
+  expect(feedIntroduction(fromPlainText('  '), pin)).toBeUndefined();
+  expect(feedIntroduction(fromMarkdown('![A harbour chart](/media/map)'), pin)).toEqual({
+    language: 'en',
+    revision: { postId: 'guide', revisionId: 'selected' },
+  });
   expect(feedIntroduction(fromPlainText('A short premise.'), pin)).toEqual({
     language: 'en',
     text: 'A short premise.',

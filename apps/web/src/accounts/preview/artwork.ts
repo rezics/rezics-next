@@ -1,6 +1,7 @@
+import { chooseArtwork } from '@rezics/composition/display';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../../session/query';
-import { lookupSubjectPreviews } from '../../subject/preview-lookup';
+import { lookupSubjectPreviews, type SubjectPreviewRecord } from '../../subject/preview-lookup';
 import { getLocale } from '../../paraglide/runtime.js';
 
 /** Only a current, exact Subject can supply its own published profile artwork. */
@@ -18,9 +19,14 @@ export function useProfileArtwork(id: string | undefined) {
       return result?.id === id ? result : null;
     },
   }).data;
+  return profileImages(record);
+}
+
+export function profileImages(record?: SubjectPreviewRecord | null) {
+  const choices = record?.artwork ?? [];
   return {
-    banner: record?.artwork.find((item) => item.role === 'banner')?.cover,
-    avatar: record?.artwork.find((item) => item.role === 'avatar')?.cover,
-    cover: record?.cover,
+    banner: chooseArtwork(choices, 'banner', 3)?.cover,
+    avatar: chooseArtwork(choices, 'avatar', 1)?.cover,
+    cover: chooseArtwork(choices, 'cover', 1)?.cover ?? record?.cover,
   };
 }

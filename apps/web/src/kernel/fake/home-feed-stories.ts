@@ -9,6 +9,8 @@ import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-in
 import { bookStoryEntry } from './book-showcase';
 import {
   atlasIntroductionFor,
+  ferryman,
+  ferrymanIntroduction,
   book,
   bookAuthor,
   bookCoauthor,
@@ -18,7 +20,7 @@ import {
   bookSubjects,
   bookSummary,
 } from '../fixtures/book-showcase';
-import { atlasAboutBody, atlasAboutChinese, atlasLandscapeCover } from '../fixtures/atlas-about';
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
@@ -41,6 +43,7 @@ export type HomeFeedStory =
   | 'continuous'
   | 'reading'
   | 'portrait-reading'
+  | 'illustrated-reading'
   | 'long-reading'
   | 'reading-repeated'
   | 'reading-group'
@@ -82,11 +85,17 @@ const votesByReader = new Map<string, Map<string, Vote>>();
 const followsByReader = new Map<string, Set<string>>();
 let revision = 1;
 
+function featuredWork(story: HomeFeedStory) {
+  if (story === 'illustrated-reading') return ferryman.id;
+  return story === 'long-reading' ? bookLong.id : book.id;
+}
+
 function readingFixture(story: HomeFeedStory) {
   return (
     story === 'continuous' ||
     story === 'reading' ||
     story === 'portrait-reading' ||
+    story === 'illustrated-reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
     story === 'reading-group' ||
@@ -235,12 +244,13 @@ function readingPage(
     };
   };
   function work(id: string): FeedItem {
-    const { cover: portrait, ...summary } = bookSummary(id, locale);
-    const cover = id === book.id && state !== 'portrait-reading' ? atlasLandscapeCover : portrait;
-    const authors = (id === bookShort.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(({ id }) => ({
-      id,
-      label: bookSummary(id, locale).label,
-    }));
+    const { cover, ...summary } = bookSummary(id, locale, state === 'portrait-reading' ? 5 / 7 : 16 / 9);
+    const authors = (id === bookShort.id || id === ferryman.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(
+      ({ id }) => ({
+        id,
+        label: bookSummary(id, locale).label,
+      }),
+    );
     const about =
       id === book.id
         ? {
@@ -251,7 +261,9 @@ function readingPage(
               .slice(0, 160),
             revision: atlasIntroductionFor(locale),
           }
-        : undefined;
+        : id === ferryman.id
+          ? { language: 'en', revision: ferrymanIntroduction }
+          : undefined;
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
@@ -275,7 +287,7 @@ function readingPage(
     ? ({ target: reviewTarget, state: 'current', allowed: ['upvote', 'downvote'] } as const)
     : ({ target: reviewTarget, state: 'sign_in' } as const);
   const realm = littlePrinceRealm;
-  const featured = work(state === 'long-reading' ? bookLong.id : book.id);
+  const featured = work(featuredWork(state));
   const shelf = readingCollection(locale, state === 'reading-group');
   const featuredEntry = state === 'reading-repeated' ? bookStoryEntry(featured.key.id) : undefined;
   const discovery: FeedItem[] = [
@@ -749,7 +761,7 @@ function readingRoutes(): FakeRoute[] {
   const subject = (id: string) =>
     selected !== 'votes-unavailable' &&
     (id === littlePrinceWork.id ||
-      id === (selected === 'long-reading' ? bookLong.id : book.id) ||
+      id === featuredWork(selected) ||
       (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
   const watermark = () => ({ epoch: 1, position: String(revision) });
   return [

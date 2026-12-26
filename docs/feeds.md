@@ -383,8 +383,9 @@ keeps its reading state. These choices leave membership, deduplication, rank and
 The optional `summary.authors` lists up to three disclosed `schema:author` items in credit order. The optional
 `summary.about` contains the selected language and an opening paragraph of up to 160 Unicode code points,
 with marked spoilers withheld and grapheme boundaries intact. A complete plain paragraph needs no further
-request. Longer or rich documents carry the exact Post and revision IDs. Opening one reads that revision with
-the native article reader. The public work description supplies an independent localized fallback when the
+request. Longer or rich documents carry the exact Post and revision IDs. A Post with images or concealed
+content alone can still open without preview text. Opening one reads that revision with the native article
+reader. The public work description supplies an independent localized fallback when the
 opening is missing. Web can still show the title without any of these fields.
 
 Composition runs on at most 20 selected rows, shared by work ID. One Subject summary observation requests

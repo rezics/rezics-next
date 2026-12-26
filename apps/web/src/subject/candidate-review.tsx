@@ -1,3 +1,4 @@
+import { ArtworkProposal, ArtworkStatementPreview, artworkStatementLabel } from './artwork-editor';
 import { useCatalogueOutcomeFocus } from '../features/catalogue/catalogue-return-focus';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { introductionChoices } from './introduction-choices';
@@ -905,7 +906,7 @@ function CandidateReviewLive({
     </section>
   );
 
-  return (
+  const panel = (
     <CandidateReviewPanel
       locale={locale}
       region={reviewRegion}
@@ -1139,7 +1140,7 @@ function CandidateReviewLive({
                               >
                                 <div id={`${overviewId}-row-${index}`} className="min-w-0 space-y-1">
                                   <p className="text-xs font-medium text-muted-foreground">{positionLabel(index)}</p>
-                                  <ComparisonValue
+                                  <ReviewValue
                                     snak={item.statement}
                                     related={(current.contextReview?.reading ?? current.public).related}
                                     locale={locale}
@@ -1259,7 +1260,7 @@ function CandidateReviewLive({
                           ) : publicStatements.length ? (
                             publicStatements.map((statement) => (
                               <div key={statement.id} className="min-w-0 space-y-2 border-b pb-3 last:border-0">
-                                <ComparisonValue
+                                <ReviewValue
                                   snak={statement}
                                   related={publicRead.related}
                                   locale={locale}
@@ -1472,7 +1473,9 @@ function CandidateReviewLive({
                                           className="min-w-0 flex-wrap [overflow-wrap:anywhere]"
                                         >
                                           <span>{m.candidate_include({}, options)}</span>
-                                          {value ? (
+                                          {value?.statement.property.id === 'schema:image' ? (
+                                            <span>{artworkStatementLabel(value.statement, locale)}</span>
+                                          ) : value ? (
                                             <CandidateValue
                                               snak={value.statement}
                                               {...(introductions ? { link: ConfirmationLabel } : {})}
@@ -1486,6 +1489,14 @@ function CandidateReviewLive({
                                           )}
                                         </FieldLabel>
                                       </Field>
+                                      {value?.statement.property.id === 'schema:image' && (
+                                        <ArtworkStatementPreview
+                                          statement={value.statement}
+                                          locale={locale}
+                                          compact
+                                          candidate
+                                        />
+                                      )}
                                       {entry && !introductions && (
                                         <Field>
                                           <FieldLabel htmlFor={`rank-${choice}`}>
@@ -1618,6 +1629,13 @@ function CandidateReviewLive({
       )}
     </CandidateReviewPanel>
   );
+  return property === 'schema:image' && current ? (
+    <ArtworkProposal subject={id} locale={locale} selection={JSON.stringify(publicStatements.map((item) => item.id))}>
+      {panel}
+    </ArtworkProposal>
+  ) : (
+    panel
+  );
 }
 
 type EvidenceProps = {
@@ -1632,6 +1650,15 @@ const ranks = {
   preferred: m.candidate_rank_preferred,
   deprecated: m.changes_rank_deprecated,
 };
+
+function ReviewValue(props: ComponentProps<typeof ComparisonValue>) {
+  const { snak, locale } = props;
+  return snak.property.id === 'schema:image' ? (
+    <ArtworkStatementPreview statement={snak} locale={locale} candidate />
+  ) : (
+    <ComparisonValue {...props} />
+  );
+}
 
 function ConfirmationLabel({ lang, children }: LinkProps) {
   return <bdi lang={lang}>{children}</bdi>;
@@ -1657,6 +1684,8 @@ function ConfirmationStatement({
 }) {
   const options = { locale: locale as never };
   function value(snak: Snak & { id?: string }) {
+    if (snak === statement && snak.property.id === 'schema:image')
+      return <ArtworkStatementPreview statement={statement} locale={locale} compact candidate />;
     if (snak.property.data_type === 'url' && snak.value.type === 'value' && typeof snak.value.content === 'string')
       return <bdi dir="ltr">{snak.value.content}</bdi>;
     return (
@@ -1685,7 +1714,15 @@ function ConfirmationStatement({
   return (
     <div className="min-w-0 space-y-1 border-s-2 border-primary/50 ps-3 text-sm [overflow-wrap:anywhere]">
       <div id={summaryId} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="min-w-0 text-base font-medium">{value(statement)}</div>
+        <div
+          className={
+            statement.property.id === 'schema:image'
+              ? 'w-full min-w-0 text-base font-medium'
+              : 'min-w-0 text-base font-medium'
+          }
+        >
+          {value(statement)}
+        </div>
         <div>
           <span className="text-muted-foreground">
             {replacementRank
@@ -1799,13 +1836,7 @@ function SuggestionEvidence({
   const related = (read.contextReview?.reading ?? read.public).related;
   return (
     <>
-      <ComparisonValue
-        snak={item.statement}
-        related={related}
-        locale={locale}
-        subject={subject}
-        documents={documents}
-      />
+      <ReviewValue snak={item.statement} related={related} locale={locale} subject={subject} documents={documents} />
       {status}
       <StatementEvidence
         statement={item.statement}

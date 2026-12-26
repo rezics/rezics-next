@@ -81,7 +81,7 @@ function ArticleVisit({
   if (failure || visit?.page.state === 'problem')
     return (
       <div className="min-w-0 space-y-3">
-        {children}
+        {!bodyOnly && children}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p role="status">{m.exact_revision_problem()}</p>
           <Button type="button" className="ui-control" variant="outline" onClick={retryRead}>

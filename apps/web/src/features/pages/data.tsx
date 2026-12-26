@@ -500,6 +500,7 @@ export function SubjectCoverCorrection({ read, title, locale }: { read: SubjectR
           (statement) =>
             statement.value.type === 'value' &&
             statement.value.content === summary.cover?.media &&
+            (!summary.cover?.statement || statement.id === summary.cover.statement) &&
             statement.qualifiers.every(
               (part) =>
                 part.property.id !== 'rezics:imageRole' ||

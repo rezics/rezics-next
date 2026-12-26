@@ -235,7 +235,7 @@ test('acquisition refuses oversized responses and non-regular input without incl
   }
 });
 
-test('a gallery import claims only its available image and carries the exact source into review', async () => {
+test('an image import keeps each proposed frame on its statement and the original source on its file', async () => {
   const source = {
     source: 'studio',
     external_id: 'lantern',
@@ -266,10 +266,12 @@ test('a gallery import claims only its available image and carries the exact sou
   const identity = { id: mediaId, containerId: edition, purpose: 'cover' };
   const writes: unknown[] = [];
   let rejected = true;
+  let reservations = 0;
   const fetcher = (async (inputUrl, init) => {
     const request = new Request(inputUrl, init);
     const path = new URL(request.url).pathname;
     if (path === '/v1/media:importFromUrl') {
+      reservations++;
       expect(await request.json()).toEqual(input.request);
       return Response.json({ media: { ...identity, state: 'reserved' } }, { status: 202 });
     }
@@ -281,10 +283,16 @@ test('a gallery import claims only its available image and carries the exact sou
       return Response.json({ media: { ...identity, ...status, credit, provenance } });
     }
     if (path !== '/v1/subjects:batchWrite') throw new Error('Unexpected request');
-    writes.push(await request.json());
-    return Response.json({ results: [{ key: idempotencyKey, status: 201, value: { candidate, revision: 2 } }] });
+    const batch = (await request.json()) as { commands: [{ key: string }] };
+    writes.push(batch);
+    return Response.json({ results: [{ key: batch.commands[0].key, status: 201, value: { candidate, revision: 2 } }] });
   }) as typeof fetch;
   const destination = { apiOrigin, token, fetch: fetcher };
+  await expect(submitImageProposal({ ...input, role: 'cover' }, destination)).rejects.toThrow('schema:image');
+  await expect(
+    submitImageProposal({ ...input, property: 'schema:image', aspectRatio: '3:0' }, destination),
+  ).rejects.toThrow('rezics:imageAspectRatio');
+  expect(reservations).toBe(0);
   expect(await submitImageProposal({ ...input, idempotencyKey: 'rejected' }, destination)).toEqual({
     kind: 'image-rejected',
     mediaId,
@@ -315,4 +323,31 @@ test('a gallery import claims only its available image and carries the exact sou
       ],
     },
   ]);
+  const banner = {
+    ...input,
+    property: 'schema:image' as const,
+    idempotencyKey: 'lantern-banner',
+    role: 'banner',
+    aspectRatio: '3:1',
+    focusX: '75',
+    focusY: '0',
+    zoom: '110',
+  };
+  expect((await submitImageProposal(banner, destination)).kind).toBe('proposed-awaiting-review');
+  const proposed = {
+    property: { id: 'schema:image' },
+    value: { type: 'value', content: mediaId },
+    qualifiers: [
+      { property: { id: 'rezics:imageRole' }, value: { type: 'value', content: 'banner' } },
+      { property: { id: 'rezics:imageAspectRatio' }, value: { type: 'value', content: '3:1' } },
+      { property: { id: 'rezics:imageFocusX' }, value: { type: 'value', content: '75' } },
+      { property: { id: 'rezics:imageFocusY' }, value: { type: 'value', content: '0' } },
+      { property: { id: 'rezics:imageZoom' }, value: { type: 'value', content: '110' } },
+    ],
+    references,
+  };
+  expect(writes[1]).toEqual({
+    commands: [{ op: 'propose', subject: edition, key: banner.idempotencyKey, source, statement: proposed }],
+  });
+  expect(checkStatementInput(proposed, bundledRelease).violations).toEqual([]);
 });
