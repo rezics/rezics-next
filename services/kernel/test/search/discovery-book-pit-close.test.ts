@@ -6,6 +6,7 @@ import { lockHomeOrderRead } from '../../src/search/home-order-lock.ts';
 import {
   closeFencedBookLease,
   createPublicFilterCustody,
+  drainExpiredServingPits,
   stepRetainedObservationErasure,
 } from '../../src/search/public-filter-custody.ts';
 import {
@@ -134,7 +135,7 @@ async function seed(hasClaim = false) {
     [readDefinition, source, configuration, encode({})],
   );
   await pool.query(
-    "INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state,queried,coverage_generation,coverage_publication) SELECT 0,$1,$2,$3,$4,'pit',pg_current_snapshot(),epoch,position,'adopted',$3,3,$5 FROM core.partition WHERE partition_no=0",
+    "INSERT INTO semantic.public_filter_bootstrap(partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,owner_epoch,source_position,state,queried,coverage_generation,coverage_publication) SELECT 0,$1,$2,'pit:'||$1::uuid::text||':'||$5::uuid::text,$4,'pit',pg_current_snapshot(),epoch,position,'adopted',$3,3,$5 FROM core.partition WHERE partition_no=0",
     [bootstrap, readDefinition, observation, JSON.stringify(tree(first.consumer, 'value')), crypto.randomUUID()],
   );
   await pool.query(
@@ -169,6 +170,57 @@ async function seed(hasClaim = false) {
   };
   return { context, first, prefix, registration, reference, state };
 }
+
+test('request expiry retires an attached mixed window and its execution only after exact PIT closure', async () => {
+  const f = await seed();
+  const observation = f.first.snapshot.observation;
+  const use = await f.reference(f.first);
+  const execution = { id: crypto.randomUUID(), start: { observation }, ownRows: [] };
+  expect((await custody.appendExecution({ use, execution }, f.context)).status).toBe('appended');
+  let attempts = 0;
+  const engine: OpenSearch = {
+    async request<T>(method: string, path: string, body: unknown) {
+      expect([method, path, body]).toEqual(['DELETE', '/_search/point_in_time', { pit_id: ['pit0'] }]);
+      return { status: 200, body: { pits: [{ pit_id: 'pit0', successful: ++attempts > 1 }] } as T };
+    },
+    async bulk() {
+      throw new Error('Retirement cannot dispatch a writer');
+    },
+  };
+  const drain = () => drainExpiredServingPits(pool, engine, f.prefix, f.context);
+  await drain();
+  expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+  const due = () =>
+    pool.query(
+      'UPDATE search.public_filter_observation SET expires_at=$2,window_retry_after=NULL WHERE (partition_no,observation)=(0,$1)',
+      [observation, Date.now() - 1],
+    );
+  await due();
+  await drainExpiredServingPits(pool, engine, 'another-', f.context);
+  expect(await f.state()).toEqual({ search: 'open', source: 'adopted', owned: 1 });
+  await drain();
+  expect(attempts).toBe(0);
+  expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
+  await custody.release(use, f.context);
+  await due();
+  await drain();
+  expect(attempts).toBe(1);
+  expect(await f.state()).toEqual({ search: 'closing', source: 'adopted', owned: 1 });
+  await due();
+  await drain();
+  await drain();
+  expect(attempts).toBe(2);
+  const result = await pool.query(
+    `SELECT
+       (SELECT count(*) FROM search.public_filter_observation WHERE observation=$1)
+       +(SELECT count(*) FROM search.public_filter_pit WHERE observation=$1)
+       +(SELECT count(*) FROM search.public_filter_execution WHERE observation=$1)
+       +(SELECT count(*) FROM semantic.public_filter_bootstrap WHERE (partition_no,bootstrap)=(0,$2)) AS remaining,
+       EXISTS (SELECT FROM search.public_filter_registration WHERE (partition_no,id,state)=(0,$3,'active')) AS reusable`,
+    [observation, observation.slice(2), f.registration],
+  );
+  expect(result.rows).toEqual([{ remaining: '0', reusable: true }]);
+}, 30_000);
 
 test('retiring a Book request reference on FINAL leaves its cursor and sibling reference live', async () => {
   const f = await seed();

@@ -1,25 +1,19 @@
-import type { BenchmarkPage, BenchmarkQuery, BenchmarkDetail, BenchmarkBattle } from '@rezics/document/benchmarks';
+import type {
+  BenchmarkTaskPage,
+  BenchmarkTaskQuery,
+  BenchmarkDetail,
+  BenchmarkBattle,
+} from '@rezics/document/benchmark-tasks';
 import { benchmarkOptions } from '../../benchmarks/availability.ts';
-import { accessCheck, type Actor } from '../../request/access.ts';
-import { routeOf } from '../../route/route.ts';
+import type { Actor } from '../../request/access.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
 import { KnowledgeNotFoundError, type KnowledgeDependencies } from '../knowledge-model.ts';
-import { benchmarkWindow, type BenchmarkWindow } from './cursor.ts';
-import { references, visible, visibleSet } from './disclosure.ts';
-import {
-  choices,
-  digest,
-  invalid,
-  judgmentScore,
-  query,
-  reversed,
-  swap,
-  type Compact,
-  type Result,
-  type Version,
-} from './model.ts';
+import { benchmarkWindow, type BenchmarkWindow } from '../benchmark-shared/cursor.ts';
+import { references } from './disclosure.ts';
+import { visible, visibleSet } from '../benchmark-shared/disclosure.ts';
+import { digest, invalid, query } from '../benchmark-shared/model.ts';
+import { choices, judgmentScore, reversed, swap, type Compact, type Result, type Version } from './model.ts';
 import { rankingTable } from './rankings.ts';
-import { readReports } from './read-reports.ts';
 import version from './version.sql';
 import directory from './directory.sql';
 import entries from './entries.sql';
@@ -95,7 +89,7 @@ async function loadDetail(
   deps: KnowledgeDependencies,
   id: string,
   viewer: string | null,
-  filter: BenchmarkQuery,
+  filter: BenchmarkTaskQuery,
   window: BenchmarkWindow,
   deadline: number,
 ) {
@@ -187,36 +181,19 @@ async function loadDetail(
   return { detail, nextCursor: await next() };
 }
 
-export async function readBenchmarks(
+export async function readBenchmarkTasks(
   deps: KnowledgeDependencies,
   actor: Actor,
-  filter: BenchmarkQuery,
+  filter: BenchmarkTaskQuery,
   deadline: number,
-): Promise<BenchmarkPage> {
-  let viewer: string | null = null;
-  if (actor.kind === 'account' && actor.scopes.includes('account:read')) {
-    const check = await accessCheck(
-      deps.access,
-      actor,
-      'account:read',
-      { route: routeOf(actor.accountId)!, id: actor.accountId },
-      { pool: deps.pool, deadline },
-    );
-    if (await withReadTransaction(deps.pool, (client) => check(client), deadline)) viewer = actor.accountId;
-  }
-  const { view, against, id, cursor, subjectId, releaseId } = filter;
-  if (against && (!view || !id || against === id)) invalid();
-  if (view && id && (cursor !== undefined || subjectId || releaseId)) invalid();
-  const window = await benchmarkWindow(deps, actor, viewer, filter, deadline);
-  const filters = [...(subjectId ? [subjectId] : []), ...(releaseId ? [releaseId] : [])];
-  if (filters.length && !(await visible(deps, filters, deadline))) {
-    if (id) throw new KnowledgeNotFoundError();
-    return { items: [], providers: [], nextCursor: null, ...(view && { reports: [] }) };
-  }
-  if (view === 'reports') return readReports(deps, viewer, filter, window, deadline);
+): Promise<BenchmarkTaskPage> {
+  const { id } = filter;
+  const window = await benchmarkWindow(deps, actor, id ? 'entries' : 'versions', filter, deadline);
+  if (!window) return { items: [], providers: [], nextCursor: null };
+  const { viewer } = window;
   const providers =
     viewer && actor.kind === 'account' && actor.requestedBy === null ? (benchmarkOptions(viewer) ?? []) : [];
-  const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
+  const page: BenchmarkTaskPage = { items: [], providers: [], nextCursor: null };
   const allowed = await visibleSet(
     deps,
     providers.map((p) => p.releaseId),

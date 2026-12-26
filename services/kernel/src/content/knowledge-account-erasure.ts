@@ -1,3 +1,4 @@
+import eraseReports from './benchmark-reports/erase.sql';
 import eraseBenchmarks from './benchmarks/erase.sql';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { authoritativeTimeValue, commandTime, type CommandTransaction } from '../command/command.ts';
@@ -9,6 +10,7 @@ import markDocument from './knowledge-account-erasure-mark.sql';
 import prepareDocument from './knowledge-account-erasure-document.sql';
 
 const phases = [
+  'reports',
   'conversations',
   'mark',
   'documents',
@@ -37,7 +39,7 @@ export type KnowledgeAccountErasureCursor = Readonly<{
   after: readonly (string | null)[] | null;
 }>;
 const initial = (): KnowledgeAccountErasureCursor => ({
-  phase: 'conversations',
+  phase: 'reports',
   afterNotebook: null,
   notebookId: null,
   afterDocument: null,
@@ -62,7 +64,7 @@ export function isKnowledgeAccountErasureCursor(value: unknown): value is Knowle
   const phase = row.phase as Phase;
   if (row.notebookId === null)
     return (
-      (phase === 'conversations' || phase === 'mark' || phase === 'documents') &&
+      (phase === 'reports' || phase === 'conversations' || phase === 'mark' || phase === 'documents') &&
       row.documentId === null &&
       row.afterDocument === null &&
       row.after === null
@@ -218,6 +220,16 @@ export async function advanceKnowledgeAccountErasure(
   const recordedAt = authoritativeTimeValue(time);
   let used = 0;
   let found = 0;
+  if (cursor.phase === 'reports') {
+    const size = Math.min(limit, 16);
+    const removed = await tx.query(
+      eraseReports.sql,
+      nativeQueryValues(eraseReports, { route, account: accountId, size }),
+    );
+    const count = removed.rowCount ?? 0;
+    if (count < size) cursor = { ...cursor, phase: 'conversations' };
+    if (count) return { next: cursor, found: count };
+  }
   // The same owner lock fences new drafts. Each deleted row cascades at most 320 role edges.
   if (cursor.phase === 'conversations') {
     const removedBenchmarks = await tx.query<{ removed: number }>(

@@ -34,7 +34,12 @@ the clear-filter action, the originating shelf and its current permissions.
 ## Discovery and reading
 
 **Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
-saved feed and destination. **Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
+saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/book-discovery.md#visiting-the-books-zone)
+work without tags. A sample uses ID order and links to the complete catalogue in title order.
+Refreshing a literal shelf retains its ranked sequence. Back from a work, Search or an opened feed
+rechecks the selected windows and restores the opener.
+
+**Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
 the complete list of types with one Search preview of up to three Books in the supplied order.
 The preview needs the current Book descriptor, an empty field, an admitted work summary and
 a readable title. Its cards use the supplied covers and author facts. Changing type, typing
@@ -145,6 +150,8 @@ literary reading retirement, safe sign-in and the existing shelf entry action/re
 
 The [Books journey stories](../../stories/feeds/home/book-interests.stories.tsx) cover guest discovery,
 signed-in choices, filtered lists, an empty shelf, saved chapter return and a withdrawn Zone source.
+`feeds-book-interests--guest-without-facets` and `--without-facets` use only titles and synopses for
+their selection. `--pin-literal-search` exercises the compact save, pin and unpin controls by keyboard.
 The **Library → Reading → Book Library Visit** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books?view=catalogue` and `--member-shelf-handoff` presents the signed-in shelf handoff.
 The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
@@ -181,37 +188,74 @@ Search, literary and private Library authorities.
 
 ## Check a proposed catalogue sample
 
-Run `bun run --cwd apps/web books:coverage "$KERNEL_ORIGIN" "$MANIFEST"` with an absolute path to a JSON
-array of selected public Subjects. The [reader coverage command](../../../scripts/book-coverage.ts) uses an
-anonymous Kernel client. Supply the bare origin and keep the input and report under the checkout's `.temp/`.
-This example describes the format. Replace the illustrative IDs with approved public identities.
+Use [books:coverage](../../../scripts/book-coverage.ts) to answer two questions for a pilot. How many
+requested Editions can a guest find? How many promised chapters can that guest actually read?
 
-```json
-[
-  {
-    "id": "0192f3a0-6c1e-7b2a-9d4e-000000000001",
-    "type": "schema:Book",
-    "query": "Island",
-    "language": "en",
-    "chapter": {
-      "catalogueId": "0192f3a0-6c1e-7b2a-9d4e-000000000002",
-      "occurrenceId": "0192f3a0-6c1e-7b2a-9d4e-000000000003",
-      "language": "fr"
-    }
-  }
-]
+### Try the controlled pilot
+
+```sh
+bun run --cwd apps/web books:coverage --example
 ```
 
-Select 1–100 distinct Book, Book Series or Edition IDs per run, up to 1 MiB. Each row has 30 seconds.
-Check the exact current Subject and type, a label in the requested language and presence on the first page
-of a public title search. A continuation without a hit leaves the title outside this first window.
-Omit `chapter` for a bibliographic record. Only requested chapters enter the reading denominator.
-For those, check the Subject association before and after opening the exact current chapter with the
-reader's body, language and placement checks. Omitting the chapter language accepts the publication default.
-An unseen association after four pages of 20 remains incomplete if the last page still has a continuation.
+This runs the [three-Edition manifest](../../../scripts/book-coverage-example.json) against an
+[in-memory transport](../../../scripts/book-coverage-example.ts). It prints `source: "controlled-example"`
+and exits 1 for the deliberate gaps. All ID, title, ISBN and chapter associations are illustrative.
 
-The report includes the selected IDs and results. It omits search text, chapter text and continuation tokens.
-Exit status 0 means every requested observation succeeded, 1 records gaps, and 2 indicates an invalid
-invocation. Record the chosen sample, locale and observation time with the report. Keep distinct runs for
-different language expectations. Counts apply only to the selection and establish neither rights clearance
-nor a complete inventory.
+| Request | Discovery | Promised text |
+| --- | --- | --- |
+| Print copy of *The Harbor Lanterns* | Exact ID on the first page | None |
+| Digital edition with the same title | Only the print ID appears. Another page exists. | English resolves to the wrong language. French opens and stays linked. |
+| French edition by ISBN-10 | Exact ID among two candidates for the normalized ISBN-13 | One body opens before the association disappears. A second promise has no placement yet. |
+
+The report confirms **2 of 3 Editions** with one still unknown. It checks **2 of 4 promised bodies**
+and confirms **1 of 4 readable**. A known Subject ID lets the agent check text independently of search
+rank. A print-only run can have `catalogue.complete: true` with both chapter shares `null`.
+
+### Prepare an anonymous observation
+
+Choose the list **before** looking up matches. Keep a private copy of the manifest, the approved bare
+Kernel origin and the dated report under the checkout's `.temp/`. Use the example as a format guide.
+Replace all fixture values with approved public targets. Keep unmapped requests in the list.
+
+```sh
+bun run --cwd apps/web books:coverage "$KERNEL_ORIGIN" "$PWD/.temp/pilot.json" > .temp/pilot-report.json
+```
+
+- Supply a JSON array of 1–100 requests, up to 1 MiB and 100 chapter promises in total. Each row shares
+  a 30-second deadline across its reads. Use each known Subject `id` once. Use `id: null` for an unmapped
+  request. It stays unknown without a network read. The private manifest distinguishes such requests by position.
+- Give each request its exact `type` (`schema:Book`, `schema:BookSeries` or `bf:Instance`), a canonical
+  `language` for the label and a `query`. A title uses the first 20 public results for that type.
+  An [ISBN](isbn-intake.ts) targets an Edition and uses the anonymous ISBN resolver. A complete set must
+  include the exact ID. A namesake or a different candidate cannot satisfy the request.
+- Omit `chapters` for a bibliographic target. Otherwise list each promised `catalogueId`, `occurrenceId`
+  and optional exact body `language` together. Omitting that language accepts the publication default.
+  Two promised translations count twice even if they share a placement. Use `"unmapped"` for each
+  promise still awaiting a placement. Keep separate runs for different discovery queries on the same ID.
+
+### Read the report
+
+| Field | Numerator | Denominator |
+| --- | --- | --- |
+| `editions.foundShare` | Exact current Edition ID and type found through the requested lookup | All `bf:Instance` requests, including print and unknowns |
+| `chapters.checkedShare` | Exact bodies verified by the [reader](../reader/README.md) at the requested placement and language | All chapter promises across all Subject types |
+| `chapters.readableShare` | Checked bodies with nonblank text and the same public association, release and structure on recheck | All chapter promises, including unchecked ones |
+
+Shares are fractions from 0 to 1 or `null` for an empty denominator. `catalogue` counts current Subjects,
+exact-language labels and lookup hits across every selected type. Exit 0 and top-level `complete: true`
+require all three catalogue checks for every row and full coverage of both nonempty denominators.
+Exit 1 preserves the report for a gap or missing denominator. Exit 2 means the invocation or input failed.
+
+Follow `rows` and their `chapters` in manifest order. The report omits queries, titles, text and cursors.
+
+- For `found: null`, check `subject` and `discovery`. Resolve unmapped identities. Retry unavailable or
+  incomplete reads. `outside-first-page` leaves later title results unknown. `missing` means the completed
+  lookup did not return this ID. A missing localized label has its own `label: false`.
+- For a chapter gap, check `stage` and `state`. An association with more results after four pages of 20
+  is `incomplete`. Check the placement and language for `wrong-language`, the body for `no-text`, and
+  current publication links for `unlinked` or `changed`. Respect `denied`. A late loss of access or
+  association leaves a checked body out of the readable count.
+
+`source: "anonymous-kernel"` describes the read path. Record which environment and sample it used.
+Observations are bounded to those requests and times. They establish neither catalogue-wide supply,
+full-book completeness, translation quality, rights clearance nor future access.

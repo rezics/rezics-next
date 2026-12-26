@@ -4473,7 +4473,7 @@ async function prepareExactPublishedPosts(
     context: { pool: dependencies.pool, deadline: context.deadline },
   });
   const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ...(ref.realmId ? [ref.realmId] : [])]);
-  return (initial?: ReadonlyMap<string, string>) =>
+  return (initial?: ReadonlyMap<string, string>, includeIntroductions = false) =>
     batchSnapshot(dependencies, ids, context, async (client, anchors) => {
       const posts = new Map<string, Row>();
       let pending = [...new Set(refs.map((ref) => ref.postId))];
@@ -4701,6 +4701,7 @@ async function prepareExactPublishedPosts(
             signature(thread),
             ...chainRows.map(signature),
             signature(revision),
+            ...(ref.subjectId ? [revision.sha256?.toString('hex'), revision.media_ids] : []),
             realm,
             [...anchors.values(), ...extraPartitions].map((p) => [p.partitionNo, p.epoch]),
           ]),
@@ -4711,54 +4712,74 @@ async function prepareExactPublishedPosts(
         return passed.has(key) && initial?.get(key) === passed.get(key);
       });
       const rules = admitted.filter((ref) => ref.realmId !== undefined);
-      const introductions = new Set(admitted.flatMap((ref) => (ref.subjectId === undefined ? [] : [ref.revisionId])));
+      const introductions = admitted.filter((ref): ref is IntroductionReference => ref.subjectId !== undefined);
       return {
         passed,
+        introductions,
         authoring,
         clientBodies: rules.length
           ? await presentationRuleBodies.run(client, {
               keys: JSON.stringify(rules.map((ref) => ({ route: route(ref.revisionId), id: ref.revisionId }))),
             })
           : [],
-        introductions: await batchRows(
-          client,
-          'revision',
-          [...introductions].map((id) => batchKey(id)),
-          true,
-        ),
+        introductionBodies: includeIntroductions
+          ? await batchRows(
+              client,
+              'revision',
+              [...new Set(introductions.map((ref) => ref.revisionId))].map((id) => batchKey(id)),
+              true,
+            )
+          : [],
       };
     });
 }
 
-/** At most one selected language per work. Never follow the mutable Post head. */
-export async function prepareWorkIntroductions(
+type IntroductionPost = Pick<
+  Extract<PostEntry, { availability: 'available' }>,
+  'availability' | 'id' | 'threadId' | 'revisionId' | 'body' | 'mediaIds'
+>;
+
+/** One selected language per Subject. Discovery needs only disclosure, never the Post body. */
+export async function prepareSubjectIntroductions(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
   references: readonly IntroductionReference[],
   context: ReadContext,
 ) {
-  if (references.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many work introductions');
+  if (references.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many Subject introductions');
   const refs = references.flatMap(({ subjectId, postId, revisionId }) =>
     routeOf(postId) !== null && routeOf(postId) === routeOf(revisionId) ? [{ subjectId, postId, revisionId }] : [],
   );
   if (!refs.length) return;
   const round = await prepareExactPublishedPosts(dependencies, refs, context, false);
   const { value: initial } = await round();
-  return async () => {
-    const { value: final } = await round(initial.passed);
-    const bodies = new Map<string, AvailablePayload['body']>();
-    const byRevision = Map.groupBy(refs, (ref) => ref.revisionId);
-    for (const row of final.introductions) {
-      if (!row.body || !row.sha256) continue;
-      const body = parseStoredDocument(row.body.toString('utf8'));
-      if (!body || !createHash('sha256').update(serializeDocument(body)).digest().equals(row.sha256)) continue;
-      for (const ref of byRevision.get(row.id) ?? []) {
-        if (row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId)) continue;
-        const key = publicationKey(ref);
-        if (initial.passed.has(key) && initial.passed.get(key) === final.passed.get(key))
-          bodies.set(ref.subjectId, body);
+  if (!initial.passed.size) return;
+  return {
+    async current() {
+      const { value } = await round(initial.passed);
+      return new Set(value.introductions.map(({ subjectId }) => subjectId));
+    },
+    async readPosts() {
+      const { value: final } = await round(initial.passed, true);
+      const posts = new Map<string, IntroductionPost>();
+      const byRevision = Map.groupBy(final.introductions, (ref) => ref.revisionId);
+      for (const row of final.introductionBodies) {
+        if (!row.body || !row.sha256 || !row.thread_id) continue;
+        const body = parseStoredDocument(row.body.toString('utf8'));
+        if (!body || !createHash('sha256').update(serializeDocument(body)).digest().equals(row.sha256)) continue;
+        for (const ref of byRevision.get(row.id) ?? []) {
+          if (row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId)) continue;
+          posts.set(ref.subjectId, {
+            availability: 'available',
+            id: ref.postId,
+            threadId: row.thread_id,
+            revisionId: row.id,
+            mediaIds: row.media_ids,
+            body,
+          });
+        }
       }
-    }
-    return bodies;
+      return posts;
+    },
   };
 }
 

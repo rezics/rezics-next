@@ -6,19 +6,19 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
 import { useChapterTitle } from '../../books/reader/catalogue-contents';
-import { chapterReading, type ChapterPlacement } from '../../books/reader/catalogue-chapters';
+import { chapterReading } from '../../books/reader/catalogue-chapters';
 import { pastedChapter } from '../../books/reader/address';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { browserPublicOrigin } from '../../shell/origin';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
-import type { CataloguePartEditorProps } from '../pages/semantic-render-port';
+import type { HostedChapterEditorProps } from '../pages/semantic-render-port';
 import { CorrectionEntry } from './correction-entry';
 import { submitFactCorrection } from './subject-facts-actions';
 import type { FactResult } from './subject-facts';
 
-type Binding = { placement?: Pick<ChapterPlacement, 'id' | 'label' | 'position' | 'statement'> | undefined };
+type Binding = Pick<HostedChapterEditorProps, 'placement' | 'allowUnqualified'>;
 
 export function HostedChapterEditor({
   id,
@@ -27,7 +27,8 @@ export function HostedChapterEditor({
   context,
   realm,
   placement,
-}: CataloguePartEditorProps & Binding) {
+  allowUnqualified,
+}: HostedChapterEditorProps) {
   const session = useSession();
   if (context !== PAGE_GLOBAL_CONTEXT || realm) return null;
   const here = subjectHref({ id, label: label ?? '' }, locale).href;
@@ -50,6 +51,7 @@ export function HostedChapterEditor({
       <NativeDisclosure label={m.book_catalogue_bind({}, o)}>
         <BindingForm
           placement={placement}
+          allowUnqualified={allowUnqualified}
           key={JSON.stringify([id, locale, session.subject])}
           id={id}
           viewer={session.subject}
@@ -69,6 +71,7 @@ function BindingForm({
   locale,
   here,
   placement,
+  allowUnqualified,
 }: Binding & {
   id: string;
   viewer: string;
@@ -103,12 +106,16 @@ function BindingForm({
   const locked = busy || uncertain;
   const current = draft.placement ?? placement;
   const changedPlacement = !!draft.placement && placement?.statement !== draft.placement.statement && !locked;
+  // A replay keeps its original statement and key. A new proposal must still
+  // belong to the currently disclosed entry when the choice is ambiguous.
+  const needsPlacement = !allowUnqualified && !draft.placement && !uncertain;
+  const canSubmit = !!title && !busy && !changedPlacement && !needsPlacement;
   return (
     <form
       className="grid min-w-0 gap-3 py-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!href || !title || busy || changedPlacement) return;
+        if (!href || !canSubmit) return;
         setBusy(true);
         try {
           const response = await submitFactCorrection({
@@ -194,6 +201,7 @@ function BindingForm({
         <label className="flex min-w-0 cursor-pointer items-center gap-2">
           <Checkbox
             checked={!!draft.placement}
+            required={!allowUnqualified}
             disabled={locked}
             onCheckedChange={(checked) => {
               setDraft({ raw: draft.raw, key: crypto.randomUUID(), placement: checked ? current : undefined });
@@ -201,9 +209,17 @@ function BindingForm({
             }}
           />
           <bdi>
-            {m.chapter_edit_placement({ book: current.label, position: current.position || current.statement }, o)}
+            {m.chapter_edit_placement(
+              { book: current.label || m.subject_value_unlabelled({}, o), position: current.positionLabel },
+              o,
+            )}
           </bdi>
         </label>
+      )}
+      {title && needsPlacement && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {m.chapter_edit_confirm_placement({}, o)}
+        </p>
       )}
       {changedPlacement && <p role="alert">{m.chapter_edit_changed({}, o)}</p>}
       {result && (
@@ -215,12 +231,7 @@ function BindingForm({
               : m.candidate_invalid({}, o)}
         </p>
       )}
-      <Button
-        type="submit"
-        size="sm"
-        className="ui-control-sm justify-self-start"
-        disabled={!title || busy || changedPlacement}
-      >
+      <Button type="submit" size="sm" className="ui-control-sm justify-self-start" disabled={!canSubmit}>
         {uncertain ? m.correction_retry({}, o) : m.correction_submit({}, o)}
       </Button>
     </form>

@@ -26,6 +26,7 @@ import {
   catalogueLocaleModules,
   catalogueParaglideImports,
   catalogueParaglideRuntime,
+  liveParaglideRuntime,
   paraglideViteOptions,
 } from './scripts/paraglide-vite.ts';
 import { clientModuleSelectorEsm } from './scripts/client-module-esm.ts';
@@ -35,6 +36,8 @@ import { logWebStartupMemory, webStartupMemoryAdmitted } from './tests/native/na
 import {
   alignViteLockfileHashes,
   bindViteDepCacheAlign,
+  preparedWorkerHash,
+  webVitePreparedSsrHash,
   webViteClientOptimizeDepsFor,
   webViteSelectorShimAliases,
   webViteTestClientOptimizeDeps,
@@ -363,7 +366,6 @@ function webStartupEvidencePlugin(): Plugin {
 
 export default defineConfig((context) => {
   const viteCacheDir = process.env.WEB_VITE_CACHE_DIR;
-  if (viteCacheDir) alignViteLockfileHashes(viteCacheDir, appRoot);
   if (process.env[webViteWarmSsrEnvName] === '1') {
     return {
       ...(viteCacheDir ? { cacheDir: viteCacheDir } : {}),
@@ -380,6 +382,7 @@ export default defineConfig((context) => {
   const basemapProxy = geoBasemapProxy(process.env.REZICS_GEO_BASEMAP_PORT);
   const persistence = createWorkerPersistence('web', context, appRoot);
   const testRuntime = process.env.REZICS_TEST_RUNTIME === '1';
+  if (viteCacheDir && testRuntime) alignViteLockfileHashes(viteCacheDir, appRoot);
   const output = process.env.NATIVE_WEB_PREVIEW_ROOT;
   const catalogueOutput = output && output === process.env[catalogueWebOutputEnv];
   const releaseOutput = output && output === releaseWebOutput(process.env);
@@ -388,7 +391,9 @@ export default defineConfig((context) => {
   const previewEnv = previewRoot && (catalogueOutput || releaseOutput) ? { envDir: previewRoot } : {};
   const compactMessages =
     !testRuntime && (catalogueOutput || context.command === 'serve') && process.env[catalogueLocaleModules] === '1';
-  const paraglide = paraglideViteOptions(compactMessages);
+  const liveMessages = !testRuntime && !compactMessages && context.command === 'serve' && !context.isPreview;
+  const runtime = compactMessages ? catalogueParaglideRuntime : liveMessages ? liveParaglideRuntime : undefined;
+  const paraglide = paraglideViteOptions(compactMessages, liveMessages);
   const workerPlugin = cloudflare({
     viteEnvironment: { name: 'ssr' },
     inspectorPort,
@@ -435,6 +440,16 @@ export default defineConfig((context) => {
     ...(previewRoot ? { root: previewRoot, cacheDir: join(previewRoot, '.vite') } : {}),
     ...previewEnv,
     server: {
+      watch: {
+        // Catalogue edits invalidate the live groups through messageImports. Never watch
+        // thousands of generated files or index review-only inputs for a running site.
+        ignored: [
+          /[/\\]src[/\\]paraglide[/\\]messages(?:[/\\]|$)/,
+          /\.(?:test|stories)\.[cm]?[jt]sx?$/,
+          /[/\\]apps[/\\]web[/\\](?:\.storybook|src[/\\]stories|project\.inlang[/\\]cache)(?:[/\\]|$)/,
+          /[/\\]apps[/\\]web[/\\]\.temp[/\\](?:live-paraglide|storybook-paraglide|catalogue-paraglide)(?:[/\\]|$)/,
+        ],
+      },
       ...(process.env.ANDROID_OFFLINE_FIXTURE_NO_WATCH === '1' ? { watch: null, hmr: false } : {}),
       // The native stack binds 127.0.0.1 in an isolated network; publication tests prove a foreign Host never reaches page URLs.
       allowedHosts: process.env.WEB_DEV_ALLOW_ANY_HOST === '1' ? true : [],
@@ -489,7 +504,10 @@ export default defineConfig((context) => {
               name: 'web-vite-dep-cache-align',
               enforce: 'pre' as const,
               configureServer(server: { environments: Record<string, ViteDepCacheAlignEnvironment | undefined> }) {
-                return bindViteDepCacheAlign(viteCacheDir, server.environments);
+                if (testRuntime) return bindViteDepCacheAlign(viteCacheDir, server.environments);
+                const prepared = process.env[webVitePreparedSsrHash];
+                if (prepared && prepared === preparedWorkerHash(viteCacheDir, appRoot))
+                  return bindViteDepCacheAlign(viteCacheDir, { ssr: server.environments.ssr });
               },
             },
           ]
@@ -586,8 +604,9 @@ export default defineConfig((context) => {
         },
       },
       ...(testRuntime || compactMessages ? [] : [appMessagePlugin(appRoot, paraglide)]),
-      compactMessages ? catalogueParaglideImports(appRoot) : messageImports(appRoot),
-      generatedMessageSourceMaps(appRoot, compactMessages ? catalogueParaglideRuntime : undefined),
+      ...(runtime ? [catalogueParaglideImports(appRoot, runtime)] : []),
+      ...(compactMessages ? [] : [messageImports(appRoot, 'serve', runtime)]),
+      generatedMessageSourceMaps(appRoot, runtime),
       shareCardFontAssets(),
       immutableAssets(join(appRoot, 'public')),
       studioOfflineAssets(appRoot),

@@ -8,7 +8,7 @@ payloads that remain personal data. A retention purpose describes the store's op
 basis or permission for indefinite retention. “No deadline” means no enforced erasure deadline was found. Expiry
 of authority, a closed validity interval or a terminal flag does not itself erase a row. Except where noted, the
 [Access schema](../../db/access/schema.sql) has no account-deletion cascade. Auth has its
-[own inventory](../../../auth/README.md#native-erasure-and-custody); other domains decide their own data lifetimes.
+[own inventory](../../../auth/erasure.md#native-erasure-and-custody); other domains decide their own data lifetimes.
 
 Use the [participant contract](../../../../docs/deletion.md#access-and-auth-participants) to check the
 effect of each command. Presence in the inventory cannot establish final erasure.

@@ -68,15 +68,17 @@ export default defineConfig({
       },
       sidebar: [
         { slug: 'index', label: 'Handbook' },
-        ...products.map((group) => ({ collapsed: true, ...group })),
         { slug: 'engineering', label: 'Engineering reference' },
         {
           label: 'Design and architecture',
           collapsed: true,
           items: [
-            'engineering/overview',
             'engineering/product-model',
             'engineering/entity-analysis',
+            'engineering/benchmarks',
+            'engineering/book-discovery',
+            'engineering/overview',
+            'engineering/journeys',
             'engineering/scope',
             'engineering/architecture',
             'engineering/architecture/services',
@@ -90,6 +92,7 @@ export default defineConfig({
           items: [
             'engineering/contributing',
             'engineering/development',
+            'engineering/development/documentation',
             'engineering/development/local-stack',
             'engineering/development/feature-design',
             'engineering/development/verification',
@@ -98,6 +101,7 @@ export default defineConfig({
             'engineering/research',
           ],
         },
+        ...products.map((group) => ({ collapsed: true, ...group })),
       ],
     }),
   ],

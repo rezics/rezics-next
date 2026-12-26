@@ -32,7 +32,9 @@ an all-candidate fallback. Focused application/composition tests pin missing aut
 sparse Continue resume, the 20/160/6 bounds, retained real binding/forwarding, native producer refusals before I/O
 and the mounted Continue schema's identity with Library's schema; runtime proof stays with the existing Content walk. No extra
 stories. Destination kinds stay distinct union members; public summary and Continue schemas stay TypeBox objects.
-The mounted Feed page schemas stamp the Content contract page types so GET /v1/feedItems stays a closed route.
+Search and enrichment operate on provisional `FeedItem` rows. The mounted Feed schemas and `FeedPage`
+publish `PublishedFeedItem` rows. A discovery Subject requires `summary.about.revision` in both the generated
+client and the closed response schema. The last application boundary refuses a provisional row.
 [`feed-discovery.ts`](feed-discovery.ts) maps Search's delivered Subject/Account and public Collection, review and Realm summaries with
 exhaustive dispatch and exact route, kind and primary identity checks. It translates only the public
 `library/collection` key to `commerce/collection`. Realm and review retain `community/realm` and `content/review`. Unsupported or inconsistent variants fail the discovery lane without
@@ -43,12 +45,9 @@ Thread and post summaries add optional `author` (Accounts display name, handle a
 Projection consumes only the opening/post revision that passed native disclosure; one deduplicated page-level
 Accounts summary batch supplies at most 20 current identities with its own final checks. A missing summary
 omits `author`; withheld or empty text omits `excerpt`. No author IDs, ratings or per-row enrichment are added.
-Excerpts collapse native document whitespace and count at most 160 Unicode code points, stopping before a
-whole grapheme would exceed the cap. Home uses these fields without a second content or identity request.
-Selected creative works can add [work recommendations](feed-delivery.md#work-recommendations).
-`prepareFeedRecommendations` combines current author and artwork observations with the exact About revision
-using the shared Post publication reader. Body checks include the selected work in the revision's Subject IDs.
-Only the requested revision can supply a body. An unavailable optional field leaves the work and its actions usable.
+The [Feed delivery contract](feed-delivery.md#selection-and-native-summaries) defines each opening,
+its exact revision and its photos. [Subject introductions](feed-delivery.md#subject-introductions) require
+a current selected Global About Post and apply to every Subject type.
 
 The [feed contract](feed-publication.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.

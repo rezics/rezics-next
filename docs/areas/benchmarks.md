@@ -18,8 +18,11 @@ releases. [Public scope](../scope.md) governs availability.
 
 ## Ownership
 
-Semantic owns catalogue definitions and entry points. Content owns reports, task versions, runs
-and disclosure. Web owns contribution and comparison. The worker can supply additional measurements.
+Semantic owns catalogue definitions and entry points. Content owns [report intake](../../services/kernel/src/content/benchmark-reports/ingestion.ts),
+[disclosure](../../services/kernel/src/content/benchmark-reports/disclosure.ts) and
+[measurement comparison](../../packages/document/src/benchmark-reports.ts). Task versions, runs
+and voting have a [separate contract](../../packages/document/src/benchmark-tasks.ts). Web presents
+each source and the comparison. The worker can supply additional measurements.
 
 ## Dependencies
 

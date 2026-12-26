@@ -140,7 +140,7 @@ export const registerChapters = [
   nightReview,
 ];
 
-export async function createIllustrativeBookBody(document: DocumentSnapshot, postId: string, revisionId: string) {
+export async function createIllustrativeBookDocument(document: DocumentSnapshot, revisionId: string) {
   let block = 0;
   // A fixture revision represents published bytes, including its paragraph identities.
   const identify = (node: DocumentNode): DocumentNode => ({
@@ -158,7 +158,12 @@ export async function createIllustrativeBookBody(document: DocumentSnapshot, pos
     authorId: illustrativeBookIds.author,
     licence: 'CC-BY-4.0',
   };
-  return { exact: { postId, revisionId, sha256 }, exactDocument };
+  return exactDocument;
+}
+
+export async function createIllustrativeBookBody(document: DocumentSnapshot, postId: string, revisionId: string) {
+  const exactDocument = await createIllustrativeBookDocument(document, revisionId);
+  return { exact: { postId, revisionId, sha256: exactDocument.sha256 }, exactDocument };
 }
 
 function illustrativeBody(markdown: readonly string[], postId: string, revisionId: string) {

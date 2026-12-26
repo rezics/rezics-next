@@ -166,8 +166,8 @@ container and volume names can be isolated with `KERNEL_DATABASE_CONTAINER`, `KE
 
 `seed:dev` fetches the pinned Bangumi Archive release and a VNDB dump, verifies them, extracts source tables and seeds
 Kernel over loopback HTTP. Later runs reuse the dump cache; state and the import report stay under
-`.temp/cross-media-seed/`. The cache defaults to `/home/edge/projects/rezics/rezics-datasets/dumps/`;
-set `REZICS_DATASETS_DUMP_CACHE` to choose another location. Bangumi is pinned by URL and SHA-256.
+`.temp/cross-media-seed/`. Set `REZICS_DATASETS_DUMP_CACHE` when the [default dump path](../../scripts/datasets/dump-pins.ts)
+is unavailable. Bangumi is pinned by URL and SHA-256.
 
 Decision: `seed:dev` uses the exact November 4 VNDB snapshot, ignoring other manifest-selected dumps and never
 substituting a rotated archive. General VNDB acquisition retains its rotating-dump behavior.

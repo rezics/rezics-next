@@ -239,8 +239,8 @@ its five existing suites: `scoped-work-context`, `members-native-scope`,
 Preserve original opaque evidence, one original client, current owner and deadline, the three-attempt limit,
 current authorization and source checks, and native consumption before the tracked transaction. Drain and release
 exactly once, including terminal release after useful-work expiry; preserve same-client rollback and native caps.
-History and Work bind their execution adapters at service roots ([History](../history/README.md#selected-native-executor-binding),
-[Work](../work/README.md#selected-execution-producer)). No cross-owner mutable quote, refill, price profile, second consumer or new writer is authorized.
+History and Work bind their execution adapters at service roots ([History](../history/docs/identity.md#selected-native-executor-binding),
+[Work](../work/docs/selected-runtime.md#selected-execution-producer)). No cross-owner mutable quote, refill, price profile, second consumer or new writer is authorized.
 
 The [architecture](../../../../docs/architecture.md#modules-and-boundaries) owns permission-core purity, public
 edges and adapter direction; [verification](../../../../docs/development/verification.md#capability-evidence)

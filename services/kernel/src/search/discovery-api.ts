@@ -222,6 +222,11 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
+  /** Content owns this Home-only reader check. A query hint never authorizes a placement. */
+  feedIntroductions?: Readonly<{
+    scope: 'subjects' | 'mixed';
+    select(ids: readonly string[]): Promise<ReadonlySet<string>>;
+  }>;
   /** Only the owner of an authenticated Feed position supplies a live keyset. */
   feedWindow?: Readonly<{
     after?: string;
@@ -266,6 +271,8 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
+    /** Root of the private Home candidate population, independent of reader and ranking. */
+    feedIntroductions?: 'subjects' | 'mixed';
     /** Internal Feed order on the same identifier index. */
     descendingId?: true;
     /** Worker enrollment also proves intrinsic name order on this physical population. */

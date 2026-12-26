@@ -66,7 +66,7 @@ Check native platform protection separately from Web PRF and unsupported-client 
 
 ## Reproduce the candidate
 
-The independent [Vault Storybook](../../apps/vault/README.md#explore-vault-in-storybook)
+The independent [Vault Storybook](../../apps/vault/development.md#explore-vault-in-storybook)
 shows the manager with synthetic device, conflict, sharing and history states. It exercises
 UI choices in memory. Device sync and persistence evidence comes from the client walks below.
 
@@ -141,7 +141,7 @@ serial and the Android emulator property before starting the app. It uses a temp
 port to the private fixture and a debuggable WebView. It leaves the synthetic profile in the
 emulator. Delete the disposable emulator after the walk.
 
-With the [mobile prerequisites](../../apps/vault/README.md#run-on-a-phone) and the emulator
+With the [mobile prerequisites](../../apps/vault/development.md#run-on-a-phone) and the emulator
 running, set `VAULT_ANDROID_SERIAL` to its exact `emulator-N` serial. Use the port of its
 ADB server for `ANDROID_ADB_SERVER_PORT` (default 5037). Run the following from the root.
 

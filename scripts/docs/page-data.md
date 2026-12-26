@@ -106,7 +106,7 @@ A scoped bearer’s actual 403 remains an API result. Other native reads retain
 their identity token path. Browser sign-in remains independent. See
 [Access](../../services/kernel/src/access/authorization-contract.md#grant-rule),
 [Accounts](../../docs/accounts/access.md#effective-permission) and
-[Auth’s Website client](../../services/auth/README.md#website-client).
+[Auth’s Website client](../../services/auth/website.md#website-client).
 
 [Focused Chromium fixtures](../page-data-check.test.ts) exercise redirects,
 reader state, pending browser calls, missing mounts and member sign-in. The

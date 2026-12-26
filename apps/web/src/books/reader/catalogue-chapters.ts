@@ -22,6 +22,19 @@ export type ChapterPlacement = {
 export type ChapterSeek = { position: string; subject?: string | undefined; statement?: string | undefined };
 export type ChapterWindow = { items: ChapterPlacement[]; next: string | null };
 
+/** Ordinals distinguish controls that would have the same caption. They
+ * are local to this displayed list and never enter an address or a match. */
+export function placementOrdinals(
+  rows: readonly (Pick<ChapterPlacement, 'label' | 'position' | 'statement'> & { volume?: string | undefined })[],
+) {
+  const numbers = new Map<string, number>();
+  const groups = Map.groupBy(rows, (row) => JSON.stringify([row.volume, row.label, row.position]));
+  for (const group of groups.values()) {
+    if (group.length > 1) group.forEach((item, i) => numbers.set(item.statement, i + 1));
+  }
+  return numbers;
+}
+
 function placement(
   statement: Stmt | null | undefined,
   summary: { id: string; type: string; label?: { value: string; language: string } | null } | null | undefined,
@@ -103,6 +116,9 @@ export async function chapterWindow(
   const result = inverse ? await subject.links.get(options) : await subject.relations.get(options);
   if (result.status !== 200 || !result.data) return null;
   const page = result.data;
+  // An inverse list that is still catching up cannot establish a standalone
+  // Chapter or a unique parent for a reading. Retry it like hosted discovery.
+  if (inverse && !page.freshness?.caught_up) return null;
   if (('links' in page ? page.links : page.relations).length > chapterWindowSize) return null;
   if (page.next !== null && (!page.next || page.next === cursor || page.next.length > 8192)) return null;
   const items =

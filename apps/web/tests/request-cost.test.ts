@@ -73,7 +73,19 @@ function homeFeed(size: number, limit: number): FeedPage {
         source: 'discovery',
         key: { owner: 'semantic', kind: type, route: 0, id },
         occurredAt: null,
-        summary: { id, type, types: [type], label, creativeWork: true, cover: null },
+        summary: {
+          id,
+          type,
+          types: [type],
+          label,
+          creativeWork: true,
+          cover: null,
+          about: {
+            language: 'en',
+            text: 'The opening.',
+            revision: { postId: contentId(600 + i), revisionId: contentId(700 + i) },
+          },
+        },
         destination: { kind: 'subject', id, title: label.value },
       };
     }),

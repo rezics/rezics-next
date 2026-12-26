@@ -34,14 +34,14 @@ import type {
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
   CopyWorkSearchEvidencePort,
-  WorkIntroduction,
+  SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 import {
   createListWorkPlanner,
   prepareListWorkContext,
   listWorkTargets,
   finishListWorkContext,
-  workIntroduction,
+  subjectIntroduction,
   type WorkTarget,
 } from './list-presentation-work-context.ts';
 import { activeRelease, verifiedBaseRelease } from './definition-release-read.ts';
@@ -74,6 +74,7 @@ import openingFloorsSQL from './list-presentation-opening-floors.sql';
 import subjectsSQL from './list-presentation-subjects.sql';
 import relationsSQL from './list-presentation-relations.sql';
 import relationCheckpointHoldersSQL from './list-relation-checkpoint-holders.sql';
+import pristineBooksSQL from './list-pristine-books.sql';
 import provenanceSQL from './list-presentation-provenance.sql';
 
 type Dependencies = CopyWorkListPresentationDependencies;
@@ -402,13 +403,8 @@ async function observeSubjects(
           if (header.redirect || !needsFacts(header.id)) return [];
           const type = release.types[header.type];
           if (!type) unready();
-          const plan = workPlan?.(header.type);
-          return [
-            ...new Set([
-              ...(plan?.introduction ?? type.listPresentation?.keyFacts ?? []),
-              ...(plan ? [...plan.creators, ...plan.relations, ...plan.dates] : []),
-            ]),
-          ].map((property) => ({
+          const properties = workPlan?.(header.type).properties ?? type.listPresentation?.keyFacts ?? [];
+          return properties.map((property) => ({
             route: routeOf(header.id)!,
             id: header.id,
             property,
@@ -490,22 +486,31 @@ async function observeSubjects(
           // Subject's write position, and verify any uncovered suffix once per home on this snapshot.
           const relationSubjects = new Set(relations.map(({ id }) => id));
           const behind = new Map<number, ProjectionSuffix>();
+          const unbased: string[] = [];
           for (const { header } of visible.values()) {
             if (!relationSubjects.has(header.id)) continue;
             const home = partitionOf(routeOf(header.id)!);
             const epoch = partitions.get(home)!.epoch;
             const checkpoint = byHome.get(home);
-            if (
-              !checkpoint ||
-              checkpoint.epoch !== epoch ||
-              header.source_epoch !== epoch ||
-              header.source_position === null
-            )
-              unready();
+            if (!checkpoint || checkpoint.epoch !== epoch) unready();
+            if (header.source_epoch === null && header.source_position === null) {
+              if (header.type !== 'schema:Book' || header.revision !== 1 || !absent.has(header.id)) unready();
+              unbased.push(header.id);
+              continue;
+            }
+            if (header.source_epoch !== epoch || header.source_position === null) unready();
             const after = BigInt(checkpoint.position);
             const through = BigInt(header.source_position);
             if (through > (behind.get(home)?.through ?? after))
               behind.set(home, { partition: home, epoch, after, through });
+          }
+          if (unbased.length) {
+            const verified = await nativeSourceQuery(client, pristineBooksSQL, {
+              routes: unbased.map((id) => routeOf(id)!),
+              ids: unbased,
+            });
+            const pristine = new Set(verified.map(({ id }) => id));
+            if (unbased.some((id) => !pristine.has(id))) unready();
           }
           if (behind.size) preparedHeads = undefined;
           if (behind.size && !(await readUnaffectingProjectionSuffixes(client, [...behind.values()], linksUnaffected)))
@@ -528,7 +533,7 @@ async function observeSubjects(
         const workCandidates = new Set<string>();
         if (workPlan)
           for (const [id, subjectLocators] of Map.groupBy(locators, (row) => row.id)) {
-            const plan = workPlan(visible.get(id)!.header.type);
+            const plan = workPlan(visible.get(id)!.header.type).work;
             if (!plan) continue;
             for (const group of ['creators', 'relations'] as const)
               for (const row of subjectLocators.filter((row) => plan[group].includes(row.property)).slice(0, 4))
@@ -779,7 +784,7 @@ function representable(fact: FactRow, release: Release): CopyWorkIndexedStatemen
 async function readListOpening(
   deps: Dependencies,
   valid: string[],
-  workContextRequested: boolean | 'recommendation',
+  workContextRequested: boolean | NonNullable<CopyWorkListPresentationOptions['recommendation']>,
   evidence: CopyWorkSearchEvidencePort,
   summaryOpening?: NonNullable<ReturnType<typeof currentBookSummaryListOpening>>,
 ) {
@@ -799,7 +804,12 @@ async function readListOpening(
       : { active: await observeListRelease(deps), floors: undefined };
   if (!active) unready();
   const workPlan = workContextRequested
-    ? createListWorkPlanner(active.release, active.digest, evidence, workContextRequested === 'recommendation')
+    ? createListWorkPlanner(
+        active.release,
+        active.digest,
+        evidence,
+        workContextRequested === true ? undefined : workContextRequested,
+      )
     : undefined;
   let observedMapping: Awaited<ReturnType<typeof observeListIdentityMappingsInSnapshot>> | undefined;
   let guard: MappingGuard | undefined;
@@ -1570,8 +1580,7 @@ async function prepareListPresentation(
       admittedTerminals,
       sources,
     } =
-      preparedOpening ??
-      (await readListOpening(deps, valid, options.recommendation ? 'recommendation' : workContextRequested, evidence));
+      preparedOpening ?? (await readListOpening(deps, valid, options.recommendation ?? workContextRequested, evidence));
     const admitted = valid.filter((id) => sources.get(id) !== null);
     const originalMapping = observedMapping ?? (await observeListMappings(deps, admitted));
     const mapping = originalMapping.mappings;
@@ -1594,7 +1603,7 @@ async function prepareListPresentation(
         : await readSelectionOwners(deps, accountIds, sourceTuples);
     if (accountIds.some((id) => !authorStates.has(id))) unready();
     const liveAccount = (id: string | null) => id === null || authorStates.get(id)?.state !== 'deleted';
-    const introductions = new Map<string, WorkIntroduction>();
+    const introductions = new Map<string, SubjectIntroduction>();
     const workDrafts = new Map<string, ReturnType<typeof prepareListWorkContext>>();
     const workInputs = new Map<string, { allowed: FactRow[]; withheld: Set<string>; type: string }>();
     const projected = new Map(
@@ -1620,11 +1629,12 @@ async function prepareListPresentation(
           const value = representable(fact, active.release);
           return value ? [value] : [];
         });
-        if (workPlan) {
-          if (options.recommendation && sources.has(id) && !subject.header.redirect) {
-            const pin = workIntroduction(allowed, withheld, languages);
+        if (options.recommendation === 'introductions') {
+          if (sources.get(id) && !subject.header.redirect && liveAccount(subject.header.account)) {
+            const pin = subjectIntroduction(allowed, withheld, languages);
             if (pin) introductions.set(id, pin);
           }
+        } else if (workPlan) {
           if (retain) workInputs.set(id, { allowed, withheld, type: subject.header.type });
           workDrafts.set(
             id,

@@ -1,6 +1,6 @@
 # Sessions, suspension and deletion
 
-[Account rules](../accounts.md) · [Security and sessions](../../apps/auth/README.md#security) ·
+[Account rules](../accounts.md) · [Security and sessions](../../apps/auth/security.md#security) ·
 [Get your data before leaving](../products/platform/accounts.md#get-your-data-before-leaving)
 
 A session names one actor. To diagnose a refusal, check the session, the account’s authentication
@@ -76,7 +76,7 @@ the native approval and admission ports and the owned Auth pool lifetime. Servin
 The fixed `rezics-auth-account-operations` client has two profiles, `organization:create` and
 `account:delete`, with their deduplicated union as its ceiling. Login stays scope-empty. Website scopes
 cannot expand it. The initiating account, operation key and body and normal confirmation survive
-step-up and bind to fresh approval. The [client inventory](../../services/auth/README.md#security-and-deletion-preflight-inventory)
+step-up and bind to fresh approval. The [client inventory](../../services/auth/private-reads.md#security-and-deletion-preflight-inventory)
 and [developer console](../../apps/auth/developers.md) have dedicated transports. Other operations need
 their own adopted page transport. A native method or descriptor alone cannot establish a browser flow.
 
@@ -182,8 +182,8 @@ operation client retain their exact party/scope-set contract.
 [consent-erasure]: ../../services/auth/src/consent-erasure.ts
 [access-revocation]: ../../services/kernel/src/access/authentication-contract.md#session-revocation
 [access-deletion]: ../../services/kernel/src/access/erasure-contract.md#account-deletion-policy
-[auth-claims]: ../../services/auth/README.md#kernel-claim-and-verification-contract
-[auth-http]: ../../services/auth/README.md#public-http-contract
-[auth-refresh]: ../../services/auth/README.md#refresh-families-provider-patch
-[auth-website]: ../../services/auth/README.md#website-client
-[auth-host]: ../../services/auth/README.md#ordinary-native-host-assembly
+[auth-claims]: ../../services/auth/protocol.md#kernel-claim-and-verification-contract
+[auth-http]: ../../services/auth/protocol.md#public-http-contract
+[auth-refresh]: ../../services/auth/website.md#refresh-families-provider-patch
+[auth-website]: ../../services/auth/website.md#website-client
+[auth-host]: ../../services/auth/configuration.md#ordinary-native-host-assembly

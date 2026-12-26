@@ -206,7 +206,7 @@ resolution; actual source registration and RecordBindings claim/journal APIs;
 the existing archived projection, provenance and investigation report.
 
 Reference source was read at
-`/home/edge/projects/rezics/rezics-next/.reference/shelves/bangumi-server`, revision
+`.reference/shelves/bangumi-server`, revision
 `1997713eafc51487cbea705b37011442f35539fa`, using the read-only reference index:
 `openapi/components/subject_v0.yaml`, `subject_cat_book.yaml`,
 `internal/model/subject_type.go`, `internal/tag/domain.go`,

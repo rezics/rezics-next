@@ -1,26 +1,31 @@
-import { artworkAspectRatio } from '@rezics/composition/display';
-import { usableCoverVariants } from '@rezics/ui/cover';
+import type { ReactNode } from 'react';
+import { FeedCardHeader } from './thread-card-menu';
 import { cn } from '@rezics/ui/utils';
 import { bookReadLink } from '../../books/reader/book-link';
 import { continueProgress } from '../../library/continue-source';
 import { shelfProgress } from '../../library/progress-label';
-import { coverOf } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import { feedConversationActivity, formatConversationReplyCount } from '../../threads/activity';
-import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
+import {
+  feedSubjectAbout,
+  homeFeedDestination,
+  homeFeedTitle,
+  homeSubjectTitleLanguage,
+} from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
 import { FeedCardAccount, FeedCardByline, feedPostByline, WorkByline } from './card-attribution';
 import {
-  FeedCardContext,
   FeedCardParentContext,
   FeedCardPreview,
   FeedCardSubjectContext,
-  FeedCardVisual,
+  feedCardVisual,
+  feedCardText,
+  feedPostRevision,
   feedCardKind,
-  feedCardLabel,
+  feedCardKindLabel,
 } from './card-presentation';
 import type { FeedActionBarProps } from './action-bar';
 import { admittedFeedWorkId } from './home-work-library/contract';
@@ -42,10 +47,11 @@ export function homeFeedItemPresentation(
   item: FeedItem,
   locale: string,
   origin?: FeedActionBarProps['origin'],
-  { leadWork, mixed, now }: { leadWork: boolean; mixed: boolean; now?: string } = { leadWork: false, mixed: true },
+  { menu, now }: { menu?: ReactNode; now?: string } = {},
 ): FeedItemPresentation {
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
+  const titleLang = homeSubjectTitleLanguage(item);
   const details = homeFeedDestination(item, locale);
   const summary = item.summary;
   const workId = admittedFeedWorkId(item);
@@ -60,28 +66,29 @@ export function homeFeedItemPresentation(
   const kind = feedCardKind(item);
   const conversation = item.destination.kind === 'thread' || item.destination.kind === 'post';
   const byline = feedPostByline(item, locale);
-  const recommendation = item.source !== 'continue' && workId !== undefined;
-  const cover = recommendation && 'label' in summary ? coverOf(summary) : null;
-  const ratio = cover && !cover.withheld ? artworkAspectRatio(cover) : undefined;
-  const wide = ratio !== undefined && ratio >= 1.25;
-  // Extreme artwork still fits inside an ordinary row. A withheld image keeps its compact reveal control.
-  const frame = ratio === undefined ? undefined : ratio < 0.5 ? '1:2' : ratio > 3 ? '3:1' : 'artwork';
-  const illustration =
-    (kind === 'collection' && !href) || (recommendation && !usableCoverVariants(cover?.variants).length)
-      ? undefined
-      : FeedCardVisual({ item, title, wide, frame });
-  const visual = wide ? undefined : illustration;
+  const about = feedSubjectAbout(item);
+  const revision = feedPostRevision(item);
+  const photos = about?.photos ?? ('photos' in summary ? summary.photos : undefined);
+  const bodyKey = JSON.stringify([origin?.key, item.id, revision?.postId, revision?.revisionId, about?.language]);
+  const visual = kind === 'collection' && !href ? undefined : feedCardVisual(item, title);
+  const subject = item.destination.kind === 'subject' && 'label' in summary;
+  const named = !subject || !!summary.label?.value.trim();
+  const hasIdentity = named || !!visual || (subject && !!summary.authors?.length);
+  // Replies inherit the thread's headline. Only the opening can introduce an authored question.
+  const opening = feedCardText(item);
+  const showHeadline =
+    item.destination.kind === 'thread' &&
+    'title' in summary &&
+    !!summary.title?.trim() &&
+    (!opening || ('question' in summary && summary.question && !opening.trimStart().startsWith(title.trim())));
   const linkPreview =
-    href && !conversation && !recommendation && kind !== 'collection'
+    href && !conversation && !about && named && kind !== 'collection'
       ? {
           title,
           lang: 'label' in summary ? summary.label?.language : undefined,
-          subtitle: 'handle' in summary && summary.handle ? `@${summary.handle}` : feedCardLabel(item, locale, kind),
+          subtitle: 'handle' in summary && summary.handle ? `@${summary.handle}` : feedCardKindLabel(kind, locale),
           description: 'address' in summary ? summary.summary : undefined,
-          visual:
-            'label' in summary
-              ? summary.cover && !coverOf(summary)?.withheld && visual
-              : 'avatar' in summary && summary.avatar && visual,
+          visual: 'avatar' in summary ? visual : undefined,
         }
       : undefined;
   const parentContext = 'parentContext' in summary ? summary.parentContext : undefined;
@@ -98,6 +105,7 @@ export function homeFeedItemPresentation(
   return {
     'data-feed-id': item.id,
     'data-feed-source': item.source,
+    'data-feed-card-kind': kind,
     ...(href === undefined ? {} : { href }),
     title,
     ...(read
@@ -106,44 +114,61 @@ export function homeFeedItemPresentation(
         ? { primaryLinkLabel: `${title} · ${byline}` }
         : {}),
     linkPreview,
-    ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
-    ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
+    ...(titleLang && { titleLang }),
     railPlacement: 'below',
-    ...(recommendation && visual ? { previewPlacement: 'below' as const } : {}),
+    density: 'compact',
     className: cn(
-      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 wrap-anywhere sm:py-4 [&_[data-content-item-slot=title]]:text-pretty [&_[data-content-item-slot=title]]:font-bold',
-      '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
-      visual &&
-        !recommendation &&
-        '@min-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-2 @min-[32rem]/content-item:[&_:has(>[data-content-item-slot=actions])]:col-auto',
-      visual &&
-        kind === 'collection' &&
-        'grid grid-cols-[auto_minmax(0,1fr)] gap-y-2 [&>div:has([data-content-item-slot=title])]:contents ' +
-          '@max-[32rem]/content-item:[&_div:has(>[data-content-item-slot=title])]:contents ' +
-          '@max-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-3 ' +
-          '@max-[32rem]/content-item:[&_[data-content-item-slot=context]]:mb-0 ' +
-          '@max-[32rem]/content-item:[&_[data-content-item-slot=metadata]]:mt-0 ' +
-          '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:col-span-full ' +
-          '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:mt-0',
-      recommendation && '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=title]]:line-clamp-4',
-      recommendation && visual && '@max-[22rem]/content-item:[&_[data-content-item-slot=title]]:text-lg',
-      leadWork && !recommendation
-        ? 'sm:gap-x-5 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight @min-[32rem]/content-item:[&_[data-content-item-slot=title]]:text-[1.75rem]'
-        : !conversation &&
-            'sm:gap-x-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
+      'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] wrap-anywhere [--action-fill:transparent]',
+      '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=preview]]:mt-1.5 [&_[data-content-item-slot=metadata]]:mt-1',
+      '[&_[data-content-item-slot=title]]:text-[15px] [&_[data-content-item-slot=title]]:text-foreground [&_[data-content-item-slot=title]]:font-medium',
+      '[&_:has(>[data-content-item-slot=actions])]:mt-1.5 @max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
+      !hasIdentity && '[&_[data-content-item-slot=preview]]:mt-0',
     ),
-    visual,
-    context: (
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
-        <FeedCardContext item={item} kind={kind} locale={locale} mixed={mixed} />
-        {recommendation && <WorkByline item={item} locale={locale} />}
-        {conversation && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <FeedCardByline item={item} locale={locale} now={now} />
+    context: (heading) => {
+      const hidden = <div className="sr-only">{heading}</div>;
+      if (!hasIdentity) return hidden;
+      return (
+        <>
+          <FeedCardHeader menu={menu}>
+            <div className="flex min-w-0 items-center gap-2">
+              {conversation ? (
+                <FeedCardByline item={item} locale={locale} now={now} />
+              ) : (
+                <>
+                  {visual && (
+                    <div data-content-item-slot="visual" className="shrink-0">
+                      {visual}
+                    </div>
+                  )}
+                  {named ? (
+                    <div className="min-w-0 [&_[data-content-item-slot=title]]:truncate">{heading}</div>
+                  ) : (
+                    hidden
+                  )}
+                  {subject && <WorkByline item={item} locale={locale} />}
+                </>
+              )}
+            </div>
+          </FeedCardHeader>
+          {conversation && (showHeadline ? <div className="mt-1">{heading}</div> : hidden)}
+        </>
+      );
+    },
+    actions:
+      !hasIdentity && href ? (
+        <>
+          <a
+            href={href}
+            data-slot="feed-open-subject"
+            className="ui-touch-target ms-auto rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.inbox_notice_open_subject({}, options)}
+          </a>
+          <div className="contents" data-slot="feed-card-menu">
+            {menu}
           </div>
-        )}
-      </div>
-    ),
+        </>
+      ) : null,
     metadata: (
       <>
         {kind === 'account' && <FeedCardAccount item={item} locale={locale} />}
@@ -175,12 +200,11 @@ export function homeFeedItemPresentation(
     ),
     preview: (
       <>
-        {(!publicOwner || href) && <FeedCardPreview key={origin?.key} item={item} locale={locale} />}
-        {wide && illustration}
+        {(!publicOwner || href) && <FeedCardPreview key={bodyKey} item={item} locale={locale} />}
         {kind === 'collection' && <HomeCollectionPreview item={item} locale={locale} />}
-        {href && 'photos' in summary && summary.photos?.length ? (
-          <div className="mt-2">
-            <PostImageGallery images={summary.photos} href={href} locale={locale} />
+        {href && photos?.length ? (
+          <div className="[&:not(:first-child)]:mt-2">
+            <PostImageGallery key={bodyKey} images={photos} locale={locale} />
           </div>
         ) : null}
         <FeedCardParentContext key={parentKey} item={item} locale={locale} {...(origin ? { origin } : {})} />

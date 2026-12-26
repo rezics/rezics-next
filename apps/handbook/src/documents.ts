@@ -37,9 +37,10 @@ export function sourceURL(path: string, tree = false) {
 
 function route(file: string): string | undefined {
   if (!file.endsWith('.md')) return;
+  if (file === 'docs/products/index.md') return 'products';
   if (file.startsWith(productRoot)) return file.slice(productRoot.length, -3);
   if (file === 'CONTRIBUTING.md') return 'engineering/contributing';
-  if (file === 'docs/README.md') return 'engineering/overview';
+  if (file === 'docs/README.md') return 'index';
   if (file === 'docs/reference.md') return 'engineering';
   if (file === 'docs/architecture/README.md') return 'engineering/architecture/modules';
   // Preserve the workspace path for source references, including nested modules.
@@ -82,7 +83,7 @@ for (const [file, slug] of pages) {
   contracts.set(slug, owner);
 }
 
-const productPages = new Set(['index', ...products.flatMap((group) => group.items)]);
+const productPages = new Set(products.flatMap((group) => group.items));
 for (const [path, slug] of pages) {
   if (path.startsWith(productRoot) && !productPages.has(slug)) throw new Error(`Choose a navigation group for ${path}`);
 }

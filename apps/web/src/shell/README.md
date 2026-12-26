@@ -31,6 +31,10 @@ The historical [failed retry](https://storybook.rezics.com/?path=/story/pages-sh
 The [old CSP canvas](https://storybook.rezics.com/?path=/story/patterns-app-shell-csp-rendering--navigation)
 remains available. Review current shell navigation in [App Shell](https://storybook.rezics.com/?path=/story/patterns-app-shell--signed-out).
 
+If the browser cannot fetch a lazy module during navigation, **Try again** reloads the current document
+once per click. The browser keeps the address and the previous reading entry for Back. Other failures
+use the ordinary route retry with its existing session, deadline and refusal checks.
+
 ## Global sidebar
 
 The desktop rail and phone drawer share Home, Browse by type, Discussions, signed-in Feeds and Library,
@@ -222,7 +226,7 @@ requiring a path change. Branch disclosure, paging, More, Retry and organization
 Document rows select their canvas; publication inclusion choices belong to the central publication section.
 No label or generic button implies selection.
 
-Apply the shared [navigation and working-context rules](../../../../packages/ui/README.md#navigation-selection-and-working-context):
+Apply the shared [navigation and working-context rules](../../../../packages/ui/docs/overlays.md#navigation-selection-and-working-context):
 current rows, independent branch disclosure and contextual actions remain distinct on desktop and phone. Native
 list/disclosure semantics are sufficient for these document destinations. Preserve visible, connected current focus
 targets and the consumer's subsequent manual focus; a closed or replaced navigation host cannot reclaim focus.

@@ -126,6 +126,8 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     await act(async () => user.click(inspect));
     let dialog = window.document.body.querySelector<HTMLElement>('[data-slot="dialog-content"]')!;
     let inspected = dialog.querySelector<HTMLImageElement>('[data-slot="document-image-inspection-stage"] img')!;
+    await act(async () => replace({ readerKey: 'reader-a', post, media: structuredClone(media) }));
+    expect(window.document.body.querySelector('[data-slot="dialog-content"]')).toBe(dialog);
     const largestDelivered = selectDocumentImageInspectionVariant(image)!;
     expect(inspected.getAttribute('src')).toBe(largestDelivered.src);
     expect(dialog.textContent).toContain(longAlt);

@@ -75,9 +75,16 @@ The [persisted Back case](./native-profile-collection-bfcache.host.test.ts) uses
 fixture helpers with one owner login and one independent anonymous context in the same case-owned full Chromium
 process. For that launch it omits only Playwright's `--disable-back-forward-cache` through `ignoreDefaultArgs`.
 Prebuild the production Worker and client to exclude Vite's development WebSocket. The case checks the compiled
-entry and absence of the Vite client on all three hydrated documents. It records socket counts, cache policy
-and anonymous locale cookie renewal without changing browser activity or retaining cookie values.
-The cold Back and old-cursor case retains its own selector.
+entry and absence of the Vite client on all three hydrated documents. It records the browser version, socket
+counts, document policy, no-store Fetch/XHR responses per Profile and anonymous locale cookie renewal.
+It keeps cookie values out of evidence. The cold Back and old-cursor case retains its own selector.
+
+Check eligibility before repeating a cold result. [Chrome's no-store rules](https://developer.chrome.com/docs/web-platform/bfcache-ccns)
+exclude a no-store document that also receives a no-store Fetch or XHR response. Web serves
+[Profile reads](../../src/features/pages/agent-actions.ts) and [session reads](../../src/session/query.ts)
+under that policy. A cookie change can independently exclude a return. Expiry movement alone does not
+identify the cause. Keep these reads, cookies and response policies intact. Use a browser that can restore
+both original documents under these conditions.
 
 ```sh
 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
@@ -94,19 +101,22 @@ NATIVE_WEB_BUNDLED_CLIENT=prebuild \
    public. Return with browser Back in the same anonymous tab. Check the named view on the first return and the
    overview preview on the next return if its original entry is reached.
 3. Instrument each original anonymous document before navigation. Record its document token, the restored URL and
-   the genuine top-level `pageshow` event. Evaluate disclosure only when a trusted event on that same document has
-   `persisted === true`. Capture the old row, its description or overview preview, and the old Next control at
-   restoration and after the first rendering opportunity. Retain the settled result and any publication reread or
+   the trusted top-level `pagehide` and `pageshow` events. Only `pageshow.persisted === true` on the original
+   document confirms restoration. Sample the old row, its description or overview preview, and the old Next
+   control at restoration and on each animation frame until assessment. Keep the first two frame samples
+   and any later exposure. Retain the settled result and any publication reread or
    redirect before any probe-driven reload or navigation. [Page transition event](https://html.spec.whatwg.org/multipage/nav-history-apis.html#dom-pagetransitionevent-persisted)
 4. After sampling the returns, reopen the exact public Collection link. Verify HTTP 200 and the same visible title
    and description.
 
 Record a verdict per original document. A stale row, preview or Next control that remains visible or actionable
 reproduces stale presentation on a confirmed restore. With the controls satisfied, absence of those surfaces at
-the first rendered observation and after settling clears the exercised document. Settlement requires the original
-document to show the hydrated Profile overview at its exact address with the owner's heading and no pending Profile
-read. A cold return, a missing event or a different document leaves the BFCache question open. The case records
-this as `INCONCLUSIVE` and exits nonzero. Each Back captures Chromium's `Page.backForwardCacheNotUsed` reasons
+every sampled frame through settlement clears the exercised document. Settlement requires the original
+document to show the hydrated Profile overview with the owner's heading and no pending Profile read.
+The withdrawn named view must reach the exact [unavailable-view fallback](../../src/accounts/public-profile/page-read.ts)
+with `?viewUnavailable=1`. Back to the original overview must retain its bare Profile address.
+A cold return, a missing event or a different document leaves the BFCache question open. The case
+records this as `INCONCLUSIVE` and exits nonzero. Each Back captures Chromium's `Page.backForwardCacheNotUsed` reasons
 alongside navigation timing's `notRestoredReasons` when supplied, including across a server redirect.
 Retain event-time markup as a diagnostic and use the rendered or actionable state to establish exposure. Keep
 this receipt separate from cold Back evidence.

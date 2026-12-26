@@ -43,7 +43,7 @@ profile. Starting the same collection after removal requires collecting the file
 
 ## Headless host
 
-With the desktop closed, the [headless host](../../apps/launcher/README.md#headless-launcher-host)
+With the desktop closed, the [headless host](../../apps/launcher/host.md)
 can use the same collections. It never opens a link. Start from a [Thunderstore share](thunderstore.md#receive-a-shared-profile) or
 [portable game profile](game-profiles.md#reconstruct-mods). Keep the returned `job` and use
 the same Launcher data directory for the remaining commands. The examples below use

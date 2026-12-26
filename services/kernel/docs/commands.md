@@ -58,7 +58,7 @@ HMAC tokens. Central replay and every native completion reader accept original c
 through at most four retained tokens plus a pre-cutover raw lookup candidate. Checkout
 count uses its exact two numbered outcomes. There is no production backfill or raw-writer
 transition. Retiring a version requires re-keying all its receipts first. See the
-[command configuration and retention rule](../src/command/README.md#receipt-storage-keys).
+[command configuration and retention rule](../src/command/docs/execution.md#receipt-storage-keys).
 This does not complete the remaining shared-history erasure work.
 
 ## Anonymous command receipts

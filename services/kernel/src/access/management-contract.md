@@ -187,7 +187,7 @@ A token conveys no permission: only trusted composition may call this internal p
 
 ## Platform administration
 
-The [Account page](../../../../apps/auth/README.md#platform-administration) calls the
+The [Account page](../../../../apps/auth/home.md#platform-administration) calls the
 [Auth transport](../../../auth/src/platform-admin.ts) with same-origin JSON and the native session cookie.
 Auth registers the exact first-party [management profile](../../../../packages/auth-contract/src/platform-admin.ts)
 when the native binding is installed. A verified passkey and any configured second factor establish the

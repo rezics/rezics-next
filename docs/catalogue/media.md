@@ -12,7 +12,7 @@ printing the title again on a placeholder. Collection cards, list rows and the d
 keep their reserved frames. Use the released frame ratio where supplied, with a portrait 5:7 default.
 Keep wide artwork whole. Preserve placeholders for loading, failed or concealed images within a reserved frame.
 On a Subject page, the cover opens the original image and its credit. Sources collects credits and notices at
-the end of the page. See [Cover](../../packages/ui/README.md#cover).
+the end of the page. See [Cover](../../packages/ui/docs/covers.md#cover).
 
 ## Disclosed artwork facts
 
@@ -76,7 +76,7 @@ its last position. A provider failure leaves the internal title and other availa
 The game filmstrip keeps one ordered selection across the inline and expanded views. Readers can move between
 screenshots and trailers without closing the viewer. The thumbnail rail scrolls horizontally and follows the
 selected item. Only the current video mounts a player. Expansion and navigation controls sit outside the video.
-The shared [media viewer](../../packages/ui/README.md#gallery) also enlarges
+The shared [media viewer](../../packages/ui/docs/media.md#gallery) also enlarges
 [photos in a post](../../apps/web/src/threads/reading.md#document-image-inspection) within that post's own disclosure.
 
 An exact Game release supplies its own minimum and recommended requirements for each named platform. Each statement

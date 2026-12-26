@@ -325,6 +325,7 @@ function Workspace({
           <ReportEditor subjectId={search.subjectId} releaseId={search.releaseId} send={send} locked={locked} />
         ) : search.id ? (
           <ReportDetail
+            accountId={accountId}
             reports={page.reports}
             comparison={page.comparison}
             send={viewer ? send : null}

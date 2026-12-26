@@ -349,6 +349,23 @@ function catalogueRoutes(
   return [
     {
       method: 'GET',
+      path: '/v1/subjects/previews',
+      story: ({ request }) => {
+        if (active && !active()) return;
+        const query = new URL(request.url).searchParams;
+        const original = query.get('ids');
+        const subject = original && byId.get(original);
+        if (!subject || query.has('artworkStatement')) return;
+        return {
+          status: 200,
+          previews: [
+            { original, summary: summary(subject), typeLabel: definitions.types[subject.type]?.labels.en, artwork: [] },
+          ],
+        };
+      },
+    },
+    {
+      method: 'GET',
       path: /^\/v1\/subjects\/([^/]+)\/(community|community-realms)$/,
       story: ({ request, match }) => {
         if (active && !active()) return;

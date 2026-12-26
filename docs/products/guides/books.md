@@ -6,6 +6,7 @@ description: "Find the right book, compare editions, read or follow a serial and
 A paperback, an online serial and a translation can tell the same story.
 Start with the **work** to explore it, the **edition** to cite it, or a **published
 chapter** to read the text. You can contribute even if you only have a paper copy.
+To browse without a title, [try a topic in Books](../personal/feeds.md#try-a-topic-in-books).
 
 ## Find books by title, language or ISBN
 
@@ -17,7 +18,14 @@ chapter** to read the text. You can contribute even if you only have a paper cop
 3. If a credit disagrees with your copy, check [Sources](../knowledge/sources.md).
    Compare the printings before you [suggest a correction](../knowledge/wiki.md).
 
-A missing chapter in one table of contents can mean an incomplete entry. Check the book
+## Compare the chapters in two editions
+
+From the work, open **Editions**. Choose two or three editions, select **Compare**, then
+open **Chapters**. A chapter listed twice keeps both positions. Use **Contents order** to
+inspect the sequence in each edition. Load more entries in the edition with the shorter list.
+
+Open a specific entry to check its credits or read the linked text when available.
+**No match shown** applies only to the entries currently loaded. Check the book
 before concluding that the publisher cut it. [Compare the evidence](../knowledge/analytics.md)
 to see what supports a difference.
 

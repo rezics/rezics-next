@@ -10,7 +10,7 @@ import { prepareInterestPicker } from '../../../kernel/fake/interest-picker';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { crossingId, ghostId, courierId, novelZoneId, schemeId } from '../../../kernel/fixtures/zone-catalogue';
 import { defaultSidebar } from '../../../shell/sidebar-model';
-import { PageStory, pagePaths } from '../../page';
+import { PageStory, type PageStoryContext, pagePaths } from '../../page';
 
 const meta = {
   title: 'Feeds/Home/Book interests',
@@ -25,10 +25,14 @@ const interests = [
   { property: 'schema:keywords' as const, scheme: schemeId, concept: ghostId, label: 'Ghost guide' },
 ];
 
-function member(path: string, mode: 'start' | 'saved' | 'selected' | 'withdrawn' | 'separate' = 'selected') {
+function member(
+  path: string,
+  mode: 'start' | 'saved' | 'selected' | 'withdrawn' | 'separate' | 'plain' = 'selected',
+  onReady?: (visit: PageStoryContext) => () => void,
+) {
   function prepare() {
     const requests = prepareStoryServerRequests();
-    const topics = prepareBookTopics();
+    const topics = prepareBookTopics(mode === 'plain' ? 'plain' : 'catalogue');
     const picker = prepareInterestPicker();
     const preferences = prepareRoutedReadingFixture(
       discussionReaderId,
@@ -36,11 +40,29 @@ function member(path: string, mode: 'start' | 'saved' | 'selected' | 'withdrawn'
         sidebar: {
           ...defaultSidebar,
           interests:
-            mode === 'start'
+            mode === 'start' || mode === 'plain'
               ? []
               : mode === 'separate'
                 ? [interests[1]!, { ...interests[0]!, property: 'schema:genre' }]
                 : interests,
+          ...(mode === 'plain'
+            ? {
+                searchFeeds: [
+                  { id, title: 'Stories at sea', query: 'language=en&q=tide&type=schema%3ABook', pinned: false },
+                ],
+                feedTuning: [
+                  {
+                    id: 'home',
+                    more: ['tide', 'crossing'],
+                    homeOnly: ['postman'],
+                    less: [],
+                    keep: [],
+                    variety: false,
+                    learning: 'off' as const,
+                  },
+                ],
+              }
+            : {}),
           ...(mode === 'saved' || mode === 'withdrawn'
             ? {
                 topicFeeds: [
@@ -74,6 +96,7 @@ function member(path: string, mode: 'start' | 'saved' | 'selected' | 'withdrawn'
       homeFeedFixture="reading"
       path={path}
       prepareFixture={prepare}
+      {...(onReady ? { onReady } : {})}
     />
   );
 }
@@ -207,4 +230,96 @@ export const Saved: StoryObj<typeof meta> = {
 export const Withdrawn: StoryObj<typeof meta> = {
   name: 'A Zone removed the original list',
   render: () => member('/feeds/' + id, 'withdrawn'),
+};
+
+const waitForSample: NonNullable<StoryObj<typeof meta>['play']> = async ({ canvas }) => {
+  await canvas.findByRole('button', { name: m.books_discovery_more({ label: m.feeds_topic_catalogue() }) });
+};
+
+export const WithoutFacets: StoryObj<typeof meta> = {
+  name: 'Try a direction using titles and synopses only',
+  play: waitForSample,
+  render: () => member('/books', 'plain'),
+};
+let searchVisit: PageStoryContext | undefined;
+export const PinLiteralSearch: StoryObj<typeof meta> = {
+  name: 'Pin, unpin and return from a literal Book search by keyboard',
+  render: () =>
+    member('/books', 'plain', (visit) => {
+      searchVisit = visit;
+      return () => {
+        if (searchVisit === visit) searchVisit = undefined;
+      };
+    }),
+  play: async ({ canvas, userEvent }) => {
+    const label = 'crossing';
+    const input = await canvas.findByRole('textbox', { name: m.books_discovery_ask() });
+    await userEvent.type(input, label + '{Enter}');
+    const save = await canvas.findByRole('button', { name: m.books_discovery_save_pin({ label }) });
+    save.focus();
+    await userEvent.keyboard('{Enter}');
+    const release = await canvas.findByRole('button', { name: m.books_discovery_unpin({ label }) });
+    await waitFor(() => expect(release).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    const pin = await canvas.findByRole('button', { name: m.books_discovery_pin({ label }) });
+    await waitFor(() => expect(pin).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: m.feeds_topic_open() })).toBeVisible();
+    const all = canvas.getByRole('link', { name: m.subject_view_all({ label }) });
+    await expect(new URL(all.getAttribute('href')!, location.href).searchParams.get('q')).toBe(label);
+    canvas.getByRole('link', { name: m.feeds_topic_open() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('button', { name: m.feeds_edit() });
+    searchVisit!.router.history.back();
+    const returned = await canvas.findByRole('link', { name: m.feeds_topic_open() });
+    await waitFor(() => expect(returned).toHaveFocus());
+  },
+};
+function guestBooks(mode: 'plain' | 'cold' | 'limited') {
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path="/books"
+      prepareFixture={() => {
+        const requests = prepareStoryServerRequests();
+        const topics = prepareBookTopics(mode);
+        return () => {
+          topics();
+          requests();
+        };
+      }}
+    />
+  );
+}
+export const GuestWithoutFacets: StoryObj<typeof meta> = {
+  name: 'Browse public Books without tags or ratings',
+  play: waitForSample,
+  render: () => guestBooks('plain'),
+};
+export const ColdCatalogue: StoryObj<typeof meta> = {
+  name: 'Wait for a cold catalogue and its topic list',
+  render: () => guestBooks('cold'),
+  play: async ({ canvas }) => {
+    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
+    await expect(retry).toBeDisabled();
+    await expect(canvas.getByText(m.feeds_topic_preparing(), { exact: false })).toBeVisible();
+  },
+};
+export const LimitedSearch: StoryObj<typeof meta> = {
+  name: 'Keep two shelves when the other search needs to wait',
+  render: () => guestBooks('limited'),
+  play: async ({ canvas, userEvent }) => {
+    const input = await canvas.findByRole('textbox', { name: m.books_discovery_ask() });
+    await userEvent.type(input, 'tide, crossing{Enter}');
+    const retry = await canvas.findByRole('button', { name: m.search_facet_retry() });
+    await expect(retry).toBeDisabled();
+    const other = await canvas.findByRole('link', { name: m.subject_view_all({ label: 'tide' }) });
+    const restored = { name: m.subject_view_all({ label: 'crossing' }) };
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 6500 });
+    await expect(canvas.queryByRole('link', restored)).toBeNull();
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('link', restored);
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(other).toBeVisible();
+  },
 };

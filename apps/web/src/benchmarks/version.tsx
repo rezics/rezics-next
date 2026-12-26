@@ -10,7 +10,7 @@ import {
   type BenchmarkDetail,
   type BenchmarkRun,
   type BenchmarkRanking,
-} from '@rezics/document/benchmarks';
+} from '@rezics/document/benchmark-tasks';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -22,7 +22,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'rea
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
-import { Answer, Battle, conditions, Identity, originName, Remove } from './evidence';
+import { originName, Remove } from './evidence-controls';
+import { Answer, Battle, conditions, Identity } from './evidence';
 import { Participate } from './participate';
 import {
   columns,
