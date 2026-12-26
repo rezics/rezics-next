@@ -21,11 +21,6 @@ const release = {
         ],
       },
     },
-    'legacy-fixed-v1': {
-      copies: {
-        kinds: [{ id: 'legacy', labels: { en: 'Legacy' }, statuses: [{ id: 'owned', labels: { en: 'Owned' } }] }],
-      },
-    },
   },
 } as unknown as Release;
 
@@ -38,9 +33,9 @@ describe('profile copy declarations', () => {
     expect(libraryCopyStatusLabel(release, 'schema:Book', 'digital', 'loan', 'en')).toBeUndefined();
   });
 
-  test('names current and legacy kinds, while unknown IDs remain unnamed for neutral fallback', () => {
+  test('names current kinds and leaves unknown IDs unnamed', () => {
     expect(libraryCopyKindLabel(release, 'schema:Book', 'print', 'en')?.text).toBe('Print');
-    expect(libraryCopyStatusLabel(release, 'schema:Book', 'legacy', 'owned', 'en')?.text).toBe('Owned');
+    expect(libraryCopyStatusLabel(release, 'schema:Book', 'missing', 'owned', 'en')).toBeUndefined();
     expect(libraryCopyStatusLabel(release, 'schema:Book', 'print', 'unknown', 'en')).toBeUndefined();
   });
 

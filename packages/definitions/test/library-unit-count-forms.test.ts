@@ -4,7 +4,7 @@ import { bundledRelease } from '../src/bundled.ts';
 
 function withForms(forms: unknown) {
   const release = structuredClone(bundledRelease);
-  const unit = release.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed[0]!.units[0]!;
+  const unit = release.libraryProfiles!['book.reading']!.progress!.allowed[0]!.units[0]!;
   unit.id = 'chapter-segment';
   Object.defineProperty(unit, 'countForms', { value: forms, enumerable: true, configurable: true });
   return release;
@@ -12,12 +12,10 @@ function withForms(forms: unknown) {
 
 test('an arbitrary released unit accepts optional localized count forms without changing singular labels', () => {
   const release = withForms({ en: { one: 'segment', other: 'segments' }, ja: { other: '区間' } });
-  const unit = release.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed[0]!.units[0]!;
+  const unit = release.libraryProfiles!['book.reading']!.progress!.allowed[0]!.units[0]!;
   expect(validateRelease(release)).toEqual([]);
   expect(unit.id).toBe('chapter-segment');
-  expect(unit.labels).toEqual(
-    bundledRelease.libraryProfiles!['legacy-fixed-v1']!.progress!.allowed[0]!.units[0]!.labels,
-  );
+  expect(unit.labels).toEqual(bundledRelease.libraryProfiles!['book.reading']!.progress!.allowed[0]!.units[0]!.labels);
 });
 
 for (const [name, forms] of [

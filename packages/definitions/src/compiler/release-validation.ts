@@ -185,12 +185,7 @@ function semantics(
   }
   for (const [key, type] of Object.entries(release.types)) {
     const pointer = at('/types', key);
-    if (
-      type.library &&
-      (type.library.profileId === 'legacy-fixed-v1' ||
-        !release.libraryProfiles ||
-        !own(release.libraryProfiles, type.library.profileId))
-    )
+    if (type.library && (!release.libraryProfiles || !own(release.libraryProfiles, type.library.profileId)))
       add(at(pointer, 'library'));
     list(type.properties, at(pointer, 'properties'), release.properties);
     type.bases.forEach((base, index) => {

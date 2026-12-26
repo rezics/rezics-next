@@ -51,7 +51,7 @@ type ExpectedProgressBinding = {
   acceptingType: string;
   identityEpoch: string;
   component: { partition: number; epoch: number; position: string };
-  profilePin: Extract<LibraryProfilePin, { provenance: 'profile' }>;
+  profilePin: LibraryProfilePin;
 };
 
 /** Lowercase canonical UUIDs only; ordinals and legacy sparse tokens never enter this set. */

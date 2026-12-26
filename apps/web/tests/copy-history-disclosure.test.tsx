@@ -56,8 +56,8 @@ test('many unresolved copies share one explanation while each closed disclosure 
     {
       ...known,
       id: 'unknown-copy',
-      kind: 'legacy-unspecified',
-      status: 'legacy-status-A',
+      kind: 'retired-format',
+      status: 'retired-status-a',
       kindLabel: undefined,
       statusLabel: undefined,
       meaning: 'unknown',

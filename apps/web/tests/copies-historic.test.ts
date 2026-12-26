@@ -342,13 +342,13 @@ test('native unknown historic kinds and missing releases retain raw facts withou
   for (const meaning of ['unknown', 'unavailable'] as const) {
     const historic = {
       ...native,
-      kind: 'legacy-unspecified',
+      kind: 'retired-format',
       status: 'owned',
       presentation: { ...conditions, meaning, statusEditing: { state: 'unavailable' } },
     } satisfies NativeCopy;
     const { client, calls } = transport(() => json({ copy: historic }));
     const result = await loadCopyDetail(client, request(), {}, { id });
-    expect(result.ok && result.copy).toMatchObject({ kind: 'legacy-unspecified', status: 'owned', meaning });
+    expect(result.ok && result.copy).toMatchObject({ kind: 'retired-format', status: 'owned', meaning });
     expect(result.ok && result.copy.kindLabel).toBeUndefined();
     expect(result.ok && result.copy.statusLabel).toBeUndefined();
     const html =
@@ -356,7 +356,7 @@ test('native unknown historic kinds and missing releases retain raw facts withou
       form(result.copy, {
         profile: { kinds: [{ id: 'physical', label: 'Physical', statuses: [{ id: 'owned', label: 'Owned today' }] }] },
       });
-    expect(html).toContain('legacy-unspecified');
+    expect(html).toContain('retired-format');
     expect(html).not.toContain('Physical');
     expect(html).not.toContain('Owned today');
     expect(calls).toHaveLength(1);
@@ -474,9 +474,9 @@ test('bounded accepted-meaning view preserves old labels despite renamed current
 test('unknown historic and missing-release meaning remain distinct while exposing raw identifiers', () => {
   for (const meaning of ['unknown', 'unavailable'] as const) {
     const html = form(
-      copy({ kind: 'legacy-unspecified', status: 'owned', meaning, statusEditing: { state: 'unavailable' } }),
+      copy({ kind: 'retired-format', status: 'owned', meaning, statusEditing: { state: 'unavailable' } }),
     );
-    expect(html).toContain('legacy-unspecified');
+    expect(html).toContain('retired-format');
     expect(html).toContain('owned');
     expect(html).toContain(meaning === 'unknown' ? m.library_copy_meaning_unknown() : m.library_history_unavailable());
     expect(html).not.toContain('physical');

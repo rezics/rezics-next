@@ -356,7 +356,7 @@ function HistoricView({ mode, list = false }: { mode: HistoricMode; list?: boole
     return {
       ...original,
       subject: null,
-      kind: mode === 'unknown' ? 'legacy-unspecified' : 'print',
+      kind: mode === 'unknown' ? 'retired-format' : 'print',
       status: 'shelf',
       idempotencyKey: '10203040-5060-4070-8090-102030405060',
       meaning: mode === 'unknown' ? 'unknown' : mode === 'unavailable' ? 'unavailable' : 'known',
@@ -419,15 +419,15 @@ export const KnownHistoricalLabels: Story = {
     await view.findByRole('combobox', { name: m.library_copy_new_status() });
   },
 };
-export const UnknownLegacy: Story = {
-  name: 'Unknown legacy meaning (bounded view)',
+export const UnknownFormat: Story = {
+  name: 'Unknown historical meaning (bounded view)',
   render: () => <HistoricView mode="unknown" list />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: m.library_copy_heading() });
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
-    await expect(details.getByText('legacy-unspecified')).toBeVisible();
+    await expect(details.getByText('retired-format')).toBeVisible();
     await expect(details.getByText(m.library_copy_meaning_unknown())).toBeVisible();
     await closeHistory(canvasElement);
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();

@@ -63,7 +63,6 @@ export type NativeCopyTypes = {
   retained: NonNullable<Awaited<ReturnType<ReturnType<typeof copyPrivateReadStatementPlan>['run']>>>;
   detail: {
     copy: Copy;
-    compatibilityPin: ReturnType<typeof decodeLibraryProfilePin>;
     kindPin: ReturnType<typeof decodeLibraryProfilePin>;
     statusPin: ReturnType<typeof decodeLibraryProfilePin>;
   };
@@ -98,19 +97,13 @@ function merged(current: Copy, patch: CopyPatch): CopyChanges {
 }
 
 /** A missing row and another account's row are the same result, so a conflict cannot disclose either. */
-async function lockOwned(
-  tx: CommandTransaction,
-  route: number,
-  accountId: string,
-  copyId: string,
-  profileReadWork: NativeCopyProducers['work']['sessionProfileMigrationWork'],
-): Promise<Copy> {
+async function lockOwned(tx: CommandTransaction, route: number, accountId: string, copyId: string): Promise<Copy> {
   await tx.query('SELECT copy_id FROM library.copy WHERE route = $1 AND copy_id = $2 AND account_id = $3 FOR UPDATE', [
     route,
     copyId,
     accountId,
   ]);
-  const current = await store.readCopy(tx, route, copyId, profileReadWork);
+  const current = await store.readCopy(tx, route, copyId);
   if (!current || current.accountId !== accountId) throw new LibraryNotFoundError();
   return current;
 }
@@ -194,8 +187,7 @@ export function createNativeCopyPorts(
           account_id: owner.accountId,
         }).run(client);
         if (!partition || !row) throw new LibraryNotFoundError();
-        const { libraryProfilePin, kindProfilePin, statusProfilePin, mediaCondition, packagingCondition, ...value } =
-          row;
+        const { kindProfilePin, statusProfilePin, mediaCondition, packagingCondition, ...value } = row;
         const conditionFacts = decodeCopyConditionFacts(mediaCondition, packagingCondition);
         const copy: Copy = {
           ...value,
@@ -206,10 +198,8 @@ export function createNativeCopyPorts(
         return {
           fact: {
             copy,
-            compatibilityPin: decodeLibraryProfilePin(libraryProfilePin),
-            // The old mutable pin proves status only, never original kind.
             kindPin: decodeLibraryProfilePin(kindProfilePin),
-            statusPin: decodeLibraryProfilePin(statusProfilePin ?? libraryProfilePin),
+            statusPin: decodeLibraryProfilePin(statusProfilePin),
           },
           epoch: partition.epoch,
         };
@@ -258,9 +248,8 @@ export function createNativeCopyPorts(
       return before.subjectId;
     },
     currentSource: preparedCurrentSource,
-    read: (tx, route, copyId) => store.readCopy(tx, route, copyId, producers.work.sessionProfileMigrationWork),
-    lock: (tx, route, accountId, copyId) =>
-      lockOwned(tx, route, accountId, copyId, producers.work.sessionProfileMigrationWork),
+    read: (tx, route, copyId) => store.readCopy(tx, route, copyId),
+    lock: (tx, route, accountId, copyId) => lockOwned(tx, route, accountId, copyId),
     fact: store.readCopyFact,
     noOpenLoan: assertNoOpenLoan,
     async insert(tx, command, route, accountId, copyId, input, source) {
@@ -339,24 +328,23 @@ export function createNativeCopyPorts(
         .run(tx)
         .then((row) => row ?? null),
     async validateRetained(owner, row, attempt, deadline) {
-      const pin = decodeLibraryProfilePin(row.status_profile_pin ?? row.library_profile_pin);
-      if (pin) {
-        const release = await withCopyReadConnection(pool, deadline, (client) =>
-          producers.definitions.read(client, pin.releaseDigest),
-        );
-        const profile = release ? resolveLibraryProfilePin({ digest: pin.releaseDigest, release }, pin) : null;
-        if (!profile || row.kind === null || !hasCopyStatus(profile, row.kind, row.status))
-          throw new Error('Retained copy accepted profile is unavailable');
-      }
+      const statusPin = decodeLibraryProfilePin(row.status_profile_pin);
+      const statusRelease = await withCopyReadConnection(pool, deadline, (client) =>
+        producers.definitions.read(client, statusPin.releaseDigest),
+      );
+      const statusProfile =
+        statusRelease &&
+        resolveLibraryProfilePin({ digest: statusPin.releaseDigest, release: statusRelease }, statusPin);
+      if (!statusProfile || !hasCopyStatus(statusProfile, row.kind, row.status))
+        throw new Error('Retained copy accepted profile is unavailable');
       const kindPin = decodeLibraryProfilePin(row.kind_profile_pin);
-      if (kindPin) {
-        const release = await withCopyReadConnection(pool, deadline, (client) =>
-          producers.definitions.read(client, kindPin.releaseDigest, { composed: false }),
-        );
-        const profile = release ? resolveLibraryProfilePin({ digest: kindPin.releaseDigest, release }, kindPin) : null;
-        if (!profile?.copies?.kinds.some((kind) => kind.id === row.kind))
-          throw new Error('Retained copy accepted kind profile is unavailable');
-      }
+      const kindRelease = await withCopyReadConnection(pool, deadline, (client) =>
+        producers.definitions.read(client, kindPin.releaseDigest, { composed: false }),
+      );
+      const kindProfile =
+        kindRelease && resolveLibraryProfilePin({ digest: kindPin.releaseDigest, release: kindRelease }, kindPin);
+      if (!kindProfile?.copies?.kinds.some((kind) => kind.id === row.kind))
+        throw new Error('Retained copy accepted kind profile is unavailable');
       const currentSubject = await resolveSubject(config, owner, row.subject_id, attempt.time, {
         pool,
         deadline,
@@ -398,18 +386,7 @@ export function createNativeCopyPorts(
     decodeCursor: (binding, cursor) => cursors.decode(tokens, binding, cursor),
     encodeCursor: (binding, cursor) => cursors.encode(tokens, binding, cursor),
     page: (tx, route, accountId, page, subjectId, kind, status, location, platformId) =>
-      store.pageCopies(
-        tx,
-        route,
-        accountId,
-        page,
-        subjectId,
-        kind,
-        status,
-        producers.work.sessionProfileMigrationWork,
-        location,
-        platformId,
-      ),
+      store.pageCopies(tx, route, accountId, page, subjectId, kind, status, location, platformId),
     inventoryValues: readCopyInventoryValues,
     inventory: (values, deadline, languages) =>
       prepareCopyInventory(pool, values, deadline, languages, producers.definitions),

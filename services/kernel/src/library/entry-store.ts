@@ -1,8 +1,6 @@
 import type { PoolClient } from 'pg';
-import type { CopyOperationWork } from './contract/index.ts';
 import type { EntryShelfWrite, HeadSnapshot } from './shelf-contract.ts';
-import { assertPreProfileLibraryRead } from './profile-read-gate.ts';
-import { newId, routeOf } from '../route/route.ts';
+import { newId } from '../route/route.ts';
 import type copyRead from './entry-store-copy-read.sql';
 import entryDelete from './entry-store-entry-delete.sql';
 import entryInsert from './entry-store-entry-insert.sql';
@@ -18,16 +16,13 @@ import {
   copyPageStatementPlan,
   copyReadStatementPlan,
   copyUpdateStatementPlan,
-  executeCopyStatementWork,
 } from './copy-operation-bounds.ts';
-import { copyProfileMigrationWork } from './copy-operation-bounds.ts';
 import {
   MAX_LIBRARY_PAGE_SIZE,
   type Copy,
   type CopyChanges,
   type CopyDraft,
   type CopyPage,
-  type CopyStatus,
   type Entry,
   type EntryDraft,
   type EntryPage,
@@ -35,7 +30,6 @@ import {
 } from './entry-model.ts';
 
 type Client = Pick<PoolClient, 'query'>;
-type ProfileReadWork = CopyOperationWork['sessionProfileMigrationWork'];
 type WriteContext = { transactionId: string; time: string };
 type EntryResult = Omit<
   NonNullable<Awaited<ReturnType<typeof entryRead.run>>>,
@@ -50,18 +44,6 @@ type CopyResult = Omit<
   'status' | 'kind' | 'libraryProfilePin' | 'mediaCondition' | 'packagingCondition'
 > & { status: string; kind?: string | null; mediaCondition?: unknown; packagingCondition?: unknown };
 type CopyAcceptance = Readonly<{ pin: LibraryProfilePin; kind: string; statusSupplied?: boolean }>;
-
-const ENTRY_STATES = new Set<string>(['planned', 'in_progress', 'completed', 'paused', 'dropped']);
-const COPY_STATUSES = new Set<string>(['ordered', 'owned', 'lent', 'disposed']);
-
-async function assertCopyProfileRead(client: Client, accountId: string, suppliedWork?: ProfileReadWork): Promise<void> {
-  const route = routeOf(accountId)!;
-  await executeCopyStatementWork(
-    'copy.profile-migration',
-    (suppliedWork ?? copyProfileMigrationWork)(route, accountId),
-    () => assertPreProfileLibraryRead(client, accountId),
-  );
-}
 
 function iso(value: string): string {
   return new Date(value).toISOString();
@@ -111,21 +93,11 @@ function asCopy(row: CopyResult): Copy {
 }
 
 /** The caller owns current profile/access acceptance; storage only checks its private representation. */
-function copyAcceptance(accepted: CopyAcceptance | undefined) {
-  if (accepted === undefined) return { kind: null, library_profile_pin: null };
+function copyAcceptance(accepted: CopyAcceptance) {
   const pin = decodeLibraryProfilePin(accepted.pin);
-  if (pin === null) throw new Error('Invalid stored library profile pin');
   if (typeof accepted.kind !== 'string' || !/^[a-z][a-z0-9_.-]{0,63}(?![\s\S])/.test(accepted.kind))
     throw new TypeError('Invalid library copy kind');
   return { kind: accepted.kind, library_profile_pin: pin };
-}
-
-function assertState(state: string): void {
-  if (!ENTRY_STATES.has(state as EntryState)) throw new TypeError('Unknown library entry state');
-}
-
-function assertStatus(status: string): void {
-  if (!COPY_STATUSES.has(status as CopyStatus)) throw new TypeError('Unknown library copy status');
 }
 
 function assertLimit(limit: number): void {
@@ -141,11 +113,10 @@ export async function insertEntry(
   route: number,
   entry: EntryDraft,
   context: WriteContext,
-  pin?: LibraryProfilePin,
+  pin: LibraryProfilePin,
   shelf?: EntryShelfWrite & { head: HeadSnapshot },
 ): Promise<Entry> {
-  const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
-  if (acceptedPin === null) assertState(entry.state);
+  const acceptedPin = decodeLibraryProfilePin(pin);
   const row = await entryInsert.run(client, {
     route,
     account_id: entry.accountId,
@@ -175,10 +146,6 @@ export async function readEntry(
   subjectId: string,
 ): Promise<Entry | null> {
   const row = await entryRead.run(client, { route, account_id: accountId, subject_id: subjectId });
-  if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
-    await assertPreProfileLibraryRead(client, accountId);
-    assertState(row.state);
-  }
   return row ? asEntry(row) : null;
 }
 
@@ -187,7 +154,7 @@ export async function readEntryFact(
   route: number,
   accountId: string,
   subjectId: string,
-): Promise<{ entry: Entry; pin: LibraryProfilePin | null } | null> {
+): Promise<{ entry: Entry; pin: LibraryProfilePin } | null> {
   const row = await entryRead.run(client, { route, account_id: accountId, subject_id: subjectId });
   return row ? { entry: asEntry(row), pin: decodeLibraryProfilePin(row.libraryProfilePin) } : null;
 }
@@ -200,12 +167,11 @@ export async function updateEntryState(
   revision: number,
   state: EntryState,
   context: WriteContext,
-  pin?: LibraryProfilePin,
+  pin: LibraryProfilePin,
   expectedIncarnationId?: string,
   audience?: Entry['audience'],
 ): Promise<Entry | null> {
-  const acceptedPin = pin === undefined ? null : decodeLibraryProfilePin(pin);
-  if (acceptedPin === null) assertState(state);
+  const acceptedPin = decodeLibraryProfilePin(pin);
   const row = await entryUpdate.run(client, {
     route,
     account_id: accountId,
@@ -249,10 +215,6 @@ export async function pageEntries(client: Client, route: number, accountId: stri
     has_cursor: page.after !== null,
     limit: Math.min(MAX_LIBRARY_PAGE_SIZE, page.limit),
   });
-  if (rows.some((row) => row.libraryProfilePin === null)) {
-    await assertPreProfileLibraryRead(client, accountId);
-    for (const row of rows) if (row.libraryProfilePin === null) assertState(row.state);
-  }
   return rows.map((row) => asEntry(row));
 }
 
@@ -261,10 +223,9 @@ export async function insertCopy(
   route: number,
   copy: CopyDraft,
   context: WriteContext,
-  accepted?: CopyAcceptance,
+  accepted: CopyAcceptance,
 ): Promise<Copy> {
   const acceptance = copyAcceptance(accepted);
-  if (accepted === undefined) assertStatus(copy.status);
   const plan = copyInsertStatementPlan({
     route,
     copy_id: copy.id,
@@ -289,17 +250,8 @@ export async function insertCopy(
   return asCopy(row);
 }
 
-export async function readCopy(
-  client: Client,
-  route: number,
-  copyId: string,
-  profileReadWork?: ProfileReadWork,
-): Promise<Copy | null> {
+export async function readCopy(client: Client, route: number, copyId: string): Promise<Copy | null> {
   const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(client);
-  if (row && decodeLibraryProfilePin(row.libraryProfilePin) === null) {
-    await assertCopyProfileRead(client, row.accountId, profileReadWork);
-    assertStatus(row.status);
-  }
   return row ? asCopy(row) : null;
 }
 
@@ -308,7 +260,7 @@ export async function readCopyFact(
   client: Client,
   route: number,
   copyId: string,
-): Promise<{ copy: Copy; pin: LibraryProfilePin | null; kind: string | null } | null> {
+): Promise<{ copy: Copy; pin: LibraryProfilePin; kind: string | null } | null> {
   const row = await copyReadStatementPlan({ route, copy_id: copyId }).run(client);
   return row ? { copy: asCopy(row), pin: decodeLibraryProfilePin(row.libraryProfilePin), kind: row.kind } : null;
 }
@@ -320,10 +272,9 @@ export async function updateCopy(
   revision: number,
   changes: CopyChanges,
   context: WriteContext,
-  accepted?: CopyAcceptance,
+  accepted: CopyAcceptance,
 ): Promise<Copy | null> {
   const acceptance = copyAcceptance(accepted);
-  if (accepted === undefined) assertStatus(changes.status);
   const plan = copyUpdateStatementPlan({
     route,
     copy_id: copyId,
@@ -341,7 +292,7 @@ export async function updateCopy(
     packaging_condition: changes.conditionFacts?.packagingCondition ?? null,
     ...acceptance,
     // Only an explicit status accepts new meaning; metadata preserves every pin.
-    library_profile_pin: accepted?.statusSupplied === false ? null : acceptance.library_profile_pin,
+    library_profile_pin: accepted.statusSupplied === false ? null : acceptance.library_profile_pin,
     ...write(context),
   });
   const row = await plan.run(client);
@@ -374,7 +325,6 @@ export async function pageCopies(
   subjectId: string | null = null,
   kind: string | null = null,
   status: string | null = null,
-  profileReadWork?: ProfileReadWork,
   location?: string | null,
   platformId?: string,
 ): Promise<Copy[]> {
@@ -388,9 +338,5 @@ export async function pageCopies(
   };
   const plan = copyPageStatementPlan(parameters, subjectId, kind, status, location, platformId);
   const rows = await plan.run(client);
-  if (rows.some((row) => row.libraryProfilePin === null)) {
-    await assertCopyProfileRead(client, accountId, profileReadWork);
-    for (const row of rows) if (row.libraryProfilePin === null) assertStatus(row.status);
-  }
   return rows.map((row) => asCopy(row));
 }

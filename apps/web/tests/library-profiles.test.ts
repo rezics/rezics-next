@@ -16,48 +16,6 @@ import {
   localizedUnitPresentation,
 } from '../src/library/profiles.ts';
 
-const legacyStates = [
-  { id: 'planned', labels: { en: 'Planned', ja: '予定' }, role: 'planned' },
-  { id: 'in_progress', labels: { en: 'In progress', ja: '進行中' }, role: 'active' },
-  { id: 'completed', labels: { en: 'Completed', ja: '完了' }, role: 'completed' },
-  { id: 'paused', labels: { en: 'Paused', ja: '一時停止' }, role: 'paused' },
-  { id: 'dropped', labels: { en: 'Dropped', ja: '中止' }, role: 'dropped' },
-] as const;
-
-const legacyUnits = ['page', 'chapter', 'episode', 'volume', 'minute', 'percent'] as const;
-const legacyModes = ['scalar_amount', 'cursor_position', 'completed_units'] as const;
-const legacyProfile: LibraryProfile = {
-  id: 'legacy-fixed-v1',
-  entryStateSet: { id: 'legacy-five', states: [...legacyStates] },
-  progress: {
-    allowed: legacyModes.map((mode) => ({
-      mode,
-      units: legacyUnits.map((id) => ({
-        id,
-        labels: { en: `${mode} ${id}`, ja: `${mode} ${id} 日本語` },
-        minimum: '0',
-        ...(mode === 'scalar_amount' && id === 'percent' ? { maximum: '100' } : {}),
-        ...(mode === 'scalar_amount' ? { totalPolicy: 'optional' as const } : { totalPolicy: 'forbidden' as const }),
-        identity: { kind: mode === 'completed_units' ? ('session_local' as const) : ('none' as const) },
-        structure: { kind: 'none' as const },
-      })),
-    })),
-  },
-  copies: {
-    kinds: [
-      {
-        id: 'legacy-unspecified',
-        labels: { en: 'Unspecified copy', ja: '不明な所蔵' },
-        statuses: ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({
-          id,
-          labels: { en: id, ja: `${id} 日本語` },
-        })),
-      },
-    ],
-  },
-  importSources: [],
-};
-
 const currentProfile: LibraryProfile = {
   id: 'reading-v2',
   entryStateSet: {
@@ -182,7 +140,6 @@ const release = {
   libraryProfiles: {
     'reading-v2': currentProfile,
     'edition-v1': editionProfile,
-    'legacy-fixed-v1': legacyProfile,
   },
 } as unknown as Release;
 
@@ -194,26 +151,22 @@ test("a subject's library profile is the active release's libraryProfiles entry 
   expect(libraryProfile(release, 'schema:Unknown')).toBeUndefined();
 });
 
-test('stored IDs resolve in the current profile, then legacy-fixed-v1, and labels report the selected language', () => {
+test('stored IDs use the exact type, mode and kind and report the selected language', () => {
   expect(libraryStateLabel(release, 'schema:Novel', 'queued-now', 'fr-CA')).toEqual({ text: 'À lire', lang: 'fr' });
   expect(libraryStateLabel(release, 'schema:Novel', 'completed', 'fr')).toEqual({
     text: 'Terminé ici',
     lang: 'fr',
   });
-  expect(libraryStateLabel(release, 'schema:Novel', 'planned', 'ja-JP')).toEqual({ text: '予定', lang: 'ja' });
+  expect(libraryStateLabel(release, 'schema:Novel', 'planned', 'ja-JP')).toBeUndefined();
   expect(libraryStateLabel(release, 'schema:Novel', 'not-a-state', 'en')).toBeUndefined();
   expect(libraryStateRole(release, 'schema:Novel', 'queued-now')).toBe('planned');
   expect(libraryStateRole(release, 'schema:Novel', 'completed')).toBeUndefined();
-  expect(libraryStateRole(release, 'schema:Novel', 'in_progress')).toBe('active');
+  expect(libraryStateRole(release, 'schema:Novel', 'in_progress')).toBeUndefined();
   expect(libraryStateRole(release, 'schema:Novel', 'not-a-state')).toBeUndefined();
 
   expect(libraryCopyKindLabel(release, 'schema:Novel', 'ebook-copy', 'fr')).toEqual({
     text: 'Livre numérique',
     lang: 'fr',
-  });
-  expect(libraryCopyKindLabel(release, 'schema:Novel', 'legacy-unspecified', 'ja')).toEqual({
-    text: '不明な所蔵',
-    lang: 'ja',
   });
   expect(libraryCopyKindLabel(release, 'schema:Novel', 'unknown-kind', 'en')).toBeUndefined();
   expect(libraryCopyStatusLabel(release, 'schema:Novel', 'ebook-copy', 'available-here', 'fr')).toEqual({
@@ -224,12 +177,7 @@ test('stored IDs resolve in the current profile, then legacy-fixed-v1, and label
     text: 'Commandé ici',
     lang: 'fr',
   });
-  expect(libraryCopyStatusLabel(release, 'schema:Novel', 'legacy-unspecified', 'owned', 'ja')).toEqual({
-    text: 'owned 日本語',
-    lang: 'ja',
-  });
   expect(libraryCopyStatusLabel(release, 'schema:Novel', 'ebook-copy', 'owned', 'en')).toBeUndefined();
-  expect(libraryCopyStatusLabel(release, 'schema:Novel', 'legacy-unspecified', 'unknown-status', 'en')).toBeUndefined();
 
   expect(libraryUnitLabel(release, 'schema:Novel', 'scalar_amount', 'leaf', 'fr')).toEqual({
     text: 'Feuilles lues',
@@ -239,15 +187,9 @@ test('stored IDs resolve in the current profile, then legacy-fixed-v1, and label
     text: 'Feuille',
     lang: 'fr',
   });
-  expect(libraryUnitLabel(release, 'schema:Novel', 'cursor_position', 'page', 'ja-JP')).toEqual({
-    text: 'cursor_position page 日本語',
-    lang: 'ja',
-  });
+  expect(libraryUnitLabel(release, 'schema:Novel', 'cursor_position', 'page', 'ja-JP')).toBeUndefined();
   expect(libraryUnitLabel(release, 'schema:Novel', 'completed_units', 'not-a-unit', 'en')).toBeUndefined();
-  expect(libraryUnitLabel(release, 'schema:Unconfigured', 'scalar_amount', 'page', 'ja-JP')).toEqual({
-    text: 'scalar_amount page 日本語',
-    lang: 'ja',
-  });
+  expect(libraryUnitLabel(release, 'schema:Unconfigured', 'scalar_amount', 'page', 'ja-JP')).toBeUndefined();
   expect(libraryStateLabel(release, 'schema:Edition', 'catalogued', 'en')).toEqual({
     text: 'Catalogued',
     lang: 'en',
@@ -295,21 +237,7 @@ test("a profile's choices preserve its declaration order and exact progress meta
 test('resolving profiles for one hundred subjects of five types reads the active release once and the release once', async () => {
   const digest = 'library-profiles-growth-release';
   const reads = { active: 0, release: 0 };
-  const responseRelease = {
-    types: Object.fromEntries(
-      ['schema:Novel', 'schema:Edition', 'schema:Unconfigured', 'schema:MissingProfile', 'schema:Other'].map((type) => [
-        type,
-        {
-          library: {
-            profileId:
-              type === 'schema:Novel' ? 'reading-v2' : type === 'schema:Edition' ? 'edition-v1' : 'legacy-fixed-v1',
-          },
-        },
-      ]),
-    ),
-    properties: {},
-    libraryProfiles: release.libraryProfiles,
-  };
+  const responseRelease = release;
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
@@ -336,7 +264,7 @@ test('resolving profiles for one hundred subjects of five types reads the active
     const subjects = Array.from({ length: 100 }, (_, index) => ({ type: types[index % types.length]! }));
     expect(subjects.map(({ type }) => libraryProfile(activeRelease, type)?.id)).toEqual(
       Array.from({ length: 100 }, (_, index) =>
-        index % types.length === 0 ? 'reading-v2' : index % types.length === 1 ? 'edition-v1' : 'legacy-fixed-v1',
+        index % types.length === 0 ? 'reading-v2' : index % types.length === 1 ? 'edition-v1' : undefined,
       ),
     );
     expect(reads).toEqual({ active: 1, release: 1 });

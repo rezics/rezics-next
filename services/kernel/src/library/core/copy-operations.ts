@@ -148,21 +148,14 @@ export function copyReadPlan(
   route: number,
   accountId: string,
   copyId: string,
-  work: Readonly<{ read: Bound; transaction: Bound; migration: Bound; partition: Bound; response: Bound }>,
+  work: Readonly<{ read: Bound; transaction: Bound; partition: Bound; response: Bound }>,
 ): CopyOperationPlan {
-  const branches = { pinned: work.read, preProfile: sumBounds(work.read, work.migration) };
-  return copyOperationPlan(
-    'read',
-    'point',
-    { route, accountId, copyId },
-    [
-      component('owner.read-only-transaction', work.transaction),
-      component('owner.partition', work.partition),
-      component('copy.read.branch', maximumCopyBound(...Object.values(branches))),
-      component('copy.response.serialization', work.response),
-    ],
-    branches,
-  );
+  return copyOperationPlan('read', 'point', { route, accountId, copyId }, [
+    component('owner.read-only-transaction', work.transaction),
+    component('owner.partition', work.partition),
+    component('copy.read', work.read),
+    component('copy.response.serialization', work.response),
+  ]);
 }
 export function copyPresentationPlan(
   route: number,
@@ -184,7 +177,6 @@ export function copyInventoryPlan(
     readonly: Bound;
     page: Bound;
     sentinel: Bound;
-    migration: Bound;
     options: Bound;
     pins: Bound;
     cursor: Bound;
@@ -192,8 +184,8 @@ export function copyInventoryPlan(
     cursorBytes: number;
   }>,
 ): CopyOperationPlan {
-  const pageBranch = sumBounds(work.readonly, work.page, work.migration);
-  const maximumPage = sumBounds(work.readonly, work.page, work.sentinel, repeatBound(work.migration, 2));
+  const pageBranch = sumBounds(work.readonly, work.page);
+  const maximumPage = sumBounds(work.readonly, work.page, work.sentinel);
   const observation = sumBounds(maximumCopyBound(pageBranch, maximumPage), work.options);
   const branches = {
     firstPage: observation,

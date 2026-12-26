@@ -9,7 +9,7 @@ import {
   compiledProfile,
   libraryLabels,
   libraryProfile,
-  legacyProfile,
+  multiModeProfile,
   registryOf,
   unitData,
   type ProfileData,
@@ -89,7 +89,7 @@ export async function compileLibraryOutcomeRelease(personLibraryProfile = false)
   for (const profile of profiles) {
     // The old outcomes exercise every original mode/unit, plus independent lending.
     // Declare those choices in compiler input rather than defaulting arbitrary requests.
-    profile.progress = legacyProfile().progress;
+    profile.progress = multiModeProfile().progress;
     profile.copies.kinds = [
       { id: 'physical', statuses: ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({ id })) },
       { id: 'digital', statuses: [{ id: 'owned' }] },

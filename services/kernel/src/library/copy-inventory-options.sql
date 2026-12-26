@@ -43,7 +43,7 @@ status_seed AS (
   SELECT copy.status AS id,
          copy.copy_id AS "copyId",
          copy.kind AS "copyKind",
-         COALESCE(copy.status_profile_pin, copy.library_profile_pin) AS "profilePin",
+         copy.status_profile_pin AS "profilePin",
          1 AS ordinal
   FROM library.copy AS copy
   CROSS JOIN input AS parameters
@@ -63,7 +63,7 @@ status_choices AS (
     SELECT copy.status AS id,
            copy.copy_id AS "copyId",
            copy.kind AS "copyKind",
-           COALESCE(copy.status_profile_pin, copy.library_profile_pin) AS "profilePin"
+           copy.status_profile_pin AS "profilePin"
     FROM library.copy AS copy
     WHERE copy.route = parameters.route
       AND copy.account_id = parameters.account_id

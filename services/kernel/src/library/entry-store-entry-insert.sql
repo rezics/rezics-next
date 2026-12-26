@@ -4,7 +4,7 @@ INSERT INTO library.entry
    library_profile_pin, incarnation_id, activity_at, finished_at, type_id, type_source_id,
    type_source_partition, type_source_epoch, type_source_position)
 SELECT :route, :account_id, :subject_id, :requested_subject_id::nullable(uuid), input.state, :audience::text, 1, input.time, input.time,
-       :transaction_id, :library_profile_pin::nullable(jsonb), :incarnation_id::uuid,
+       :transaction_id, :library_profile_pin::jsonb, :incarnation_id::uuid,
        GREATEST(input.time, :last_changed_at::nullable(timestamptz)),
        GREATEST(:last_completed_at::nullable(timestamptz), CASE WHEN input.state = 'completed' THEN input.time END),
        :type_id::nullable(uuid), :source_id::nullable(uuid), :source_partition::nullable(integer),

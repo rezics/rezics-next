@@ -905,63 +905,6 @@ CREATE FUNCTION library.everything_source_id(owner_id uuid) RETURNS uuid
     11, get_byte(uuid_send(owner_id),11)), 'hex')::uuid FROM seed
 $$;
 
-CREATE FUNCTION library.fence_profile_migration_writer() RETURNS trigger
-    LANGUAGE plpgsql
-    SET plan_cache_mode TO 'force_custom_plan'
-    AS $$
-DECLARE
-  phase text;
-BEGIN
-  -- Retained copies are outside the live pin migration. Their exact Undo must
-  -- pass the live writer fence when it clears deletion_id.
-  IF TG_TABLE_NAME = 'copy' THEN
-    IF NEW.deletion_id IS NOT NULL THEN RETURN NEW; END IF;
-  END IF;
-  INSERT INTO library.fact_source_head (route, account_id, generation)
-    VALUES (NEW.route, NEW.account_id, 1)
-    ON CONFLICT (route, account_id) DO NOTHING;
-  SELECT profile_migration_phase INTO phase FROM library.fact_source_head
-    WHERE route = NEW.route AND account_id = NEW.account_id FOR UPDATE;
-  IF phase = 'legacy' AND NEW.library_profile_pin IS NOT NULL AND NOT (
-    EXISTS (SELECT 1 FROM library.entry
-      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1) OR
-    EXISTS (SELECT 1 FROM library.progress_session
-      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1) OR
-    EXISTS (SELECT 1 FROM library.copy
-      WHERE route = NEW.route AND account_id = NEW.account_id
-        AND library_profile_pin IS NULL LIMIT 1) OR
-    EXISTS (SELECT 1 FROM library.entry_deleted
-      WHERE route = NEW.route AND account_id = NEW.account_id AND library_profile_pin IS NULL LIMIT 1)
-  ) THEN
-    UPDATE library.fact_source_head SET profile_migration_phase = 'ready'
-      WHERE route = NEW.route AND account_id = NEW.account_id;
-    phase := 'ready';
-  END IF;
-  IF NEW.library_profile_pin IS NULL AND phase <> 'legacy' THEN
-    IF phase = 'ready' OR TG_OP = 'INSERT' THEN
-      RAISE EXCEPTION 'Library owner no longer admits unpinned facts' USING ERRCODE = '23514';
-    END IF;
-    IF OLD.library_profile_pin IS NOT NULL OR (OLD.route, OLD.account_id) IS DISTINCT FROM (NEW.route, NEW.account_id) THEN
-      RAISE EXCEPTION 'Library migration cannot admit a new unpinned fact' USING ERRCODE = '23514';
-    END IF;
-    IF TG_TABLE_NAME = 'entry' THEN
-      IF OLD.subject_id IS DISTINCT FROM NEW.subject_id THEN
-        RAISE EXCEPTION 'Library migration requires a stable unpinned entry key' USING ERRCODE = '23514';
-      END IF;
-    ELSIF TG_TABLE_NAME = 'progress_session' THEN
-      IF OLD.session_id IS DISTINCT FROM NEW.session_id THEN
-        RAISE EXCEPTION 'Library migration requires a stable unpinned session key' USING ERRCODE = '23514';
-      END IF;
-    ELSIF TG_TABLE_NAME = 'copy' THEN
-      IF OLD.deletion_id IS NOT NULL OR OLD.copy_id IS DISTINCT FROM NEW.copy_id THEN
-        RAISE EXCEPTION 'Library migration cannot admit a new unpinned fact' USING ERRCODE = '23514';
-      END IF;
-    END IF;
-  END IF;
-  RETURN NEW;
-END;
-$$;
-
 CREATE FUNCTION library.fence_selected_output() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -1629,10 +1572,6 @@ CREATE FUNCTION library.library_profile_pin_valid(pin jsonb) RETURNS boolean
     WHEN pin ->> 'provenance' = 'profile' THEN
       jsonb_typeof(pin -> 'acceptingType') = 'string' AND pin ->> 'acceptingType' <> '' AND
       jsonb_typeof(pin -> 'profileId') = 'string' AND pin ->> 'profileId' <> ''
-    WHEN pin ->> 'provenance' = 'legacy' THEN
-      jsonb_typeof(pin -> 'profileId') = 'string' AND pin ->> 'profileId' = 'legacy-fixed-v1' AND
-      (jsonb_typeof(pin -> 'acceptingType') = 'null' OR
-        (jsonb_typeof(pin -> 'acceptingType') = 'string' AND pin ->> 'acceptingType' <> ''))
     ELSE false
   END
 $_$;
@@ -2243,7 +2182,7 @@ BEGIN
       WHERE route=item.route AND account_id=item.account_id;
     IF item.state='completed' AND
       library.reported_finish_valid(item.journal_finish_year,item.journal_finish_month,item.journal_finish_day) THEN
-      k := CASE WHEN item.library_profile_pin IS NOT NULL AND octet_length(item.library_profile_pin::text)<=1024
+      k := CASE WHEN octet_length(item.library_profile_pin::text)<=1024
         THEN item.library_profile_pin::text ELSE '' END;
       PERFORM library.reading_insights_apply(item.route,item.account_id,item.journal_finish_year,k,item.subject_id,d);
     END IF;
@@ -2408,17 +2347,17 @@ BEGIN
   PERFORM 1 FROM library.fact_source_head WHERE route=r AND account_id=a FOR UPDATE;
   IF f='entry' THEN
     SELECT EXISTS (SELECT 1 FROM library.entry WHERE route=r AND account_id=a AND subject_id=s
-      AND COALESCE(library_profile_pin,'{}'::jsonb)=p) OR
+      AND library_profile_pin=p) OR
       (p='{}'::jsonb AND EXISTS (SELECT 1 FROM library.entry_personal_fact x WHERE x.route=r AND x.account_id=a
         AND x.subject_id=s AND (x.note IS NOT NULL OR x.priority IS NOT NULL OR EXISTS (
           SELECT 1 FROM library.entry_source_observation o WHERE o.route=x.route AND o.account_id=x.account_id
             AND o.subject_id=x.subject_id)))) INTO live;
   ELSIF f='session' THEN
     SELECT EXISTS (SELECT 1 FROM library.progress_session WHERE state <> 'retired' AND route=r AND account_id=a AND subject_id=s
-      AND COALESCE(library_profile_pin,'{}'::jsonb)=p) INTO live;
+      AND library_profile_pin=p) INTO live;
   ELSIF f='copy' THEN
     SELECT EXISTS (SELECT 1 FROM library.copy WHERE route=r AND account_id=a AND subject_id=s
-      AND deletion_id IS NULL AND COALESCE(library_profile_pin,'{}'::jsonb)=p) INTO live;
+      AND deletion_id IS NULL AND library_profile_pin=p) INTO live;
   ELSIF f='label' THEN
     -- Legacy uncertainty is a bounded indexed point, never an unbounded walk over hidden legacy parents.
     SELECT EXISTS (SELECT 1 FROM library.label_assignment x WHERE x.route=r AND x.account_id=a AND x.subject_id=s
@@ -3693,22 +3632,23 @@ CREATE TABLE library.copy (
     created_at timestamp with time zone NOT NULL,
     updated_at timestamp with time zone NOT NULL,
     transaction_id uuid NOT NULL,
-    library_profile_pin jsonb,
-    kind text,
+    library_profile_pin jsonb NOT NULL,
+    kind text NOT NULL,
     deletion_id uuid,
     deleted_at timestamp with time zone,
     restore_until timestamp with time zone,
     partition_no integer GENERATED ALWAYS AS ((route >> 4)) STORED,
-    kind_profile_pin jsonb,
-    status_profile_pin jsonb,
+    kind_profile_pin jsonb NOT NULL,
+    status_profile_pin jsonb NOT NULL,
     media_condition jsonb,
     packaging_condition jsonb,
     CONSTRAINT copy_check CHECK ((route = ((get_byte(uuid_send(copy_id), 10) * 256) + get_byte(uuid_send(copy_id), 11)))),
     CONSTRAINT copy_check1 CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT copy_external_item_id_check CHECK (((external_item_id IS NULL) OR ((platform_id IS NOT NULL) AND (char_length(external_item_id) BETWEEN 1 AND 200)))),
-    CONSTRAINT copy_kind_profile_pin_check CHECK (((kind_profile_pin IS NULL) OR library.library_profile_pin_valid(kind_profile_pin))),
-    CONSTRAINT copy_library_profile_kind_check CHECK (((library_profile_pin IS NULL) OR ((kind IS NOT NULL) AND (char_length(kind) > 0)))),
-    CONSTRAINT copy_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT copy_kind_profile_pin_check CHECK (library.library_profile_pin_valid(kind_profile_pin)),
+    CONSTRAINT copy_library_profile_kind_check CHECK (char_length(kind) > 0),
+    CONSTRAINT copy_status_check CHECK (char_length(status) > 0),
+    CONSTRAINT copy_library_profile_pin_check CHECK (library.library_profile_pin_valid(library_profile_pin)),
     CONSTRAINT copy_location_check CHECK (((location IS NULL) OR (char_length(location) <= 200))),
     CONSTRAINT copy_media_condition_check CHECK (library.copy_condition_observation_valid(media_condition)),
     CONSTRAINT copy_note_check CHECK (((note IS NULL) OR (char_length(note) <= 1000))),
@@ -3718,7 +3658,7 @@ CREATE TABLE library.copy (
     CONSTRAINT copy_revision_check CHECK ((revision >= 1)),
     CONSTRAINT copy_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT copy_source_check CHECK (((source IS NULL) OR (char_length(source) <= 200))),
-    CONSTRAINT copy_status_profile_pin_check CHECK (((status_profile_pin IS NULL) OR library.library_profile_pin_valid(status_profile_pin))),
+    CONSTRAINT copy_status_profile_pin_check CHECK (library.library_profile_pin_valid(status_profile_pin)),
     CONSTRAINT copy_pkey PRIMARY KEY (route, copy_id)
 );
 
@@ -3896,12 +3836,13 @@ CREATE TABLE library.entry (
     type_source_epoch integer,
     type_source_position bigint,
     incarnation_id uuid,
-    library_profile_pin jsonb,
+    library_profile_pin jsonb NOT NULL,
     owner_write_seq bigint,
     audience text DEFAULT 'private'::text NOT NULL,
     CONSTRAINT entry_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
-    CONSTRAINT entry_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT entry_state_check CHECK (char_length(state) > 0),
+    CONSTRAINT entry_library_profile_pin_check CHECK (library.library_profile_pin_valid(library_profile_pin)),
     CONSTRAINT entry_owner_write_seq_check CHECK ((owner_write_seq > 0)),
     CONSTRAINT entry_revision_check CHECK ((revision >= 1)),
     CONSTRAINT entry_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -4002,7 +3943,7 @@ CREATE TABLE library.entry_deleted (
     type_source_epoch integer,
     type_source_position bigint,
     incarnation_id uuid NOT NULL,
-    library_profile_pin jsonb,
+    library_profile_pin jsonb NOT NULL,
     deletion_id uuid NOT NULL,
     deleted_revision integer NOT NULL,
     deleted_at timestamp with time zone NOT NULL,
@@ -4012,8 +3953,8 @@ CREATE TABLE library.entry_deleted (
     audience text DEFAULT 'private'::text NOT NULL,
     CONSTRAINT entry_deleted_audience_check CHECK ((audience = ANY (ARRAY['private'::text, 'public'::text]))),
     CONSTRAINT entry_deleted_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
-    CONSTRAINT entry_deleted_legacy_state_check CHECK (((library_profile_pin IS NOT NULL) OR (state = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text])))),
-    CONSTRAINT entry_deleted_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT entry_deleted_state_check CHECK (char_length(state) > 0),
+    CONSTRAINT entry_deleted_library_profile_pin_check CHECK (library.library_profile_pin_valid(library_profile_pin)),
     CONSTRAINT entry_deleted_owner_write_seq_check CHECK ((owner_write_seq > 0)),
     CONSTRAINT entry_deleted_restore_window CHECK ((restore_until = (deleted_at + '720:00:00'::interval))),
     CONSTRAINT entry_deleted_revision_check CHECK ((revision BETWEEN 1 AND 2147483644)),
@@ -4091,15 +4032,15 @@ CREATE TABLE library.entry_state_change (
     before_state text,
     before_profile_pin jsonb,
     after_state text NOT NULL,
-    after_profile_pin jsonb,
+    after_profile_pin jsonb NOT NULL,
     command_id uuid NOT NULL,
     command_kind text NOT NULL,
     changed_at timestamp with time zone NOT NULL,
     coverage_complete boolean NOT NULL,
-    CONSTRAINT entry_state_change_after_profile_pin_check CHECK (((after_profile_pin IS NULL) OR library.library_profile_pin_valid(after_profile_pin))),
+    CONSTRAINT entry_state_change_after_profile_pin_check CHECK (library.library_profile_pin_valid(after_profile_pin)),
     CONSTRAINT entry_state_change_before_profile_pin_check CHECK (((before_profile_pin IS NULL) OR library.library_profile_pin_valid(before_profile_pin))),
     CONSTRAINT entry_state_change_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
-    CONSTRAINT entry_state_change_check1 CHECK ((((prior_revision IS NULL) AND (revision = 1) AND (before_state IS NULL) AND (before_profile_pin IS NULL)) OR ((prior_revision IS NOT NULL) AND (prior_revision >= 1) AND (revision = (prior_revision + 1)) AND (before_state IS NOT NULL)))),
+    CONSTRAINT entry_state_change_check1 CHECK ((((prior_revision IS NULL) AND (revision = 1) AND (before_state IS NULL) AND (before_profile_pin IS NULL)) OR ((prior_revision IS NOT NULL) AND (prior_revision >= 1) AND (revision = (prior_revision + 1)) AND (before_state IS NOT NULL) AND (before_profile_pin IS NOT NULL)))),
     CONSTRAINT entry_state_change_command_kind_check CHECK ((command_kind = ANY (ARRAY['library.entry.put'::text, 'library.entry.state.restore'::text]))),
     CONSTRAINT entry_state_change_revision_check CHECK ((revision BETWEEN 1 AND 2147483644)),
     CONSTRAINT entry_state_change_route_check CHECK ((route BETWEEN 0 AND 65535)),
@@ -4110,13 +4051,9 @@ CREATE TABLE library.fact_source_head (
     route integer NOT NULL,
     account_id uuid NOT NULL,
     generation bigint NOT NULL,
-    profile_migration_phase text DEFAULT 'legacy'::text NOT NULL,
-    profile_migration_digest text,
-    profile_migration_after uuid,
     CONSTRAINT fact_source_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT fact_source_head_generation_check CHECK ((generation > 0)),
     CONSTRAINT fact_source_head_route_check CHECK ((route BETWEEN 0 AND 65535)),
-    CONSTRAINT profile_migration_control CHECK (((profile_migration_phase = ANY (ARRAY['legacy'::text, 'entry'::text, 'session'::text, 'copy'::text, 'ready'::text])) AND ((profile_migration_digest IS NULL) OR (profile_migration_digest ~ '^sha256:[0-9a-f]{64}$'::text)) AND ((profile_migration_phase = ANY (ARRAY['legacy'::text, 'ready'::text])) OR (profile_migration_digest IS NOT NULL)) AND ((profile_migration_phase <> ALL (ARRAY['legacy'::text, 'ready'::text])) OR (profile_migration_after IS NULL)))),
     CONSTRAINT fact_source_head_pkey PRIMARY KEY (route, account_id)
 );
 
@@ -5725,7 +5662,7 @@ CREATE TABLE library.progress_session (
     completed_at timestamp with time zone,
     transaction_id uuid NOT NULL,
     last_changed_at timestamp with time zone,
-    library_profile_pin jsonb,
+    library_profile_pin jsonb NOT NULL,
     additional_measures jsonb DEFAULT '[]'::jsonb NOT NULL,
     journal_revision integer DEFAULT 0 NOT NULL,
     journal_start_year integer,
@@ -5779,7 +5716,8 @@ CASE
     WHEN (journal_start_month = ANY (ARRAY[4, 6, 9, 11])) THEN 30
     ELSE 31
 END))))))),
-    CONSTRAINT progress_session_library_profile_pin_check CHECK (((library_profile_pin IS NULL) OR library.library_profile_pin_valid(library_profile_pin))),
+    CONSTRAINT progress_session_unit_check CHECK (char_length(unit) > 0),
+    CONSTRAINT progress_session_library_profile_pin_check CHECK (library.library_profile_pin_valid(library_profile_pin)),
     CONSTRAINT progress_session_locator_check CHECK (((locator IS NULL) OR (char_length(locator) BETWEEN 1 AND 256))),
     CONSTRAINT progress_session_mode_check CHECK ((mode = ANY (ARRAY['scalar_amount'::text, 'cursor_position'::text, 'completed_units'::text]))),
     CONSTRAINT progress_session_position_check CHECK ((("position" IS NULL) OR ("position" >= (0)::numeric))),
@@ -6675,23 +6613,11 @@ CREATE TABLE library.yearly_completion_goal (
 
 ALTER TABLE ONLY library.hosted_reading ALTER COLUMN activity_sequence SET DEFAULT nextval('library.hosted_reading_activity_sequence'::regclass);
 
-ALTER TABLE library.copy
-    ADD CONSTRAINT copy_status_check CHECK ((((library_profile_pin IS NULL) AND (status = ANY (ARRAY['ordered'::text, 'owned'::text, 'lent'::text, 'disposed'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(status) > 0)))) NOT VALID;
-
-ALTER TABLE library.entry
-    ADD CONSTRAINT entry_state_check CHECK ((((library_profile_pin IS NULL) AND (state = ANY (ARRAY['planned'::text, 'in_progress'::text, 'completed'::text, 'paused'::text, 'dropped'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(state) > 0)))) NOT VALID;
-
-ALTER TABLE library.progress_session
-    ADD CONSTRAINT progress_session_check2 CHECK (((library_profile_pin IS NOT NULL) OR (unit <> 'percent'::text) OR (((amount IS NULL) OR (amount <= (100)::numeric)) AND ((total IS NULL) OR (total <= (100)::numeric))))) NOT VALID;
-
 ALTER TABLE library.progress_session
     ADD CONSTRAINT progress_session_journal_assessment_presence_check CHECK (((journal_assessment_presence IS NULL) OR (journal_assessment_presence = ANY (ARRAY['absent'::text, 'explicit_null'::text, 'value'::text, 'unknown'::text])))) NOT VALID;
 
 ALTER TABLE library.progress_session
     ADD CONSTRAINT progress_session_journal_assessment_presence_units_check CHECK (((journal_assessment_presence IS NULL) OR ((journal_assessment_presence = 'value'::text) AND (journal_assessment_units IS NOT NULL)) OR ((journal_assessment_presence = ANY (ARRAY['absent'::text, 'explicit_null'::text, 'unknown'::text])) AND (journal_assessment_units IS NULL)))) NOT VALID;
-
-ALTER TABLE library.progress_session
-    ADD CONSTRAINT progress_session_unit_check CHECK ((((library_profile_pin IS NULL) AND (unit = ANY (ARRAY['page'::text, 'chapter'::text, 'episode'::text, 'volume'::text, 'minute'::text, 'percent'::text]))) OR ((library_profile_pin IS NOT NULL) AND (char_length(unit) > 0)))) NOT VALID;
 
 ALTER TABLE library.type_preparation_header
     ADD CONSTRAINT type_preparation_header_identity_check CHECK (((source_identity IS NOT NULL) AND (jsonb_typeof(source_identity) = 'object'::text) AND (origin_identity IS NOT NULL) AND (jsonb_typeof(origin_identity) = 'object'::text))) NOT VALID;
@@ -6865,8 +6791,6 @@ CREATE INDEX copy_live_location_created ON library.copy (route, account_id, loca
 
 CREATE INDEX copy_live_platform_created ON library.copy (route, account_id, platform_id, created_at, copy_id) WHERE ((deletion_id IS NULL) AND (platform_id IS NOT NULL));
 
-CREATE INDEX copy_live_profile_pending ON library.copy (route, account_id, copy_id) WHERE ((library_profile_pin IS NULL) AND (deletion_id IS NULL));
-
 CREATE INDEX copy_live_raw_source ON library.copy (route, account_id, subject_id, copy_id) WHERE (deletion_id IS NULL);
 
 CREATE INDEX copy_live_subject_created ON library.copy (route, account_id, subject_id, created_at, copy_id) WHERE (deletion_id IS NULL);
@@ -6882,8 +6806,6 @@ CREATE INDEX copy_loan_open_direction_due_seek ON library.copy_loan (route, acco
 CREATE INDEX copy_loan_open_due_seek ON library.copy_loan (route, account_id, due_on, loan_id) WHERE ((returned_on IS NULL) AND (voided_on IS NULL));
 
 CREATE INDEX copy_loan_owner_purge_seek ON library.copy_loan (route, account_id, loan_id);
-
-CREATE INDEX copy_profile_pending ON library.copy (route, account_id, copy_id) WHERE (library_profile_pin IS NULL);
 
 CREATE INDEX copy_raw_source ON library.copy (route, account_id, subject_id, copy_id);
 
@@ -6905,15 +6827,11 @@ CREATE INDEX entry_audience_state_page ON library.entry (route, account_id, audi
 
 CREATE INDEX entry_deleted_due ON library.entry_deleted (partition_no, restore_until, route, account_id, deletion_id);
 
-CREATE INDEX entry_deleted_profile_pending ON library.entry_deleted (route, account_id, deletion_id) WHERE (library_profile_pin IS NULL);
-
 CREATE INDEX entry_personal_live_annotation_owner ON library.entry_personal_fact (route, account_id) WHERE ((note IS NOT NULL) OR (priority IS NOT NULL));
 
 CREATE INDEX entry_personal_live_annotation_subject ON library.entry_personal_fact (route, account_id, subject_id) WHERE ((note IS NOT NULL) OR (priority IS NOT NULL));
 
 CREATE INDEX entry_profile_audience_state_page ON library.entry (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, audience, subject_id);
-
-CREATE INDEX entry_profile_pending ON library.entry (route, account_id, subject_id) WHERE (library_profile_pin IS NULL);
 
 CREATE INDEX entry_profile_state_page ON library.entry (route, account_id, ((library_profile_pin ->> 'profileId'::text)), state, subject_id);
 
@@ -7113,9 +7031,9 @@ CREATE INDEX owner_index_activity ON library.owner_member_index (route, account_
 
 CREATE INDEX owner_index_activity_unknown ON library.owner_member_index (route, account_id, subject_id) WHERE activity_unknown;
 
-CREATE INDEX owner_index_copy_scope ON library.copy (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb)) WHERE (deletion_id IS NULL);
+CREATE INDEX owner_index_copy_scope ON library.copy (route, account_id, subject_id, library_profile_pin) WHERE (deletion_id IS NULL);
 
-CREATE INDEX owner_index_entry_scope ON library.entry (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb));
+CREATE INDEX owner_index_entry_scope ON library.entry (route, account_id, subject_id, library_profile_pin);
 
 CREATE INDEX owner_index_label_identified ON library.label_assignment (route, account_id, subject_id, label_id) WHERE ((deleted_at IS NULL) AND (slot_no IS NOT NULL) AND (assignment_id IS NOT NULL));
 
@@ -7125,7 +7043,7 @@ CREATE INDEX owner_index_label_live ON library.label_assignment (route, account_
 
 CREATE INDEX owner_index_pending_pin ON library.owner_index_pin (route, account_id, pin) WHERE (NOT meaning_ready);
 
-CREATE INDEX owner_index_session_scope ON library.progress_session (route, account_id, subject_id, COALESCE(library_profile_pin, '{}'::jsonb)) WHERE (state <> 'retired'::text);
+CREATE INDEX owner_index_session_scope ON library.progress_session (route, account_id, subject_id, library_profile_pin) WHERE (state <> 'retired'::text);
 
 CREATE INDEX owner_index_state_collection ON library.owner_index_state (route, account_id, collection_id, pin);
 
@@ -7149,13 +7067,13 @@ CREATE INDEX progress_session_discovery_mode_page ON library.progress_session (r
 
 CREATE INDEX progress_session_discovery_owner_page ON library.progress_session (route, account_id, started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
-CREATE INDEX progress_session_discovery_profile_page ON library.progress_session (route, account_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE ((state <> 'retired'::text) AND (library_profile_pin IS NOT NULL));
+CREATE INDEX progress_session_discovery_profile_page ON library.progress_session (route, account_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
 CREATE INDEX progress_session_discovery_state_page ON library.progress_session (route, account_id, state, started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
 CREATE INDEX progress_session_discovery_subject_mode_page ON library.progress_session (route, account_id, subject_id, mode, started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
-CREATE INDEX progress_session_discovery_subject_profile_page ON library.progress_session (route, account_id, subject_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE ((state <> 'retired'::text) AND (library_profile_pin IS NOT NULL));
+CREATE INDEX progress_session_discovery_subject_profile_page ON library.progress_session (route, account_id, subject_id, ((library_profile_pin ->> 'profileId'::text)), started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
 CREATE INDEX progress_session_discovery_subject_state_page ON library.progress_session (route, account_id, subject_id, state, started_at DESC, session_id) WHERE (state <> 'retired'::text);
 
@@ -7166,8 +7084,6 @@ CREATE INDEX progress_session_live_page ON library.progress_session (route, acco
 CREATE INDEX progress_session_live_source ON library.progress_session (route, account_id, subject_id, session_id) WHERE (state <> 'retired'::text);
 
 CREATE INDEX progress_session_owner_seek ON library.progress_session (route, account_id, session_id);
-
-CREATE INDEX progress_session_profile_pending ON library.progress_session (route, account_id, session_id) WHERE (library_profile_pin IS NULL);
 
 CREATE INDEX progress_session_raw_source ON library.progress_session (route, account_id, subject_id, session_id);
 
@@ -7368,9 +7284,6 @@ CREATE TRIGGER copy_fact_source_rows AFTER INSERT ON library.copy
 
 CREATE TRIGGER copy_fact_source_update AFTER UPDATE ON library.copy FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
 
-CREATE TRIGGER copy_profile_migration_writer BEFORE INSERT OR UPDATE ON library.copy
-    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
-
 CREATE TRIGGER entry_clear_fact_source_rows AFTER INSERT OR DELETE ON library.entry_clear
     FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
 
@@ -7391,9 +7304,6 @@ CREATE TRIGGER entry_personal_fact_source_rows AFTER INSERT OR DELETE ON library
     FOR EACH ROW EXECUTE FUNCTION library.advance_fact_source_head();
 
 CREATE TRIGGER entry_personal_fact_source_update AFTER UPDATE ON library.entry_personal_fact FOR EACH ROW WHEN ((old.* IS DISTINCT FROM new.*)) EXECUTE FUNCTION library.advance_fact_source_head();
-
-CREATE TRIGGER entry_profile_migration_writer BEFORE INSERT OR UPDATE ON library.entry
-    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
 
 CREATE TRIGGER entry_shelf_title_population AFTER INSERT OR DELETE ON library.entry
     FOR EACH ROW EXECUTE FUNCTION library.advance_shelf_title_population();
@@ -7644,9 +7554,6 @@ CREATE TRIGGER reported_year_receive BEFORE INSERT OR DELETE OR UPDATE ON librar
 
 CREATE TRIGGER reported_year_truncate AFTER TRUNCATE ON library.progress_session
     FOR EACH STATEMENT EXECUTE FUNCTION library.reported_year_truncate();
-
-CREATE TRIGGER session_profile_migration_writer BEFORE INSERT OR UPDATE ON library.progress_session
-    FOR EACH ROW EXECUTE FUNCTION library.fence_profile_migration_writer();
 
 CREATE TRIGGER shelf_score_entry_lock BEFORE INSERT OR DELETE OR UPDATE ON library.entry
     FOR EACH ROW EXECUTE FUNCTION library.shelf_score_entry_lock();

@@ -4,7 +4,7 @@ import type { ProfileReleaseScenario, LibraryProfileVertical } from '../../../..
 import {
   fixture,
   libraryProfile,
-  legacyProfile,
+  multiModeProfile,
   libraryLabels,
   LIBRARY_LOCALES,
   sourcesFor,
@@ -25,7 +25,7 @@ export const profileTypes: Record<LibraryProfileVertical, string> = {
 /** Compiler inputs only. No hand-built registry, compiled type pointers or accepting pins. */
 export function profileSources(scenario: ProfileReleaseScenario) {
   const game = libraryProfile('fixture.game');
-  game.progress = legacyProfile().progress;
+  game.progress = multiModeProfile().progress;
   game.copies.kinds[0].statuses = ['ordered', 'owned', 'lent', 'disposed'].map((id) => ({ id }));
   if (scenario === 'profile-v2-changed-ids') game.entryStateSet.states[1].id = 'reading';
   if (scenario === 'profile-v3-removed-ids')
@@ -34,7 +34,7 @@ export function profileSources(scenario: ProfileReleaseScenario) {
     game.importSources = [{ id: 'fixture-import', mappingVersion: 'v1', recordKinds: ['observation'] }];
   const recipe = libraryProfile('fixture.recipe', 'minute');
   const record = libraryProfile('fixture.record', 'minute');
-  record.progress = legacyProfile().progress;
+  record.progress = multiModeProfile().progress;
   const completed = record.progress.allowed.find((group: { mode: string }) => group.mode === 'completed_units');
   completed.units.unshift(unitData('track', 'completed_units'));
   const child =

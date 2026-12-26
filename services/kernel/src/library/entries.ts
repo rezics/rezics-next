@@ -52,7 +52,7 @@ import entryPage from './entry-store-entry-page.sql';
 import { createFollowCommands } from './follows.ts';
 import { followAccountKind } from './follow-contribution.ts';
 import { resolveSubject } from './subject-anchor.ts';
-import { assertPreProfileLibraryRead, readLibraryProfileSourceObservation } from './profile-source.ts';
+import { readLibraryProfileSourceObservation } from './profile-source.ts';
 import { hasEntryState } from './profile.ts';
 import { allocateOwnerWriteSeq } from './owner-write-sequence.ts';
 import { retainEntryClear } from './entry-clear-store.ts';
@@ -254,12 +254,11 @@ function stateChangeView(
   >,
 ) {
   const afterProfilePin = decodeLibraryProfilePin(change.afterProfilePin);
-  if (afterProfilePin === null) throw new Error('Recorded entry state change is missing its after profile pin');
   return {
     revision: change.revision,
     priorRevision: change.priorRevision,
     beforeState: change.beforeState,
-    beforeProfilePin: decodeLibraryProfilePin(change.beforeProfilePin),
+    beforeProfilePin: change.beforeProfilePin === null ? null : decodeLibraryProfilePin(change.beforeProfilePin),
     afterState: change.afterState,
     afterProfilePin,
     commandId: change.commandId,
@@ -1252,12 +1251,6 @@ export function createEntryCommands(config: Dependencies) {
           has_cursor: after !== null,
           limit: limit + 1,
         });
-        if (rows.some((row) => row.libraryProfilePin === null)) {
-          await assertPreProfileLibraryRead(client, accountOwner.accountId);
-          const legacyStates = ['planned', 'in_progress', 'completed', 'paused', 'dropped'];
-          if (rows.some((row) => row.libraryProfilePin === null && !legacyStates.includes(row.state)))
-            throw new Error('Invalid pre-profile entry state');
-        }
         const pageRows = rows.slice(0, limit).map(asEntry);
         const hasMore = rows.length > limit;
         const last = pageRows.at(-1);
