@@ -50,12 +50,15 @@ no interpolation, rescaling, weighting or pooled sample count.
 - Match the benchmark identity, method, metric, unit, direction, conditions and evidence origin.
   Names and conditions compare exactly after trimming and collapsing whitespace. Missing direction
   or conditions prevent subtraction. The original claims remain visible for inspection.
-- A matching citation, a matching HTTPS address or the same account's own declarations may
-  repeat an observation. An address can be in the source field or stand alone as a citation.
-  Ignore the URL fragment for matching and retain it for reading. Compare account identities
-  for declarations. Matching display names carry no authority. Different links alone cannot
-  establish that studies are independent.
+- Match an external publication by an HTTPS address in the source field or as the entire
+  citation. Ignore the fragment for matching and retain it for reading. Free text such as
+  “Table 2” locates evidence within a publication. Even identical text cannot establish a
+  shared source. Neither distinct links nor a score difference proves independent replication.
+  Match declarations by the contributor's account. Display names carry no authority.
 - For a shared source and the same release, keep both observations without a difference.
+  If the free-text citations differ after whitespace normalization or only one report
+  gives a locator, leave the observation unresolved. A paper can contain several runs.
+  When both omit that text or give the same locator, compare the reported values.
   A changed score or unequal known sample sizes signal a conflict. Equal scores with the same
   disclosed fields repeat a score. If only one copy supplies the sample size, leave the match
   unresolved. If both report 0% and only one mentions 400 examples, keep both zeros and

@@ -29,9 +29,12 @@ investigate the difference even when neither lab published its prompts or answer
    reference to the same experiment. A lab that changed the language or allowed
    tools may be answering a different question.
 
-With matching conditions the gap is six percentage points. If conditions are
-unknown, keep the two observations separate. **Not reported** means the source
-provided no value for that field. A reported zero is still a measurement.
+With matching conditions the gap is six percentage points, even if both labs call
+their results “Table 2”. Include a link to each paper so readers can check the tables.
+Two different tables in one paper may describe separate runs. Check the original
+before treating them as copies. If conditions are unknown, keep the observations
+separate. **Not reported** means the source provided no value for that field.
+A reported zero is still a measurement.
 
 Two people might copy the same table. If both record 88% but one gives 400
 examples and the other gives 200, the comparison flags the sample sizes.

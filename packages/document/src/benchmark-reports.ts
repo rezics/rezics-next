@@ -110,19 +110,20 @@ export function conflictingFields(first: BenchmarkObservation, second: Benchmark
 
 const canonical = (text: string) => text.trim().replace(/\s+/gu, ' ');
 
-// A locator can be supplied as a link or as the entire citation. Retain the original on each report.
-function sources({ source, citation }: BenchmarkReport) {
-  const keys = new Set<string>();
+// A label such as "Table 2" has meaning only within its publication.
+function publication({ source, citation }: BenchmarkReport) {
+  const links = new Set<string>();
+  let locator: string | undefined;
   for (const reference of [source, citation]) {
     if (!reference) continue;
     const text = reference.trim();
     if (/^https:\/\/\S+$/iu.test(text) && URL.canParse(text)) {
       const url = new URL(text);
       url.hash = '';
-      keys.add(url.href);
-    } else keys.add(canonical(text));
+      links.add(url.href);
+    } else locator = canonical(text);
   }
-  return keys;
+  return { links, locator };
 }
 
 /** Compare disclosed observations. The account check belongs to the custodian, never to a display name. */
@@ -142,11 +143,12 @@ export function compareBenchmarkReports(
   if (first.lowerIsBetter === undefined || first.lowerIsBetter !== second.lowerIsBetter) mismatches.push('direction');
   if (!first.conditions || !second.conditions || canonical(first.conditions) !== canonical(second.conditions))
     mismatches.push('conditions');
-  const references = sources(first);
+  const aSource = publication(first);
+  const bSource = publication(second);
   const sameSource =
     first.origin === 'declared' && second.origin === 'declared'
       ? sameContributor
-      : [...sources(second)].some((reference) => references.has(reference));
+      : [...bSource.links].some((link) => aSource.links.has(link));
   const rows: BenchmarkReportComparison['rows'] = [];
   const left = new Map(first.results.map((row) => [row.releaseId, row]));
   const right = new Map(second.results.map((row) => [row.releaseId, row]));
@@ -159,11 +161,13 @@ export function compareBenchmarkReports(
       second: b?.score ?? null,
     };
     if (!mismatches.length && a && b) {
-      if (sameSource) {
+      if (!sameSource) row.delta = b.score - a.score;
+      // One paper may report several runs. Different locators leave the observation unresolved.
+      else if (aSource.locator === bSource.locator) {
         if (conflictingFields(a, b).length) row.repeated = 'conflict';
         // A partial transcription cannot establish that the same sample was reported.
         else if (a.samples === b.samples) row.repeated = 'duplicate';
-      } else row.delta = b.score - a.score;
+      }
     }
     rows.push(row);
   }

@@ -23,7 +23,8 @@ use the unfiltered version.
   A public comparison link includes `id` and `against`. Both reports require fresh access.
   The comparison keeps each source and missing score visible. Differences require matching
   methods and conditions. A percentage difference is expressed in percentage points.
-  Reports sharing a source flag repeated scores and identify conflicting scores or sample sizes.
+  Reports sharing a source and locator flag repeated scores and identify conflicting scores
+  or sample sizes. A shared publication with different table labels leaves the comparison open.
   If only one copy supplies the sample size, the comparison identifies which side omitted it.
   A citation consisting of an HTTPS address opens the cited location. Open either report
   under **Sources** and use **Copy link** to cite a public report. Return to the comparison
