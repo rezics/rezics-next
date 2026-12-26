@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-import { blockParagraphsWithoutSpoilers, checkDocument, type DocumentSnapshot } from './snapshot.ts';
+import { blockParagraphsWithoutSpoilers, checkDocument, serializeDocument, type DocumentSnapshot } from './snapshot.ts';
 
 export type RealmRuleSection = Readonly<{ blockId: string; title: string; description: string }>;
+
+export const realmRulesDocumentByteLimit = 65_536;
+
+export function isRealmRulesDocument(value: unknown): value is DocumentSnapshot {
+  return (
+    checkDocument(value) &&
+    value.profile === 'text' &&
+    new TextEncoder().encode(serializeDocument(value)).byteLength <= realmRulesDocumentByteLimit
+  );
+}
 
 export function isRealmRuleBlockId(value: unknown): value is string {
   return (
@@ -16,7 +26,7 @@ export function isRealmRuleBlockId(value: unknown): value is string {
 
 /** One selectable clause per named, top-level H2. Even an unnamed H2 ends the preceding clause. */
 export function realmRuleSections(body: DocumentSnapshot): readonly RealmRuleSection[] {
-  if (!checkDocument(body) || body.profile !== 'text') return [];
+  if (!isRealmRulesDocument(body)) return [];
   const sections: RealmRuleSection[] = [];
   let current: { blockId: string; title: string; paragraphs: string[] } | undefined;
 

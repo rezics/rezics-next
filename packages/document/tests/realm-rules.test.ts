@@ -41,6 +41,7 @@ test('skip unaddressable rules without changing IDs or absorbing their text into
   expect(realmRuleSections(document)).toEqual([{ blockId: '  one  ', title: 'One', description: '' }]);
   expect(realmRuleSections(snapshot(pinned, pinned))).toEqual([]);
   expect(realmRuleSections({ ...document, profile: 'blocks' })).toEqual([]);
+  expect(realmRuleSections(snapshot(pinned, heading('big', '字'.repeat(22_000), 3)))).toEqual([]);
   expect(isRealmRuleBlockId('📖'.repeat(256))).toBe(true);
   for (const id of ['\0', '\udc00', 'a'.repeat(257)]) expect(isRealmRuleBlockId(id)).toBe(false);
 });
