@@ -865,12 +865,12 @@ export function startDiscoveryIndexing(options: {
       const populations = [
         ...homes.flatMap((target) => {
           if (!target || waitForClaims) return [];
-          // Before first activation, allow the complete mixed population
-          // to register before the narrower Home maintenance turn.
+          // Keep the first Book registration ahead of Home. Both Home
+          // scopes have a fixed schedule independent of readers and terms.
           const order =
             !publishedHomeTarget && target.generation === 1
-              ? (['book-filters', 'home'] as const)
-              : (['home', 'book-filters'] as const);
+              ? (['book-filters', 'home', 'mixed-home'] as const)
+              : (['home', 'book-filters', 'mixed-home'] as const);
           return order.map((population) => ({ target, population }));
         }),
         ...relayTargets
