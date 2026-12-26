@@ -1286,6 +1286,7 @@ export function ThreadReading({
                     documentIndex={localIndex}
                     post={post}
                     threadTitle={thread.title}
+                    placeId={thread.placeId}
                     readAuthority={readAuthority}
                     historyReadAuthority={historyReadAuthority}
                     historySessionPending={session === 'unknown'}

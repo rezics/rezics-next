@@ -1,9 +1,11 @@
 # Compare published asset versions
 
-Open **Compare versions** in the Overview of an asset or a version. The [reader](asset-version-comparison-read.ts)
-starts with the current version when possible. The selectors offer a page of visible sibling versions and
-retain the selected pair across pages. Swap the columns, show only differences or follow either linked
-version to its evidence. The two columns share a full-width property heading even on narrow screens.
+Open **Compare published versions** under the title of an asset or a version.
+The [reader](asset-version-comparison-read.ts) starts with the current version when possible.
+The selectors offer a page of visible sibling versions and retain the selected pair across pages.
+Swap the columns, show only differences or follow a linked version to its evidence. The current
+version is plain text. The two columns share a full-width property heading even on narrow screens.
+Closing the comparison restores focus to its trigger.
 
 Each side supplies its own label, format, cited licence and [technical facts](asset-technical.ts).
 An absent value means the visible selection did not report it. No facts come from the parent, a sibling

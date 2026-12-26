@@ -30,6 +30,16 @@ export type SubjectLabelReview = {
 
 export type SubjectLabelReviewAssignment = Pick<SubjectLabel, 'id' | 'labelId' | 'name' | 'revision'>;
 
+/** The exact prefix sorts first. Keep that one signed identity while replacing the rest of a page. */
+export function subjectLabelContinuation(
+  query: string,
+  previous: readonly LibraryLabelSummary[],
+  page: LibraryLabelSummary[],
+) {
+  const exact = resolveSubjectLabelReviewChoice(query, previous);
+  return exact?.kind === 'existing' && !page.some((item) => item.id === exact.label.id) ? [exact.label, ...page] : page;
+}
+
 /** Preserve the exact supplied identity when the existing picker already resolves this normalized name. */
 export function resolveSubjectLabelReviewChoice(
   rawName: string,

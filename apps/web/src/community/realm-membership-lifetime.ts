@@ -234,6 +234,10 @@ export class RealmMembershipLifetimeStore {
     if (!sameSession(this.snapshot, next)) {
       this.snapshot = next;
       this.revision++;
+      // A later login can recover the original intent but cannot confirm the previous viewer's join.
+      for (const command of this.nativeCommands.values()) {
+        if (command.body.action === 'join') this.retireNativeCommandAcknowledgement(command);
+      }
       for (const read of this.reads) {
         if (!read.caller.isReadCurrent()) read.retire(true);
       }

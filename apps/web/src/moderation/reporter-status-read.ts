@@ -11,12 +11,13 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, privateReaderFingerprint } from './private-reader-origin';
 import { reporterStatusResponse, type ReporterStatus } from './reporter-status-model';
+import { withCitedRule } from './report-rule';
 
 const reporterView = { view: 'reporter' } as const;
 
-/** One exact private read. A failed dependency remains retryable; only 404 is absent. */
+/** An exact receipt can independently cite one readable rule. Only a missing report returns null. */
 export async function loadReporterStatus(
-  client: Pick<KernelClient, 'reports'>,
+  client: Pick<KernelClient, 'reports' | 'posts'>,
   id: string,
   authorization: string,
 ): Promise<ReporterStatus | null> {
@@ -31,16 +32,17 @@ export async function loadReporterStatus(
   }
   const report = reporterStatusResponse(result.data);
   if (report.id !== id) throw new Error('Report status unavailable');
-  return report;
+  return withCitedRule(client, authorization, report);
 }
 
 /** Additive private result wrapper; the public loader above retains its 404/null and failure contract. */
 export async function loadPrivateReporterStatus(
-  client: Pick<KernelClient, 'reports'>,
+  client: Pick<KernelClient, 'reports' | 'posts'>,
   id: string,
   generation: string,
   authorization: string,
   viewer: ReporterStatusViewer | { subject: string; csrfToken: string | null },
+  signal?: AbortSignal,
 ): Promise<ReporterStatusRead> {
   const readerOrigin =
     'csrfFingerprint' in viewer
@@ -51,7 +53,7 @@ export async function loadPrivateReporterStatus(
     const result = await client.reports({ id }).get({
       query: reporterView,
       headers: { authorization },
-      fetch: { cache: 'no-store' },
+      fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
     });
     if (isPlatformClosedProblem(result.status, result.error?.value)) return { ...base, result: { state: 'closed' } };
     if (result.error) {
@@ -67,7 +69,11 @@ export async function loadPrivateReporterStatus(
       ...base,
       result:
         report.id === id && report.reporterId === readerOrigin.subject
-          ? { state: 'loaded', report, nativeSourceFingerprint }
+          ? {
+              state: 'loaded',
+              report: await withCitedRule(client, authorization, report, signal),
+              nativeSourceFingerprint,
+            }
           : { state: 'concealed' },
     };
   } catch (error) {
@@ -100,7 +106,7 @@ export async function loadReporterStatusRequest(
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   data: { id: string; generation: string },
-  client: () => Pick<KernelClient, 'reports'> = kernelClient,
+  client: () => Pick<KernelClient, 'reports' | 'posts'> = kernelClient,
 ): Promise<ReporterStatusRead> {
   const base = { ...data, viewer: null, readerOrigin: null };
   try {
@@ -108,7 +114,14 @@ export async function loadReporterStatusRequest(
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
     if (!authorization || !readerOrigin) return { ...base, result: { state: 'concealed' } };
-    return await loadPrivateReporterStatus(client(), data.id, data.generation, authorization, readerOrigin);
+    return await loadPrivateReporterStatus(
+      client(),
+      data.id,
+      data.generation,
+      authorization,
+      readerOrigin,
+      request.signal,
+    );
   } catch {
     return { ...base, result: { state: 'unavailable' } };
   }

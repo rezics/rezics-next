@@ -10,10 +10,15 @@ For unsaved text and departure, see [writing recovery](writing-recovery.md).
 ## New-thread destination and community rules
 
 The Global and Realm lists open the new-thread route for their exact publication place, retaining the current
-search window through sign-in. The link never preloads a composer or requires another read to list discussions.
-The signed-in route requires an active Realm and current participation in the same Home response it already
-uses for the destination. Reading, joining and following alone cannot authorize writing. If the check fails,
-the writer can return to the verified list without opening an editor. Content rechecks access on submission.
+search window through sign-in. Start from Realm Home keeps its localized UUID path. Both entries avoid
+preloading the composer. On denial, offer the validated return without opening an editor. The signed-in
+route requires an active Realm and current participation in the same Home response it already uses for
+the destination. A non-member may already have permission. Content rechecks access on submission.
+
+For a single disclosed Realm on the discussion list, in the editor or on a discussion, confirm any
+address against that UUID once with the same reader. Fall back to the full Realm ID if unavailable
+or reassigned. Use the [directory label](../community/realm-discovery/README.md#public-directory)
+for comparison only. Keep the original publication UUID and reject a receipt for a different place.
 
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;

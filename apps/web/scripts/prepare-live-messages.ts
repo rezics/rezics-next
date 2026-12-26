@@ -9,7 +9,7 @@ const server = await createServer({
   configFile: false,
   root: process.cwd(),
   cacheDir: '.temp/paraglide-vite',
-  plugins: [paraglideVitePlugin(paraglideViteOptions(compact))],
+  plugins: [paraglideVitePlugin(paraglideViteOptions(compact, !compact))],
   server: { middlewareMode: true, watch: null, hmr: false },
   optimizeDeps: { noDiscovery: true, include: [] },
 });

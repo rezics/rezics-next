@@ -206,6 +206,17 @@ The current community rules preview uses the native exact rules resolver, includ
 interface stores no body or licence and never fabricates
 a selection from IDs alone. Later post edits do not change the adopted revision.
 
+Use Blocks → Heading 2 for each rule title at the top level of the post. Put the explanation below its title.
+The [shared section reader](../../../packages/document/src/realm-rules.ts) derives choices from the Text document
+in reading order. A top-level Heading 1 or Heading 2 ends the preceding rule. Text before the first rule can
+introduce the post. Spoilers stay out of labels and descriptions. Posts without a selectable title still support
+general report reasons.
+
+Check the numbered choices and their descriptions while writing, editing or choosing an existing revision.
+Publishing a post leaves the current Realm settings in place. Attach the exact published revision to apply its
+choices. The post, revision and heading block ID identify a rule even when two headings share a title. The
+number only indicates position in this revision. Previews use the same bounded reads as the rules summary.
+
 A lost save response retains the complete request, expected head, key, selected references and draft. Manual retry
 replays that request; a refresh cannot silently rebase it. A definite conflict retains the draft, requires a current read,
 shows current selection summaries, and offers an explicit review before a new save uses the new head/key. Drafts are
@@ -225,6 +236,8 @@ Story review uses the existing `phone390`/`desktop1280`, theme and locale global
 - `patterns-community-realm-appearance-settings--unavailable`
 - `patterns-community-realm-appearance-settings--optional-unavailable`
 - `patterns-community-realm-appearance-settings--selection-cancelled`
+- `patterns-community-realm-appearance-settings--same-title-revision`
+- `patterns-community-realm-rules-authoring--long-multilingual-english`
 - `patterns-community-realm-appearance-settings--native-source`
 - `patterns-community-realm-appearance-settings--processed-image`
 - `pages-community-realm-appearance--management`

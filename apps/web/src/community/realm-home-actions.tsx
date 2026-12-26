@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BellIcon, MessageSquareIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
 import { dismissMenuForNavigation, Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -10,6 +10,9 @@ import { atlasListHref } from '../atlas/address';
 import { useTemplateMode } from '../templates/api';
 import { websiteSignInHref } from '../session/return-target';
 import { AccountActionDialog } from '../session/account-action-dialog';
+import { realmHomePath } from './realm-destination';
+import { RealmHomeReference } from './realm-home-header';
+import { realmReference } from './realm-place';
 import type { NativeRealmHomeObservation } from './realm-home-native';
 import type { CommunityVisitApplication } from './contract/visit';
 
@@ -43,6 +46,7 @@ export function RealmHomeActions({
   discussionWatch?: ReactNode;
 }) {
   const templateMode = useTemplateMode();
+  const reference = useContext(RealmHomeReference);
   const showAtlases =
     session === 'signed-in' &&
     atlasHome?.viewer.state === 'member' &&
@@ -58,6 +62,7 @@ export function RealmHomeActions({
   function startDiscussion() {
     if (!discussion?.current()) return null;
     const { viewer, actions } = discussion.observation;
+    const home = `/${locale}${realmHomePath(targetId)}`;
     const label = (
       <>
         <PlusIcon aria-hidden="true" />
@@ -68,7 +73,14 @@ export function RealmHomeActions({
     if (session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in') {
       return (
         <AccountActionDialog
-          returnTo={`/${locale}/discussions/new/${targetId}`}
+          action={{
+            label: m.board_start_thread(),
+            target:
+              reference?.id === targetId
+                ? reference.label
+                : [panelTarget, realmReference(targetId)].filter(Boolean).join(' · '),
+          }}
+          returnTo={`/${locale}/discussions/new/${targetId}?returnTo=${encodeURIComponent(home)}`}
           trigger={
             <Button variant="outline" className={className} onClickCapture={guardDiscussion}>
               {label}
@@ -83,6 +95,7 @@ export function RealmHomeActions({
       <Link
         to="/discussions/new/$placeId"
         params={{ placeId: targetId }}
+        search={{ returnTo: home }}
         preload={false}
         className={buttonVariants({ variant: 'outline', className })}
         onClick={guardDiscussion}

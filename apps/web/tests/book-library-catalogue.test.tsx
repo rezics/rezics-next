@@ -265,10 +265,10 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     reads.push({ isbn, locale, reply: (editions) => response.resolve({ state: 'ready', complete: true, editions }) });
     return response.promise;
   };
-  const original = { ...(await import('../src/books/catalogue/route')) };
+  const original = { ...(await import('../src/books/catalogue/server')) };
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
-  mock.module('../src/books/catalogue/route', () => ({
+  mock.module('../src/books/catalogue/server', () => ({
     ...original,
     loadBookCatalogue: async () => ({ locale: 'en', choices: readyChoices }),
     readBookIsbn: readIsbn,
@@ -424,7 +424,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     await act(async () => root.render(null));
     unbind();
     visit.history.destroy();
-    mock.module('../src/books/catalogue/route', () => original);
+    mock.module('../src/books/catalogue/server', () => original);
     setLocale(previousLocale, { reload: false });
   }
 });

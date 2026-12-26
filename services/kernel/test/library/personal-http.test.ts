@@ -571,6 +571,19 @@ test('inferred subject and Collection follows return either state but list only 
   await entry(id, 'paused', implied);
 });
 
+test('a pending identity capture leaves follow and shelf writes retryable without disclosing the subject', async () => {
+  const id = await subject();
+  await db.admin.query('SELECT semantic.capture_identity_epoch_key($1,$2)', [routeOf(id), id]);
+  for (const response of [
+    await request('PUT', `/v1/follows/${id}`),
+    await request('PUT', `/v1/libraryEntries/${id}`, { state: 'planned' }),
+  ]) {
+    await problem(response, 503, 'partition_unavailable');
+    expect(response.headers.get('retry-after')).toBe('1');
+    expect(response.headers.get('cache-control')).toContain('no-store');
+  }
+});
+
 test('follow replay returns the acknowledged own edge and other viewers keep their own authority', async () => {
   const targetId = await subject();
   const key = randomUUID();

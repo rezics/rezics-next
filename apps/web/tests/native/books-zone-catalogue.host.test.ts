@@ -1,8 +1,8 @@
 import { expect } from 'bun:test';
 import { Pool } from 'pg';
 import { expect as browserExpect } from 'playwright/test';
-import type { Locator } from 'playwright';
-import { planReads, platformRegistry, type BookSelection } from '@rezics/composition';
+import type { Locator, Page } from 'playwright';
+import { planReads, platformRegistry, walkStructuralContent, type BookSelection } from '@rezics/composition';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { slug } from '@rezics/definitions/slug';
 import { fromPlainText } from '@rezics/document';
@@ -76,7 +76,11 @@ function readPage(
 
 // Text readiness and the public type rank advance independently. Observe the
 // worker's own active generation without advancing or seeding either index.
-async function waitForBookPublication(ids: readonly string[], withdrawn?: string) {
+async function waitForBookPublication(
+  ids: readonly string[],
+  withdrawn?: string,
+  type: 'schema:Book' | 'bf:Instance' = 'schema:Book',
+) {
   if (!stack.searchWorker) throw new Error('Books needs the native Search worker');
   const { prefix } = stack.searchWorker;
   const pool = new Pool({ connectionString: stack.databaseUrl, max: 1, connectionTimeoutMillis: 5_000 });
@@ -97,16 +101,16 @@ async function waitForBookPublication(ids: readonly string[], withdrawn?: string
                ON (k.partition_no,k.physical_target,k.incarnation,k.subject_type)
                 = (p.partition_no,p.physical_target,p.incarnation,p.subject_type)
              WHERE j.partition_no=0 AND j.prefix=$1 AND j.family='subjects' AND j.phase='active' AND j.fence IS NULL
-               AND b.phase='ready' AND p.ready AND p.subject_type='schema:Book' AND (k.subject=ANY($2::uuid[]) OR k.subject=$3::uuid)
+               AND b.phase='ready' AND p.ready AND p.subject_type=$4 AND (k.subject=ANY($2::uuid[]) OR k.subject=$3::uuid)
              GROUP BY j.job`,
-            [prefix, ids, withdrawn ?? null],
+            [prefix, ids, withdrawn ?? null, type],
           );
           return rows.length === 1 ? rows[0] : undefined;
         },
         {
           timeout: 90_000,
           intervals: [250, 500, 1000],
-          message: 'the active Book type publication reflects the current catalogue',
+          message: `the active ${type} publication reflects the current catalogue`,
         },
       )
       .toEqual({ published: ids.length, retired: 0 });
@@ -120,9 +124,9 @@ async function browseBooks(
   route: string,
   selection?: BookSelection,
   viewer: 'alice' | 'bob' = 'alice',
+  cursor?: string,
 ): Promise<ZonePageResponse> {
   const cursors = new Set<string>();
-  let cursor: string | undefined;
   for (let attempt = 0; attempt < 6; attempt++) {
     const response = await readPage(readPath, { route }, viewer, cursor, selection);
     if (response.status !== 202)
@@ -136,7 +140,7 @@ async function browseBooks(
   throw new Error('Books Zone did not deliver a complete page after following its native preparation cursors');
 }
 
-function classification(property: string, content: string) {
+function relation(property: string, content: string) {
   return [
     {
       property: { id: property },
@@ -170,7 +174,7 @@ async function term(label: string) {
   const concept = await create({
     type: 'skos:Concept',
     labels: { en: label },
-    statements: { 'skos:inScheme': classification('skos:inScheme', scheme) },
+    statements: { 'skos:inScheme': relation('skos:inScheme', scheme) },
   });
   return { scheme, concept, label };
 }
@@ -189,8 +193,8 @@ async function subject(
         type,
         labels: { en: title },
         statements: {
-          ...(keywords ? { 'schema:keywords': classification('schema:keywords', keywords) } : {}),
-          ...(genre ? { 'schema:genre': classification('schema:genre', genre) } : {}),
+          ...(keywords ? { 'schema:keywords': relation('schema:keywords', keywords) } : {}),
+          ...(genre ? { 'schema:genre': relation('schema:genre', genre) } : {}),
           'schema:abstract': [
             {
               property: { id: 'schema:abstract' },
@@ -228,8 +232,129 @@ const memberPaths = (list: Locator) =>
     .locator('a[data-slot="cover-card-title"]:visible')
     .evaluateAll((links) => links.map((link) => new URL((link as HTMLAnchorElement).href).pathname));
 
+function typeList(page: ZonePageResponse, name: string) {
+  const plan = planReads(platformRegistry, page.document, { subject: null });
+  const node = [...walkStructuralContent(platformRegistry, page.document.content)].find(
+    ({ props }) => props.id === name,
+  )!;
+  const key = plan.nodes[name]!;
+  const read = page.reads[key];
+  expect(read?.status, 'the TypeList owns its native read slot').toBe(200);
+  const result = nativeTypeListPage(plan.reads[key], read?.body, node.props);
+  if (!result) throw new Error(`Expected an admitted ${name} window`);
+  return result;
+}
+
+async function withdraw(readPath: string, id: string) {
+  await payload(
+    await stack.kernel(`/v1/subjects/${id}:hide`, write({ reason: 'Withdraw this catalogue item' }), 'steward'),
+    200,
+    'withdraw the opened item',
+  );
+  expect((await readPage(readPath, { subject: id }, 'bob')).status).toBe(404);
+}
+
+// Use the independently admitted visitor and the same configured route for both the API and browser.
+async function visitEditions(browser: Page, readPath: string, home: string, work: string, marker: string) {
+  const title = 'Winter journeys ' + marker;
+  const editions = [];
+  for (const [label, format] of [
+    ['Coastal journeys ' + marker, 'First printing'],
+    ['Coastal journeys ' + marker, 'Revised printing'],
+    [title, 'Illustrated edition'],
+    [title, 'Paperback'],
+  ] as const) {
+    const { subject } = await payload<{ subject: { id: string } }>(
+      await stack.kernel(
+        '/v1/subjects',
+        write({
+          type: 'bf:Instance',
+          labels: { en: label },
+          descriptions: { en: format },
+          statements: { 'schema:exampleOfWork': relation('schema:exampleOfWork', work) },
+        }),
+        'alice',
+      ),
+      201,
+      'create an Edition of the surviving Work',
+    );
+    editions.push({ id: subject.id, label, format });
+  }
+  await waitForBookPublication(
+    editions.map(({ id }) => id),
+    undefined,
+    'bf:Instance',
+  );
+  await browser.goto(stack.web + home + '/editions', { waitUntil: 'domcontentloaded' });
+  await pageReady(browser, 'visitor Editions list');
+  const list = browser.locator('[data-book-section="editions"]');
+  const next = list.locator('[data-slot="next-page"]');
+  const more = (await next.getAttribute('href'))!;
+  const second = parseZoneVisit(more, 'en')!;
+  expect(second.cursor).toBeTruthy();
+  const native = typeList(await browseBooks(readPath, 'editions', undefined, 'bob', second.cursor), 'editions');
+  const choices = editions.filter(({ label }) => label === title);
+  expect(native.subjects.map(({ id }) => id).sort()).toEqual(choices.map(({ id }) => id).sort());
+  await next.focus();
+  await browser.keyboard.press('Enter');
+  await browser.waitForURL(stack.web + more);
+  const paths = native.subjects.map(({ id }) => home + '/subjects/' + id);
+  await browserExpect.poll(() => memberPaths(list)).toEqual(paths);
+  await browserExpect(list.locator('[data-zone-filters]')).toHaveCount(0);
+  const illustrated = choices.find(({ format }) => format === 'Illustrated edition')!;
+  for (const [index, { id, format }] of [...choices, illustrated].entries()) {
+    const link = list.locator(`a[data-slot="cover-card-title"][href^="${home}/subjects/${id}?"]`);
+    await browserExpect(link).toContainText(format);
+    const target = new URL((await link.getAttribute('href'))!, stack.web);
+    const via = target.searchParams.get('via')!;
+    expect(parseZoneVisit(via, 'en')).toEqual({ ...second, focus: 'editions.' + id });
+    await link.focus();
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(target.href);
+    await browserExpect(browser.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    await browserExpect(browser.getByText(format, { exact: true }).first()).toBeVisible();
+    const removing = index === choices.length;
+    if (removing) {
+      await withdraw(readPath, id);
+      await waitForBookPublication(
+        editions.filter((item) => item.id !== id).map((item) => item.id),
+        id,
+        'bf:Instance',
+      );
+    }
+    await browser.locator(`[data-zone-shell] a[href="${via}"]`).focus();
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(stack.web + via);
+    if (!removing) {
+      await browserExpect(link).toBeFocused();
+      await browserExpect(link).toBeInViewport();
+      expect(await memberPaths(list)).toEqual(paths);
+      continue;
+    }
+
+    // A stale Edition continuation can be refused without a page. Only a fresh read proves membership.
+    await browserExpect(list.or(browser.locator('[data-route-state="unavailable"]'))).toBeVisible();
+    if (await list.isVisible()) await browserExpect(list).toBeFocused();
+    await browserExpect(browser.locator(`a[href*="/subjects/${id}"]`)).toHaveCount(0);
+    await browserExpect(browser.getByText(format, { exact: false })).toHaveCount(0);
+    await browserExpect(browser.locator(`a[href="${more}"]`)).toHaveCount(0);
+    await browser.goto(stack.web + home + '/editions', { waitUntil: 'domcontentloaded' });
+    const fresh = (await next.getAttribute('href'))!;
+    const cursor = parseZoneVisit(fresh, 'en')!.cursor;
+    expect(cursor).toBeTruthy();
+    const current = typeList(await browseBooks(readPath, 'editions', undefined, 'bob', cursor), 'editions');
+    const survivor = choices.find((item) => item.id !== id)!;
+    expect(current.subjects.map((item) => item.id)).toEqual([survivor.id]);
+    await next.click();
+    await browserExpect.poll(() => memberPaths(list)).toEqual([home + '/subjects/' + survivor.id]);
+    await browserExpect(list).toContainText(survivor.format);
+    await browserExpect(list).not.toContainText(format);
+    await browserExpect(next).toHaveCount(0);
+  }
+}
+
 nativeTest(
-  'an independent visitor returns to a filtered Books list after withdrawal',
+  'an independent visitor returns after Work withdrawal and distinguishes second-page Editions',
   240_000,
   async () => {
     const owner = await stack.authPersona('alice');
@@ -264,6 +389,11 @@ nativeTest(
     // Two displayed books permit a complete three-book observation under Search's
     // native key budget. The original continuation carries the third work.
     node.props.limit = 2;
+    const editions = configuration.pages.find(({ route }) => route === 'editions')!;
+    const editionList = [...walkStructuralContent(platformRegistry, editions.document.content)].find(
+      ({ props }) => props.id === 'editions',
+    )!;
+    editionList.props.limit = 2;
     const { zone } = await payload<{ zone: { id: string; revision: string } }>(
       await stack.kernel('/v1/zones', write({ configuration, mounts: [], visibility: 'private' }), 'alice'),
       201,
@@ -310,34 +440,37 @@ nativeTest(
     ]);
     const section = '[data-book-section="works"]';
     const list = browser.locator(section);
-    const more = (await list.locator('[data-slot="next-page"]').getAttribute('href'))!;
+    const next = list.locator('[data-slot="next-page"]');
+    const more = (await next.getAttribute('href'))!;
     const continuation = parseZoneVisit(more, 'en')!;
     expect(continuation.cursor).toBeTruthy();
     expect(continuation.selection).toEqual(filtered.selection);
     const links = list.locator('a[data-slot="cover-card-title"]:visible');
     await browserExpect(links).toHaveCount(2);
+    const secondPage = typeList(
+      await browseBooks(readPath, 'works', filtered.selection, 'bob', continuation.cursor),
+      'works',
+    );
+    expect(secondPage.subjects).toHaveLength(1);
+    await next.focus();
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(stack.web + more);
+    await browserExpect(links).toHaveCount(1);
+    expect(await memberPaths(list)).toEqual(secondPage.subjects.map(({ id }) => home + '/subjects/' + id));
     const link = links.first();
     const entry = new URL((await link.getAttribute('href'))!, stack.web);
     const withdrawn = books.find(({ id }) => entry.pathname === home + '/subjects/' + id)!;
     const others = books.filter(({ id }) => id !== withdrawn.id);
     const via = entry.searchParams.get('via')!;
-    expect(parseZoneVisit(via, 'en')).toEqual({ ...filtered, focus: 'works.' + withdrawn.id });
+    expect(parseZoneVisit(via, 'en')).toEqual({ ...continuation, focus: 'works.' + withdrawn.id });
     await browserExpect(browser.getByRole('link', { name: withdrawn.genre.label, exact: true })).toBeVisible();
-    const [reader] = await Promise.all([browser.waitForEvent('popup'), link.click()]);
-    await reader.waitForURL(entry.href);
-    await browserExpect(reader.getByRole('heading', { level: 1, name: withdrawn.title, exact: true })).toBeVisible();
+    await link.focus();
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(entry.href);
+    await browserExpect(browser.getByRole('heading', { level: 1, name: withdrawn.title, exact: true })).toBeVisible();
 
     // The visitor retains access to the Zone but loses the opened target while away.
-    await payload(
-      await stack.kernel(
-        `/v1/subjects/${withdrawn.id}:hide`,
-        write({ reason: 'Withdraw this catalogue work' }),
-        'steward',
-      ),
-      200,
-      'withdraw the opened work',
-    );
-    expect((await readPage(readPath, { subject: withdrawn.id }, 'bob')).status).toBe(404);
+    await withdraw(readPath, withdrawn.id);
     await waitForBookPublication(
       others.map(({ id }) => id),
       withdrawn.id,
@@ -346,35 +479,37 @@ nativeTest(
     const terms = receiveZonePage(current)?.classifications;
     expect(terms).toContainEqual({ ...tag, node: 'works', property: 'schema:keywords' });
     expect(terms?.some(({ concept }) => concept === withdrawn.genre.concept)).toBe(false);
-    const back = reader.locator(`[data-zone-shell] a[href="${via}"]`);
+    const back = browser.locator(`[data-zone-shell] a[href="${via}"]`);
     await back.focus();
-    await reader.keyboard.press('Enter');
-    await reader.waitForURL(stack.web + via);
-    const restored = reader.locator(section);
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(stack.web + via);
+    const restored = browser.locator(section);
     const checkCurrent = async () => {
       await browserExpect
         .poll(async () => (await memberPaths(restored)).sort())
         .toEqual(others.map(({ id }) => home + '/subjects/' + id).sort());
-      await browserExpect(reader.getByRole('link', { name: tag.label, exact: true })).toHaveAttribute(
+      await browserExpect(browser.getByRole('link', { name: tag.label, exact: true })).toHaveAttribute(
         'aria-current',
         'true',
       );
-      await browserExpect(reader.getByText(withdrawn.genre.label, { exact: true })).toHaveCount(0);
-      await browserExpect(reader.locator(`a[href*="/subjects/${withdrawn.id}"]`)).toHaveCount(0);
-      await browserExpect(reader.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
+      await browserExpect(browser.getByText(withdrawn.genre.label, { exact: true })).toHaveCount(0);
+      await browserExpect(browser.locator(`a[href*="/subjects/${withdrawn.id}"]`)).toHaveCount(0);
+      await browserExpect(browser.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
+      await browserExpect(next).toHaveCount(0);
     };
     await checkCurrent();
     await browserExpect(restored).toBeFocused();
     await browserExpect(restored).toBeInViewport();
 
     // A continuation copied before withdrawal may restart, but cannot revive the row or shortcut.
-    await reader.goto(stack.web + more, { waitUntil: 'domcontentloaded' });
-    await pageReady(reader, 'old Books continuation');
+    await browser.goto(stack.web + more, { waitUntil: 'domcontentloaded' });
+    await pageReady(browser, 'old Books continuation');
     await checkCurrent();
-    const direct = await reader.goto(entry.href, { waitUntil: 'domcontentloaded' });
+    const direct = await browser.goto(entry.href, { waitUntil: 'domcontentloaded' });
     expect(direct?.status()).toBe(404);
     expect(await direct!.text()).not.toContain(withdrawn.title);
-    await browserExpect(reader.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
+    await browserExpect(browser.getByText(withdrawn.title, { exact: true })).toHaveCount(0);
+    await visitEditions(browser, readPath, home, others[0]!.id, marker);
   },
   lifecycle,
 );
@@ -466,15 +601,9 @@ nativeTest(
     await waitForBookPublication([work, sibling]);
     const nativeSection = await browseBooks(readPath, 'works');
     expect(nativeSection.zone).toMatchObject({ id: zone.id, revision: saved.zone.revision, visibility: 'private' });
-    const plan = planReads(platformRegistry, nativeSection.document, { subject: null });
-    const key = plan.nodes.works!;
-    const read = nativeSection.reads[key];
-    expect(read?.status, 'the TypeList owns its native read slot').toBe(200);
-    const listProps = nativeSection.document.content.find(({ type }) => type === 'TypeList')?.props;
-    expect(listProps).toBeDefined();
-    const nativeList = nativeTypeListPage(plan.reads[key], read?.body, listProps!);
-    expect(nativeList?.subjects).toContainEqual(expect.objectContaining({ id: work, type: 'schema:Book' }));
-    expect(nativeList?.subjects.some(({ id }) => id === outside)).toBe(false);
+    const nativeList = typeList(nativeSection, 'works');
+    expect(nativeList.subjects).toContainEqual(expect.objectContaining({ id: work, type: 'schema:Book' }));
+    expect(nativeList.subjects.some(({ id }) => id === outside)).toBe(false);
     expect(
       await payload(await readPage(readPath, { subject: outside }, 'alice'), 404, 'out-of-scope direct Subject'),
     ).toMatchObject({ code: 'not_found' });
@@ -516,13 +645,7 @@ nativeTest(
       );
       expect(selected.cursor).toBeUndefined();
       const api = await browseBooks(readPath, 'works', selected.selection);
-      const plan = planReads(platformRegistry, api.document, { subject: null });
-      const key = plan.nodes.works!;
-      const result = nativeTypeListPage(
-        plan.reads[key],
-        api.reads[key]?.body,
-        api.document.content.find((node) => node.props.id === 'works')!.props,
-      )!;
+      const result = typeList(api, 'works');
       expect(result.subjects.map((row) => row.id).sort()).toEqual([...expected].sort());
       await choice.click();
       await browser.waitForURL(stack.web + next);
@@ -538,30 +661,30 @@ nativeTest(
     expect(entry.searchParams.getAll('via')).toHaveLength(1);
     expect(parseZoneVisit(via, 'en')).toEqual({ ...refined, focus: 'works.' + work });
 
-    // Work cards open a native tab. The global canonical URL and the scoped return serve different jobs.
+    // The current tab retains the scoped return alongside the global canonical URL.
     await workLink.focus();
-    const [reader] = await Promise.all([browser.waitForEvent('popup'), browser.keyboard.press('Enter')]);
-    await reader.waitForURL(entry.href);
-    await browserExpect(reader.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
-    await browserExpect(reader.getByText(synopsis, { exact: true }).first()).toBeVisible();
-    const canonical = await reader.locator('link[rel="canonical"]').getAttribute('href');
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(entry.href);
+    await browserExpect(browser.getByRole('heading', { level: 1, name: title, exact: true })).toBeVisible();
+    await browserExpect(browser.getByText(synopsis, { exact: true }).first()).toBeVisible();
+    const canonical = await browser.locator('link[rel="canonical"]').getAttribute('href');
     expect(new URL(canonical!, stack.web).pathname).toBe(`/en/subjects/${work}/${slug(title)}`);
-    const back = reader.locator(`[data-zone-shell] a[href="${via}"]`);
+    const back = browser.locator(`[data-zone-shell] a[href="${via}"]`);
     await browserExpect(back).toBeVisible();
     await back.focus();
-    await reader.keyboard.press('Enter');
-    await reader.waitForURL(stack.web + via);
-    const restored = reader.getByRole('region', { name: 'All books', exact: true });
+    await browser.keyboard.press('Enter');
+    await browser.waitForURL(stack.web + via);
+    const restored = browser.getByRole('region', { name: 'All books', exact: true });
     await browserExpect(
       restored.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`),
     ).toBeVisible();
     expect(await memberPaths(restored)).toEqual([scopedWork]);
     const focused = restored.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`);
     await browserExpect(focused).toBeFocused();
-    await reader.reload();
+    await browser.reload();
     await browserExpect(focused).toBeFocused();
     expect(await memberPaths(restored)).toEqual([scopedWork]);
-    await reader.getByRole('link', { name: 'Clear filters', exact: true }).click();
+    await browser.getByRole('link', { name: 'Clear filters', exact: true }).click();
     await browserExpect.poll(() => memberPaths(restored)).toEqual(originalRows);
     await stack.syncKernelRequests();
     expect(

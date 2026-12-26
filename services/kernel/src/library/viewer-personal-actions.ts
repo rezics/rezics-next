@@ -1,7 +1,13 @@
+import type { OperationCatalogue } from '@rezics/operations';
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import type { ViewerActionBindings, ViewerActionResource, ViewerActionResources } from '../access/viewer-actions.ts';
+import type {
+  ViewerActionBinding,
+  ViewerActionBindings,
+  ViewerActionResource,
+  ViewerActionResources,
+} from '../access/viewer-actions.ts';
 import { readViewerActions } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
@@ -28,7 +34,7 @@ import {
 } from './viewer-facts-schema.ts';
 import {
   attachViewerBookCompletion,
-  prepareViewerFacts,
+  prepareViewerFactsForRecheck,
   readViewerFacts,
   viewerFactsCurrent,
   type PreparedViewerFacts,
@@ -36,14 +42,58 @@ import {
 
 const SUBJECT_TYPE = /^[A-Za-z][A-Za-z0-9_.-]*(?::[A-Za-z][A-Za-z0-9_.-]*)?$/;
 const SEMANTIC_SUBJECT_RESOURCE_TYPE = 'semantic.subject';
-const PERSONAL_ACTIONS = new Set([
-  'library_entry:update',
-  'library_entry:delete',
-  'progress_session:create',
-  'progress_session:update',
-  'rating:vote',
+const PERSONAL_OPERATIONS = new Map([
+  ['library_entry.put', 'library_entry:update'],
+  ['library_entry.delete', 'library_entry:delete'],
+  ['progress_session.create', 'progress_session:create'],
+  ['progress_session.record', 'progress_session:update'],
+  ['rating.vote_put', 'rating:vote'],
+  ['rating.vote_delete', 'rating:vote'],
 ]);
-const MANUAL_SCORE_OPERATIONS = new Set(['rating.vote_put', 'rating.vote_delete']);
+
+/** Project only commands the private row can offer. Progress and vote writers carry no
+ * resource declaration. Bind their native account or token checks here, without
+ * adding grants or changing the public viewer-actions catalogue. */
+export function compilePersonalActionBindings(
+  mounted: ViewerActionBindings,
+  operations: OperationCatalogue,
+): ViewerActionBindings {
+  const result = new Map<string, readonly ViewerActionBinding[]>();
+  for (const [type, bindings] of mounted) {
+    const entries = bindings.filter(
+      ({ action, operationId, authority }) =>
+        authority === 'own-account' &&
+        (operationId === 'library_entry.put' || operationId === 'library_entry.delete') &&
+        PERSONAL_OPERATIONS.get(operationId) === action,
+    );
+    if (entries.length) result.set(type, Object.freeze(entries));
+  }
+  const subject = [...(result.get(SEMANTIC_SUBJECT_RESOURCE_TYPE) ?? [])];
+  for (const [operationId, action] of PERSONAL_OPERATIONS) {
+    if (action.startsWith('library_entry:')) continue;
+    const operation = operations.get(operationId);
+    const vote = action === 'rating:vote';
+    const group = vote ? 'personal_library' : 'reading_progress';
+    if (
+      operation?.action !== action ||
+      operation.audience !== 'account' ||
+      operation.exposure !== `gate:${group}` ||
+      operation.resourceTypes.length ||
+      operation.authority ||
+      operation.requiredActions?.length ||
+      operation.requiredExposures?.length
+    )
+      continue;
+    subject.push({
+      operationId,
+      action,
+      authority: vote ? 'token-scope' : 'own-account',
+      exposure: { kind: 'gate', group },
+    });
+  }
+  result.set(SEMANTIC_SUBJECT_RESOURCE_TYPE, Object.freeze(subject));
+  return result;
+}
 
 export type ViewerPersonalActionRuntime = Readonly<{
   access: Access;
@@ -62,10 +112,11 @@ export type ViewerPersonalActionsReader = (
 export type ViewerPersonalActionsDependencies = Readonly<{
   pool: Pool;
   viewerActionRuntime: () => ViewerPersonalActionRuntime;
+  /** This physical pool covers all requested Subject and identity control homes. */
+  coLocatedHomes?: true;
 }>;
 
 type ActionReference = Readonly<{ type: string; id: string }>;
-type ActionReferenceGroups = Readonly<{ subject: readonly ActionReference[]; typed: readonly ActionReference[] }>;
 type ActionResult = Awaited<ReturnType<typeof readViewerActions>>['resources'][number];
 type InternalActionState = ViewerPersonalActionState;
 type ActionRuntimeSnapshot = Readonly<{
@@ -117,24 +168,20 @@ function standardQuestionCurrent(questionId: string, question: ViewerQuestion | 
   );
 }
 
+function personalOperation(action: string, operation: string, allowManualScore: boolean) {
+  return PERSONAL_OPERATIONS.get(operation) === action && (action !== 'rating:vote' || allowManualScore);
+}
+
 function personalActions(
   actions: readonly Readonly<{ action: string; operations: readonly string[] }>[],
   allowManualScore: boolean,
 ): readonly ViewerPersonalAction[] {
   const projected: ViewerPersonalAction[] = [];
   for (const entry of actions) {
-    if (!PERSONAL_ACTIONS.has(entry.action)) continue;
-    if (entry.action !== 'rating:vote') {
-      projected.push({ action: entry.action, operations: [...entry.operations] });
-      continue;
-    }
-    if (!allowManualScore) continue;
-    const operations = entry.operations.filter((operation) => MANUAL_SCORE_OPERATIONS.has(operation));
-    if (operations.length > 0)
-      projected.push({
-        action: entry.action,
-        operations,
-      });
+    const operations = entry.operations.filter((operation) =>
+      personalOperation(entry.action, operation, allowManualScore),
+    );
+    if (operations.length) projected.push({ action: entry.action, operations });
   }
   return projected;
 }
@@ -164,22 +211,20 @@ function snapshotActionRuntime(
   };
 }
 
-function actionReferenceGroups(rows: readonly ViewerPersonalActionInput[]): ActionReferenceGroups {
-  const subjects = new Map<string, ActionReference>();
-  const typed = new Map<string, ActionReference>();
+function personalActionReferences(rows: readonly ViewerPersonalActionInput[]): ActionReference[] {
+  const unique = new Map<string, ActionReference>();
   for (const row of rows) {
-    const subject = { type: SEMANTIC_SUBJECT_RESOURCE_TYPE, id: row.subjectId };
-    const subjectResource = { type: row.resourceType, id: row.subjectId };
-    subjects.set(refKey(subject), subject);
-    typed.set(refKey(subjectResource), subjectResource);
+    for (const type of [SEMANTIC_SUBJECT_RESOURCE_TYPE, row.resourceType]) {
+      const reference = { type, id: row.subjectId };
+      unique.set(refKey(reference), reference);
+    }
   }
-  return { subject: [...subjects.values()], typed: [...typed.values()] };
+  return [...unique.values()];
 }
 
 function combineActionStates(
   rows: readonly ViewerPersonalActionInput[],
-  subject: ReadonlyMap<string, InternalActionState>,
-  typed: ReadonlyMap<string, InternalActionState>,
+  observed: ReadonlyMap<string, InternalActionState>,
 ): Map<string, InternalActionState> {
   const unique = new Map<string, ActionReference>();
   for (const row of rows) {
@@ -188,8 +233,8 @@ function combineActionStates(
   }
   const result = new Map<string, InternalActionState>();
   for (const reference of unique.values()) {
-    const subjectState = subject.get(refKey({ type: SEMANTIC_SUBJECT_RESOURCE_TYPE, id: reference.id }));
-    const typedState = typed.get(refKey(reference));
+    const subjectState = observed.get(refKey({ type: SEMANTIC_SUBJECT_RESOURCE_TYPE, id: reference.id }));
+    const typedState = observed.get(refKey(reference));
     if (!subjectState || !typedState) {
       result.set(refKey(reference), { state: 'unavailable', reason: 'dependency' });
       continue;
@@ -218,15 +263,21 @@ async function readActionProjection(
   dependencies: ViewerPersonalActionsDependencies,
   runtime: ViewerPersonalActionRuntime,
   actor: Actor,
-  groups: ActionReferenceGroups,
+  references: readonly ActionReference[],
   rows: readonly ViewerPersonalActionInput[],
   deadline: number,
   questionId: string,
   question: ViewerQuestion | null,
 ): Promise<Map<string, InternalActionState>> {
-  const subject = await readActionBatch(dependencies, runtime, actor, groups.subject, deadline, questionId, question);
-  const typed = await readActionBatch(dependencies, runtime, actor, groups.typed, deadline, questionId, question);
-  return combineActionStates(rows, subject, typed);
+  const observed = new Map<string, InternalActionState>();
+  // The mounted reader handles mixed resource types. Each occurrence still needs
+  // both its generic Subject and its exact type before either can offer actions.
+  for (let start = 0; start < references.length; start += MAX_VIEWER_FACTS_ROWS) {
+    const batch = references.slice(start, start + MAX_VIEWER_FACTS_ROWS);
+    const page = await readActionBatch(dependencies, runtime, actor, batch, deadline, questionId, question);
+    for (const [key, state] of page) observed.set(key, state);
+  }
+  return combineActionStates(rows, observed);
 }
 
 async function readActionBatch(
@@ -246,19 +297,27 @@ async function readActionBatch(
   }
   if (admitted.length === 0) return results;
 
+  const allowManualScore = standardQuestionCurrent(questionId, question);
+  const bindings: ViewerActionBindings = new Map(
+    [...new Set(admitted.map(({ type }) => type))].map((type) => [
+      type,
+      (runtime.bindings.get(type) ?? []).filter(({ action, operationId }) =>
+        personalOperation(action, operationId, allowManualScore),
+      ),
+    ]),
+  );
   const page = await readViewerActions(
     {
       pool: dependencies.pool,
       access: runtime.access,
       resources: runtime.resources,
-      bindings: runtime.bindings,
+      bindings,
       clock: runtime.clock,
     },
     actor,
     admitted,
     deadline,
   );
-  const allowManualScore = standardQuestionCurrent(questionId, question);
   for (const result of page.resources as readonly ActionResult[]) {
     const key = refKey({ type: result.type, id: result.id });
     if ('error' in result) {
@@ -310,7 +369,12 @@ async function currentFacts(
   deadline: number,
 ): Promise<boolean> {
   try {
-    return await viewerFactsCurrent({ pool: dependencies.pool, access: runtime.access }, actor, prepared, deadline);
+    return await viewerFactsCurrent(
+      { pool: dependencies.pool, access: runtime.access, ...(dependencies.coLocatedHomes && { coLocatedHomes: true }) },
+      actor,
+      prepared,
+      deadline,
+    );
   } catch {
     return false;
   }
@@ -337,8 +401,13 @@ export async function readViewerPersonalActionsPage(
   } catch {
     return unavailablePage('currentness');
   }
-  const prepared = await prepareViewerFacts(
-    { pool: dependencies.pool, access: initialRuntime.access, bookCompletion: bookCompletion === true },
+  const prepared = await prepareViewerFactsForRecheck(
+    {
+      pool: dependencies.pool,
+      access: initialRuntime.access,
+      ...(dependencies.coLocatedHomes && { coLocatedHomes: true }),
+      bookCompletion: bookCompletion === true,
+    },
     accountActor,
     rows.map(({ rowKey, subjectId }) => ({ rowKey, subjectId })),
     questionId,
@@ -360,8 +429,8 @@ export async function readViewerPersonalActionsPage(
       )
     : observed;
 
-  const references = actionReferenceGroups(rows);
-  if (references.subject.length === 0) {
+  const actionReferences = personalActionReferences(rows);
+  if (actionReferences.length === 0) {
     if (!(await currentFacts(dependencies, accountActor, prepared, initialRuntime, deadline)))
       return unavailablePage('currentness');
     const result: ViewerPersonalActionsPage = {
@@ -374,11 +443,6 @@ export async function readViewerPersonalActionsPage(
       : unavailablePage('response_limit');
   }
 
-  const actionReferences = [
-    ...new Map(
-      [...references.subject, ...references.typed].map((reference) => [refKey(reference), reference]),
-    ).values(),
-  ];
   const resourceTypes = [...new Set(actionReferences.map(({ type }) => type))];
   let firstRuntime: ViewerPersonalActionRuntime;
   let firstRuntimeSnapshot: ActionRuntimeSnapshot;
@@ -390,7 +454,7 @@ export async function readViewerPersonalActionsPage(
       dependencies,
       firstRuntime,
       accountActor,
-      references,
+      actionReferences,
       rows,
       deadline,
       questionId,
@@ -399,8 +463,8 @@ export async function readViewerPersonalActionsPage(
   } catch {
     if (!(await currentFacts(dependencies, accountActor, prepared, initialRuntime, deadline)))
       return unavailablePage('currentness');
-    const unavailable = unavailableStates([...references.typed, ...references.subject], 'dependency');
-    const actions = combineActionStates(rows, unavailable, unavailable);
+    const unavailable = unavailableStates(actionReferences, 'dependency');
+    const actions = combineActionStates(rows, unavailable);
     return pageWithActions(facts, rows, actions);
   }
   if (!(await currentFacts(dependencies, accountActor, prepared, firstRuntime, deadline)))
@@ -416,7 +480,7 @@ export async function readViewerPersonalActionsPage(
       dependencies,
       finalRuntime,
       accountActor,
-      references,
+      actionReferences,
       rows,
       deadline,
       questionId,
@@ -425,8 +489,8 @@ export async function readViewerPersonalActionsPage(
   } catch {
     if (!(await currentFacts(dependencies, accountActor, prepared, firstRuntime, deadline)))
       return unavailablePage('currentness');
-    const unavailable = unavailableStates([...references.typed, ...references.subject], 'dependency');
-    return pageWithActions(facts, rows, combineActionStates(rows, unavailable, unavailable));
+    const unavailable = unavailableStates(actionReferences, 'dependency');
+    return pageWithActions(facts, rows, combineActionStates(rows, unavailable));
   }
   if (!(await currentFacts(dependencies, accountActor, prepared, finalRuntime, deadline)))
     return unavailablePage('currentness');

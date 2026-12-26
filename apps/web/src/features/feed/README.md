@@ -247,6 +247,10 @@ makes no reads and does not install a missing reaction baseline.
 Decision: each exact `FeedPage` object admits Home reaction controls once; session or route retirement requires a
 distinct page object before controls can return.
 
+Public Home waits for the first browser session before showing guest sign-in links. An in-flight first
+session check grants no actions. A later session replacement still retires the page. If the page remains
+visible, its owner offers a single retry for fresh advice and keeps individual permission refusals local.
+
 Decision: Home renders the disclosed review target and cited question/vote revision plus at most the exact immediate
 parent preview. A withheld or unavailable context has no body, link or identity; reactions bind only the native
 target, current viewer slot and source watermark.

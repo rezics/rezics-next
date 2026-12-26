@@ -19,6 +19,7 @@ type Selection = {
   route: number;
   epoch: number;
   versions: Map<string, string>;
+  publication: Pick<ManuscriptView, 'publishedRevisionId' | 'openingChanged'>;
 };
 
 /** The author, opening, current head, exact revision and any page candidates
@@ -39,7 +40,7 @@ async function ownerRead<T>(
   const versions = new Map<string, string>();
   let value: T | undefined;
   await opening.current(async (client) => {
-    value = await select({ client, actor, route, epoch, versions });
+    value = await select({ client, actor, route, epoch, versions, publication: opening.publication });
   });
   // The selection ran under repeatable read. Close the original author checks
   // in a fresh snapshot after the body or page query, even for an empty page.
@@ -94,22 +95,27 @@ export async function readManuscriptDocument(
   revisionId: string | undefined,
   context: ReadContext,
 ): Promise<Anchored<ManuscriptView>> {
-  const result = await ownerRead(deps, catalogueId, context, async ({ client, actor, route, versions }) => {
-    if (routeOf(documentId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
-      throw new ContentNotFoundError();
-    const { rows } = await client.query<RevisionRow>(
-      `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id, r.title, r.body,
+  const result = await ownerRead(
+    deps,
+    catalogueId,
+    context,
+    async ({ client, actor, route, versions, publication }) => {
+      if (routeOf(documentId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
+        throw new ContentNotFoundError();
+      const { rows } = await client.query<RevisionRow>(
+        `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id, r.title, r.body,
               encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids
        FROM (${ownedHead}) h
        JOIN content.manuscript_revision r ON r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$4
          AND r.revision_id=COALESCE($5::uuid,h.head_revision_id)
        WHERE ${availableRevision}`,
-      [route, catalogueId, actor.accountId, documentId, revisionId ?? null],
-    );
-    if (!rows[0]) throw new ContentNotFoundError();
-    versions.set(documentId, rows[0].security_revision);
-    return { row: rows[0], authorId: actor.accountId };
-  });
+        [route, catalogueId, actor.accountId, documentId, revisionId ?? null],
+      );
+      if (!rows[0]) throw new ContentNotFoundError();
+      versions.set(documentId, rows[0].security_revision);
+      return { row: rows[0], authorId: actor.accountId, publication };
+    },
+  );
   const { row, authorId } = result.value;
   return {
     anchor: result.anchor,
@@ -119,6 +125,7 @@ export async function readManuscriptDocument(
       documentId,
       revisionId: row.revision_id,
       headRevisionId: row.head_revision_id,
+      ...(documentId === catalogueId ? result.value.publication : {}),
       visibility: row.visibility,
       title: row.title,
       body: verifiedManuscriptBody(row.body, row.sha256),

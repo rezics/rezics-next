@@ -6,6 +6,7 @@ export function SubjectDetailLead({
   family,
   compactCover = false,
   identity,
+  inspection,
   menu,
   cover,
   actions,
@@ -14,6 +15,7 @@ export function SubjectDetailLead({
   family: string;
   compactCover?: boolean;
   identity: ReactNode;
+  inspection?: ReactNode;
   menu: ReactNode;
   cover: ReactNode;
   actions: ReactNode;
@@ -38,6 +40,7 @@ export function SubjectDetailLead({
           <div className="absolute end-0 top-0">{menu}</div>
         </div>
         <div data-slot="subject-description" className="min-w-0 space-y-3 empty:hidden lg:col-start-1">
+          {inspection}
           {children}
         </div>
         {actions && (
@@ -60,6 +63,7 @@ export function SubjectDetailLead({
       className={cn(
         'relative grid min-w-0 in-data-[software-layout]:mt-4 grid-cols-[clamp(5.5rem,28%,8rem)_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12',
         compactCover && 'lg:grid-cols-[10rem_minmax(0,1fr)]',
+        !!inspection && 'lg:grid-rows-[auto_auto_1fr]',
       )}
     >
       <div
@@ -79,9 +83,13 @@ export function SubjectDetailLead({
           </div>
         )}
       </div>
+      {inspection && <div className="col-span-full row-start-2 min-w-0 lg:col-start-2">{inspection}</div>}
       <div
         data-slot={book ? 'book-cover-rail' : 'subject-cover-rail'}
-        className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"
+        className={cn(
+          'contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static',
+          !!inspection && 'lg:row-span-3',
+        )}
       >
         <div
           data-slot={book ? 'book-lead-cover' : 'subject-lead-cover'}
@@ -92,7 +100,7 @@ export function SubjectDetailLead({
         {actions && (
           <div
             data-slot="subject-primary-actions"
-            className={cn(actionLayout, 'col-span-full row-start-2 lg:row-auto')}
+            className={cn(actionLayout, 'col-span-full lg:row-auto', inspection ? 'row-start-3' : 'row-start-2')}
           >
             {actions}
           </div>
@@ -102,7 +110,7 @@ export function SubjectDetailLead({
         data-slot={book ? 'book-reading-lead' : 'subject-description'}
         className={cn(
           'col-span-full min-w-0 space-y-3 lg:col-start-2 lg:row-start-2 lg:col-end-3',
-          actions ? 'row-start-3' : 'row-start-2',
+          inspection ? 'row-start-4 lg:row-start-3' : actions ? 'row-start-3' : 'row-start-2',
         )}
       >
         {children}

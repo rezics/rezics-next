@@ -153,6 +153,7 @@ type Options = {
     | {
         family: string;
         eventPlaces?: ReactNode;
+        inspection?: ReactNode;
         typeLabel: string | undefined;
         summary: ReactNode;
         tags: ReactNode;
@@ -773,6 +774,7 @@ function subjectHeader(
     return (
       <SubjectDetailLead
         family={detail.family}
+        inspection={detail.inspection}
         menu={detail.menu}
         identity={
           <>

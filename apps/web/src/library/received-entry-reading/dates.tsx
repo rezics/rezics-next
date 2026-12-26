@@ -1,6 +1,7 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { Locale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
+import { chapterInstant } from './chapter-time';
 import type { PersonalLibraryEntry } from '../entries-read';
 
 export function ReceivedEntryDates({
@@ -20,6 +21,11 @@ export function ReceivedEntryDates({
     [m.library_entry_reading_finished({}, options), entry.finishedAt],
   ] as const;
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  const date = (value: string) => {
+    const instant = chapterInstant(value) ?? value;
+    if (!Number.isFinite(Date.parse(instant))) return <bdi>{value}</bdi>;
+    return <time dateTime={instant}>{format.format(new Date(instant))}</time>;
+  };
   return (
     <section aria-labelledby="received-entry-dates" className="min-w-0 space-y-2 py-4">
       <h3 id="received-entry-dates" className="font-medium">
@@ -30,13 +36,11 @@ export function ReceivedEntryDates({
           <div key={name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 wrap-anywhere">
             <dt className="text-muted-foreground">{name}</dt>
             <dd>
-              {value === undefined ? (
-                m.library_entry_reading_date_not_supplied({}, options)
-              ) : value === null ? (
-                m.library_entry_reading_date_empty({}, options)
-              ) : (
-                <time dateTime={value}>{format.format(new Date(value))}</time>
-              )}
+              {value === undefined
+                ? m.library_entry_reading_date_not_supplied({}, options)
+                : value === null
+                  ? m.library_entry_reading_date_empty({}, options)
+                  : date(value)}
             </dd>
           </div>
         ))}
