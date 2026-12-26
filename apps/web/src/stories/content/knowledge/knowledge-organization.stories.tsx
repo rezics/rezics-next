@@ -154,8 +154,12 @@ const review: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement),
     copy = organizationCopy(getLocale());
   await userEvent.click(canvas.getByText(m.knowledge_navigation_organization({}, { locale: getLocale() })));
-  await userEvent.click(await canvas.findByRole('button', { name: `${copy.choose}: ${source.title}` }));
-  await userEvent.click(canvas.getByRole('button', { name: `${copy.before}: ${destination.title}` }));
+  await userEvent.click(
+    await canvas.findByRole('button', { name: (name) => name.startsWith(copy.choose) && name.endsWith(source.title) }),
+  );
+  await userEvent.click(
+    canvas.getByRole('button', { name: (name) => name.startsWith(copy.before) && name.endsWith(destination.title) }),
+  );
   await expect(await canvas.findByRole('button', { name: copy.confirm })).toBeEnabled();
 };
 export const MoveReview: Story = { args: { scenario: 'review' }, play: review };

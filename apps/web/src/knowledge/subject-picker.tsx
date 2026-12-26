@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useSubjectLabels } from '../subject/public-labels';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { useState } from 'react';
 import { coverSrc } from '../media/cover-src';
@@ -5,12 +7,14 @@ import { contentSubjectPreset, searchContentSubjects } from '../threads/content-
 
 export function KnowledgeSubjectPicker({
   ids,
+  resolve = false,
   anchorId,
   label,
   disabled,
   onChange,
 }: {
   ids: readonly string[];
+  resolve?: boolean;
   anchorId?: string | undefined;
   label: string;
   disabled: boolean;
@@ -18,7 +22,11 @@ export function KnowledgeSubjectPicker({
 }) {
   const [selected, setSelected] = useState<readonly EntityPickerSubject[]>([]);
   const selectedById = new Map(selected.map((subject) => [subject.id, subject]));
-  const value = ids.map((id) => selectedById.get(id) ?? contentSubjectPreset(id, id));
+  const saved = ids.filter((id) => !selectedById.has(id));
+  const labels = useSubjectLabels(resolve ? saved : []);
+  const value = ids.map(
+    (id) => selectedById.get(id) ?? contentSubjectPreset(id, labels.get(id) ?? shortenIdentifier(id, ids)),
+  );
   const capacity = !anchorId || ids.includes(anchorId) ? 64 : 63;
   return (
     <EntityPicker
@@ -34,7 +42,7 @@ export function KnowledgeSubjectPicker({
       }}
       onValueChange={(subjects) => {
         if (subjects.length > capacity) return;
-        setSelected(subjects);
+        setSelected(subjects.filter((subject) => !saved.includes(subject.id)));
         onChange(subjects.map((subject) => subject.id));
       }}
     />

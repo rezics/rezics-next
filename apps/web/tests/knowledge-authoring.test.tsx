@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { useState } from 'react';
 import { installPostReadingDom } from './post-reading-dom';
@@ -174,7 +175,12 @@ test('a top-level note takes its topic and structure from the opened notebook an
   const operations = baseOperations({
     readNotebook: async () => ({
       state: 'ready',
-      metadata: { notebookId, subjectId: notebookSubjectId, title: ownedNotebook.title, metadataRevisionId: savedRevisionId },
+      metadata: {
+        notebookId,
+        subjectId: notebookSubjectId,
+        title: ownedNotebook.title,
+        metadataRevisionId: savedRevisionId,
+      },
     }),
     readOutline: async () => ({
       state: 'ready',
@@ -188,7 +194,10 @@ test('a top-level note takes its topic and structure from the opened notebook an
   });
   try {
     const view = await page.mount({ kind: 'create', rootNotebookId: notebookId }, operations, {
-      ...access, metadata: 'available', createNotebook: 'denied', listNotebooks: 'denied',
+      ...access,
+      metadata: 'available',
+      createNotebook: 'denied',
+      listNotebooks: 'denied',
     });
     await view.findText(m.knowledge_private_unavailable());
     view.expectMissingText(ownedNotebook.title);
@@ -198,7 +207,12 @@ test('a top-level note takes its topic and structure from the opened notebook an
     await view.click(view.button(m.knowledge_private_place_here()));
     await view.click(view.button(m.knowledge_private_create_document()));
     expect(documents).toHaveLength(1);
-    expect(documents[0]).toMatchObject({ notebookId, structureRevisionId, parentPlacementId: null, subjectId: notebookSubjectId });
+    expect(documents[0]).toMatchObject({
+      notebookId,
+      structureRevisionId,
+      parentPlacementId: null,
+      subjectId: notebookSubjectId,
+    });
   } finally {
     await page.close();
   }
@@ -276,7 +290,7 @@ test('structure conflict keeps the draft, rereads the destination and requires P
     expect(view.button('Create document').disabled).toBe(true);
     await view.findText('Place the new document here');
     await view.click(view.button('Place the new document here'));
-    await view.findText(nextStructureRevisionId);
+    await view.findText(shortenIdentifier(nextStructureRevisionId));
     await view.click(view.button('Create document'));
     await view.findText('Retained after conflict');
     expect(documents).toHaveLength(2);
@@ -345,7 +359,7 @@ test('outline child creation refreshes only the selected parent and requires a n
     expect(title.value).toBe('Exact child note');
     expect(view.button('Create document').disabled).toBe(true);
     await view.click(view.button(m.knowledge_private_retry()));
-    await view.findText(nextStructureRevisionId);
+    await view.findText(shortenIdentifier(nextStructureRevisionId));
     expect(view.button('Create document').disabled).toBe(true);
     await view.click(view.button('Place the new document here'));
     await view.click(view.button('Create document'));
@@ -439,7 +453,9 @@ test('new-notebook creation remains the default after leaving an existing placem
     createDocument: async (intent) => {
       expect(intent.parentPlacementId).toBeNull();
       expect(intent.references).toEqual([]);
-      expect(intent.body.doc.content?.at(-1)?.content?.[0]?.marks?.[0]?.attrs?.href).toBe(dom.window.location.origin + chapter);
+      expect(intent.body.doc.content?.at(-1)?.content?.[0]?.marks?.[0]?.attrs?.href).toBe(
+        dom.window.location.origin + chapter,
+      );
       expect(intent.subjectId).toBe(knowledgeSubjectId);
       return acknowledgedReceipt();
     },

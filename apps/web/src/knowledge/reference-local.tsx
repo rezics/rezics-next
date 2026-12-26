@@ -1,3 +1,4 @@
+import { placementLabels } from './placement-labels';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -8,7 +9,7 @@ import type { KnowledgePrivateOperations } from './private-page';
 import { referenceCopy } from './reference-copy';
 import { parseReferenceTarget, type KnowledgeReferenceTarget } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
-import { KnowledgeDetails, knowledgeControl, KnowledgeValue } from './workspace';
+import { KnowledgeDetails, knowledgeControl, KnowledgeIdentity } from './workspace';
 
 type Page = { parentPlacementId: string | null; cursor: string | null };
 const root: Page = { parentPlacementId: null, cursor: null };
@@ -32,12 +33,14 @@ export function LocalReferencePicker({
   locale,
   inspect,
   onChoose,
+  live = false,
   onOpenChange,
 }: {
   source: LocalReferenceSource;
   locale: string;
   inspect: ReferenceInspector;
-  onChoose: (target: Exact, title: string) => void;
+  live?: boolean;
+  onChoose: (target: Exact, title: string, excerpt: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
   const [view, setView] = useState<View | null>(null);
@@ -91,7 +94,8 @@ export function LocalReferencePicker({
         setView({ state: 'failed', request: result.state === 'unavailable' ? request : root });
         return;
       }
-      const result = await inspect({ target, locale, notebookId: source.notebookId });
+      const checkedTarget = live ? { kind: 'document' as const, documentId: target.documentId } : target;
+      const result = await inspect({ target: checkedTarget, locale, notebookId: source.notebookId });
       if (!current()) return;
       if (result.state === 'retired' || result.state === 'signed-out') return source.retire(result.state);
       if (
@@ -107,16 +111,16 @@ export function LocalReferencePicker({
           sha256: result.sha256,
         });
         if (exact?.kind === 'revision') {
+          // Keep a short reading cue only in the review, never in the authored label.
+          const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
+          const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
           if (target.kind === 'document') {
-            // Keep a short reading cue only in the review, never in the authored label.
-            const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
-            const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
             setView({ state: 'review', title: result.title, excerpt, target: exact, request });
             return;
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
             setView(null);
-            onChoose(exact, result.title);
+            onChoose(exact, result.title, excerpt);
             return;
           }
         }
@@ -127,6 +131,7 @@ export function LocalReferencePicker({
     setView({ state: 'failed', request });
   }
 
+  const placementTitle = placementLabels(view?.state === 'outline' ? view.page.placements : []);
   if (!view)
     return (
       <Button className={knowledgeControl} {...button} ref={opener} onClick={(event) => void read(event, root)}>
@@ -152,13 +157,13 @@ export function LocalReferencePicker({
           <ul className="divide-y divide-border">
             {view.page.placements.map((row) => (
               <li key={row.placementId} className="flex flex-wrap items-center gap-2 py-2">
-                <bdi className="min-w-0 flex-1 basis-40">{row.title}</bdi>
+                <bdi className="min-w-0 flex-1 basis-40">{placementTitle(row)}</bdi>
                 {row.documentId !== source.documentId && (
                   <Button
                     className="ui-control-sm text-start leading-snug"
                     size="sm"
                     {...button}
-                    aria-label={`${copy.inspect} — ${row.title}`}
+                    aria-label={`${copy.inspect} — ${placementTitle(row)}`}
                     onClick={(event) =>
                       void read(event, view.request, { kind: 'document', documentId: row.documentId })
                     }
@@ -170,7 +175,7 @@ export function LocalReferencePicker({
                   className="ui-control-sm text-start leading-snug"
                   size="sm"
                   {...button}
-                  aria-label={`${m.knowledge_navigation_children({}, options)} — ${row.title}`}
+                  aria-label={`${m.knowledge_navigation_children({}, options)} — ${placementTitle(row)}`}
                   onClick={(event) => void read(event, { parentPlacementId: row.placementId, cursor: null })}
                 >
                   {m.knowledge_navigation_children({}, options)}
@@ -201,9 +206,9 @@ export function LocalReferencePicker({
           )}
           <KnowledgeDetails label={copy.details}>
             <dl className="space-y-2">
-              <KnowledgeValue label={copy.documentId} value={view.target.documentId} exact />
-              <KnowledgeValue label={copy.revisionId} value={view.target.revisionId} exact />
-              <KnowledgeValue label={copy.digest} value={view.target.sha256} exact />
+              <KnowledgeIdentity locale={locale} label={copy.documentId} value={view.target.documentId} />
+              <KnowledgeIdentity locale={locale} label={copy.revisionId} value={view.target.revisionId} />
+              <KnowledgeIdentity locale={locale} label={copy.digest} value={view.target.sha256} />
             </dl>
           </KnowledgeDetails>
           <Button
@@ -211,7 +216,7 @@ export function LocalReferencePicker({
             {...button}
             onClick={(event) => void read(event, view.request, view.target)}
           >
-            {m.knowledge_reference_localConfirm({}, options)}
+            {live ? m.knowledge_reference_liveConfirm({}, options) : m.knowledge_reference_localConfirm({}, options)}
           </Button>
         </>
       )}
