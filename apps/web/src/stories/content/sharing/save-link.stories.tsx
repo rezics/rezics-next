@@ -6,6 +6,7 @@ import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { validSubjectId } from '../../../library/save-link';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../../paraglide/runtime.js';
+import { pageHeadContext } from '../../../shell/head-context';
 import { PageStory } from '../../page';
 import { ClassicBookStory } from '../../support/classic-book-story';
 import { lookupFixture } from '../../support/subject-lookup';
@@ -49,6 +50,57 @@ function visitorTab(url: URL) {
 const publisher = () => (
   <PageStory path="/save" visitor="Signed Out" prepareFixture={preparePublisher} previewNewTabs={visitorTab} />
 );
+
+export const ChooseByTitle: Story = {
+  name: 'Choose the right edition by title',
+  render: publisher,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.save_to_rezics_find() }));
+    const search = await page.findByRole('combobox', { name: m.wikidesk_find() });
+    await expect(search).toHaveFocus();
+    await userEvent.type(search, 'Atlas');
+    const edition = await page.findByRole('option', { name: /English translation/i });
+    await userEvent.click(within(edition).getByText(/English translation/i));
+    await expect(await canvas.findByRole('link', { name: m.save_to_rezics_preview() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/subjects/${bookEditions[2]!.id}?slot=save`,
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.save_to_rezics_change() }));
+    const address = await canvas.findByRole('textbox', { name: m.save_to_rezics_input() });
+    await expect(address).toHaveFocus();
+    await expect(address).toHaveValue('');
+  },
+};
+
+export const PastedAddress: Story = {
+  name: 'Check a link pasted into title search',
+  render: publisher,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const find = await canvas.findByRole('button', { name: m.save_to_rezics_find() });
+    await userEvent.click(find);
+    const privateAddress = 'https://outside.example/private?draft=1';
+    await userEvent.paste(privateAddress);
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(m.save_to_rezics_invalid())).toBeVisible();
+    const address = canvas.getByRole('textbox', { name: m.save_to_rezics_input() });
+    await expect(address).toHaveFocus();
+    await expect(address).toHaveValue(privateAddress);
+    await userEvent.click(find);
+    const search = await page.findByRole('combobox', { name: m.wikidesk_find() });
+    await expect(search).toHaveValue('');
+    const path = `/${getLocale()}/subjects/${bookEditions[2]!.id}`;
+    await userEvent.paste(pageHeadContext('/save').origin + path);
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('link', { name: m.save_to_rezics_preview() })).toHaveAttribute(
+      'href',
+      path + '?slot=save',
+    );
+  },
+};
 
 export const Publisher: Story = {
   name: 'Create a link and preview as a visitor',

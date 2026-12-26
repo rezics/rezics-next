@@ -216,12 +216,14 @@ instead of the full address. Include every applied query field in that key and o
 The public [Encyclopedia](../features/catalogue/README.md#encyclopedia) and [Save to REZICS](../../save-to-rezics.md)
 use the [same public lookup](header-search/subject-lookup.ts) through `list.subjects`. The header wraps titles
 so a format or year at the end can distinguish editions. A new draft retires the previous destination
-without replacing the text being typed. Pasted publisher URLs stay in the generator’s separate field.
+without replacing the text being typed. In the generator, pasted page URLs stay in the separate address field.
+When an address or exact ID lands in the title search instead, `list.subjects.localAction` names the local
+destination check and suppresses public suggestions. Submitting sends that draft to the same address check.
 
 Supply the public loader and an exact selection callback together. Header Search
 owns the combobox, phone sheet, request bounds, cancellation and session checks. Selecting an option
 commits its display label and passes the Subject and type labels to the owner. Enter without a selection
-and **Search REZICS** with text call the owner's submit handler with the literal query. Removing this
+and **Search REZICS** with title text call the owner's submit handler with the literal query. Removing this
 scope still starts blank. Never opt a private list or an exact workspace lookup into public suggestions.
 
 A workspace with additional exact lookups can pass them to `ShellSearch` as `lookups`. Give each

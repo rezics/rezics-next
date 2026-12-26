@@ -125,7 +125,7 @@ async function readAuthor(
     if (nextCursor && nextCursor === scope.page?.cursor) return { kind: 'stale' };
     return {
       kind: 'inventory',
-      books: items.map(({ catalogueId, title }) => ({ id: catalogueId, title: title ?? null })),
+      books: items.map(({ catalogueId, title, createdAt }) => ({ id: catalogueId, title: title ?? null, createdAt })),
       binding: { viewer, scope: coverage },
       next: nextCursor,
     };
@@ -135,7 +135,7 @@ async function readAuthor(
   const owner = await native.readOwn(subject, id, signal);
   signal.throwIfAborted();
   if (!owner.ok) return failure(owner.error);
-  const title = owner.value.item.title ?? null;
+  const { title = null, createdAt } = owner.value.item;
   if (scope.kind === 'version') {
     const revision = await native.readMetadata(
       { catalogueId: id, kind: 'publication', revisionId: scope.revisionId },
@@ -151,6 +151,7 @@ async function readAuthor(
       kind: 'version',
       id,
       title,
+      createdAt,
       revisionId: scope.revisionId,
       withdrawn: scope.cursor === null && !items.length && nextCursor === null,
       items: items.map((row) => ({ kind: row.kind, title: row.availability === 'available' ? row.title : null })),
@@ -191,7 +192,7 @@ async function readAuthor(
     }
     changes.push({ id: entry.revisionId, createdAt: entry.createdAt, change });
   }
-  return { kind: 'book', id, title, observedAt, changes, more: history.value.nextCursor !== null };
+  return { kind: 'book', id, title, createdAt, observedAt, changes, more: history.value.nextCursor !== null };
 }
 
 /** The caller supplies a single authenticated client and its session's subject. */

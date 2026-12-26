@@ -4,7 +4,7 @@ import type { PrivateReaderOrigin } from '../moderation/private-reader-origin';
 import { locales } from '../paraglide/runtime.js';
 import { hostedId, hostedOwnerBinding } from '../studio/hosted-contract';
 import type { HostedOwnerBinding } from '../studio/hosted-contract';
-import type { Activity } from './activity';
+import type { Activity, BookSummary } from './activity';
 
 export const realmId = v.pipe(
   hostedId,
@@ -25,14 +25,12 @@ export type Scope = v.InferOutput<typeof scope>;
 
 export type Inventory = {
   kind: 'inventory';
-  books: Array<{ id: string; title: string | null }>;
+  books: BookSummary[];
   binding: HostedOwnerBinding;
   next: string | null;
 };
-export type Version = {
+export type Version = BookSummary & {
   kind: 'version';
-  id: string;
-  title: string | null;
   revisionId: string;
   withdrawn: boolean;
   items: Array<{ kind: 'part' | 'chapter'; title: string | null }>;

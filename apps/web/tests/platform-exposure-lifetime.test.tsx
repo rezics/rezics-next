@@ -83,6 +83,7 @@ const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, R
 const { sessionQuery } = await import('../src/session/query');
 const { Route } = await import('../src/routes/platform/exposure');
 const { m } = await import('../src/paraglide/messages.js');
+const { exposureGroupName } = await import('../src/platform/exposure/groups');
 
 const subjectA = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const subjectB = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
@@ -175,10 +176,11 @@ function button(container: HTMLElement, label: string) {
 }
 
 function actionButton(container: HTMLElement, action: 'open' | 'close', group = 'collections') {
-  const result = [...container.querySelectorAll('button')].find((item) => {
-    const label = item.getAttribute('aria-label')?.toLowerCase() ?? '';
-    return label.includes(group) && label.includes(action);
+  const name = m.exposure_action_group({
+    action: action === 'open' ? m.exposure_open() : m.exposure_close(),
+    group: exposureGroupName(group),
   });
+  const result = [...container.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === name);
   if (!result) throw new Error(`Missing ${action} action for ${group}`);
   return result;
 }
@@ -219,7 +221,7 @@ test('production route and page retire reader-bound work without losing same-own
   let providerClient = originalClient;
   const app = () => createApp(providerClient, router);
   const serverHtml = renderToString(app());
-  expect(serverHtml).toContain('collections');
+  expect(serverHtml).toContain(exposureGroupName('collections'));
   const serverHost = window.document.createElement('div');
   serverHost.innerHTML = serverHtml;
   expect(actionButton(serverHost, 'open').disabled).toBe(true);
@@ -228,7 +230,7 @@ test('production route and page retire reader-bound work without losing same-own
   window.document.body.append(container);
   let root = createRoot(container);
   await act(async () => root.render(app()));
-  expect(container.textContent).toContain('collections');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
   expect(container.textContent).toContain(m.exposure_state_closed());
   expect(actionButton(container, 'open').disabled).toBe(true);
 
@@ -237,7 +239,7 @@ test('production route and page retire reader-bound work without losing same-own
     await originalClient.invalidateQueries({ queryKey: sessionQuery.queryKey, exact: true, refetchType: 'none' });
     root.render(app());
   });
-  expect(container.textContent).toContain('collections');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
   expect(actionButton(container, 'open').disabled).toBe(true);
 
   // Replacing the route's initial loader result replaces its Page even without a new component mount.
@@ -255,8 +257,8 @@ test('production route and page retire reader-bound work without losing same-own
   expect(readCalls).toHaveLength(1);
   await replaceSession(originalClient, signedIn(subjectA, null));
   await resolveRead(0, envelope(subjectA, 'search'));
-  expect(container.textContent).toContain('collections');
-  expect(container.textContent).not.toContain('search');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
+  expect(container.textContent).not.toContain(exposureGroupName('search'));
   expect(actionButton(container, 'open').disabled).toBe(true);
   expect(changeCalls).toHaveLength(0);
 
@@ -298,7 +300,7 @@ test('production route and page retire reader-bound work without losing same-own
   // A same-subject committed replacement keeps healthy rows but retires the old retry.
   // A new command gets the new token; the old catch cannot release its busy state.
   await replaceSession(originalClient, signedIn(subjectA, 'csrf-two'));
-  expect(container.textContent).toContain('collections');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
   expect(container.textContent).not.toContain(m.exposure_retry());
   await click(actionButton(container, 'close'));
   await click(button(container, m.exposure_confirm()));
@@ -325,33 +327,33 @@ test('production route and page retire reader-bound work without losing same-own
 
   // Subject changes, sign-out, retained-data error and removal all hide old private rows.
   await replaceSession(originalClient, signedIn(subjectB, 'csrf-b'));
-  expect(container.textContent).not.toContain('collections');
+  expect(container.textContent).not.toContain(exposureGroupName('collections'));
   await click(button(container, m.exposure_reload()));
   expect(readCalls).toHaveLength(4);
   await resolveRead(3, envelope(subjectB, 'search'));
-  expect(container.textContent).toContain('search');
+  expect(container.textContent).toContain(exposureGroupName('search'));
   await resolveChange(3, {
     status: 'recorded',
     operation: changeCalls[3]!.operation,
     receipt: { group: 'collections', open: true, changed: true },
     current: readyPage('late'),
   });
-  expect(container.textContent).toContain('search');
-  expect(container.textContent).not.toContain('late');
+  expect(container.textContent).toContain(exposureGroupName('search'));
+  expect(container.textContent).not.toContain(exposureGroupName('late'));
   expect(container.textContent).not.toContain(m.exposure_recorded());
 
   await replaceSession(originalClient, signedIn(subjectA, 'csrf-a2'));
-  expect(container.textContent).not.toContain('search');
+  expect(container.textContent).not.toContain(exposureGroupName('search'));
   await click(button(container, m.exposure_reload()));
   await resolveRead(4, envelope(subjectA, 'collections'));
-  expect(container.textContent).toContain('collections');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
 
   await replaceSession(originalClient, { state: 'signed-out', subject: null, csrfToken: null });
-  expect(container.textContent).not.toContain('collections');
+  expect(container.textContent).not.toContain(exposureGroupName('collections'));
   await replaceSession(originalClient, signedIn(subjectA, 'csrf-a3'));
   await click(button(container, m.exposure_reload()));
   await resolveRead(5, envelope(subjectA, 'collections'));
-  expect(container.textContent).toContain('collections');
+  expect(container.textContent).toContain(exposureGroupName('collections'));
 
   const cachedSession = originalClient.getQueryData(sessionQuery.queryKey);
   await act(async () => {
@@ -367,7 +369,7 @@ test('production route and page retire reader-bound work without losing same-own
       .catch(() => undefined);
   });
   expect(originalClient.getQueryData(sessionQuery.queryKey)).toBe(cachedSession);
-  expect(container.textContent).not.toContain('collections');
+  expect(container.textContent).not.toContain(exposureGroupName('collections'));
   await replaceSession(originalClient, signedIn(subjectA, 'csrf-a4'));
   await click(button(container, m.exposure_reload()));
   await resolveRead(6, envelope(subjectA, 'collections'));
@@ -376,7 +378,7 @@ test('production route and page retire reader-bound work without losing same-own
     originalClient.removeQueries({ queryKey: sessionQuery.queryKey, exact: true });
     await Promise.resolve();
   });
-  expect(container.textContent).not.toContain('collections');
+  expect(container.textContent).not.toContain(exposureGroupName('collections'));
   await replaceSession(originalClient, signedIn(subjectA, 'csrf-a5'));
   await click(button(container, m.exposure_reload()));
   await resolveRead(7, envelope(subjectA, 'collections'));
@@ -385,10 +387,10 @@ test('production route and page retire reader-bound work without losing same-own
   const replacementClient = createClient(signedIn(subjectB, 'csrf-provider'));
   providerClient = replacementClient;
   await act(async () => root.render(app()));
-  expect(container.textContent).not.toContain('collections');
+  expect(container.textContent).not.toContain(exposureGroupName('collections'));
   await click(button(container, m.exposure_reload()));
   await resolveRead(8, envelope(subjectB, 'search'));
-  expect(container.textContent).toContain('search');
+  expect(container.textContent).toContain(exposureGroupName('search'));
 
   // A late rejection from a read whose page unmounted cannot publish into a later route visit.
   await click(button(container, m.exposure_reload()));
@@ -404,8 +406,8 @@ test('production route and page retire reader-bound work without losing same-own
 
   root = createRoot(container);
   await act(async () => root.render(app()));
-  expect(container.textContent).not.toContain('late');
-  expect(container.textContent).not.toContain('search');
+  expect(container.textContent).not.toContain(exposureGroupName('late'));
+  expect(container.textContent).not.toContain(exposureGroupName('search'));
   expect(container.textContent).not.toContain(m.exposure_grants_link());
 
   await act(async () => root.unmount());
@@ -473,6 +475,7 @@ test('review stays beside its group, restores focus on cancel and disappears on 
     expect(container.textContent).toContain(m.exposure_denied());
     expect(container.textContent).toContain(m.exposure_unknown());
     expect(container.textContent).not.toContain(group);
+    expect(container.textContent).not.toContain(exposureGroupName(group));
     expect(container.textContent).not.toContain(m.exposure_confirm_title());
     expect(container.textContent).not.toContain(m.exposure_grants_link());
     expect(changeCalls).toHaveLength(0);

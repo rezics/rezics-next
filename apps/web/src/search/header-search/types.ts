@@ -39,6 +39,8 @@ export type ListSearch = Readonly<{
   /** An explicit public Subject lookup. All other lists keep their drafts on the page. */
   subjects?: {
     load: HeaderSuggestionLoader;
+    /** When present, keep this draft out of public suggestions and label the page-owned submit action. */
+    localAction?(query: string): string | undefined;
     select(hit: SuggestionResult['subjects'][number], types: SuggestionResult['types']): void;
   };
   /** Native validation for lookups with an exact syntax, such as a report ID. */
