@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Toaster } from '@rezics/ui/shadcn/toast';
 import { useRef, useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '../../../favorites/contract';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -411,16 +412,18 @@ function CollectionPicker() {
             }),
         }}
       >
-        <Button ref={trigger} onClick={() => setOpen(true)}>
-          {m.favorites_save_to()}
-        </Button>
-        <SaveDialog
-          open={open}
-          triggerRef={trigger}
-          onOpenChange={setOpen}
-          current={() => true}
-          target={{ family: 'collection', id: 'reading' }}
-        />
+        <Toaster>
+          <Button ref={trigger} onClick={() => setOpen(true)}>
+            {m.favorites_save_to()}
+          </Button>
+          <SaveDialog
+            open={open}
+            triggerRef={trigger}
+            onOpenChange={setOpen}
+            current={() => true}
+            target={{ family: 'collection', id: 'reading' }}
+          />
+        </Toaster>
       </SavedPagesContext.Provider>
     </PatternStory>
   );

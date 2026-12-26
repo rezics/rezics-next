@@ -445,10 +445,12 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     await act(async () =>
       entries[0]!.resolve({
         result: 'saved',
-        entry: { subjectId: subject.id, state: 'planned', revision: 1, incarnationId: id(10) },
+        entry: { subjectId: subject.id, state: 'planned', audience: 'public', revision: 1, incarnationId: id(10) },
       }),
     );
-    expect(result()?.textContent).toBe(m.library_subject_state_saved({ state: 'Planned' }));
+    expect(result()?.textContent).toBe(
+      [m.library_subject_state_saved({ state: 'Planned' }), m.library_visibility_public()].join(' · '),
+    );
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
 
     if (replacement === 'uncertain save') {

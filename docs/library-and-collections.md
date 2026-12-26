@@ -235,10 +235,11 @@ A Book, a game, a Series, a Post, a Thread, a Realm, a Zone, a public Conversati
 occupy the same list. The [resource contract](architecture.md#reusing-the-common-index) determines the native
 target. A Post can refer to any number of Subjects, including none. Its membership is independent of its topics.
 
-**Save** ensures one private membership in the reader's built-in Favorites for that exact resource. Saving a
-reply and saving its discussion are independent choices. **Saved** indicates membership in Favorites only.
-Repeating a Save keeps its position, audience and note. Selecting **Saved** removes the membership. If it has a
-private note, confirm before deleting both. Curated occurrences stay intact. An owner can share an individual save from Favorites or
+**Save link** ensures one membership in the reader's built-in Favorites for that exact resource. Saving a
+reply and saving its discussion are independent choices. **Link saved** indicates membership in Favorites only.
+New links start private. Saving again keeps the position, audience and note. **Remove saved link** removes
+the membership. If it has a private note, confirm before deleting both. Curated occurrences stay intact.
+An owner can share an individual save from Favorites or
 Record visibility. **Copy link** places the current resource address on the clipboard. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
 controls private membership, disclosure and removal.
 

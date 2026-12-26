@@ -15,7 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { CheckIcon, BookmarkIcon, LinkIcon, MessageCircleIcon, Share2Icon } from 'lucide-react';
+import { CheckIcon, LibraryIcon, LinkIcon, MessageCircleIcon, Share2Icon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import type { MenuEntry } from '@rezics/ui/menu';
@@ -474,7 +474,7 @@ function ActionVisit({
             href={signedIn ? library.href : signIn}
             className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
           >
-            <BookmarkIcon aria-hidden />
+            <LibraryIcon aria-hidden />
             {m.feed_action_library({}, options)}
           </a>
         )
