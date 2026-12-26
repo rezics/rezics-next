@@ -60,29 +60,43 @@ function novel(club = east, cursor = secondWindow) {
   return communityPublicationVisitHref({ id: clubBook, label }, club.id, via, locale);
 }
 
-function visit(scenario: ClubScenario, path?: string): Story {
+function visit(scenario: ClubScenario, start: 'works' | 'east' | 'west' | 'discussions' | 'catalogue' = 'east'): Story {
   const prepare = () => prepareClubVisit(scenario);
+  const path = () => {
+    if (start === 'works') return works(east.address);
+    if (start === 'discussions') return home(social.address);
+    if (start === 'catalogue') return home(social.address) + '?view=catalogue';
+    return novel(start === 'west' ? west : east);
+  };
   return {
-    render: () => <PageStory visitor="Signed Out" path={path ?? novel()} prepareFixture={prepare} onReady={observe} />,
+    render: () => <PageStory visitor="Signed Out" path={path()} prepareFixture={prepare} onReady={observe} />,
+    // A mounted router can still be displaying the pending shell. Wait for the reader's actual choice.
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      if (start === 'works') await canvas.findByRole('button', { name: m.inbox_load_more() });
+      else if (start === 'discussions') await canvas.findByRole('heading', { name: social.title, level: 1 });
+      else if (start === 'catalogue') await canvas.findByText(m.realm_catalogue_not_configured());
+      else if (scenario === 'hidden') await canvas.findByText(m.rwreading_hidden({ field: m.subject_about() }));
+      else if (scenario === 'empty') await canvas.findByText(m.rwreading_empty());
+      else {
+        await canvas.findByText(start === 'west' ? m.rwreading_inherited() : m.rwreading_selected());
+        await canvas.findByRole('link', { name: m.rwreading_sources() });
+      }
+    },
   };
 }
 
-export const FromWorks = { ...visit('reading', works(east.address)), name: 'From Works · controlled readings' };
+export const FromWorks = { ...visit('reading', 'works'), name: 'From Works · controlled readings' };
 export const SelectedNovel = visit('reading');
-export const Inherited: Story = {
-  render: () => <PageStory visitor="Signed Out" path={novel(west)} prepareFixture={prepareInherited} />,
-};
-function prepareInherited() {
-  return prepareClubVisit('reading');
-}
+export const Inherited = visit('reading', 'west');
 export const HiddenSynopsis = visit('hidden');
 export const NoStatements = visit('empty');
 export const SourcesInterrupted = visit('offline');
 export const ChoiceRemovedAtSources = visit('reverted');
 export const WithdrawnAtSources = visit('withdrawn');
 export const AccessLostAtSources = visit('denied');
-export const DiscussionOnly = visit('reading', home(social.address));
-export const CatalogueNotConfigured = visit('reading', home(social.address) + '?view=catalogue');
+export const DiscussionOnly = visit('reading', 'discussions');
+export const CatalogueNotConfigured = visit('reading', 'catalogue');
 
 function prepareReader() {
   return prepareClubVisit('reader');
@@ -125,7 +139,12 @@ function ReaderChange() {
     </>
   );
 }
-export const ChangeReader: Story = { render: () => <ReaderChange /> };
+export const ChangeReader: Story = {
+  render: () => <ReaderChange />,
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText(m.rwreading_selected());
+  },
+};
 
 export const KeyboardReturnInteraction: Story = {
   render: () => (

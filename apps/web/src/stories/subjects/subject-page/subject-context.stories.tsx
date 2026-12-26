@@ -199,9 +199,8 @@ export const GlobalFallback: Story = {
     const reviews = await within(canvasElement).findByRole('link', { name: m.work_global_reviews() });
     await expect(reviews).toHaveAttribute('href', expect.stringMatching(/\/reviews$/));
     await waitFor(() =>
-      expect(canvasElement.querySelector('[data-slot="work-rating-headline"]')).toHaveAttribute(
-        'href',
-        reviews.getAttribute('href'),
+      expect(canvasElement.querySelector<HTMLAnchorElement>('[data-slot="work-rating-headline"]')?.href).toBe(
+        (reviews as HTMLAnchorElement).href,
       ),
     );
     await expect(
