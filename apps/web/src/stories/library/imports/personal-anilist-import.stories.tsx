@@ -132,6 +132,7 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
           key: selection.key,
           value: 'Private favourites',
           origin: 'customLists',
+          member: true,
           createKey: `create-${index}`,
           assignKey: `assign-${index}`,
           target:

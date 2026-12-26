@@ -13,17 +13,18 @@ import { createPersonalLabelCommands } from './label-commands.ts';
 import { createLabelAssignmentCommands } from './label-assignment-commands.ts';
 import { normalizePersonalLabelName, readPersonalLabel } from './label-store.ts';
 import { AniListInputError } from './list-import-anilist-parser.ts';
-import { aniListLabelEvidence, ANILIST_LABEL_LIMITS } from './list-import-anilist-label-evidence.ts';
+import {
+  aniListLabelEvidence,
+  ANILIST_LABEL_LIMITS,
+  type AniListLabelValue,
+} from './list-import-anilist-label-evidence.ts';
 import { aniListDigest, type AniListLabelGuard } from './list-import-anilist-label-guard.ts';
 import type { AniListStored, AniListMatch, AniListObservation } from './list-import-anilist.ts';
 
 export type AniListLabelSelection = { key: string; target: { labelId: string } | { name: string } };
 export type AniListLabelReviewInput = { subjectId?: string; selections: AniListLabelSelection[] };
 type Label = { id: string; revision: number };
-type Item = {
-  key: string;
-  value: string;
-  origin: 'customLists' | 'customContainer';
+type Item = AniListLabelValue & {
   target: { label: Label } | { name: string; primary: number };
   createKey: string;
   assignKey: string;

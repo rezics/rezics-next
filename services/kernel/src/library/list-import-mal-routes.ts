@@ -13,6 +13,8 @@ import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { createSessionCommands } from './sessions.ts';
 import { createMalImport, MAL_DATE_LIMITS } from './list-import-mal.ts';
+import { malPage, malApplication, malDateApplication } from './list-import-mal-http.ts';
+import { metadataView, metadataOutcome } from './list-import-metadata-http.ts';
 import { MAL_LIMITS } from './list-import-mal-parser.ts';
 import { MAL_LABEL_LIMITS } from './list-import-mal-tags.ts';
 
@@ -152,7 +154,7 @@ export function malImportRoutes(
       {
         params,
         query: t.Object({ after: t.Optional(t.Integer({ minimum: 0, maximum: MAL_LIMITS.rows })) }, closed),
-        response: { 200: t.Unsafe<Page>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Page>(malPage), ...failures() },
         detail: detail('page'),
       },
       async ({ actor, params, query, job, admission, set }) =>
@@ -240,7 +242,7 @@ export function malImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<Applied>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Applied>(malApplication), ...failures() },
         detail: writeDetail('apply'),
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>
@@ -286,7 +288,7 @@ export function malImportRoutes(
         params: t.Object({ id, row: row() }, closed),
         query: t.Object({ reviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['metadata']>>>(t.Any()),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['metadata']>>>(metadataView),
           ...failures(),
         },
         detail: detail('metadata'),
@@ -328,7 +330,7 @@ export function malImportRoutes(
           closed,
         ),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['applyMetadata']>>>(t.Any()),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createMalImport>['applyMetadata']>>>(metadataOutcome),
           ...failures(),
         },
         detail: { ...writeDetail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
@@ -402,7 +404,7 @@ export function malImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<DateApplied>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<DateApplied>(malDateApplication), ...failures() },
         detail: { ...writeDetail('dates_apply'), 'x-body-limit': MAL_DATE_LIMITS().requestBytes },
       },
       async ({ actor, params, body, request, job, admission, session, set }) =>

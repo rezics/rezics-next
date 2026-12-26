@@ -17,6 +17,8 @@ import { AniListInputError } from './list-import-anilist-parser.ts';
 import { ANILIST_LABEL_LIMITS } from './list-import-anilist-label-evidence.ts';
 import { ENTRY_IMPORT_METADATA_LIMITS } from './list-import-entry-metadata.ts';
 import { IMPORT_CONSUMPTION_LIMITS } from './import-consumption.ts';
+import { aniListReviewInput, aniListResponses } from './list-import-anilist-http.ts';
+import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
 import { createAniListImport } from './list-import-anilist.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -112,9 +114,7 @@ export function aniListImportRoutes(
         query: t.Object({ after: t.Optional(t.Integer({ minimum: -1, maximum: 199 })) }, closed),
         // Exact private result type is shared with the native composition, including retained arbitrary source JSON.
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['page']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['page']>>>(aniListResponses.page),
           ...failures(),
         },
         detail: detail('page'),
@@ -132,59 +132,12 @@ export function aniListImportRoutes(
         body: t.Object(
           {
             ordinal,
-            subjectId: t.Optional(id),
-            skip: t.Optional(t.Boolean()),
-            fields: t.Array(t.String({ maxLength: 100 }), { maxItems: 30, uniqueItems: true }),
-            replace: t.Optional(t.Boolean()),
-            score: t.Optional(
-              t.Union([
-                t.Object(
-                  {
-                    action: t.Literal('vote'),
-                    questionId: id,
-                    questionRevision: t.Integer({ minimum: 1 }),
-                    units: t.Integer({ minimum: 0, maximum: 20 }),
-                  },
-                  closed,
-                ),
-                t.Object(
-                  { action: t.Literal('clear'), questionId: id, questionRevision: t.Integer({ minimum: 1 }) },
-                  closed,
-                ),
-              ]),
-            ),
-            progress: t.Optional(
-              t.Object(
-                {
-                  occurrence: t.Union([
-                    t.Object({ kind: t.Literal('existing'), sessionId: id }, closed),
-                    t.Object(
-                      { kind: t.Literal('start'), primaryUnit: t.String({ minLength: 1, maxLength: 128 }) },
-                      closed,
-                    ),
-                  ]),
-                  measures: t.Array(
-                    t.Object(
-                      {
-                        field: t.String({ minLength: 1, maxLength: 100 }),
-                        action: t.Union([t.Literal('adopt'), t.Literal('clear')]),
-                        replace: t.Optional(t.Boolean()),
-                      },
-                      closed,
-                    ),
-                    { minItems: 1, maxItems: 8 },
-                  ),
-                },
-                closed,
-              ),
-            ),
+            ...aniListReviewInput.properties,
           },
           closed,
         ),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['review']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['review']>>>(aniListResponses.review),
           ...failures(),
         },
         detail: writeDetail('review'),
@@ -213,9 +166,7 @@ export function aniListImportRoutes(
           closed,
         ),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['apply']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['apply']>>>(aniListResponses.apply),
           ...failures(),
         },
         detail: writeDetail('apply'),
@@ -243,7 +194,7 @@ export function aniListImportRoutes(
         ),
         response: {
           200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['reviewConsumptionDates']>>>(
-            t.Object({}, { additionalProperties: true }),
+            aniListResponses.reviewConsumptionDates,
           ),
           ...failures(),
         },
@@ -284,7 +235,7 @@ export function aniListImportRoutes(
         ),
         response: {
           200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['applyConsumptionDates']>>>(
-            t.Object({}, { additionalProperties: true }),
+            aniListResponses.applyConsumptionDates,
           ),
           ...failures(),
         },
@@ -303,9 +254,7 @@ export function aniListImportRoutes(
         headers: headers(),
         body: t.Object({ ordinal, sourceReviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['reviewMetadata']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['reviewMetadata']>>>(metadataReview),
           ...failures(),
         },
         detail: { ...writeDetail('metadata_review'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
@@ -330,9 +279,7 @@ export function aniListImportRoutes(
         params: t.Object({ importId: id, ordinal }, closed),
         query: t.Object({ reviewToken: t.String({ minLength: 1, maxLength: 128 }) }, closed),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['metadata']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['metadata']>>>(metadataView),
           ...failures(),
         },
         detail: detail('metadata'),
@@ -372,9 +319,7 @@ export function aniListImportRoutes(
           closed,
         ),
         response: {
-          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['applyMetadata']>>>(
-            t.Object({}, { additionalProperties: true }),
-          ),
+          200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['applyMetadata']>>>(metadataOutcome),
           ...failures(),
         },
         detail: { ...writeDetail('metadata_apply'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
@@ -414,7 +359,7 @@ export function aniListImportRoutes(
         ),
         response: {
           200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['reviewLabels']>>>(
-            t.Object({}, { additionalProperties: true }),
+            aniListResponses.reviewLabels,
           ),
           ...failures(),
         },
@@ -445,7 +390,7 @@ export function aniListImportRoutes(
         ),
         response: {
           200: t.Unsafe<Awaited<ReturnType<ReturnType<typeof createAniListImport>['applyLabels']>>>(
-            t.Object({}, { additionalProperties: true }),
+            aniListResponses.applyLabels,
           ),
           ...failures(),
         },
