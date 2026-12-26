@@ -212,7 +212,7 @@ function EditSubject({
         ...entry,
         style: styleChange(entry.style ?? {}, {
           upload: id,
-          artwork: undefined,
+          artworkStatement: undefined,
           x: undefined,
           y: undefined,
           fit: undefined,

@@ -1,6 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { readNativeSpoilerLevel } from '@rezics/filter';
+import type { ArtworkRole } from '@rezics/composition/display';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { m } from '../paraglide/messages.js';
 import { getLocale, isLocale } from '../paraglide/runtime.js';
@@ -12,9 +13,8 @@ export type SubjectPreviewRecord = {
   types: readonly string[];
   cover: CoverSummary | null;
   artwork: readonly {
-    role: 'avatar' | 'cover' | 'icon' | 'logo' | 'banner' | 'background' | 'gallery';
-    cover: CoverSummary;
-    zoom?: number;
+    role: ArtworkRole;
+    cover: CoverSummary & { statement: string };
   }[];
   typeLabel?: string;
   description?: string;

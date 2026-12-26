@@ -1,5 +1,6 @@
+import { chooseArtwork } from '@rezics/composition/display';
 import type { BoardItem, BoardLayoutKind, PreviewStyle, SubjectPreview } from '@rezics/document';
-import { previewArtworkDefaults, type CoverSummary } from '@rezics/ui/cover';
+import { coverCrop, previewArtworkDefaults, ratioValue, type CoverSummary } from '@rezics/ui/cover';
 import type { SubjectPreviewRecord } from '../../subject/preview-lookup';
 import type { DocumentImagePresentation } from '../document-media';
 
@@ -20,7 +21,9 @@ const sizes = { text: 24, inline: 28, image: 72, tile: 96, row: 64, card: 108 };
 export function previewAppearance(position: Placement, style: PreviewStyle, record?: SubjectPreviewRecord) {
   const mode = style.mode ?? modes[position];
   const preset = previewArtworkDefaults(record?.types ?? [], style.ratio === '1:1');
-  const role = style.role ?? preset.role;
+  const gallery = record?.artwork ?? [];
+  const pin = gallery.find((item) => item.cover.statement === style.artworkStatement);
+  const role = style.role ?? pin?.role ?? preset.role;
   const square = ['avatar', 'icon', 'logo'].includes(role);
   const ratio =
     style.ratio ??
@@ -31,24 +34,23 @@ export function previewAppearance(position: Placement, style: PreviewStyle, reco
         : style.role && preset.role !== role
           ? '5:7'
           : preset.ratio);
-  const gallery = record?.artwork ?? [];
-  const pinned = style.artwork
-    ? gallery.find((a) => a.cover.media === style.artwork && (!style.role || a.role === style.role))
-    : undefined;
-  const preferred = gallery.find((a) => a.role === role);
-  const chosen = pinned ?? preferred ?? (record?.cover ? undefined : gallery[0]);
+  const desired = ratioValue(ratio);
+  const chosen =
+    chooseArtwork(gallery, role, desired, style.artworkStatement) ??
+    (role !== 'cover' ? chooseArtwork(gallery, 'cover', desired) : undefined);
   const cover = chosen?.cover ?? record?.cover ?? null;
+  const authored = cover && !style.upload ? coverCrop(cover, ratio) : null;
   const focus = style.upload ? null : cover?.focalPoint;
   const x = style.x ?? Math.round((focus?.x ?? 0.5) * 100);
   const y = style.y ?? Math.round((focus?.y ?? (role === 'avatar' ? 0 : 0.5)) * 100);
-  const fit = style.fit ?? (role === 'avatar' || (!style.upload && (chosen?.zoom ?? 100) > 100) ? 'cover' : 'contain');
+  const fit = style.fit ?? authored?.fit ?? 'contain';
   return {
     mode,
     role,
     ratio,
     cover,
     width: style.size ?? sizes[mode],
-    crop: { fit, position: `${x}% ${y}%`, zoom: style.zoom ?? (style.upload ? 100 : (chosen?.zoom ?? 100)) },
+    crop: { fit, position: `${x}% ${y}%`, zoom: style.zoom ?? authored?.zoom ?? 100 },
     x,
     y,
   };

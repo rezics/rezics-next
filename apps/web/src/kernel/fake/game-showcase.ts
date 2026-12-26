@@ -1,3 +1,6 @@
+import { artworkRoles, chooseArtwork, type ArtworkRole } from '@rezics/composition/display';
+import { candidateFixture } from './subject-candidates';
+import { statementFixture } from './catalogue-statements';
 import type { RevisePostInput, StartThreadInput } from '../../threads/post-writes';
 import { relationActions } from './catalogue-actions';
 import { subjectReactionKinds } from '../../features/pages/reaction-page-admission';
@@ -24,6 +27,7 @@ import {
   gameDefinitions,
   gameDigest,
   gameGallery,
+  gameCovers,
   gameSource,
   gameSubjects,
   gameSubjectMap,
@@ -69,8 +73,10 @@ export type GameShowcaseState =
   | 'review-failure'
   | 'theme-failure'
   | 'gallery-failure'
-  | 'gallery-correction';
+  | 'gallery-correction'
+  | 'covers';
 let scenario: GameShowcaseState = 'rich';
+let coverEditor: ReturnType<typeof statementFixture> | undefined;
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number; audience: 'private' | 'public' }>();
 let publishedReview: ReturnType<typeof communityThread> | undefined;
@@ -99,6 +105,15 @@ export const gameEntryState = (index: number) =>
 /** Called once per story entry; navigating tabs, destinations and history keeps the same viewer state. */
 export function selectGameShowcase(state: GameShowcaseState = 'rich') {
   scenario = state;
+  coverEditor = undefined;
+  if (state === 'covers') {
+    const read = gameSubjectRead(game.id);
+    read.subject.statements = { ...read.subject.statements, 'schema:image': gameCovers };
+    const base = candidateFixture('ready', 'en', 'schema:image', read);
+    base.candidates.length = 0;
+    base.candidate.statement.references = structuredClone(gameCovers[0]!.references);
+    coverEditor = statementFixture('ready', 'en', 'schema:image', base);
+  }
   failures.clear();
   entries.clear();
   votes.clear();
@@ -597,8 +612,8 @@ function galleryPresentation(title: string) {
     width: 960,
     height: 540,
     variants: [
-      { format: 'webp', width: 320, height: 180 },
-      { format: 'webp', width: 960, height: 540 },
+      { format: 'webp' as const, width: 320, height: 180 },
+      { format: 'webp' as const, width: 960, height: 540 },
     ],
     placeholder: null,
     focalPoint: null,
@@ -611,7 +626,70 @@ function galleryPresentation(title: string) {
   };
 }
 
+// Exercise the ordinary proposal, acceptance and selection transport. A proposal alone never changes the board.
+const editArtwork: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  if (!gameVisit || !coverEditor) return;
+  const proposing = request.method === 'POST' && new URL(request.url).pathname.endsWith('/candidates');
+  if (proposing) {
+    coverEditor.candidate.id = gameId(33800 + coverEditor.candidates.length);
+    coverEditor.candidate.statement.id = coverEditor.candidate.id;
+  }
+  const response = await coverEditor.fetcher(request);
+  const body = await response.json();
+  if (proposing && response.ok && body.candidate === coverEditor.candidate.id)
+    coverEditor.candidates.unshift(structuredClone(coverEditor.candidate));
+  return { status: response.status, ...body };
+};
+
+function selectedArtwork(locale: string) {
+  const jacket = gameSummary(gameReleases[0]!.id, locale).cover!;
+  const title = gameSummary(game.id, locale).cover!;
+  const sources = [
+    jacket,
+    title,
+    ...gameGallery.map(({ id, title }) => ({
+      media: id,
+      ...galleryPresentation(title),
+      placeholder: { thumbhash: '', color: '#173e4c' },
+    })),
+  ];
+  const current = coverEditor?.publicRead.subject.statements['schema:image'] ?? [];
+  return current.flatMap((statement) => {
+    const media = statement.value.type === 'value' ? statement.value.content : undefined;
+    const file = sources.find((file) => file.media === media);
+    if (!file || statement.rank === 'deprecated') return [];
+    function qualifier(key: string) {
+      const part = statement.qualifiers.find((part) => part.property.id === 'rezics:' + key);
+      return part?.value.type === 'value' && typeof part.value.content === 'string' ? part.value.content : undefined;
+    }
+    const role: ArtworkRole = artworkRoles.find((role) => role === qualifier('imageRole')) ?? 'cover';
+    const frame = qualifier('imageAspectRatio')?.split(':').map(Number);
+    const zoom = Number(qualifier('imageZoom') ?? 100);
+    return [
+      {
+        role,
+        cover: {
+          ...file,
+          statement: statement.id,
+          ...(frame && { aspectRatio: frame[0]! / frame[1]! }),
+          ...(zoom > 100 && { zoom }),
+          focalPoint: {
+            x: Number(qualifier('imageFocusX') ?? 50) / 100,
+            y: Number(qualifier('imageFocusY') ?? 50) / 100,
+          },
+        },
+      },
+    ];
+  });
+}
+
 export const routes: FakeRoute[] = [
+  { method: 'GET', path: '/v1/subjects/' + game.id + '/candidates', story: editArtwork },
+  {
+    method: 'POST',
+    path: new RegExp('^/v1/subjects/' + game.id + '(?:/candidates(?:/[^/]+:(?:accept|reject))?|:adopt)$'),
+    story: editArtwork,
+  },
   ownReviewRoute((id) => {
     if (!gameVisit || !gameSubjectMap.has(id)) return;
     if (id === game.id) return publishedReview ? [publishedReview] : [];
@@ -625,7 +703,17 @@ export const routes: FakeRoute[] = [
       const body = (await request.json()) as { resources?: { type: string; id: string }[] };
       if (!body.resources?.some((item) => item.type === 'semantic.subject' && item.id === game.id)) return;
       const response = relationActions(request, body, [game.id], true);
-      return { status: response.status, ...(await response.json()) };
+      const data = await response.json();
+      if (coverEditor) {
+        for (const item of data.resources)
+          if (item.type === 'semantic.context' && item.viewerActions) {
+            item.viewerActions.push(
+              { action: 'context:accept', operations: ['subject.accept_candidate', 'subject.reject_candidate'] },
+              { action: 'context:adopt', operations: ['subject.adopt'] },
+            );
+          }
+      }
+      return { status: response.status, ...data };
     },
   },
   {
@@ -642,14 +730,34 @@ export const routes: FakeRoute[] = [
       const summary = gameSummary(game.id, language(request));
       const statements = gameSubjectMap.get(game.id)!.statements['rezics:galleryImage']!;
       const exact = statements.findIndex((item) => item.id === selected);
-      const images = gameGallery.map(({ id, title }) => ({
+      const images = gameGallery.map(({ id, title }, index) => ({
         role: 'gallery',
-        cover: { media: id, ...galleryPresentation(title), placeholder: { thumbhash: '', color: '#173e4c' } },
+        cover: {
+          media: id,
+          statement: statements[index]!.id,
+          ...galleryPresentation(title),
+          placeholder: { thumbhash: '', color: '#173e4c' },
+        },
       }));
+      if (coverEditor) {
+        const artwork = selectedArtwork(language(request));
+        const cover = chooseArtwork(artwork, 'cover', 5 / 7)?.cover ?? null;
+        return {
+          status: 200,
+          previews: [
+            {
+              original: game.id,
+              summary: { ...summary, cover },
+              artwork: [...artwork, ...images.slice(0, 4)],
+              typeLabel: '',
+            },
+          ],
+        };
+      }
       // A correction reserves one of the seven slots for its current artwork.
       const artwork = [
         ...(exact < 0 ? [] : [images[exact]]),
-        { role: 'cover', cover: summary.cover },
+        { role: 'cover', cover: { ...summary.cover, statement: gameCovers[0]!.id } },
         ...images.slice(0, selected ? 5 : 6).filter((_, index) => index !== exact),
       ];
       return { status: 200, previews: [{ original: game.id, summary, artwork, typeLabel: '' }] };
@@ -845,17 +953,24 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)$/,
-    story: ({ request, match }) =>
-      isGameShowcase(match?.[1])
-        ? {
-            status: 200,
-            ...gameSubjectRead(
-              match![1]!,
-              language(request),
-              new URL(request.url).searchParams.get('context') ?? PAGE_GLOBAL_CONTEXT,
-            ),
-          }
-        : undefined,
+    story: ({ request, match }) => {
+      const id = match?.[1];
+      if (!isGameShowcase(id)) return;
+      const read = gameSubjectRead(
+        id!,
+        language(request),
+        new URL(request.url).searchParams.get('context') ?? PAGE_GLOBAL_CONTEXT,
+      );
+      if (coverEditor && id === game.id) {
+        read.subject.statements = {
+          ...read.subject.statements,
+          'schema:image': coverEditor.publicRead.subject.statements['schema:image'] ?? [],
+        };
+        if (read.summary)
+          read.summary.cover = chooseArtwork(selectedArtwork(language(request)), 'cover', 5 / 7)?.cover ?? null;
+      }
+      return { status: 200, ...read };
+    },
   },
   {
     method: 'GET',

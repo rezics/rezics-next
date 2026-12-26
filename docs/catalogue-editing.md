@@ -82,6 +82,21 @@ statement. Cite each claim and review the terms and initial facts together. See 
 [model and relationship directions](../packages/definitions/README.md#creative-assets-and-packages)
 and the [lighting kit example](../examples/assets/README.md#inspect-the-lighting-kit-offline).
 
+### Choose images for different placements
+
+In **Image properties**, edit a particular crop or choose **Propose another value**. Pick a disclosed
+image from the same Subject, choose a role, set the frame and move the horizontal focus, vertical focus
+and zoom controls. **Original** keeps the file proportions. **Custom** accepts a width and height such
+as `3:2`, with each side between 1 and 64. Cite the source and review the proposal. To keep several
+crops, accept and select their individual statements together. A new file needs a sourced Content import.
+
+For example, *Harbour Lights* uses a 640 × 896 jacket for its ordinary Cover. A 16:9 Cover uses the
+wide title art with horizontal focus at 24%, and a second Cover uses the same file at 1:1 with horizontal
+focus at 94% and 120% zoom. A square logo, a profile portrait and a profile banner have separate roles.
+Their own frame choices can vary independently. Pinning a crop in a Post changes that placement alone.
+
+### Gallery appearances
+
 For an independently titled trailer, music video or clip, add the **Video work** Subject to the gallery.
 Choose its purpose, caption, credit, position and spoiler level on that appearance. Link an independently
 catalogued illustration through **Gallery artwork**. A work can appear more than once. Keep each

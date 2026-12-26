@@ -22,7 +22,7 @@ const record: SubjectPreviewRecord = {
   title: 'Mira',
   types: ['wd:Q95074'],
   cover: art,
-  artwork: [{ role: 'avatar', cover: art, zoom: 150 }],
+  artwork: [{ role: 'avatar', cover: { ...art, statement: 'avatar', aspectRatio: 1, zoom: 150 } }],
 };
 test('context chooses presentation and the same art supports independent role crops', () => {
   expect(previewAppearance('text', {}, record).mode).toBe('text');
@@ -38,6 +38,28 @@ test('context chooses presentation and the same art supports independent role cr
   expect(previewAppearance('ranking', {}, game)).toMatchObject({ role: 'cover', mode: 'row' });
   expect(previewAppearance('grid', { ratio: '1:1' }, game)).toMatchObject({ role: 'icon', cover: art });
   expect(styleChange({ upload, size: 90 }, { upload: undefined, mode: 'text' })).toEqual({ mode: 'text', size: 90 });
+});
+test('role selection, near frames and explicit pins distinguish crops of the same file', () => {
+  const portrait = { ...art, statement: 'portrait', aspectRatio: 5 / 7 };
+  const wide = { ...art, statement: 'wide', aspectRatio: 4 / 3, zoom: 125 };
+  const tie = { ...wide, statement: 'other', zoom: 220 };
+  const game: SubjectPreviewRecord = {
+    ...record,
+    types: ['schema:VideoGame'],
+    cover: portrait,
+    artwork: [
+      { role: 'banner', cover: { ...art, statement: 'banner', aspectRatio: 16 / 9 } },
+      { role: 'cover', cover: portrait },
+      { role: 'cover', cover: wide },
+      { role: 'cover', cover: tie },
+    ],
+  };
+  expect(previewAppearance('grid', {}, game).cover).toEqual(portrait);
+  const slot = { ratio: '16:9' } as const;
+  expect(previewAppearance('grid', slot, game)).toMatchObject({ cover: wide, crop: { fit: 'contain', zoom: 125 } });
+  expect(previewAppearance('grid', { ...slot, artworkStatement: 'other' }, game).cover).toEqual(tie);
+  expect(previewAppearance('grid', { ...slot, artworkStatement: 'retired' }, game).cover).toEqual(wide);
+  expect(previewAppearance('grid', { ...slot, role: 'banner' }, game).cover?.statement).toBe('banner');
 });
 test('recovery and portable writing retain authored layout and isolate uploads from reuse', () => {
   const board: SubjectBoard = {

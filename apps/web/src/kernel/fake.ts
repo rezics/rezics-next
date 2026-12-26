@@ -1255,7 +1255,12 @@ function previewRead(
     if (!isRecord(hit) || !isRecord(hit.summary)) return [];
     const { summary } = hit;
     return [
-      { original, summary, typeLabel: '', artwork: summary.cover ? [{ role: 'cover', cover: summary.cover }] : [] },
+      {
+        original,
+        summary,
+        typeLabel: '',
+        artwork: isRecord(summary.cover) ? [{ role: 'cover', cover: { statement: id, ...summary.cover } }] : [],
+      },
     ];
   });
   return { status: 200, previews };
