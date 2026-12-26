@@ -9,7 +9,7 @@ from future uses. Adopt behaviour and acceptance in the owner document.
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
 
-For work and catalogue journeys, apply the [work check](../README.md#a-simple-check-for-every-work)
+For work and catalogue journeys, apply the [work check](../overview.md#a-simple-check-for-every-work)
 before choosing the first action. Walk through the empty-content case, a later publication, and loss
 of access. Verify where the reader can still contribute and where earlier references lead.
 Select a real title from the ordinary page. Follow it in both directions, including a second appearance

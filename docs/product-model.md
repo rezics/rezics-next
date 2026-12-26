@@ -99,4 +99,4 @@ Name the record, unit, version, provenance and owner behind each comparison. Cho
 [search and discovery](search/conditions.md), publication, community and personal capabilities that fit.
 Explain what a user can do without linking the index. Walk through correction, withdrawal and a second
 use of the same object. Record any new rule once with its owner and link the complete journey from the
-[handbook](products/index.md). Use the [area briefs](areas/README.md) for implementation and acceptance.
+[product guide](products/index.md). Use the [area briefs](areas/README.md) for implementation and acceptance.

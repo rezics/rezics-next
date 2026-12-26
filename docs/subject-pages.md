@@ -54,7 +54,7 @@ The selected recording and the role on that statement determine what the reader 
 
 ## Works and their parts
 
-Apply the [work check](README.md#a-simple-check-for-every-work). A table of contents, track list or
+Apply the [work check](overview.md#a-simple-check-for-every-work). A table of contents, track list or
 playlist lets a person open a Subject inside REZICS even if no file is available. Keep play and read
 actions separate from the title. Opening the title preserves the origin and the exact entry where
 known. Keep external access choices and sources out of the internal path. Check the actual destination
