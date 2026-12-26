@@ -130,6 +130,17 @@ export class ManuscriptEditorVisit {
   private readonly address;
   private command: Command | null = null;
   private receipt: ManuscriptReceipt | null = null;
+  // Only a confirmed root append can advance the draft without changing the placement under edit.
+  private appendedHead: string | undefined;
+  get outlineAdvanced() {
+    return this.appendedHead !== undefined;
+  }
+  acceptAppend = (expected: string, revisionId: string) => {
+    if (!this.isCurrent() || this.selection.kind !== 'chapter' || this.state.phase !== 'editing') return false;
+    if ((this.appendedHead ?? this.selection.placement?.revisionId ?? expected) !== expected) return false;
+    this.appendedHead = revisionId;
+    return true;
+  };
   private visibility: ManuscriptView['visibility'] = 'draft';
   private readonly unsubscribe: () => void;
 
@@ -404,7 +415,7 @@ export class ManuscriptEditorVisit {
       if (!this.isCurrent()) return;
       if (!owner.ok) return this.fail(owner.error);
       const expectedRevisionId = owner.value.item.headRevisionId;
-      if (placement && placement.revisionId !== expectedRevisionId) return this.fail(stale);
+      if (placement && (this.appendedHead ?? placement.revisionId) !== expectedRevisionId) return this.fail(stale);
       const occurrenceId = placement?.occurrenceId ?? (await hostedOccurrenceId(saved.catalogueId, idempotencyKey));
       if (!this.isCurrent()) return;
       this.update({

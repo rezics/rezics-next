@@ -1,0 +1,96 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText, type DocumentNode } from '@rezics/document';
+import {
+  choiceBlock,
+  compileChapter,
+  newChoiceId,
+  newOptionId,
+  newAlternativeId,
+  newVariantId,
+  readChoice,
+  readVariant,
+  storyMismatch,
+  variantBlock,
+  type Choice,
+  type Variant,
+} from '@rezics/narrata';
+import { applyTranslation, independentChoice, planTranslation } from './narrata-translation';
+
+const chapter = (...content: DocumentNode[]) => {
+  const base = fromPlainText('Opening', 'blocks');
+  return { ...base, doc: { ...base.doc, content: [...base.doc.content!, ...content] } };
+};
+
+test('new rules and reordered options follow identities across languages without replacing ordinary prose', () => {
+  const first = newOptionId(),
+    second = newOptionId();
+  const original: Choice = {
+    choicePointId: newChoiceId(),
+    options: [
+      { id: first, label: 'Prêter', reply: 'Le passeur remercie.', outcome: { kind: 'continue' } },
+      { id: second, label: 'Garder', disabledReason: 'La lampe est cassée.', outcome: { kind: 'end' } },
+    ],
+  };
+  const revised: Choice = {
+    ...original,
+    options: [
+      { id: second, label: 'Keep', outcome: { kind: 'end' }, enabledIf: [{ key: 'lamp', op: 'eq', value: 1 }] },
+      { id: first, label: 'Lend', remember: true, outcome: { kind: 'continue' } },
+    ],
+  };
+  const copy = independentChoice(original);
+  expect(copy.choicePointId).not.toBe(original.choicePointId);
+  expect(copy.options.every((o) => o.id !== first && o.id !== second)).toBe(true);
+  const target = chapter(
+    choiceBlock('original', original, 'Prêter / Garder'),
+    ...fromPlainText('Le soleil se lève.', 'blocks').doc.content!,
+  );
+  const source = chapter(choiceBlock('source', revised, 'Keep / Lend'));
+  const result = applyTranslation(planTranslation(source, target), new Map());
+  expect(storyMismatch(compileChapter(source), compileChapter(result))).toBeNull();
+  const [intro, block, ending] = result.doc.content;
+  expect(intro).toBe(target.doc.content[0]);
+  expect(ending).toBe(target.doc.content[2]);
+  expect(block!.attrs?.id).toBe('original');
+  expect(readChoice(block!)?.options).toEqual([
+    { ...revised.options[0], label: 'Garder', disabledReason: 'La lampe est cassée.' },
+    { ...revised.options[1], label: 'Prêter', reply: 'Le passeur remercie.' },
+  ]);
+});
+
+test('a new alternative needs its own text and removal of translated wording needs approval', () => {
+  const kept = newAlternativeId(),
+    added = newAlternativeId();
+  const when = [{ key: 'light', op: 'eq' as const, value: 1 }];
+  const previous: Variant = {
+    variantId: newVariantId(),
+    alternatives: [
+      { id: kept, when, text: 'Sur le quai.\n\nIl fait nuit.' },
+      { id: newAlternativeId(), when, text: 'Ligne supprimée.' },
+    ],
+  };
+  const changed: Variant = {
+    ...previous,
+    alternatives: [
+      { id: added, when, text: 'The lantern swings.' },
+      { id: kept, when: [{ key: 'light', op: 'ge', value: 2 }], text: 'On the quay.' },
+    ],
+  };
+  const source = chapter(variantBlock('en', changed, 'Clear skies.'));
+  const target = chapter(variantBlock('fr', previous, '  Le ciel est clair.  '));
+  const plan = planTranslation(source, target);
+  expect(plan.removed).toEqual(['Ligne supprimée.']);
+  const missing = plan.rows[0]!.fields.find((field) => !field.local)!;
+  expect(missing.source).toBe('The lantern swings.');
+  const edits = new Map([[missing.id, 'La lampe oscille.']]);
+  expect(() => applyTranslation(plan, edits)).toThrow();
+  expect(() => applyTranslation(plan, new Map(), true)).toThrow();
+  const result = applyTranslation(plan, edits, true);
+  expect(storyMismatch(compileChapter(source), compileChapter(result))).toBeNull();
+  const block = result.doc.content[1]!;
+  expect(readVariant(block)?.alternatives.map((alt) => alt.text)).toEqual([
+    'La lampe oscille.',
+    'Sur le quai.\n\nIl fait nuit.',
+  ]);
+  expect(block.attrs?.fallback).toBe('  Le ciel est clair.  ');
+});
