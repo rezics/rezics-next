@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { discoveryRequest } from '../src/search/search-request';
+import { discoveryRequest, realmSearchRequest } from '../src/search/search-request';
 import { discoverySearchHref, searchLoaderDeps } from '../src/search/search-params';
 import { SearchRecovery } from '../src/search/search-recovery-view';
 import { parseRetryAfterDeadline } from '../src/kernel/retry-after';
@@ -117,18 +117,19 @@ test('native sparse continuations, exhausted continuations, complete empty first
   ]);
   expect(outcomes[1]?.recovery).toEqual({ status: 'exhausted', asOf: discoveryExample.as_of });
   expect(outcomes[2]?.recovery).toEqual({ status: 'sparse', asOf: discoveryExample.as_of });
-  const legacy = { subjects: [], next: 'next', as_of: discoveryExample.as_of };
-  const { representation: _representation, kindPage: _kindPage, ...legacyRequest } = request;
-  expect((await readSearchOutcome(legacyRequest, async () => ({ status: 200, data: legacy }))).recovery).toEqual({
+  const catalogue = { subjects: [], next: 'next', as_of: discoveryExample.as_of };
+  const catalogueRequest = realmSearchRequest(state, ['en']);
+  expect((await readSearchOutcome(catalogueRequest, async () => ({ status: 200, data: catalogue }))).recovery).toEqual({
     status: 'sparse',
     asOf: discoveryExample.as_of,
   });
   expect(
-    (await readSearchOutcome(legacyRequest, async () => ({ status: 200, data: { ...legacy, next: null } }))).recovery,
+    (await readSearchOutcome(catalogueRequest, async () => ({ status: 200, data: { ...catalogue, next: null } })))
+      .recovery,
   ).toEqual({ status: 'exhausted', asOf: discoveryExample.as_of });
-  const firstPage = { ...legacyRequest, cursor: undefined };
+  const firstPage = { ...catalogueRequest, cursor: undefined };
   expect(
-    (await readSearchOutcome(firstPage, async () => ({ status: 200, data: { ...legacy, next: null } }))).recovery,
+    (await readSearchOutcome(firstPage, async () => ({ status: 200, data: { ...catalogue, next: null } }))).recovery,
   ).toEqual({ status: 'ready' });
 });
 

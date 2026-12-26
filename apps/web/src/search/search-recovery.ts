@@ -1,13 +1,17 @@
 import { diagnoseText, readTextDiagnostic, type TextDiagnostic } from '../../../../packages/search-text/src/index.ts';
-import type { KernelClient } from '@rezics/client';
+import type { SearchPageRequest } from './search-request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
-import { parseDiscoveryPage, parseLegacySearchPage, type DiscoveryState, type LegacySearchPage } from './discovery';
+import {
+  parseDiscoveryPage,
+  parseCatalogueSearchPage,
+  type DiscoveryState,
+  type CatalogueSearchPage,
+} from './discovery';
 import { facetProblem, type FacetState } from './refinement/request';
 import type { SearchPageData } from './search-query-contract';
 import type { SearchLoaderDeps } from './search-params';
 import { parseRetryAfterDeadline } from '../kernel/retry-after';
 
-type Request = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
 export type SearchWireResponse = {
   status: number;
   data?: unknown;
@@ -36,7 +40,7 @@ export type SearchRecoveryState =
 export type SearchOutcome = {
   recovery: SearchRecoveryState;
   discovery?: DiscoveryState;
-  result?: LegacySearchPage;
+  result?: CatalogueSearchPage;
   bookDisclosureChecked?: true;
   facetPreview?: unknown;
 };
@@ -144,10 +148,9 @@ export function retainSearchRetryAt<T extends { retryAt?: number }>(current: T |
 
 /** Exactly one existing SDK request per read. A restart always needs an explicit reader action. */
 export async function readSearchOutcome(
-  request: Request,
-  send: (request: Request) => Promise<SearchWireResponse>,
+  request: SearchPageRequest,
+  send: (request: SearchPageRequest) => Promise<SearchWireResponse>,
   signal?: AbortSignal,
-  responseFormat: 'request' | 'subjects' = 'request',
 ): Promise<SearchOutcome> {
   const submittedText = request.text;
   try {
@@ -179,7 +182,7 @@ export async function readSearchOutcome(
     const { facetPreview, ...unwrapped } = wrapped ?? {};
     const pageBody = wrapped ? unwrapped : rawPage;
     const preview = wrapped ? { facetPreview } : {};
-    if (responseFormat === 'request' && request.representation === 'discovery-v1') {
+    if (request.representation === 'discovery-v1') {
       const page = parseDiscoveryPage(pageBody);
       if (page && request.cursor && page.hits.length === 0 && page.next === null)
         return { recovery: { status: 'exhausted', asOf: page.as_of } };
@@ -199,7 +202,7 @@ export async function readSearchOutcome(
         };
       }
     } else {
-      const result = parseLegacySearchPage(pageBody);
+      const result = parseCatalogueSearchPage(pageBody);
       if (result && request.cursor && result.subjects.length === 0 && result.next === null)
         return { recovery: { status: 'exhausted', asOf: result.as_of } };
       if (result && result.subjects.length === 0 && result.next !== null)

@@ -15,6 +15,17 @@ export async function subjectRoutes(client: KernelClient) {
   const subjects: KernelSubjectsClient = client.subjects;
   const counts = await subjects({ id: ID }).counts.get();
   const body = { type: 'schema:Book', labels: { en: '1984' } };
+  const search = client.subjects.$search;
+  const releases = { representation: 'release-groups-v1', filter: { type: { in: ['bf:Instance'] } } } as const;
+  await search.post({ ...releases, cursor: 'group' });
+  await search.post({ ...releases, work: ID, childCursor: 'child' });
+  // @ts-expect-error Child continuations require a work.
+  await search.post({ ...releases, childCursor: 'child' });
+  // @ts-expect-error A work cannot also advance the group cursor.
+  await search.post({ ...releases, work: ID, cursor: 'group' });
+  // @ts-expect-error Discovery has its own kind directory, separate from the Subject cursor.
+  await search.post({ representation: 'discovery-v1', kindCursor: 'other' });
+
   // @ts-expect-error a create needs its idempotency key
   await client.subjects.post(body);
   // @ts-expect-error an item needs labels

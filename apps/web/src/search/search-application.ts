@@ -3,7 +3,12 @@ import { searchCardProperties } from '@rezics/filter';
 import { orderAssetFilters } from '../features/catalogue/asset-specifications';
 import { pickText } from '@rezics/composition';
 import type { Release } from '../subject/definitions';
-import { bookCatalogueSearchRequest, isFilteredBookSearch, realmSearchRequest } from './search-request';
+import {
+  bookCatalogueSearchRequest,
+  isFilteredBookSearch,
+  realmSearchRequest,
+  type SearchPageRequest,
+} from './search-request';
 import {
   applicableRefinementProperties,
   conditionFacets,
@@ -169,9 +174,7 @@ async function readSearch(
     (queryState.sort === 'rating' && queryState.ratingPopulation !== undefined);
   let client: KernelClient | undefined;
   const kernel = () => (client ??= adapters.createClient(data.locale));
-  const sendSearch = async (
-    request: NonNullable<Parameters<ReturnType<typeof kernel>['subjects']['$search']['post']>[0]>,
-  ) =>
+  const sendSearch = async (request: SearchPageRequest) =>
     kernel().subjects.$search.post(data.panel ? { ...request, limit: data.panel === 'editor' ? 1 : 3 } : request, {
       ...(reader?.authorization ? { headers: { authorization: reader.authorization } } : {}),
       fetch: { signal, cache: 'no-store' },
@@ -187,11 +190,7 @@ async function readSearch(
   }
   const body = refinementRequests?.search;
   const filteredBookRequest =
-    body &&
-    data.representation !== 'subjects-v1' &&
-    reader === undefined &&
-    data.reader === undefined &&
-    isFilteredBookSearch(queryState)
+    body && reader === undefined && data.reader === undefined && isFilteredBookSearch(queryState)
       ? data.bookFamilyRecovery && queryState.cursor === undefined && data.kindCursor === undefined
         ? { ...body, emptyRecovery: false as const }
         : body
@@ -222,9 +221,7 @@ async function readSearch(
     }
   })();
   const earlyOutcome =
-    earlyRequest && hasSearch
-      ? await readSearchOutcome(earlyRequest, sendSearch, signal, bookRequest ? 'subjects' : 'request')
-      : undefined;
+    earlyRequest && hasSearch ? await readSearchOutcome(earlyRequest, sendSearch, signal) : undefined;
   const assembly = {
     adapters,
     data,
@@ -335,10 +332,9 @@ async function assemblePage(
       return;
     }
   })();
-  const facetPreview =
-    facetQuery && (data.representation !== 'subjects-v1' || realmCatalogue)
-      ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
-      : undefined;
+  const facetPreview = facetQuery
+    ? { query: facetQuery, properties: orderedFacets.slice(0, 9).map(({ property }) => property), keepType }
+    : undefined;
   const realmRatingUnavailable = data.sort === 'rating' && data.ratingPopulation !== undefined;
   const runSearch = hasSearch || body !== undefined;
   const searchPromise = runSearch
@@ -357,7 +353,7 @@ async function assemblePage(
             ...(properties.length ? { properties } : {}),
             ...preview,
           };
-          return readSearchOutcome(request, sendSearch, signal, 'subjects');
+          return readSearchOutcome(request, sendSearch, signal);
         }
         if (filteredBookRequest) return readSearchOutcome({ ...filteredBookRequest, ...preview }, sendSearch, signal);
         const request = {
@@ -365,11 +361,7 @@ async function assemblePage(
           ...(!hasSearch || !properties.length ? {} : { properties }),
           ...(!hasSearch ? { limit: 1 } : {}),
         };
-        if (data.representation !== 'subjects-v1') {
-          return readSearchOutcome({ ...request, ...preview }, sendSearch, signal);
-        }
-        const { representation: _representation, kindPage: _metadata, kindCountLeaf: _counts, ...legacy } = request;
-        return readSearchOutcome(legacy, sendSearch, signal);
+        return readSearchOutcome({ ...request, ...preview }, sendSearch, signal);
       })()
     : Promise.resolve(undefined);
 

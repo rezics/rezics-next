@@ -62,7 +62,7 @@ import {
   loadScopedHeaderSuggestions,
   type HeaderSuggestionLoader,
 } from './suggestions';
-import type { RecentPanel as RecentPanelView, SearchDiscovery } from '../recent-panel';
+import type { RecentPanel as RecentPanelView } from '../recent-panel';
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
@@ -193,7 +193,6 @@ export type HeaderSearchProps = {
   readSession?: () => BrowserSession;
   observeSession?: (retire: () => void) => () => void;
   history?: RecentHistory | undefined;
-  discovery?: SearchDiscovery | undefined;
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   scope?: SearchScope | undefined;
   list?: ListSearch | undefined;
@@ -254,14 +253,7 @@ type SearchChoice = { id: string; label: string; select(): void };
 
 type ViewProps = Pick<
   HeaderSearchProps,
-  | 'locale'
-  | 'fields'
-  | 'suggestionRatio'
-  | 'history'
-  | 'discovery'
-  | 'loadRealmDiscovery'
-  | 'keyboardShortcut'
-  | 'nativeEntry'
+  'locale' | 'fields' | 'suggestionRatio' | 'history' | 'loadRealmDiscovery' | 'keyboardShortcut' | 'nativeEntry'
 > & {
   id: string;
   list?: ListSearch | undefined;
@@ -348,7 +340,6 @@ export function HeaderSearchView({
   triggerRef,
   recent,
   history,
-  discovery,
   loadRealmDiscovery,
   onRecent,
   onQuery,
@@ -944,7 +935,6 @@ export function HeaderSearchView({
                                 query={query}
                                 global={!scope}
                                 history={history}
-                                discovery={discovery}
                                 loadRealmDiscovery={loadRealmDiscovery}
                                 onSelect={onRecent}
                                 onQuery={onQuery}
@@ -1158,7 +1148,6 @@ function HeaderSearchController({
   presentation = 'responsive',
   nativeEntry = false,
   history,
-  discovery,
   loadRealmDiscovery,
   keyboardShortcut = false,
 }: HeaderSearchProps) {
@@ -2069,7 +2058,6 @@ function HeaderSearchController({
       nativeEntry={nativeEntry}
       keyboardShortcut={keyboardShortcut}
       history={history}
-      discovery={discovery}
       loadRealmDiscovery={loadRealmDiscovery}
       onQuery={(query) => submitQuery(query, undefined, undefined, true)}
       onRecent={(entry) => {

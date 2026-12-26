@@ -439,7 +439,6 @@ test('global empty search loads one Realm section and requests only explicit pag
           locale: 'zh-Hans',
           region: { activeCount: 2, open() {} },
           loadRealmDiscovery: load,
-          discovery: { popularRealms: [{ id: 'legacy', name: 'Legacy card', description: '', href: '/invented' }] },
         }),
       ),
     );
@@ -459,8 +458,6 @@ test('global empty search loads one Realm section and requests only explicit pag
     button.textContent?.includes(m.search_filters({}, options)),
   );
   expect(filters?.disabled).toBe(false);
-  expect(visible.querySelector('a[href="/invented"]')).toBeNull();
-  expect(visible.body.textContent).not.toContain('Legacy card');
   for (const hidden of [
     initialHeaderSearchState(),
     reduceHeaderSearchState(expanded, { type: 'escape' }),

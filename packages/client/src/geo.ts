@@ -20,7 +20,6 @@ import type {
   GeoQuery,
   GeoQueryPage,
   GeoScopedClusterRequest,
-  GeoSearchCriteria,
 } from '@rezics/geo-contract';
 import type { KernelClient } from './index.ts';
 import type { ZoneReadPageBody } from './zones.ts';
@@ -40,26 +39,21 @@ type Result<T> = Promise<{
   response?: Response;
   headers?: Headers;
 }>;
-type ReadEndpoint<Body, Page> = { post(body: Body, options: Options): Result<Page> };
+async function geoResult<T>(
+  request: Promise<{
+    data: T | null;
+    error: unknown;
+    status: number;
+    response: Response;
+    headers: ResponseInit['headers'];
+  }>,
+): Result<T> {
+  const result = await request;
+  return { ...result, headers: result.response?.headers ?? new Headers(result.headers) };
+}
 
-type GeoReadClient = {
-  query: ReadEndpoint<GeoQuery, GeoQueryPage>;
-  locations: { $batchGet: ReadEndpoint<GeoBatchQuery, GeoBatchPage> };
-  places: {
-    $get: ReadEndpoint<GeoPlaceRef, GeoPlaceDetails>;
-    $search: ReadEndpoint<GeoPlaceSearch, GeoPlaceMatches>;
-    $reverse: ReadEndpoint<GeoPlaceReverse, GeoPlaceMatches>;
-    $candidate: ReadEndpoint<GeoPlaceCandidateRef, GeoPlaceCandidate>;
-    $boundaryCandidate: ReadEndpoint<GeoPlaceBoundaryCandidateRef, GeoPlaceBoundaryCandidate>;
-    $proposeBoundary: ReadEndpoint<GeoPlaceBoundaryProposal, GeoPlaceBoundaryCandidateRef>;
-    $adopt: ReadEndpoint<GeoPlaceAdoption, GeoPlaceSelection>;
-    $propose: ReadEndpoint<GeoPlaceProposal, GeoPlaceCandidateRef>;
-    $retire: ReadEndpoint<GeoPlaceRetirement, GeoPlaceRetired>;
-  };
-};
-
-function geoReads(client: KernelClient): GeoReadClient {
-  return (client as unknown as { geo: GeoReadClient }).geo;
+function commandOptions(options: GeoCommandOptions) {
+  return { ...readOptions(options), headers: options.headers };
 }
 
 function readOptions(options?: GeoReadOptions): Options {
@@ -67,11 +61,11 @@ function readOptions(options?: GeoReadOptions): Options {
 }
 
 export function geoQuery(client: KernelClient, body: GeoQuery, options?: GeoReadOptions): Result<GeoQueryPage> {
-  return geoReads(client).query.post(body, readOptions(options));
+  return geoResult(client.geo.query.post(body, readOptions(options)));
 }
 
 export function geoBatchGet(client: KernelClient, body: GeoBatchQuery, options?: GeoReadOptions): Result<GeoBatchPage> {
-  return geoReads(client).locations.$batchGet.post(body, readOptions(options));
+  return geoResult(client.geo.locations.$batchGet.post(body, readOptions(options)));
 }
 
 export function geoPlaceGet(
@@ -79,7 +73,7 @@ export function geoPlaceGet(
   body: GeoPlaceRef,
   options?: GeoReadOptions,
 ): Result<GeoPlaceDetails> {
-  return geoReads(client).places.$get.post(body, readOptions(options));
+  return geoResult(client.geo.places.$get.post(body, readOptions(options)));
 }
 
 export function geoPlaceSearch(
@@ -87,7 +81,7 @@ export function geoPlaceSearch(
   body: GeoPlaceSearch,
   options?: GeoReadOptions,
 ): Result<GeoPlaceMatches> {
-  return geoReads(client).places.$search.post(body, readOptions(options));
+  return geoResult(client.geo.places.$search.post(body, readOptions(options)));
 }
 
 export function geoPlaceReverse(
@@ -95,7 +89,7 @@ export function geoPlaceReverse(
   body: GeoPlaceReverse,
   options?: GeoReadOptions,
 ): Result<GeoPlaceMatches> {
-  return geoReads(client).places.$reverse.post(body, readOptions(options));
+  return geoResult(client.geo.places.$reverse.post(body, readOptions(options)));
 }
 
 export function geoPlaceCandidate(
@@ -103,7 +97,7 @@ export function geoPlaceCandidate(
   body: GeoPlaceCandidateRef,
   options?: GeoReadOptions,
 ): Result<GeoPlaceCandidate> {
-  return geoReads(client).places.$candidate.post(body, readOptions(options));
+  return geoResult(client.geo.places.$candidate.post(body, readOptions(options)));
 }
 
 export function geoPlaceAdopt(
@@ -111,7 +105,7 @@ export function geoPlaceAdopt(
   body: GeoPlaceAdoption,
   options: GeoCommandOptions,
 ): Result<GeoPlaceSelection> {
-  return geoReads(client).places.$adopt.post(body, readOptions(options));
+  return geoResult(client.geo.places.$adopt.post(body, commandOptions(options)));
 }
 
 export function geoPlacePropose(
@@ -119,7 +113,7 @@ export function geoPlacePropose(
   body: GeoPlaceProposal,
   options: GeoCommandOptions,
 ): Result<GeoPlaceCandidateRef> {
-  return geoReads(client).places.$propose.post(body, readOptions(options));
+  return geoResult(client.geo.places.$propose.post(body, commandOptions(options)));
 }
 
 export function geoPlaceRetire(
@@ -127,7 +121,7 @@ export function geoPlaceRetire(
   body: GeoPlaceRetirement,
   options: GeoCommandOptions,
 ): Result<GeoPlaceRetired> {
-  return geoReads(client).places.$retire.post(body, readOptions(options));
+  return geoResult(client.geo.places.$retire.post(body, commandOptions(options)));
 }
 
 export function geoPlaceBoundaryCandidate(
@@ -135,7 +129,7 @@ export function geoPlaceBoundaryCandidate(
   body: GeoPlaceBoundaryCandidateRef,
   options?: GeoReadOptions,
 ): Result<GeoPlaceBoundaryCandidate> {
-  return geoReads(client).places.$boundaryCandidate.post(body, readOptions(options));
+  return geoResult(client.geo.places.$boundaryCandidate.post(body, readOptions(options)));
 }
 
 export function geoPlaceProposeBoundary(
@@ -143,17 +137,11 @@ export function geoPlaceProposeBoundary(
   body: GeoPlaceBoundaryProposal,
   options: GeoCommandOptions,
 ): Result<GeoPlaceBoundaryCandidateRef> {
-  return geoReads(client).places.$proposeBoundary.post(body, readOptions(options));
+  return geoResult(client.geo.places.$proposeBoundary.post(body, commandOptions(options)));
 }
 
 type SubjectSearchBody = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
-export type GeoScopedSearchBody = Pick<
-  SubjectSearchBody,
-  'filter' | 'text' | 'languages' | 'spoilerThreshold' | 'sort'
-> & {
-  geo: GeoSearchCriteria;
-  geoClusters: GeoScopedClusterRequest;
-};
+export type GeoScopedSearchBody = Extract<SubjectSearchBody, { geoClusters: GeoScopedClusterRequest }>;
 
 export type GeoScopedZoneBody = Pick<ZoneReadPageBody, 'languages'> & {
   target: { route: string };
@@ -165,21 +153,26 @@ export type GeoScopedZoneOptions = GeoReadOptions & { headers: { 'if-match': str
 
 export type GeoScopedClusterResult = Awaited<Result<GeoClusterPage>>;
 
-export function geoSearchClusters(
+export async function geoSearchClusters(
   client: KernelClient,
   body: GeoScopedSearchBody,
   options?: GeoReadOptions,
 ): Promise<GeoScopedClusterResult> {
-  const endpoint = client.subjects.$search as unknown as ReadEndpoint<GeoScopedSearchBody, GeoClusterPage>;
-  return endpoint.post(body, readOptions(options));
+  const result = await geoResult(client.subjects.$search.post(body, readOptions(options)));
+  return { ...result, data: result.data && 'items' in result.data ? result.data : null };
 }
 
-export function geoZoneClusters(
+export async function geoZoneClusters(
   client: KernelClient,
   zoneId: string,
   body: GeoScopedZoneBody,
   options: GeoScopedZoneOptions,
 ): Promise<GeoScopedClusterResult> {
-  const endpoint = client.zones({ id: zoneId }).$readPage as unknown as ReadEndpoint<GeoScopedZoneBody, GeoClusterPage>;
-  return endpoint.post(body, readOptions(options));
+  const result = await geoResult(
+    client.zones({ id: zoneId }).$readPage.post(body, {
+      ...readOptions(options),
+      headers: options.headers,
+    }),
+  );
+  return { ...result, data: result.data && 'items' in result.data ? result.data : null };
 }

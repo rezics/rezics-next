@@ -10,7 +10,7 @@ import { receiveZonePage } from '../../src/zones/receive';
 import { parseZoneVisit } from '../../src/zones/visit';
 import { nativeTypeListPage } from '../../src/features/pages/type-list-page-admission.ts';
 import { copyStarter } from '../../src/features/zones/manage/starters.ts';
-import { parseLegacySearchPage } from '../../src/search/discovery.ts';
+import { parseCatalogueSearchPage } from '../../src/search/discovery.ts';
 import type { ZonePageResponse } from '../../../../services/kernel/src/zones/contract.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { pageReady, problemCode } from './book-catalogue-browser.ts';
@@ -422,7 +422,7 @@ nativeTest(
             body: JSON.stringify({ text: marker, languages: ['en'] }),
           });
           const body: unknown = await response.json();
-          const subjects = parseLegacySearchPage(body)?.subjects;
+          const subjects = parseCatalogueSearchPage(body)?.subjects;
           return {
             status: response.status,
             problem: problemCode(body),

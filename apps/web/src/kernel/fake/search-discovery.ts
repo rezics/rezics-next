@@ -1,7 +1,7 @@
 import profile from '../recorded/agent-page-reader.json';
 import { exampleSearchLink } from './search-link';
 import { reviewBooks, reviewCover } from '../fixtures/collection-showcase';
-import { parseLegacySearchPage, type DiscoveryPage } from '../../search/discovery';
+import { parseCatalogueSearchPage, type DiscoveryPage } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { chosenLabels, isRecord } from './languages';
@@ -122,7 +122,7 @@ export const discoveryExample: DiscoveryPage = {
 
 /** Only the two Book stories use this illustrative wire. Never promote an arbitrary Subject response. */
 export function bookSearchDiscoveryExample(recording: unknown, languages: readonly string[]): DiscoveryPage {
-  const recorded = parseLegacySearchPage(recording);
+  const recorded = parseCatalogueSearchPage(recording);
   if (!recorded) throw new Error('The Search recording is invalid.');
   return {
     hits: recorded.subjects.map(({ id, type, summary, labels, descriptions, facts, matchEvidence }) => {

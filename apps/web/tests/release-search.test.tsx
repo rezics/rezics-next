@@ -15,7 +15,7 @@ import { locales } from '../src/paraglide/runtime.js';
 import { hitCalendarDate, releaseDateText } from '../src/search/release-search-date';
 const { ResultRow } = await import('../src/search/results');
 import { listKeyFacts } from '../src/media/type-presentation';
-const { parseDiscoveryPage, parseLegacySearchPage, readDiscovery } = await import('../src/search/discovery');
+const { parseDiscoveryPage, parseCatalogueSearchPage, readDiscovery } = await import('../src/search/discovery');
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { admittedReleaseSearchControls, admittedReleaseSearchTypes, type FilterRelease } from '@rezics/filter';
 import {
@@ -189,7 +189,7 @@ function releasePages(date: object) {
       next: null,
       as_of: '2026-11-04T00:00:00Z',
     },
-    legacy: {
+    catalogue: {
       subjects: [{ id: releaseId, type: releaseType, summary, ...fields }],
       next: null,
       as_of: '2026-11-04T00:00:00Z',
@@ -255,9 +255,9 @@ test('both public response readers preserve recorded precision through localized
     const pages = releasePages(date);
     const hit = parseDiscoveryPage(pages.discovery)!.hits[0]!;
     if (hit.summary.kind !== 'subject') throw new Error('Expected a subject');
-    const legacy = parseLegacySearchPage(pages.legacy)!.subjects[0]!;
-    for (const facts of [hit.facts, legacy.facts]) {
-      expect(facts).toEqual(pages.legacy.subjects[0]!.facts);
+    const catalogue = parseCatalogueSearchPage(pages.catalogue)!.subjects[0]!;
+    for (const facts of [hit.facts, catalogue.facts]) {
+      expect(facts).toEqual(pages.catalogue.subjects[0]!.facts);
       for (const locale of locales) {
         const html = renderToStaticMarkup(
           createElement(ResultRow, {
@@ -284,7 +284,8 @@ test('malformed wire dates make the response unavailable instead of silently bec
   ]) {
     const pages = releasePages(date);
     expect(parseDiscoveryPage(pages.discovery)).toBeUndefined();
-    expect(parseLegacySearchPage(pages.legacy)).toBeUndefined();
+    expect(parseCatalogueSearchPage(pages.catalogue)).toBeUndefined();
+    expect(parseReleaseSearchGroupsPage(groupedPage(date))).toBeUndefined();
     const response = await readDiscovery({ representation: 'discovery-v1', languages: ['en'] }, async () => ({
       status: 200,
       data: pages.discovery,
@@ -829,6 +830,9 @@ test('grouped responses retain current cards and render independent work expansi
     [{ ...response.groups[0], releases: [groupedCard({ year: 2024 }), groupedCard({ year: 2024 })] }],
   ])
     expect(parseReleaseSearchGroupsPage({ ...response, groups })).toBeUndefined();
+  expect(
+    parseReleaseSearchGroupsPage({ ...response, groups: [{ ...standalone, workLink: ['unproven'] }] }),
+  ).toBeUndefined();
   expect(parseReleaseSearchGroupsPage({ ...response, status: 'preparing' })).toBeUndefined();
   expect(
     parseReleaseSearchChildrenPage({

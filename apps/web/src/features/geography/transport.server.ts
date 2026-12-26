@@ -23,7 +23,7 @@ import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
 import type { WebGeoRequest, WebGeoResult } from './transport';
 
-type SearchBody = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]> & {
+type SearchBody = ReturnType<typeof realmSearchRequest> & {
   geo: GeoSearchCriteria;
 };
 

@@ -7,7 +7,9 @@ import type { DiscoveryRequest } from './discovery';
 import type { SearchLoaderDeps } from './search-params';
 import type { KernelClient } from '@rezics/client';
 
-type SubjectSearchRequest = Parameters<KernelClient['subjects']['$search']['post']>[0];
+type SearchBody = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]>;
+type SubjectSearchRequest = Extract<SearchBody, { representation?: never; geoClusters?: never }>;
+export type SearchPageRequest = Extract<SearchBody, { representation?: 'discovery-v1'; geoClusters?: never }>;
 
 export type SearchRequestPage = { sort?: string; cursor?: string; kindCursor?: string };
 export type SearchResponsePage = { status: number; error?: unknown };
@@ -101,8 +103,7 @@ export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: 
   } satisfies SubjectSearchRequest;
 }
 
-/** Preserve every submitted predicate. Native admission owns unsupported fields and kinds. */
-export function discoveryRequest(params: SearchLoaderDeps, languages: string[]): DiscoveryRequest {
+function searchPredicates(params: SearchLoaderDeps, languages: string[]) {
   const clauses: unknown[] = [];
   if (params.condition) clauses.push(params.condition);
   const filter = searchFilterWithScope(params.filter, params.resourceScope);
@@ -114,6 +115,19 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
   for (const [property, range] of Object.entries(params.ranges ?? {})) clauses.push({ statement: { property, range } });
   const kindCountLeaf = params.kinds?.length ? clauses.length : undefined;
   if (params.kinds?.length) clauses.push({ kind: { in: params.kinds } });
+  return {
+    descriptions: true,
+    languages: params.languages ?? languages,
+    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
+    ...(params.cursor ? { cursor: params.cursor } : {}),
+    ...(params.sort ? { sort: params.sort } : {}),
+    ...(clauses.length ? { filter: { and: clauses } } : {}),
+    ...(kindCountLeaf !== undefined ? { kindCountLeaf } : {}),
+  };
+}
+
+/** Preserve every submitted predicate. Native admission owns unsupported fields and kinds. */
+export function discoveryRequest(params: SearchLoaderDeps, languages: string[]): DiscoveryRequest {
   const emptyRecoveryActions: NonNullable<DiscoveryRequest['emptyRecoveryActions']> = [];
   const addAction = (action: NonNullable<DiscoveryRequest['emptyRecoveryActions']>[number]) => {
     const strings = Object.values(action).filter((value): value is string => typeof value === 'string');
@@ -130,14 +144,7 @@ export function discoveryRequest(params: SearchLoaderDeps, languages: string[]):
     representation: 'discovery-v1',
     // Each hit needs current native facts and disclosure checks within the interactive deadline.
     limit: 10,
-    descriptions: true,
-    languages: params.languages ?? languages,
-    ...(params.query ? { text: params.syntax ? parseText(params.query) : params.query } : {}),
-    ...(params.cursor ? { cursor: params.cursor } : {}),
-    ...(params.sort ? { sort: params.sort } : {}),
-    ...(params.geo ? { geo: params.geo } : {}),
-    ...(clauses.length ? { filter: { and: clauses } } : {}),
-    ...(kindCountLeaf !== undefined ? { kindCountLeaf } : {}),
+    ...searchPredicates(params, languages),
     ...(emptyRecoveryActions.length ? { emptyRecoveryActions } : {}),
     kindPage: { limit: 8 },
   };
@@ -169,14 +176,11 @@ function nativeKindFilter(value: unknown, selected: readonly string[]): unknown 
 
 /** Build the native Search request used by a Realm catalogue, without Discovery-only fields. */
 export function realmSearchRequest(params: SearchLoaderDeps, languages: string[]): SubjectSearchRequest {
-  const {
-    representation: _representation,
-    kindPage: _kindPage,
-    kindCountLeaf: _kindCountLeaf,
-    emptyRecoveryActions: _emptyRecoveryActions,
-    ...request
-  } = discoveryRequest(params, languages);
-  request.limit = 20;
-  if (!params.kinds?.length || request.filter === undefined) return request;
-  return { ...request, filter: nativeKindFilter(request.filter, params.kinds) as typeof request.filter };
+  const { kindCountLeaf: _kindCountLeaf, ...request } = searchPredicates(params, languages);
+  return {
+    ...request,
+    limit: 20,
+    ...(params.geo ? { geo: params.geo } : {}),
+    ...(params.kinds?.length && request.filter ? { filter: nativeKindFilter(request.filter, params.kinds) } : {}),
+  };
 }
