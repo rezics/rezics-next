@@ -40,6 +40,7 @@ type Props = {
   name: string;
   label: string;
   required?: boolean;
+  autoFocus?: boolean;
   disabled?: boolean;
   kind?: AccountChoice['kind'];
   exclude?: readonly string[];
@@ -50,7 +51,17 @@ export function AccountPicker(props: Props) {
   return <ExactAccountField key={JSON.stringify([props.viewer, props.name, props.kind])} {...props} />;
 }
 
-function ExactAccountField({ viewer, name, label, kind, required = true, disabled, exclude = [], onChange }: Props) {
+function ExactAccountField({
+  viewer,
+  name,
+  label,
+  kind,
+  autoFocus,
+  required = true,
+  disabled,
+  exclude = [],
+  onChange,
+}: Props) {
   const id = useId();
   const field = useRef<HTMLInputElement>(null);
   const change = useRef<HTMLButtonElement>(null);
@@ -73,6 +84,8 @@ function ExactAccountField({ viewer, name, label, kind, required = true, disable
   }, [disabled]);
   useLayoutEffect(() => {
     field.current?.setCustomValidity(problem || (input ? m.access_confirm_identity() : ''));
+    const group = field.current?.closest('[role=group]');
+    if (problem && group?.contains(document.activeElement)) group.scrollIntoView({ block: 'nearest' });
   }, [input, problem, selected]);
   useLayoutEffect(() => {
     const form = field.current?.form ?? change.current?.form;
@@ -149,6 +162,7 @@ function ExactAccountField({ viewer, name, label, kind, required = true, disable
         <div className="flex flex-wrap items-center gap-2">
           <Input
             ref={field}
+            autoFocus={autoFocus}
             aria-labelledby={id}
             className="ui-control min-w-0 flex-1 basis-48"
             dir="ltr"
