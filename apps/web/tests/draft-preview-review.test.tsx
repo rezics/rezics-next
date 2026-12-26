@@ -166,6 +166,9 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
     firstCapture.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(calls).toHaveLength(0);
+    await act(async () =>
+      user.click(controls().getByRole('button', { name: m.presentation_preview_exact({}, { locale: 'en' }) })),
+    );
     expect(field(m.draft_preview_subject_id({}, { locale: 'en' })).getAttribute('aria-invalid')).toBe('true');
     const subjectField = field(m.draft_preview_subject_id({}, { locale: 'en' }));
     expect(controls().getByText(m.draft_preview_address_required({}, { locale: 'en' }))).toBeTruthy();
@@ -200,7 +203,8 @@ test('review keeps captured output frozen, diagnoses local targets, retries the 
       controls().getByRole('region', { name: m.draft_preview_captured_summary({}, { locale: 'en' }) }),
     );
     expect(captured.getByText(m.draft_preview_native_subject({}, { locale: 'en' }))).toBeTruthy();
-    expect(captured.getByText(subjectId)).toBeTruthy();
+    expect(captured.queryByText(subjectId)).toBeNull();
+    expect(captured.getByText('The Little Prince')).toBeTruthy();
     const retryLabel = m.draft_preview_retry({}, { locale: 'en' });
     expect(controls().queryByRole('button', { name: retryLabel })).toBeNull();
 

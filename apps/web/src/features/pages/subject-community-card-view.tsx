@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { RevisionProvenance } from '../../threads/revision-provenance-view';
 import { conversationActivity } from '../../threads/activity';
@@ -147,27 +148,42 @@ export function CommunityRecordedCitation({
       {question.lifecycle.state === 'retired' ? <p>{m.subject_community_retired_question({}, options)}</p> : null}
       <RevisionProvenance
         revision={{ licence, subjectIds: [originalTarget.id], voteCitation: recorded }}
-        subjects={[
-          {
-            id: originalTarget.id,
-            types: [],
-            label: originalTarget.label ?? originalTarget.id,
-            labels: { [locale]: originalTarget.label ?? originalTarget.id },
-            cover: null,
-          },
-        ]}
+        subjects={
+          originalTarget.label
+            ? [
+                {
+                  id: originalTarget.id,
+                  types: [],
+                  label: originalTarget.label,
+                  labels: { [locale]: originalTarget.label },
+                  cover: null,
+                },
+              ]
+            : []
+        }
         review
         showLicence={false}
       />
       <p>{m.rating_question_revision({ revision: number(question.revision) }, options)}</p>
-      <div data-slot="community-original-target">
-        <p>
-          {m.subject_community_original_target({}, options)}: {originalTarget.id}
-        </p>
-        {originalTarget.mergedInto ? (
-          <p>{m.subject_community_merged_target({ id: originalTarget.mergedInto }, options)}</p>
-        ) : null}
-      </div>
+      {originalTarget.mergedInto && (
+        <div data-slot="community-original-target" className="flex flex-wrap items-baseline gap-x-2">
+          <span>{m.subject_community_original_target({}, options)}</span>
+          <ResourceIdentifier
+            label={m.subject_community_original_target({}, options)}
+            value={originalTarget.id}
+            locale={locale}
+            peers={[originalTarget.mergedInto]}
+          />
+          <span aria-hidden="true">→</span>
+          <span>{m.subject_community_merged_target({}, options)}</span>
+          <ResourceIdentifier
+            label={m.subject_community_merged_target({}, options)}
+            value={originalTarget.mergedInto}
+            locale={locale}
+            peers={[originalTarget.id]}
+          />
+        </div>
+      )}
     </aside>
   );
 }

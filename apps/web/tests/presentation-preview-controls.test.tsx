@@ -186,6 +186,10 @@ for (const locale of ['en', 'zh-Hant']) {
     try {
       await h.render();
       const [left, right] = h.panels() as [HTMLElement, HTMLElement];
+      expect(
+        (within(left).getByRole('combobox', { name: m.presentation_preview_subject({}, o) }) as HTMLInputElement).value,
+      ).not.toContain(subject);
+      await h.click(left, m.presentation_preview_exact({}, o));
       const allIds = [...h.host.querySelectorAll('[id]')].map((node) => node.id);
       expect(new Set(allIds).size).toBe(allIds.length);
       for (const panel of [left, right]) {
@@ -219,10 +223,10 @@ for (const locale of ['en', 'zh-Hant']) {
         within(left).getByRole('button', { name: m.presentation_preview_inspect({}, o) }),
       );
       expect(address.required).toBe(true);
-      expect(address.maxLength).toBe(36);
+      expect(address.maxLength).toBe(2048);
       expect(address.autocomplete).toBe('off');
       expect(address.spellcheck).toBe(false);
-      expect(h.control(left, m.presentation_preview_realm({}, o)).maxLength).toBe(36);
+      expect(h.control(left, m.presentation_preview_realm({}, o)).maxLength).toBe(2048);
       expect(h.control(right, m.presentation_preview_route({}, o)).maxLength).toBe(256);
       expect(within(right).queryByLabelText(m.presentation_preview_realm({}, o))).toBeNull();
       expect(left.textContent).toContain(m.presentation_preview_help({}, o));
@@ -304,6 +308,7 @@ for (const locale of ['en', 'zh-Hant']) {
       expect(h.control(left, m.presentation_preview_route({}, o)).value).toBe('  /deliberate  ');
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBe(rightPage);
       await chooseSelect(h.control(left, m.presentation_preview_target({}, o)), m.presentation_preview_subject({}, o));
+      await h.click(left, m.presentation_preview_exact({}, o));
       expect(h.control(left, m.presentation_preview_realm({}, o)).value).toBe('');
       // Programmatic values exercise trim independently of the native 36-character editing bound.
       await h.edit(left, m.draft_preview_subject_id({}, o), ` ${subject} `);
@@ -322,6 +327,7 @@ for (const locale of ['en', 'zh-Hant']) {
       expect(right.querySelector('[data-slot="published-presentation-preview"]')).toBe(rightPage);
       const leftPage = left.querySelector('[data-slot="published-presentation-preview"]');
       await chooseSelect(h.control(right, m.presentation_preview_target({}, o)), m.presentation_preview_subject({}, o));
+      await h.click(right, m.presentation_preview_exact({}, o));
       expect(h.control(right, m.draft_preview_subject_id({}, o)).value).toBe('');
       expect(h.control(right, m.presentation_preview_realm({}, o)).id).not.toBe(
         h.control(left, m.presentation_preview_realm({}, o)).id,
@@ -380,7 +386,8 @@ test('all current failures support deliberate recovery; pending clear, replaceme
         await act(async () => link.focus());
         expect(window.document.activeElement).toBe(link);
       } else expect(within(left).queryByRole('link')).toBeNull();
-      await h.edit(left, m.draft_preview_subject_id({}, o), subject);
+      await h.click(left, m.presentation_preview_exact({}, o));
+      await h.edit(left, m.draft_preview_subject_id({}, o), '/en/subjects/' + subject);
       await h.click(left, m.presentation_preview_inspect({}, o));
       expect(calls).toHaveLength(count + 1);
       expect(calls[count]!.input).toEqual({ target: { subject }, locale: 'ja' });
@@ -423,7 +430,7 @@ test('all current failures support deliberate recovery; pending clear, replaceme
     expect(right.innerHTML).toBe(retained);
     expect(window.document.activeElement).toBe(rightAddress);
     await h.render(published('ja'), true);
-    expect(h.control(h.panels()[0]!, m.draft_preview_subject_id({}, o)).id).not.toBe(rightId);
+    expect(h.control(h.panels()[0]!, m.presentation_preview_subject({}, o)).id).not.toBe(rightId);
     expect(h.control(right, m.presentation_preview_route({}, o)).id).toBe(rightId);
     // The other form can still submit and close independently after its peer retires.
     await act(async () => {

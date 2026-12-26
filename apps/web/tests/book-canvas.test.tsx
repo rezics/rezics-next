@@ -25,10 +25,12 @@ test('the canvas follows source renames and never substitutes a different list w
       />,
     );
   const initial = render([entry]);
-  expect(initial).toContain('Fiction (novels)');
+  expect(initial).toContain('Fiction');
+  expect(initial).not.toContain('novels');
+  expect(render([entry, list('another', 'Fiction')])).toContain('Fiction · novels');
   expect(initial).toContain('Latest chapters');
   expect(initial).not.toContain('href=');
-  expect(render([list('novels', 'Stories')])).toContain('Stories (novels)');
+  expect(render([list('novels', 'Stories')])).toContain('Stories');
   const missing = render([group, list('other', 'Fiction')]);
   expect(missing).toContain('Choose a Work list');
   expect(missing).not.toContain('Fiction');

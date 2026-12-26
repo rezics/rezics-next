@@ -42,6 +42,8 @@ export interface EntityPickerProps {
   /** The accessible name of the search box. */
   label: string;
   placeholder?: string;
+  inputId?: string | undefined;
+  errorId?: string | undefined;
   /** Configures an optional query action. Omit its query until a suggestion is available. */
   suggestedSearch?: { query?: string | undefined; label: string };
   /** Allows several subjects; each stays listed below the search box until removed. */
@@ -151,6 +153,8 @@ export function EntityPicker({
   src,
   label,
   placeholder,
+  inputId,
+  errorId,
   suggestedSearch,
   multiple = false,
   preserveSelectionOnSearch = false,
@@ -447,8 +451,10 @@ export function EntityPicker({
       >
         <ComboboxInput
           ref={inputRef}
+          id={inputId}
           aria-label={label}
-          aria-describedby={selectedChoice ? detailId : undefined}
+          aria-invalid={!!errorId || undefined}
+          aria-describedby={[selectedChoice && detailId, errorId].filter(Boolean).join(' ') || undefined}
           placeholder={placeholder}
           disabled={isDisabled}
           showTrigger={false}
