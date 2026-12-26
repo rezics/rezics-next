@@ -132,9 +132,12 @@ two tabs, both exclude it. The reader can still look it up directly.
    the next available page or a change of rules.
 
 Learning starts off. **Only this feed** keeps separate counts. **Across feeds that opt in**
-shares counts among those feeds. Opening a primary link contributes title terms and source
-groups. Each history has at most 96 counters. Clear it in the panel. Reloading or changing
-reader ends the session. Learned signals stay in the browser.
+shares counts among those feeds. Opening a primary link contributes terms from the title and
+excerpt, plus the source group. Each history has at most 96 counters. New signals affect later
+batches. For up to 32 recent batches the browser remembers the counts used to order them.
+Returning from a detail page rechecks access and uses those counts only for the same
+selection and sequence. Clear them in the panel. Reloading or changing reader ends the
+session. Learned signals stay in the browser.
 
 Use [your own AI](../apps/web/src/feeds/model-assist.md) for requests that depend on
 meaning. A browser model or a model in another app can review up to 20 chosen summaries.
