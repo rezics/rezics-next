@@ -969,7 +969,7 @@
       "topic": "gpt-defensive-programming",
       "researcher": "claude-opus-5-5",
       "state": "adopted",
-      "decision": "docs/development/efficiency.md#daily-improvement"
+      "decision": "docs/development/efficiency.md#operating-discipline"
     },
     {
       "path": "docs/research/growth-bare-vacuum-sites.md",
@@ -2278,6 +2278,52 @@
       "researcher": "codex",
       "state": "adopted",
       "decision": "docs/development/delivery.md#before-assigning-work"
+    },
+    {
+      "path": "docs/research/book-release-cross-home-currentness.md",
+      "topic": "book-release-cross-home-currentness",
+      "researcher": "unknown",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/interactive-maps.md",
+      "topic": "interactive-maps",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "apps/web/src/threads/subject-boards/maps.md#ownership"
+    },
+    {
+      "path": "docs/research/launcher-installation-integrity.md",
+      "topic": "launcher-installation-integrity",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "docs/launcher.md#recovery-and-reconstruction"
+    },
+    {
+      "path": "docs/research/wiki-zone-capability-benchmark.md",
+      "topic": "wiki-zone-capability-benchmark",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "docs/zones.md#publish-a-thematic-fan-encyclopedia"
+    },
+    {
+      "path": "docs/research/work-encyclopedia-structure.md",
+      "topic": "work-encyclopedia-structure",
+      "researcher": "unknown",
+      "state": "open"
+    },
+    {
+      "path": "docs/research/zone-explore.md",
+      "topic": "zone-explore",
+      "researcher": "unknown",
+      "state": "adopted",
+      "decision": "docs/scope.md#zone-and-realm-directories"
+    },
+    {
+      "path": "docs/research/zone-index-views.md",
+      "topic": "zone-index-views",
+      "researcher": "unknown",
+      "state": "open"
     }
   ]
 }

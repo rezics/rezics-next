@@ -162,7 +162,7 @@ documents and existing writer; this research changes neither them nor the frozen
 
 ## Capture boundaries and failure classification
 
-The supported [kernel runner](../../services/kernel/README.md#tests) prepares real isolated PostgreSQL fixtures,
+The supported [kernel runner](../../services/kernel/README.md#check) prepares real isolated PostgreSQL fixtures,
 Auth, Access, Definitions and kernel requests. Its placement must remain intact. `outcome-driver.ts` instruments
 Library-created pools as well as the shared pool. Its `native.capture` explicitly throws:
 `Native cross-pool wire/backend attribution unavailable; refusing incomplete cost evidence` when internal SQL

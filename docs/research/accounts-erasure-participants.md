@@ -304,7 +304,7 @@ The manager should adopt the inventories, producer contract and ordered slices b
 [KE]: ../../services/kernel/src/events/effects.ts
 [MW]: ../../services/kernel/src/access/membership-work.ts
 [AU]: ../../services/auth/db/schema.sql
-[AI]: ../../services/auth/README.md#retention-inventory
+[AI]: https://github.com/rezics/rezics-next/blob/8c812f24989b0be762b5779b44a88b70a57615d3/services/auth/README.md#retention-inventory
 [SV]: ../../services/auth/src/service.ts
 [CE]: ../../services/auth/src/consent-erasure.ts
 [MT]: ../../services/auth/src/maintenance.ts

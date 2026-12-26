@@ -1,6 +1,6 @@
 # Exact-quantity conservative source handoff
 
-The [conversion README](../../../packages/conversion/README.md#conservative-exact-quantity-source-handoff)
+The [conversion README](https://github.com/rezics/rezics-next/blob/9d605f77b888bbde02e2a11af2518f9d7fc687e0/packages/conversion/README.md#conservative-exact-quantity-source-handoff)
 owns the adopted rule. This report records the frozen native
 qualification-edge scenarios, the converter repair and its verification.
 

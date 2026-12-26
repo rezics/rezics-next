@@ -7,12 +7,13 @@ import { products } from './src/products';
 
 // A repository title supplies Starlight's H1. Leave headings in code examples and later sections alone.
 const documentTitle: SatteriResolvedOptions['mdastPlugins'][number] = ({ source }) => {
-  if (!source.startsWith('# ')) return;
+  if (!/^# /m.test(source)) return;
   let first = true;
   return {
     name: 'document-title',
     heading(node, context) {
-      if (first && node.depth === 1) context.removeNode(node);
+      if (!first || node.depth !== 1) return;
+      context.removeNode(node);
       first = false;
     },
   };
@@ -26,7 +27,8 @@ const documentLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL 
       const href = node.properties.href;
       if (!fileURL || typeof href !== 'string') return;
       const url = documentLink(href, fileURL);
-      if (url) context.setProperty(node, 'href', url);
+      if (url === null) context.replaceNode(node, node.children.slice());
+      else if (url) context.setProperty(node, 'href', url);
     },
   },
 });
@@ -53,6 +55,8 @@ export default defineConfig({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },
       customCss: ['./src/handbook.css'],
+      // Preserve example syntax from research that the bundled highlighter cannot tokenize.
+      expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt' } } },
       // Keep concise guides discoverable alongside long engineering contracts.
       pagefind: process.env.NODE_ENV === 'production' && { ranking: { pageLength: 0.65, termFrequency: 0.8 } },
       pagination: false,

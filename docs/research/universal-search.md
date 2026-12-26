@@ -199,7 +199,7 @@ ranking fixture or a promised quota. No kinds need appear if they have no eligib
 
 ## Disclosure applies to membership, exclusion, order and metadata
 
-Apply [Filtered lists](../filtered-lists.md#disclosure) to the full query: sources, targets, private scopes,
+Apply [Filtered lists](../filtered-lists.md#current-disclosure-and-query-privacy) to the full query: sources, targets, private scopes,
 positive and negative predicates, excluded rows, ranking inputs, counts, suggestions, labels/images/URL inputs
 and continuation. A final check of displayed IDs cannot repair a stale NOT result, a leaked count or an ordering
 influenced by a withheld fact. An old PIT plus a live repair ACK is not a current disclosure certificate.

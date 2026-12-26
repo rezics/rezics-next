@@ -78,7 +78,7 @@ Earlier evidence is narrower or older:
 - [Terminal implementation review](library-terminal-native-implementation-review.md), at
   `cb7f4b3e9934db49cb817f6f7384ea5ab936cc1f`, identifies cleanup requirements but
   predates the current bindings. Its missing-runtime conclusion is not a current run result.
-- The [Goal's acceptance inventory](../areas/library.md#acceptance) already names historical
+- The [Goal's acceptance inventory](https://github.com/rezics/rezics-next/blob/e4b1d4c1366178339f3267607853b3a4f9e889b1/docs/goals/library.md#acceptance) already names historical
   DATA/receipt restoration, type/privacy fixtures, cleanup observations, migration instrumentation
   and internal-pool attribution as deferred. Its compiler-only stage is not native evidence.
 - [Profile runtime acceptance source](../../services/kernel/test/library/profile-migration-runtime.test.ts)
@@ -91,7 +91,7 @@ Earlier evidence is narrower or older:
   explicitly distinguish their bundled world from the complete custom-profile suite and from
   two genuinely changed/retired bundled releases. Neither closes that missing measurement.
 
-Some implementation-inventory prose in [labels](../library/labels.md#profile-policy-and-implementation-handoff)
+Some implementation-inventory prose in [labels](https://github.com/rezics/rezics-next/blob/e4b1d4c1366178339f3267607853b3a4f9e889b1/docs/library-labels.md#profile-policy-and-implementation-handoff)
 still calls HTTP integration unimplemented, whereas the newer Goal and native adapters name
 actual routes. Treat that prose as stale inventory, not proof that an endpoint currently fails.
 The owner behavior clauses remain authoritative. This review changes neither authority nor API.
@@ -120,7 +120,7 @@ references are to the bound source. Proposals belong to existing owners; none is
 
 ### Historical facts, accepted meaning and Undo
 
-Owner clause, [profile consumers](../library/profile-consumers.md#legacy-pin-migration):
+Owner clause, [profile consumers](https://github.com/rezics/rezics-next/blob/e4b1d4c1366178339f3267607853b3a4f9e889b1/docs/library-profile-consumers.md#legacy-pin-migration):
 
 > The initial migration only pins pre-profile rows. It does
 > not convert a fact from its accepting release to another release.
@@ -263,7 +263,7 @@ Owner clause, [profile scale](../library/profile-consumers.md#privacy-and-scale-
 
 > Record rows and bytes as well as statement counts.
 
-Owner clause, [label cost](../library/labels.md#mutation-and-cleanup-cost):
+Owner clause, [label cost](https://github.com/rezics/rezics-next/blob/e4b1d4c1366178339f3267607853b3a4f9e889b1/docs/library-labels.md#mutation-and-cleanup-cost):
 
 > Charge raw source keys BEFORE filters,
 > including rejected, internal, lookahead and reread work across every Access, source, catalogue and summary pool.

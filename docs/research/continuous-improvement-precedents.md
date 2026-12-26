@@ -1,6 +1,6 @@
 # Open-source review, publication and reading precedents
 
-[CI-RESEARCH-01](../development/continuous-improvement.md#active-and-ready-increments) · 2026-12-03 · Open research for
+[CI-RESEARCH-01](https://github.com/rezics/rezics-next/blob/9b9d274eb2cd9ee87ac4fd25bd0e16f1819b3dd7/docs/development/continuous-improvement.md#active-and-ready-increments) · 2026-12-03 · Open research for
 Community and Moderation, Access, Content and Web. REZICS source inspected at
 [`0cecd49aa6ba`](https://github.com/rezics/rezics-next/commit/0cecd49aa6ba1bc566807d00e92b466132b26936).
 

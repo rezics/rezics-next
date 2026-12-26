@@ -13,5 +13,7 @@ checking why a particular design was ruled out. None of these states certifies a
 - [Scalability audit](universal-scalability-audit.md) and [performance investigations](../development/performance/README.md)
 - [Interface studies](../../ref/README.md) and [design decisions](../development/feature-design.md)
 
-Open the original report in Git to see its assumptions, dates and measurements.
-Historical checkouts and local evidence paths in a report may no longer be available.
+In the [handbook directory](https://docs.rezics.com/engineering/research/#reports), filter by
+title, topic, researcher or decision status. Follow **Owner decision** to see what changed.
+Use **View source on GitHub** for the original Markdown. Older reports can refer to retired
+commands, earlier checkouts and local evidence that is no longer available.

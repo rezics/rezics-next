@@ -3,14 +3,41 @@ import PageTitle from '@astrojs/starlight/components/PageTitle.astro';
 
 const { id } = Astro.locals.starlightRoute.entry;
 const engineering = id.startsWith('engineering/');
+const directories = {
+  'development/performance': 'Performance studies',
+  'development/tasks': 'Open work',
+  research: 'Research',
+  development: 'Development',
+  areas: 'Area briefs',
+  accounts: 'Accounts',
+  catalogue: 'Catalogue',
+  architecture: 'Architecture',
+  library: 'Library',
+  search: 'Search',
+  launcher: 'Launcher',
+};
+const parent = Object.entries(directories).find(([path]) => id.startsWith('engineering/' + path + '/'));
 ---
-{engineering && <a class="reference" href="/engineering/" data-pagefind-ignore>Engineering reference</a>}
+
+{engineering && (
+  <nav aria-label="Engineering navigation" data-pagefind-ignore>
+    <a href="/engineering/">Engineering reference</a>
+    {parent && (
+      <>
+        {' '}
+        / <a href={'/engineering/' + parent[0] + '/'}>{parent[1]}</a>
+      </>
+    )}
+  </nav>
+)}
 <div data-pagefind-weight={engineering ? 4 : 10}>
   <PageTitle />
 </div>
 <style>
-  .reference {
+  nav {
     font-size: var(--sl-text-sm);
+  }
+  a {
     color: var(--sl-color-text-accent);
     text-underline-offset: 0.2em;
   }

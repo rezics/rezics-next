@@ -1,7 +1,7 @@
 # Sharing one occurrence from a public Collection
 
 CI-RESEARCH-03 · 2026-12-03 · Open research for Library and Collections and Web.
-[Improvement queue](../development/continuous-improvement.md#active-and-ready-increments) ·
+[Improvement queue](https://github.com/rezics/rezics-next/blob/cb5ff0ac45805c54232c013f8920993312dfd8f4/docs/development/continuous-improvement.md#active-and-ready-increments) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/f4f3b8cbf3043bcf428cc9e288585d8be7d9cd64).
 
 A recipient needs the selected occurrence, its source Collection and a way to see that occurrence in context. 06B
@@ -44,7 +44,7 @@ The routed Storybook fixture already asserts separate duplicate IDs and notes, o
 omitted, exact Subject return, and the concealed missing/restricted views. It supplies fixture evidence about the Web
 journey. The production Web build remains under the Supermanager's separate CI-WEB-01 scope at this inspected revision.
 This study used source and the existing fixture contract for REZICS. [Exact Share stories](../../apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx) ·
-[build status](../development/continuous-improvement.md#active-and-ready-increments).
+[build status](https://github.com/rezics/rezics-next/blob/cb5ff0ac45805c54232c013f8920993312dfd8f4/docs/development/continuous-improvement.md#active-and-ready-increments).
 
 ## PeerTube · distinguish a work link from a positional list link
 

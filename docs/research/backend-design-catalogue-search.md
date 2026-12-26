@@ -246,7 +246,7 @@ Native test names describe their intended execution environment; all were read o
   cover variants/credit, fenced removal and unchanged entry/bootstrap. These assertions are much stronger than
   a cover fixture, but were not executed here; the metadata owner's status says its new native test was unrun.
 - **E10 — pure conversion and finite richness.** `packages/conversion/src/bangumi.ts`, `vndb.ts`,
-  `open-library.ts`, `wikidata.ts`, [Conversion README](../../packages/conversion/README.md#source-mappings-and-limits)
+  `open-library.ts`, `wikidata.ts`, [Conversion README](https://github.com/rezics/rezics-next/blob/479826a77d15ada3d898e1e69009fa60ede28c90/packages/conversion/README.md#source-mappings-and-limits)
   and source registrations retain provenance, explicit outcomes and reviewed mappings. Bangumi music/live-action
   inputs are recognized ignored records, not fake successful catalogue imports. VNDB permits a narrow metadata
   projection, not its creative text/images. Open Library work/edition grain and unresolved relation evidence

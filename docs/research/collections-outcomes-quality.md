@@ -17,7 +17,7 @@ measurement, not an infrastructure failure, a passing check, or a reason to star
   their dynamic/shelf driver declarations, the cited Library owner documents, Content's four `liked-*` read files,
   and the two Zone tests below. This establishes source equality for that inventory, not whole-kernel dependency
   equality or execution against dev. The recorded dev hash is immutable; it is not a claim about a later dev head.
-- Earlier evidence: [Library Goal acceptance](../areas/library.md#acceptance) explicitly calls its native binding
+- Earlier evidence: [Library Goal acceptance](https://github.com/rezics/rezics-next/blob/3ef5a9ad99c9c3c5abe27f6e8ca1650c9810e7e6/docs/goals/library.md#acceptance) explicitly calls its native binding
   provisional, names unavailable dependencies and leaves native/growth/main proof pending.
   [Design status](design-status-commerce.md), especially “Curated Collections” and “Built-in dynamic membership,”
   is historical inventory, not current native output. Some missing-source descriptions are stale, as detailed below.

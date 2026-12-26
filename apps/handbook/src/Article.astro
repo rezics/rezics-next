@@ -1,38 +1,72 @@
 ---
 import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
-import { getCollection } from 'astro:content';
-import { documentLink, repository, sourceURL } from './documents';
-import registry from '../../../docs/research/registry.json';
+import Directory from './Directory.astro';
+import { archive, documentLink, reports, repository } from './documents';
 
-const id = Astro.locals.starlightRoute.entry.id;
-const reports = id === 'engineering/research'
-  ? Object.groupBy(registry.reports, (report) => report.state)
-  : undefined;
-const sections = id === 'engineering' ? Object.groupBy(
-  (await getCollection('docs')).filter(({ id }) => id.startsWith('engineering/')),
-  ({ id }) => id.split('/').length === 2 ? 'Contracts and directories' : id.split('/')[1]!,
-) : undefined;
+const { id } = Astro.locals.starlightRoute.entry;
+const directory =
+  id === 'engineering'
+    ? 'pages'
+    : id === 'engineering/research'
+      ? 'reports'
+      : id === 'engineering/development/performance'
+        ? 'measurements'
+        : undefined;
+const kind = archive(id);
+const report = kind === 'research' ? reports.get(id) : undefined;
+const decision = report?.decision && documentLink(report.decision, repository);
 ---
+
 <MarkdownContent>
-  {sections && <a href="#pages" data-pagefind-ignore>Browse all engineering pages</a>}
-  {reports && <a href="#reports" data-pagefind-ignore>Browse reports by decision</a>}
-  {id.startsWith('engineering/search/proposals/') && <p><strong>Design proposal.</strong> Check the <a href="/engineering/search/">current Search contracts</a> before using this design.</p>}
-  <div data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}><slot /></div>
-  {sections && <section id="pages" data-pagefind-ignore>
-    <h2>All engineering pages</h2>
-    {Object.entries(sections).map(([name, entries]) => <details>
-      <summary>{name.charAt(0).toUpperCase() + name.slice(1)} ({entries!.length})</summary>
-      <ul>{entries!.sort((a,b) => a.data.title.localeCompare(b.data.title)).map((page) =>
-        <li><a href={'/' + page.id + '/'}>{page.data.title}</a></li>)}</ul>
-    </details>)}
-  </section>}
-  {reports && <section id="reports" data-pagefind-ignore>
-    <h2>Reports by decision</h2>
-    {Object.entries(reports).map(([state, entries]) => <details>
-      <summary>{state.charAt(0).toUpperCase() + state.slice(1)} ({entries!.length})</summary>
-      <ul>{entries!.sort((a,b) => a.topic.localeCompare(b.topic)).map((report) =>
-        <li><a href={sourceURL(report.path)}>{report.topic.replaceAll('-', ' ')} · {report.researcher}</a>
-          {report.decision && <> · <a href={documentLink(report.decision, repository)}>Owner decision</a></>}</li>)}</ul>
-    </details>)}
-  </section>}
+  {directory && (
+    <a href={'#' + directory} data-pagefind-ignore>
+      {directory === 'pages'
+        ? 'Browse engineering pages by area'
+        : directory === 'reports'
+          ? 'Find a report by topic or decision'
+          : 'Browse all performance studies'}
+    </a>
+  )}
+  {kind === 'research' && (
+    <aside>
+      <strong>Research{report && ' · ' + report.state}</strong>
+      <p>
+        {decision ? (
+          <a href={decision}>Read the owner decision</a>
+        ) : (
+          <a href="/engineering/">Check the current contract</a>
+        )}{' '}
+        before applying these findings. Earlier commands and local evidence may be unavailable.
+      </p>
+    </aside>
+  )}
+  {kind === 'measurements' && (
+    <aside>
+      <strong>Performance study</strong>
+      <p>
+        These measurements describe a particular workload and revision. Check the{' '}
+        <a href="/engineering/areas/performance/">current performance requirements</a>.
+      </p>
+    </aside>
+  )}
+  {kind === 'proposal' && (
+    <aside>
+      <strong>Design proposal.</strong> Check the <a href="/engineering/search/">current Search contracts</a> before
+      using this design.
+    </aside>
+  )}
+  <div data-pagefind-weight={id.startsWith('engineering/') ? 0.35 : undefined}>
+    <slot />
+  </div>
+  {directory && <Directory section={directory} />}
 </MarkdownContent>
+<style>
+  aside {
+    border-inline-start: 3px solid var(--sl-color-text-accent);
+    padding-inline-start: 1rem;
+    font-size: var(--sl-text-sm);
+  }
+  aside p {
+    margin-top: 0.2rem;
+  }
+</style>

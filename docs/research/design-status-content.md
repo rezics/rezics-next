@@ -59,7 +59,7 @@ current-dev route/state/persona measurement remain open. Static styling does not
 | Home and supplied Realm appearance regions        | Content retains Home capture and native vote/review and Realm appearance authority. When admitted, relay Home artifacts and full provenance to Web.                                  |
 | Shared patterns and final approval                | Findings affecting shared patterns return to Web. Root retains final screenshot approval.                                                                                            |
 
-The [inventory continuation](content-interface-quality-review.md#retained-source-continuation) is the detailed
+The [inventory continuation](content-interface-quality-review.md#remaining-route-state-and-persona-measurement) is the detailed
 missing-measurement ledger, including long/populated, empty, loading, unavailable and error states and applicable
 reader, author, member, moderator, owner, banned and suspended personas. Its locale, focus and keyboard gaps remain
 open. Static PNGs cannot establish disclosure, keyboard recovery or native API outcomes.

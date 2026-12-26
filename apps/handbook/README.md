@@ -12,21 +12,23 @@ implementation contracts and development procedures. Both readers use the Markdo
   its public URL intact. Keep existing public paths when reorganizing a topic.
 - **Explain or implement a rule.** Start with [the owner guide](../../docs/development/documentation.md#documents).
   The site includes tracked Markdown under `docs/`, [Contributing](../../CONTRIBUTING.md) and
-  top-level application, service and package READMEs. Begin each engineering file with one H1.
-  The reader uses it as the page title. The engineering directory lists every page by area.
+  application, service and package READMEs at their workspace root and articles in their
+  `docs/` directories. Begin each engineering file with one H1.
+  The reader uses it as the page title. The engineering directory groups contracts and entry pages by area.
 - **Record an investigation.** Register it with the [research owner](../../docs/research/README.md).
-  The site lists studies by decision and links to the current rule. Original reports and
-  [performance measurements](../../docs/development/performance/README.md) open in the repository
-  at the published revision. Keep private work files outside Git.
+  The site publishes the studies and [performance measurements](../../docs/development/performance/README.md).
+  Each collection has its own filter. The research directory groups reports by decision and links
+  to the current owner. Keep private work files outside Git.
 
 Use ordinary relative Markdown links including fragments. [Document discovery](src/documents.ts)
-maps published targets to local pages and other source files to GitHub. Nested READMEs,
-code and datasets remain next to their implementation. Use the exact path for a file and
+maps published targets to local pages. Code, datasets, line references and nested implementation READMEs
+open on GitHub. Historical links can name the revision where a section existed. Local files outside Git
+have no destination on the site and render as text. Use the exact path for a file and
 a trailing slash for a directory. **View source on GitHub** opens the revision used to build the page.
 
 [Starlight navigation](https://starlight.astro.build/guides/sidebar/) can group guides independently
-of their directories. The [collection](src/content.config.ts) keeps proposals, past acceptance
-results and capability records out of default search while leaving them directly readable.
+of their directories. The [collection](src/content.config.ts) keeps studies, design proposals, performance
+records and acceptance evidence out of default search while leaving them directly readable.
 [Pagefind ranking](https://pagefind.app/docs/ranking/) and [content weights](https://pagefind.app/docs/weighting/)
 help readers find a short product guide among longer contracts. Clear the content cache on static
 builds so links across untouched articles also use the revision being published.

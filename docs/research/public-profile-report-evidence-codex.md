@@ -1,7 +1,7 @@
 # Reporting an exact public Account profile
 
 CI-RESEARCH-06 · 2026-12-03 · Open research for Accounts, Access, Content and Moderation.
-[CI-MOD-03](../development/continuous-improvement.md#ci-mod-03--report-an-exact-public-account-profile--p1) ·
+[CI-MOD-03](https://github.com/rezics/rezics-next/blob/c9bc5369ee724eae089f3305165c4a37212ea4d0/docs/development/continuous-improvement.md#ci-mod-03--report-an-exact-public-account-profile--p1) ·
 [REZICS source inspected](https://github.com/rezics/rezics-next/commit/4a34adb75410dbe1f7c57f353a5ea8fc3d90db71).
 
 Mastodon and Bluesky send a profile report against the account's stable identity. Both can reopen the

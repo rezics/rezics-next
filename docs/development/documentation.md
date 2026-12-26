@@ -38,7 +38,9 @@ than one audience. Keep one copy of each rule.
   Share only safe examples. Keep machine state, credentials and recovery files off the site and out of Git.
 - **Why this decision?** Link the evidence from the adopted rule. Keep research and measured
   observations identifiable as such. The [handbook](../../apps/handbook/README.md)
-  explains what appears in navigation, search and linked archives.
+  publishes all tracked Markdown in `docs/`. Its reference directories also include workspace
+  READMEs and their `docs/` articles. Use the dedicated research and performance directories to
+  find studies. Default search favors current guides and contracts.
 
 ### Owner documents
 

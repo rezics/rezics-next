@@ -55,7 +55,7 @@ Wikidata structured-data terms do not license linked text/images. Recipe-site in
 - The approved four-provider metadata binding is implemented against the delivered native SourceRecords operation;
   native integration proof and Web review remain pending. General metadata queues/ACK programmes, other producers
   and complete reader attribution beyond this selected-support slice remain deferred. See the
-  [changed importer contract](../../services/importer/README.md#reviewed-provider-metadata).
+  [changed importer contract](../../services/importer/README.md#sources-mapping-and-writes).
 - The strict statistics clear is owner-delivered; the approved alias producer and zero-refresh/alias consumer
   are integrated in code, with native integration proof pending. Explicit zero clears; UNKNOWN partial values never clear. Preserve
   exact claim/fence identity, one subject/provider slot and independent native votes.

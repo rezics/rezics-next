@@ -11908,7 +11908,7 @@ still apply. The focused disclosure suite passed 17 cases and
 1,927 assertions. Its controls distinguished a moved epoch from a
 same-epoch advance with incomplete continuity evidence.
 [Earlier publication refusal](#work-inside-an-admitted-book-search) ·
-[Anchor and publication evidence](serving-design-derivation.md#the-discovery-refresh-boundary)
+[Anchor and publication evidence](serving-design-derivation.md#can-a-book-first-page-use-a-live-reader)
 
 `c8af1c9eeeeb0` updates the direct custody regression to exercise
 the shared postcommit notification. Its isolated PostgreSQL
