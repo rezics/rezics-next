@@ -164,6 +164,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
       const { reason, failedRule } = address;
       const target: StoryJump = {
         ...address,
+        ...(address.ruleGroup && { field: 'rules' as const }),
         ...(reason === 'missing' || reason === 'changed_outcome' ? { field: 'destination' as const } : {}),
         ...(reason === 'disabled' || reason === 'hidden'
           ? {

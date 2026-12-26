@@ -14,24 +14,32 @@ import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { AtlasChoiceSource } from '../atlas/disclosure';
 import { GamebookPassage } from '../narrata/passage';
 import { narrataReaderCopy } from '../narrata/reader-copy';
 import { choiceCopy } from './narrata-choice-copy';
+import { ruleText } from './narrata-rule-text';
 import { trialCopy } from './narrata-trial-copy';
 import type { TrialBook, TrialPlay } from './narrata-trial-session';
 
-const symbols = { eq: '=', ne: '≠', ge: '≥', le: '≤', gt: '>', lt: '<' };
 export function stepTitle(book: TrialBook, step: TrialStep) {
   return step.optionIds.length
     ? step.optionIds.map((optionId) => book.option(step.occurrenceId, optionId)).join(' · ')
     : narrataReaderCopy(book.binding.locale).detour;
 }
 
-function counterTitle(book: TrialBook, key: string) {
-  if (!key.startsWith('picked:')) return key;
+export function rememberedOption(book: TrialBook, key: string, within?: string) {
   const address = key.slice(7);
-  return trialCopy(book.binding.locale).picked + ' · ' + (book.labels.get(address) ?? address);
+  const id = address.split('/')[0]!;
+  const row = book.directory.get(id);
+  const title = row ? row.number + '. ' + book.title(id) : book.rows.get(id)?.title;
+  const label = book.labels.get(address) ?? shortenIdentifier(address);
+  return title && id !== within ? title + ' · ' + label : label;
+}
+
+function counterTitle(book: TrialBook, key: string) {
+  return key.startsWith('picked:') ? trialCopy(book.binding.locale).picked + ' · ' + rememberedOption(book, key) : key;
 }
 
 function stateOf(visit?: Visit) {
@@ -39,8 +47,8 @@ function stateOf(visit?: Visit) {
 }
 
 function fieldValue(book: TrialBook, condition: Condition, state: ReadonlyMap<string, number>) {
-  const { key, op, value } = condition;
-  return counterTitle(book, key) + ' (' + (state.get(key) ?? 0) + ') ' + symbols[op] + ' ' + value;
+  const { key } = condition;
+  return ruleText(condition, counterTitle(book, key) + ' (' + (state.get(key) ?? 0) + ')');
 }
 
 function Simulation({ play, reset }: { play: TrialPlay; reset: (values: Visit['counters']) => void }) {

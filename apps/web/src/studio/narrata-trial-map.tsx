@@ -1,4 +1,4 @@
-import { choiceMemoryKey, InvalidStoryBlock, type Outcome, type TrialAddress } from '@rezics/narrata';
+import { choiceMemoryKey, InvalidStoryBlock, type Condition, type Outcome, type TrialAddress } from '@rezics/narrata';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -7,11 +7,31 @@ import { useRef, useState } from 'react';
 import { DraftIssue, type DraftChapter } from './narrata-draft';
 import { choiceCopy } from './narrata-choice-copy';
 import { trialCopy } from './narrata-trial-copy';
+import { rememberedOption } from './narrata-trial-view';
+import { authorCopy } from './narrata-author-copy';
+import { ruleLabel, ruleText } from './narrata-rule-text';
 import type { InspectorProps } from './narrata-trial-inspector';
-import type { TrialFrame } from './narrata-trial-session';
+import type { TrialBook, TrialFrame } from './narrata-trial-session';
 
 type Link = TrialAddress & { outcome: Outcome; label: string };
-type Reference = TrialAddress & { key: string; label: string };
+type Reference = {
+  address: TrialAddress & { ruleGroup: 'visibleIf' | 'enabledIf' | 'when'; ruleRow: number };
+  condition: Condition;
+  multiple: boolean;
+  label: string;
+};
+
+function referenceLabel(book: TrialBook, { address, condition, multiple }: Reference) {
+  const { locale } = book.binding;
+  const { key, op, value } = condition;
+  const heading = ruleLabel(locale, address.ruleGroup) + (multiple ? ' (' + (address.ruleRow + 1) + ')' : '');
+  if (!key.startsWith('picked:')) return heading + ' · ' + ruleText(condition);
+  const option = rememberedOption(book, key, address.occurrenceId);
+  if (op !== 'eq' || (value !== 0 && value !== 1)) return heading + ' · ' + ruleText(condition, option);
+  const words = authorCopy[locale];
+  return [heading, option, value ? words.chosen : words.skipped].join(' · ');
+}
+
 type ChapterRoutes = {
   id: string;
   links: Link[];
@@ -31,14 +51,35 @@ function routes({ row, chapter }: TrialFrame): ChapterRoutes {
       links.push({ ...source, outcome });
       if (option.remember) writes.add(choiceMemoryKey(occurrenceId, optionId));
       for (const { key } of option.effects ?? []) writes.add(key);
-      for (const { key } of [...(option.enabledIf ?? []), ...(option.visibleIf ?? [])])
-        references.push({ ...source, key });
+      for (const ruleGroup of ['visibleIf', 'enabledIf'] as const) {
+        option[ruleGroup]?.forEach((condition, ruleRow, group) => {
+          references.push({
+            address: { occurrenceId, choicePointId, optionId, ruleGroup, ruleRow, rulePart: 'key' },
+            condition,
+            multiple: group.length > 1,
+            label,
+          });
+        });
+      }
     }
   }
   for (const { variant } of chapter.variants) {
     for (const alternative of variant.alternatives) {
-      for (const { key } of alternative.when)
-        references.push({ occurrenceId, variantId: variant.variantId, key, label: alternative.text.slice(0, 100) });
+      alternative.when.forEach((condition, ruleRow) => {
+        references.push({
+          address: {
+            occurrenceId,
+            variantId: variant.variantId,
+            alternativeId: alternative.id,
+            ruleGroup: 'when',
+            ruleRow,
+            rulePart: 'key',
+          },
+          condition,
+          multiple: alternative.when.length > 1,
+          label: alternative.text.slice(0, 100),
+        });
+      });
     }
   }
   return { id: occurrenceId, links, writes, references };
@@ -123,7 +164,7 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
     links.filter(({ outcome }) => 'occurrenceId' in outcome && outcome.occurrenceId === focus),
   );
   const refs = chapters.flatMap(({ references }) =>
-    references.filter(({ occurrenceId, key }) => occurrenceId === focus || current.writes.has(key)),
+    references.filter(({ address, condition }) => address.occurrenceId === focus || current.writes.has(condition.key)),
   );
   const linked = new Set(
     chapters.flatMap(({ id, links }) =>
@@ -279,22 +320,31 @@ export function ChapterMap({ inspection, jump, run, setEntry }: InspectorProps) 
           </div>
           <NativeDisclosure label={copy.references + ' · ' + refs.length} className="min-w-0">
             <ul className="max-h-52 overflow-y-auto">
-              {refs.map((reference, i) => (
-                <li key={i}>
-                  <button
-                    type="button"
-                    onClick={() => jump(reference)}
-                    className="ui-touch-target grid gap-0.5 rounded py-1 text-start wrap-anywhere hover:underline"
+              {refs.map((reference) => {
+                const { address, label } = reference;
+                return (
+                  <li
+                    key={[
+                      address.occurrenceId,
+                      address.optionId ?? address.alternativeId,
+                      address.ruleGroup,
+                      address.ruleRow,
+                    ].join('/')}
                   >
-                    <span>
-                      {title(reference.occurrenceId)} · {reference.label}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {book.labels.get(reference.key.slice(7)) ?? reference.key}
-                    </span>
-                  </button>
-                </li>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => jump(address)}
+                      className="ui-touch-target grid gap-0.5 rounded py-1 text-start wrap-anywhere hover:underline"
+                    >
+                      <span>
+                        {address.occurrenceId !== focus && title(address.occurrenceId) + ' · '}
+                        {label}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{referenceLabel(book, reference)}</span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </NativeDisclosure>
           {!!unattached.length && (

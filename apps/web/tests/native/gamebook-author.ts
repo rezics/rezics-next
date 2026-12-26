@@ -50,9 +50,11 @@ export async function repairPrivateChoice(page: Page, text: Locator) {
   await tower();
   await press('Back to editing', dialog);
 
-  await press('Edit choice');
-  await outcome();
-  await rules();
+  await press('Play draft');
+  await page.getByText('Route inspector', { exact: true }).last().click();
+  await dialog.locator('summary').filter({ hasText: 'References' }).click();
+  await dialog.getByRole('button', { name: /curfew = 0/ }).press('Enter');
+  await enabled.locator('[data-rule-key]:focus').waitFor();
   await flag.selectOption('1');
   await press('Apply', dialog);
   await trial('Replay after edits');

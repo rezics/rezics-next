@@ -9,7 +9,7 @@ import { hostedOutlineWindowNative } from './hosted-actions';
 import type { HostedOwnerViewer } from './hosted-contract';
 import { createDraftSource, DraftIssue, type DraftChapter } from './narrata-draft';
 import { sourceHash, sourceMarker } from './narrata-source-address';
-import { choiceCopy } from './narrata-choice-copy';
+import { ruleLabel, ruleText } from './narrata-rule-text';
 import { authorCopy } from './narrata-author-copy';
 import { trialCopy } from './narrata-trial-copy';
 
@@ -40,7 +40,6 @@ function excerpt(body: DocumentSnapshot, problem: GamebookProblem): Excerpt | un
   return { text: documentText({ ...body, doc: { type: 'doc', content: [block] } }) };
 }
 
-const comparisons = { eq: '=', ne: '≠', gt: '>', ge: '≥', lt: '<', le: '≤', add: '+=', set: '←' };
 function ruleDifference(locale: Locale, problem: GamebookProblem, a?: Excerpt, b?: Excerpt) {
   const { ruleGroup, ruleRow } = problem;
   if (!a || !b || !ruleGroup || ruleRow === undefined) return;
@@ -50,10 +49,10 @@ function ruleDifference(locale: Locale, problem: GamebookProblem, a?: Excerpt, b
   const format = (rule?: Rule) => {
     if (!rule) return '—';
     const key = rule.key.startsWith('picked:') && before?.key === after?.key ? words.prior : rule.key;
-    return key + ' ' + comparisons[rule.op] + ' ' + rule.value;
+    return ruleText(rule, key);
   };
   return {
-    title: ruleGroup === 'effects' ? words.effect : ruleGroup === 'when' ? words.when : choiceCopy[locale][ruleGroup],
+    title: ruleLabel(locale, ruleGroup),
     before: format(before),
     after: format(after),
   };

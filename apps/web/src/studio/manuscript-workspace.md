@@ -121,7 +121,9 @@ same decision. A missing destination points back to the choice that led there.
 In **Route inspector**, choose **Search entire outline** to find a chapter by number, title or part.
 Compare repeated titles by their placement and part path. **Check incoming links** reads up to 20
 additional chapters at a time. Follow an outgoing destination to inspect that chapter, or select
-the option text to edit its source. An appendix can intentionally have no incoming choice.
+the option text to edit its source. **References** lists the conditions that read a value in this
+chapter or use a value it changes. Select a condition to reach its exact rule in an option or an
+alternative passage. An appendix can intentionally have no incoming choice.
 
 **Sample routes** replays recorded paths first and then tries a limited set of paths from the trial
 opening. Check the coverage and any limits shown alongside the results. A warning means the sample

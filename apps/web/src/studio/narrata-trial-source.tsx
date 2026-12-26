@@ -64,7 +64,14 @@ export function TrialSourceView({
         <>
           <p>{excerpt(block)}</p>
           {variant?.alternatives.map((item) => (
-            <p key={item.id}>{item.text}</p>
+            <p
+              key={item.id}
+              className={
+                item.id === address.alternativeId ? 'border-s-2 border-foreground ps-3 font-semibold' : undefined
+              }
+            >
+              {item.text}
+            </p>
           ))}
         </>
       )}

@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { hostedTargetId, sameHostedTarget } from './hosted-contract';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { authorCopy } from './narrata-author-copy';
+import { ruleLabel, ruleText } from './narrata-rule-text';
 import {
   ChapterPicker,
   DraftBody,
@@ -69,15 +70,13 @@ function details(row: TranslationPlan['rows'][number], field: TranslationField, 
   const [id] = field.id.split('/');
   const options = passage.kind === 'choice' ? passage.choice.options.find((o) => o.id === id) : null;
   const alternative = passage.kind === 'variant' ? passage.variant.alternatives.find((a) => a.id === id) : null;
-  const ops = { eq: '=', ne: '≠', ge: '≥', le: '≤', gt: '>', lt: '<', set: '=', add: '+' };
-  const rule = (r: Condition | Effect) =>
-    r.key.startsWith('picked:') ? words.prior : r.key + ' ' + ops[r.op] + ' ' + r.value;
+  const rule = (r: Condition | Effect) => ruleText(r, r.key.startsWith('picked:') ? words.prior : r.key);
   return changed.map((key) => {
     if (key === 'outcome' && options) return copy[options.outcome.kind];
     if (key === 'remember') return words.remember + ' · ' + (options?.remember ? words.yes : words.no);
     if (key === 'visibleIf' || key === 'enabledIf' || key === 'effect' || key === 'when') {
       const list = key === 'when' ? alternative?.when : options?.[key === 'effect' ? 'effects' : key];
-      const label = key === 'visibleIf' || key === 'enabledIf' ? copy[key] : words[key];
+      const label = ruleLabel(host.locale, key === 'effect' ? 'effects' : key);
       return label + ' ' + (list?.length ? list.map(rule).join(', ') : '—');
     }
     return key === 'outcome' ? copy.outcome : words[key];

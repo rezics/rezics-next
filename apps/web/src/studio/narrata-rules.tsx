@@ -22,8 +22,8 @@ import { OptionPicker, chapterTitle } from './narrata-book-picker';
 import { choiceCopy } from './narrata-choice-copy';
 import type { ChoiceHost } from './narrata-choice-view';
 import type { DraftSource } from './narrata-draft';
+import { comparisons, ruleLabel } from './narrata-rule-text';
 
-const comparisons = { eq: '=', ne: '≠', lt: '<', le: '≤', gt: '>', ge: '≥' };
 const conditions = ['visibleIf', 'enabledIf'] as const;
 const groups = [...conditions, 'effects'] as const;
 type Group = (typeof groups)[number] | 'when';
@@ -251,7 +251,7 @@ export function Rules<R extends Rule>({
   const copy = choiceCopy[locale];
   const words = authorCopy[locale];
   const effect = name === 'effects';
-  const title = name === 'when' ? words.when : effect ? words.effect : copy[name];
+  const title = ruleLabel(locale, name);
   const [picker, pick] = useState<{ kind: 'prior' | 'find'; source: DraftSource; index?: number }>();
   const section = useRef<HTMLFieldSetElement>(null);
   const replace = (index: number, rule: Rule) => onChange(rules.map((item, i) => (i === index ? (rule as R) : item)));
