@@ -8,7 +8,7 @@ import {
   type AtlasSource,
 } from '@rezics/document/atlas';
 import {
-  availableTargets,
+  shareMarkers,
   branchTaken,
   draftCommand,
   moveSheet,
@@ -163,7 +163,18 @@ test('repeated locations can share one target and clearing a marker restores ind
   const hall = sheets[1]!;
   const door = port.bindings[0]!;
   const exit = hall.bindings[0]!;
-  expect(availableTargets(sheets, door)).toEqual(['station']);
+  const added = shareMarkers(sheets, { sheet: port.key, marker: 'north' }, { sheet: hall.key, marker: exit.marker });
+  expect(progressTarget(added[0]!, 'north')).toBe(progressTarget(hall, exit.marker));
+  expect(added[1]).toBe(hall);
+  const pair = shareMarkers(
+    sheets,
+    { sheet: port.key, marker: 'north' },
+    { sheet: port.key, marker: 'south' },
+    () => 'new-key',
+  );
+  expect(progressTarget(pair[0]!, 'north')).toBe('shared:new-key');
+  expect(progressTarget(pair[0]!, 'south')).toBe('shared:new-key');
+  expect(pair[0]!.bindings).toContainEqual(door);
   const shared = progressTarget(port, door.marker);
   expect(progressTarget(hall, exit.marker)).toBe(shared);
   const cleared = updateBinding(hall, { marker: exit.marker });

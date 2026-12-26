@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { pollSubjectLookup } from '../threads/community-poll-subject';
 import {
@@ -19,6 +20,7 @@ type AreaOption = EntityPickerSubject & AreaMatch;
 function areaOption(match: AreaMatch): AreaOption {
   return {
     ...match,
+    title: match.title || shortenIdentifier(match.id),
     types: [],
     typeLabel: match.boundary ? m.geography_areas() : m.geo_subscription_fixed_radius(),
     cover: null,
