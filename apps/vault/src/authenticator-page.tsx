@@ -1,11 +1,11 @@
-import { VaultOptions, choiceLabels, folderNames } from './references';
+import { vaultChoices, choiceLabels, folderNames } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, Clock3, Eye, EyeOff, FolderPlus, GitMerge, Plus, ArrowLeft, ShieldCheck } from 'lucide-react';
 import type { Content, Entry, Scope, View } from '@rezics/vault';
 import { initials } from '@rezics/ui/avatar-initials';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { AuthenticatorCode } from './authenticator-code';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
@@ -341,41 +341,36 @@ export function AuthenticatorPage({
               {list.input(codes.search, codes.hint)}
               <div className="flex min-w-0 gap-2 md:max-w-[50%]">
                 {vaults.length > 1 && (
-                  <NativeSelect
+                  <ChoiceField
                     aria-label={codes.filter}
-                    className="min-w-0 flex-1 md:w-40 md:flex-initial"
+                    className="flex-1 md:w-40 md:flex-initial"
                     value={activeScope}
-                    onChange={(event) => {
-                      if (event.target.value) selectVault(event.target.value);
-                      setScope(event.target.value);
+                    items={[{ value: '', label: codes.all }, ...vaultChoices(vaults)]}
+                    onValueChange={(id) => {
+                      if (id) selectVault(id);
+                      setScope(id);
                       setFolder('');
                       list.first();
                     }}
-                  >
-                    <option value="">{codes.all}</option>
-                    <VaultOptions views={vaults} />
-                  </NativeSelect>
+                  />
                 )}
                 {(folders.size > 0 || activeFolder || destination) && (
-                  <NativeSelect
+                  <ChoiceField
                     aria-label={codes.folder}
-                    className="min-w-0 flex-1 md:w-48 md:flex-initial"
+                    className="flex-1 md:w-48 md:flex-initial"
                     value={activeFolder}
-                    onChange={(event) => {
-                      const folder = folders.get(event.target.value);
+                    items={[
+                      { value: '', label: codes.folders },
+                      { value: 'none', label: items.noFolder },
+                      ...[...folders].map(([value, folder]) => ({ value, label: folder.label })),
+                    ]}
+                    onValueChange={(id) => {
+                      const folder = folders.get(id);
                       if (folder) selectVault(folder.vault);
-                      setFolder(event.target.value);
+                      setFolder(id);
                       list.first();
                     }}
-                  >
-                    <option value="">{codes.folders}</option>
-                    <option value="none">{items.noFolder}</option>
-                    {[...folders].map(([id, folder]) => (
-                      <option key={id} value={id}>
-                        {folder.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  />
                 )}
                 {canOrganize && (
                   <Button

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import type { Content } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormFields } from '@rezics/ui/form-layout';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -215,31 +215,20 @@ export function AuthenticatorFields({
         label={otp.algorithm + ' · ' + items.digits + ' ' + otp.digits + ' · ' + items.remaining(otp.period)}
       >
         <FormFields>
-          <Label className="grid gap-2">
-            {items.algorithm}
-            <NativeSelect
-              className="w-full"
-              disabled={importing}
-              value={otp.algorithm}
-              onChange={(e) => change({ otp: { ...otp, algorithm: e.target.value as typeof otp.algorithm } })}
-            >
-              {['SHA1', 'SHA256', 'SHA512'].map((id) => (
-                <option key={id}>{id}</option>
-              ))}
-            </NativeSelect>
-          </Label>
-          <Label className="grid gap-2">
-            {items.digits}
-            <NativeSelect
-              className="w-full"
-              disabled={importing}
-              value={otp.digits}
-              onChange={(e) => change({ otp: { ...otp, digits: Number(e.target.value) as typeof otp.digits } })}
-            >
-              <option>6</option>
-              <option>8</option>
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label={items.algorithm}
+            disabled={importing}
+            value={otp.algorithm}
+            onValueChange={(algorithm) => change({ otp: { ...otp, algorithm } })}
+            items={(['SHA1', 'SHA256', 'SHA512'] as const).map((value) => ({ value, label: value }))}
+          />
+          <ChoiceField
+            label={items.digits}
+            disabled={importing}
+            value={String(otp.digits)}
+            onValueChange={(value) => change({ otp: { ...otp, digits: value === '6' ? 6 : 8 } })}
+            items={['6', '8'].map((value) => ({ value, label: value }))}
+          />
           <Field
             label={items.period}
             disabled={importing}

@@ -12,7 +12,7 @@ import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { DeviceIdentity, Failure, Field, Prompt, Value, date, useClient, useTask } from './ui';
 import { browserClient, syncEntry } from './browser';
 import { forgetWorkspaceLinks } from './browser-workspace-links';
@@ -134,26 +134,17 @@ function AutomaticBackups({ status }: { status?: BackupStatus | null }) {
           {automatic.changed}
         </p>
       )}
-      <Label className="grid gap-2">
-        {automatic.interval}
-        <NativeSelect
-          className="w-full"
-          aria-label={automatic.interval}
-          value={plan?.hours ?? hours}
-          disabled={pending}
-          onChange={(event) => {
-            const hours = Number(event.target.value);
-            setHours(hours);
-            if (plan) run({ hours });
-          }}
-        >
-          {automatic.intervals.map(([value, title]) => (
-            <option key={value} value={value}>
-              {title}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label={automatic.interval}
+        value={String(plan?.hours ?? hours)}
+        disabled={pending}
+        items={automatic.intervals.map(([hours, label]) => ({ value: String(hours), label }))}
+        onValueChange={(value) => {
+          const hours = Number(value);
+          setHours(hours);
+          if (plan) run({ hours });
+        }}
+      />
       {plan && (
         <div className="grid gap-1 rounded-xl bg-muted p-4 text-sm" role="status">
           <strong dir="auto">{plan.name}</strong>
@@ -482,27 +473,21 @@ function PasswordDecision({
         );
       }}
     >
-      <Label className="grid gap-2">
-        {deviceChange ? text.protectionChoice : security.use}
-        <NativeSelect
-          className="w-full"
-          required
-          value={choice}
-          disabled={pending}
-          onChange={(event) => {
-            setChoice(event.target.value);
-            setRecovery(syncedDeviceOnly);
-          }}
-        >
-          <option value="" disabled>
-            {deviceChange ? text.chooseProtection : security.choose}
-          </option>
-          <option value="synced" disabled={!canAdopt}>
-            {syncedDeviceOnly ? text.syncedDeviceOnly : security.synced}
-          </option>
-          <option value="device">{state.passwordProtected ? security.device : text.keepDeviceOnly}</option>
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label={deviceChange ? text.protectionChoice : security.use}
+        required
+        value={choice}
+        disabled={pending}
+        items={[
+          { value: '', label: deviceChange ? text.chooseProtection : security.choose, disabled: true },
+          { value: 'synced', label: syncedDeviceOnly ? text.syncedDeviceOnly : security.synced, disabled: !canAdopt },
+          { value: 'device', label: state.passwordProtected ? security.device : text.keepDeviceOnly },
+        ]}
+        onValueChange={(value) => {
+          setChoice(value);
+          setRecovery(syncedDeviceOnly);
+        }}
+      />
       {!canAdopt && <p className="text-sm">{text.unsupported}</p>}
       {choice && (
         <>

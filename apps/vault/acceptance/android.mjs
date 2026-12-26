@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { withPhones } from './android-host.mjs';
 import {
+  choiceField,
+  selectChoice,
+  readChoices,
   account,
   button,
   click,
@@ -102,9 +105,7 @@ await fixture(
         await review.getByRole('heading', { name: 'Desktop revision', exact: true }).waitFor();
         await button(review, 'Reveal Secret').waitFor();
         assert.ok(await button(review, 'Save draft').isDisabled());
-        await review
-          .getByRole('combobox', { name: 'How to save your draft' })
-          .selectOption({ label: 'Merge all current versions' });
+        await selectChoice(choiceField(review, 'How to save your draft'), 'Merge all current versions');
         await click(review, 'Save draft');
         await row(web, 'Android draft').waitFor();
         await shown(phone, 'Synced');
@@ -167,7 +168,7 @@ await fixture(
         );
         await click(queued, 'Review master password');
         const decision = dialog(queued);
-        await decision.getByRole('combobox', { name: 'Master password to keep' }).selectOption('device');
+        await selectChoice(choiceField(decision, 'Master password to keep'), 'Use this device’s password');
         await field(decision, 'Synced master password').fill(synced);
         await field(decision, 'Master password on this device').fill(local);
         await click(decision, 'Confirm choice');
@@ -193,10 +194,10 @@ await fixture(
         await unlock(copy, local);
         await shown(copy, 'Offline');
         await row(copy, 'After password review').waitFor();
-        await copy.getByRole('combobox', { name: 'View' }).selectOption('history');
-        const commits = copy.locator('select').filter({ has: copy.locator('option', { hasText: '#10 ·' }) });
-        await commits.waitFor();
-        assert.equal(await commits.locator('option').count(), 10);
+        await selectChoice(choiceField(copy, 'View'), 'History');
+        const commits = await readChoices(choiceField(copy, 'Commit'));
+        assert.equal(commits.length, 10);
+        assert.match(commits[0].label, /^#10 ·/);
         console.info('Passed · Android read only the missing web edit and reopened all ten commits offline');
       },
     );
