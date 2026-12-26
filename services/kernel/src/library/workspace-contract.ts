@@ -45,6 +45,31 @@ export const workspaceFilter = t.Object(
     tag: t.Optional(label(64)),
     subjectId: t.Optional(account),
     sha256: t.Optional(hash),
+    view: t.Optional(
+      t.Literal('licenses', {
+        description: 'List eligible purchases in place of workspace records. Omit record filters.',
+      }),
+    ),
+    before: t.Optional(
+      t.String({ ...account, description: 'Page eligible purchases before this order. Requires view=licenses.' }),
+    ),
+    orderId: t.Optional(
+      t.String({
+        ...account,
+        description: 'Resolve one eligible purchase. Requires view=licenses and excludes before.',
+      }),
+    ),
+  },
+  closed,
+);
+const licenseChoice = t.Object(
+  {
+    orderId: account,
+    title: fields.title,
+    kind: fields.kind,
+    version: fields.version,
+    seats,
+    createdAt: label(40),
   },
   closed,
 );
@@ -70,6 +95,15 @@ export const workspacePage = t.Object(
     role: t.Union([t.Literal('owner'), t.Literal('curator'), t.Literal('member')]),
     organization: t.Boolean(),
     curators: t.Array(account),
+    licenses: t.Optional(
+      t.Object(
+        {
+          orders: t.Array(licenseChoice, { maxItems: 12 }),
+          next: t.Union([account, t.Null()]),
+        },
+        closed,
+      ),
+    ),
     items: t.Array(row, { maxItems: 12 }),
     next: t.Union([entry, t.Null()]),
   },

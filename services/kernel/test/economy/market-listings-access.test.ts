@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
+import { createNativeEconomyLedger } from '../../src/composition/economy.ts';
 import { createNativeEconomyMarket } from '../../src/composition/economy-market.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
@@ -54,6 +55,11 @@ beforeAll(async () => {
       [GLOBAL_CONTEXT.id, id, id === ordinary ? 'gate:any' : 'gate:economy'],
     );
   }
+  await createNativeEconomyLedger(db.pool, bookId).provisionAsset({
+    id: 'test-market-credit',
+    scale: 2,
+    transferable: true,
+  });
   const market = createNativeEconomyMarket(db.pool, {
     bookId,
     itemHomeId,
@@ -122,6 +128,8 @@ test('only admitted readers page open offers by expiry without seeing seller or 
   const expected = offers.map(([digit, expiresAt]) => ({
     listingId: digit.repeat(64),
     itemId: `item-${digit.repeat(16)}`,
+    itemName: `item-${digit.repeat(16)}`,
+    scale: 2,
     generation: '1',
     assetId: 'test-market-credit',
     amount: '9007199254740993',
