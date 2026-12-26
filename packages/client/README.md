@@ -22,7 +22,8 @@ Pass the entire failed call or caught request error to `decodeKernelFailure`. A 
 its operation-specific extension members. Validate those before use. A different media type yields `http`, a
 broken Problem or rejected JSON parse yields `malformed`, and a missing response yields `transport`. Eden can
 synthesize 503 for a rejected fetch. Only a real response supplies HTTP status and the raw `retryAfter` header.
-Use `parseRetryAfterDeadline(failure.retryAfter, Date.now())` to honor a minimum delay.
+Use `parseRetryAfterDeadline(failure.retryAfter, Date.now())` to honor a minimum delay. Both helpers are also
+available from `@rezics/client/problem` without loading the transport.
 
 For a write, `effect_status: applied` requires reading current state without resubmitting. For `unknown` or a
 missing valid reply, keep the original payload and idempotency key. A later `not_applied` refusal describes only
@@ -45,9 +46,8 @@ Generate `src/kernel/` and the public documents together with
 `bun run --cwd services/kernel typecheck --generate-only --emit-client --emit-openapi`.
 The generator walks each mounted method, its request and success types, and the data exports in
 [models.ts](src/models.ts). It projects the operation's problem alternatives onto numeric Eden statuses.
-Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions. Use
-`decodeKernelFailure` before acting on an untrusted failure, including a failed fetch reported by Eden as 503.
-An HTTP status alone cannot confirm a write. Import client types through the package exports.
+Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions.
+Import client types through the package exports.
 
 Read the signed-in owner's [account preferences](../../services/kernel/src/access/README.md#viewer-preferences)
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed

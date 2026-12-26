@@ -1,4 +1,5 @@
-import { decodeKernelFailure, parseRetryAfterDeadline, type KernelClient } from '@rezics/client';
+import type { KernelClient } from '@rezics/client';
+import { decodeKernelFailure, parseRetryAfterDeadline } from '@rezics/client/problem';
 import * as v from 'valibot';
 import { chapterTargetInBook, hostedId, hostedTargetSchema, type HostedRead } from './native-api';
 import { nativeBodySource, type NativeBodyTarget } from './languages';

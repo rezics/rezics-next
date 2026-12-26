@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./problem": "./src/problem.ts",
     "./offline-queue": "./src/offline-queue.ts",
     "./account-key": "./src/account-key.ts",
     "./automation": "./src/automation.ts",

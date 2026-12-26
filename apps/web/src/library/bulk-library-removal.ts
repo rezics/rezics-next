@@ -1,4 +1,4 @@
-import { createKernelClient, type Kernel, type KernelClient } from '@rezics/client';
+import { createKernelClient, type Kernel } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -215,11 +215,17 @@ const previewNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict:
   .validator((data: BulkLibraryRemovalPreviewCall) => data)
   .handler(async ({ data }) => {
     const { client } = await nativeClient(data.headers);
-    const request = data.request as unknown as Parameters<KernelClient['libraryOperations']['post']>[0];
-    const result = await client.libraryOperations.post(request, {
-      headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
-      fetch: { cache: 'no-store', redirect: 'manual' },
-    });
+    const { action, selection } = data.request;
+    const result = await client.libraryOperations.post(
+      {
+        action,
+        selection: { kind: selection.kind, targets: [...selection.targets] },
+      },
+      {
+        headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
+        fetch: { cache: 'no-store', redirect: 'manual' },
+      },
+    );
     const preview = responseData(result);
     if (!('operation' in preview)) throw new Error('The native Library removal is still preparing.');
     return preview.operation;
