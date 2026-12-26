@@ -144,6 +144,32 @@ test('shows the current actor, full event time and exact native post location wh
   }
 });
 
+test('a default account name appears as one handle beside the reply and its Realm', async () => {
+  const reply = notice();
+  if (reply.actor.state !== 'available') throw new Error('Expected an admitted reply actor');
+  const view = await mount(
+    notice({
+      ...reply,
+      actor: { ...reply.actor, displayName: 'momo' },
+      summary: 'replied in a discussion',
+      target: {
+        ...reply.target,
+        place: { kind: 'realm', id: 'realm-1', title: 'Readers', address: 'north' },
+      },
+    }),
+    'unread',
+  );
+  try {
+    const header = view.host.querySelector('header')!;
+    expect(header.textContent).toContain('Readers · r/north · Current board');
+    expect(header.textContent?.match(/momo/g)).toHaveLength(1);
+    expect(header.textContent).toContain('@momo');
+    expect(header.textContent).toContain(m.inbox_notice_reply_summary());
+  } finally {
+    await view.unmount();
+  }
+});
+
 test('conceals withheld actor and target data and offers no destination', async () => {
   const view = await mount(
     notice({
