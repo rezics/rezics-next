@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "此条件不适用于所选结果类型，但仍包含在内。请移除它、更改它，或切换结果类型。",
   "search_refinement_owner_only": "类型和属性细化条件适用于目录结果。请选择一个目录结果类型或全部结果类型，才能使用它们。",
   "search_refinement_partial": "这些细化条件仅适用于目录结果；其他已选结果类型会被排除。",
+  "search_resource_finish": "应用筛选条件前，请逐项确认或取消更改。",
   "search_resource_language": "资源语言",
   "search_resource_language_clear": "清除资源语言",
   "search_resource_language_current": "选项截至 {date}。",

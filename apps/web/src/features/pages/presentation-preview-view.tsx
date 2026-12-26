@@ -11,6 +11,7 @@ import { createContext, useContext, useId, useLayoutEffect, useRef, useState, ty
 import { m } from '../../paraglide/messages.js';
 import { AnonymousSessionContext } from '../../session/query';
 import { FeatureSlotsProvider } from '../../shell/feature-slots';
+import { referenceId } from '../../subject/pasted-reference';
 import { accountHref } from '../../subject/subject-href';
 import { dataComponents, PageData } from './data';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
@@ -193,6 +194,13 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
     if (!mounted.current || choosing || (kind === 'subject' && !targets.subject.trim())) return;
     const context = { locale, read };
     retire();
+    if (
+      kind === 'subject' &&
+      (!referenceId.test(targets.subject.trim()) || (targets.realm.trim() && !referenceId.test(targets.realm.trim())))
+    ) {
+      setInspection({ status: 'complete', context, result: { ok: false, reason: 'invalid' } });
+      return;
+    }
     const serial = request.current;
     const controller = new AbortController();
     lifetime.current = controller;
@@ -425,7 +433,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
           </div>
           <div data-slot="published-presentation-preview" className="min-w-0 border-t border-border pt-6">
             <PublishedPresentationPage
-              key={`$<ResourceIdentifier label={m.presentation_preview_profile({},o)} locale={locale} value={result.page.profile} full/>:$<ResourceIdentifier label={m.presentation_preview_terminal({},o)} locale={locale} value={result.page.subject} full/>:${request.current}`}
+              key={JSON.stringify([result.page.profile, result.page.subject, request.current])}
               result={result}
             />
           </div>

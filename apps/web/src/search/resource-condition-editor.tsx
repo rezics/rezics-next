@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import { Field } from '@rezics/ui/shadcn/field';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
@@ -29,6 +29,8 @@ function unavailableCode(code: string) {
   return ['denied', 'forbidden', 'not_found', 'not_visible', 'resource_unavailable', 'unavailable'].includes(code);
 }
 
+type EditResource = (field: string, editing: boolean) => void;
+
 function ResourceConditionFields({
   value,
   kind,
@@ -36,6 +38,7 @@ function ResourceConditionFields({
   issues,
   locale,
   input,
+  edit,
   onChange,
 }: {
   value: FilterDocument;
@@ -44,10 +47,13 @@ function ResourceConditionFields({
   issues: readonly ConditionIssue[];
   locale: string;
   input: RequestResourceInput;
+  edit: EditResource;
   onChange(value: FilterDocument): void;
 }) {
   const options = messageOptions(locale);
   const inputId = useId();
+  // Removing an unfinished leaf or replacing its reader retires only this chooser.
+  useLayoutEffect(() => () => edit(inputId, false), [inputId, edit]);
   const [choice, setChoice] = useState<RealmChoice | CollectionChoice | null>(null);
   const viewer = input.viewer ?? null;
   const errorId = `${inputId}-error`;
@@ -65,6 +71,7 @@ function ResourceConditionFields({
     label: fieldLabel,
     hideLabel: true,
     errorId: fieldIssues.length > 0 ? errorId : undefined,
+    onEditingChange: (editing: boolean) => edit(inputId, editing),
     onValueChange: (next: RealmChoice | CollectionChoice | null) => {
       setChoice(next);
       onChange({
@@ -120,6 +127,7 @@ function ResourceConditionFields({
 export function createRequestResourceConditionExtension(
   input: RequestResourceInput,
   locale: string,
+  edit: EditResource,
 ): ConditionExtension {
   const options = messageOptions(locale);
   const kinds: RequestResourceKind[] = ['collection', 'realm'];
@@ -144,6 +152,7 @@ export function createRequestResourceConditionExtension(
           locale={context.locale}
           key={JSON.stringify([kind, input.viewer, context.locale])}
           input={input}
+          edit={edit}
           onChange={onChange}
         />
       );

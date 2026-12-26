@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "此條件不適用於所選的結果類型。它仍會包含在內。請移除、變更，或切換結果類型。",
   "search_refinement_owner_only": "類型與屬性精煉條件適用於目錄結果。請選擇一個目錄結果類型，或所有結果類型，才能使用這些條件。",
   "search_refinement_partial": "這些精煉條件只套用於目錄結果。其他所選的結果類型會被排除。",
+  "search_resource_finish": "套用篩選條件前，請逐一確認或取消變更。",
   "search_resource_language": "資源語言",
   "search_resource_language_clear": "清除資源語言",
   "search_resource_language_current": "選項資料截至 {date}。",

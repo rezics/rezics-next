@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "This condition does not apply to the selected result types. It is still included. Remove it, change it, or switch result types.",
   "search_refinement_owner_only": "Type and property refinements apply to catalogue results. Select a catalogue result type, or all result types, to use them.",
   "search_refinement_partial": "These refinements apply only to catalogue results. Other selected result types are excluded.",
+  "search_resource_finish": "Confirm or cancel each change before applying these filters.",
   "search_resource_language": "Resource language",
   "search_resource_language_clear": "Clear resource languages",
   "search_resource_language_current": "Options current as of {date}.",

@@ -8,7 +8,7 @@ import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { searchSubjectChoices } from '../../subject/choice-search';
 import { contentSubjectPreset } from '../../threads/content-subject-search';
-import { pastedReference } from '../../subject/pasted-reference';
+import { pastedReference, referenceId } from '../../subject/pasted-reference';
 import { presentationMessageOptions } from './curate-view-editor-messages';
 import type { SubjectPageData } from './page-model';
 import { subjectPageTitle } from './subject-page-summary';
@@ -93,7 +93,13 @@ export function PreviewSubjectFields({
             variant="ghost"
             onClick={() => {
               onEditingChange(false);
-              change({ ...value, exact: !exact });
+              // A rejected address is editable text, never a committed title or a Realm choice.
+              change({
+                ...value,
+                subject: referenceId.test(entry) ? entry : '',
+                realm: referenceId.test(population) ? population : '',
+                exact: !exact,
+              });
             }}
           >
             {exact ? m.classification_search({}, o) : m.presentation_preview_exact({}, o)}

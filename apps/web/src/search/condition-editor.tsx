@@ -1,6 +1,16 @@
 import { GroupIcon, PlusIcon, XIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import {
   FILTER_LIMITS,
   facetProperties,
@@ -187,6 +197,7 @@ export function ConditionEditor({
   showHeading = true,
   draftState,
   onDraftInput,
+  onResourceEditing,
 }: {
   value?: FilterDocument | undefined;
   onChange(value: FilterDocument | undefined): void;
@@ -210,6 +221,7 @@ export function ConditionEditor({
   showHeading?: boolean;
   draftState?: { current: ConditionEditorDraftState | undefined };
   onDraftInput?: () => void;
+  onResourceEditing?: (editing: boolean) => void;
 }) {
   const options = messageOptions(locale);
   const { store, value: reader } = useWorkspaceAdmission(PRESET_OPERATIONS);
@@ -325,9 +337,25 @@ export function ConditionEditor({
         ? EMPTY_REQUEST_RESOURCES
         : undefined
       : requestResources || undefined;
+  const [openResources, setOpenResources] = useState<string[]>([]);
+  const editingResource = openResources.length > 0;
+  const editResource = useCallback((id: string, open: boolean) => {
+    setOpenResources((current) => {
+      if (current.includes(id) === open) return current;
+      return open ? [...current, id] : current.filter((field) => field !== id);
+    });
+  }, []);
+  useLayoutEffect(() => {
+    if (!editingResource || !onResourceEditing) return;
+    onResourceEditing(true);
+    return () => onResourceEditing(false);
+  }, [editingResource, onResourceEditing]);
   const resourceExtension = useMemo(
-    () => (requestResourceInput ? createRequestResourceConditionExtension(requestResourceInput, locale) : undefined),
-    [requestResourceInput, locale],
+    () =>
+      requestResourceInput
+        ? createRequestResourceConditionExtension(requestResourceInput, locale, editResource)
+        : undefined,
+    [requestResourceInput, locale, editResource],
   );
   const activeExtension = useMemo(() => {
     if (!extension) return resourceExtension;
@@ -470,9 +498,18 @@ export function ConditionEditor({
           </p>
         )}
       </fieldset>
-      {value && <input type="hidden" name="condition" value={JSON.stringify(value)} />}
+      {editingResource && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.search_resource_finish({}, options)}
+        </p>
+      )}
+      {value && <input type="hidden" name="condition" value={JSON.stringify(value)} disabled={editingResource} />}
       {!embedded && showApply && (
-        <Button type="submit" variant="outline" disabled={disabled || !conditionTreeCanSubmit(value)}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={disabled || editingResource || !conditionTreeCanSubmit(value)}
+        >
           {m.search_apply({}, options)}
         </Button>
       )}

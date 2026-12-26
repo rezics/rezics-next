@@ -234,6 +234,13 @@ export const DeliberateRecovery: Story = {
     const preview = within(within(canvasElement).getByRole('region', { name: m.presentation_preview_title() }));
     await expect(preview.getByRole('alert')).toHaveTextContent(m.presentation_preview_unavailable());
     await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_exact() }));
+    const inspect = preview.getByRole('button', { name: m.presentation_preview_inspect() });
+    await userEvent.type(preview.getByLabelText(m.draft_preview_subject_id()), 'https://private.test/draft');
+    await userEvent.click(inspect);
+    await expect(await preview.findByRole('alert')).toHaveTextContent(m.presentation_preview_invalid());
+    await userEvent.click(preview.getByRole('button', { name: m.classification_search() }));
+    await expect(inspect).toBeDisabled();
+    await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(preview.getByLabelText(m.draft_preview_subject_id()), subject);
     await userEvent.click(preview.getByRole('button', { name: m.presentation_preview_inspect() }));
     await expect(await preview.findByRole('heading', { name: m.presentation_editor_preview_current() })).toBeVisible();

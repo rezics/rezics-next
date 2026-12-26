@@ -14175,6 +14175,7 @@
   "search_refinement_not_applicable": "Diese Bedingung gilt nicht für die ausgewählten Ergebnistypen. Sie ist weiterhin enthalten. Entfernen Sie sie, ändern Sie sie oder wechseln Sie die Ergebnistypen.",
   "search_refinement_owner_only": "Typ- und Eigenschaftsverfeinerungen gelten für Katalogergebnisse. Wählen Sie einen Ergebnistyp aus dem Katalog oder alle Ergebnistypen, um sie zu verwenden.",
   "search_refinement_partial": "Diese Verfeinerungen gelten nur für Katalogergebnisse. Andere ausgewählte Ergebnistypen sind ausgeschlossen.",
+  "search_resource_finish": "Bestätige oder verwirf jede Änderung, bevor du die Filter anwendest.",
   "search_resource_language": "Ressourcensprache",
   "search_resource_language_clear": "Ressourcensprachen löschen",
   "search_resource_language_current": "Optionen aktuell zum {date}.",

@@ -9,7 +9,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { CodeXml, ExternalLinkIcon, LinkIcon, SearchIcon } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { readWithin } from '../kernel/read-deadline';
-import { publicSubjectId, saveLink, validSubjectId } from '../library/save-link';
+import { publicSubjectId, saveLink } from '../library/save-link';
 import { SaveLinkIdentity } from '../library/save-link-identity';
 import { readSaveTarget } from '../library/save-link-target';
 import { m } from '../paraglide/messages.js';
@@ -23,6 +23,7 @@ import { localizedLabel } from '../search/results';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
+import { addressOrId } from '../subject/pasted-reference';
 import { languageName } from '../subject/language';
 
 export const Route = createFileRoute('/save')({
@@ -33,15 +34,6 @@ export const Route = createFileRoute('/save')({
     ),
   component: SaveLinkGuide,
 });
-
-// A pasted address, including an invalid or private link, must never become a public title query.
-function destinationDraft(input: string) {
-  const value = input.trim();
-  return (
-    validSubjectId(value) ||
-    /(?:^|\s)(?:[\/\\]|[a-z][a-z\d+.-]*:[\/\\]|https?:|www\.|(?:[\w-]+\.)+[a-z]{2,}[/?#])/i.test(value)
-  );
-}
 
 function SaveLinkGuide() {
   const router = useRouter();
@@ -74,7 +66,7 @@ function SaveLinkGuide() {
         draftKey: String(addressVisit),
         subjects: {
           load: lookupEntries,
-          localAction: (text) => (destinationDraft(text) ? m.save_to_rezics_check({}, { locale }) : undefined),
+          localAction: (text) => (addressOrId(text) ? m.save_to_rezics_check({}, { locale }) : undefined),
           select(hit) {
             setInput('');
             setInvalid(false);
@@ -96,7 +88,7 @@ function SaveLinkGuide() {
             setSelection((current) => (current.label ? { label: '' } : current));
             return;
           }
-          if (destinationDraft(text)) {
+          if (addressOrId(text)) {
             setInput(text);
             setAddressVisit((visit) => visit + 1);
             setSelection({ label: '' });
