@@ -18,12 +18,25 @@ import {
   type Destination,
 } from './narrata-choice';
 import { choiceCopy } from './narrata-choice-copy';
+import { authorCopy } from './narrata-author-copy';
 
 /** Keep only the current chapter visit's explicitly requested title pages, including across edits. */
 export function chapterDestinations(outline: ChoiceOutline) {
   let loaded: ChapterIndex | undefined;
+  let active = outline;
+  const additions: Destination[] = [];
   return {
-    outline,
+    // Continuation tokens always belong to the originally reviewed snapshot.
+    original: outline,
+    get outline() {
+      return active;
+    },
+    additions,
+    append({ title, revisionId, occurrenceId }: { title: string; revisionId: string; occurrenceId: string }) {
+      if (!('native' in active)) return;
+      active = { ...active, revision: revisionId };
+      additions.push({ title, id: occurrenceId, path: '', number: 0 });
+    },
     loaded: () => loaded,
     remember: (index: ChapterIndex) => {
       loaded = index;
@@ -36,9 +49,9 @@ export function useChoiceDestinations(
   needed: boolean,
   current: () => boolean,
 ) {
-  const { outline } = source;
+  const { original: outline } = source;
   const [index, setIndex] = useState(() => source.loaded() ?? chapterIndex(outline));
-  const [request, load] = useState<{ cursor: string | null } | null>(() =>
+  const [request, load] = useState<{ cursor: string | null; term?: string; pages?: number } | null>(() =>
     'native' in outline && !source.loaded() ? { cursor: null } : null,
   );
   const [failed, setFailed] = useState(false);
@@ -63,6 +76,17 @@ export function useChoiceDestinations(
         const next = appendChapterPage(index, result.value);
         source.remember(next);
         setIndex(next);
+        const term = request?.term;
+        const pages = request?.pages ?? 0;
+        if (
+          term &&
+          next.next &&
+          pages < 24 &&
+          !next.chapters.slice(index.chapters.length).some((c) => label(c).toLowerCase().includes(term))
+        ) {
+          load({ cursor: next.next, term, pages: pages + 1 });
+          return;
+        }
       }
       load(null);
     }
@@ -71,15 +95,24 @@ export function useChoiceDestinations(
   }, [current, index, needed, outline, request, source]);
 
   return {
-    chapters: index.chapters,
+    chapters: index.chapters.concat(
+      source.additions.map((chapter, i) => ({
+        ...chapter,
+        number: index.next || request || failed ? 0 : index.count + i + 1,
+      })),
+    ),
     pending: request !== null,
     failed,
     more: index.next !== null,
-    next: () => {
+    next: (query?: string) => {
       setFailed(false);
-      load({ cursor: index.next });
+      load({ cursor: index.next, term: query?.trim().toLowerCase() ?? '' });
     },
   };
+}
+
+export function label(chapter: Destination) {
+  return (chapter.number ? chapter.number + '. ' : '') + chapter.title;
 }
 
 export function ChapterDestination({
@@ -97,7 +130,7 @@ export function ChapterDestination({
   const { chapters, pending, more, failed, next } = destinations;
   const [query, setQuery] = useState<string>();
   const selected = chapters.find((item) => item.id === value) ?? null;
-  const label = (chapter: Destination) => chapter.number + '. ' + chapter.title;
+
   return (
     <div className="grid min-w-0 gap-1">
       <Combobox<Destination>
@@ -117,11 +150,12 @@ export function ChapterDestination({
         }}
       >
         <ComboboxInput
+          data-option-target
           className="w-full min-w-0"
           aria-label={copy.destination}
           placeholder={copy.search}
           showClear={Boolean(selected)}
-          disabled={!chapters.length}
+          disabled={!chapters.length && !more}
         />
         <ComboboxContent>
           <ComboboxEmpty>{copy.noResults}</ComboboxEmpty>
@@ -144,8 +178,14 @@ export function ChapterDestination({
         <p role="status">{value ? (more ? copy.unknown : copy.missing) : copy.empty}</p>
       ) : null}
       {!pending && (failed || more) ? (
-        <Button type="button" variant="link" size="sm" className="ui-control-sm justify-self-start px-0" onClick={next}>
-          {failed ? m.own_drafts_retry({}, { locale }) : copy.more}
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="ui-control-sm justify-self-start px-0"
+          onClick={() => next(query)}
+        >
+          {failed ? m.own_drafts_retry({}, { locale }) : query?.trim() ? authorCopy[locale].search : copy.more}
         </Button>
       ) : null}
     </div>

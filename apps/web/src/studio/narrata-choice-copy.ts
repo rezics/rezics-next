@@ -31,7 +31,6 @@ const en = {
   disabledReason: 'Why this option is unavailable',
   visibleIf: 'Show when',
   enabledIf: 'Enable when',
-  effects: 'Change a counter',
   rulesHelp: 'Counters start at zero. All conditions in a group must hold. Changes run in order.',
   key: 'Counter',
   value: 'Value',
@@ -84,7 +83,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: '无法选择的原因',
     visibleIf: '显示条件',
     enabledIf: '可选条件',
-    effects: '更改计数器',
     rulesHelp: '计数器初值为零。同组条件必须全部满足。更改按顺序执行。',
     key: '计数器',
     value: '数值',
@@ -132,7 +130,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: '無法選擇的原因',
     visibleIf: '顯示條件',
     enabledIf: '可選條件',
-    effects: '變更計數器',
     rulesHelp: '計數器初值為零。同組條件必須全部符合。變更會依序執行。',
     key: '計數器',
     value: '數值',
@@ -180,7 +177,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: '選択できない理由',
     visibleIf: '表示する条件',
     enabledIf: '選べる条件',
-    effects: 'カウンターを変更',
     rulesHelp:
       'カウンターの初期値はゼロです。同じグループの条件をすべて満たす必要があります。変更は順番に適用されます。',
     key: 'カウンター',
@@ -229,7 +225,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: '선택할 수 없는 이유',
     visibleIf: '표시 조건',
     enabledIf: '선택 조건',
-    effects: '카운터 변경',
     rulesHelp: '카운터는 0부터 시작합니다. 한 그룹의 모든 조건을 충족해야 합니다. 변경 사항은 순서대로 적용됩니다.',
     key: '카운터',
     value: '값',
@@ -277,7 +272,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: 'Grund für die gesperrte Option',
     visibleIf: 'Anzeigen, wenn',
     enabledIf: 'Freigeben, wenn',
-    effects: 'Zähler ändern',
     rulesHelp:
       'Zähler beginnen bei null. Alle Bedingungen einer Gruppe müssen erfüllt sein. Änderungen gelten der Reihe nach.',
     key: 'Zähler',
@@ -326,7 +320,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: 'Motif du blocage de l’option',
     visibleIf: 'Afficher si',
     enabledIf: 'Activer si',
-    effects: 'Modifier un compteur',
     rulesHelp:
       'Les compteurs commencent à zéro. Toutes les conditions d’un groupe doivent être remplies. Les modifications s’appliquent dans l’ordre.',
     key: 'Compteur',
@@ -375,7 +368,6 @@ export const choiceCopy: Record<Locale, ChoiceCopy> = {
     disabledReason: 'Motivo del bloqueo',
     visibleIf: 'Mostrar si',
     enabledIf: 'Activar si',
-    effects: 'Cambiar un contador',
     rulesHelp:
       'Los contadores empiezan en cero. Deben cumplirse todas las condiciones de cada grupo. Los cambios se aplican en orden.',
     key: 'Contador',

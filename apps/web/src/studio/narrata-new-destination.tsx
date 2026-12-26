@@ -1,0 +1,207 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { m } from '../paraglide/messages.js';
+import type { ManuscriptItem } from './manuscript-contract';
+import { manuscriptCopy } from './manuscript-editor-copy';
+import { validManuscriptTitle } from './manuscript-editor-visit';
+import { addChapter, draftDocuments, type AddResult } from './narrata-add-chapter';
+import { authorCopy } from './narrata-author-copy';
+import { PageActions, TitleRow, useTitlePages } from './narrata-book-picker';
+import type { ChoiceHost } from './narrata-choice-view';
+import { useTrialOutlineChanged } from './narrata-trial-entry';
+
+function DraftList({ host, choose }: { host: ChoiceHost; choose: (item: ManuscriptItem) => void }) {
+  const { locale, viewer, source } = host;
+  const copy = authorCopy[locale];
+  const read = useMemo(
+    () => async (cursor: string | null, signal: AbortSignal) => {
+      if (!host.current() || !viewer) throw new Error('Visit ended');
+      const result = await draftDocuments(
+        { catalogueId: source.outline.catalogueId, expectedViewer: viewer, locale },
+        cursor,
+        signal,
+      );
+      if (!host.current()) throw new Error('Visit ended');
+      return result;
+    },
+    [viewer, host, locale, source],
+  );
+  const pages = useTitlePages(read);
+  const [query, search] = useState('');
+  const match = (item: ManuscriptItem) =>
+    item.title.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale));
+  const items = pages.items.filter(match);
+  return (
+    <div className="grid min-w-0 gap-1">
+      <Input
+        type="search"
+        aria-label={copy.chooseDraft}
+        placeholder={copy.chooseDraft}
+        value={query}
+        onChange={(event) => search(event.target.value)}
+      />
+      <div className="grid max-h-48 min-w-0 divide-y overflow-y-auto">
+        {items.map((item) => (
+          <TitleRow
+            key={item.documentId}
+            label={item.title}
+            detail={new Date(item.updatedAt).toLocaleString(locale)}
+            onClick={() => choose(item)}
+          />
+        ))}
+      </div>
+      {!items.length && !pages.pending && !pages.error ? (
+        <p role="status">{m.own_drafts_empty({}, { locale })}</p>
+      ) : null}
+      <PageActions
+        pages={pages}
+        locale={locale}
+        more={query ? copy.search : m.studio_workspace_next({}, { locale })}
+        match={match}
+      />
+    </div>
+  );
+}
+
+export function NewDestination({
+  host,
+  pending,
+  busy,
+  cancel,
+  added,
+  existing,
+}: {
+  host: ChoiceHost;
+  existing: boolean;
+  pending: boolean;
+  busy: (value: boolean) => void;
+  cancel: () => void;
+  added: (value: { revisionId: string; occurrenceId: string; title: string }) => void;
+}) {
+  const { locale, viewer, csrfToken, source } = host;
+  const words = authorCopy[locale];
+  const copy = manuscriptCopy[locale];
+  const [draft, choose] = useState<ManuscriptItem>();
+  const [title, name] = useState('');
+  const [prose, write] = useState('');
+  const [issue, fail] = useState<Extract<AddResult, string>>();
+  const request = useRef<AbortController | null>(null);
+  const command = useRef<ReturnType<typeof addChapter> | null>(null);
+  const notify = useTrialOutlineChanged();
+  useEffect(() => () => request.current?.abort(), []);
+  if (!viewer || !csrfToken) return null;
+  const valid = validManuscriptTitle(title) && (existing ? !!draft : !!prose.trim());
+  const frozen = pending || (!!issue && issue !== 'unavailable');
+  async function submit() {
+    if (!viewer || !csrfToken || !valid || pending || !host.current() || !host.body()) return;
+    const { catalogueId, revision: expectedRevisionId } = source.outline;
+    const controller = new AbortController();
+    request.current = controller;
+    const current = () => host.current() && source.outline.revision === expectedRevisionId;
+    try {
+      command.current ??= addChapter({
+        catalogueId,
+        expectedRevisionId,
+        csrfToken,
+        locale,
+        expectedViewer: viewer,
+        current,
+        title: title.trim(),
+        ...(draft ? { manuscript: draft } : { prose: prose.trim() }),
+      });
+    } catch {
+      fail('unavailable');
+      return;
+    }
+    busy(true);
+    fail(undefined);
+    const result = await command.current(controller.signal);
+    if (controller.signal.aborted) return;
+    busy(false);
+    if (typeof result === 'string') {
+      if (result !== 'retry') command.current = null;
+      fail(result);
+      return;
+    }
+    if (!current() || host.acceptAppend?.(expectedRevisionId, result.revisionId) === false) {
+      fail('stale');
+      return;
+    }
+    added(result);
+    notify(result.revisionId);
+  }
+  return (
+    <div
+      className="grid min-w-0 gap-2 border-y py-2"
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) e.preventDefault();
+      }}
+    >
+      <span className="font-medium">{existing ? words.draft : words.create}</span>
+      <p className="text-muted-foreground">{existing ? words.separate : words.newHelp}</p>
+      {existing && !draft ? (
+        <DraftList
+          host={host}
+          choose={(item) => {
+            choose(item);
+            name(item.title);
+          }}
+        />
+      ) : (
+        <>
+          {draft ? (
+            <Button
+              type="button"
+              variant="link"
+              className="ui-control h-auto justify-self-start px-0 whitespace-normal wrap-anywhere"
+              disabled={frozen}
+              onClick={() => choose(undefined)}
+            >
+              {draft.title}
+            </Button>
+          ) : null}
+          <label className="grid min-w-0 gap-1">
+            {m.studio_book_placement_title({}, { locale })}
+            <Input
+              lang={host.language}
+              maxLength={512}
+              disabled={frozen}
+              value={title}
+              onChange={(e) => name(e.target.value)}
+            />
+          </label>
+          {title && !validManuscriptTitle(title) ? <p role="alert">{copy.titleLimit}</p> : null}
+          {!existing ? (
+            <label className="grid min-w-0 gap-1">
+              {words.body}
+              <Textarea
+                className="max-h-56 min-h-20"
+                lang={host.language}
+                disabled={frozen}
+                value={prose}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+          ) : null}
+        </>
+      )}
+      {issue ? <p role="alert">{issue === 'stale' ? copy.stale : words[issue]}</p> : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control"
+          disabled={!valid || (frozen && issue !== 'retry')}
+          onClick={submit}
+        >
+          {pending ? copy.confirming : issue === 'retry' ? m.own_drafts_retry({}, { locale }) : words.addChapter}
+        </Button>
+        <Button type="button" variant="ghost" className="ui-control" disabled={pending} onClick={cancel}>
+          {m.editor_cancel({}, { locale })}
+        </Button>
+      </div>
+    </div>
+  );
+}

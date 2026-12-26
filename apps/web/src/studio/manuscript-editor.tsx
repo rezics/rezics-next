@@ -161,6 +161,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       viewer: binding.viewer,
       csrfToken: binding.csrfToken,
       occurrenceId: selection.placement?.occurrenceId,
+      acceptAppend: visit.acceptAppend,
       documentId: () => visit.snapshot().saved?.documentId ?? selection.documentId,
       body() {
         const draft = visit.snapshot();
@@ -241,7 +242,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
     if (!visit.isCurrent()) return;
     const target = visit.savedTarget();
     visit.dispose();
-    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), target?.revisionId, target?.documentId);
+    onBack(stale || visit.outlineAdvanced || (placement ? Boolean(state.placed) : state.acknowledged), target?.revisionId, target?.documentId);
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
