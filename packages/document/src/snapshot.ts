@@ -253,14 +253,29 @@ export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): M
   return photos;
 }
 
-/** Document captions/order lead. Native attachments outside the document follow in their declared order. */
+/** A post preview only promotes authored images. References in excluded branches still consume attachments. */
 export function attachedDocumentPhotoAlts(doc: DocumentNode, mediaIds: readonly string[], revealSpoilers: boolean) {
   const attachments = new Set(mediaIds);
-  const visible = documentPhotoAlts(doc, revealSpoilers);
-  const referenced = revealSpoilers ? visible : documentPhotoAlts(doc, true);
+  const remaining = new Set(attachments);
   const photos = new Map<string, string>();
-  for (const [id, alt] of visible) if (attachments.has(id)) photos.set(id, alt);
-  for (const id of attachments) if (!referenced.has(id)) photos.set(id, '');
+  const pending = [{ node: doc, eligible: true }];
+  while (pending.length) {
+    const { node, eligible } = pending.pop()!;
+    const visible = eligible && node.type !== 'blockquote' && (revealSpoilers || !concealedForPreview(node));
+    for (const preview of previewUploads(node)) remaining.delete(preview);
+    const id = node.attrs?.src;
+    if (typeof id === 'string' && attachments.has(id)) {
+      remaining.delete(id);
+      const alt = node.attrs?.alt;
+      // An explicitly empty alternative marks a decorative image. A missing alternative does not.
+      if (visible && node.type === 'image' && alt !== '' && !photos.has(id))
+        photos.set(id, typeof alt === 'string' ? alt.slice(0, 4096) : '');
+    }
+    if (node.content)
+      for (let index = node.content.length - 1; index >= 0; index--)
+        pending.push({ node: node.content[index]!, eligible: visible });
+  }
+  for (const id of remaining) photos.set(id, '');
   return photos;
 }
 

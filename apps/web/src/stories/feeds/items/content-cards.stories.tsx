@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { PostImageGallery } from '../../../threads/post-image-gallery';
+import { gameGallery, gameId } from '../../../kernel/fixtures/game-showcase';
+import { storyPostcardPhotos, storyPostPhotos } from '../../community/post-photo-fixtures';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { conversationDiscussion, discussionReaderId } from '../../../kernel/fake/board-conversation';
 import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
@@ -111,34 +113,36 @@ export const LongKeyboard: Story = { args: { long: true } };
 
 export const PhotoLayouts: Story = {
   render: () => {
-    const photos = [11, 12, 13, 10, 11].map((n, index) => {
-      const width = n === 10 ? 320 : 960;
-      const height = n === 10 ? 320 : 640;
-      return {
-        alt: `Field notes ${index + 1}`,
-        image: {
-          id: `0193e100-0000-7000-8000-0000000000${n}`,
-          containerId: 'prepared',
-          digest: '0'.repeat(64),
-          width,
-          height,
-          variants: [{ format: 'webp' as const, width, height }],
-          placeholder: null,
-          focalPoint: null,
-          credit: null,
-        },
-      };
+    const containerId = '0192f3a0-6c1e-7b2a-9d4e-000000000042';
+    const postcards = storyPostcardPhotos(containerId);
+    const landscapes = storyPostPhotos(containerId);
+    const illustration = (id: string, alt: string, width: number, height: number) => ({
+      alt,
+      image: {
+        id,
+        containerId,
+        digest: '0'.repeat(64),
+        width,
+        height,
+        variants: [{ format: 'webp' as const, width, height }],
+        placeholder: null,
+        focalPoint: null,
+        credit: null,
+      },
     });
+    const portraits = [
+      illustration(gameId(70), 'Portrait of the lighthouse keeper', 320, 400),
+      illustration(gameId(71), 'Portrait of the mapmaker', 320, 400),
+    ];
+    const stills = gameGallery.map(({ id, title }) => illustration(id, title, 960, 540));
+    const sequence = [...postcards, ...stills, ...landscapes];
     return (
-      <main className="mx-auto grid max-w-5xl gap-5 p-4 sm:grid-cols-2">
-        {[1, 2, 3, 4, 5].map((count) => (
-          <PostImageGallery
-            key={count}
-            images={photos.slice(0, count)}
-            href={`/${getLocale()}/threads/prepared/field-notes`}
-            locale={getLocale()}
-          />
-        ))}
+      <main className="mx-auto grid max-w-[39.25rem] gap-5 p-3 sm:p-4">
+        <PostImageGallery images={postcards} locale={getLocale()} />
+        <PostImageGallery images={[stills[0]!, ...portraits]} locale={getLocale()} />
+        <PostImageGallery images={portraits} locale={getLocale()} />
+        <PostImageGallery images={landscapes.slice(0, 1)} locale={getLocale()} />
+        <PostImageGallery images={sequence} locale={getLocale()} />
       </main>
     );
   },

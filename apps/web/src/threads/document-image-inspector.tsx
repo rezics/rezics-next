@@ -20,6 +20,8 @@ import { usePostImageViewer } from './post-image-viewer';
 
 export const DocumentImageGallery = createContext<GalleryInspection | undefined>(undefined);
 
+export type DocumentImageTile = { index: number; count: number; tabIndex: 0 | -1 };
+
 type ImageDetails = {
   image: DocumentImagePresentation;
   alt: string;
@@ -32,6 +34,7 @@ export function DocumentImageInspector({
   description,
   stage = false,
   stageImage,
+  tile,
   ready = true,
   hidden = false,
   ...details
@@ -39,13 +42,15 @@ export function DocumentImageInspector({
   description: string | undefined;
   stage?: boolean;
   stageImage: ReactNode;
+  tile?: DocumentImageTile | undefined;
   ready?: boolean;
   hidden?: boolean;
 }) {
   const { image, alt, title, locale, onUnavailable } = details;
   const options = { locale: locale as never };
   const inspect = m.document_image_inspect({}, options);
-  const label = description ? `${inspect} — ${description}` : inspect;
+  const action = tile && tile.count > 1 ? `${inspect} ${tile.index + 1} / ${tile.count}` : inspect;
+  const label = description ? `${action} — ${description}` : action;
   const stageTitle = m.document_image_inspection_title({}, options);
   const gallery = useContext(DocumentImageGallery);
   const post = usePostImageViewer();
@@ -58,8 +63,9 @@ export function DocumentImageInspector({
   }, [post, gallery, stage, ready, hidden, image, alt, title, onUnavailable]);
 
   const stageClass = 'block size-full cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:outline-ring';
-  const inlineClass =
-    'block w-fit max-w-full cursor-zoom-in rounded-xl text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default';
+  const inlineClass = tile
+    ? 'block size-full cursor-zoom-in rounded-xl focus-visible:outline-2 focus-visible:-outline-offset-4! focus-visible:outline-white focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black'
+    : 'block w-fit max-w-full cursor-zoom-in rounded-xl text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-default';
   const enlarge = stage && ready && (
     <MediaButton
       className="absolute end-0 bottom-0 size-12 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
@@ -91,6 +97,7 @@ export function DocumentImageInspector({
     <>
       <button
         ref={trigger}
+        tabIndex={tile?.tabIndex}
         type="button"
         disabled={!ready}
         hidden={hidden}
@@ -134,13 +141,14 @@ function imageViewerLabels(locale: string) {
 export function DocumentImageViewer({
   trigger,
   onClose,
+  finite = false,
   index,
   count,
   onSelect,
   ...details
 }: ImageDetails & MediaPosition & { trigger: HTMLButtonElement; onClose: () => void }) {
   const labels = imageViewerLabels(details.locale);
-  const position = { index, count, onSelect };
+  const position = { index, count, onSelect, finite };
   return (
     <Dialog
       open
@@ -176,6 +184,7 @@ function DocumentImageSlide({
   title,
   locale,
   onUnavailable,
+  finite = false,
   index,
   count,
   onSelect,
@@ -203,6 +212,7 @@ function DocumentImageSlide({
     <div className="relative min-h-0 min-w-0 text-white">
       <div data-slot="document-image-inspection-stage" data-scale={mode} className="size-full min-h-0 min-w-0">
         <MediaStage
+          finite={finite}
           index={index}
           count={count}
           onSelect={onSelect}

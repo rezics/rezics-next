@@ -64,7 +64,7 @@ export function CommunityNativePresentation({
   const content = card.presentation ? (
     <div lang={card.presentation.language ?? undefined} className="min-w-0 space-y-2">
       {passage}
-      <PostImageGallery images={card.media} href={href} locale={locale} />
+      <PostImageGallery images={card.media} locale={locale} />
       {card.presentation.spoiler && (
         <a
           className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
@@ -190,18 +190,4 @@ export function CommunityRecordedCitation({
       )}
     </aside>
   );
-}
-
-/** Native media and activity owners receive only the same exact, already disclosed card observation. */
-export function CommunityCardPresentation({
-  card,
-  locale,
-  href,
-}: {
-  card: CommunityCard;
-  locale: string;
-  now: string;
-  href: string;
-}) {
-  return <PostImageGallery images={card.media} href={href} locale={locale} />;
 }
