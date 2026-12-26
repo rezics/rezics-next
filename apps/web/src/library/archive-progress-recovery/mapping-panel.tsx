@@ -107,7 +107,7 @@ export function MappingPanel({ journey, snap }: { journey: Journey; snap: View }
           required
           disabled={locked}
           value={subject}
-          label={m.library_archive_progress_subject()}
+          label={m.library_copy_edition()}
           onChange={(next) => {
             setSubject(next);
             setPair('');

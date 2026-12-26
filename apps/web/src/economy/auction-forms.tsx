@@ -1,11 +1,14 @@
 import { MarketChoice } from './market-choice';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useState, useRef, useLayoutEffect, type FormEvent } from 'react';
+import { useState, useRef, useLayoutEffect, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import { isAuctionClose, isNativeEconomyId, isPositiveUnits } from './address';
-import { formatEconomyAmount } from './amount';
-import type { AuctionCommand, ListAuction } from './commands';
+import { isAuctionClose, type MarketSearch } from './address';
+import { ItemIdentity } from './item-identity';
+import { SellerChoice, type ChooseCopy } from './seller-choice';
+import { formatEconomyAmount, assetAmount, parseEconomyAmount } from './amount';
+import { AmountInput } from './amount-input';
+import { itemReview, type AuctionCommand } from './commands';
 import { EconomyFacts, EconomySection, EconomyTime } from './frame';
 import type { AuctionViewData } from './native';
 
@@ -13,72 +16,6 @@ export type Auction = AuctionViewData['open']['auctions'][number];
 type Currency = Pick<Auction, 'assetId' | 'scale'>;
 type FeeTerms = Pick<Auction, 'feeBps' | 'feePolicyVersion'>;
 type Send = (command: AuctionCommand) => Promise<void>;
-
-export function auctionAmount(locale: string, currency: Currency, amount: string) {
-  return `${formatEconomyAmount(locale, amount, currency.scale)} ${currency.assetId}`;
-}
-
-// Accept the same decimal separator the reader sees. Never round, truncate or interpret grouping.
-function auctionUnits(locale: string, value: string, scale: number) {
-  const separator =
-    new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  const [whole, fraction, extra] = value.trim().split(separator);
-  if (
-    !whole ||
-    !/^[0-9]+$/.test(whole) ||
-    extra !== undefined ||
-    (fraction !== undefined && (!/^[0-9]+$/.test(fraction) || fraction.length > scale))
-  )
-    return null;
-  const units = (whole + (fraction ?? '').padEnd(scale, '0')).replace(/^0+/, '');
-  return isPositiveUnits(units) ? units : null;
-}
-
-function AuctionInput({
-  label,
-  locale,
-  scale,
-  value,
-  change,
-  disabled,
-  minimum,
-}: {
-  label: string;
-  locale: string;
-  scale: number;
-  value: string;
-  change: (value: string) => void;
-  disabled: boolean;
-  minimum?: { units: bigint; label: string };
-}) {
-  const hint = useId();
-  const units = auctionUnits(locale, value, scale);
-  const group = new Intl.NumberFormat(locale).formatToParts(10000).find((part) => part.type === 'group')?.value;
-  const sample = formatEconomyAmount(locale, minimum?.units.toString() ?? '1', scale);
-  const example = group ? sample.replaceAll(group, '') : sample;
-  const invalid = !!value && (!units || (!!minimum && BigInt(units) < minimum.units));
-  return (
-    <div className="space-y-2 text-sm">
-      <label className="block space-y-2 font-medium">
-        <span>{label}</span>
-        <Input
-          value={value}
-          onChange={(event) => change(event.currentTarget.value)}
-          inputMode={scale ? 'decimal' : 'numeric'}
-          aria-describedby={hint}
-          aria-invalid={invalid}
-          placeholder={example}
-          disabled={disabled}
-          required
-        />
-      </label>
-      <div id={hint} className={invalid ? 'text-destructive' : 'text-muted-foreground'}>
-        {minimum && <p>{minimum.label}</p>}
-        {value && !units && <p>{m.economy_auction_invalid({ example })}</p>}
-      </div>
-    </div>
-  );
-}
 
 export function AuctionClose({ at, locale }: { at: string; locale: string }) {
   return (
@@ -89,14 +26,7 @@ export function AuctionClose({ at, locale }: { at: string; locale: string }) {
 }
 
 function FeeFacts({ fee, locale }: { fee: FeeTerms; locale: string }) {
-  return (
-    <EconomyFacts
-      entries={[
-        [m.economy_auction_fee_rate(), m.economy_basis_points({ units: formatEconomyAmount(locale, fee.feeBps) })],
-        [m.economy_spot_policy_version(), fee.feePolicyVersion],
-      ]}
-    />
-  );
+  return <EconomyFacts entries={[[m.economy_auction_fee_rate(), `${formatEconomyAmount(locale, fee.feeBps, 2)}%`]]} />;
 }
 
 export function AuctionBidForm({
@@ -111,7 +41,7 @@ export function AuctionBidForm({
   send: Send;
 }) {
   const [input, setInput] = useState('');
-  const amount = auctionUnits(locale, input, auction.scale);
+  const amount = parseEconomyAmount(locale, input, auction.scale);
   const [review, setReview] = useState<Extract<AuctionCommand, { kind: 'bid-auction' }> | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -124,7 +54,7 @@ export function AuctionBidForm({
   const ownMinimum = auction.ownBid ? BigInt(auction.ownBid.amount) + 1n : opening;
   const minimum = ownMinimum > opening ? ownMinimum : opening;
   const valid = amount !== null && BigInt(amount) >= minimum;
-  const display = (units: bigint | string) => auctionAmount(locale, auction, units.toString());
+  const display = (units: bigint | string) => assetAmount(locale, auction, units.toString());
 
   function reviewBid(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,6 +64,7 @@ export function AuctionBidForm({
         auction: auction.auctionId,
         asset: auction.assetId,
         amount,
+        review: itemReview(auction, amount),
         key: crypto.randomUUID(),
       });
   }
@@ -146,9 +77,7 @@ export function AuctionBidForm({
         <h3 tabIndex={-1} ref={heading} className="scroll-mt-24 font-semibold">
           {m.economy_auction_review_bid()}
         </h3>
-        <p className="text-sm">
-          {auction.itemId} · {m.economy_auction_generation()} {auction.generation}
-        </p>
+        <ItemIdentity item={auction} locale={locale} />
         <EconomyFacts
           entries={[
             [m.economy_auction_bid_value(), display(bid)],
@@ -181,7 +110,7 @@ export function AuctionBidForm({
 
   return (
     <form className="min-w-0 space-y-3 border-t pt-3" ref={form} onSubmit={reviewBid}>
-      <AuctionInput
+      <AmountInput
         label={m.economy_auction_bid_input({ asset: auction.assetId })}
         locale={locale}
         scale={auction.scale}
@@ -199,6 +128,7 @@ export function AuctionBidForm({
 
 export function AuctionSellerForm({
   owned,
+  search,
   options,
   locale,
   disabled,
@@ -206,39 +136,42 @@ export function AuctionSellerForm({
   send,
 }: {
   owned: NonNullable<AuctionViewData['owned']>;
+  search: MarketSearch;
   options: NonNullable<AuctionViewData['options']>;
   locale: string;
   disabled: boolean;
-  findItem: (item: string) => void;
+  findItem: ChooseCopy;
   send: Send;
 }) {
-  const item = owned.kind === 'ready' ? owned.item : null;
-  const [itemId, setItemId] = useState(item?.itemId ?? '');
+  const item = owned.ownedItem.kind === 'ready' ? owned.ownedItem.item : null;
   const [asset, setAsset] = useState(options.assets[0]?.assetId ?? '');
   const [openingInput, setOpeningInput] = useState('');
   const [close, setClose] = useState('');
-  const [review, setReview] = useState<ListAuction | null>(null);
+  const [review, setReview] = useState<Extract<AuctionCommand, { kind: 'list-auction' }> | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const assetControl = useRef<HTMLButtonElement>(null);
+  const editing = useRef(false);
+  useLayoutEffect(() => {
+    if (review) heading.current?.focus();
+    else if (editing.current) assetControl.current?.focus();
+  }, [review]);
   const currency = options.assets.find((entry) => entry.assetId === asset);
-  const openingAmount = currency && auctionUnits(locale, openingInput, currency.scale);
-  const listable = itemId === item?.itemId && item?.marketable && !item.reserved && !!currency;
+  const openingAmount = currency && parseEconomyAmount(locale, openingInput, currency.scale);
+  const listable = item?.marketable && !item.reserved && !item.listing && !!currency;
   const closesAt = Date.parse(close);
   const closeInstant = String(closesAt);
   const valid = !!openingAmount && isAuctionClose(closeInstant) && closesAt > Date.now();
 
-  function lookUp(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!disabled && isNativeEconomyId(itemId)) findItem(itemId);
-  }
-
   function reviewListing(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || !item || !listable || !valid) return;
+    if (disabled || !item || !currency || !listable || !valid) return;
     setReview({
       kind: 'list-auction',
       item: item.itemId,
       generation: item.generation,
       asset,
       openingAmount,
+      review: itemReview({ ...item, ...currency }, openingAmount),
       closesAt: closeInstant,
       feePolicyVersion: options.feePolicyVersion,
       key: crypto.randomUUID(),
@@ -247,13 +180,15 @@ export function AuctionSellerForm({
 
   return (
     <EconomySection id="market-sell" title={m.economy_auction_list()}>
-      {review && currency ? (
+      {review && currency && item ? (
         <section aria-label={m.economy_auction_review_list()} className="space-y-3">
+          <h3 tabIndex={-1} ref={heading} className="scroll-mt-24 font-semibold">
+            {m.economy_auction_review_list()}
+          </h3>
+          <ItemIdentity item={item} locale={locale} />
           <EconomyFacts
             entries={[
-              [m.economy_owned_item_id(), <code>{review.item}</code>],
-              [m.economy_auction_generation(), review.generation],
-              [m.economy_auction_opening_amount(), auctionAmount(locale, currency, review.openingAmount)],
+              [m.economy_auction_opening_amount(), assetAmount(locale, currency, review.openingAmount)],
               [m.economy_auction_closes(), <AuctionClose at={review.closesAt} locale={locale} />],
             ]}
           />
@@ -268,7 +203,10 @@ export function AuctionSellerForm({
               size="sm"
               variant="ghost"
               disabled={disabled}
-              onClick={() => setReview(null)}
+              onClick={() => {
+                editing.current = true;
+                setReview(null);
+              }}
             >
               {m.economy_back()}
             </Button>
@@ -276,40 +214,7 @@ export function AuctionSellerForm({
         </section>
       ) : (
         <>
-          <form className="flex flex-wrap items-end gap-3" onSubmit={lookUp}>
-            <label className="min-w-0 flex-1 basis-40 space-y-1 text-sm">
-              <span>{m.economy_owned_item_id()}</span>
-              <Input
-                maxLength={64}
-                required
-                value={itemId}
-                disabled={disabled}
-                onChange={(event) => setItemId(event.currentTarget.value)}
-              />
-            </label>
-            <Button
-              className="ui-control-sm"
-              type="submit"
-              size="sm"
-              variant="outline"
-              disabled={disabled || !isNativeEconomyId(itemId)}
-            >
-              {m.economy_find_owned_item()}
-            </Button>
-          </form>
-          {owned.kind === 'missing' && (
-            <p className="text-sm" role="status">
-              {m.economy_item_not_found()}
-            </p>
-          )}
-          {item && (
-            <EconomyFacts
-              entries={[
-                [m.economy_owned_item_id(), <code>{item.itemId}</code>],
-                [m.economy_auction_generation(), item.generation],
-              ]}
-            />
-          )}
+          <SellerChoice data={owned} search={search} locale={locale} findItem={findItem} disabled={disabled} />
           {item && (!item.marketable || item.reserved) && (
             <p className="text-sm text-muted-foreground">
               {item.reserved ? m.economy_item_reserved() : m.economy_item_not_marketable()}
@@ -321,6 +226,7 @@ export function AuctionSellerForm({
           {listable && (
             <form className="space-y-3" onSubmit={reviewListing}>
               <MarketChoice
+                trigger={assetControl}
                 label={m.economy_listing_asset()}
                 value={asset}
                 disabled={disabled}
@@ -330,7 +236,7 @@ export function AuctionSellerForm({
                 }}
                 choices={options.assets.map(({ assetId }) => ({ value: assetId, label: assetId }))}
               />
-              <AuctionInput
+              <AmountInput
                 label={m.economy_auction_opening_input({ asset })}
                 locale={locale}
                 scale={currency.scale}

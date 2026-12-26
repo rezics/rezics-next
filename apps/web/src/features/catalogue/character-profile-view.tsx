@@ -1,4 +1,5 @@
 import { CorrectionEntry } from './correction-entry';
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -468,10 +469,11 @@ function CharacterProfileLive({
                 <p role="status">{m.character_created({}, o)}</p>
                 <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                   <dl className="min-w-0">
-                    <dt>{m.specialist_identity_subject_id({}, o)}</dt>
-                    <dd>
-                      <code className="select-all [overflow-wrap:anywhere]">{created.id}</code>
-                    </dd>
+                    <IdentifierDetail
+                      label={m.specialist_identity_subject_id({}, o)}
+                      value={created.id}
+                      locale={locale}
+                    />
                   </dl>
                 </ResourceDetails>
                 {created.reader.state === 'ready' ? (

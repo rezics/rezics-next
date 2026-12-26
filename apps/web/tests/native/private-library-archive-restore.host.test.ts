@@ -1369,12 +1369,12 @@ async function restoreOwnerLibrary() {
     [entryForm, labelForm],
     { entries: entryOrdinal, labels: labelOrdinal },
   );
-  await entryForm.getByLabel(await message('en', 'library_archive_entry_subject_id')).fill(prepared.subjectId);
+  await entryForm.getByLabel(await message('en', 'library_copy_edition')).fill(prepared.subjectId);
   await entryForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_action') }).click();
   await page.getByRole('option', { name: await message('en', 'library_archive_entry_create'), exact: true }).click();
   await entryForm
-    .getByLabel(await message('en', 'library_archive_entry_state_id'), { exact: true })
-    .fill(prepared.stateId);
+    .getByLabel(await message('en', 'library_entry_history_current_state'), { exact: true })
+    .selectOption(prepared.stateId);
   await entryForm.locator(entrySelect).click();
   await labelForm.getByRole('combobox', { name: await message('en', 'library_archive_entry_label_choice') }).click();
   await page
@@ -1609,7 +1609,7 @@ async function restoreOwnerLibrary() {
     sessionOrdinal,
   );
   await mapOccurrence.click();
-  await page.getByLabel(await message('en', 'library_archive_progress_subject')).fill(prepared.subjectId);
+  await page.getByLabel(await message('en', 'library_copy_edition')).fill(prepared.subjectId);
   await page.getByRole('button', { name: 'Read current profile choices', exact: true }).click();
   const pair = page.getByRole('combobox', { name: await message('en', 'library_archive_progress_pair') });
   await pair.waitFor({ state: 'visible', timeout: 30_000 });

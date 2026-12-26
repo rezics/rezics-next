@@ -279,6 +279,14 @@ export type ShopInput = Static<typeof fileRequest>;
 export type ShopQuote = Static<typeof quoteSchema>;
 export type ShopRequest = { accountId: string; deadline: number };
 export interface AssetShopPort {
+  licenseChoices?(
+    tx: import('pg').PoolClient,
+    buyerId: string,
+    selection: { before?: string; orderId?: string },
+  ): Promise<{
+    orders: { orderId: string; title: string; kind: string; version: string; seats: number; createdAt: string }[];
+    next: string | null;
+  }>;
   settledLicense?(
     tx: import('pg').PoolClient,
     buyerId: string,

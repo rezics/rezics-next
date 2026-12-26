@@ -31,7 +31,7 @@ export type CurrencyObservation = {
 export type ReceivedPageReview = {
   sales: readonly CreatorSale[];
   offers: readonly OfferObservation[];
-  works: readonly { id: string; count: number }[];
+  works: readonly OfferObservation[];
   settlements: Readonly<Record<CreatorSale['settlement'], number>>;
   currencies: readonly CurrencyObservation[];
 };
@@ -39,18 +39,22 @@ export type ReceivedPageReview = {
 /** Facets describe supplied observations, never a native query or an account-wide inventory. */
 export function prepareReceivedPageReview(sales: readonly CreatorSale[]): ReceivedPageReview {
   const offers = new Map<string, { titles: Set<string>; count: number }>();
-  const works = new Map<string, number>();
+  const works = new Map<string, { titles: Set<string>; count: number }>();
   const settlements = { paid: 0, pending: 0, failed: 0, unknown: 0 };
   const currencies = new Map<
     string,
     { count: number; unknownUnits: number; units: Map<string, CurrencyObservation['units'][number]> }
   >();
   for (const sale of sales) {
-    const offer = offers.get(sale.offerId) ?? { titles: new Set<string>(), count: 0 };
-    offer.titles.add(sale.title);
-    offer.count++;
-    offers.set(sale.offerId, offer);
-    works.set(sale.targetSubjectId, (works.get(sale.targetSubjectId) ?? 0) + 1);
+    for (const [observations, id] of [
+      [offers, sale.offerId],
+      [works, sale.targetSubjectId],
+    ] as const) {
+      const observation = observations.get(id) ?? { titles: new Set<string>(), count: 0 };
+      observation.titles.add(sale.title);
+      observation.count++;
+      observations.set(id, observation);
+    }
     settlements[sale.settlement]++;
     const code = sale.currency.toUpperCase();
     const currency = currencies.get(code) ?? { count: 0, unknownUnits: 0, units: new Map() };
@@ -67,7 +71,7 @@ export function prepareReceivedPageReview(sales: readonly CreatorSale[]): Receiv
   return {
     sales,
     offers: [...offers].map(([id, value]) => ({ id, titles: [...value.titles], count: value.count })),
-    works: [...works].map(([id, count]) => ({ id, count })),
+    works: [...works].map(([id, value]) => ({ id, titles: [...value.titles], count: value.count })),
     settlements,
     currencies: [...currencies].map(([currency, value]) => ({
       currency,

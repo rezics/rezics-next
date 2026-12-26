@@ -1,6 +1,11 @@
 import type { CollectionMoveChoice } from './destination';
 
-export type CollectionTransferOccurrence = Readonly<{ id: string; title: string }>;
+export type CollectionTransferOccurrence = Readonly<{
+  id: string;
+  title: string;
+  note?: string | null | undefined;
+  position?: number;
+}>;
 
 export type CollectionTransferReview = CollectionMoveChoice &
   Readonly<{

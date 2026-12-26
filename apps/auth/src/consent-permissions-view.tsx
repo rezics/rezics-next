@@ -51,14 +51,10 @@ export function ConsentReviewGroups({ consent }: { consent: Consent }) {
           <PermissionAccount
             account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
           />
-          {consent.display_name?.trim() ? (
-            <p className="font-semibold">
-              <bdi>{consent.display_name}</bdi>
-            </p>
-          ) : null}
-          <p>
+          <div className="flex flex-wrap items-center gap-x-2">
+            <bdi className="font-semibold">{consent.display_name?.trim() || m.auth_inventory_unnamed()}</bdi>
             <ClientIdentifier id={consent.client_id} />
-          </p>
+          </div>
           {added.length > 0 ? (
             <a
               className="w-fit py-2 font-semibold underline underline-offset-4"

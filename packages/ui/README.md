@@ -187,15 +187,26 @@ after scrolling to the end of a long passage. Editable draft decorations belong 
 
 ## Identifiers
 
-Import `ShortIdentifier` and `shortenIdentifier` from `@rezics/ui/short-identifier`. Supply the exact
-`value`, the disclosed IDs in the comparison group as `peers` and localized `labels` for `inspect`,
-`collapse`, `copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone ID.
-Use the component outside any button or link. The label opens the full value, the copy button writes
-the original and the status announces the outcome. Failure reveals selectable text for manual recovery.
-Short values and readable slugs stay intact. A collision at both ends falls back to the full value.
+First decide [whether a reference belongs here](../../docs/development/feature-design.md#comparing-identifiers).
+For an inline reference import `ShortIdentifier` from `@rezics/ui/short-identifier`. Web supplies
+translations through [ResourceIdentifier](../../apps/web/src/resource-identifier.tsx). Pass the exact
+`value`, only the disclosed IDs in the comparison group as `peers`, and localized `labels` for
+`copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone value. An optional `label`
+names the target for assistive technology and the copy hint. Use `full` for deliberate exact inspection.
 
-Inside another control use `shortenIdentifier(value, peers)` for text only and provide the full value
-at inspection. Only pass values the reader may see. Shortening does not hide a secret.
+When the need for a reference depends on the surrounding list, call `identityPeers(items, id, visible)`
+once for that list. Return each unique record key from `id` and an array of its displayed facts from
+`visible`. For example, use the printed date at the page's precision, without hidden seconds. The map
+provides `peers` only for records with the same visible facts. Reserve a separate fallback for unnamed
+records when someone must recognize a target even in isolation.
+
+The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
+click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.
+Keep this button outside links, labels and other controls. Inside a selection or navigation control,
+use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
+Short values and readable slugs stay intact. For shared prefixes and suffixes the
+[edition example](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
+shows how differing characters disambiguate records.
 
 ## Form fields
 
@@ -816,7 +827,11 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
 - Escape closes the results and aborts a pending search.
-- Each result shows a small cover, the title, and the type label and year. The `id` is passed back through `onValueChange` and never rendered. The cover is `Cover` at `xs`, so a subject with no image shows its placeholder; rows share one frame ratio so covers align. `cover` is the `Cover` summary.
+- Each result shows a small cover, the title, type and year. Only matching rows need a short reference.
+  The option is one selection target. A single selection keeps the distinguishing facts beside the field,
+  where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
+  free of identifiers. Use `entityPickerPeers` if a review needs to retain the same comparison group.
+  The cover uses `Cover` at `xs` with one frame ratio for the list.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
 - `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
   provide an explicit remove action. In multiple mode, the remove buttons return to the Tab order when the

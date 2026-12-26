@@ -1,3 +1,6 @@
+import { useDraftTargetReading } from './draft-target-reading';
+import { distinguishTargets } from './credit-fields';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { FactReviewIdentity } from './subject-facts-review';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -82,6 +85,7 @@ export function gameGroupLabel(group: string, locale: string) {
         : m.game_profile_facts({}, o);
 }
 function GameItemControl({
+  onPick,
   part,
   context,
   locale,
@@ -90,6 +94,7 @@ function GameItemControl({
   editAllowed,
   targetAdmitted,
 }: {
+  onPick?: ((choice: EntityPickerSubject) => void) | undefined;
   part: SnakInput;
   context: StatementFieldsRead;
   locale: string;
@@ -116,6 +121,7 @@ function GameItemControl({
             value
               ? [
                   {
+                    ...target,
                     id: value,
                     title:
                       relatedName?.text || target?.title || m.subject_value_unlabelled({}, { locale: locale as never }),
@@ -127,15 +133,18 @@ function GameItemControl({
               : []
           }
           search={async (text, signal) =>
-            (await search(text, signal)).filter((item) =>
-              item.types.some((type) =>
-                targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
+            distinguishTargets(
+              (await search(text, signal)).filter((item) =>
+                item.types.some((type) =>
+                  targetAdmitted ? targetAdmitted(property, type) : gameTarget(context.release, property, type),
+                ),
               ),
             )
           }
           onValueChange={(items) => {
             if (editAllowed && !editAllowed()) return;
             setPicked(items);
+            if (items[0]) onPick?.(items[0]);
             change({ type: 'value', content: items[0]?.id ?? '' });
           }}
         />
@@ -146,17 +155,26 @@ function GameItemControl({
           locale={locale}
         />
       ) : (
-        value && (
-          <p className="w-full text-sm text-muted-foreground">
-            {m.game_classification_target({ id: value }, { locale: locale as never })}
-            {!related && <> {m.candidate_value_unavailable({}, { locale: locale as never })}</>}
-          </p>
-        )
+        value &&
+        !target?.title &&
+        !relatedName?.text &&
+        (related || target ? (
+          <ResourceIdentifier
+            value={value}
+            label={m.game_classification_target({}, { locale: locale as never })}
+            locale={locale}
+          />
+        ) : (
+          <span className="text-sm text-muted-foreground">
+            {m.candidate_value_unavailable({}, { locale: locale as never })}
+          </span>
+        ))
       )}
     </div>
   );
 }
 export function GameStatementFields({
+  onPick,
   parentHeading = false,
   statement,
   context,
@@ -173,6 +191,7 @@ export function GameStatementFields({
   targetAdmitted,
   localDraft,
 }: {
+  onPick?: ((choice: EntityPickerSubject) => void) | undefined;
   parentHeading?: boolean;
   id?: string;
   feedback?: StatementFeedback | undefined;
@@ -210,6 +229,7 @@ export function GameStatementFields({
     return (
       <div id={feedbackId ? controlId(feedbackId, address, 'value') : undefined}>
         <GameItemControl
+          onPick={onPick}
           part={part}
           context={context}
           locale={locale}
@@ -359,6 +379,7 @@ export function GameInitialFactRemove({
 }
 
 export function GameInitialFacts({
+  onPick,
   type,
   release,
   locale,
@@ -377,6 +398,7 @@ export function GameInitialFacts({
   release: Release;
   locale: string;
   search: EntityPickerSearch;
+  onPick?: ((choice: EntityPickerSubject) => void) | undefined;
   statements: { key: string; statement: StatementInput }[];
   disabled: boolean;
   change: (rows: { key: string; statement: StatementInput }[]) => void;
@@ -483,6 +505,7 @@ export function GameInitialFacts({
               </ContentItemHeading>
               {supported ? (
                 <GameStatementFields
+                  onPick={onPick}
                   parentHeading
                   id={holderId}
                   statement={row.statement}
@@ -711,6 +734,7 @@ function GameClassificationsLive({
   const lifetime = useEditorLifetime();
   const visible = useCurrentReadingVisible();
   const context = { ...read, source: null } as FactsCurrent;
+  const targets = useDraftTargetReading(read, locale);
   const fields = gameGroups(read.release, read.public.subject.type).classification;
   const [drafts, setDrafts] = useState<FactDraft[]>([]);
   const [draftReleases, setDraftReleases] = useState<Record<string, Release>>({});
@@ -1008,6 +1032,7 @@ function GameClassificationsLive({
                         tabIndex={feedback ? -1 : undefined}
                       >
                         <GameStatementFields
+                          onPick={targets.pick}
                           statement={draft.statement}
                           context={editorContext}
                           locale={locale}
@@ -1124,6 +1149,7 @@ function GameClassificationsLive({
         })}
         {!!drafts.length && <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>}
         <GameClassificationReviewControls
+          proposedReading={targets.reading}
           drafts={drafts}
           admitted={fields}
           read={context}

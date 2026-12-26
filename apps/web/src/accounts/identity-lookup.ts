@@ -17,12 +17,17 @@ export function accountSelector(input: string): { ids: string } | { handle: stri
 
 export async function resolveAccount(
   client: KernelClient,
-  authorization: string,
+  authorization: string | undefined,
   query: NonNullable<ReturnType<typeof accountSelector>>,
   caller?: AbortSignal,
 ) {
   const result = await reviewWithin(
-    (signal) => client.accounts.get({ query, headers: { authorization }, fetch: { signal, cache: 'no-store' } }),
+    (signal) =>
+      client.accounts.get({
+        query,
+        ...(authorization ? { headers: { authorization } } : {}),
+        fetch: { signal, cache: 'no-store', redirect: 'manual' },
+      }),
     caller,
   );
   if (result.status !== 200 || result.error || !result.data || result.data.accounts.length > 1)

@@ -1,3 +1,4 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ResultEmptyState } from '../search/result-empty-state';
@@ -116,18 +117,20 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
           </Button>
         ) : null}
       </div>
-      <ol className="divide-y border-y">
-        {visible.map((outcome) => (
-          <li
-            key={outcome.ordinal}
-            ref={outcome === firstIssue ? issue : null}
-            tabIndex={outcome === firstIssue ? -1 : undefined}
-            className="min-w-0 scroll-mt-24 focus-visible:outline-2"
-          >
-            <OperationItem outcome={outcome} />
-          </li>
-        ))}
-      </ol>
+      <PreviewScope>
+        <ol className="divide-y border-y">
+          {visible.map((outcome) => (
+            <li
+              key={outcome.ordinal}
+              ref={outcome === firstIssue ? issue : null}
+              tabIndex={outcome === firstIssue ? -1 : undefined}
+              className="min-w-0 scroll-mt-24 focus-visible:outline-2"
+            >
+              <OperationItem outcome={outcome} />
+            </li>
+          ))}
+        </ol>
+      </PreviewScope>
     </>
   );
 }

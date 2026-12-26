@@ -20,6 +20,7 @@ const currency = { assetId: asset, scale: 2 };
 const open = {
   auctionId,
   itemId,
+  itemName: 'Northwind',
   generation: '4',
   closesAt,
   openingAmount: '100',
@@ -88,7 +89,14 @@ test('the private Auction panel gates the exact receipt and separates open and o
     if (url.pathname === `${api}/${auctionId}`) return Response.json({ ...open, ownBid });
     if (url.pathname === `${api}/options`) return Response.json({ assets: [currency], ...fee });
     if (url.pathname === `/v1/economy/market/items/${itemId}`)
-      return Response.json({ itemId, generation: '4', marketable: true, reserved: false, listing: null });
+      return Response.json({
+        itemId,
+        itemName: 'Northwind',
+        generation: '4',
+        marketable: true,
+        reserved: false,
+        listing: null,
+      });
     throw new Error(`Unexpected auction request ${url}`);
   });
   expect(await readEconomy(client, subject, destination)).toMatchObject({
@@ -98,7 +106,7 @@ test('the private Auction panel gates the exact receipt and separates open and o
       own: { auctions: [{ ownBid }] },
       selected: { auctionId, ownBid, settlement: null },
       options: { assets: [currency], ...fee },
-      owned: { kind: 'ready', item: { itemId, generation: '4' } },
+      owned: { ownedItem: { kind: 'ready', item: { itemId, generation: '4' } } },
     },
   });
 });

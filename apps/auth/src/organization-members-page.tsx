@@ -1,3 +1,4 @@
+import { AccountIdentifier } from './private-account';
 import { OrganizationIdentity } from './organization-identity';
 import { Link, useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -808,13 +809,16 @@ export function MembershipReview({
     setObserved(false);
     setReviewCurrent(false);
   }
-  const initiator =
-    page?.kind === 'ready' && page.members.state === 'ready'
-      ? page.members.holders.find((holder) => holder.accountId === command?.accountId)
+  const currentPage =
+    command &&
+    page?.kind === 'ready' &&
+    page.organizationId === command.operation.organizationId &&
+    page.viewer.accountId === command.accountId
+      ? page
       : undefined;
   const selected =
-    page?.kind === 'ready' && page.members.state === 'ready'
-      ? page.members.holders.find((holder) => holder.accountId === command?.operation.memberAccountId)
+    currentPage?.members.state === 'ready'
+      ? currentPage.members.holders.find((holder) => holder.accountId === command?.operation.memberAccountId)
       : undefined;
   const action =
     command?.operation.role === null
@@ -993,7 +997,12 @@ export function MembershipReview({
             </h2>
             <div className="space-y-2 rounded-lg bg-muted p-3 sm:p-4">
               <MemberName account={selected?.account} />
-              <code className="block wrap-anywhere text-sm">{command.operation.memberAccountId}</code>
+              {!selected?.account?.handle && (
+                <AccountIdentifier
+                  accountId={command.operation.memberAccountId}
+                  peers={[command.accountId, command.operation.organizationId]}
+                />
+              )}
               <p className="font-semibold">
                 {selected && command.operation.role && command.operation.role !== selected.role ? (
                   <>
@@ -1007,7 +1016,8 @@ export function MembershipReview({
               <p>{effect}</p>
             </div>
             <OrganizationIdentity
-              handle={initiator?.account?.handle}
+              handle={currentPage?.viewer.handle}
+              organization={currentPage?.organization}
               accountId={command.accountId}
               organizationId={command.operation.organizationId}
               label={m.auth_members_initiator()}

@@ -55,10 +55,7 @@ export const Editions: Story = {
     await expect(info).toHaveFocus();
     const details = await openResourceDetails(published.closest('li')!, m.edition_identity_details({}, options));
     const revision = details.getByText(m.creator_editions_revision({}, options)).closest('div')!;
-    const toggle = within(revision).getByRole('button', { expanded: false });
-    await userEvent.click(toggle);
     await expect(within(revision).getByText(publishedEditionFixture.revisionId)).toBeVisible();
-    await userEvent.click(toggle);
     await closeEditionDetails(canvasElement, m.edition_identity_details({}, options));
     await waitFor(() => expect(info).toHaveFocus());
     await userEvent.tab();

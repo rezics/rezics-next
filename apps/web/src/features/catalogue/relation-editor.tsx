@@ -1956,10 +1956,9 @@ function RelationEditorLive({
                           />
                           {chosen &&
                             (field.group === 'credit' || !!partHeading) &&
-                            (peers.length > 0 ||
-                              !chosen.title ||
+                            (!chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
-                              targetPeers(chosen).length > 0) && (
+                              (peers.length > 0 && targetPeers(chosen).length === 0)) && (
                               <ResourceIdentifier
                                 value={chosen.id}
                                 peers={[...peers, ...targetPeers(chosen)]}
@@ -2640,7 +2639,15 @@ function RelationEditorLive({
                                   ? m.candidate_provenance({}, options)
                                   : m.candidate_editorial({}, options)}
                               </NativeDisclosureSummary>
-                              <p>{m.work_parts_candidate({ candidate: item.id }, options)}</p>
+                              <p>
+                                {m.work_parts_candidate({}, options)}{' '}
+                                <ResourceIdentifier
+                                  full
+                                  value={item.id}
+                                  label={m.work_parts_candidate({}, options)}
+                                  locale={locale}
+                                />
+                              </p>
                               {item.source && 'source' in item.source && (
                                 <>
                                   <p>
@@ -2839,7 +2846,10 @@ function RelationEditorLive({
         </p>
       )}
       {proposedId && !consentEntry && !current?.page?.candidates.some((item) => item.id === proposedId) && (
-        <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>
+        <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <span>{m.work_parts_candidate({}, options)}</span>
+          <ResourceIdentifier label={m.work_parts_candidate({}, options)} value={proposedId} locale={locale} />
+        </div>
       )}
       {confirmation && !concealed && (
         <ContentItemFrame

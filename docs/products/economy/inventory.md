@@ -13,7 +13,8 @@ Market and Wallet have their own permissions.
 ## Choose a copy
 
 Open **Inventory** from your account menu. Look under **Items** for the exact copy.
-Two items can refer to the same release. Compare the item IDs before choosing one.
+When copies share a name and status, compare the short codes beside it. Select a code to copy
+the full reference.
 
 | What you see | What it means |
 | --- | --- |
@@ -24,7 +25,7 @@ Two items can refer to the same release. Compare the item IDs before choosing on
 
 For a sale, open the selected copy in Market, review the payment asset and price, then confirm the listing.
 Opening the form leaves the copy available. A listing reserves it. After cancellation, wait for the reservation to clear before listing the copy again.
-After delivery, the buyer holds that same item ID. The seller keeps the trade receipt.
+After delivery, the buyer holds that same copy. The seller keeps the trade receipt.
 
 ## Check quantities
 

@@ -1,3 +1,5 @@
+import { expect, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { showPurchasedEdition } from '../../../kernel/fake/purchased-reader';
 import { setMappedOrderStory, setReceiptMoneyStory, similarPurchases } from '../../../kernel/fake/checkout';
 import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
@@ -16,6 +18,17 @@ export async function preparePurchasedReader() {
     setReceiptMoneyStory(false);
     setEntitlementStoryMode('active');
   };
+}
+
+/** Two fixed editions coincide. The update subscription for the same title is distinguishable by scope. */
+export async function compareSimilarPurchases({ canvasElement }: { canvasElement: HTMLElement }) {
+  const main = within(await within(canvasElement).findByRole('main'));
+  const post = await main.findByText(m.benefit_post_heading());
+  const copy = { name: (name: string) => name.startsWith(m.resource_id_copy()) };
+  await expect(within(post.closest('li')!).queryByRole('button', copy)).toBeNull();
+  const references = main.getAllByRole('button', copy);
+  await expect(references).toHaveLength(2);
+  await expect(references[0]!.textContent).not.toBe(references[1]!.textContent);
 }
 
 export async function prepareSimilarPurchases() {

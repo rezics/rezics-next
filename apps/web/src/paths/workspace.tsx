@@ -16,6 +16,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronRight, Pencil, Plus, Settings, Star, Trash2 } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { AccountChoiceLabel } from '../accounts/account-picker';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -246,9 +247,14 @@ function Organizations({
         {data.organizations.map((item) => (
           <li key={item.id} className={rowClass + ' py-2'}>
             <Link className={linkClass} to="/my/paths" search={{ ...scope, ownerId: item.id }}>
-              {item.displayName || (item.handle ? '@' + item.handle : m.managed_unnamed_organization())}
+              <bdi>{item.displayName || (item.handle ? '@' + item.handle : m.managed_unnamed_organization())}</bdi>
+              {item.displayName && item.handle && (
+                <bdi dir="ltr" className="font-normal text-muted-foreground">
+                  @{item.handle}
+                </bdi>
+              )}
             </Link>
-            <ResourceIdentifier value={item.id} peers={peers} />
+            {!item.handle && <ResourceIdentifier value={item.id} peers={peers} />}
           </li>
         ))}
       </ul>
@@ -275,6 +281,7 @@ function NamespaceList({
   const target = selectedTarget(search);
   const scope = returnAddress(search);
   const { ownerId: account, ...personal } = scope;
+  const owner = account ? data.accounts[account] : undefined;
   const peers = data.namespaces.items.map((item) => item.id);
   function openId(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -289,12 +296,13 @@ function NamespaceList({
           <p className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
             {account ? (
               <a className={linkClass} href={`/${locale}/organizations/${account}`}>
-                {m.home_card_organization()}
+                {owner?.displayName || (owner?.handle ? '@' + owner.handle : m.home_card_organization())}
+                {owner && owner.displayName && owner.handle && <bdi dir="ltr">@{owner.handle}</bdi>}
               </a>
             ) : (
               m.managed_your_account()
             )}
-            <ResourceIdentifier value={account ?? data.viewer} />
+            {account && (!owner || !owner.handle) && <ResourceIdentifier value={account} />}
           </p>
           {account ? (
             <Link to="/my/paths" search={personal} className={linkClass}>
@@ -413,7 +421,12 @@ function NamespaceDetail({
         <NamespaceMeta namespace={namespace} />
         {namespace.ownerId !== data.viewer && (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {m.access_role_owner()} <ResourceIdentifier value={namespace.ownerId} />
+            {m.access_role_owner()}{' '}
+            {data.accounts[namespace.ownerId] ? (
+              <AccountChoiceLabel account={data.accounts[namespace.ownerId]!} />
+            ) : (
+              <ResourceIdentifier value={namespace.ownerId} />
+            )}
           </p>
         )}
         <Entrances
@@ -556,7 +569,15 @@ export function PathsWorkspace({
       ) : (
         <NamespaceDetail data={data} {...visit} />
       )}
-      {editing && <PathEditor editing={editing} close={() => setEditing(undefined)} save={save} />}
+      {editing && data.kind !== 'organizations' && (
+        <PathEditor
+          accounts={data.accounts}
+          viewer={data.viewer}
+          editing={editing}
+          close={() => setEditing(undefined)}
+          save={save}
+        />
+      )}
     </article>
   );
 }

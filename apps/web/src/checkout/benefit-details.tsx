@@ -10,6 +10,21 @@ import { benefitReaderHref, type CapturedBenefit } from './benefit';
 
 const PostHistory = lazy(async () => ({ default: (await import('../threads/post-history')).PostHistory }));
 
+export function BenefitReference({ benefit }: { benefit: CapturedBenefit }) {
+  if (benefit.kind !== 'mapped') return null;
+  const { terms } = benefit;
+  const label =
+    terms.delivery === 'eligible-post-revisions' ? m.benefit_post_id() : m.creator_edition_details_edition_id();
+  return (
+    <div>
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="mt-1">
+        <ResourceIdentifier full label={label} value={terms.benefit.resource.id} />
+      </dd>
+    </div>
+  );
+}
+
 export function BenefitReader({
   viewerId,
   benefit,
@@ -89,34 +104,40 @@ export function BenefitDetails({
   const heading = post ? m.benefit_post_heading() : m.benefit_heading();
   return (
     <section className="min-w-0 space-y-3 border-t pt-5 wrap-anywhere" aria-label={heading}>
-      <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-lg font-semibold tracking-tight">{heading}</h2>
+        {review && (
+          <ResourceIdentifier
+            label={post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}
+            value={terms.benefit.resource.id}
+          />
+        )}
+      </div>
       <p className="max-w-prose text-sm leading-relaxed">{post ? m.benefit_post_scope() : m.benefit_fixed_version()}</p>
-      <dl className="grid min-w-0 grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm leading-relaxed [&>dt]:text-muted-foreground">
-        {!review && (
-          <>
-            <dt>{m.benefit_acquisition_label()}</dt>
-            <dd>{m.benefit_acquisition()}</dd>
-            <dt>{m.benefit_creator()}</dt>
-            <dd>
-              {creatorName ? (
-                <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
-              ) : (
-                m.benefit_creator_unavailable()
-              )}
-            </dd>
-          </>
-        )}
-        {!post && (
-          <>
-            <dt>{review ? m.content_edition_licence() : m.benefit_licence()}</dt>
-            <dd>{terms.source.licence}</dd>
-          </>
-        )}
-        <dt>{post ? m.benefit_post_id() : m.creator_edition_details_edition_id()}</dt>
-        <dd>
-          <ResourceIdentifier value={terms.benefit.resource.id} />
-        </dd>
-      </dl>
+      {(!review || !post) && (
+        <dl className="grid min-w-0 grid-cols-[fit-content(35%)_minmax(0,1fr)] gap-x-5 gap-y-2 text-sm leading-relaxed [&>dt]:text-muted-foreground">
+          {!review && (
+            <>
+              <dt>{m.benefit_acquisition_label()}</dt>
+              <dd>{m.benefit_acquisition()}</dd>
+              <dt>{m.benefit_creator()}</dt>
+              <dd>
+                {creatorName ? (
+                  <PublicCredit name={creatorName} handle={creatorHandle} locale={getLocale()} />
+                ) : (
+                  m.benefit_creator_unavailable()
+                )}
+              </dd>
+            </>
+          )}
+          {!post && (
+            <>
+              <dt>{review ? m.content_edition_licence() : m.benefit_licence()}</dt>
+              <dd>{terms.source.licence}</dd>
+            </>
+          )}
+        </dl>
+      )}
     </section>
   );
 }

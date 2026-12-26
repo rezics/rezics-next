@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useId, useRef, useState } from 'react';
@@ -123,7 +124,8 @@ export const Wallet: Story = {
   render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={largeWallet} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    const code = await canvas.findByText(shortenIdentifier(walletFixtureLongOperation));
+    await expect(code).not.toBeVisible();
     await expect(canvas.getByRole('link', { name: walletFixtureLongAsset })).toBeVisible();
     const page = canvas.getByRole('heading', { name: m.economy_wallet(), level: 1 }).closest('article')!;
     await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
@@ -167,7 +169,9 @@ export const WalletLastPages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-239' })).toBeVisible();
-    await expect(canvas.getByText('fixture-operation-1')).toBeVisible();
+    const code = canvas.getByText('fixture-operation-1');
+    await userEvent.click(code.closest('details')!.querySelector('summary')!);
+    await expect(code).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.economy_next_page() })).toBeNull();
   },
 };
@@ -181,17 +185,17 @@ export const WalletPagination: Story = {
     const balancesTitle = m.economy_balances();
     const move = (section: string, direction: string) =>
       userEvent.click(within(canvas.getByRole('navigation', { name: section })).getByRole('link', { name: direction }));
-    await canvas.findByText(walletFixtureLongOperation);
+    await canvas.findByText(shortenIdentifier(walletFixtureLongOperation));
     await move(statementTitle, m.economy_next_page());
-    await expect(await canvas.findByText('fixture-operation-245')).toBeVisible();
+    await expect(await canvas.findByText('fixture-operation-245')).not.toBeVisible();
     await expect(canvas.getByRole('heading', { name: statementTitle })).toHaveFocus();
-    await expect(canvas.queryByText(walletFixtureLongOperation)).toBeNull();
+    await expect(canvas.queryByText(shortenIdentifier(walletFixtureLongOperation))).toBeNull();
     await move(balancesTitle, m.economy_next_page());
     await expect(await canvas.findByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
-    await expect(canvas.getByText('fixture-operation-245')).toBeVisible();
+    await expect(canvas.getByText('fixture-operation-245')).not.toBeVisible();
     await expect(canvas.getByRole('heading', { name: balancesTitle })).toHaveFocus();
     await move(statementTitle, m.economy_first_page());
-    await expect(await canvas.findByText(walletFixtureLongOperation)).toBeVisible();
+    await expect(await canvas.findByText(shortenIdentifier(walletFixtureLongOperation))).not.toBeVisible();
     await expect(canvas.getByRole('link', { name: 'TEST-CREDIT-011' })).toBeVisible();
   },
 };
@@ -572,10 +576,14 @@ export const ItemPurchaseReview: Story = {
 
     await userEvent.click(current.getByRole('button', { name: m.economy_review_purchase() }));
     await expect(
-      current.getByText(m.economy_purchase_terms({ amount: sellerPrice, asset: sellerAssetId })),
+      current.getByText(
+        m.economy_purchase_terms({ amount: formatEconomyAmount(getLocale(), sellerPrice, 2), asset: sellerAssetId }),
+      ),
     ).toBeVisible();
     await expect(
-      current.getByText(m.economy_purchase_terms({ amount: sellerPrice, asset: sellerAssetId })),
+      current.getByText(
+        m.economy_purchase_terms({ amount: formatEconomyAmount(getLocale(), sellerPrice, 2), asset: sellerAssetId }),
+      ),
     ).toHaveFocus();
     await userEvent.click(current.getByRole('button', { name: m.economy_back() }));
     const review = current.getByRole('button', { name: m.economy_review_purchase() });
@@ -585,7 +593,7 @@ export const ItemPurchaseReview: Story = {
     await userEvent.click(current.getByRole('button', { name: m.economy_confirm_purchase() }));
 
     const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
-    await expect(receipt.getByText(sellerTradeId)).toBeVisible();
+    await expect(receipt.getByText(shortenIdentifier(sellerTradeId))).toBeVisible();
     await expect(receipt.getByText(m.economy_completed_item())).toBeVisible();
     await expect(itemPurchaseAttempts()).toEqual([
       { listingId: sellerListingId, key: expect.stringMatching(/^"[a-f0-9-]{36}"$/), body: { revision: '1' } },

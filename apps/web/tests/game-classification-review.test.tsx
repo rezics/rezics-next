@@ -102,7 +102,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     );
     const platform = host.querySelector<HTMLElement>('[data-classification-property="schema:gamePlatform"]')!;
     const genre = host.querySelector<HTMLElement>('[data-classification-property="schema:genre"]')!;
-    expect(platform.textContent).toContain(gamePlatformId);
+    expect(platform.textContent).not.toContain(gamePlatformId);
     expect(platform.textContent).toContain('Example platform');
     expect(platform.textContent).toContain(m.candidate_rank_normal());
     expect(platform.textContent).toContain('Japanese');
@@ -123,7 +123,8 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
       expect(within(host.ownerDocument.body).getByRole('option', { name: 'Another platform Concept' })).toBeDefined(),
     );
     await act(async () => user.keyboard('{ArrowDown}{Enter}'));
-    expect(within(genre).getByText(m.game_classification_target({ id: extraPlatform }))).toBeDefined();
+    expect((picker as HTMLInputElement).value).toBe('Another platform');
+    expect(genre.textContent).not.toContain(extraPlatform);
     await click(within(genre).getByRole('button', { name: m.correction_add_reference() }));
     const addPart = within(genre).getByRole('combobox', { name: m.correction_add_part() });
     await chooseSelect(addPart, fixture.release.properties['schema:url']!.labels.en!);
@@ -144,7 +145,9 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     expect(host.textContent).toContain(m.game_classification_retained_groups({ field: genreLabel }));
     const reviewPanel = () => host.querySelector<HTMLElement>('[data-fact-review]')!;
     await waitFor(() => expect(reviewPanel()).not.toBeNull());
-    expect(reviewPanel().textContent).toContain(extraPlatform);
+    expect(reviewPanel().textContent).toContain('Another platform');
+    const exact = within(reviewPanel()).getByText(extraPlatform);
+    expect(exact.closest('details')?.open).toBe(false);
     expect(reviewPanel().textContent).toContain('French');
     expect(reviewPanel().textContent).toContain(extraUrl);
     const submit = () => within(host).getByRole('button', { name: m.facts_submit() }) as HTMLButtonElement;

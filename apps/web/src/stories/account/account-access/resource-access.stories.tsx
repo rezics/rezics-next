@@ -316,14 +316,14 @@ export const CurrentAccess: Story = {
     await userEvent.click(editor.getByRole('button', { name: m.access_review_title() }));
     const review = within(canvas.getByRole('region', { name: m.access_review_title() }));
     await expect(review.getByRole('heading', { name: m.access_review_title() })).toHaveFocus();
-    await expect(review.getByText(m.access_acting_as({ name: 'Mira' }))).toBeVisible();
+    await expect(review.getByText(m.access_acting_as({ name: 'Mira (@mira)' }))).toBeVisible();
     await expect(review.getByText('Aki')).toBeVisible();
     const current = within(review.getByRole('region', { name: m.access_review_current() }));
     const proposed = within(review.getByRole('region', { name: m.access_review_proposed() }));
-    await expect(current.getByText('collection:read', { selector: 'code' })).toBeVisible();
-    await expect(proposed.getByText('collection:update', { selector: 'code' })).toBeVisible();
+    await expect(current.getByText(m.access_permission_read())).toBeVisible();
+    await expect(proposed.getByText(m.access_permission_edit())).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.access_review_confirm() }));
-    await waitFor(() => expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved()));
+    await waitFor(() => expect(canvas.getByText(m.access_saved()).closest('[role=status]')).toBeVisible());
     const updated = await canvas.findByRole('heading', { level: 3, name: 'Aki' });
     await expect(within(updated.closest('li')!).getByText(m.access_permission_edit())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.access_add_grant() }));
@@ -334,13 +334,13 @@ export const CurrentAccess: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
     const creation = within(canvas.getByRole('region', { name: m.access_review_title() }));
     await expect(creation.getByText(m.access_active_accounts_description())).toBeVisible();
-    await expect(creation.getByText('collection:read', { selector: 'code' })).toBeVisible();
-    await expect(creation.queryByText('library.collection.owner', { selector: 'code' })).toBeNull();
+    await expect(creation.getByText(m.access_permission_read())).toBeVisible();
+    await expect(creation.queryByText('library.collection.owner')).toBeNull();
     await userEvent.click(creation.getByRole('button', { name: m.access_review_confirm() }));
     const audience = await canvas.findByRole('heading', { level: 3, name: m.access_active_accounts() });
     await expect(audience).toBeVisible();
     await expect(within(audience.closest('li')!).getByText(m.access_permission_read())).toBeVisible();
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.access_saved());
+    await expect(canvas.getByText(m.access_saved()).closest('[role=status]')).toBeVisible();
     const next = canvas.getAllByRole('button', { name: m.access_next_page() })[0]!;
     await expect(next).toBeVisible();
     await expect(next.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -362,8 +362,8 @@ export const KeepDirectPermissions: Story = {
     await userEvent.clear(canvas.getByLabelText(m.access_ends()));
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
     const proposed = within(canvas.getByRole('region', { name: m.access_review_proposed() }));
-    await expect(proposed.getByText('collection:read')).toBeVisible();
-    await expect(proposed.getByText('collection:update')).toBeVisible();
+    await expect(proposed.getByText(m.access_permission_read())).toBeVisible();
+    await expect(proposed.getByText(m.access_permission_edit())).toBeVisible();
   },
 };
 export const PermissionSelectionReview: Story = {
@@ -381,12 +381,14 @@ export const PermissionSelectionReview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
     const review = within(canvas.getByRole('region', { name: m.access_review_title() }));
     await expect(review.getByText(m.access_permission_context_accept())).toBeVisible();
+    await userEvent.click(review.getByText(m.access_identity_details()));
     await expect(review.getByText('context:accept')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_edit() }));
     await chooseValue(canvas.getByLabelText(m.access_action()), /context:adopt/);
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
     const changed = within(canvas.getByRole('region', { name: m.access_review_title() }));
     await expect(changed.getByText(m.access_permission_context_adopt())).toBeVisible();
+    await userEvent.click(changed.getByText(m.access_identity_details()));
     await expect(changed.getByText('context:adopt')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_confirm() }));
   },
@@ -414,7 +416,7 @@ export const Refused: Story = {
     await chooseValue(canvas.getByLabelText(m.access_recipient()), m.access_active_accounts());
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_title() }));
     await userEvent.click(canvas.getByRole('button', { name: m.access_review_confirm() }));
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.access_refused());
+    await expect(canvas.getByText(m.access_refused()).closest('[role=status]')).toBeVisible();
     await expect(canvas.getByText('Aki')).toBeVisible();
   },
 };
@@ -502,9 +504,10 @@ export const OrganizationGroups: Story = {
 async function inspectIdentity(element: HTMLElement, id: string) {
   const details = await openResourceDetails(element, m.access_identity_details());
   await waitFor(() => expect(details.getByText(m.access_identity_subject_id())).toBeVisible());
-  const reference = details.getByText(id, { exact: true, selector: 'dd' });
+  const reference = details.getByRole('button', {
+    name: (label) => label.startsWith(m.resource_id_copy()) && label.endsWith(id),
+  });
   await expect(reference).toBeVisible();
-  await expect(reference).toHaveClass('select-all', 'break-all');
   await expect(reference.scrollWidth).toBeLessThanOrEqual(reference.clientWidth + 1);
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(reference).not.toBeInTheDocument());

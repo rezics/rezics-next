@@ -14,6 +14,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
+import { DraftTargetLabel } from './draft-target-reading';
 import { targetChoices } from './credit-fields';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { pageText } from '../pages/data';
@@ -231,12 +232,7 @@ function statementValue(part: SnakInput, read: StatementFieldsRead, locale: stri
   }
   if (definition?.datatype === 'wikibase-item' && part.value.type === 'value') {
     const item = valueTarget(part.value.content, targets);
-    if (item)
-      return (
-        <span className="break-all">
-          {item.title} <code>{item.id}</code>
-        </span>
-      );
+    if (item) return <DraftTargetLabel chosen={item} locale={locale} />;
   }
   if (
     definition?.datatype === 'quantity' &&

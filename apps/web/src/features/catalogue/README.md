@@ -194,10 +194,11 @@ The shared statement summary projects values through `PartValue`, preserves evid
 translated normal, preferred or deprecated rank meanings without reconstructing command operands.
 
 Album, Character, People, Literary, Screen, Addon, publication and changed-fact reviews adopt
-`statement-summary.tsx` directly within the catalogue UI boundary. Released property labels and identifiers
-remain visible for the main assertion, ordered qualifiers and each original reference group, including empty
-groups; `PartValue` owns value states, time precision, calendars and uncertainty. Missing labels retain their
-property identifiers. Each reference value is labelled by its own citation number and disclosed field in
+`statement-summary.tsx` directly within the catalogue UI boundary. Lead with the released labels on the main assertion, ordered qualifiers and each original
+reference group, including empty groups. Keep names and dates in the proposed column when a person picked
+a new target. Never use draft labels as current facts or as command operands. `PartValue` owns value states,
+time precision, calendars and uncertainty. Missing labels retain their property identifiers. Keep exact
+field IDs and normal rank in the technical disclosure. Keep preferred and deprecated ranks visible. Each reference value is labelled by its own citation number and disclosed field in
 that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
 Consumers retain their profile headings, admission notices, related labels and exact
 field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact

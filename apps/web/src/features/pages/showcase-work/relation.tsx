@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
@@ -220,10 +221,11 @@ export function WorkRelation({
                 <dt>{m.value_proposal_revision({}, o)}</dt>
                 <dd>{metadata.revision}</dd>
               </div>
-              <div>
-                <dt>{m.value_proposal_release({}, o)}</dt>
-                <dd>{metadata.release}</dd>
-              </div>
+              <IdentifierDetail
+                label={m.value_proposal_release({}, o)}
+                value={metadata.release}
+                locale={value.locale}
+              />
             </dl>
           )}
           <p>

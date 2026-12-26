@@ -1,5 +1,4 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { entityPickerPeers, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 
@@ -26,15 +25,10 @@ export type ScopedTargetSearch = (
 
 type IdentifiedTarget = EntityPickerSubject & { peerIds?: string[] };
 export function distinguishTargets(items: readonly EntityPickerSubject[]): IdentifiedTarget[] {
+  const groups = entityPickerPeers(items);
   return items.map((item) => {
-    const peers = items.filter((other) => !item.title || other.title === item.title).map((other) => other.id);
-    return item.title && peers.length === 1
-      ? item
-      : {
-          ...item,
-          peerIds: peers,
-          typeLabel: [shortenIdentifier(item.id, peers), item.typeLabel].filter(Boolean).join(' · '),
-        };
+    const peers = groups.get(item.id);
+    return peers ? { ...item, peerIds: [...peers] } : item;
   });
 }
 

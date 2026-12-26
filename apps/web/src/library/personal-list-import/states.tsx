@@ -1,5 +1,5 @@
 import { PageContent } from '../../shell/page-content';
-import { ImportReturn } from './presentation';
+import { ImportReturn, ImportDetails } from './presentation';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -73,14 +73,16 @@ export function VndbRemoved({ outcomes, effects }: { outcomes: VndbOutcome[]; ef
             const effect = references.get(`${outcome.ordinal}:${kind}:${id}`);
             return (
               <li key={`${outcome.ordinal}:${kind}:${id}`} className="py-2 text-sm wrap-anywhere">
-                <p>{m.library_vndb_effect_review_id({ id })}</p>
+                <ImportDetails>
+                  <p>{m.library_vndb_effect_review_id({ id })}</p>
+                </ImportDetails>
                 <p>{outcomeLabel(outcome.status, kind)}</p>
                 {effect?.targetId ? (
                   <a
                     href={subjectHref({ id: effect.targetId, label: '' }, getLocale()).href}
                     className="underline underline-offset-2"
                   >
-                    {m.library_vndb_effect_target({ id: effect.targetId })}
+                    {m.library_archive_entry_subject()}
                   </a>
                 ) : null}
               </li>

@@ -53,7 +53,7 @@ review keeps the previous results and retries the same coordinate. A denied visi
   fence a returned local read to the current selection. Goodreads decodes bounded UTF-8 separately. VNDB reports
   its local read failure through its existing review controller. No file or command is sent on a local read failure.
 - `ImportReviewHeader` gives all personal review pages a named stage and an announced, focusable window
-  summary. The caller retains its count, coordinate and selected effects. `ImportTargetById` serves Bangumi,
+  summary. The caller retains its count, coordinate and selected effects. `ImportTargetPicker` serves Bangumi,
   AniList and MyAnimeList where manual matching is admitted, including the independent AniList label review. VNDB reads the exact search selection. Goodreads
   offers only Editions from its preview.
 - `ImportRetainedUpload` opens a private handle independently of the file preview form. AniList and Bangumi preserve their handle admission. MyAnimeList retains its format check before loading the existing evidence.

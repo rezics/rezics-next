@@ -140,6 +140,30 @@ if (!runManagementTestsInChild(import.meta.path)) {
     await confirm(page.host);
     expect(page.calls[2]!.path).toBe('/account-operations/approve');
   });
+  test('switching from a typed account to My account checks only the current viewer and requires confirmation', async () => {
+    const page = await open(<AutomatedAccountCreatePage />, { ...body });
+    const manual = page.host.querySelector<HTMLInputElement>('#automated-operator')!;
+    await flush(() => {
+      manual.closest('details')!.open = true;
+      fill(manual, operator.id);
+      fill(page.host.querySelector('#automated-handle')!, 'atlas-indexer');
+    });
+    await flush(() => page.host.querySelector<HTMLElement>('#automated-first-operator')!.click());
+    expect(manual.value).toBe('');
+    expect(manual.closest('details')!.open).toBe(false);
+    expect(page.calls).toHaveLength(0);
+    await flush(() => send(page.host));
+    expect(page.calls[0]!.body).toEqual({ operatorAccountId: human });
+    await flush(() =>
+      page.calls[0]!.resolve(
+        automatedOperatorPage(human, { id: human, kind: 'actor', handle: 'avery', displayName: 'Avery Reader' }),
+      ),
+    );
+    expect(page.host.textContent).toContain('@avery');
+    expect(page.host.querySelector<HTMLInputElement>('#automated-confirm')!.checked).toBe(false);
+    expect(page.calls).toHaveLength(1);
+  });
+
   test('invalid fields attach advice without reading the operator; native refusal and unavailable remain distinct', async () => {
     for (const status of [403, 503]) {
       const page = await open(<AutomatedAccountCreatePage />, { ...body });

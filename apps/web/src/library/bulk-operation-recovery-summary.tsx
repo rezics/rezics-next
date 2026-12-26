@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { phaseLabel } from './bulk-operation-presentation';
@@ -30,7 +31,7 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
   const statusLabel =
     state && Object.hasOwn(knownStates, state) ? knownStates[state as keyof typeof knownStates]() : null;
   const source = selectionSource?.id ?? (action === 'remove_from_collection' ? collectionId : null);
-  const sourceLabel = source ? m.library_filtered_add_source({ id: source }) : null;
+  const sourceLabel = source ? m.library_filtered_add_source() : null;
   return (
     <div className="min-w-0 space-y-1 text-sm">
       <dl className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -57,19 +58,33 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         <details className="min-w-0 text-muted-foreground">
           <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
           <p>
-            {m.bulk_operation_identity()} <code className="text-xs">{operation.id}</code>
+            {m.bulk_operation_identity()}{' '}
+            <ResourceIdentifier value={operation.id} label={m.bulk_operation_identity()} full />
           </p>
           {action === 'set_status' && state && (
             <p>
               {m.library_filtered_status_state()} <code>{state}</code>
             </p>
           )}
+          {source && (
+            <p>
+              {m.library_filtered_add_source()} <ResourceIdentifier value={source} full />
+            </p>
+          )}
+          {action === 'add_to_collection' && collectionId && (
+            <p>
+              {m.bulk_operation_collection()} <ResourceIdentifier value={collectionId} full />
+            </p>
+          )}
         </details>
-        {action === 'add_to_collection' && collectionId ? (
-          <span>
-            {m.bulk_operation_collection()} <code>{collectionId}</code>
-          </span>
-        ) : null}
+        {canLeave && action === 'add_to_collection' && collectionId && (
+          <a
+            className="ui-control inline-flex items-center underline underline-offset-4"
+            href={`/${getLocale()}/collections/${encodeURIComponent(collectionId)}`}
+          >
+            {m.bulk_operation_collection()}
+          </a>
+        )}
       </div>
       {source && canLeave ? (
         <a
@@ -78,8 +93,6 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         >
           {sourceLabel}
         </a>
-      ) : sourceLabel ? (
-        <p>{sourceLabel}</p>
       ) : null}
       {selectionSource?.filter ? (
         <details>

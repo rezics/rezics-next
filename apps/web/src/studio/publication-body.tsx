@@ -1,3 +1,5 @@
+import { RealmName, type RealmChoice } from '../community/realm-picker';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ResourceDetails } from '../resource-details';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
@@ -26,6 +28,7 @@ function useDecisionFocus() {
 /** Optional labels supplied for this exact review. IDs remain the command operands. */
 export type ArticlePublicationPresentation = Readonly<{
   destinationLabel?: string;
+  selectedRealm?: RealmChoice;
   licenceLabel?: string;
   subjectLabels?: Readonly<Record<string, string>>;
   mediaLabels?: Readonly<Record<string, string>>;
@@ -59,7 +62,16 @@ function ArticleDestination({
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="studio-help">{m.studio_account_review_destination({}, options)}</p>
         <p className="font-medium">
-          <bdi>{presentation?.destinationLabel ?? m.studio_article_unnamed_destination({}, options)}</bdi>
+          {presentation?.destinationLabel ? (
+            <bdi>{presentation.destinationLabel}</bdi>
+          ) : presentation?.selectedRealm ? (
+            <RealmName choice={presentation.selectedRealm} />
+          ) : (
+            <>
+              {m.studio_article_unnamed_destination({}, options)}{' '}
+              <ResourceIdentifier value={snapshot.boardId} label={m.studio_account_review_destination({}, options)} />
+            </>
+          )}
         </p>
       </div>
       <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -102,7 +114,7 @@ function ArticleOperands({
                       <bdi>{labels[id]}</bdi>
                     </p>
                   ) : null}
-                  <code>{id}</code>
+                  <ResourceIdentifier full value={id} label={heading} />
                 </li>
               ))}
             </ul>
@@ -175,8 +187,7 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
         <ArticleDestination snapshot={snapshot} presentation={labels} />
         <ResourceDetails label={m.studio_revision_exact({}, options)} className="studio-technical">
           <dl>
-            <dt>{m.studio_article_destination_id({}, options)}</dt>
-            <dd>{snapshot.boardId}</dd>
+            <IdentifierDetail label={m.studio_article_destination_id({}, options)} value={snapshot.boardId} />
             {labels?.licenceLabel !== undefined ? (
               <>
                 <dt>{m.studio_article_licence_value({}, options)}</dt>

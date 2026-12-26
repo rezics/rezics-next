@@ -2,9 +2,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
-import { economyHref, isPositiveUnits, isWalletRecipientHandle, walletStatementEntryHref } from './address';
-import { formatEconomyAmount } from './amount';
+import { economyHref, isWalletRecipientHandle, walletStatementEntryHref } from './address';
+import { economyAmountInput, formatEconomyAmount, parseEconomyAmount } from './amount';
 import { pendingCommand, type CommandOutcome, type WalletTransferCommand } from './commands';
 import { EconomyFacts, EconomyLink } from './frame';
 import type { WalletViewData } from './native';
@@ -59,7 +60,11 @@ export function WalletTransferForm({
   const [handle, setHandle] = useState('');
   const [candidate, setCandidate] = useState<WalletRecipient | null>(null);
   const [recipient, setRecipient] = useState<WalletRecipient | null>(null);
-  const [amount, setAmount] = useState(retained?.amount ?? '');
+  const [draft, setDraft] = useState(
+    retained?.asset === asset ? economyAmountInput(locale, retained.amount, balance.asset.scale) : '',
+  );
+  const amount = parseEconomyAmount(locale, draft, balance.asset.scale);
+  const example = economyAmountInput(locale, '1', balance.asset.scale);
   const [reviewing, setReviewing] = useState(false);
   const [receipt, setReceipt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -118,8 +123,8 @@ export function WalletTransferForm({
   function openReview(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!recipient) return;
-    if (!isPositiveUnits(amount)) {
-      setAmountError(m.economy_wallet_transfer_invalid_amount());
+    if (!amount) {
+      setAmountError(m.economy_amount_invalid({ example }));
       return;
     }
     if (BigInt(amount) > BigInt(balance.available)) {
@@ -131,7 +136,7 @@ export function WalletTransferForm({
     setFocus('heading');
   }
 
-  const insufficient = reviewing && !retained && isPositiveUnits(amount) && BigInt(amount) > BigInt(balance.available);
+  const insufficient = reviewing && !retained && amount !== null && BigInt(amount) > BigInt(balance.available);
 
   async function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,8 +144,15 @@ export function WalletTransferForm({
     const replaying = !!retained;
     let command = retained;
     if (!command) {
-      if (!reviewing || !recipient || insufficient) return;
-      command = { kind: 'transfer', asset, recipientId: recipient.id, amount, key: crypto.randomUUID() };
+      if (!reviewing || !recipient || !amount || insufficient) return;
+      command = {
+        kind: 'transfer',
+        asset,
+        recipientId: recipient.id,
+        recipientHandle: recipient.handle,
+        amount,
+        key: crypto.randomUUID(),
+      };
     }
     if (!storage.retain(command)) {
       setTransferError('storage');
@@ -183,12 +195,13 @@ export function WalletTransferForm({
       : m.economy_wallet_send();
   const recipientLabel = recipient ? (
     <RecipientIdentity recipient={recipient} />
+  ) : retained?.recipientHandle ? (
+    <span>@{retained.recipientHandle}</span>
   ) : retained ? (
-    <code>{retained.recipientId}</code>
+    <ResourceIdentifier value={retained.recipientId} locale={locale} />
   ) : null;
   const transferFeedback = transferError ? <p role="alert">{transferMessages[transferError]()}</p> : null;
-  const minorUnits = (value: string) =>
-    m.economy_amount_and_asset({ amount: formatEconomyAmount(locale, value), asset });
+  const display = (value: string) => formatEconomyAmount(locale, value, balance.asset.scale);
 
   return (
     <section
@@ -216,7 +229,7 @@ export function WalletTransferForm({
           <EconomyFacts
             entries={[
               [m.economy_wallet_recipient(), recipientLabel],
-              [m.economy_wallet_transfer_amount({ asset }), formatEconomyAmount(locale, retained?.amount ?? amount)],
+              [m.economy_wallet_transfer_amount({ asset }), display(retained?.amount ?? amount!)],
             ]}
           />
           <form className="flex flex-wrap gap-2" onSubmit={(event) => void confirm(event)}>
@@ -255,19 +268,20 @@ export function WalletTransferForm({
               <Input
                 id={amountId}
                 ref={amountControl}
-                inputMode="numeric"
+                inputMode={balance.asset.scale ? 'decimal' : 'numeric'}
+                placeholder={example}
                 required
                 aria-invalid={!!amountError}
                 aria-describedby={amountError ? amountErrorId : undefined}
-                value={amount}
+                value={draft}
                 onChange={(event) => {
-                  setAmount(event.currentTarget.value);
+                  setDraft(event.currentTarget.value);
                   setAmountError(null);
                 }}
               />
               {amountError && <FieldError id={amountErrorId}>{amountError}</FieldError>}
             </Field>
-            <EconomyFacts entries={[[m.economy_available(), minorUnits(balance.available)]]} />
+            <EconomyFacts entries={[[m.economy_available(), `${display(balance.available)} ${asset}`]]} />
             <div className="flex flex-wrap gap-2">
               <Button className="ui-control-sm" size="sm" type="submit">
                 {m.economy_wallet_review_transfer()}
