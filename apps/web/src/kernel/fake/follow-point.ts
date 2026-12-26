@@ -3,6 +3,10 @@ import { storyAccountId } from './identities';
 type Episode = { transactionId: string; audience: 'private' | 'public' };
 const episodes = new WeakMap<object, Map<string, Episode>>();
 
+export function storyFollowIsPublic(visit: object, targetId: string) {
+  return episodes.get(visit)?.get(targetId)?.audience === 'public';
+}
+
 /** Keep point reads and conditional edits on the same episode for this story visit. */
 export async function storyFollowPoint(
   visit: object,

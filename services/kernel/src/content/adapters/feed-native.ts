@@ -54,6 +54,9 @@ import type {
   FeedSourceState,
 } from '../contract/index.ts';
 
+// Only inside the authenticated Feed envelope. Guest continuations remain opaque Search cursors.
+const GUEST_OPENING = 'home-opening:';
+
 function asPlatformActor(actor: FeedActor, live: Actor): Actor {
   if (actor.kind === 'anonymous') return { kind: 'anonymous' };
   if (live.kind !== 'account' || live.accountId !== actor.accountId) throw new ProblemError('forbidden');
@@ -373,6 +376,7 @@ export function createNativeFeedPorts(
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
             const { filter, publicCatalogue } = homeDiscoverySelection(input.kind);
             const signed = actor.kind === 'account';
+            const guestOpening = !signed && input.cursor?.startsWith(GUEST_OPENING);
             const focus = input.focus ?? input.outsideFocus;
             const request = {
               representation: 'discovery-v1' as const,
@@ -383,7 +387,7 @@ export function createNativeFeedPorts(
               ...(signed && { descriptions: true }),
               ...((signed || input.publishedHomeOrder) && { sort: 'id' as const }),
               ...(focus && { text: readFeedFocus(focus) }),
-              ...(!signed && input.cursor ? { cursor: input.cursor } : {}),
+              ...(!signed && !guestOpening && input.cursor ? { cursor: input.cursor } : {}),
             };
             let replay: string | undefined;
             let positions: readonly string[] | undefined;
@@ -393,6 +397,15 @@ export function createNativeFeedPorts(
               deadline: input.deadline,
               feedIntroductions: {
                 scope: !input.global && publicCatalogue ? ('subjects' as const) : ('mixed' as const),
+                ...(!signed &&
+                  !input.cursor && {
+                    opening: {
+                      onFirst(address: string) {
+                        replay = GUEST_OPENING + address;
+                      },
+                    },
+                  }),
+                ...(guestOpening && { opening: { after: input.cursor!.slice(GUEST_OPENING.length) } }),
                 async select(ids: readonly string[]) {
                   const eligible = new Set<string>();
                   // Discovery may present 200 candidates. Each placement read is bounded to 100.

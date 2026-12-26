@@ -16,8 +16,35 @@ site header to search from another page. On a phone, the search icon opens the f
 3. Open a result and compare its credits and publication details. Use **Back** to return
    to your results with the search and page preserved.
 
+In a title search sorted by relevance, a matching work can stand for several linked
+editions. An edition with a different title can still appear on its own. Choose
+**Edition** or look up an ISBN in **Books** to find a particular printing.
+
 Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 [Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
+
+## Find a long book
+
+Suppose you remember part of a title and want a long story about stargazing without
+warfare. Start in **Books**, choose **Book** and search for the words you remember.
+
+1. Open **Length & tags** or **Filters**. In **Length**, set the **Character count**
+   minimum to `1000000` and the **Chapter count** minimum to `100`. You can also paste
+   `100 万字` into the character field. Use **Word count** for a count in words.
+2. Under **Public tags**, select **Add tag**. Find the tag for stargazing and choose
+   **Require**. Add warfare with **Exclude**. Check the classification when names
+   repeat. Select **Include narrower tags** if you want subtopics to count too.
+3. Choose **Apply**. To widen the search, remove just the exclusion above the results.
+   The title, required tag and both minimums stay in place.
+
+Both minimums include the number you enter. An entry with no recorded chapter count
+will drop out, even if one of its editions lists 105 chapters. Choose **Edition** to
+search the edition’s own counts. Counts can be estimates. Open **Contents** to check
+which chapters you can read here.
+
+The available filters depend on the type and your access to advanced search. If the
+page offers **Search books without length or tag filters**, that keeps your title
+and removes both kinds of restriction.
 
 ## Analyze this page
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover } from '@rezics/ui/cover';
@@ -28,7 +28,7 @@ import {
 } from '../contents';
 import type { GameReaderReady } from '../model';
 import { GameExternalLinks } from './external';
-import { gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
+import { GameAddonCursor, gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
 
 type Props = {
   page: GameReaderReady;
@@ -38,6 +38,7 @@ type Props = {
   release?: GameDefinitions | undefined;
   visitHref?: string | undefined;
 };
+type Pages = (string | undefined)[];
 type Group = {
   id: string;
   context: string;
@@ -50,6 +51,7 @@ type Group = {
   preview?: string | undefined;
   returning?: (GameSlot & { included?: GameSlot }) | undefined;
   owner?: GameItemAddress;
+  addonPages?: [Pages, (pages: Pages) => void] | undefined;
 };
 const names = {
   edition: 'game-content-editions',
@@ -170,7 +172,13 @@ function ContentGroup(props: Group) {
   const o = { locale: locale as never };
   const instance = useId();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [history, setHistory] = useState<(string | undefined)[]>([returning?.cursor]);
+  const localPages = useState<Pages>([returning?.cursor]);
+  const [history, setHistory] = props.addonPages ?? localPages;
+  function turnPage(pages: Pages) {
+    setHistory(pages);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
+  }
   const cursor = history.at(-1);
   const query = useQuery({
     queryKey: ['game-content', instance, id, context, locale, group, cursor],
@@ -198,6 +206,7 @@ function ContentGroup(props: Group) {
         ? m.game_included({}, o)
         : pickText(release.properties[gameMemberships[group].property]?.relation?.inverseLabels ?? {}, locale).text;
   const rows = page?.rows.slice(0, preview ? 3 : undefined);
+  const paged = !preview && (cursor || next) && page?.count?.exact && page.caughtUp;
   return (
     <section
       className="min-w-0 scroll-mt-32"
@@ -208,7 +217,7 @@ function ContentGroup(props: Group) {
       {group !== 'included' && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
           <h3
-            className="flex min-h-11 min-w-0 scroll-mt-32 items-center gap-2 font-semibold"
+            className="flex min-h-11 min-w-0 scroll-mt-32 flex-wrap items-center gap-x-2 gap-y-1 font-semibold"
             tabIndex={-1}
             ref={heading}
           >
@@ -219,7 +228,14 @@ function ContentGroup(props: Group) {
             ) : (
               title
             )}
-            {page && <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />}
+            {page &&
+              (paged && page.count ? (
+                <span className="text-sm font-normal text-muted-foreground">
+                  {m.game_page_count({ shown: page.rows.length, total: page.count.value }, o)}
+                </span>
+              ) : (
+                <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
+              ))}
           </h3>
           {editable && <Creation group={group} id={id} locale={locale} />}
         </div>
@@ -267,16 +283,16 @@ function ContentGroup(props: Group) {
       {!preview && (cursor || next) && (
         <div className="flex flex-wrap gap-2 py-2">
           {history.length > 1 ? (
-            <Button variant="outline" onClick={() => setHistory(history.slice(0, -1))}>
+            <Button variant="outline" onClick={() => turnPage(history.slice(0, -1))}>
               {m.album_tracks_previous({}, o)}
             </Button>
           ) : cursor ? (
-            <Button variant="outline" onClick={() => setHistory([undefined])}>
+            <Button variant="outline" onClick={() => turnPage([undefined])}>
               {m.work_parts_restart({}, o)}
             </Button>
           ) : null}
           {next && (
-            <Button variant="outline" onClick={() => setHistory([...history, next].slice(-9))}>
+            <Button variant="outline" onClick={() => turnPage([...history, next].slice(-9))}>
               {m.work_parts_more({}, o)}
             </Button>
           )}
@@ -295,12 +311,16 @@ export function GameContent({
   visitHref,
   preview,
   href,
-}: Props & { preview?: boolean; href?: string | undefined }) {
+  children,
+}: Props & { children?: ReactNode; preview?: boolean; href?: string | undefined }) {
   const { subject } = page.public;
   const label = pickText(subject.labels, locale).text;
   const { id, context, type } = subject;
   const origin = gameOrigin({ id, label, context }, locale, realm, visitHref, !preview);
   const returning = gameReturnAt(visitHref);
+  const addonPages = useState<Pages>([
+    returning?.group === 'arc' || returning?.group === 'addon' ? returning.cursor : undefined,
+  ]);
   return (
     <div data-slot="game-content" className="min-w-0 space-y-4">
       {preview && (
@@ -311,36 +331,43 @@ export function GameContent({
         />
       )}
       {release && (
-        <>
-          <WorkConnections
-            id={id}
-            type={type}
-            label={label}
-            locale={locale}
-            context={context}
-            realm={realm}
-            release={release}
-            digest={page.digest}
-            spoiler={spoiler}
-            only="rezics:gamePart"
-          />
-          {(['edition', 'bundle', 'addon'] as const).map((group) =>
-            gameMembershipAdmitted(release, group, type) ? (
-              <ContentGroup
-                key={group}
-                {...{ group, id, context, locale, realm, release, spoiler, origin }}
-                preview={preview ? href : undefined}
-                returning={returning?.group === group ? returning : undefined}
-              />
-            ) : null,
-          )}
-        </>
+        <WorkConnections
+          id={id}
+          type={type}
+          label={label}
+          locale={locale}
+          context={context}
+          realm={realm}
+          release={release}
+          digest={page.digest}
+          spoiler={spoiler}
+          only="rezics:gamePart"
+          currentHref={visitHref}
+        />
       )}
+      <GameAddonCursor value={addonPages[0].at(-1)}>{children}</GameAddonCursor>
+      {release &&
+        (['edition', 'bundle', 'addon'] as const).map((group) =>
+          gameMembershipAdmitted(release, group, type) ? (
+            <ContentGroup
+              key={group}
+              {...{ group, id, context, locale, realm, release, spoiler, origin }}
+              preview={preview ? href : undefined}
+              addonPages={group === 'addon' ? addonPages : undefined}
+              returning={returning?.group === group ? returning : undefined}
+            />
+          ) : null,
+        )}
     </div>
   );
 }
 
-export function GameContents({ source, reader, ...props }: Props & { source: object; reader: string | null }) {
+export function GameContents({
+  source,
+  reader,
+  children,
+  ...props
+}: Props & { source: object; reader: string | null; children: ReactNode }) {
   const { page, locale, realm, spoiler } = props;
   const { subject, related } = page.public;
   const reading = useSubjectCommunityReading({
@@ -357,17 +384,18 @@ export function GameContents({ source, reader, ...props }: Props & { source: obj
       locale,
     ]),
   });
-  if (!reading.available || !page.admitted || page.public.account) return null;
+  if (!reading.available || !page.admitted || page.public.account) return children;
   return (
-    <div key={reading.key} className="min-w-0 max-w-3xl space-y-6">
-      <GameContent {...props} />
+    <div key={reading.key} className="group/game-contents min-w-0 max-w-3xl space-y-6">
       <GameExternalLinks
         subject={subject}
         locale={locale}
         fields={page.destinationFields ?? []}
         current={reading.isCurrent}
         contents={{ spoiler, related }}
-      />
+      >
+        <GameContent {...props}>{children}</GameContent>
+      </GameExternalLinks>
     </div>
   );
 }

@@ -64,6 +64,13 @@ the direct limit, rollback and source order.
    source. Keep indexed workspace proportional to input and total work within `O(N log N)`.
    Avoid rescanning or sorting the growing prefix.
 
+For an original Book, each fresh [candidate page](hosted-version-release-candidate.ts)
+also groups its canonical pins for the [private estimate](manuscript-store.md#published-estimates).
+The progress field `candidate.chapterCount` still describes chapter placements. Ten placements
+of one document add ten uses and contribute at most one chapter to the reader’s estimate.
+The authority pass includes alternatives and collapses repeated targets, so it cannot recover
+these use counts.
+
 Lock an existing stage before the catalogue, including on repeated start. Serialize initial
 creation at the catalogue. Fresh append, freeze, source steps and seal compare the pinned
 draft and publication before changing their respective frontiers. Progress can describe an
@@ -115,6 +122,10 @@ IDs, checked and total counts, `restartRequired` and a nullable `publicationId`.
    language selection, pointer change, receipt, publication event and commit. The final
    transaction performs no chapter reads, candidate rebuild or foreign checkout. Only
    `activated` supplies a publication ID.
+5. In that same commit, [install the original estimate](hosted-manuscript-estimate-activate.sql)
+   only for the matching generation, final sequence and full canonical occurrence count.
+   Missing coverage clears the previous summary. Retrying an authority pass leaves the built
+   estimate private. Replaying an activation cannot reinstall a superseded estimate.
 
 [Activation](hosted-publication-activation.ts) locks the stage before activation and candidate
 work, as cleanup does. Both stage and candidate must be sealed. PostgreSQL compares the stage
@@ -160,6 +171,8 @@ and allows later keys to proceed. Resume at the retained frontier. A DBOS retry 
 [Unsealed cleanup](hosted-publication-staging-cleanup.ts) shares one row budget across
 language rows, candidates, inputs and targets of cancelled, expired or failed stages. Retain
 the full target key for replay. [Sealed reclamation](hosted-title-lifecycle.md#cancelled-sealed-book-candidate-reclamation)
-requires the terminal claim and original expiry. Preserve published generations and namespaces,
+requires the terminal claim and original expiry. The final generation phase drains the
+candidate’s manuscript pins and private summary within the remaining row budget before
+deleting the generation. Preserve published generations and namespaces,
 stage records and receipts. [Retention cases](../../test/content/hosted-publication-retention.test.ts)
 cover a completed prefix, pins, interruption and replay.

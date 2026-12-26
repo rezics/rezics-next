@@ -61,12 +61,14 @@ export function ConnectedPermissions({
   scopes,
   label,
   overview,
+  granted = false,
   action,
   showExplanation = true,
 }: {
   scopes: string[];
   label: string;
   overview?: boolean;
+  granted?: boolean;
   showExplanation?: boolean;
   action?: ReviewAction | undefined;
 }) {
@@ -114,7 +116,9 @@ export function ConnectedPermissions({
               : m.auth_connected_unrecognized({ count: unknown.length })}
           </p>
           {showExplanation ? (
-            <p className="text-sm text-muted-foreground">{m.auth_connected_unrecognized_detail()}</p>
+            <p className="text-sm text-muted-foreground">
+              {granted ? m.auth_connected_unrecognized_granted() : m.auth_connected_unrecognized_detail()}
+            </p>
           ) : null}
           {action ? (
             <ul aria-labelledby={warningId} className="grid divide-y">

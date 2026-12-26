@@ -117,6 +117,8 @@ const primary = subject(book.id, 'schema:Book', book.label, [
   bookStatement('schema:datePublished', date('2014-09-18')),
   bookStatement('schema:inLanguage', 'ja'),
   bookStatement('schema:wordCount', quantity(128400)),
+  bookStatement('rezics:characterCount', quantity(642000)),
+  bookStatement('rezics:chapterCount', quantity(15)),
   bookStatement('schema:genre', bookId(20)),
   bookStatement('schema:keywords', bookId(21)),
   bookStatement('wdt:P179', bookSeries.id, position(1)),
@@ -198,6 +200,9 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
     bookStatement('schema:datePublished', date(published)),
     bookStatement('schema:inLanguage', language),
     bookStatement('schema:isbn', isbn),
+    ...(index === 2
+      ? [bookStatement('rezics:characterCount', quantity(687300)), bookStatement('rezics:chapterCount', quantity(16))]
+      : []),
     ...(pages ? [bookStatement('schema:numberOfPages', quantity(pages))] : []),
     ...(language === 'en'
       ? [bookStatement('schema:translator', bookTranslator.id, [snak('schema:inLanguage', language)])]

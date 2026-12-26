@@ -397,9 +397,9 @@ export const CommunityReviewDisclosure: Story = {
     await userEvent.click(trigger);
     const body = within(context.canvasElement.ownerDocument.body);
     const author = within(await body.findByRole('dialog', { name }));
-    const follow = `${m.library_follow()} · ${m.library_visibility_private()}`;
+    const follow = m.library_follow_privately();
     await userEvent.click(await author.findByRole('button', { name: follow }));
-    await author.findByText(m.library_following());
+    await body.findByRole('dialog', { name: `${m.library_follow_manage()}: @${atlasShowcaseReviewer.handle}` });
     await userEvent.click(await author.findByRole('button', { name: m.library_follow_unfollow() }));
     await expect(await author.findByRole('button', { name: follow })).toBeEnabled();
     await userEvent.keyboard('{Escape}');

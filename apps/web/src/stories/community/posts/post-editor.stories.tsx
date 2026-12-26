@@ -71,6 +71,11 @@ const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await expect(composer.queryByRole('button', { name: m.board_preview_board() })).toBeNull();
   await waitFor(() => expect(editor).toHaveFocus());
   await expect(send).toBeDisabled();
+  const list = canvasElement.querySelector(`ol#thread-${conversationDiscussion.id}`)!;
+  const posts = [conversationDiscussion.firstPost, ...conversationDiscussionReplies];
+  await expect(Array.from(list.children, (item) => item.querySelector('[id^="post-"]')?.id)).toEqual(
+    posts.map((post) => `post-${post.id}`),
+  );
 };
 const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const { composer, editor, send } = await replyControls(canvasElement);

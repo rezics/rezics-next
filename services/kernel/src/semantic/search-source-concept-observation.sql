@@ -14,10 +14,10 @@ SELECT concept.type AS concept_type,
        EXISTS (
          SELECT 1 FROM semantic.search_selected membership
          WHERE membership.route=input.route AND membership.subject_id=input.concept_id
-           AND membership.active AND membership.relation
+           AND membership.active
            AND membership.property='skos:inScheme' COLLATE "C"
-           AND membership.body #>> '{value,type}'='value'
-           AND membership.body #>> '{value,content}' COLLATE "C"=input.scheme_id::text COLLATE "C"
+           AND membership.body->'value'->>'type'='value'
+           AND (membership.body->'value'->>'content') COLLATE "C"=input.scheme_id::text COLLATE "C"
        ) AS member
 FROM input
 LEFT JOIN semantic.subject concept ON concept.route=input.route AND concept.subject_id=input.concept_id
