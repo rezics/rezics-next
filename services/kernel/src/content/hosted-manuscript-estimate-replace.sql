@@ -8,15 +8,13 @@ WITH grouped AS (
 ), installed AS (
   INSERT INTO content.hosted_manuscript_pin
     (route,catalogue_id,document_id,revision_id,selection_id,uses,restricted,counted)
-  SELECT :route::integer,:catalogue_id::uuid,document_id,revision_id,:publication_id::uuid,uses,false,counted
+  SELECT :route::integer,:catalogue_id::uuid,document_id,revision_id,:generation_id::uuid,uses,false,counted
   FROM grouped
-  ON CONFLICT (route,catalogue_id,document_id,revision_id) DO UPDATE SET
-    selection_id=excluded.selection_id,uses=excluded.uses,restricted=false,counted=excluded.counted
   RETURNING document_id,revision_id,counted
 )
 INSERT INTO content.hosted_manuscript_estimate
   (route,catalogue_id,selection_id,publication_id,chapter_count,character_count,word_count,missing_character_count,missing_word_count)
-SELECT :route,:catalogue_id,:publication_id,:publication_id,
+SELECT :route,:catalogue_id,:generation_id,:publication_id::uuid,
        count(*),coalesce(sum(r.character_count_v1),0),coalesce(sum(r.word_count_v1),0),
        count(*)-count(r.character_count_v1),count(*)-count(r.word_count_v1)
 FROM installed p

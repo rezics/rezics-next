@@ -10,10 +10,16 @@ import { formatMinorAmount } from '../../../checkout/money';
 import {
   subjectOfferFixture,
   postSubjectOffer,
+  prepareOfferCheck,
   unavailableOffersSubjectId,
   subjectOffersStoryPage,
   type SubjectPurchaseStoryState,
 } from '../../../kernel/fake/subject-offers';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { bookSparse } from '../../../kernel/fixtures/book-showcase';
+import { purchaseSubjectId } from '../../../kernel/fake/purchase-subject';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, pagePaths, pageReady } from '../../page';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { sessionQuery } from '../../../session/query';
@@ -29,14 +35,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const StoryState = createContext<SubjectPurchaseStoryState>('ready');
 function PublicExample({ locale }: SubjectPurchaseContext) {
-  const state = useContext(StoryState);
-  const [continued, setContinued] = useState(false);
+  const initial = useContext(StoryState);
+  const [state, setState] = useState(initial);
   return (
     <SubjectOffersView
-      page={subjectOffersStoryPage(continued ? 'next-page' : state)}
+      page={subjectOffersStoryPage(state)}
       locale={locale}
-      onNext={() => setContinued(true)}
-      {...(continued || state === 'cursor-error' ? { onRestart: () => setContinued(false) } : {})}
+      checked={initial !== state}
+      onNext={() => setState('next-page')}
+      onRetry={() => setState(state === 'preparing' ? 'empty' : 'ready')}
+      {...(state === 'next-page' || state === 'cursor-error' ? { onRestart: () => setState('ready') } : {})}
     />
   );
 }
@@ -112,6 +120,61 @@ export const PartialPreparing: Story = { render: () => <PurchaseStory state="par
 export const DeniedSignedIn: Story = { render: () => <PurchaseStory state="denied" signedIn /> };
 export const Unavailable: Story = { render: () => <PurchaseStory state="unavailable" /> };
 export const CursorError: Story = { render: () => <PurchaseStory state="cursor-error" /> };
+function prepareSparseBook() {
+  const closeBook = prepareBookShowcase('sparse');
+  const closeOffers = prepareOfferCheck(bookSparse.id);
+  return () => {
+    closeOffers();
+    closeBook();
+  };
+}
+
+async function findOfferCheck({ canvasElement }: { canvasElement: HTMLElement }) {
+  await pageReady({ canvasElement });
+  return within(canvasElement).findByRole('button', { name: m.subject_purchase_check() });
+}
+
+export const SparseBook: Story = {
+  name: 'A guest checks for offers on a sparse book',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={subjectHref(bookSparse, getLocale()).href}
+      prepareFixture={prepareSparseBook}
+      ratingsFixture="subject-ratings-empty"
+    />
+  ),
+  async play(context) {
+    await expect(await findOfferCheck(context)).toBeVisible();
+  },
+};
+
+const preparePaidBook = () => prepareOfferCheck(purchaseSubjectId);
+export const CheckAgainInteraction: Story = {
+  name: 'Interaction · Check again before reviewing a paid edition',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} prepareFixture={preparePaidBook} />,
+  async play(context) {
+    const check = await findOfferCheck(context);
+    const offers = within(check.closest<HTMLElement>('[data-slot="subject-purchase"]')!);
+    await expect(offers.queryByRole('status')).toBeNull();
+    check.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await offers.findByText(m.subject_purchase_preparing())).toBeVisible();
+    await expect(offers.queryByRole('link')).toBeNull();
+    await expect(offers.queryByText(m.offer_buy())).toBeNull();
+    const retry = offers.getByRole('button', { name: m.subject_purchase_retry() });
+    await expect(retry).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await offers.findByRole('link', { name: m.subject_purchase_native() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/offers/${subjectOfferFixture.id}`,
+    );
+    await waitFor(() => expect(offers.getByText(m.benefit_heading())).toBeVisible());
+    await expect(offers.queryByText(m.subject_purchase_preparing())).toBeNull();
+  },
+};
+
 async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement }) {
   const page = subjectOffersStoryPage('long-title');
   if (page.kind !== 'ready') throw new Error('Expected illustrative offers');

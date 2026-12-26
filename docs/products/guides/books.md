@@ -18,6 +18,14 @@ To browse without a title, [try a topic in Books](../personal/feeds.md#try-a-top
 3. If a credit disagrees with your copy, check [Sources](../knowledge/sources.md).
    Compare the printings before you [suggest a correction](../knowledge/wiki.md).
 
+Suppose the online serial and the paperback share a title. Open the work and select
+**Choose an edition**. Check the language and the contents before you start reading.
+An extra chapter might appear only in the paperback. Save each edition you want to
+return to. If two authors used the same title, check the author before choosing a book.
+
+Looking for a long serial? [Combine a title, length and tags](../knowledge/search.md#find-a-long-book)
+or [correct a missing count](../knowledge/wiki.md#update-a-book-count) on the entry you know.
+
 ## Compare the chapters in two editions
 
 From the work, open **Editions**. Choose two or three editions, select **Compare**, then

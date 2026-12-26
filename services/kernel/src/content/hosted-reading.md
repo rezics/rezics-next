@@ -36,10 +36,11 @@ For example, a mixed Chinese and English release can still report its character 
 See [snapshot and update costs](manuscript-store.md#published-estimates).
 
 The entire estimate is absent for an explicit revision, a draft, a Post catalogue, no eligible
-chapters, a mixed canonical Post selection or an unmeasured release. A staged activation clears
-the preceding estimate. A new direct selection can establish another. The current opening and
-publication must still pass the closing read. The numbers describe this original alone and never
-update a referenced Subject or its manual facts.
+chapters, a mixed canonical Post selection or a release without complete coverage. Both direct
+publication and [prepared activation](hosted-preparation.md#activate-a-candidate) can establish
+a complete estimate. A restriction, restoration or erasure can change the numbers at the same
+publication ID. The current opening and publication must still pass the closing read. The
+numbers describe this original alone and never update a referenced Subject or its manual facts.
 
 ### Open an occurrence
 

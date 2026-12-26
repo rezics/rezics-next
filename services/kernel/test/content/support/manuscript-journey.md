@@ -5,10 +5,10 @@ The [private author API](../../../src/content/manuscript.md) owns document heads
 These scenarios follow the same document from a private edit through a public link. They use
 independently generated text so each exact revision, digest and paragraph can be distinguished.
 
-Run the four selectors together from `services/kernel` on a migrated Kernel candidate.
+Run these selectors together from `services/kernel` on a migrated Kernel candidate.
 
 ```sh
-bun scripts/check.ts --tests-only test/content/manuscript-journey.test.ts test/content/manuscript-journey-reuse.test.ts test/content/manuscript-journey-readers.test.ts test/content/hosted-gamebook.test.ts
+bun scripts/check.ts --tests-only test/content/manuscript-journey.test.ts test/content/manuscript-journey-reuse.test.ts test/content/manuscript-journey-readers.test.ts test/content/hosted-gamebook.test.ts test/content/hosted-manuscript-estimate.test.ts
 ```
 
 - [Authoring](../manuscript-journey.test.ts) uses a writer with only manuscript scopes. Its disposable
@@ -17,6 +17,10 @@ bun scripts/check.ts --tests-only test/content/manuscript-journey.test.ts test/c
   to distinguish Book identity from routing and authorship.
 - [Publication and reuse](../manuscript-journey-reuse.test.ts) checks an unpublished opening and a
   deliberately created private Post. Two occurrences share one grant. A second Book cannot use it.
+- [Prepared estimates](../hosted-manuscript-estimate.test.ts) uses 513 placements to cross the
+  direct limit with repeated pins. It covers page replay, an authority restart, point replacement,
+  an exact hold and reversal. A separate case expires an unused sibling after activation and
+  checks the cleanup claim against that candidate’s pins.
 - [Gamebook publication](../hosted-gamebook.test.ts) keeps an entry across a prepared release and a
   point correction. Missing destinations and a translation that redirects the same option must leave
   that release current. A later reading-only subset must preserve both historical entries.

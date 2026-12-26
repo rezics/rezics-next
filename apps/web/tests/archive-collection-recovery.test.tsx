@@ -19,7 +19,7 @@ import {
   type RecoveryStatus,
 } from '../src/library/archive-collection-recovery/contract';
 import type { CollectionTypeOption } from '../src/library/collection-presentation';
-import { makeReviewBody } from '../src/library/archive-collection-recovery/selection';
+import { makeReviewBody, reviewOccurrences } from '../src/library/archive-collection-recovery/selection';
 import type { ReceivingCollectionReadback } from '../src/library/archive-collection-recovery/readback';
 import { emptyReceivingReadWindow } from '../src/library/archive-collection-recovery/receiving-window';
 import type { RecoveryVisit } from '../src/library/archive-collection-recovery/visit';
@@ -607,8 +607,9 @@ test('empty and over-limit files remain local without a read or native upload', 
 });
 
 async function chooseCurrentTarget(host: HTMLElement) {
+  const group = m.library_archive_recovery_mapping_positions({ positions: '1 and 2' });
   const input = [...host.querySelectorAll('input')].find(
-    (item) => item.getAttribute('aria-label') === m.library_copy_edition(),
+    (item) => item.getAttribute('aria-label') === m.library_copy_edition() + ' · ' + group,
   );
   expect(input).toBeTruthy();
   const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
@@ -704,10 +705,11 @@ test('mounted recovery navigates independent native windows, revises selection, 
     await click(button(view.host, m.library_archive_recovery_first_page()));
     rows = [...view.host.querySelectorAll('input[type=checkbox][aria-label]')];
     expect(rows[0]?.checked).toBe(true);
-    expect(view.host.textContent).toContain(m.library_archive_recovery_selection_count({ count: 2, maximum: 1000 }));
+    const count = m.library_archive_recovery_selection_count({ count: 2, maximum: '1,000' });
+    expect(view.host.textContent).toContain(count);
     await click(button(view.host, m.library_archive_recovery_open_review()));
     await click(button(view.host, m.library_archive_recovery_edit_selection()));
-    expect(view.host.textContent).toContain(m.library_archive_recovery_selection_count({ count: 2, maximum: 1000 }));
+    expect(view.host.textContent).toContain(count);
     await click(button(view.host, m.library_archive_recovery_open_review()));
     await chooseCurrentTarget(view.host);
     await click(button(view.host, m.library_archive_recovery_review_action()));
@@ -726,7 +728,9 @@ test('mounted recovery navigates independent native windows, revises selection, 
     expect((reviewed.body as { presentationKind?: string | null }).presentationKind).toBeNull();
     expect(reviewed.body.mappings).toEqual([{ sourceSubjectId: subjectId, targetSubjectId: targetId }]);
     expect(view.host.textContent).toContain(m.library_archive_recovery_new_private_destination());
-    expect(view.host.textContent).toContain(m.library_archive_recovery_mapping_current({ id: target.title }));
+    expect(view.host.textContent).toContain(
+      m.library_archive_recovery_mapping_current({ id: [target.title, target.typeLabel, target.year].join(' · ') }),
+    );
     const confirmation = view.host.querySelector('input[type=checkbox]')!;
     await click(confirmation);
     await click(button(view.host, m.library_archive_recovery_apply_action()));
@@ -1180,6 +1184,22 @@ test('presentation outcomes stay separate from complete membership in all four n
   } finally {
     await act(async () => root.unmount());
   }
+});
+
+test('an occurrence missing its order remains visible without inheriting a match from the same Subject', () => {
+  const missing: RecoveryOccurrence = {
+    ...secondOccurrence,
+    orderKey: '',
+    orderPresent: false,
+    orderState: 'unsupported',
+  };
+  const selected = new Map([firstOccurrence, missing].map((row) => [row.sourceOccurrenceId, row]));
+  const { ordered, groups } = reviewOccurrences(selected);
+  expect(ordered.map(({ row, source }) => [row.note, source])).toEqual([
+    [missing.note, null],
+    [firstOccurrence.note, subjectId],
+  ]);
+  expect(groups.get(subjectId)?.map((item) => item.number)).toEqual([2]);
 });
 
 test('canonical review keeps duplicate occurrences and treats omitted and null presentation as mixed', () => {
