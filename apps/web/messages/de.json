@@ -1322,6 +1322,8 @@
   "board_watch_start": "Neue Diskussionen verfolgen",
   "board_watch_stop": "Nicht mehr verfolgen",
   "board_watch_unavailable": "Der Verfolgungsstatus ist derzeit nicht verfügbar.",
+  "book_related_all": "Alle verwandten Werke",
+  "book_related_browse": "Nach Beziehung durchsuchen",
   "book_overview_author_book": "{count} Buch",
   "book_overview_author_books": "{count} Bücher",
   "book_overview_author_follower": "{count} Follower",

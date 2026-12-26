@@ -1,4 +1,10 @@
-import { documentRead, planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import {
+  relatedWorkProperties,
+  documentRead,
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+} from '@rezics/composition';
 import type { PublicFigure } from './subject-ratings';
 import { originalLanguage } from '../../subject/language';
 import { keepSearch, subjectHref } from '../../subject/subject-href';
@@ -17,7 +23,11 @@ import { isRecord, pageText } from './shared';
 export function pageRelationProperties(page: SubjectPageData): string[] {
   const reads = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page)).reads;
   const planned = Object.values(reads).flatMap((read) =>
-    read.kind === 'links' || read.kind === 'relations' ? [read.property] : [],
+    read.kind === 'links' || read.kind === 'relations'
+      ? [read.property]
+      : read.kind === 'relatedWorks'
+        ? [...relatedWorkProperties]
+        : [],
   );
   const statements = subjectBody(page)?.subject.statements ?? {};
   const disclosed = Object.entries(statements).flatMap(([property, rows]) =>
@@ -28,7 +38,15 @@ export function pageRelationProperties(page: SubjectPageData): string[] {
       ? [property]
       : [],
   );
-  return [...new Set([...planned, ...disclosed])];
+  return [
+    ...new Set([
+      ...planned,
+      ...disclosed,
+      ...(page.document.content[0]?.type === 'RelatedWorks'
+        ? (page.streams?.entries.map(({ property }) => property) ?? [])
+        : []),
+    ]),
+  ];
 }
 
 /** The subject's label, chosen with the same fallback the page heading uses. */

@@ -1322,6 +1322,8 @@
   "board_watch_start": "新しい議論をウォッチ",
   "board_watch_stop": "ウォッチを停止",
   "board_watch_unavailable": "現在ウォッチ状態を取得できません。",
+  "book_related_all": "関連作品をすべて見る",
+  "book_related_browse": "関係別に見る",
   "book_overview_author_book": "著書 {count} 冊",
   "book_overview_author_books": "著書 {count} 冊",
   "book_overview_author_follower": "フォロワー {count} 人",

@@ -1322,6 +1322,8 @@
   "board_watch_start": "追蹤新的討論",
   "board_watch_stop": "停止追蹤",
   "board_watch_unavailable": "目前無法取得追蹤狀態。",
+  "book_related_all": "所有相關作品",
+  "book_related_browse": "依關係瀏覽",
   "book_overview_author_book": "{count} 本書",
   "book_overview_author_books": "{count} 本書",
   "book_overview_author_follower": "{count} 人追蹤",

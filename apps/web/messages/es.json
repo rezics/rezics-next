@@ -1322,6 +1322,8 @@
   "board_watch_start": "Seguir nuevas conversaciones",
   "board_watch_stop": "Dejar de seguir",
   "board_watch_unavailable": "El estado de seguimiento no está disponible ahora.",
+  "book_related_all": "Todas las obras relacionadas",
+  "book_related_browse": "Explorar por relación",
   "book_overview_author_book": "{count} libro",
   "book_overview_author_books": "{count} libros",
   "book_overview_author_follower": "{count} seguidor",

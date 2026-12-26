@@ -1,5 +1,8 @@
 import {
   PAGE_GLOBAL_CONTEXT,
+  publicRelatedWorkStatement,
+  rankRelatedWorks,
+  relatedWorkProperties,
   definedViews,
   profileDigest,
   resolveView,
@@ -45,7 +48,7 @@ import {
   isBookShowcase,
 } from '../fixtures/book-showcase';
 import { authorAvatar, authorBanner, profileArtwork } from '../fixtures/profile-artwork';
-import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
+import { atlasAuthorFollowerCount, atlasRelatedBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
@@ -89,6 +92,7 @@ export type BookScenario =
   | 'entry-history'
   | 'sparse'
   | 'failure'
+  | 'related-unavailable'
   | 'about-retry'
   | 'summary-withdrawn'
   | 'summary-sources'
@@ -435,6 +439,7 @@ export function bookShowcasePage(
     member?: boolean;
     limited?: boolean;
     failEditions?: boolean;
+    failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
     sort?: SubjectThreadSort;
@@ -504,6 +509,52 @@ export function bookShowcasePage(
     }
     if (options.failEditions && node === 'editions') {
       reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
+      continue;
+    }
+    if (read.kind === 'relatedWorks') {
+      if (options.failRelated) {
+        reads[key] = { status: 503, body: { code: 'dependency_unavailable' } };
+        continue;
+      }
+      const parents = new Set<string>();
+      const candidates = relatedWorkProperties.flatMap((property) =>
+        [false, true].flatMap((inverse) =>
+          relationRows(id, property, inverse, locale).flatMap(({ summary, statement }) => {
+            if (!publicRelatedWorkStatement(statement)) return [];
+            if (read.preview && !inverse && property === 'rezics:sideStoryOf') parents.add(summary.id);
+            return [
+              {
+                summary,
+                reason: {
+                  property,
+                  direction: inverse ? ('in' as const) : ('out' as const),
+                  holder: inverse ? summary.id : id,
+                  statement: statement.id,
+                },
+              },
+            ];
+          }),
+        ),
+      );
+      const rows = rankRelatedWorks(id, candidates, parents);
+      const scope = [id, context.id, resolved.key, node, view, locale].join(':');
+      const offset = read.cursor ? addressByCursor.get(read.cursor) : undefined;
+      if (read.cursor && offset?.scope !== scope) {
+        reads[key] = { status: 409, body: { code: 'stale_cursor' } };
+        continue;
+      }
+      const page = windowOf(rows, read.limit, node, read.cursor, scope);
+      const previous =
+        offset && offset.offset > read.limit ? opaqueCursor(scope, node, offset.offset - read.limit) : null;
+      reads[key] = {
+        status: 200,
+        body: {
+          items: page.rows.map(({ additional, ...row }) =>
+            additional && !read.preview ? { ...row, additional } : row,
+          ),
+          ...(read.preview ? { more: !!page.next, next: null } : { next: page.next, previous }),
+        },
+      };
       continue;
     }
     if (read.kind === 'links' || read.kind === 'relations') {
@@ -606,6 +657,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
       failEditions,
+      failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
       withdrawEditionWork: visit.scenario === 'stale-edition-work' && target.subject === staleComparisonEdition.id,
       ...(target.sort ? { sort: target.sort } : {}),
@@ -1021,7 +1073,7 @@ export const routes: FakeRoute[] = [
         selected.failed = true;
         return { status: 503, code: 'overloaded' };
       }
-      const sample = atlasSimilarBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
+      const sample = atlasRelatedBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
       if (!sample) {
         const id = match?.[1];
         if (!id || !isBookShowcase(id) || !emptyCommunity(id)) return;

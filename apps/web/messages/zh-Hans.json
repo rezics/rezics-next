@@ -1322,6 +1322,8 @@
   "board_watch_start": "关注新的讨论",
   "board_watch_stop": "停止关注",
   "board_watch_unavailable": "目前无法获取关注状态。",
+  "book_related_all": "所有相关作品",
+  "book_related_browse": "按关系浏览",
   "book_overview_author_book": "{count} 本书",
   "book_overview_author_books": "{count} 本书",
   "book_overview_author_follower": "{count} 人关注",

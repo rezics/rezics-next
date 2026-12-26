@@ -1322,6 +1322,8 @@
   "board_watch_start": "새 토론 구독",
   "board_watch_stop": "구독 중지",
   "board_watch_unavailable": "지금은 구독 상태를 사용할 수 없습니다.",
+  "book_related_all": "관련 작품 모두 보기",
+  "book_related_browse": "관계별로 보기",
   "book_overview_author_book": "저서 {count}권",
   "book_overview_author_books": "저서 {count}권",
   "book_overview_author_follower": "팔로워 {count}명",

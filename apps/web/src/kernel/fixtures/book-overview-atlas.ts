@@ -11,7 +11,7 @@ export const atlasAuthorBiography = fromPlainText(
 export const atlasAuthorBookCount = 68;
 export const atlasAuthorFollowerCount = 275;
 
-export const atlasSimilarBooks = [
+export const atlasRelatedBooks = [
   { ordinal: 6801, title: 'A City Drawn in Rain', mean: 8.44, count: 6174 },
   { ordinal: 6802, title: 'The Copper Orchard', mean: 7.68, count: 18026 },
   { ordinal: 6803, title: 'The Lantern Index', mean: 8.36, count: 6529 },

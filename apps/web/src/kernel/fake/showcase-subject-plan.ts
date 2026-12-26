@@ -5,6 +5,7 @@ import {
   projectCreditDirectory,
   selectSubjectStream,
   singleCreditStream,
+  relatedWorkDirectory,
   subjectStreams,
   type CompositionDocument,
   type PageContext,
@@ -34,6 +35,7 @@ export function createShowcaseSubjectPlan(release: Release, digest: string) {
             context.continuation?.node,
             item.relationCounts,
             singleCreditStream(document),
+            relatedWorkDirectory(document),
           );
     const selectedNode = streams?.selected ?? context.continuation?.node;
     const plan = planReads(platformRegistry, document, { ...context, stream: selectedNode });

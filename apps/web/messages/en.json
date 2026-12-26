@@ -1322,6 +1322,8 @@
   "board_watch_start": "Watch new discussions",
   "board_watch_stop": "Stop watching",
   "board_watch_unavailable": "Watch status is unavailable right now.",
+  "book_related_all": "All related works",
+  "book_related_browse": "Browse by relationship",
   "book_overview_author_book": "{count} book",
   "book_overview_author_books": "{count} books",
   "book_overview_author_follower": "{count} follower",
