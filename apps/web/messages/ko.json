@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "결과를 알 수 없습니다. 추가 변경은 자동으로 실행되지 않습니다.",
   "exposure_unchanged": "기록된 작업은 성공했고 공개 여부는 바뀌지 않았습니다. 이것은 과거의 결과입니다.",
   "exposure_unknown": "공개 상태: 알 수 없음",
+  "facts_add_field": "필드 추가",
   "facts_add_value": "다른 값 제안",
   "facts_addition": "추가할 값",
   "facts_choose_value": "어떤 값을 수정할까요?",

@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "結果は不明です。これ以上の変更が自動で行われることはありません。",
   "exposure_unchanged": "記録された操作は成功しましたが、公開状況は変わりませんでした。これは過去の結果です。",
   "exposure_unknown": "公開状況：不明",
+  "facts_add_field": "項目を追加",
   "facts_add_value": "別の値を提案",
   "facts_addition": "追加する値",
   "facts_choose_value": "どの値を訂正しますか？",

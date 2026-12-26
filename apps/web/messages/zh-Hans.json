@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "结果未知。不会自动进行进一步的更改。",
   "exposure_unchanged": "已记录的操作已成功，且未改变对外开放状态。这是过去的结果。",
   "exposure_unknown": "对外开放状态：未知",
+  "facts_add_field": "添加字段",
   "facts_add_value": "提议另一个值",
   "facts_addition": "新增值",
   "facts_choose_value": "要纠正哪个值？",

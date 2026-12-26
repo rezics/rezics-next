@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "The outcome is unknown. No further change will run automatically.",
   "exposure_unchanged": "The recorded action succeeded and did not change public availability. This is a past result.",
   "exposure_unknown": "Public status: unknown",
+  "facts_add_field": "Add a field",
   "facts_add_value": "Propose another value",
   "facts_addition": "Additional value",
   "facts_choose_value": "Which value needs correcting?",

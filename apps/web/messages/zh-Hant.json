@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "結果未知。不會自動進行進一步變更。",
   "exposure_unchanged": "已記錄的操作已成功，且未變更公開可用性。這是過去的結果。",
   "exposure_unknown": "對外開放狀態：未知",
+  "facts_add_field": "新增欄位",
   "facts_add_value": "提議另一個值",
   "facts_addition": "新增值",
   "facts_choose_value": "要更正哪個值？",

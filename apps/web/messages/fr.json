@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "Le résultat est inconnu. Aucune autre modification ne sera exécutée automatiquement.",
   "exposure_unchanged": "L’action enregistrée a réussi et n’a pas modifié la disponibilité publique. C’est un résultat passé.",
   "exposure_unknown": "État public : inconnu",
+  "facts_add_field": "Ajouter un champ",
   "facts_add_value": "Proposer une autre valeur",
   "facts_addition": "Valeur supplémentaire",
   "facts_choose_value": "Quelle valeur faut-il corriger ?",

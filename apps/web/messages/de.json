@@ -4646,6 +4646,7 @@
   "exposure_uncertain": "Das Ergebnis ist unbekannt. Es wird keine weitere Änderung automatisch ausgeführt.",
   "exposure_unchanged": "Die aufgezeichnete Aktion war erfolgreich und hat die öffentliche Verfügbarkeit nicht geändert. Dies ist ein vergangenes Ergebnis.",
   "exposure_unknown": "Öffentlicher Status: unbekannt",
+  "facts_add_field": "Feld hinzufügen",
   "facts_add_value": "Weiteren Wert vorschlagen",
   "facts_addition": "Weiterer Wert",
   "facts_choose_value": "Welchen Wert möchtest du korrigieren?",
