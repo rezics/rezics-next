@@ -2169,10 +2169,23 @@ export function createSearchGenerationPublication(
     validationHomes: number,
     beforeRewind?: () => Promise<unknown>,
   ) {
+    // The publisher's own fence commands move home zero. With the exact engine cut
+    // retained under the drained fence, an uninterrupted run proves no intervening
+    // owner change. A single other command breaks that run, including copy cleanup.
+    const ownGate =
+      job.home === 0 &&
+      job.family === 'subjects' &&
+      job.subscription_protocol === 0 &&
+      job.fenced_pass &&
+      job.phase === 'validate' &&
+      job.subject_fenced_cut !== null &&
+      job.fence !== null;
+    if (ownGate) {
+      if (validationHomes < 2) throw new Pending('dependency_unavailable');
+      meter.inputKeys++;
+      validationHomes--;
+    }
     const end = Math.min(4096, job.home + validationHomes);
-    // An empty Subject home without writer custody can be witnessed at its current position.
-    // The completed engine pass accounted for existing keys. Occupied homes and homes that
-    // may own an engine copy still replay on any change.
     const originalHomes = job.subscription_protocol === 1 && job.pass === '1';
     const query = `WITH homes AS (
          SELECT h.partition_no AS partition,h.epoch,h.position,h.account_revision,h.claim_revision,
@@ -2204,11 +2217,24 @@ export function createSearchGenerationPublication(
           WHERE $5::text IS NOT NULL
             ${originalHomes ? '' : 'AND h.job=$3 AND h.pass=$4 AND h.partition_no=homes.partition'}
             AND homes.epoch=homes.current_epoch AND homes.write_state='active'
-            AND homes.position<homes.current_position AND coalesce(s.visible,0)=0
-            AND NOT EXISTS (
-              SELECT 1 FROM search.identity_writer w
-              WHERE w.physical_target=$5 AND w.partition_no=homes.partition
-            )
+            AND homes.position<homes.current_position
+            AND ((coalesce(s.visible,0)=0 AND NOT EXISTS (
+                SELECT 1 FROM search.identity_writer w
+                WHERE w.physical_target=$5 AND w.partition_no=homes.partition
+              ))
+              ${
+                ownGate
+                  ? `OR (homes.partition=0 AND homes.account_revision=0 AND homes.claim_revision=0
+                  AND EXISTS (
+                    SELECT FROM search.identity_writer_gate g
+                    WHERE (g.partition_no,g.physical_target,g.incarnation,g.publication_job,g.publication_fence,
+                           g.publication_consumer,g.publication_home) = (0,$5,$6,$3,$7::uuid,$8::jsonb,4096)
+                      AND g.publication_after IS NULL AND g.owner_epoch=homes.epoch
+                      AND g.publication_gate_from<=homes.position
+                      AND g.publication_gate_through=homes.current_position
+                  ))`
+                  : ''
+              })
           ${
             originalHomes
               ? `ON CONFLICT (partition_no,job) DO UPDATE SET position=EXCLUDED.position
@@ -2224,7 +2250,14 @@ export function createSearchGenerationPublication(
               homes.current_position::text,homes.write_state,(refreshed.partition_no IS NOT NULL) AS refreshed
          FROM homes LEFT JOIN refreshed ON refreshed.partition_no=homes.partition
         ORDER BY homes.partition`;
-    const parameters = [job.home, end, job.job, job.pass, job.family === 'subjects' ? job.physical_target : null];
+    const parameters = [
+      job.home,
+      end,
+      job.job,
+      job.pass,
+      job.family === 'subjects' ? job.physical_target : null,
+      ...(ownGate ? [job.native_incarnation, job.fence, JSON.stringify(job.consumer)] : []),
+    ];
     const compared = await client.query<
       Home & {
         current_epoch: number | null;
