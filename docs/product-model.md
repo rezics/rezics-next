@@ -39,8 +39,9 @@ run, message or private record into a public Subject.
 ## A book from three directions
 
 1. **From a print copy.** A contributor identifies a work, an edition and a chapter. A statement
-   records where that chapter occurs. A second edition can put it elsewhere. A reader can compare
-   the contents and cite the exact page without a hosted copy.
+   records where that chapter occurs. A second edition can put it elsewhere. A reader can [compare
+   the contents](entity-analysis.md#compare-the-contents-of-editions) and cite the exact page
+   without a hosted copy.
 2. **From an author.** In Studio an author can publish before the book has a catalogue entry.
    A hosted outline selects manuscript or Post revisions, positions and languages. A link between
    a catalogue occurrence and a reading must identify the intended placement. Reordering the draft
@@ -58,7 +59,7 @@ run, message or private record into a public Subject.
   The index connects methods, version lineage, suites and model releases. Report intake,
   task publication, Arena, Judgment and optional execution each have their own rules.
 - **[Music and screen](products/guides/music-and-screen.md).** Which scenes use this performance?
-  Compare compositions, recordings, ordered tracks and credits. Media playback depends on access
+  [Compare entries](entity-analysis.md#compare-two-entries) for shared performers, recordings and credits. Media playback depends on access
   to the particular release.
 - **[Games and software](products/guides/games.md).** Which add-on versions work together?
   Check releases, platforms and dependencies. Package resolution, download, installation and

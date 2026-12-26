@@ -81,4 +81,4 @@ no common Book table, universal lock, global sweeper or reclamation path. The fo
 after sealing and proves that currentness can resume against the same candidate while the previous publication stays selected.
 
 See the [Access authority epochs](../src/access/publishing-contract.md#fixed-home-book-publication-authority)
-and [hosted chapter selection](../src/content/hosted-chapters.md#reading).
+and [hosted chapter selection](../src/content/hosted-reading.md#reading).

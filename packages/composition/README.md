@@ -33,6 +33,15 @@ also be a data prop. Every declared slot is present as an array.
 | Load lists or dependent documents                | [Read planning and limits](reads.md)                                                      | [Planner](src/reads.ts), [document selection](src/documents.ts)          |
 | Change the page chosen for a route, Type or base | [Profiles and view resolution](profiles.md)                                               | [Resolver](src/profile.ts), [platform templates](profiles/platform.json) |
 
+## Compare disclosed records
+
+[`@rezics/composition/analysis`](src/analysis.ts) groups two ordered inputs by a key supplied
+by the caller. Keep the original occurrences and disclose each side before alignment.
+The [Subject model](../../apps/web/src/features/catalogue/subject-comparison/model.ts) chooses
+linked or scalar keys. The [edition reader](../../apps/web/src/features/catalogue/literary-reader/edition-chapters.tsx)
+uses Chapter identity and keeps positions. See [Index & Analytics](../../docs/entity-analysis.md)
+for the scope of conclusions.
+
 ## Validate before reading
 
 Use the [public entry](src/index.ts) in Node, Workers and browsers. Keep Node built-ins out of

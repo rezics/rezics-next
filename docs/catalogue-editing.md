@@ -66,5 +66,5 @@ Semantic owns the native commands. Imports owns browser binding for the
 [catalogue editorial journey](research/index/editing.md).
 Explain an individual revision using its recorded evidence. Never reconstruct a historical Item
 from the current reading. A selected scalar `schema:name` is independent of the multilingual labels.
-Scripts and agents can use the [on-demand importer](../services/importer/README.md#on-demand-contribution)
+Scripts and agents can use the [on-demand importer](../services/importer/docs/contribution.md)
 to submit a cited candidate through the same native proposal API.

@@ -213,7 +213,7 @@ Keep sparse facts unknown.
 Retain [Library outcomes](../../specs/library-outcomes.test.ts),
 [dynamic Collections](../../specs/dynamic-collections-outcomes.test.ts),
 [profiles](../../specs/library-profiles-outcomes.test.ts), [labels](../../specs/library-labels-outcomes.test.ts)
-and [listing freshness](../../specs/library-listing-freshness-outcomes.test.ts). Confirm each
+and [listing freshness](../../services/kernel/src/library/listing-freshness-contract.md#verify-native-behavior). Confirm each
 source-to-destination journey separately from the owner operations.
 
 ## Session transport, uploads and downloads
@@ -375,7 +375,7 @@ Use [public scope](../scope.md) before scheduling acceptance.
 | --- | --- |
 | Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/saved-query-results.md) |
 | Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/collections.md#collection-filters) |
-| Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/README.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
+| Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/criteria.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
 | Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/navigation.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/actions.md#thread-watch) |
 | Following inspection and public discovery | [Following](../../apps/web/src/library/following-reading/README.md), [Collection directory](../../apps/web/src/library/public-collection-discovery.md), [mixed discovery](../../apps/web/src/search/discovery-public-results.md) |
 | Staff workspace, duty discovery, search, assignment, permissions and activity | [Staff](../../apps/web/src/staff/README.md), [operator stories](../../apps/web/src/stories/staff/README.md) |

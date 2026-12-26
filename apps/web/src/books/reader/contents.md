@@ -133,7 +133,7 @@ uses confirmed options instead.
 ## Chapter body languages
 
 The reader offers actual published chapter title/body languages and Automatic under Content's
-[language-selection contract](../../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+[language-selection contract](../../../../../services/kernel/src/content/hosted-authoring.md#chapter-body-languages).
 This control chooses authored chapter content independently of interface locale. It consumes native, currently
 readable alternatives; it does not infer translations from labels or text, manufacture bodies, or inspect private
 drafts. Direction and language annotations describe the selected body rather than authorizing another selection.

@@ -203,7 +203,7 @@ Keep four decisions independent in the data and in the interface.
 The [parts guide](../packages/definitions/docs/works.md#catalogue-parts) defines the supported
 relationships. The [page](subject-pages.md#works-and-their-parts) owns navigation and disclosure.
 
-Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md).
 Posts already carry revisions and can declare language. Several Books can select the same
 Post revision under different titles, positions and language choices. Share verified content.
 Check each Book's authority separately. A private manuscript belongs to its own Book.

@@ -1,7 +1,8 @@
 # Zone runtime integration
 
 [Zones](../../../../docs/zones.md), [membership](../../../../docs/zone-membership.md) and
-[filtered lists](../../../../docs/filtered-lists.md) own behavior.
+[filtered lists](../../../../docs/filtered-lists.md) own behavior. The [native site journey](page-user-case-contract.md) describes
+which assertions need a published page, a direct Subject or an independently authorized Collection.
 
 Zone resource create, configure, publish, current-owner reads, mutation and platform hold/purge/takedown go through
 `resource-access-port.ts` and the constructed `resource-application.ts`. `composeZoneResource`, `createKernel` and

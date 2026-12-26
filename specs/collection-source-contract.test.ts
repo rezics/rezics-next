@@ -42,7 +42,10 @@ test('specification factory exposes the exact ABI and every method throws existi
 
 test('source observations retain partition-local bigint precision independently from structural compatibility', () => {
   const a = { partition: 4, epoch: 2, position: 9007199254740992n };
-  expect(compareListingStamp(a, { ...a, position: a.position + 1n })).toBe(-1);
+  const b = { ...a, position: a.position + 1n };
+  expect(compareListingStamp(a, b)).toBe(-1);
+  expect(compareListingStamp(b, a)).toBe(1);
+  expect(compareListingStamp(b, b)).toBe(0);
   expect(compareListingStamp(a, { ...a, epoch: 3, position: 0n })).toBe(-1);
   expect(() => compareListingStamp(a, { ...a, partition: 5 })).toThrow();
 });

@@ -1,46 +1,45 @@
 # Benchmarks
 
-A Benchmark Subject describes a method independently of any particular implementation or score.
-A contributor can record the results in a paper, compare published scores or share their own evaluation
-without sending any data to a model. A task-based version lets a publisher specify the exact inputs
-and scoring rules. These paths share the benchmark and model release identities.
+A method, a measurement and an execution have different owners. A lab can publish a table,
+a contributor can record two rows from it, and a reader can compare them with another lab’s
+results. This path needs no task, prompt, answer key, provider account or REZICS run.
 
-REZICS Judgment asks a model to predict audience response using only work content and a common instruction. Associate predictions and reader ratings with the same revision. Allow one work at a time, before or after ratings arrive. Never include rating history, author, popularity, reviewer information or retrieval in the generated request.
+| Change | Owner and entry point | What survives without it |
+| --- | --- | --- |
+| Identify a method or a model release | [Catalogue definitions](../packages/definitions/docs/software.md#benchmarks) and [editing](catalogue/create.md#benchmarks) | Existing private observations retain their provenance. Public disclosure still requires visible references. |
+| Record a measurement | Content [report intake](../services/kernel/src/content/benchmark-reports/ingestion.ts) and [storage](../services/kernel/src/content/benchmark-reports/commands.ts) | An indexed method remains discoverable with no measurements. |
+| Compare observations | [Report disclosure](../services/kernel/src/content/benchmark-reports/disclosure.ts) and [comparison](../packages/document/src/benchmark-reports.ts) | Each available report remains a separately citable claim. |
+| Publish tasks, collect responses or vote | [Task contract](../packages/document/src/benchmark-tasks.ts) | Aggregate reporting and comparison stay available. |
+| Execute a model | [Worker](../services/kernel/src/content/benchmarks/worker.ts) and [provider adapter](../services/kernel/src/benchmarks/provider.ts) | A publisher can still define a task and contributors can supply answers. |
 
-Arena lets a voter compare two outputs on the same input and reveal their origins after voting. Identified comparisons are separate from blind preferences. A published score should lead back to its conditions, sample sizes and available evidence.
+[Service boundaries](architecture/services.md#comparing-models-when-nobody-can-run-them) ·
+[Web implementation](../apps/web/src/benchmarks/README.md) · [Acceptance](areas/benchmarks.md) ·
+[Product guide](products/knowledge/benchmarks.md)
 
 ## From the index to a comparison
 
-- **Benchmark methods** in Browse by type opens [Search](search/README.md) for indexed methods.
-  A method can have a Subject and provenance with no contributed reports or runnable tasks.
-- **Reported scores** opens the report directory. A missing score leaves that model and method
-  pair unmeasured by this source. The [analysis contract](entity-analysis.md) applies to the
-  admitted reports and the exact compared releases.
-- **Benchmarks** opens Versions. Providers can supply additional answers to published tasks.
-  The directory and report intake do not require provider configuration.
+[Search](search/README.md) resolves indexed methods. Reports can start from a method, an
+exact model release or the directory. A missing score leaves that pair unmeasured by this source.
+The [analysis contract](entity-analysis.md) applies to the visible reports and the exact releases.
+The selected method or release survives switching between Reports and Versions. A release filter
+selects matching reports and highlights its row. Opening the report preserves the whole table.
 
 ## Reports
 
-From **Benchmarks**, a Benchmark Subject or a model release, choose **Reports**. Switching to
-**Versions** keeps the chosen Subject or release. A release filter finds reports containing that
-release. The directory highlights its score. Open the report to see the complete table.
+A report associates one method or version, metric and unit with one to eight distinct model
+releases under common conditions. Each release has a numeric score. Zero and negative values
+are legitimate observations. A known sample count must be positive. Record direction, split,
+settings and tools when disclosed. Different protocols require separate reports.
 
-Use **Add a report** for aggregate results. A report ties one method or version, metric and unit
-to one to eight distinct model releases under common conditions. Enter the actual numeric value,
-including zero or a negative value where applicable. Record a positive sample count per release
-only when known. Specify whether higher or lower values are better when the method defines it.
-Describe the data split, settings and any tools used. Leave undisclosed conditions blank. Use
-separate reports for different protocols. No task, prompt, model answer, provider or run is needed.
+The contributor is the account that added the evidence. An HTTPS source or citation identifies
+an external claim. The cited lab may have no REZICS account. A page or table helps a reader
+verify a transcription. REZICS derives the origin from those fields. When both are absent,
+the contributor reports their own result. A citation alone supplies no independent verification.
 
-A publication citation, an HTTPS source or both identify an external claim. Include the page or
-table so someone else can check the transcription. The contributor is the account that added it.
-A citation conveys no verification by REZICS. Leave both fields empty for a self-reported result.
-**Save report** defaults to private. Only the contributing account can read a private report or
-withdraw its own report. Withdraw and replace a mistaken report. No votes or charges are involved.
+Web defaults publication to private. Only the contributor can inspect a private report or withdraw
+the claim. A correction withdraws and replaces the report. Neither operation requires votes or charges.
 
-Choose **Compare** on a report, then **Compare reports** on a second one, including on another
-directory page. Open either report for its source. Use **Copy link** on a public report to cite it
-on its own. Return to the comparison to inspect the other report.
+### Comparison rules
 
 Where the same release appears in both, the difference is the second value minus the first in the
 original unit. A change from 84% to 86% is two percentage points. With one distinct release in
@@ -67,6 +66,8 @@ no interpolation, rescaling, weighting or pooled sample count.
   and all referenced Subjects. If a release is hidden, withhold the whole report because the
   citation or conditions can also name it. An unavailable report prevents a partial comparison.
   Account erasure removes the contributor's reports.
+
+### Report operations
 
 The [report contract](../packages/document/src/benchmark-reports.ts) is available as
 `@rezics/document/benchmark-reports`. The [public routes](../services/kernel/src/content/benchmarks/routes.ts)
@@ -143,6 +144,11 @@ discarding earlier page positions. Retry a temporary outage at the existing posi
 
 ## REZICS Judgment
 
+Judgment asks a model to predict audience response from work content and one common instruction.
+Associate predictions and reader ratings with the same revision. Process one work at a time,
+before or after ratings arrive. Exclude rating history, author, popularity, reviewer information
+and retrieval from the generated request.
+
 Publish one or more texts with the work Subject and a revision label from the source. The publisher
 attests to the association. The digest identifies the submitted UTF-8 text exactly. A title or
 revision label alone does not prove that a public edition contains that text. Keep author notes,
@@ -165,6 +171,9 @@ and task. This lets later models reuse the same audience without a new round of 
 The result estimates that audience's reactions, with no claim that it represents all readers.
 
 ## Execution and comparison
+
+Arena presents two outputs for the same input. A voter can reveal their origins after voting.
+Keep identified comparison separate from blind preference.
 
 - **Exact** compares the literal output with the publisher's answer key. The key stays out of reads
   and provider input. A score can reveal a correct guess. Do not use secrets as answer keys.
