@@ -621,7 +621,7 @@ function BookReaderView({
         </p>
       ) : null;
     const label = forward ? m.book_reader_next({}, options) : m.book_reader_previous({}, options);
-    if (value.state === 'unavailable')
+    if (value.state !== 'available')
       return (
         <div
           className={cn('min-w-0 px-2 py-2 text-sm text-muted-foreground', forward && 'text-end')}
