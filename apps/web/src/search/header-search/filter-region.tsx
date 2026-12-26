@@ -25,6 +25,8 @@ type Composer = {
 };
 type FilterContext = {
   composer: RefObject<Composer | null>;
+  visibleQuery: string | undefined;
+  showQuery(value: string | undefined): void;
   region: HeaderSearchFilterRegion | null;
   register(region: HeaderSearchFilterRegion | null): void;
   panel: Panel | null;
@@ -34,9 +36,28 @@ const Filters = createContext<FilterContext | null>(null);
 
 export function HeaderSearchFilterProvider({ children }: { children: ReactNode }) {
   const composer = useRef<Composer>(null);
+  const [visibleQuery, showQuery] = useState<string>();
   const [region, register] = useState<HeaderSearchFilterRegion | null>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
-  return <Filters.Provider value={{ composer, region, register, panel, setPanel }}>{children}</Filters.Provider>;
+  return (
+    <Filters.Provider value={{ composer, visibleQuery, showQuery, region, register, panel, setPanel }}>
+      {children}
+    </Filters.Provider>
+  );
+}
+
+/** A retained draft can differ from the query that produced the current results. */
+export function useShowCommittedQuery(query: string | undefined) {
+  const showQuery = useContext(Filters)?.showQuery;
+  useLayoutEffect(() => {
+    if (!query || !showQuery) return;
+    showQuery(query);
+    return () => showQuery(undefined);
+  }, [showQuery, query]);
+}
+
+export function useVisibleSearchQuery() {
+  return useContext(Filters)?.visibleQuery;
 }
 
 /** The result page keeps one filter draft while its form moves between sidebar, sheet and header. */

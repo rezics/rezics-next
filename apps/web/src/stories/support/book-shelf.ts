@@ -8,7 +8,7 @@ export async function bookShelfState({ canvasElement }: { canvasElement: HTMLEle
 }
 
 /** Enter the guarded action, inspect both account destinations and dismiss without leaving the reader. */
-export async function visitGuestShelf(scope: HTMLElement, returnTo: string) {
+export async function visitGuestShelf(scope: HTMLElement, returnTo: string, dialogName = m.library_subject_sign_in()) {
   const trigger = await waitFor(() => {
     const button = scope.querySelector<HTMLButtonElement>('button[data-library-sign-in]');
     if (!button) throw new Error('Expected an admitted shelf action');
@@ -21,7 +21,7 @@ export async function visitGuestShelf(scope: HTMLElement, returnTo: string) {
   await expect(scope.querySelector('[data-slot="library-primary-actions"] a[href^="/auth/"]')).toBeNull();
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  const dialog = await within(scope.ownerDocument.body).findByRole('dialog', { name: m.library_subject_sign_in() });
+  const dialog = await within(scope.ownerDocument.body).findByRole('dialog', { name: dialogName });
   const signIn = within(dialog).getByRole('link', { name: m.account_sign_in() });
   const signUp = within(dialog).getByRole('link', { name: m.account_action_create_account() });
   const { pathname, search } = new URL(returnTo, 'https://rezics.invalid');

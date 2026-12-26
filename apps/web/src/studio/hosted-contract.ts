@@ -263,7 +263,7 @@ const hostedOwnerBook = v.union([
   v.strictObject({
     ...ownerMetadata,
     threadId: v.null(),
-    title,
+    title: v.union([title, v.literal('')]),
     documentRevisionId: hostedId,
     ...openingPublication,
     visibility: v.picklist(['draft', 'published']),

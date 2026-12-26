@@ -58,7 +58,6 @@
     font-weight: 560;
   }
   .brand svg,
-  .review h2 + label,
   .link,
   strong,
   .success,
@@ -249,9 +248,27 @@
   .review header {
     scroll-margin-top: 12px;
   }
-  .review header h2:focus-visible {
+  .startup {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+  }
+  .other-failure {
+    padding-block: 8px;
+    border-block-start: 1px solid var(--border);
+  }
+  .other-failure a {
+    color: var(--teal);
+    font-weight: 650;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .review [tabindex='-1']:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
+  }
+  .review [data-slot='form-section'] {
+    scroll-margin-top: 16px;
   }
 
   .review header h2 + label {

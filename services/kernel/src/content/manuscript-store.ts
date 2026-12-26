@@ -1,5 +1,7 @@
 import type { CommandTransaction } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
+import copyOpening from './manuscript-copy-opening.sql';
+import { openingTitle, type OpeningChange } from './manuscript-title-source.ts';
 import advance from './manuscript-advance.sql';
 import { RevisionPreconditionError } from './commands.ts';
 import { ContentNotFoundError } from './reads.ts';
@@ -12,9 +14,13 @@ export type ManuscriptWrite = Readonly<{
   revisionId: string;
   expectedRevisionId: string | null;
   visibility: 'draft' | 'published' | null;
+  titleFromRevisionId?: string;
+  replaceErasedTitle?: true;
 }>;
 
 export type ManuscriptSnapshot = Readonly<{
+  characterCount: number | null;
+  wordCount: number | null;
   title: string;
   body: Uint8Array;
   sha256: string;
@@ -66,6 +72,8 @@ export async function saveManuscript(
   recording: Recording,
 ) {
   const { route, catalogueId, documentId, authorId, revisionId, expectedRevisionId } = write;
+  if (documentId === catalogueId && expectedRevisionId !== null)
+    return saveOpening(tx, write, recording, { kind: 'revise', snapshot });
   if (expectedRevisionId === null) {
     // A competing process can commit the same key after this serializable
     // snapshot. Let PostgreSQL request a fresh attempt on an invisible conflict.
@@ -80,8 +88,8 @@ export async function saveManuscript(
   await tx.query(
     `INSERT INTO content.manuscript_revision
        (route,catalogue_id,document_id,revision_id,title,body,body_sha256,licence,subject_ids,media_ids,
-        recorded_transaction_id,recorded_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        recorded_transaction_id,recorded_at,character_count_v1,word_count_v1)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [
       route,
       catalogueId,
@@ -95,32 +103,48 @@ export async function saveManuscript(
       snapshot.mediaIds,
       recording.transactionId,
       recording.recordedAt,
+      snapshot.characterCount,
+      snapshot.wordCount,
     ],
   );
   if (expectedRevisionId !== null) await advanceHead(tx, write, recording.recordedAt);
   return { sha256: snapshot.sha256, mediaIds: snapshot.mediaIds, previousPublishedRevisionId: null };
 }
 
-/** Copy only the observed opening. This gives even a publish/withdraw/publish
- * sequence distinct If-Match validators without moving a chapter or a release. */
-export async function copyManuscriptOpening(tx: CommandTransaction, write: ManuscriptWrite, recording: Recording) {
+export function copyManuscriptOpening(
+  tx: CommandTransaction,
+  write: ManuscriptWrite,
+  recording: Recording,
+  editor?: { title: string; accountId: string },
+) {
+  return saveOpening(tx, write, recording, editor ? { kind: 'edit', ...editor } : { kind: 'visibility' });
+}
+
+async function saveOpening(
+  tx: CommandTransaction,
+  write: ManuscriptWrite,
+  recording: Recording,
+  change: OpeningChange,
+) {
+  const title = await openingTitle(tx, write, change);
+  const snapshot = change.kind === 'revise' ? change.snapshot : null;
   const result = await tx.query<{ sha256: string; media_ids: string[] }>(
-    `INSERT INTO content.manuscript_revision
-       (route,catalogue_id,document_id,revision_id,title,body,body_sha256,licence,subject_ids,media_ids,
-        recorded_transaction_id,recorded_at)
-     SELECT r.route,r.catalogue_id,r.document_id,$4,r.title,r.body,r.body_sha256,r.licence,r.subject_ids,r.media_ids,$5,$6
-       FROM content.manuscript d JOIN content.manuscript_revision r USING (route,catalogue_id,document_id)
-      WHERE d.route=$1 AND d.catalogue_id=$2 AND d.document_id=$2 AND d.head_revision_id=$3
-        AND r.revision_id=d.head_revision_id AND r.availability='available'
-     RETURNING encode(body_sha256,'hex') AS sha256,media_ids`,
-    [
-      write.route,
-      write.catalogueId,
-      write.expectedRevisionId,
-      write.revisionId,
-      recording.transactionId,
-      recording.recordedAt,
-    ],
+    copyOpening.sql,
+    nativeQueryValues(copyOpening, {
+      ...title,
+      route: write.route,
+      catalogue_id: write.catalogueId,
+      expected: write.expectedRevisionId!,
+      revision_id: write.revisionId,
+      transaction_id: recording.transactionId,
+      at: recording.recordedAt,
+      revise: snapshot !== null,
+      body: snapshot ? Buffer.from(snapshot.body) : null,
+      sha: snapshot ? Buffer.from(snapshot.sha256, 'hex') : null,
+      licence: snapshot?.licence ?? null,
+      subject_ids: [...(snapshot?.subjectIds ?? [])],
+      media_ids: [...(snapshot?.mediaIds ?? [])],
+    }),
   );
   const copy = result.rows[0];
   if (!copy) throw new RevisionPreconditionError();

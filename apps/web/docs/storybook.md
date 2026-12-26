@@ -69,6 +69,21 @@ readback summaries use the request locale, including for destinations whose fall
 The bridge keeps the outer Storybook URL and uses production links, GET forms and Back/Forward; it installs no
 second router. New showcase owners can use this boundary without adding a renderer.
 
+## Community readings of one novel
+
+Start at **Realms → Reading room → From Works · controlled readings** in English or Simplified Chinese.
+Load more, find **The Return Tide** (回潮), and choose **Open entry** on Lin Yu's novel, beside
+Xu Tao's poetry. Check the source for the second lamp. Switch to the site reading, compare community
+readings, then open Works at `r/tide-west`. Both Night Readers clubs publish the same novel.
+Check the first edition there and return to the first shelf at `r/tide-east`.
+
+**Keyboard Return Interaction** makes this trip from the second window through Sources and back
+as a member. Reopen **Choice Removed At Sources**, **Withdrawn At Sources**, **Sources Interrupted**
+or **Access Lost At Sources** and follow the source link to change the response. **Change Reader**
+also works while Sources is open. **Discussion Only** and **Catalogue Not Configured** use the café.
+The [fictional responses](../src/kernel/fake/book-club-reading.ts) control the Kernel boundary.
+The shelf, Subject, Sources, session observation and navigation use the mounted Web routes.
+
 ## Home and interaction entries
 
 The existing Home `pages-discovery-home--signed-in` and `--partial-sources` review entries follow the same rule;

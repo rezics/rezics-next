@@ -41,7 +41,7 @@ test('an adoption row opens only its exact current candidate and safely returns 
   const changes = page.locator('[data-slot="subject-changes"]');
   await selectRevision(page, current.multiAdoption!);
 
-  const reviewLinks = changes.getByRole('link', { name: m.changes_review_current(), exact: true });
+  const reviewLinks = changes.getByRole('link', { name: m.changes_view_proposal(), exact: true });
   await pageExpect(reviewLinks).toHaveCount(2);
   const exact = new URL((await reviewLinks.nth(1).getAttribute('href'))!, current.stack.web);
   expect(exact.searchParams.get('reviewProperty')).toBe('schema:inLanguage');
@@ -76,7 +76,7 @@ test('an adoption row opens only its exact current candidate and safely returns 
       request_id: crypto.randomUUID(),
     }),
   });
-  await changes.getByRole('link', { name: m.changes_review_current(), exact: true }).nth(1).click();
+  await changes.getByRole('link', { name: m.changes_view_proposal(), exact: true }).nth(1).click();
   await page.waitForURL(/\/edit\?/);
   const unavailable = page.getByRole('region', { name: m.candidate_title(), exact: true });
   await unavailable.getByRole('alert').filter({ hasText: m.candidate_unavailable() }).waitFor();
@@ -84,6 +84,6 @@ test('an adoption row opens only its exact current candidate and safely returns 
   await page.waitForURL(/\/changes/);
   await selectRevision(page, current.multiAdoption!);
   await pageExpect(page.getByText('CONCEALED CANDIDATE BODY', { exact: false })).toHaveCount(0);
-  await pageExpect(changes.getByRole('link', { name: m.changes_review_current(), exact: true })).toHaveCount(2);
+  await pageExpect(changes.getByRole('link', { name: m.changes_view_proposal(), exact: true })).toHaveCount(2);
   await page.close();
 });

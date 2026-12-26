@@ -1,8 +1,7 @@
 import {
   PAGE_GLOBAL_CONTEXT,
-  definedViews,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SubjectReviewQuery,
@@ -599,10 +598,10 @@ export async function classicBookPage(
   if (!isClassicBookSubject(id)) return;
   const read = await pageSubjectRead(id, locale, target.realm);
   const type = read.subject.type;
-  const template = { type, bases: release.types[type]!.bases };
   const view = target.view ?? 'overview';
-  const resolved = resolveView(profile, template, view);
-  if (!resolved) return;
+  const page = resolveCatalogueSubjectView(profile, release, type, view);
+  if (!page) return;
+  const { resolved, views } = page;
   const context: NonNullable<SubjectPageData['context']> = target.realm
     ? { id: target.realm, population: { kind: 'realm', id: target.realm, title: 'World Literature' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -613,7 +612,9 @@ export async function classicBookPage(
     {
       subject: id,
       context,
-      ...(view === 'overview' && literaryReaderType(type, template.bases) ? { literaryReviewPreview: true } : {}),
+      ...(view === 'overview' && literaryReaderType(type, release.types[type]!.bases)
+        ? { literaryReviewPreview: true }
+        : {}),
       ...(continuation ? { continuation } : {}),
       ...(target.sort ? { sort: target.sort } : {}),
       ...(target.reviewQuery ? { reviewQuery: target.reviewQuery } : {}),
@@ -662,7 +663,7 @@ export async function classicBookPage(
     template: { scope: resolved.scope, key: resolved.key },
     document,
     streams,
-    views: definedViews(profile, template),
+    views,
     catalogue: { state: 'released', type, digest, definitions: release, directions },
     reads,
     ...(continuation ? { continuation } : {}),

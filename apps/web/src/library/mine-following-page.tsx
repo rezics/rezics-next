@@ -968,6 +968,9 @@ function MineFollowingPageState({
         </ul>
       </>
     ) : null;
+  const sparseKind = !active.length && nextCursor ? followingKindLabel(kind) : null;
+  const nextLabel =
+    sparseKind && kind !== 'all' ? m.following_navigation_next_kind({ kind: sparseKind }) : m.library_next_page();
   const empty =
     !active.length && !addressRejected && !page.forbidden && page.signedIn && !status ? (
       <ResultEmptyState
@@ -980,6 +983,7 @@ function MineFollowingPageState({
               ? m.library_following_empty()
               : m.following_empty_kind({ kind: followingKindLabel(kind) })
         }
+        description={sparseKind ? m.following_navigation_more({ kind: sparseKind }) : undefined}
         actions={
           nextCursor || navigationDisabled ? null : kind !== 'all' && kind !== 'realm_category' ? (
             <FollowingDirectoryLinks kind={kind} locale={locale} />
@@ -1024,7 +1028,7 @@ function MineFollowingPageState({
           {nextCursor ? (
             navigationDisabled ? (
               <Button className="ui-control" disabled>
-                {m.library_next_page()}
+                {nextLabel}
               </Button>
             ) : (
               <Link
@@ -1034,7 +1038,7 @@ function MineFollowingPageState({
                 onClick={(event) => navigate(event, { cursor: nextCursor, kind }, 'next')}
                 className={buttonVariants({ variant: 'default' })}
               >
-                {m.library_next_page()}
+                {nextLabel}
               </Link>
             )
           ) : null}

@@ -1,5 +1,12 @@
 import type { KernelClient } from '@rezics/client';
-import type { BatchCommand, BatchWriteRequest, BatchWriteResult, FieldGroup } from '@rezics/definitions/bulk';
+import type {
+  BatchCommand,
+  BatchStatement,
+  BatchWriteRequest,
+  BatchWriteResult,
+  FieldGroup,
+  Source,
+} from '@rezics/definitions/bulk';
 import type { ConversionContext, ConversionInput, ConvertedRecord, SourceId } from '@rezics/conversion';
 import type { SourceVocabularyRequest } from '@rezics/conversion/source-vocabulary';
 
@@ -11,6 +18,18 @@ type MetadataClient = KernelClient['source-records']['$setMetadata'];
 export type ImportSourceRecordMetadataCommand = Parameters<MetadataClient['post']>[0];
 export type ImportSourceRecordMetadataResult = NonNullable<Awaited<ReturnType<MetadataClient['post']>>['data']>;
 export type ImportSourceRecord = ImportSourceRecordMetadataCommand['metadata'];
+
+type MaintainCount = ReturnType<KernelClient['subjects']>['counts']['$maintain']['post'];
+export type ImportWordCountMaintenance = Omit<Parameters<MaintainCount>[0], 'statement' | 'source'> & {
+  source: Source;
+  statement: BatchStatement | null;
+};
+export type ImportWordCountRequest = {
+  subjectId: string;
+  value: ImportWordCountMaintenance;
+  idempotencyKey: string;
+};
+export type ImportWordCountReceipt = NonNullable<Awaited<ReturnType<MaintainCount>>['data']>;
 
 // Consume the installed generated client bodies for both statistic operations.
 type SourceStatisticsClient = ReturnType<ReturnType<KernelClient['subjects']>['source-statistics']>;

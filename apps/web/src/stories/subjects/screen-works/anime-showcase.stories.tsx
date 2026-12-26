@@ -45,6 +45,7 @@ function entryPath(entry: Entry, locale: string, view: View, realm: boolean) {
   };
   const hrefs = { subjectHref, visitReturn: subjectVisitReturn };
   const season = animeSeasons[entry === 'sparse-season' ? 2 : 0]!;
+  if (entry === 'season' && view === 'contents') return subjectViewHref(identity(season.id), locale, view, query);
   const membership = season.statements['schema:isPartOf']![0]!;
   const seasonPath = screenEpisodeSubjectHref(
     { id: season.id, membershipId: membership.id },
@@ -593,6 +594,10 @@ export const PublicEpisodeReturn: Story = {
   },
 };
 export const Season: Story = { render: () => <AnimeStory entry="season" /> };
+export const SeasonContents: Story = {
+  name: 'Season contents · episodes',
+  render: () => <AnimeStory entry="season" view="contents" member={false} />,
+};
 export const Episode: Story = { render: () => <AnimeStory entry="episode" /> };
 export const LaterEpisodeWindow: Story = { name: 'Later episodes', render: () => <AnimeStory entry="later-window" /> };
 export const SparseSeason: Story = {

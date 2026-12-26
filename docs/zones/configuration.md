@@ -183,10 +183,21 @@ and key. After current actor and action admission, replay returns the original r
 revision even if a new mutation would be stale. A changed request with that key returns
 `422 idempotency_conflict`. A denied request cannot read back an old receipt.
 
-Unsaved edits disable saved preview and visibility changes. Preserve local edits on failure
-and read the current head before retry. A changed head or 412 requires an explicit choice
+Show the saved Zone name, revision and current visibility with Save and its result. A selection
+alone changes no access. For a narrower selection, block Save until a publisher applies it or
+the editor explicitly returns to the current audience. Public to unlisted removes discovery
+but still allows visits by link. Either can become private. Apply the change only to the
+saved version. Keep the configuration and mounts in the draft for a separate Save against the
+returned revision. An editor without publish permission can save for the existing audience.
+If edits need a smaller audience, ask a publisher to change it first and refresh the editor.
+
+Unsaved edits disable saved preview and widening visibility. Save for the current audience
+before explicitly widening it. Preserve local edits on failure and read the current head
+before retry. If a visibility change cannot be confirmed, wait for a successful read before
+offering writes. A changed head or 412 requires an explicit choice
 between reloading and reapplying. Reapply keeps the draft against the new revision and
-requires a separate Save with a fresh key. Ask before discarding changes on departure.
+retains the narrower audience if the new version is more widely visible. Saving requires
+a separate action with a fresh key. Ask before discarding changes on departure.
 Closing or reloading uses the browser's unsaved-changes prompt.
 
 Keep independent local changes on a same-revision refresh. Reapplying the whole document

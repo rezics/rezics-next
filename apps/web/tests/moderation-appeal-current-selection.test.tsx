@@ -228,7 +228,7 @@ test('an uncertain selected resolution fences refresh and retries its original c
   expect(button(m.moderation_queue_refresh()).disabled).toBe(true);
   await click(button(m.moderation_queue_refresh()));
   expect(refreshes).toBe(0);
-  await click(button(m.moderation_appeal_intent_retry()));
+  await click(button(m.moderation_appeal_intent_retry({ action: m.moderation_appeal_uphold_action() })));
   expect(sent).toHaveLength(2);
   expect(sent[1]).toBe(sent[0]);
   expect(sent[0]).toMatchObject({ id: selected.id, statement: 'Review this.', outcome: 'uphold' });
@@ -307,7 +307,7 @@ test.each([false, true])('mounted exact retry receives covered cross-home select
   expect(button(m.moderation_queue_refresh()).disabled).toBe(true);
   expect(requests).toHaveLength(3);
   acknowledge = true;
-  await click(button(m.moderation_appeal_intent_retry()));
+  await click(button(m.moderation_appeal_intent_retry({ action: m.moderation_appeal_uphold_action() })));
   expect(sent[1]).toBe(sent[0]);
   expect(host.textContent).toContain('Original review.');
   expect(button(m.moderation_queue_refresh()).disabled).toBe(false);

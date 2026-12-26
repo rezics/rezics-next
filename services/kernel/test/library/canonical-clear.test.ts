@@ -84,6 +84,19 @@ test('canonical clear wins the merged state fibre, follows its original across s
     );
     ownerStatus(written, 201);
     const terminal = await merge(f, older, newer);
+    // Bob reviewed the now-redirected publication before the merge. His first save cannot move to Alice's survivor.
+    const reviewed = terminal === older ? newer : older;
+    ownerStatus(
+      await f.native.request(
+        'bob',
+        'PUT',
+        `/v1/libraryEntries/${reviewed}`,
+        { state: f.state.id, exactSubject: true },
+        discoveryKey(),
+      ),
+      404,
+    );
+    ownerStatus(await f.native.request('bob', 'GET', `/v1/libraryEntries/${terminal}`), 404);
     const source = stateSource(f);
     expect(await f.members(f.leaves.state, 'alice', source)).toEqual([terminal]);
 

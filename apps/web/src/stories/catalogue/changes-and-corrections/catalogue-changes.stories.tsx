@@ -162,8 +162,8 @@ export const Proposal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.changes_proposal_live())).toBeVisible();
-    await expect(canvas.getByText(m.candidate_proposed())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.changes_revision({ revision: '24' }) })).toHaveAttribute(
+    await expect(canvas.getByRole('link', { name: m.value_why() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.changes_proposal_accepted({ revision: '24' }) })).toHaveAttribute(
       'href',
       expect.stringContaining('revision=24'),
     );
@@ -196,7 +196,7 @@ export const FilterLoadedHistory: Story = {
     const proposal = history.getByRole('button', { name: (name: string) => name.includes(selected) });
     proposal.focus();
     await userEvent.keyboard('{Enter}');
-    expect(await history.findByText(m.changes_proposal_detail())).toBeVisible();
+    expect(await history.findByText(m.candidate_unresolved())).toBeVisible();
     expect(history.getByRole('heading', { name: selected })).toHaveFocus();
 
     await userEvent.click(adoptions);
@@ -360,7 +360,7 @@ export const LinkedRevisionRetry: Story = {
 export const PendingProposal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement, 5);
-    expect(await canvas.findByText(m.changes_proposal_detail())).toBeTruthy();
+    expect(await canvas.findByText(m.candidate_unresolved())).toBeTruthy();
     expect(canvas.getByText(m.candidate_current())).toBeVisible();
     expect(canvas.getByText(m.changes_proposed_missing())).toBeVisible();
     expect(canvas.getByRole('link', { name: m.changes_review_current() })).toHaveAttribute(
@@ -375,7 +375,7 @@ export const ContextDecision: Story = {
     const canvas = await select(canvasElement, 4);
     await expect(await canvas.findByText(m.changes_accepted_detail())).toBeVisible();
     const current = within(canvas.getByRole('region', { name: m.changes_current() }));
-    await expect(current.getByText(m.candidate_rejected_state())).toBeVisible();
+    await expect(current.getByText(m.changes_proposal_rejected({ revision: '6' }))).toBeVisible();
     await expect(current.getByText(m.value_not_selected())).toBeVisible();
     const overview = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')!;
     const detail = within(canvas.getByRole('region', { name: m.changes_revision({ revision: '4' }) }));
@@ -396,7 +396,7 @@ export const SwitchRevision: Story = {
     const canvas = await select(canvasElement, 4);
     await canvas.findByText(m.rwdecisionpath_context());
     await userEvent.click(canvas.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) }));
-    await expect(await canvas.findByText(m.changes_proposal_detail())).toBeVisible();
+    await expect(await canvas.findByText(m.candidate_unresolved())).toBeVisible();
     await expect(canvas.queryByText(m.rwdecisionpath_context())).toBeNull();
   },
 };
@@ -434,7 +434,7 @@ export const DetailRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement, 5);
     await userEvent.click(await canvas.findByRole('button', { name: m.changes_retry_detail() }));
-    expect(await canvas.findByText(m.changes_proposal_detail())).toBeTruthy();
+    expect(await canvas.findByText(m.candidate_unresolved())).toBeTruthy();
   },
 };
 
@@ -448,14 +448,7 @@ export const DetailLoading: Story = {
 
 /** Supplied presentation data only; this does not replace the native fixture's unavailable detail. */
 export const CurrentReading: Story = {
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'UNRUN: a recorded proposal with an actual current reading supplied to the page. Mounted, browser and native proof are deferred.',
-      },
-    },
-  },
+  name: 'Selected proposal without a public value',
   render: () => {
     const locale = getLocale();
     const { id, read } = catalogueChangesFixture();
@@ -485,6 +478,7 @@ export const CurrentReading: Story = {
                     kind: 'candidate',
                     candidate: '00000000-0000-8000-8000-000000000005',
                     property: 'schema:datePublished',
+                    context: read.subject.context,
                     reading: {
                       decision: { head: 8, verdict: 'accept', revision: 6 },
                       selected: true,
@@ -502,8 +496,8 @@ export const CurrentReading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const current = within(await canvas.findByRole('region', { name: m.changes_current() }));
-    await expect(current.getByText(m.relation_evidence_accepted())).toBeVisible();
-    await expect(current.getByText(m.context_selected())).toBeVisible();
+    await expect(current.getByText(m.changes_proposal_accepted({ revision: '6' }))).toBeVisible();
+    await expect(current.getByText(m.changes_proposal_selected())).toBeVisible();
     await expect(current.getByText(new RegExp(m.candidate_rank_preferred()))).toBeVisible();
     expect(canvas.queryByText(m.changes_current_notice())).toBeNull();
     const history = within(canvas.getByRole('region', { name: m.changes_revisions() }));
@@ -513,8 +507,8 @@ export const CurrentReading: Story = {
     expect(history.queryByRole('region', { name: m.changes_current() })).toBeNull();
     await userEvent.click(history.getByRole('button', { name: m.wikitimeline_proposals() }));
     expect(history.getByText(m.changes_proposal())).toBeVisible();
-    expect(history.getByText(m.relation_evidence_accepted())).toBeVisible();
-    expect(history.getByText(m.context_selected())).toBeVisible();
+    expect(history.getByText(m.changes_proposal_accepted({ revision: '6' }))).toBeVisible();
+    expect(history.getByText(m.changes_proposal_selected())).toBeVisible();
   },
 };
 
@@ -657,8 +651,8 @@ export const IndependentHistory: Story = {
       expect(first.matches(':focus-visible')).toBe(true);
       await userEvent.keyboard('{Enter}');
       const reading = within(await own.findByRole('region', { name: m.changes_current() }));
-      expect(reading.getByText(m.relation_evidence_accepted())).toBeVisible();
-      expect(reading.getByText(m.context_selected())).toBeVisible();
+      expect(reading.getByText(m.changes_proposal_accepted({ revision: '6' }))).toBeVisible();
+      expect(reading.getByText(m.changes_proposal_selected())).toBeVisible();
       expect(reading.getByText(new RegExp(m.candidate_rank_preferred()))).toBeVisible();
       expect(first).toHaveAttribute('aria-pressed', 'true');
       expect(own.queryByText(m.changes_current_notice())).toBeNull();

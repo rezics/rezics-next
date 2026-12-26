@@ -34,6 +34,7 @@ export function SearchCoverage({
   refreshRef,
   onFocus,
   actions,
+  analysis,
 }: {
   state: SearchLoaderDeps;
   data: Pick<SearchPageData, 'conditionMetadata' | 'hitTypes' | 'typeLabels' | 'typeChoices' | 'selectedFacetLabels'>;
@@ -44,6 +45,7 @@ export function SearchCoverage({
   refreshRef?: Ref<HTMLButtonElement> | undefined;
   onFocus?: ((button: HTMLButtonElement) => void) | undefined;
   actions?: ReactNode;
+  analysis?: ReactNode;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const unitMessages = {
@@ -172,7 +174,7 @@ export function SearchCoverage({
           {m.search_context_about({}, options)}
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground">
+          <div className="flex min-w-0 flex-wrap items-start gap-2 text-foreground [&_[data-search-link-preview]]:order-none">
             {actions}
             {onRefresh && !state.cursor ? (
               <Button
@@ -193,6 +195,7 @@ export function SearchCoverage({
               </a>
             ) : null}
           </div>
+          {analysis}
           {!showStatus && indexStatus}
           {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
           <p>

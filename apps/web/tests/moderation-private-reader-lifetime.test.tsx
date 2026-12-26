@@ -1046,7 +1046,7 @@ test('Appeals refresh waits for resolution recovery, preserving exact body/key a
   await click(m.moderation_queue_refresh());
   const first = nativeWrites[0]!;
   commandGate = undefined;
-  await click(m.moderation_appeal_intent_retry());
+  await click(m.moderation_appeal_intent_retry({ action: m.moderation_appeal_reverse_action() }));
   expect(nativeWrites).toHaveLength(2);
   expect(await nativeWrites[1]!.clone().text()).toBe(await first.clone().text());
   expect(nativeWrites[1]!.headers.get('idempotency-key')).toBe(first.headers.get('idempotency-key'));

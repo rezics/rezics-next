@@ -1731,6 +1731,7 @@ async function readSubjectNative(
   const contextRecord = context === GLOBAL_SUBJECT_CONTEXT ? null : await ports.readContextSnapshot(pool, context);
   if (context !== GLOBAL_SUBJECT_CONTEXT && !contextRecord) return null;
   const defaults = contextRecord?.defaults ?? {};
+  const selections = contextRecord ? new WeakMap<FactRow, 'inherit' | 'replace'>() : undefined;
   const deadline = summaries.deadline ?? deadlineFor(DEFAULT_REQUEST_DEADLINE_MS);
   const readSnapshot = async (subjectId: string, terminal?: string) => {
     const route = routeOf(subjectId)!;
@@ -2019,7 +2020,7 @@ async function readSubjectNative(
             compact?.views ??
             (await (readScalars
               ? readScalars(subjectId, scalars)
-              : propertySlotViews(client, subjectId, scalars, context, defaults)));
+              : propertySlotViews(client, subjectId, scalars, context, defaults, selections)));
           // A Context preview normally runs the ordered override merge for each
           // property and, for an account, an additional private listing. Only a
           // negative answer on this same holder snapshot can elide those reads.
@@ -2433,6 +2434,14 @@ async function readSubjectNative(
     resolution,
     relationCounts,
   });
+  // Publish no key for an omitted source, rejected history, suppressed slot or hidden target.
+  if (selections) {
+    for (const fact of displayed) {
+      const selection = selections.get(fact);
+      if (selection && fact.statement_id && (fact.body as Statement).rank !== 'deprecated')
+        (subject.statementSelections ??= {})[fact.statement_id] = selection;
+    }
+  }
   if (routeKey && !(summaries.deferSourceRecords && publicDetail && importedSources.length > 0))
     subject.sourceRecords = await readSourceRecords(pool, routeKey, importedSources);
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;

@@ -563,12 +563,8 @@ test('retired journey confirms Clear, treats readback 404 as cleared and preserv
   const page: OwnVotesPage = { viewer: { accountId: viewer }, votes: [row(true)], next: 'opaque-next' };
   const view = await setup(page, async () => ({ kind: 'acknowledged', readback: { kind: 'cleared' } }));
   try {
-    await click(
-      view,
-      [...view.host.querySelectorAll('button')].find(
-        (button) => button.textContent === m.library_my_ratings_inspect(),
-      )!,
-    );
+    expect(view.host.textContent).toContain(m.library_my_ratings_clear_only());
+    await click(view, button(view, m.library_my_ratings_view()));
     await click(
       view,
       [...view.host.querySelectorAll('button')].find((button) => button.textContent === m.library_my_ratings_clear())!,
@@ -632,14 +628,21 @@ test('read-only zero and nonzero answers keep their original meaning and Subject
       throw new Error('No command admitted');
     });
     try {
-      await click(view, button(view, m.library_my_ratings_inspect()));
+      await click(view, button(view, m.library_my_ratings_view()));
       expect(view.host.textContent).toContain(m.library_my_ratings_read_only());
       expect(view.host.textContent).toContain(`${units} / 20`);
       expect(view.host.textContent).toContain(original.question.label);
-      expect(view.host.textContent).toContain(`${target} · ${question}`);
+      const selected = view.host.querySelector('[data-selected]')!;
+      expect(selected.getAttribute('data-own-vote-target')).toBe(target);
+      expect(selected.getAttribute('data-own-vote-question')).toBe(question);
       expect(view.host.querySelector('time')?.getAttribute('datetime')).toBe(original.own.at);
       expect(view.host.querySelector('a')?.getAttribute('href')).toContain(terminal);
-      expect(view.host.querySelector('section button')).toBeNull();
+      for (const label of [
+        m.library_my_ratings_edit(),
+        m.library_my_ratings_clear(),
+        m.library_my_ratings_review_original(),
+      ])
+        expect(button(view, label)).toBeUndefined();
       expect(view.calls).toHaveLength(0);
     } finally {
       await view.close();
@@ -678,7 +681,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
       if (delayed === 'review') await click(view, button(view, m.subject_rating_control_read_current()));
       await view.replace(pageOf(readOnly()));
       expect(view.host.querySelector('input')).toBeNull();
-      await click(view, button(view, m.library_my_ratings_inspect()));
+      await click(view, button(view, m.library_my_ratings_view()));
       expect(view.host.textContent).toContain(m.library_my_ratings_read_only());
       await act(async () => resolve());
       expect(view.host.textContent).not.toContain('8 / 20');

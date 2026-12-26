@@ -63,6 +63,10 @@ Request fields accept original UTF-8 JSON. Acceptance fields take the original U
 When the acceptance is locked, show the read-only reference without upload or paste instructions.
 After an acceptance import, check source authority before focusing the unchecked confirmation. Show current
 observations separately from the operator at request time and any unresolved earlier outcome.
+A conflict hides the saved request and response. Offer a check of the same request beside the
+explanation for that participant. Only an open import form can suggest asking for an updated file.
+Matching advice replaces the conflict and restores review with confirmation unchecked. When an
+acceptance is already saved, keep it read-only and skip the instructions to send the request again.
 A missing submission reply has one unresolved status and a read-only review action. Keep the earlier event
 independently dismissible. Only offer another execution after the current relationship matches and the same
 step can be confirmed again. Destination acceptance leads to returning the file to the sender for submission.

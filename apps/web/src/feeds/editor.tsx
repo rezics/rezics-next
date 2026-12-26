@@ -26,12 +26,25 @@ import {
   type SourceKind,
 } from './model';
 import { useCollectionOptions } from './use-feed';
+import { SourceSummary } from './source-summary';
 
 function toggle<T>(items: T[], value: T) {
   return items.includes(value) ? items.filter((item) => item !== value) : [...items, value];
 }
 
-function CollectionPicker({ value, change }: { value: string; change: (value: string) => void }) {
+function CollectionPicker({
+  value,
+  change,
+  sources,
+  members,
+  disabled,
+}: {
+  value: string;
+  change: (value: string) => void;
+  sources: SourceKind[];
+  members: CollectionSource[];
+  disabled: boolean;
+}) {
   const { query, items, enabled } = useCollectionOptions();
   const locale = getLocale();
   const selected = items.find((item) => item.id === value);
@@ -45,6 +58,8 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
     <div className="grid min-w-0 gap-2">
       <ChoiceField
         required
+        wrap
+        disabled={disabled}
         aria-invalid={!value}
         aria-label={m.library_collections_heading()}
         value={value}
@@ -58,7 +73,7 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
           })),
         ]}
       />
-      <div className="flex flex-wrap items-center gap-3 text-xs wrap-anywhere">
+      <div className="flex flex-wrap items-center gap-3 text-xs wrap-anywhere empty:hidden">
         {enabled && query.isPending && <span role="status">{m.candidate_loading()}</span>}
         {!enabled || query.isError ? <span role="alert">{m.feeds_unavailable()}</span> : null}
         {enabled && query.isSuccess && !items.length && !query.hasNextPage && (
@@ -86,14 +101,6 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
             {m.inbox_load_more()}
           </Button>
         )}
-        <a className="underline" href={'/' + locale + '/library/collections'} target="_blank" rel="noreferrer">
-          {m.library_collections_heading()}
-        </a>
-        {value && (
-          <a className="underline" href={'/' + locale + '/collections/' + value} target="_blank" rel="noreferrer">
-            <bdi>{selected?.title || m.feeds_selected_collection()}</bdi>
-          </a>
-        )}
         {value && (!selected || titles.has(value)) && (
           <ResourceIdentifier
             value={value}
@@ -103,11 +110,22 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
           />
         )}
       </div>
+      {value && (
+        <p role="status" className="text-sm wrap-anywhere">
+          <SourceSummary
+            keepDraft
+            sources={sources}
+            collectionSources={members}
+            collectionId={value}
+            collectionTitle={selected?.title}
+          />
+        </p>
+      )}
     </div>
   );
 }
 
-export type Edit = { mode: 'new' | 'copy' | 'edit'; feed: FeedDefinition };
+export type Edit = { mode: 'new' | 'copy' | 'edit'; feed: FeedDefinition; opener: HTMLElement };
 
 export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
   const { save, settings, busy } = useContext(SidebarContext);
@@ -124,8 +142,8 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
   );
   const [sources, setSources] = useState(feed.sources);
   const [events, setEvents] = useState(feed.events);
-  const [members, setMembers] = useState(feed.collectionSources ?? []);
-  const [scopeOpen, setScopeOpen] = useState(!!feed.collectionId);
+  const [origins, setOrigins] = useState(feed.collectionSources ?? []);
+  const members = origins.filter((kind) => sources.includes(kind));
   const [collection, setCollection] = useState(feed.collectionId ?? '');
   const [pinned, setPinned] = useState(mode === 'edit' ? feed.pinned : true);
   const [confirm, setConfirm] = useState(false);
@@ -164,10 +182,8 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
       retained.push(...preset(kind).events);
     setSources(updated);
     setEvents(retained);
-    setMembers(members.filter((value) => updated.includes(value)));
   }
   const check = 'flex min-h-9 min-w-0 cursor-pointer items-center gap-2 wrap-anywhere';
-  const options = sources.filter(canSelectMembers);
   const removeLabel = reset ? m.feeds_reset() : m.library_collection_delete();
   return (
     <Dialog
@@ -176,7 +192,11 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] scroll-pb-20 overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+      <DialogContent
+        className="flex max-h-[90dvh] flex-col gap-4 overflow-y-auto p-4 sm:max-w-lg sm:p-6"
+        finalFocus={() => (edit.opener.isConnected ? edit.opener : false)}
+        showCloseButton={!busy}
+      >
         <DialogTitle className="pe-8 wrap-anywhere">
           {confirm ? removeLabel : mode === 'edit' ? m.feeds_edit() : m.feeds_new()}
         </DialogTitle>
@@ -198,101 +218,118 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
           </div>
         ) : (
           <form
-            className="grid min-w-0 gap-3"
+            className="flex min-h-0 min-w-0 flex-col gap-2"
             aria-busy={busy}
             onSubmit={(event) => {
               event.preventDefault();
               void commit();
             }}
           >
-            <label className="grid gap-2 font-medium">
-              {m.library_label_name()}
-              <Input
-                autoFocus
-                disabled={busy}
-                required
-                maxLength={80}
-                value={title}
-                onChange={(event) => setTitle(event.currentTarget.value)}
-              />
-            </label>
-            <fieldset className="min-w-0" disabled={busy}>
-              <legend className="font-medium">{m.feeds_sources()}</legend>
-              <div className="grid grid-cols-2 gap-x-2 sm:grid-cols-3">
-                {kinds.map((kind) => (
-                  <label key={kind} className={check}>
-                    <Checkbox checked={sources.includes(kind)} onCheckedChange={() => toggleSource(kind)} />
-                    {sourceLabel(kind)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {!sources.length && (
-              <p role="status" className="text-sm">
-                {m.feeds_select_sources()}
-              </p>
-            )}
-            {sources.length > 0 && (
+            <div className="-mx-1 grid min-h-0 min-w-0 gap-3 overflow-y-auto px-1 py-1">
+              <label className="grid gap-2 font-medium">
+                {m.library_label_name()}
+                <Input
+                  autoFocus
+                  disabled={busy}
+                  required
+                  maxLength={80}
+                  value={title}
+                  onChange={(event) => setTitle(event.currentTarget.value)}
+                />
+              </label>
               <fieldset className="min-w-0" disabled={busy}>
-                <legend className="font-medium">{m.feeds_events()}</legend>
-                <div className="flex flex-wrap gap-x-4">
-                  {eventsFor(sources).map((kind) => (
+                <legend className="font-medium">{m.feeds_sources()}</legend>
+                <div className="grid grid-cols-2 gap-x-2 sm:grid-cols-3">
+                  {kinds.map((kind) => (
                     <label key={kind} className={check}>
-                      <Checkbox
-                        checked={events.includes(kind)}
-                        onCheckedChange={() => setEvents(toggle(events, kind))}
-                      />
-                      {eventLabel(kind)}
+                      <Checkbox checked={sources.includes(kind)} onCheckedChange={() => toggleSource(kind)} />
+                      {sourceLabel(kind)}
                     </label>
                   ))}
                 </div>
-                {missing.length > 0 && (
-                  <p role="status" className="text-xs text-destructive">
-                    {m.feeds_required()} {missing.map(sourceLabel).join(' · ')}
-                  </p>
-                )}
+                <div className="mt-1 grid min-w-0 grid-cols-2 items-end gap-2">
+                  {sources.map((kind) => (
+                    <div key={kind} className="min-w-0">
+                      {canSelectMembers(kind) ? (
+                        <ChoiceField
+                          wrap
+                          disabled={busy}
+                          label={m.feeds_source_origin({ source: sourceLabel(kind) })}
+                          value={members.includes(kind) ? 'collection' : 'following'}
+                          items={[
+                            { value: 'following', label: m.library_following_heading() },
+                            { value: 'collection', label: m.library_following_kind_collection() },
+                          ]}
+                          onValueChange={(value) => {
+                            if ((value === 'collection') !== members.includes(kind)) setOrigins(toggle(origins, kind));
+                          }}
+                        />
+                      ) : (
+                        <span className="flex min-h-10 items-center text-muted-foreground wrap-anywhere">
+                          {m.feeds_origin_following({ sources: sourceLabel(kind) })}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </fieldset>
-            )}
-            {options.length > 0 && (
-              <details
-                open={scopeOpen}
-                onToggle={(event) => setScopeOpen(event.currentTarget.open)}
-                className="min-w-0 border-s-2 ps-3"
-              >
-                <summary className="cursor-pointer py-1.5 font-medium wrap-anywhere">
-                  {members.length
-                    ? m.feeds_from_collection({ sources: members.map(sourceLabel).join(' · ') })
-                    : m.feeds_choose_members()}
-                </summary>
-                <fieldset className="grid min-w-0 gap-1" disabled={busy}>
-                  <legend className="sr-only">{m.feeds_choose_members()}</legend>
-                  <p className="text-xs text-muted-foreground">{m.feeds_scope_hint()}</p>
+              {!sources.length && (
+                <p role="status" className="text-sm">
+                  {m.feeds_select_sources()}
+                </p>
+              )}
+              {members.length > 0 && (
+                <fieldset className="grid min-w-0 gap-2" disabled={busy}>
+                  <legend className="mb-1 w-full font-medium wrap-anywhere">
+                    <span className="flex flex-wrap items-center justify-between gap-x-2">
+                      <span>{m.feeds_from_collection({ sources: members.map(sourceLabel).join(' · ') })}</span>{' '}
+                      <a
+                        className="text-xs font-normal underline"
+                        href={'/' + getLocale() + '/library/collections'}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {m.library_collections_heading()}
+                      </a>
+                    </span>
+                  </legend>
+                  <CollectionPicker
+                    value={collection}
+                    change={setCollection}
+                    sources={sources}
+                    members={members}
+                    disabled={busy}
+                  />
+                </fieldset>
+              )}
+              {sources.length > 0 && (
+                <fieldset className="min-w-0" disabled={busy}>
+                  <legend className="font-medium">{m.feeds_events()}</legend>
                   <div className="flex flex-wrap gap-x-4">
-                    {options.map((kind) => (
+                    {eventsFor(sources).map((kind) => (
                       <label key={kind} className={check}>
                         <Checkbox
-                          checked={members.includes(kind)}
-                          onCheckedChange={() => setMembers(toggle<CollectionSource>(members, kind))}
+                          checked={events.includes(kind)}
+                          onCheckedChange={() => setEvents(toggle(events, kind))}
                         />
-                        {sourceLabel(kind)}
+                        {eventLabel(kind)}
                       </label>
                     ))}
                   </div>
-                  {members.length > 0 && <CollectionPicker value={collection} change={setCollection} />}
+                  {missing.length > 0 && (
+                    <p role="status" className="text-xs text-destructive">
+                      {m.feeds_required()} {missing.map(sourceLabel).join(' · ')}
+                    </p>
+                  )}
                 </fieldset>
-              </details>
-            )}
-            {members.length > 0 && !collection && !scopeOpen && (
-              <p role="status" className="text-sm text-destructive">
-                {m.feeds_choose_collection()}
-              </p>
-            )}
-            <label className={check}>
-              <Checkbox disabled={busy} checked={pinned} onCheckedChange={setPinned} />
-              {m.feeds_pin()}
-            </label>
-            {full && <p role="alert">{m.feeds_limit()}</p>}
-            <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t bg-background py-3">
+              )}
+              <label className={check}>
+                <Checkbox disabled={busy} checked={pinned} onCheckedChange={setPinned} />
+                {m.feeds_pin()}
+              </label>
+              {full && <p role="alert">{m.feeds_limit()}</p>}
+            </div>
+            <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t pt-2">
               {mode === 'edit' && existing && (
                 <Button
                   type="button"

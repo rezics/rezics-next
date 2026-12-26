@@ -5,7 +5,7 @@ import {
   subjectStreams,
   planReads,
   platformRegistry,
-  resolveView,
+  resolveCatalogueSubjectView,
   type CompositionDocument,
 } from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -14,7 +14,7 @@ import { platformProfile } from '../../src/presentation/setup';
 const subject = '018f0000-0000-7000-8000-00a000000001';
 const profile = platformProfile();
 function document(type: string, view: 'credits' | 'works' | 'contents') {
-  return resolveView(profile, { type, bases: bundledRelease.types[type]!.bases }, view)!.document;
+  return resolveCatalogueSubjectView(profile, bundledRelease, type, view)!.resolved.document;
 }
 
 test('shipped work and inverse credit views retain every released role and select one bounded native stream', () => {
@@ -86,8 +86,16 @@ test('projected credits keep disclosed roles, sparse continuations and positive 
   }
 });
 
-test('book parts and episodic contents keep distinct released streams without inventing an order', () => {
-  const doc = document('schema:Book', 'contents');
+test('the same Contents template plans parts for books and editions and also episodes for a TV season', () => {
+  for (const type of ['schema:Book', 'bf:Instance']) {
+    const book = document(type, 'contents');
+    expect(subjectStreams(book, { subject }).map(({ property }) => property)).toEqual(['wdt:P361']);
+    const { reads } = planReads(platformRegistry, book, { subject });
+    expect(Object.values(reads).flatMap((read) => (read.kind === 'links' ? [read.property] : []))).toEqual([
+      'wdt:P361',
+    ]);
+  }
+  const doc = document('schema:TVSeason', 'contents');
   const entries = subjectStreams(doc, { subject });
   expect(entries.map(({ property }) => property)).toEqual(['wdt:P361', 'schema:isPartOf']);
   expect(selectSubjectStream(entries, undefined, undefined)?.selected).toBeUndefined();
