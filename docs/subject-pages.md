@@ -1563,7 +1563,9 @@ Desktop Subject pins use a credential-free, rate-limited `HEAD /_desktop/public-
 storing or reopening a pin. The current anonymous Global `pages.read` must resolve that exact Subject and its
 planned Subject body. `204` admits that identity. Concealment and identity redirects return `404`. Both outcomes
 echo the exact ID and locale in `X-Rezics-Public-Subject` and `X-Rezics-Public-Locale`, with `private, no-store`.
-An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
+Only an admitted 204 may include a localized public title in the percent-encoded
+`X-Rezics-Public-Title` header, limited to 48 Unicode code points and 576 encoded bytes. It supplies an
+in-memory Desktop menu label only. An unclassified response can be retried. The ordinary localized Subject route still resolves the current slug
 and reads current disclosure when opened.
 
 ### Selected-fact sources
