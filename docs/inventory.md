@@ -71,3 +71,35 @@ an admitted Wallet statement. The holder cannot edit either kind of balance.
 Development accounts only. Public activation, real funds and external custody require separate
 decisions. Each additional action, including gifting, rental, redemption, consumption or collateral,
 needs an explicit asset rule and a supported owner operation before it can be offered.
+
+## Try the handoff in development
+
+Use a migrated development database with the account and Global partitions active on the same
+node. Choose a dedicated test book and item home. For example, set the following in the
+development environment for Kernel and the [local operator command](../services/kernel/scripts/inventory-demo.ts).
+
+```dotenv
+NODE_ENV=development
+KERNEL_ECONOMY_BOOK_ID=test:inventory
+KERNEL_ECONOMY_MARKET_ITEM_HOME_ID=test:inventory-items
+KERNEL_ECONOMY_NODE=b
+```
+
+Give the test account direct [Economy admission](economy.md#private-admission) and register
+`inventory:read` for its client. Restart the stack with the mounted actions and refresh the session.
+With the same development database connection, run from `services/kernel` using the account UUID.
+
+```sh
+bun scripts/inventory-demo.ts "$HOLDER"
+```
+
+Open Inventory from the account menu. Two Northwind copies permit sale. The third stays visible
+with a sale restriction. Quantities shows 500 Iron-ore units. An account with `wallet:read` can
+inspect the same posting in Wallet and see the separate 1,000 test points. Neither directory
+requires a Library entry. The command grants no access and reuses the initial issuance identities.
+
+To exercise delivery, configure the [fixed-price market](economy.md#private-admission) on the same
+home and book. Admit a second account and run the same command with that UUID. Choose one saleable
+copy, offer it for 500 points, then check the reservation. The buyer can take the offer from
+Market. After delivery, follow that exact item ID to the buyer. Repeating the original seller's
+opening command cannot put it back. The other copies and both personal libraries remain independent.
