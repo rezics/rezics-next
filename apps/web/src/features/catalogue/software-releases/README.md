@@ -9,31 +9,26 @@ Release subjects and association statements use the ordinary Semantic editor and
 
 ## Reading and return
 
-The current release and its application open in the same tab. Both links carry the admitted localized
-Subject origin and its Realm when selected. A release opened from history returns to the originating
-Releases node and native cursor. Inspecting an earlier release keeps its own cited terms visible.
+The application overview shows the license and the designated release after About. On the overview and
+in Releases, a single `rezics:currentSoftwareRelease` selection permits one point read. Check identity,
+Context and the release's unique `rezics:releaseOfSoftware` association before marking it current.
+Application page metadata includes the released definitions for `schema:softwareVersion` and
+`schema:datePublished` to validate the selected release's values. The release owns both facts.
+A newer date, position in the list or version suffix establishes neither a designation nor a stable channel.
 
-| Subject                      | Released properties                                                                                                                                                                                                                      |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schema:SoftwareApplication` | `rezics:currentSoftwareRelease` (single native statement slot targeting a Software Release), `rezics:softwareLicense` (cited license declaration)                                                                                        |
-| `rezics:SoftwareRelease`     | `rezics:releaseOfSoftware` (singleton item targeting a Software Application, inverse label `rezics:softwareReleases`, date order), `schema:softwareVersion` (published version string), `schema:datePublished`, `rezics:softwareLicense` |
+The routed Releases view reads the planned inverse window of 12 memberships. The standalone links
+reader requests 20. Keep native order, the exact membership and the authorized description. Use a
+short identifier for rows whose visible content still matches. Keep the continuation even when every
+row is unreadable. A denied point read suppresses the corresponding stale destination. A transient
+failure leaves independently disclosed history available without a current marker.
 
-On the Software Application Overview, place the explicit current release and application license after About
-and link to the existing Subject view destination for Releases. Desktop uses the overview's normal reading
-column and compact license disclosures. Mobile uses the same sections with stacked release links and no
-horizontal scrolling. The Releases view lists one inverse window of exact release addresses in native
-order. Mark incomplete pages even when no row has a readable title. Keep continuation available.
-Opening a release carries the originating Releases node, Realm and opaque cursor for a fresh return.
-Keep sparse, preparing and failed pages recoverable. On an exact Software Release Overview, show
-the associated application, published version, date and this release's cited license. No package, download,
-installation or update claim follows from these catalogue facts.
+The release heading groups the exact version, date, application and cited license. Follow disclosed
+`rezics:releaseNotes` to the document, `rezics:distributedOn` to a platform and `rezics:hasFile` to
+the individual media record for technical details. A platform listing supplies no runtime requirements.
+Use the Subject Sources section for the release's references and the ordinary Details and Credits views
+for further inspection.
 
-For the history view call the native inverse `GET /v1/subjects/{app}/links` with
-`property=rezics:releaseOfSoftware&type=rezics:SoftwareRelease&limit=20` and the same Context and locale.
-The endpoint returns the exact membership statement and an authorized Subject summary. Use its opaque
-cursor without client sorting or hydrating the rows. A current release outside the history window costs
-one exact point read. Its link is displayed only after its selected association identifies the same
-application in the same disclosure context. The application's current statement supplies its own evidence.
-The designation uses a single native statement slot so replacing it is one compare-and-set adoption.
-History membership uses the native per-target relation slots. An ambiguous application selection on an
-exact release prevents the current-release display and the release-overview application link.
+Ordinary same-tab links preserve the localized origin and Realm. Notes and files return to the release
+heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
+release and membership IDs. If the row has disappeared, identify the change at the list and keep
+the remaining rows usable.

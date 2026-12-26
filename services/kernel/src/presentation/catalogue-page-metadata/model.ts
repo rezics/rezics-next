@@ -119,6 +119,16 @@ export function cataloguePageMetadata(
 
   const facetIds = facetProperties(release, [...hierarchy]);
   const propertyIds = new Set([...(release.types[type]?.properties ?? []), ...facetIds]);
+  // The application reader validates these two facts on its separately read current release.
+  const softwareRelease = 'rezics:SoftwareRelease';
+  if (
+    type === 'schema:SoftwareApplication' &&
+    propertyIds.has('rezics:currentSoftwareRelease') &&
+    release.properties['rezics:currentSoftwareRelease']?.targets?.includes(softwareRelease)
+  ) {
+    for (const id of ['schema:softwareVersion', 'schema:datePublished'])
+      if (release.types[softwareRelease]?.properties.includes(id)) propertyIds.add(id);
+  }
   const inversePropertyIds = new Set<string>();
   const characterCredits = new Set<string>();
   for (const [id, property] of Object.entries(release.properties)) {

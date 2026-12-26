@@ -5,6 +5,7 @@ import type { FeedItem as InstalledFeedItem, FeedPage as InstalledFeedPage } fro
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { within } from '@testing-library/dom';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
@@ -1563,6 +1564,62 @@ test('Home fills only the waiting head and offers new items without replacing pa
       setSystemTime();
       await fixture.close();
     }
+  }
+});
+
+test('after two refreshes and a reload Home rereads each prior place once, newest first', async () => {
+  setLocale('en', { reload: false });
+  const fixture = await mountHomeFixture();
+  const { host, root, browser } = fixture;
+  const canvas = within(host);
+  const base = homeFeedStoryPage('en', false, 'continuous');
+  const versions = ['original', 'replacement', 'latest'];
+  const page = (replay: string): ReadyHome => ({
+    state: 'ready',
+    page: { ...base, feedItems: [base.feedItems[versions.indexOf(replay)]!], next: null, replay },
+  });
+  const reads: (string | undefined)[] = [];
+  let head = 0;
+  const mount = (version: string) =>
+    act(async () => {
+      root.render(
+        <HomeFeedConsumer
+          key={version}
+          initial={page(version)}
+          locale="en"
+          signedIn={false}
+          origin={browser.location.origin}
+          read={async ({ cursor }) => {
+            reads.push(cursor);
+            return page(cursor ?? versions[++head]!);
+          }}
+          readKinds={async () => ({ status: 'unavailable' })}
+          readRealm={async () => ({ status: 'unavailable' })}
+          readQuestions={async () => ({ status: 'unavailable', code: 'unused' })}
+          readQuestion={async () => ({ status: 'unavailable', code: 'unused' })}
+        />,
+      );
+    });
+  const row = () => host.querySelector<HTMLElement>('[data-feed-id]')!;
+  const activate = (name: string) => act(async () => canvas.getByRole('button', { name }).click());
+  try {
+    await mount('original');
+    for (let index = 0; index < 2; index++) {
+      browser.scrollTo(0, 500);
+      row().getBoundingClientRect = () => new browser.DOMRect(0, 90, 360, 300) as DOMRect;
+      await activate(m.feeds_reading_refresh());
+    }
+    await mount('latest');
+    expect(row().dataset.feedId).toBe(base.feedItems[2]!.id);
+    for (const index of [1, 0]) {
+      await activate(m.feeds_reading_return());
+      expect(row().dataset.feedId).toBe(base.feedItems[index]!.id);
+      expect(host.ownerDocument.activeElement).toBe(row());
+    }
+    expect(canvas.queryByRole('button', { name: m.feeds_reading_return() })).toBeNull();
+    expect(reads).toEqual([undefined, undefined, 'latest', 'replacement', 'original']);
+  } finally {
+    await fixture.close();
   }
 });
 

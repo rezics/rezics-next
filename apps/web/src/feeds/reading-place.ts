@@ -10,12 +10,24 @@ export type FeedPlace = Position & {
   after?: boolean;
   start?: boolean;
 };
-export type FeedVisit = { entry: string; current: FeedPlace; previous?: FeedPlace };
+export type FeedVisit = { entry: string; current: FeedPlace; previous: readonly FeedPlace[] };
 
 const storageKey = 'rezics.feeds.places';
 const maxStored = 1_048_576;
-const maxPlaces = 8;
+const maxSelections = 8;
+const maxPrevious = 8;
 const keyPattern = /^[0-9a-f]{64}$/;
+
+/** Keep the nearest visit to a row. A renewed cursor alone does not create a new place. */
+export function priorPlaces(current: FeedPlace, previous: readonly FeedPlace[]) {
+  if (previous.length && (current.start || (!current.cursor && !current.anchor))) return previous;
+  const distinct = previous.filter((place) => {
+    if (place.order !== current.order) return true;
+    if (place.anchor || current.anchor) return place.anchor?.key !== current.anchor?.key;
+    return place.cursor !== current.cursor;
+  });
+  return [current, ...distinct].slice(0, maxPrevious);
+}
 
 function place(value: unknown): FeedPlace | undefined {
   if (!value || typeof value !== 'object') return;
@@ -62,7 +74,7 @@ function entries(): Stored[] {
   try {
     const raw = window.sessionStorage.getItem(storageKey);
     const value: unknown = raw && raw.length <= maxStored ? JSON.parse(raw) : undefined;
-    if (!Array.isArray(value) || value.length > maxPlaces) return [];
+    if (!Array.isArray(value) || value.length > maxSelections) return [];
     return value.flatMap((item) => {
       if (
         typeof item?.key !== 'string' ||
@@ -72,8 +84,10 @@ function entries(): Stored[] {
       )
         return [];
       const current = place(item.current);
-      const previous = place(item.previous);
-      return current ? [{ key: item.key, entry: item.entry, current, ...(previous && { previous }) }] : [];
+      const previous = Array.isArray(item.previous)
+        ? item.previous.slice(0, maxPrevious).flatMap((value: unknown) => place(value) ?? [])
+        : [];
+      return current ? [{ key: item.key, entry: item.entry, current, previous }] : [];
     });
   } catch {
     return [];
@@ -99,10 +113,9 @@ function shorten(place: FeedPlace): FeedPlace {
 export function writeFeedVisit(scope: string, visit?: FeedVisit) {
   const key = positionKey(scope);
   const retained = entries().filter((item) => item.key !== key);
-  if (visit) retained.unshift({ key, ...visit });
-  retained.splice(maxPlaces);
-  // Evict the least recently visited selection first. Even under quota pressure prioritize
-  // both return points ahead of the optional trail for reverse scrolling.
+  if (visit) retained.unshift({ key, ...visit, previous: visit.previous.slice(0, maxPrevious) });
+  retained.splice(maxSelections);
+  // Keep the current selection. Shorten its optional reverse trails before dropping its oldest returns.
   for (;;) {
     const encoded = JSON.stringify(retained);
     if (new TextEncoder().encode(encoded).length <= maxStored) {
@@ -118,8 +131,11 @@ export function writeFeedVisit(scope: string, visit?: FeedVisit) {
       continue;
     }
     const latest = retained[0];
-    if (!latest || (!latest.current.trail.prior.length && !latest.previous?.trail.prior.length)) return;
-    latest.current = shorten(latest.current);
-    if (latest.previous) latest.previous = shorten(latest.previous);
+    if (!latest) return;
+    if (latest.current.trail.prior.length || latest.previous.some((point) => point.trail.prior.length)) {
+      latest.current = shorten(latest.current);
+      latest.previous = latest.previous.map(shorten);
+    } else if (latest.previous.length) latest.previous = latest.previous.slice(0, -1);
+    else return;
   }
 }
