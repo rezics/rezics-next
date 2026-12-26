@@ -138,8 +138,14 @@ to check the public version. Readers keep the same introduction and chapters at 
   check the changed fields. Choose **Publish updated opening** to replace the public version.
 - **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
   The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
-- **Review opening withdrawal** lets you stop public access to the opening and chapters. **Withdraw opening**
-  keeps the latest draft and existing releases. Publishing again can restore access to eligible releases.
+- **Hide entire book…** shows the published title and identifies the current release when available. A
+  different draft title appears separately. **Hide book and all releases** stops public access to the
+  opening and every chapter, including through older links. Your latest draft and releases stay saved.
+  Publishing again can restore access to eligible releases.
+
+If the published title is unavailable, check the opening link and revision. **Retry loading details**
+refreshes the review without submitting it. You can still hide the Book. If the saved opening changed,
+choose **Reload saved draft** and review the new version before deciding.
 
 If confirmation is interrupted, retry the same action to find out whether it succeeded. Once Studio has a
 receipt it can retry reading the result without repeating the write. If another editor changed the saved
@@ -211,8 +217,8 @@ In **Publication history**, open the Book history and inspect the dated release 
 Check reader access from the current release when an available chapter is present. Closing
 inspection returns to the selected row. An empty release records withdrawal.
 
-To take down just the current table of contents, choose the withdrawal review and confirm the
-displayed release. This keeps the opening visible. Existing links to earlier releases still require
+To take down just the current table of contents, choose **Withdraw current chapter release…** and confirm
+the displayed release. This keeps the opening visible. Existing links to earlier releases still require
 current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.
 
 ## Permanent erasure

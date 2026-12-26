@@ -842,8 +842,13 @@ function Editor({
           <Subheading>{decision?.confirm ?? reviewLabel}</Subheading>
           {review.kind === 'opening' ? (
             <>
-              <p>{decision?.help}</p>
-              <OpeningReviewContent review={review} binding={binding} current={visit.isCurrent} />
+              {review.action !== 'withdraw' ? <p>{decision?.help}</p> : null}
+              <OpeningReviewContent
+                review={review}
+                binding={binding}
+                current={visit.isCurrent}
+                retryDetails={phase === 'review' ? () => void visit.retryWithdrawalDetails(review) : undefined}
+              />
             </>
           ) : (
             <>

@@ -136,7 +136,8 @@ async function reviewVisibility(workspace: Workspace, action: 'publish' | 'withd
   await click(workspace, label);
   const review = within(await workspace.findByRole('region', { name: label }));
   await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
-  await expect(review.getByRole('article')).toHaveTextContent(opening.text);
+  if (action === 'publish') await expect(review.getByRole('article')).toHaveTextContent(opening.text);
+  else await expect(review.getByRole('link')).toHaveAttribute('href', expect.stringContaining('view=opening'));
   await expect(review.getByText(action === 'publish' ? copy().publishHelp : copy().withdrawHelp)).toBeVisible();
   await expect(review.getByRole('button', { name: copy()[action] })).toBeEnabled();
   return review;
@@ -370,7 +371,7 @@ export const OpeningUpdate: Story = {
     docs: {
       description: {
         story:
-          'Open Book opening to review the edited title, date and first Subject. The first publication response is lost. Retry to recover the same decision.',
+          'Open Book opening to review the edited title, date and first Subject. Check the public title before hiding the entire book. The first publication response is lost. Retry to recover the same decision.',
       },
     },
   },
@@ -378,7 +379,7 @@ export const OpeningUpdate: Story = {
 };
 
 export const WithdrawOpening: Story = {
-  name: 'Confirm withdrawing the opening',
+  name: 'Confirm hiding the entire book',
   render: () => <ManuscriptPage scenario="published" />,
   play: async ({ canvasElement }) => {
     const workspace = await manuscript(canvasElement);
