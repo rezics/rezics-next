@@ -26,6 +26,7 @@ export type PendingChange = Omit<QueuedCommand<unknown>, 'payload'> &
     revision: number;
     generation: number;
     deleted: boolean;
+    title?: string;
   };
 export type ChangeReview = {
   review: string;

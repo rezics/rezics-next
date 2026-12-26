@@ -1,3 +1,7 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
+import { editionNames } from './library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCallback, useState } from 'react';
@@ -32,19 +36,25 @@ const delivery = {
 type Add = (choice: ActivityChoice) => void;
 type Session = Extract<ActivityView, { kind: 'progress' }>['sessions'][number];
 
-function SessionEditor({ session, add }: { session: Session; add: Add }) {
+function SessionEditor({ session, add, peers }: { session: Session; add: Add; peers: readonly string[] | undefined }) {
   const [amount, setAmount] = useState('');
   const { id: sessionId, unit, state } = session;
   const scalar = session.mode === 'scalar_amount' && (unit === 'minute' || unit === 'percent');
   return (
     <li className="grid min-w-0 gap-2 border-t py-3">
       <strong>
-        {state} · {session.startedAt}
+        {state} · {session.startedAt} {peers && <Identifier value={sessionId} peers={peers} label="Session" />}
       </strong>
-      <p className="muted wrap-anywhere">
-        Session {sessionId} · revision {session.revision}
-        {session.versionSubjectId && ' · version ' + session.versionSubjectId}
-      </p>
+      <NativeDisclosure label="Session details">
+        <p>
+          Revision {session.revision} · <Identifier value={sessionId} full label="Session" />
+        </p>
+        {session.versionSubjectId && (
+          <p>
+            Version <Identifier value={session.versionSubjectId} full label="Version" />
+          </p>
+        )}
+      </NativeDisclosure>
       <p>
         {scalar
           ? (session.amount ?? 'No amount') + (session.total === null ? '' : ' / ' + session.total) + ' ' + unit
@@ -60,7 +70,13 @@ function SessionEditor({ session, add }: { session: Session; add: Add }) {
                 min={0}
                 step="0.001"
                 value={amount}
-                aria-label={'New ' + unit + ' amount for session ' + sessionId}
+                aria-label={
+                  'New ' +
+                  unit +
+                  ' amount for session ' +
+                  session.startedAt +
+                  (peers ? ' ' + shortenIdentifier(sessionId, peers) : '')
+                }
                 placeholder={unit === 'percent' ? 'Percent' : 'Total minutes'}
                 onChange={(event) => setAmount(event.currentTarget.value)}
               />
@@ -89,7 +105,12 @@ function SessionEditor({ session, add }: { session: Session; add: Add }) {
 function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: ActivityItem[] }) {
   const [score, setScore] = useState('');
   switch (view.kind) {
-    case 'runs':
+    case 'runs': {
+      const runs = identityPeers(
+        view.runs,
+        (row) => row.originId,
+        (row) => [row.startedAt, row.endedAt, row.durationSeconds],
+      );
       return (
         <>
           <p className="muted">
@@ -109,7 +130,10 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
                       {run.startedAt} – {run.endedAt}
                     </strong>
                     <span className="muted">
-                      {run.durationSeconds} s · {run.originId}
+                      {run.durationSeconds} s{' '}
+                      {runs.has(run.originId) && (
+                        <Identifier value={run.originId} peers={runs.get(run.originId)} label="Run" />
+                      )}
                     </span>
                   </div>
                   <Button
@@ -126,7 +150,13 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           </ul>
         </>
       );
-    case 'history':
+    }
+    case 'history': {
+      const records = identityPeers(
+        view.records,
+        (row) => row.id,
+        (row) => [row.when, row.seconds, row.measurement, row.revision],
+      );
       return (
         <>
           <p className="muted">
@@ -142,8 +172,11 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
                     {record.seconds === null ? 'Unknown duration' : record.seconds + ' s'}
                   </strong>
                   <span className="muted">
-                    {record.measurement === 'process_elapsed' ? 'Process elapsed' : 'Reported'} · {record.id} · revision{' '}
-                    {record.revision}
+                    {record.measurement === 'process_elapsed' ? 'Process elapsed' : 'Reported'} · revision{' '}
+                    {record.revision}{' '}
+                    {records.has(record.id) && (
+                      <Identifier value={record.id} peers={records.get(record.id)} label="Footprint" />
+                    )}
                   </span>
                 </div>
                 <Button size="sm" variant="outline" onClick={() => add({ kind: 'retire', id: record.id })}>
@@ -154,6 +187,7 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           </ul>
         </>
       );
+    }
     case 'library':
       return (
         <>
@@ -180,7 +214,12 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           </div>
         </>
       );
-    case 'progress':
+    case 'progress': {
+      const sessions = identityPeers(
+        view.sessions,
+        (row) => row.id,
+        (row) => [row.state, row.startedAt, row.mode, row.unit, row.amount, row.total],
+      );
       return (
         <>
           <p className="muted">
@@ -189,7 +228,7 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           {!view.sessions.length && <p>No progress sessions found.</p>}
           <ul>
             {view.sessions.map((session) => (
-              <SessionEditor key={session.id} session={session} add={add} />
+              <SessionEditor key={session.id} peers={sessions.get(session.id)} session={session} add={add} />
             ))}
           </ul>
           <div className="actions">
@@ -202,6 +241,7 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
           </div>
         </>
       );
+    }
     case 'rating': {
       const units = Number(score) * 2;
       return (
@@ -246,12 +286,25 @@ function Choices({ view, add, items }: { view: ActivityReview; add: Add; items: 
   }
 }
 
-function Activity({ api, instance, accountId }: CloudProps) {
+function Activity({ api, instance, instances, accountId }: CloudProps) {
   const pending = useRemote(useCallback(() => api.pendingActivity(accountId), [api, accountId]));
   const action = useAction();
   const [page, setPage] = useState<ActivityReview>();
   const [notice, setNotice] = useState('');
   const subjectId = instance?.subjectId?.toLowerCase();
+  const editions = editionNames(instances);
+  const linked = new Map(instances.map((game) => [game.id, game]));
+  function gameTitle(row: ActivityItem) {
+    const game = linked.get(row.instanceId);
+    return game && game.subjectId?.toLowerCase() === row.subjectId
+      ? [game.name, editions.get(game.id)].filter(Boolean).join(' · ')
+      : null;
+  }
+  const queued = identityPeers(
+    pending.data ?? [],
+    (row) => row.reference,
+    (row) => [row.summary, gameTitle(row), row.status],
+  );
   const load = (kind: ActivityView['kind'], after?: string) =>
     void action.run(async () => {
       if (!instance || !subjectId) return;
@@ -285,15 +338,24 @@ function Activity({ api, instance, accountId }: CloudProps) {
     <section className="grid min-w-0 gap-3" aria-label="Game activity">
       <h2>Game activity</h2>
       <p className="muted wrap-anywhere">
-        Account {accountId}. Each action is independent. No automatic uploads, progress or votes. Activity never reads
-        your journal notes.
+        Each action is independent. No automatic uploads, progress or votes. Activity never reads your journal notes.
       </p>
+      <NativeDisclosure label="Verify activity destination">
+        <p>
+          Account <Identifier value={accountId} label="Account" full />
+        </p>
+        {subjectId && (
+          <p>
+            Game <Identifier value={subjectId} label="Game" full />
+          </p>
+        )}
+      </NativeDisclosure>
       <Failure error={pending.error} retry={pending.reload} />
       <fieldset disabled={action.pending || pending.pending || !!pending.error} className="grid min-w-0 gap-3">
         {subjectId ? (
           <>
             <p className="wrap-anywhere">
-              <bdi>{instance?.name}</bdi> · Subject {subjectId}
+              <bdi>{instance?.name}</bdi>
             </p>
             <div className="actions">
               {(Object.keys(tabs) as ActivityView['kind'][]).map((kind) => (
@@ -335,8 +397,27 @@ function Activity({ api, instance, accountId }: CloudProps) {
               {pending.data.map((item) => (
                 <li key={item.key} className="row-item row-content">
                   <div className="row-text wrap-anywhere">
-                    <strong>{item.summary}</strong>
-                    <span>Subject {item.subjectId}</span>
+                    <strong>
+                      {item.summary}{' '}
+                      {queued.has(item.reference) && (
+                        <Identifier value={item.reference} peers={queued.get(item.reference)} label="Activity" />
+                      )}
+                    </strong>
+                    <span>
+                      {gameTitle(item) ?? (
+                        <>
+                          Unlinked game <Identifier value={item.subjectId} label="Catalogue game" />
+                        </>
+                      )}
+                    </span>
+                    <NativeDisclosure label="Verify queued change">
+                      <p>
+                        Game <Identifier value={item.subjectId} full label="Catalogue game" />
+                      </p>
+                      <p>
+                        Activity <Identifier value={item.reference} full label="Activity" />
+                      </p>
+                    </NativeDisclosure>
                     <span className="muted">{delivery[item.status]}</span>
                   </div>
                   <div className="actions">

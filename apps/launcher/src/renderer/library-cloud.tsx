@@ -480,8 +480,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
           ) : (
             <div className="grid gap-2">
               <p className="muted">
-                Revision {saved.revision} · Save only the selected IDs and their order to this account. Interrupted
-                uploads stay in the sync queue.
+                Revision {saved.revision} · Save these sources in this order to this account. Interrupted uploads stay
+                in the sync queue.
               </p>
               {changed && !!saved.ids.length && (
                 <details>

@@ -1,3 +1,4 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { installSourceLabel, type Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -17,11 +18,11 @@ import type { SteamAccount, SteamReview, SteamShortcutDesktopApi } from '../shar
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { GameArt } from './library-covers';
 
-function Account({ account }: { account: SteamAccount }) {
+function Account({ account, verify }: { account: SteamAccount; verify: boolean }) {
   return (
     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <bdi>{account.name ?? 'Steam account'}</bdi>
-      <span className="text-xs text-muted-foreground tabular-nums">{account.id}</span>
+      {(!account.name || verify) && <span className="text-xs text-muted-foreground tabular-nums">{account.id}</span>}
     </span>
   );
 }
@@ -84,6 +85,11 @@ export function SteamShortcutDialog({
   );
   const [selected, setSelected] = useState<string>();
   const accounts = profiles.data ?? [];
+  const peers = identityPeers(
+    accounts,
+    (row) => row.id,
+    (row) => [row.name],
+  );
   const account = accounts.length === 1 ? accounts[0] : accounts.find((entry) => entry.id === selected);
   const [title, setTitle] = useState(game.name);
   const [review, setReview] = useState<SteamReview>();
@@ -179,7 +185,7 @@ export function SteamShortcutDialog({
               <bdi>{review?.instanceName ?? game.name}</bdi>
             </strong>
             <p className="text-xs text-muted-foreground">
-              <bdi>{source}</bdi> · <bdi>{game.id}</bdi>
+              <bdi>{source}</bdi>
             </p>
           </div>
         </div>
@@ -213,7 +219,7 @@ export function SteamShortcutDialog({
                       className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent"
                     >
                       <RadioGroupItem value={choice.id} />
-                      <Account account={choice} />
+                      <Account account={choice} verify={peers.has(choice.id)} />
                     </label>
                   ))}
                 </RadioGroup>
@@ -254,7 +260,7 @@ export function SteamShortcutDialog({
                 <strong>
                   <bdi>{review.title}</bdi>
                 </strong>
-                <Account account={account} />
+                <Account account={account} verify />
               </div>
               {!added && (
                 <Button variant="outline" size="sm" disabled={action.pending} onClick={edit}>
