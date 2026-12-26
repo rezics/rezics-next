@@ -35,7 +35,7 @@ const fields = {
 };
 const record = t.Object(fields, closed);
 const seat = t.Object({ memberId: account, project, expiresAt: t.Union([label(40), t.Null()]) }, closed);
-export const workspaceFilter = t.Object(
+const workspaceItems = t.Object(
   {
     ownerId: account,
     after: t.Optional(entry),
@@ -45,6 +45,24 @@ export const workspaceFilter = t.Object(
     tag: t.Optional(label(64)),
     subjectId: t.Optional(account),
     sha256: t.Optional(hash),
+  },
+  closed,
+);
+export const workspaceFilter = t.Union([
+  workspaceItems,
+  t.Object(
+    { ownerId: account, view: t.Literal('licenses'), before: t.Optional(account), orderId: t.Optional(account) },
+    closed,
+  ),
+]);
+const licenseChoice = t.Object(
+  {
+    orderId: account,
+    title: fields.title,
+    kind: fields.kind,
+    version: fields.version,
+    seats,
+    createdAt: label(40),
   },
   closed,
 );
@@ -70,6 +88,15 @@ export const workspacePage = t.Object(
     role: t.Union([t.Literal('owner'), t.Literal('curator'), t.Literal('member')]),
     organization: t.Boolean(),
     curators: t.Array(account),
+    licenses: t.Optional(
+      t.Object(
+        {
+          orders: t.Array(licenseChoice, { maxItems: 12 }),
+          next: t.Union([account, t.Null()]),
+        },
+        closed,
+      ),
+    ),
     items: t.Array(row, { maxItems: 12 }),
     next: t.Union([entry, t.Null()]),
   },
