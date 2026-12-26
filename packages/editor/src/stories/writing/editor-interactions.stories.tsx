@@ -152,7 +152,8 @@ export const Settings: Story = {
     await userEvent.type(size, '20');
     await userEvent.keyboard('{Enter}');
     await userEvent.tab();
-    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: 'Toolbar' }), 'hidden');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Toolbar' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Hidden' }));
     await expect(canvas.getByLabelText('Saved drafts')).toHaveTextContent('0');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Editor settings' })).not.toBeInTheDocument());

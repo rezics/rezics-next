@@ -33,7 +33,7 @@ import {
 import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
 import { AtlasReader } from './reader';
 import type { StudioSelection } from './studio-events';
-import { actionSize, CalendarFields, ChoiceField, sheetOptions, fieldStyle } from './studio-fields';
+import { actionSize, CalendarFields, AtlasKeyField, sheetOptions, fieldStyle } from './studio-fields';
 import {
   draftCommand,
   newSheet,
@@ -213,7 +213,7 @@ export function StudioEditor({
           <div className="flex min-w-0 flex-wrap items-end justify-between gap-2">
             {sheet ? (
               <div className="min-w-0 flex-1 basis-32">
-                <ChoiceField
+                <AtlasKeyField
                   label={m.atlas_studio_sheets() + ' · ' + sheets.length + '/' + sheetLimit}
                   options={sheetOptions(sheets)}
                   value={sheet.key}

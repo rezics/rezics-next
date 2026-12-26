@@ -184,8 +184,8 @@ function Results({ rows, selected, ...props }: Props & Answers & { rows: Benchma
           ...(index === undefined || !tasks.includes(index) ? { '': '—' } : {}),
           ...Object.fromEntries(tasks.map((id) => [id, taskName(id)])),
         }}
-        value={index !== undefined && tasks.includes(index) ? index : ''}
-        onChange={(e) => choose(e.currentTarget.value === '' ? undefined : Number(e.currentTarget.value))}
+        value={index !== undefined && tasks.includes(index) ? String(index) : ''}
+        onValueChange={(value) => choose(value === '' ? undefined : Number(value))}
       />
       {index !== undefined && tasks.includes(index) ? (
         <>
@@ -246,7 +246,7 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
               groups[0]!.filter((run) => run.id !== right),
               !first,
             )}
-            onChange={(e) => setLeft(e.currentTarget.value)}
+            onValueChange={setLeft}
           />
         )}
         {(other.length > 1 || (!groups[1] && other.length > 0) || (!!right && !second)) && (
@@ -254,7 +254,7 @@ function Compare({ groups, choice, remember, ...props }: Props & Answers & { gro
             label={'B · ' + m.board_compare_with()}
             value={second?.id ?? ''}
             options={choices(other, !groups[1] || !second)}
-            onChange={(e) => setRight(e.currentTarget.value)}
+            onValueChange={setRight}
           />
         )}
       </div>
@@ -645,10 +645,10 @@ export function Version({
             {detail.tasks.length > 1 && (
               <Select
                 label={m.benchmark_tasks()}
-                value={task}
+                value={String(task)}
                 disabled={locked}
                 options={Object.fromEntries(detail.tasks.map((_, i) => [i, taskName(i)]))}
-                onChange={(e) => setTask(Number(e.currentTarget.value))}
+                onValueChange={(value) => setTask(Number(value))}
               />
             )}
             {instruction && (

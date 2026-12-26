@@ -2,7 +2,7 @@ import { ImportFileField } from '../../features/import-review/file-field';
 import { useImportFileReader } from '../personal-list-import/file-reader';
 import { ImportDetails, ImportUploadPanel } from '../personal-list-import/presentation';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -82,24 +82,17 @@ export function AniListUploadForm({
             <FieldLabel id={`${scoreId}-label`} htmlFor={scoreId} className="items-center">
               {m.library_anilist_score_format()}
             </FieldLabel>
-            <NativeSelect
+            <ChoiceField
               id={scoreId}
-              data-anilist-score-format
-              className="w-full max-w-full sm:max-w-xs"
+              className="sm:max-w-xs"
               disabled={busy || disabled}
               value={scoreFormat}
-              onChange={(event) => {
-                const value = event.currentTarget.value;
+              onValueChange={(value) => {
                 edit();
                 setScoreFormat(isScoreFormat(value) ? value : '');
               }}
-            >
-              {scoreFormatOptions.map(({ value, label }) => (
-                <NativeSelectOption key={value ?? ''} value={value ?? ''}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={scoreFormatOptions.map(({ value, label }) => ({ value: value ?? '', label }))}
+            />
           </Field>
         </ImportUploadPanel>
         <ImportDetails>

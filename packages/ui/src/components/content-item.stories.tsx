@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ZoomInIcon, ZoomOutIcon } from 'lucide-react';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Cover } from './cover.tsx';
-import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
+import { ChoiceField } from '../patterns/choice-field';
 import { Textarea } from '../shadcn/textarea.tsx';
 import { Checkbox } from '../shadcn/checkbox.tsx';
 import { Button } from '../shadcn/button.tsx';
@@ -103,8 +103,10 @@ export const Composed: Story = {
     const chapter = canvas.getByRole('combobox', { name: 'Chapter' });
     await userEvent.tab();
     await expect(chapter).toHaveFocus();
-    await userEvent.selectOptions(chapter, '3');
-    await expect(chapter).toHaveValue('3');
+    await userEvent.click(chapter);
+    await userEvent.click(await screen.findByRole('option', { name: 'Chapter 3' }));
+    await waitFor(() => expect(chapter).toHaveFocus());
+    await expect(chapter).toHaveTextContent('Chapter 3');
 
     const personalNote = canvas.getByRole('textbox', { name: 'Personal note' });
     await userEvent.tab();
@@ -139,7 +141,9 @@ export const Composed: Story = {
     const editionNote = canvas.getByText('Edition details');
     await userEvent.click(editionNote);
     await expect(canvas.getByRole('combobox', { name: 'Edition language' })).toBeVisible();
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Edition language' }), 'ja');
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Edition language' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Japanese' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     await userEvent.click(canvas.getByText('Illustrated'));
     await expect(canvas.getByRole('checkbox', { name: 'Illustrated' })).toBeChecked();
     await expect(onRowSelect).toHaveBeenCalledTimes(2);
@@ -261,13 +265,11 @@ function Example({ title }: { title: string }) {
                   <label className="flex min-h-11 items-center gap-2">
                     <Checkbox aria-label="Pin note" /> Pin note
                   </label>
-                  <NativeSelect aria-label="Chapter" defaultValue="2">
-                    {[1, 2, 3].map((number) => (
-                      <NativeSelectOption key={number} value={number}>
-                        Chapter {number}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
+                  <ChoiceField
+                    aria-label="Chapter"
+                    defaultValue="2"
+                    items={['1', '2', '3'].map((number) => ({ value: number, label: `Chapter ${number}` }))}
+                  />
                   <Textarea
                     aria-label="Personal note"
                     value={draft}
@@ -325,10 +327,13 @@ function Example({ title }: { title: string }) {
               <details>
                 <NativeDisclosureSummary>Edition details</NativeDisclosureSummary>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 mt-1">
-                  <NativeSelect aria-label="Edition language" defaultValue="en">
-                    <NativeSelectOption value="en">English</NativeSelectOption>
-                    <NativeSelectOption value="ja">Japanese</NativeSelectOption>
-                  </NativeSelect>
+                  <ChoiceField
+                    aria-label="Edition language"
+                    items={[
+                      { value: 'en', label: 'English' },
+                      { value: 'ja', label: 'Japanese' },
+                    ]}
+                  />
                   <label className="flex min-h-11 items-center gap-2">
                     <Checkbox /> Illustrated
                   </label>

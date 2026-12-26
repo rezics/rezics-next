@@ -2,7 +2,7 @@ import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { websiteSignInHref } from '../../session/return-target';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Link2, ChevronDown, ChevronRight, ArrowUp } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -255,27 +255,25 @@ export function SubjectChangesPage({
   const permalink = !exact ? revisionHref : undefined;
   const listTop = useRef<HTMLDivElement>(null);
   const jump = revisions.length >= 10 && (
-    <NativeSelect
+    <ChoiceField
       aria-label={m.changes_jump({}, o)}
-      className="max-w-full"
+      className="w-60"
       value=""
       disabled={busy}
-      onChange={(event) => {
-        const target = event.currentTarget.ownerDocument.getElementById(listId + '-' + event.currentTarget.value);
+      onValueChange={(value) => {
+        const target = listTop.current?.ownerDocument.getElementById(listId + '-' + value);
         if (!target) return;
         target.focus({ preventScroll: true });
         target.scrollIntoView({ block: 'center' });
       }}
-    >
-      <NativeSelectOption value="" disabled>
-        {m.changes_jump({}, o)}
-      </NativeSelectOption>
-      {revisions.map((row) => (
-        <NativeSelectOption key={row.revision} value={row.revision}>
-          {m.changes_revision({ revision: String(row.revision) }, o)} · {revisionKind(row.kind, locale)}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      items={[
+        { value: '', label: m.changes_jump({}, o), disabled: true },
+        ...revisions.map((row) => ({
+          value: String(row.revision),
+          label: m.changes_revision({ revision: String(row.revision) }, o) + ' · ' + revisionKind(row.kind, locale),
+        })),
+      ]}
+    />
   );
   const reading =
     detail?.summary.kind === 'candidate' || detail?.summary.kind === 'decision' ? detail.summary.reading : undefined;
@@ -590,7 +588,7 @@ export function SubjectChangesPage({
                   className={actionClassName}
                   disabled={busy}
                   onClick={() => {
-                    listTop.current?.querySelector<HTMLElement>('select,h2')?.focus({ preventScroll: true });
+                    listTop.current?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
                     listTop.current?.scrollIntoView({ block: 'start' });
                   }}
                 >

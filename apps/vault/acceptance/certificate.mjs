@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createProfile } from './actors.mjs';
+import { choiceField, selectChoice, createProfile } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 const keyTitle = 'Synthetic service key';
@@ -113,10 +113,7 @@ await fixture(async ({ browser, workspace, url }) => {
   async function create(kind, name) {
     await click(page, 'New item');
     await field(dialog, 'Title').fill(name);
-    await dialog
-      .locator('select')
-      .filter({ has: page.locator('option[value="certificate"]') })
-      .selectOption(kind);
+    await selectChoice(choiceField(dialog, 'Type'), kind);
   }
   async function save(name) {
     await click(dialog, 'Save');
@@ -124,11 +121,11 @@ await fixture(async ({ browser, workspace, url }) => {
     await heading(page, name).waitFor();
   }
 
-  await create('key', keyTitle);
+  await create('Key', keyTitle);
   await field(dialog, 'Secret').fill('Synthetic reference ' + publicKeyFingerprint(original));
   await save(keyTitle);
 
-  await create('certificate', title);
+  await create('Certificate', title);
   const upload = field(dialog, 'Import certificate or chain');
   await upload.setInputFiles({
     name: 'mixed.pem',
@@ -162,9 +159,7 @@ await fixture(async ({ browser, workspace, url }) => {
 
   // Select by item, then choose the older of the two local commits even if the timestamps coincide.
   await click(page, 'Filter commits');
-  const filter = field(page, 'Changes to item');
-  const id = await filter.locator('option', { hasText: title }).getAttribute('value');
-  await filter.selectOption(id);
+  await selectChoice(choiceField(page, 'Changes to item'), title + ' · Certificate');
   const commits = page.getByRole('navigation', { name: 'Saved changes' }).getByRole('button', { name: /Local ·/ });
   await commits.nth(1).waitFor();
   assert.equal(await commits.count(), 2);

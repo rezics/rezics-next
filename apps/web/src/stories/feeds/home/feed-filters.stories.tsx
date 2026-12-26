@@ -1,3 +1,5 @@
+import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import { prepareDirectories } from '../../discover/browse-directories';
 import { PageStory, pagePaths, pageReady } from '../../page';
@@ -18,7 +20,6 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 import { Button } from '@rezics/ui/shadcn/button';
 
 type State = 'ready' | 'preparing' | 'denied' | 'lost' | 'delayed';
@@ -57,14 +58,15 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
         <aside className="space-y-2" aria-label="Prepared filter fixture">
           <p>Prepared Home selections. Illustrative metadata and feed responses, not native acceptance.</p>
           <div className="flex flex-wrap gap-2">
-            <label className="grid gap-1">
-              Prepared source state
-              <select value={state} onChange={(event) => setState(event.target.value as State)}>
-                {(['ready', 'preparing', 'denied', 'lost', 'delayed'] as const).map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
+            <ChoiceField<State>
+              label="Prepared source state"
+              value={state}
+              onValueChange={setState}
+              items={(['ready', 'preparing', 'denied', 'lost', 'delayed'] as const).map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
             <Button type="button" variant="outline" onClick={() => setAccount(account === 'A' ? 'B' : 'A')}>
               Prepared account {account}: replace
             </Button>
@@ -156,7 +158,7 @@ async function chooseQuestion(dialog: ReturnType<typeof within>, label: string |
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
   const select = dialog.getByRole('combobox', { name: m.home_question_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await selectSharedOption(select, label);
+  await chooseSelectOptionByName(select, label);
 }
 
 async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -179,7 +181,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const kind = homeKindChoice(homeKindStoryPage().values[0]!, getLocale());
   const type = dialog.getByRole('combobox', { name: m.home_kind_label() });
   await waitFor(() => expect(type).toBeEnabled());
-  await selectSharedOption(type, kind.text);
+  await chooseSelectOptionByName(type, kind.text);
   await userEvent.type(dialog.getByRole('textbox', { name: m.home_realm_label() }), homeStorySpace.address);
   await userEvent.click(dialog.getByRole('button', { name: m.home_realm_lookup() }));
   await userEvent.click(await dialog.findByRole('button', { name: m.home_realm_select() }));
@@ -293,7 +295,7 @@ export const UnavailableRetainedChoice: Story = {
     let dialog = within(canvas.getByRole('dialog'));
     await chooseQuestion(dialog, homeQuestionStoryPage().ratingQuestions[0]!.label);
     await userEvent.keyboard('{Escape}');
-    await userEvent.selectOptions(canvas.getByLabelText('Prepared source state'), 'lost');
+    await chooseSelectValue(canvas.getByLabelText('Prepared source state'), 'lost');
     await userEvent.click(filterTrigger(canvasElement));
     dialog = within(canvas.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: m.home_question_refresh() }));

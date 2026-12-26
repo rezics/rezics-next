@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import {
   useEffect,
@@ -628,27 +629,21 @@ function OwnedWatches({
                     <span className="sr-only">{m.settings_watches_previous()}</span>
                   </Button>
                   {state.position !== null && state.previous.length ? (
-                    <select
-                      className="ui-control min-w-0 rounded-full bg-muted px-3 text-sm font-medium"
+                    <ChoiceField
                       aria-label={m.catalogue_page_jump()}
-                      value={0}
+                      className="w-fit bg-muted font-medium tabular-nums"
+                      value="0"
                       disabled={pagingDisabled}
-                      onChange={(event) => {
+                      onValueChange={(value) => {
                         if (!controller.ownsPage(state)) return;
                         continuation.current = { kind: 'window', movement: focusMovement.current };
-                        void controller.previous(Number(event.currentTarget.value));
+                        void controller.previous(Number(value));
                       }}
-                    >
-                      {state.previous.map((_, index) => {
+                      items={Array.from({ length: state.previous.length + 1 }, (_, index) => {
                         const distance = state.previous.length - index;
-                        return (
-                          <option key={distance} value={distance}>
-                            {pageLabel(state.position! - distance)}
-                          </option>
-                        );
+                        return { value: String(distance), label: pageLabel(state.position! - distance) };
                       })}
-                      <option value={0}>{pageLabel(state.position)}</option>
-                    </select>
+                    />
                   ) : (
                     <span className="px-2 text-sm font-medium" aria-current="page">
                       {state.position === null ? m.subject_connections_current_page() : pageLabel(state.position)}

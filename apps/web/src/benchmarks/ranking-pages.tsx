@@ -1,5 +1,5 @@
 import { cohortKey } from '@rezics/document/benchmark-tasks';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
@@ -21,7 +21,7 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
   const current = Math.floor(Math.max(0, index) / size);
   const offset = current * size;
   const start = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLSelectElement>(null);
+  const picker = useRef<HTMLButtonElement>(null);
   const turning = useRef(false);
   function turn(page: number) {
     if (page === current + 1) return;
@@ -40,20 +40,21 @@ export function useRankingPages<T extends Parameters<typeof cohortKey>[0]>(
     offset,
     visible: items.slice(offset, offset + size),
     status: count > 1 && (
-      <NativeSelect
+      <ChoiceField
         ref={picker}
-        className="tabular-nums max-w-full"
+        className="w-fit tabular-nums"
         aria-label={label + ' · ' + m.catalogue_page_jump()}
-        value={current + 1}
-        onChange={(event) => turn(Number(event.currentTarget.value))}
-      >
-        {Array.from({ length: count }, (_, i) => (
-          <NativeSelectOption key={i} value={i + 1}>
-            {pageName(i + 1)} · #{i * size + 1}
-            {items.length > i * size + 1 && '–' + Math.min((i + 1) * size, items.length)} / {items.length}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        value={String(current + 1)}
+        onValueChange={(value) => turn(Number(value))}
+        items={Array.from({ length: count }, (_, i) => {
+          const first = i * size + 1;
+          const last = Math.min((i + 1) * size, items.length);
+          return {
+            value: String(i + 1),
+            label: pageName(i + 1) + ' · #' + first + (last > first ? '–' + last : '') + ' / ' + items.length,
+          };
+        })}
+      />
     ),
     controls: count > 1 && (
       <CataloguePageNavigation

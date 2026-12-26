@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
+  shareWith,
   account,
   attach,
   click,
@@ -135,13 +136,8 @@ await fixture(async (ctx) => {
   await click(owner, 'Settings');
   await click(owner, 'Access and activity');
   async function grant(label) {
-    await field(owner, 'Recipient profile ID').fill(
-      sql("SELECT id FROM vault_profiles WHERE account='reader@example.invalid'"),
-    );
-    await owner
-      .locator('select')
-      .filter({ has: owner.locator('option', { hasText: 'Entire vault' }) })
-      .selectOption({ label });
+    const recipient = sql("SELECT id FROM vault_profiles WHERE account='reader@example.invalid'");
+    await shareWith(owner, recipient, label);
     await click(owner, 'Review access');
     await dialog(owner).getByRole('checkbox').click();
     await click(dialog(owner), 'Grant access');

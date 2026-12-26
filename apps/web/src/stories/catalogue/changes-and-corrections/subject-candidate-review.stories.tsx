@@ -7,7 +7,7 @@ import definitions from '../../../kernel/recorded/definitions-release.json';
 import { candidateProperty } from '../../../kernel/fake/subject-candidates';
 import { pickText } from '@rezics/composition';
 import { pagePaths, PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Subject Candidate Review',
@@ -35,7 +35,7 @@ function candidateFieldLabel(property: CandidateProperty) {
 async function candidates(canvasElement: HTMLElement, property: CandidateProperty = candidateProperty) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
-  await selectSharedOption(
+  await chooseSelectOptionByName(
     await canvas.findByRole('combobox', { name: m.candidate_field() }),
     candidateFieldLabel(property),
   );
@@ -117,7 +117,7 @@ export const Confirmation: Story = {
     const selection = within(draft).getAllByRole('checkbox');
     const selected = selection.map((choice) => choice.getAttribute('aria-checked'));
     const rank = within(draft).getByRole('combobox', { name: m.candidate_rank() });
-    await selectSharedOption(rank, m.candidate_rank_preferred());
+    await chooseSelectOptionByName(rank, m.candidate_rank_preferred());
 
     const accept = canvas.getByRole('button', { name: m.candidate_accept() });
     const reject = canvas.getByRole('button', { name: m.candidate_reject() });
@@ -231,7 +231,7 @@ export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await canvas.findByRole('combobox', { name: m.candidate_field() }),
       candidateFieldLabel(candidateProperty),
     );
@@ -268,7 +268,7 @@ async function rankedDraft(canvasElement: HTMLElement) {
   expect(choices.filter((choice) => choice.getAttribute('aria-checked') === 'true')).toHaveLength(2);
   await userEvent.click(choices.at(-1)!);
   const ranks = canvas.getAllByRole('combobox', { name: m.candidate_rank() });
-  await selectSharedOption(ranks.at(-1)!, m.candidate_rank_preferred());
+  await chooseSelectOptionByName(ranks.at(-1)!, m.candidate_rank_preferred());
   await userEvent.click(canvas.getByRole('button', { name: m.candidate_more() }));
   await canvas.findByText(m.candidate_unselected());
   expect(
@@ -316,7 +316,7 @@ export const Empty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await canvas.findByRole('combobox', { name: m.candidate_field() }),
       candidateFieldLabel(candidateProperty),
     );
@@ -328,7 +328,7 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await canvas.findByRole('combobox', { name: m.candidate_field() }),
       candidateFieldLabel(candidateProperty),
     );

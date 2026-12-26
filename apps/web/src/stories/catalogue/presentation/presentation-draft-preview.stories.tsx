@@ -22,7 +22,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { presentationViewNames } from '../../../features/pages/curate-view-editor';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { Button } from '@rezics/ui/shadcn/button';
 
 // Contract-shaped native aggregates reuse a recorded anonymous subject; these examples do not attest native execution.
@@ -170,7 +170,7 @@ async function capture(canvasElement: HTMLElement) {
   await userEvent.type(subject, recorded.subject.id);
   const view = controls.getByRole('combobox', { name: m.draft_preview_view() });
   const details = presentationViewNames(getLocale()).details;
-  await selectSharedOption(view, details);
+  await chooseSelectOptionByName(view, details);
   await expect(view).toHaveAttribute('aria-expanded', 'false');
   await expect(view).toHaveTextContent(details);
   const submit = controls.getByRole('button', { name: m.draft_preview_capture() });

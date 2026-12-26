@@ -12,7 +12,7 @@ import {
 } from './edition-publication-fixtures';
 import { openResourceDetails } from '../../support/resource-details';
 import { closeEditionDetails } from './close-edition-details';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Content/Editions/Edition Publication Page',
@@ -58,7 +58,7 @@ export const Selection: Story = {
       'href',
       localizeHref('/editions'),
     );
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
     const change = canvas.getByText(m.rw_editions_change_revision());
     await userEvent.click(change);
     const link = canvas.getByRole('textbox', { name: m.edition_publication_source_link() });
@@ -185,7 +185,7 @@ export const ImagePreviewUnavailable: Story = {
     await expect(await canvas.findByRole('img', { name: (label) => label.includes(imageAlt) })).toHaveTextContent(
       m.content_edition_image_unavailable(),
     );
-    await selectSharedOption(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
+    await chooseSelectOptionByName(canvas.getByRole('combobox', { name: m.edition_publication_subject() }), '夜の航路');
     // A missing independent media presentation neither grants nor refuses native edition creation.
     await expect(canvas.getByRole('button', { name: m.edition_publication_create() })).toBeEnabled();
     await expect(canvas.queryByRole('link', { name: m.edition_publication_create_offer() })).toBeNull();

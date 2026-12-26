@@ -7,14 +7,16 @@ import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { copyConditionChoices, kindAdmitsCondition } from './copy-condition';
 import { getLocale } from '../paraglide/runtime.js';
 import { displayLibraryTitle } from './title';
 
 const controlWrap = 'ui-control';
 
-/** Each ordinary form offers one advertised kind's statuses; the kernel still validates the current pair. */
+const fallbackSelect =
+  'ui-control w-full min-w-0 max-w-full rounded-full border border-input bg-background px-3 text-sm';
+
+/** Only rendered inside noscript. Each browser form submits a kind with its advertised statuses. */
 export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrfToken?: string | null | undefined }) {
   const formId = useId();
   const kinds = page.subjectId ? page.profile?.kinds.filter((kind) => kind.statuses.length) : undefined;
@@ -47,13 +49,13 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
             <form method="get" className="space-y-2">
               <Field>
                 <FieldLabel htmlFor="fallback-copy-work">{m.library_copy_edition()}</FieldLabel>
-                <NativeSelect id="fallback-copy-work" name="subjectId" required>
+                <select className={fallbackSelect} id="fallback-copy-work" name="subjectId" required>
                   {choices.map(([id, label]) => (
-                    <NativeSelectOption key={id} value={id}>
+                    <option key={id} value={id}>
                       {peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label}
-                    </NativeSelectOption>
+                    </option>
                   ))}
-                </NativeSelect>
+                </select>
               </Field>
               <Button type="submit" className={controlWrap}>
                 {m.library_copy_add()}
@@ -99,19 +101,19 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                   </FieldLegend>
                   <Field className="min-w-0">
                     <FieldLabel htmlFor={statusId}>{metaText([kind.label, m.library_copy_status()])}</FieldLabel>
-                    <NativeSelect
+                    <select
                       id={statusId}
                       name="status"
-                      className="w-full min-w-0"
+                      className={fallbackSelect}
                       defaultValue={kind.statuses[0]!.id}
                       required
                     >
                       {kind.statuses.map((status) => (
-                        <NativeSelectOption key={status.id} value={status.id} lang={status.labelLanguage}>
+                        <option key={status.id} value={status.id} lang={status.labelLanguage}>
                           {status.label}
-                        </NativeSelectOption>
+                        </option>
                       ))}
-                    </NativeSelect>
+                    </select>
                   </Field>
                   {[
                     ['platformId', m.library_copy_platform()],
@@ -137,14 +139,14 @@ export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrf
                       ].map(({ name, label }) => (
                         <Field key={name} className="min-w-0">
                           <FieldLabel htmlFor={`${kindId}-${name}`}>{label}</FieldLabel>
-                          <NativeSelect id={`${kindId}-${name}`} name={name} className="w-full min-w-0" defaultValue="">
-                            <NativeSelectOption value="">{m.library_copy_condition_omit()}</NativeSelectOption>
+                          <select id={`${kindId}-${name}`} name={name} className={fallbackSelect} defaultValue="">
+                            <option value="">{m.library_copy_condition_omit()}</option>
                             {copyConditionChoices().map((choice) => (
-                              <NativeSelectOption key={choice.id} value={choice.id}>
+                              <option key={choice.id} value={choice.id}>
                                 {choice.label}
-                              </NativeSelectOption>
+                              </option>
                             ))}
-                          </NativeSelect>
+                          </select>
                         </Field>
                       ))
                     : null}

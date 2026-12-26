@@ -1,5 +1,18 @@
 import assert from 'node:assert/strict';
-import { button, click, field, onboard, pass, restored, save, secret, title, unlock } from './actors.mjs';
+import {
+  choiceField,
+  selectChoice,
+  button,
+  click,
+  field,
+  onboard,
+  pass,
+  restored,
+  save,
+  secret,
+  title,
+  unlock,
+} from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 // Chromium cannot operate a native directory chooser headlessly. Substitute one disposable
@@ -68,7 +81,7 @@ await fixture(async ({ browser, url }) => {
   await onboard(page);
   await save(page, title);
   await click(page, 'Settings');
-  await field(page, 'Backup interval').selectOption({ label: 'Hourly' });
+  await selectChoice(choiceField(page, 'Backup interval'), 'Hourly');
   await click(page, 'Choose folder and enable');
   await page.getByText(/^Last automatic backup/).waitFor();
   const first = await copies(page);

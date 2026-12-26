@@ -1,7 +1,7 @@
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { channels, compare, releasePage, type Index, type Track } from './index';
 import { check, choose, compatible, postpone, preferred, type Target } from './client';
@@ -64,18 +64,14 @@ export function UpdateCheck({ target, engine }: { target: Target; engine?: strin
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect
+        <ChoiceField
           aria-label="Update channel"
+          className="w-fit"
           value={track ?? 'stable'}
           disabled={!track || pending}
-          onChange={(event) => void change(event.target.value as Track)}
-        >
-          {channels.map((c) => (
-            <option value={c} key={c}>
-              {c[0]!.toUpperCase() + c.slice(1)}
-            </option>
-          ))}
-        </NativeSelect>
+          items={channels.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }))}
+          onValueChange={(value) => void change(value)}
+        />
         <Button
           type="button"
           className="ui-control"

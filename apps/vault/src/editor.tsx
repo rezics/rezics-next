@@ -1,18 +1,18 @@
-import { VaultOptions, Reference, choiceLabels, folderNames } from './references';
+import { vaultChoices, Reference, choiceLabels, folderNames } from './references';
 import { useAttachment } from './attachment-field';
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
-import type { Content, Entry, Kind, View } from '@rezics/vault';
+import { itemKinds, type Content, type Entry, type View } from '@rezics/vault';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
 import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
@@ -147,22 +147,18 @@ function SaveOptions({
               <Fields view={view} row={row} groups={groups} historical />
             </section>
           ))}
-          <Label className="grid gap-2">
-            {items.resolution}
-            <NativeSelect
-              className="w-full"
-              name="resolution"
-              required
-              value={choice}
-              onChange={(event) => setChoice(event.target.value)}
-            >
-              <option disabled value="">
-                {items.chooseResolution}
-              </option>
-              <option value="separate">{items.separate}</option>
-              {!review.some((row) => row.redacted) && <option value="merge">{items.mergeAll}</option>}
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label={items.resolution}
+            name="resolution"
+            required
+            value={choice}
+            onValueChange={setChoice}
+            items={[
+              { value: '', label: items.chooseResolution, disabled: true },
+              { value: 'separate', label: items.separate },
+              ...(review.some((row) => row.redacted) ? [] : [{ value: 'merge', label: items.mergeAll }]),
+            ]}
+          />
           {choice && <p className="text-sm">{choice === 'merge' ? items.mergeAllHelp : items.separateHelp}</p>}
         </FormSection>
       )}
@@ -396,28 +392,22 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           </div>
         )}
         {chooseVault ? (
-          <Label className="grid gap-2">
-            {codes.choose}
-            <NativeSelect
-              className="w-full"
-              disabled={pending || importing}
-              value={view.directory.id}
-              onChange={(event) => {
-                const destination = chooseVault.views.find(
-                  (candidate) => candidate.directory.id === event.target.value,
-                );
-                if (!destination) return;
-                setChosen(itemAudience(destination, profile, draft.item).key);
-                setConfirmed(undefined);
-                clearError();
-                setLocation('');
-                change({ links: undefined });
-                chooseVault.choose(destination.directory.id);
-              }}
-            >
-              <VaultOptions views={chooseVault.views} />
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label={codes.choose}
+            disabled={pending || importing}
+            value={view.directory.id}
+            items={vaultChoices(chooseVault.views)}
+            onValueChange={(id) => {
+              const destination = chooseVault.views.find((candidate) => candidate.directory.id === id);
+              if (!destination) return;
+              setChosen(itemAudience(destination, profile, draft.item).key);
+              setConfirmed(undefined);
+              clearError();
+              setLocation('');
+              change({ links: undefined });
+              chooseVault.choose(id);
+            }}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">
             {text.vault} · <bdi className="font-semibold text-foreground">{view.name}</bdi>
@@ -443,64 +433,47 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             onChange={(e) => change({ title: e.target.value })}
           />
           {chooseKind && (
-            <Label className="grid gap-2">
-              {items.type}
-              <NativeSelect
-                value={kind}
-                className="w-full"
-                disabled={importing}
-                onChange={(e) => {
-                  const next = e.target.value as Kind;
-                  // Never turn a password into a setup key or vice versa.
-                  setShow(false);
-                  change({
-                    kind: next,
-                    account: undefined,
-                    secret: standalone || next === 'totp' ? undefined : value.secret,
-                    otp: undefined,
-                    otpSecret: undefined,
-                    localOtp: undefined,
-                  });
-                }}
-              >
-                {Object.entries(kinds)
-                  .filter(([id]) => id !== 'organization' && id !== 'passkey')
-                  .map(([id, label]) => (
-                    <option key={id} value={id}>
-                      {label}
-                    </option>
-                  ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label={items.type}
+              value={kind}
+              disabled={importing}
+              items={itemKinds.filter((id) => id !== 'passkey').map((value) => ({ value, label: kinds[value] }))}
+              onValueChange={(next) => {
+                // Never turn a password into a setup key or vice versa.
+                setShow(false);
+                change({
+                  kind: next,
+                  account: undefined,
+                  secret: standalone || next === 'totp' ? undefined : value.secret,
+                  otp: undefined,
+                  otpSecret: undefined,
+                  localOtp: undefined,
+                });
+              }}
+            />
           )}
         </FormFields>
         {canGroup && (!!accounts.length || value.account) && (
           <div className="grid gap-2">
-            <Label className="grid gap-2">
-              Login account
-              <NativeSelect
-                className="w-full"
-                value={value.account ?? ''}
-                disabled={importing}
-                onChange={(e) => {
-                  const account = e.target.value || undefined;
-                  change({
-                    account,
-                    ...(account && (kind === 'password' || standalone)
-                      ? { notes: undefined, links: undefined, fields: undefined }
-                      : {}),
-                  });
-                }}
-              >
-                <option value="">Standalone</option>
-                {value.account && !parent && <option value={value.account}>Account unavailable</option>}
-                {accounts.map((row) => (
-                  <option key={row.id} value={row.item}>
-                    {labels.get(row.item)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label="Login account"
+              value={value.account ?? ''}
+              disabled={importing}
+              items={[
+                { value: '', label: 'Standalone' },
+                ...(value.account && !parent ? [{ value: value.account, label: 'Account unavailable' }] : []),
+                ...accounts.map((row) => ({ value: row.item, label: labels.get(row.item) })),
+              ]}
+              onValueChange={(id) => {
+                const account = id || undefined;
+                change({
+                  account,
+                  ...(account && (kind === 'password' || standalone)
+                    ? { notes: undefined, links: undefined, fields: undefined }
+                    : {}),
+                });
+              }}
+            />
             {value.account && (
               <p className="text-sm text-muted-foreground">
                 Linking keeps this item's own readers and website.
@@ -624,18 +597,16 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
           />
         )}
         {!draft.parents.length && !!folders.size && (
-          <Label className="grid gap-2">
-            {scope === 'personal' ? 'Personal folder' : 'Shared folder'}
-            <NativeSelect className="w-full" value={location} onChange={(e) => setLocation(e.target.value)}>
-              <option value="">{items.noFolder}</option>
-              {location && !folders.has(location) && <option value={location}>{items.missing}</option>}
-              {[...folders].map(([id, title]) => (
-                <option key={id} value={id}>
-                  {title}
-                </option>
-              ))}
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label={scope === 'personal' ? 'Personal folder' : 'Shared folder'}
+            value={location}
+            onValueChange={setLocation}
+            items={[
+              { value: '', label: items.noFolder },
+              ...(location && !folders.has(location) ? [{ value: location, label: items.missing }] : []),
+              ...[...folders].map(([value, label]) => ({ value, label })),
+            ]}
+          />
         )}
         {!method && (
           <ExtraFields compact={compact}>

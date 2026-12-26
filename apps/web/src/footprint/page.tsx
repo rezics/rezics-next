@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { LauncherImport } from './launcher-import';
 import { LockKeyhole, Plus } from 'lucide-react';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -174,23 +174,21 @@ function RecordForm({
         {current ? m.footprint_edit() : m.footprint_add()}
       </h2>
       <RolePickers value={selection} change={setSelection} disabled={busy} />
-      <label className="grid gap-1">
-        {m.footprint_time_type()}
-        <NativeSelect
-          value={kind}
-          className="w-full min-w-0"
-          disabled={busy}
-          onChange={(event) => setKind(event.target.value)}
-        >
-          <NativeSelectOption value="interval">{m.footprint_interval()}</NativeSelectOption>
-          {current?.measurement !== 'process_elapsed' && (
-            <>
-              <NativeSelectOption value="day">{m.footprint_day()}</NativeSelectOption>
-              <NativeSelectOption value="duration">{m.footprint_only_duration()}</NativeSelectOption>
-            </>
-          )}
-        </NativeSelect>
-      </label>
+      <ChoiceField
+        label={m.footprint_time_type()}
+        value={kind}
+        disabled={busy}
+        onValueChange={setKind}
+        items={[
+          { value: 'interval', label: m.footprint_interval() },
+          ...(current?.measurement === 'process_elapsed'
+            ? []
+            : [
+                { value: 'day', label: m.footprint_day() },
+                { value: 'duration', label: m.footprint_only_duration() },
+              ]),
+        ]}
+      />
       <div className="grid gap-3 sm:grid-cols-2">
         {kind === 'interval' && (
           <>
@@ -286,23 +284,21 @@ function ProviderForm({
         {m.footprint_add_provider()}
       </NativeDisclosureSummary>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1">
-          {m.footprint_platform()}
-          <NativeSelect className="w-full min-w-0" name="provider" disabled={busy}>
-            {Object.entries(providerLabels).map(([key, title]) => (
-              <NativeSelectOption value={key} key={key}>
-                {title}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-        <label className="grid gap-1">
-          {m.footprint_window()}
-          <NativeSelect className="w-full min-w-0" name="window" disabled={busy}>
-            <NativeSelectOption value="lifetime">{m.footprint_lifetime()}</NativeSelectOption>
-            <NativeSelectOption value="recent_two_weeks">{m.footprint_recent()}</NativeSelectOption>
-          </NativeSelect>
-        </label>
+        <ChoiceField
+          label={m.footprint_platform()}
+          name="provider"
+          disabled={busy}
+          items={Object.entries(providerLabels).map(([value, label]) => ({ value, label }))}
+        />
+        <ChoiceField
+          label={m.footprint_window()}
+          name="window"
+          disabled={busy}
+          items={[
+            { value: 'lifetime', label: m.footprint_lifetime() },
+            { value: 'recent_two_weeks', label: m.footprint_recent() },
+          ]}
+        />
         <label className="grid gap-1">
           {m.footprint_account()}
           <Input name="sourceAccount" maxLength={128} required disabled={busy} />

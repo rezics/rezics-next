@@ -7,7 +7,7 @@ import { Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { SubjectSelection } from '../templates/fields';
 import {
-  ChoiceField,
+  AtlasKeyField,
   fieldStyle,
   NumberField,
   RemoveItem,
@@ -78,7 +78,7 @@ export function SheetEvents({
         </small>
       ) : null}
       {here.length ? (
-        <ChoiceField
+        <AtlasKeyField
           label={m.geography_events()}
           value={current?.key}
           empty={m.atlas_studio_select_event()}
@@ -119,7 +119,7 @@ export function SheetEvents({
             />
           </FormFields>
           <FormFields>
-            <ChoiceField
+            <AtlasKeyField
               label={m.atlas_studio_sheet()}
               value={sheet.key}
               options={sheetOptions(sheets)}
@@ -130,7 +130,7 @@ export function SheetEvents({
               }}
             />
             {options.length ? (
-              <ChoiceField
+              <AtlasKeyField
                 label={m.atlas_studio_marker()}
                 value={current.marker}
                 options={options}

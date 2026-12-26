@@ -5,7 +5,7 @@ import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from './get-choice-field';
 import { RatingPopulationControl } from './rating-population-control';
 import {
   RATING_POPULATION_FIELD,
@@ -138,21 +138,21 @@ export function SearchSort({
         <FieldLabel htmlFor={sortId} className="text-sm text-muted-foreground">
           {m.search_sort_label({}, messageLocale)}
         </FieldLabel>
-        <NativeSelect
+        <GetChoiceField
           id={sortId}
           name={disabled ? undefined : 'sort'}
           disabled={disabled}
-          className="w-full"
           defaultValue={sort === 'relevance' ? '' : sort}
-        >
-          <NativeSelectOption value="">{m.search_sort_relevance({}, messageLocale)}</NativeSelectOption>
-          {(!state?.geo || sort === 'rating') && (
-            <NativeSelectOption value="rating">{m.search_sort_rating({}, messageLocale)}</NativeSelectOption>
-          )}
-          {(state?.geo?.window.kind === 'radius' || sort === 'distance') && (
-            <NativeSelectOption value="distance">{m.search_sort_distance({}, messageLocale)}</NativeSelectOption>
-          )}
-        </NativeSelect>
+          items={[
+            { value: '', label: m.search_sort_relevance({}, messageLocale) },
+            ...(!state?.geo || sort === 'rating'
+              ? [{ value: 'rating', label: m.search_sort_rating({}, messageLocale) }]
+              : []),
+            ...(state?.geo?.window.kind === 'radius' || sort === 'distance'
+              ? [{ value: 'distance', label: m.search_sort_distance({}, messageLocale) }]
+              : []),
+          ]}
+        />
       </Field>
       {!state?.geo && (
         <RatingPopulationControl

@@ -7,7 +7,7 @@ import { LibraryDisclosureSummary } from './disclosure-summary';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FilterDocument } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import type { LibraryStateChoice } from './profiles';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -249,28 +249,24 @@ function FilteredStatusForm({
         >
           <div className="min-w-0 max-w-full space-y-1">
             <label htmlFor={`${id}-state`}>{m.library_filtered_status_state()}</label>
-            <NativeSelect
+            <ChoiceField
               id={`${id}-state`}
               value={requestedState}
-              className="w-full"
               disabled={!canPrepare && !journey}
               aria-describedby={`${id}-help`}
-              onChange={(event) => {
+              onValueChange={(value) => {
                 focusIntent.current = null;
                 intent.current?.retire();
                 intent.current = null;
                 setJourney(null);
                 setInvalid(false);
-                setRequestedState(event.target.value);
+                setRequestedState(value);
               }}
-            >
-              <NativeSelectOption value="">{m.library_selection_choose()}</NativeSelectOption>
-              {choices.map(({ id, label }) => (
-                <NativeSelectOption key={id} value={id} lang={label.lang}>
-                  {label.text}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={[
+                { value: '', label: m.library_selection_choose() },
+                ...choices.map(({ id, label }) => ({ value: id, label: label.text, lang: label.lang })),
+              ]}
+            />
           </div>
           <Button
             className="ui-control"

@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
@@ -30,7 +31,6 @@ import { subjectVisitReturn, summaryReadingReturn } from '../../../features/page
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PageStoryContext } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
 
 type Entry = 'series' | 'film' | 'season' | 'episode' | 'later-window' | 'sparse-season' | 'progress';
 
@@ -282,7 +282,7 @@ export const SynopsisLanguages: Story = {
       [animeSynopsisChoices[0]!, otherEnglish, 'On the last train home'],
       [animeSynopsisChoices[1]!, names.of('ja')!, '海辺の天文台'],
     ] as const) {
-      await selectSharedOption(choice, label);
+      await chooseSelectOptionByName(choice, label);
       await waitFor(() => {
         expect(choice).toHaveTextContent(label);
         expect(canvasElement.querySelector('#subject-summary-reading')).toHaveTextContent(excerpt);
@@ -388,8 +388,10 @@ export const FilmInteractions: Story = {
     });
     const preview = within(gallery);
     const pick = preview.getByRole('combobox', { name: m.subject_gallery_choose() });
-    await expect(within(pick).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
-    await userEvent.selectOptions(pick, filmClips[0]!.title);
+    await userEvent.click(pick);
+    const list = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
+    await expect(list.getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
+    await userEvent.click(list.getByRole('option', { name: filmClips[0]!.title }));
     await expect(
       await preview.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
@@ -405,8 +407,8 @@ export const FilmInteractions: Story = {
       );
     });
     const selection = await page.findByRole('combobox', { name: m.subject_gallery_choose() });
-    await expect(selection).toHaveDisplayValue(filmClips[0]!.title);
-    await userEvent.selectOptions(selection, filmStills[0]!.title);
+    await expect(selection).toHaveTextContent(filmClips[0]!.title);
+    await chooseSelectOptionByName(selection, filmStills[0]!.title);
     const artwork = await waitFor(() => {
       const button = page.getByRole('button', { name: m.subject_artwork_reveal() });
       expect(button).toBeEnabled();
@@ -414,7 +416,7 @@ export const FilmInteractions: Story = {
     });
     await userEvent.click(artwork);
     await expect(await page.findByRole('img', { name: new RegExp(filmStills[0]!.title, 'i') })).toBeVisible();
-    await userEvent.selectOptions(
+    await chooseSelectOptionByName(
       page.getByRole('combobox', { name: m.subject_gallery_choose() }),
       filmClips[0]!.title,
     );

@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useCallback } from 'react';
@@ -342,9 +343,9 @@ export const GalleryVideoSelection: Story = {
     await pageReady(context);
     const region = await scope(context).findByRole('region', { name: m.subject_gallery() });
     const gallery = within(region);
-    await userEvent.selectOptions(
+    await chooseSelectOptionByName(
       gallery.getByLabelText(m.subject_gallery_choose()),
-      gallery.getByRole('option', { name: 'Fieldnotes desktop walkthrough' }),
+      'Fieldnotes desktop walkthrough',
     );
     await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
     await expect(await gallery.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(

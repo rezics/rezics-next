@@ -1,6 +1,5 @@
 import type { View } from '@rezics/vault';
-import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { access } from './messages';
 import { searchPrefixes } from './references';
 import { Field } from './ui';
@@ -48,28 +47,19 @@ export function RecipientPicker({
   return (
     <>
       {!!profiles.size && (
-        <Label className="grid min-w-0 gap-2">
-          {access.choose}
-          <NativeSelect
-            aria-label={access.choose}
-            name={manual ? undefined : name}
-            required
-            disabled={disabled}
-            className="w-full"
-            value={manual ? 'new' : profiles.has(selection) ? selection : ''}
-            onChange={(event) => onSelect(event.target.value)}
-          >
-            <option value="" disabled>
-              {access.known}
-            </option>
-            {[...profiles].map(([id, scope]) => (
-              <option key={id} value={id}>
-                {prefixes.get(id)} · {scope}
-              </option>
-            ))}
-            <option value="new">{access.another}</option>
-          </NativeSelect>
-        </Label>
+        <ChoiceField
+          label={access.choose}
+          name={manual ? undefined : name}
+          required
+          disabled={disabled}
+          value={manual ? 'new' : profiles.has(selection) ? selection : ''}
+          onValueChange={onSelect}
+          items={[
+            { value: '', label: access.known, disabled: true },
+            ...[...profiles].map(([value, scope]) => ({ value, label: prefixes.get(value) + ' · ' + scope })),
+            { value: 'new', label: access.another },
+          ]}
+        />
       )}
       {manual && (
         <Field

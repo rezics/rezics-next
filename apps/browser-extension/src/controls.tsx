@@ -1,5 +1,4 @@
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -19,30 +18,6 @@ export function Check({
     <label className="check">
       <NativeCheckbox disabled={disabled} checked={checked} onChange={(e) => set(e.target.checked)} />
       {children}
-    </label>
-  );
-}
-export function Choice<T extends string>({
-  label,
-  options,
-  value,
-  set,
-}: {
-  label: string;
-  options: Record<T, string>;
-  value: T;
-  set: (v: T) => void;
-}) {
-  return (
-    <label className="field">
-      {label}
-      <NativeSelect className="w-full" value={value} onChange={(e) => set(e.target.value as T)}>
-        {Object.keys(options).map((id) => (
-          <NativeSelectOption key={id} value={id}>
-            {options[id as T]}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
     </label>
   );
 }

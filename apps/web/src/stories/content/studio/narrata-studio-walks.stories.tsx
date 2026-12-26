@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DocumentNode } from '@rezics/document';
 import { readChoice, sameChoices } from '@rezics/narrata';
@@ -32,7 +33,10 @@ export const EditsAndPlacesChoice: Story = {
         | null;
       return editor?.editor?.getJSON().content ?? [];
     };
-    const trigger = (await canvas.findAllByRole('button', { name: copy.edit }))[0]!;
+    // Tiptap can replace the first set of node views before the chapter is painted.
+    await canvas.findAllByRole('button', { name: copy.edit });
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    const trigger = canvas.getAllByRole('button', { name: copy.edit })[0]!;
     const before = readChoice(blocks()[1]!)!;
     await userEvent.click(trigger);
     const dialog = within(await page.findByRole('dialog', { name: copy.edit }));
@@ -40,7 +44,7 @@ export const EditsAndPlacesChoice: Story = {
     await expect(label).toHaveValue(before.options[0]!.label);
     await userEvent.clear(label);
     await userEvent.type(label, editedLabel);
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: copy.after }), '');
+    await chooseSelectOptionByName(dialog.getByRole('combobox', { name: copy.after }), copy.start);
     await userEvent.click(dialog.getByRole('button', { name: m.editor_apply() }));
 
     await waitFor(() => expect(canvas.getByText(editedLabel)).toBeVisible());
@@ -54,12 +58,12 @@ export const EditsAndPlacesChoice: Story = {
 
     await userEvent.click(canvas.getByText(language === 'en' ? /^Browse 1,000/ : /^浏览 1,000/));
     const languages = canvas.getByRole('combobox', { name: language === 'en' ? 'Chapter language' : '章节语言' });
-    await userEvent.selectOptions(languages, otherLanguage);
+    await chooseSelectOptionByName(languages, otherLanguage === 'en' ? 'English' : '简体中文');
     await canvas.findByRole('heading', { name: stormLedgerChapter(1, otherLanguage) });
     const otherLabel = otherLanguage === 'en' ? 'Save the trapped runner' : '救出受困的传令员';
     await expect(await canvas.findByText(otherLabel)).toBeVisible();
     await expect(sameChoices([before], [readChoice(blocks()[1]!)!])).toBe(true);
-    await userEvent.selectOptions(languages, language);
+    await chooseSelectOptionByName(languages, language === 'en' ? 'English' : '简体中文');
     await expect(await canvas.findByText(editedLabel)).toBeVisible();
     await expect(readChoice(blocks()[0]!)).toEqual(moved);
   },

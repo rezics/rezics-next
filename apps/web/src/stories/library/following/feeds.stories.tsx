@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -406,8 +407,10 @@ export const BookClub: StoryObj<typeof meta> = {
       const fieldset = within(editor.getByRole('group', { name: group }));
       await userEvent.click(fieldset.getByRole('checkbox', { name: m.feeds_authors() }));
     }
-    const choice = await editor.findByRole('option', { name: 'Writers group' });
-    await userEvent.selectOptions(editor.getByRole('combobox'), choice);
+    await chooseSelectOptionByName(
+      editor.getByRole('combobox', { name: m.library_collections_heading() }),
+      'Writers group',
+    );
     await userEvent.click(editor.getByRole('button', { name: m.library_copy_save() }));
     await main.findByRole('heading', { name: 'Book club', level: 1 });
     expect(readingPageFixture()?.current().sidebar?.feeds).toMatchObject([

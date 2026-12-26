@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -67,7 +68,7 @@ test('successful Character refresh withdraws only the choice and requires delibe
   const input = (name: string, index = 0) => canvas.getAllByRole('textbox', { name })[index] as HTMLInputElement;
   const type = (name: string, value: string, index = 0) => act(async () => user.type(input(name, index), value));
   const choose = (value: string) =>
-    act(async () => user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), value));
+    chooseSelect(canvas.getByRole('combobox', { name: m.character_initial_fact() }), value);
   try {
     await act(async () =>
       root.render(

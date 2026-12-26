@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { Website } from './website';
 import { realms } from './fixtures';
 
@@ -33,9 +33,10 @@ export const SiteTemplate: Story = {
       },
     },
   },
-  play: async ({ canvas, userEvent }) => {
-    const option = await canvas.findByRole('option', { name: /^Coastal geography/ });
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: /^Site template/ }), option);
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Site template' }));
+    await userEvent.click(await body.findByRole('option', { name: /^Coastal geography/ }));
   },
 };
 

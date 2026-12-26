@@ -253,7 +253,7 @@ body {
   .reader .reader-row {
     @apply flex flex-wrap items-end gap-2;
   }
-  .reader .reader-row label {
+  .reader .reader-row > :is(label, [data-slot='field']) {
     @apply flex-1;
   }
   .reader .reader-row code {
@@ -274,7 +274,7 @@ body {
   .assistant .rows li {
     @apply py-0;
   }
-  .assistant .reader .reader-row label {
+  .assistant .reader .reader-row > :is(label, [data-slot='field']) {
     @apply basis-1/2;
   }
   .viewer {

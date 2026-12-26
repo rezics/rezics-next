@@ -8,7 +8,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { pickText } from '@rezics/composition';
 import { starterChoices } from '../../../features/zones/manage/starters';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 function starterLabel(id: string) {
   return pickText(starterChoices.find((choice) => choice.id === id)!.labels, getLocale()).text;
@@ -67,7 +67,7 @@ export const CorrectOrRemoveTranslation: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await userEvent.click(view.getByRole('button', { name: starterLabel('book') }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       view.getByLabelText(m.zone_name_language()),
       new Intl.DisplayNames([getLocale()], { type: 'language' }).of('ja')!,
     );
@@ -84,7 +84,7 @@ export const CorrectOrRemoveTranslation: Story = {
     await expect(primary).toHaveAttribute('aria-invalid', 'false');
 
     await userEvent.click(view.getByText(m.zone_name_translations()));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       view.getByLabelText(m.zone_name_add()),
       new Intl.DisplayNames([getLocale()], { type: 'language' }).of('de')!,
     );

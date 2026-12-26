@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileReminders, type FileReviews } from '../../../browser/src/remote/sftp/reviews';
 import '../../../browser/src/remote/sftp/files.css';
@@ -61,6 +61,23 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const SavedDestination: Story = {};
 export const DesktopConfirmation: Story = { args: { desktop: true } };
+export const ChangeProtocolAfterDenial: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Connect' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review connection' }));
+    await expect(await canvas.findByText('Session ended.')).toBeVisible();
+    await userEvent.click(canvas.getByText('Change destination for this tab'));
+    const protocol = canvas.getByRole('combobox', { name: 'Protocol' });
+    await userEvent.click(protocol);
+    await userEvent.click(await body.findByRole('option', { name: 'RDP desktop' }));
+    await expect(canvas.queryByText('Session ended.')).toBeNull();
+    await userEvent.click(protocol);
+    await userEvent.click(await body.findByRole('option', { name: 'SFTP files' }));
+    await expect(canvas.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  },
+};
 
 type Interruption = 'upload' | 'download' | 'rename';
 

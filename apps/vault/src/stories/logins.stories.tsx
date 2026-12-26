@@ -295,7 +295,8 @@ export const RejectedPassword: Story = {
     await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
     const editor = within(await body.findByRole('dialog', { name: 'Update password' }));
     await userEvent.click(editor.getByText(/Generator options/));
-    await userEvent.selectOptions(editor.getByRole('combobox', { name: 'Length' }), '16');
+    await userEvent.click(editor.getByRole('combobox', { name: 'Length' }));
+    await userEvent.click(await body.findByRole('option', { name: '16' }));
     const symbols = editor.getByLabelText('Allowed symbols');
     await userEvent.clear(symbols);
     await userEvent.type(symbols, '!@');

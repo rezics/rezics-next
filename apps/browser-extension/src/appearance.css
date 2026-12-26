@@ -186,25 +186,21 @@
     font-weight: 650;
   }
   .field textarea,
-  .field input,
-  .field select {
+  .field input {
     font-weight: 450;
   }
   .shell input:not([type='checkbox']),
   .shell textarea,
-  .shell select {
+  .shell [data-slot='select-trigger'] {
     background: var(--surface);
     font-size: 14px;
-  }
-  .shell [data-slot='native-select-wrapper'] {
-    max-width: 100%;
   }
   .shell label.check {
     flex-wrap: nowrap;
     cursor: pointer;
     min-height: 28px;
   }
-  .shell [data-slot='button']:not(.entry) {
+  .shell [data-slot='button']:not(.entry, .ui-touch-target) {
     white-space: normal;
     min-height: 30px;
     height: auto;
@@ -381,7 +377,7 @@
   .review-source .transcript > p {
     padding: 12px;
   }
-  .review-layout :is(button, summary, input, select) {
+  .review-layout :is(button, summary, input) {
     scroll-margin-top: 68px;
   }
   @container (min-width: 720px) {
@@ -400,13 +396,6 @@
     .review-scope {
       grid-column: 2;
     }
-  }
-  .review-source article [data-slot='native-select-wrapper'] {
-    margin-inline-start: auto;
-    width: 74px;
-  }
-  .review-source article select {
-    width: 100%;
   }
   .review-actions button {
     flex-shrink: 1;

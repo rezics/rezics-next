@@ -1281,7 +1281,7 @@ function MappingForm({
             {row.section === 'entries' && action !== 'preserve' && (
               <>
                 {action === 'update' ? <p>{m.library_archive_present_replacement()}</p> : null}
-                <EntryStateChoice key={destination} targetId={destination} onEdit={onEdit} />
+                <EntryStateChoice key={destination} targetId={destination} disabled={disabled} onEdit={onEdit} />
               </>
             )}
           </>
@@ -1489,7 +1489,7 @@ function JournalMappingForm({
     >
       <fieldset disabled={disabled} className="space-y-3">
         <SubjectDestination required value={destination} disabled={disabled} onChange={setDestination} />
-        <JournalSessionChoice key={destination} targetId={destination} viewer={viewer} />
+        <JournalSessionChoice key={destination} targetId={destination} disabled={disabled} viewer={viewer} />
         <FieldChoiceSelect
           id={`${prefix}-start`}
           name="startDate"

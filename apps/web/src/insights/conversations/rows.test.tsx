@@ -5,6 +5,7 @@ import { installPostReadingDom } from '../../../tests/post-reading-dom';
 import type { Conversation, Observation } from './contract';
 
 const dom = installPostReadingDom();
+const { chooseSelect } = await import('../../../tests/support/select');
 const { RouterContextProvider } = await import('@tanstack/react-router');
 const { fireEvent, within } = await import('@testing-library/dom');
 const { createRoot } = await import('react-dom/client');
@@ -155,9 +156,7 @@ test('empty filters reset to All with focus, and a new selection starts unfilter
 test('publication windows cross-filter replies, keep undated entries separate and never date a reply', async () => {
   const view = setup();
   const choose = (value: string) =>
-    act(async () => {
-      fireEvent.change(view.ui.getByRole('combobox', { name: m.rwcreatedate_filter() }), { target: { value } });
-    });
+    chooseSelect(view.ui.getByRole('combobox', { name: m.rwcreatedate_filter() }), value);
   try {
     await view.render({
       ...page,

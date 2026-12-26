@@ -1,3 +1,4 @@
+import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { act } from 'react';
@@ -138,15 +139,16 @@ test.each(['accepted', 'stale'] as const)(
       await waitFor(() => expect(controller.snapshot().historical).toBe(historical.revision));
       expect(revision.mock.calls[0]?.[0]).toEqual({ projectId, document: historical.revision.exact });
 
-      const chooser = getByRole(host, 'combobox') as HTMLSelectElement;
+      const chooser = getByRole(host, 'combobox', { name: m.studio_revision_block_choose() });
       const review = chooser.closest('section')!;
       const apply = m.studio_revision_block_apply();
-      expect([...chooser.options].map((option) => option.value)).toEqual(['', 'first-paragraph', blockId]);
+      expect((await selectOptions(chooser)).map((option) => option.dataset.value)).toEqual([
+        '',
+        'first-paragraph',
+        blockId,
+      ]);
       expect(queryByRole(review, 'button', { name: apply })).toBeNull();
-      await act(async () => {
-        chooser.value = blockId;
-        chooser.dispatchEvent(new window.Event('change', { bubbles: true }));
-      });
+      await chooseSelect(chooser, blockId);
       expect(within(review).getByText('Current second paragraph')).toBeTruthy();
       expect(within(review).getByText('Earlier second paragraph')).toBeTruthy();
       expect(within(review).queryByText('Earlier first paragraph')).toBeNull();
@@ -171,7 +173,7 @@ test.each(['accepted', 'stale'] as const)(
         expect(alert.textContent).toContain(m.studio_revision_block_stale());
         expect(controller.snapshot().selected).toBe(working);
         expect(host.querySelector('.tiptap')).toBe(editor);
-        expect(chooser.value).toBe(blockId);
+        expect(selectValue(chooser)).toBe(blockId);
         expect(controller.hasUnresolvedCommand()).toBe(false);
       }
       expect(unused).not.toHaveBeenCalled();

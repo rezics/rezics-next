@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -100,7 +101,7 @@ export const Removed: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByText(m.book_catalogue_missing());
-    await expect(page.getByRole('combobox', { name: m.book_catalogue_parent() })).toHaveValue('');
+    await expectSelectValue(page.getByRole('combobox', { name: m.book_catalogue_parent() }), '');
     await expect(page.queryByText(m.book_reader_next())).toBeNull();
   },
 };
@@ -266,8 +267,8 @@ export const Repeated: Story = {
     await userEvent.keyboard('{Enter}');
     const book = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
     await waitFor(() => expect(book).toBeEnabled());
-    await expect(book).toHaveValue(longSerial.membership(1600));
-    await userEvent.selectOptions(book, longSerial.membership(16));
+    await expectSelectValue(book, longSerial.membership(1600));
+    await chooseSelectValue(book, longSerial.membership(16));
     await page.findByText(m.book_reader_previous());
     const parent = within(page.getByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(parent.getByRole('link'));
@@ -302,7 +303,7 @@ export const ExtraWithBoth: Story = {
     await expect(matches()[0]).toHaveTextContent('1600');
     await userEvent.click(matches()[0]!);
     const parent = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
-    await waitFor(() => expect(parent).toHaveValue(longSerial.membership(1600)));
+    await waitFor(() => expectSelectValue(parent, longSerial.membership(1600)));
     if (!searchVisit) throw new Error('Missing the mounted chapter visit');
     searchVisit.router.history.back();
     await waitFor(() => expect(matches()[0]).toHaveFocus());

@@ -1,7 +1,7 @@
 import { chapterPlacementMatch } from '@rezics/composition/chapter-discovery';
 import { QueryClientContext, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowRight, BookOpen, ChevronUp } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
@@ -517,26 +517,23 @@ function ParentContents({
               </a>
             )}
             {choose && (
-              <NativeSelect
-                className="max-w-full min-w-0"
+              <ChoiceField
+                className="w-fit"
                 aria-label={m.book_catalogue_parent({}, o)}
                 disabled={preferencesPending || pending}
                 value={parent?.statement ?? ''}
-                onChange={(event) => setSelected(event.target.value)}
-              >
-                {!parent && (
-                  <NativeSelectOption disabled value="">
-                    {m.book_catalogue_parent({}, o)}
-                  </NativeSelectOption>
-                )}
-                {items.map((item) => (
-                  <NativeSelectOption key={item.statement} value={item.statement}>
-                    {[entryNumber(item), item.label || m.subject_value_unlabelled({}, o), item.position]
+                onValueChange={setSelected}
+                items={[
+                  ...(!parent ? [{ value: '', disabled: true, label: m.book_catalogue_parent({}, o) }] : []),
+                  ...items.map((item) => ({
+                    value: item.statement,
+                    lang: item.lang,
+                    label: [entryNumber(item), item.label || m.subject_value_unlabelled({}, o), item.position]
                       .filter(Boolean)
-                      .join(' · ')}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
+                      .join(' · '),
+                  })),
+                ]}
+              />
             )}
             {parents.more && (
               <Button size="sm" variant="ghost" disabled={pending} onClick={parents.more}>

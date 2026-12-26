@@ -7,7 +7,8 @@ different problem.
 
 ## Architecture module maps
 
-Use [architecture.ts](../architecture.ts) from the repository root.
+For one path and its nearby guides, use [`bun run guide --path <file>`](../../docs/development/delivery.md#reuse-a-decision).
+For a map including dependencies, use [architecture.ts](../architecture.ts) from the repository root.
 
 ```sh
 bun scripts/architecture.ts --map apps/web/src/search
@@ -47,8 +48,9 @@ A parse error names the file and stops an incomplete scan.
 ## UI control lint
 
 Run `bun run lint:ui` at the repository root. The same review runs in `bun run lint`. It reports the file, line,
-control and offending style and exits with status 1 for new overrides. Follow the
-[shared control sizes](../../packages/ui/README.md#control-sizes) when resolving a finding.
+control and reason and exits with status 1 for a new finding. Use `bun run guide select` to compare
+[fixed choices, commands and lookups](../../packages/ui/README.md#fixed-choices). For a style override, follow
+the [shared control sizes](../../packages/ui/README.md#control-sizes).
 
 - By default, compare the working tree, including untracked sources, with the merge base of HEAD and local
   `dev`. If local `dev` is missing, use `origin/dev` or, if neither exists, HEAD.
@@ -57,11 +59,14 @@ control and offending style and exits with status 1 for new overrides. Follow th
   occurrence of the same override is a finding.
 - Use `bun run lint:ui --all` to include existing findings. This mode takes no base.
 
-The review covers TypeScript in app and package source trees and the Overlay UI, excluding generated shadcn
-primitives, stories, tests and declarations. It follows named shadcn imports and aliases for Button,
-buttonVariants, Input, SelectTrigger, ToggleGroup, ToggleGroupItem and Toggle. It looks for local height, radius
+The review covers TypeScript in app and package source trees and the Overlay UI, excluding tests and
+declarations. It detects HTML `<select>` elements outside the named browser form owners and imports of
+the removed native control, including in stories. The caller's intended effect determines the replacement.
+
+Style checks skip generated shadcn primitives and stories. They follow named shadcn imports and aliases for Button,
+buttonVariants, Input, SelectTrigger, ToggleGroup, ToggleGroupItem and Toggle. They look for local height, radius
 and pressed-state utilities in class strings, including common class merges, conditional branches, template
-fragments and module constants. It also checks literal inline heights and corner radii on JSX controls.
+fragments and module constants. They also check literal inline heights and corner radii on JSX controls.
 
 Layout, interaction feedback, wrapping at standard sizes, icon and overlay sizing, and explicit 44 px targets
 remain available. Review dynamic values, imported styles, prop spreads and CSS selectors manually.

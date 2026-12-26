@@ -5,7 +5,7 @@ import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
@@ -139,16 +139,15 @@ function GroupFields({ group }: { group?: Group }) {
         Name
         <Input name="title" required maxLength={80} defaultValue={group?.title} />
       </Label>
-      <Label className="grid min-w-0 gap-2 leading-snug">
-        Color
-        <NativeSelect className="w-full min-w-0" name="color" defaultValue={group?.color || 'green'}>
-          {['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'].map((color) => (
-            <option key={color} value={color}>
-              {color[0].toUpperCase() + color.slice(1)}
-            </option>
-          ))}
-        </NativeSelect>
-      </Label>
+      <ChoiceField
+        label="Color"
+        name="color"
+        defaultValue={group?.color || 'green'}
+        items={['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'].map((value) => ({
+          value,
+          label: value[0].toUpperCase() + value.slice(1),
+        }))}
+      />
     </>
   );
 }
@@ -174,18 +173,16 @@ function GroupEditor({ tab, group, groups, close }: { tab?: Tab; group?: Group; 
       }}
     >
       {tab && (
-        <Label className="grid min-w-0 gap-2 leading-snug">
-          Group
-          <NativeSelect className="w-full min-w-0" value={choice} onChange={(e) => setChoice(e.currentTarget.value)}>
-            <option value="new">Create a group</option>
-            {groups.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title || 'Untitled · ' + g.color}
-              </option>
-            ))}
-            {tab.groupId !== -1 && <option value="none">Remove from group</option>}
-          </NativeSelect>
-        </Label>
+        <ChoiceField
+          label="Group"
+          value={choice}
+          onValueChange={setChoice}
+          items={[
+            { value: 'new', label: 'Create a group' },
+            ...groups.map((group) => ({ value: String(group.id), label: group.title || 'Untitled · ' + group.color })),
+            ...(tab.groupId !== -1 ? [{ value: 'none', label: 'Remove from group' }] : []),
+          ]}
+        />
       )}
       {(group || choice === 'new') && <GroupFields group={group} />}
     </Dialog>

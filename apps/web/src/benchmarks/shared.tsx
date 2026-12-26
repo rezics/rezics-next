@@ -4,7 +4,7 @@ import type { BenchmarkCommand } from '@rezics/document/benchmarks';
 import type { BenchmarkDetail, BenchmarkTaskPage, BenchmarkTarget } from '@rezics/document/benchmark-tasks';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField, type ChoiceFieldProps } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -102,26 +102,10 @@ export function Multiline({ label, ...props }: ComponentProps<typeof Textarea> &
 }
 
 export function Select({
-  label,
   options,
   ...props
-}: ComponentProps<typeof NativeSelect> & {
-  label: string;
-  options: Record<string, string>;
-}) {
-  const id = useId();
-  return (
-    <Field className="gap-1.5">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect id={id} className="w-full min-w-0" {...props}>
-        {Object.entries(options).map(([value, text]) => (
-          <NativeSelectOption key={value} value={value}>
-            {text}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </Field>
-  );
+}: Omit<ChoiceFieldProps, 'items'> & { label: string; options: Record<string, string> }) {
+  return <ChoiceField {...props} items={Object.entries(options).map(([value, label]) => ({ value, label }))} />;
 }
 
 export { SubjectField } from '../subject/choice-field';

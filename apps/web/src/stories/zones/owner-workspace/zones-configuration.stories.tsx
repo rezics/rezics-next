@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -133,12 +134,12 @@ export const ConfigureHeaderMode: Story = {
     const view = within(canvasElement);
     await userEvent.click(await view.findByText(m.zone_editor_appearance(), { selector: 'summary' }));
     const mode = await view.findByRole('combobox', { name: m.zone_editor_header_mode() });
-    await expect(mode).toHaveValue('replace');
-    await userEvent.selectOptions(mode, 'auto-hide');
+    await expectSelectValue(mode, 'replace');
+    await chooseSelectValue(mode, 'auto-hide');
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
     await view.findByText(m.zone_editor_saved());
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_refresh() }));
-    await expect(mode).toHaveValue('auto-hide');
+    await expectSelectValue(mode, 'auto-hide');
   },
 };
 

@@ -1,11 +1,11 @@
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { decisions } from '../../../../scripts/storybook/component-choices';
+import { decisions, findDecisions, matches } from '../../../../scripts/storybook/component-choices';
 
 // The UI guide and the composed directory lead to the same comparisons.
 export function ComponentChoices() {
   return decisions.map(({ task, choices, related, example, ui }) => (
-    <div key={task}>
+    <div key={task} data-task={task}>
       <h3>{task}</h3>
       {choices.map(({ name, label, example, use, webSource, webExample }) => (
         <a
@@ -41,6 +41,7 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
   function filter(input: HTMLInputElement) {
     const terms = input.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const guide = input.closest('section')!;
+    const tasks = new Set(findDecisions(terms).map(({ task }) => task));
     let count = 0;
     for (const nav of guide.querySelectorAll<HTMLElement>('nav[data-catalogue-links]')) {
       const before = count;
@@ -49,9 +50,9 @@ export function OverviewFilter({ children }: { children: ReactNode }) {
         const start = count;
         for (const link of row.querySelectorAll('a')) {
           const label = `${group} ${link.getAttribute('aria-label') || link.textContent} ${link.title}`.toLowerCase();
-          const matches = terms.every((term) => label.includes(term));
-          link.hidden = !matches;
-          if (matches) count++;
+          const found = row.dataset.task ? tasks.has(row.dataset.task) : matches(label, terms);
+          link.hidden = !found;
+          if (found) count++;
         }
         row.hidden = count === start;
       }

@@ -34,7 +34,7 @@ import {
   visit,
 } from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Book/Works/The Atlas of Borrowed Days',
@@ -422,11 +422,11 @@ export const CreditOrder: Story = {
       ).filter((name) => name === bookAuthor.label || name === bookCoauthor.label);
     const original = [bookAuthor.label, bookCoauthor.label];
     await expect(authorOrder()).toEqual(original);
-    await selectSharedOption(select, m.subject_credit_name_asc());
+    await chooseSelectOptionByName(select, m.subject_credit_name_asc());
     await waitFor(() => expect(authorOrder()).toEqual([...original].reverse()));
-    await selectSharedOption(select, m.subject_credit_name_desc());
+    await chooseSelectOptionByName(select, m.subject_credit_name_desc());
     await waitFor(() => expect(authorOrder()).toEqual(original));
-    await selectSharedOption(select, m.work_cast_original_order());
+    await chooseSelectOptionByName(select, m.work_cast_original_order());
     await waitFor(() => expect(authorOrder()).toEqual(original));
   },
 };
@@ -653,9 +653,12 @@ export const EditionsComparisonInteraction: Story = {
     await canvas.findByRole('link', { name: editions[0]!.labels.en! });
     await userEvent.click(canvas.getByText(m.favorites_filter_page(), { selector: 'summary' }));
     const filters = within(context.canvasElement.querySelector<HTMLElement>('[data-slot="edition-page-filters"]')!);
-    await selectSharedOption(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
+    await chooseSelectOptionByName(filters.getByRole('combobox', { name: m.correction_year() }), '2024');
     await expect(canvas.queryByRole('link', { name: staleComparisonEdition.labels.en! })).toBeNull();
-    await selectSharedOption(filters.getByRole('combobox', { name: m.literary_edition_compare_format() }), 'E-book');
+    await chooseSelectOptionByName(
+      filters.getByRole('combobox', { name: m.literary_edition_compare_format() }),
+      'E-book',
+    );
     await expect(canvas.getByRole('link', { name: editions[0]!.labels.en! })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: editions[1]!.labels.en! })).toBeNull();
     await expect(filters.getByRole('status')).toHaveTextContent(m.favorites_filter_count({ shown: 1, total: 3 }));

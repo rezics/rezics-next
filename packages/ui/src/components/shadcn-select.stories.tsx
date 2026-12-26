@@ -207,9 +207,6 @@ export const OptionsAccessible: Story = {
     const listbox = await settled(await screen.findByRole('listbox'));
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(listbox).toBeVisible();
-    await expect(within(listbox).getByRole('option', { name: 'Unavailable shelf' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    await expect(within(listbox).getByRole('option', { name: copy.retired })).toHaveAttribute('aria-disabled', 'true');
   },
 };

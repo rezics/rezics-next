@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from './get-choice-field';
 import {
   canonicalRealmRatingPopulationId,
   RATING_POPULATION_FIELD,
@@ -84,24 +84,21 @@ export function RatingPopulationControl({
         <FieldLabel htmlFor={id} className="text-sm">
           {m.search_population_label({}, options)}
         </FieldLabel>
-        <NativeSelect
+        <GetChoiceField
           id={id}
           aria-describedby={descriptionId}
-          className="w-full min-w-0 [&>select]:ui-touch-target"
+          className="ui-touch-target"
           name={disabled ? undefined : RATING_POPULATION_FIELD}
           disabled={disabled}
           defaultValue={selected ?? ''}
-        >
-          <NativeSelectOption value="">{m.search_population_global({}, options)}</NativeSelectOption>
-          {selected && !selectedIsListed && (
-            <NativeSelectOption value={selected}>{m.search_population_selected({}, options)}</NativeSelectOption>
-          )}
-          {choices.map((choice) => (
-            <NativeSelectOption key={choice.id} value={choice.id}>
-              {choice.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          items={[
+            { value: '', label: m.search_population_global({}, options) },
+            ...(selected && !selectedIsListed
+              ? [{ value: selected, label: m.search_population_selected({}, options) }]
+              : []),
+            ...choices.map(({ id, label }) => ({ value: id, label })),
+          ]}
+        />
         {helpId === undefined && (
           <p id={descriptionId} className="max-w-prose text-xs text-muted-foreground">
             {m.search_population_help({}, options)}

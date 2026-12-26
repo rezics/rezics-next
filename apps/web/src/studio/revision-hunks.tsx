@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useMemo, useState } from 'react';
@@ -56,17 +57,18 @@ export function RevisionHunks({
 
   return (
     <section className="studio-stack min-w-0 border-t border-border pt-4" aria-labelledby={id}>
-      <label id={id} className="studio-stack">
-        {m.studio_revision_block_choose({}, options)}
-        <select value={selection} onChange={(event) => select(event.currentTarget.value)}>
-          <option value="">{m.studio_revision_block_none({}, options)}</option>
-          {changes.map(({ id, number }) => (
-            <option key={id} value={id}>
-              {m.studio_revision_block_number({ number: number.toLocaleString(options.locale) }, options)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <ChoiceField
+        label={<span id={id}>{m.studio_revision_block_choose({}, options)}</span>}
+        value={selected?.id ?? ''}
+        onValueChange={select}
+        items={[
+          { value: '', label: m.studio_revision_block_none({}, options) },
+          ...changes.map(({ id, number }) => ({
+            value: id,
+            label: m.studio_revision_block_number({ number: number.toLocaleString(options.locale) }, options),
+          })),
+        ]}
+      />
       {selected ? (
         <>
           <div className="grid min-w-0 gap-4 md:grid-cols-2">

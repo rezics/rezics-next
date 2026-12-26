@@ -1,5 +1,5 @@
 import type { CustomField } from '@puckeditor/core';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useId } from 'react';
 
 type ReferenceField = CustomField<string> & {
@@ -15,28 +15,17 @@ const BookReference: CustomField<string>['render'] = ({ field, name, value, onCh
   const valid = options.some((option) => option.value === value);
   return (
     <div className="grid min-w-0 gap-2 text-sm">
-      <label htmlFor={id}>{field.label}</label>
-      <NativeSelect
-        className="w-full"
+      <ChoiceField
+        label={field.label || name}
         id={id}
         name={name}
         value={valid ? value : ''}
         disabled={readOnly || !options.length}
         aria-invalid={!valid}
         aria-describedby={!options.length ? `${id}-empty` : undefined}
-        onChange={(event) => onChange(event.currentTarget.value)}
-      >
-        {!valid && (
-          <NativeSelectOption value="" disabled>
-            {prompt}
-          </NativeSelectOption>
-        )}
-        {options.map((option) => (
-          <NativeSelectOption key={option.value} value={option.value}>
-            {option.label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        onValueChange={onChange}
+        items={valid ? options : [{ value: '', disabled: true, label: prompt }, ...options]}
+      />
       {!options.length && <p id={`${id}-empty`}>{empty}</p>}
     </div>
   );

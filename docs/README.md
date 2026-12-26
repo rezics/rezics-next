@@ -36,9 +36,11 @@ can still compare two labs after the provider is disabled.
 
 Read [AGENTS.md](../AGENTS.md) and the [owner document](development/documentation.md) for the change.
 Use the same revision for the rule, implementation and [verification](development/verification.md).
-For example, locate the modules involved in a report without opening every Kernel guide.
+For example, find the owner and nearby guidance for report disclosure. Then inspect the
+modules on both sides of the request.
 
 ```sh
+bun run guide --path services/kernel/src/content/benchmark-reports/disclosure.ts
 bun scripts/architecture.ts --map services/kernel/src/content/benchmark-reports apps/web/src/benchmarks
 ```
 

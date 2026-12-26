@@ -4,7 +4,7 @@ import { useSubjectLabels } from '../subject/public-labels';
 import { m } from '../paraglide/messages.js';
 import { isKnowledgeId } from './private-knowledge';
 import { PassagePreview } from './passage-preview';
-import { passageLabel } from './passage-label';
+import { passageLabel } from '../passage-label';
 import { identifiableNodeNames } from '@rezics/document';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
@@ -15,7 +15,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import * as SharedSelect from '@rezics/ui/shadcn/select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import {
   parseReferenceTarget,
   referenceComponent,
@@ -321,49 +321,25 @@ export function KnowledgeReferenceAuthoring({
     title: string,
     options: readonly { value: string; label: string }[],
   ) {
-    const selected = editing![name];
     return (
-      <Field className="min-w-0">
-        <FieldLabel htmlFor={`${fields}-${name}`}>{title}</FieldLabel>
-        <SharedSelect.Select
-          value={selected === '' ? null : selected}
-          items={options.map((option) => ({ value: option.value === '' ? null : option.value, label: option.label }))}
-          disabled={disabled}
-          onValueChange={(value) => {
-            setInvalid(false);
-            if (name === 'kind') changeAddress('');
-            const changedIdentity = name === 'kind' && (value === 'conversation' || editing!.kind === 'conversation');
-            setEditing({
-              ...editing!,
-              ...(changedIdentity ? { revisionId: '', conversationId: '', messageId: '' } : {}),
-              [name]: value ?? '',
-            });
-          }}
-        >
-          <SharedSelect.SelectTrigger
-            id={`${fields}-${name}`}
-            className="w-full max-w-full"
-            ref={name === 'kind' ? entryKindRef : name === 'sourceBlockId' ? sourceBlockRef : undefined}
-          >
-            <SharedSelect.SelectValue />
-          </SharedSelect.SelectTrigger>
-          <SharedSelect.SelectContent>
-            <SharedSelect.SelectGroup>
-              {options.map((option) => (
-                <SharedSelect.SelectItem key={option.value || 'none'} value={option.value === '' ? null : option.value}>
-                  {name === 'sourceBlockId' ? (
-                    <span className="max-w-[calc(100vw-8rem)] whitespace-normal [overflow-wrap:anywhere]">
-                      {option.label}
-                    </span>
-                  ) : (
-                    option.label
-                  )}
-                </SharedSelect.SelectItem>
-              ))}
-            </SharedSelect.SelectGroup>
-          </SharedSelect.SelectContent>
-        </SharedSelect.Select>
-      </Field>
+      <ChoiceField
+        id={`${fields}-${name}`}
+        label={title}
+        ref={name === 'kind' ? entryKindRef : name === 'sourceBlockId' ? sourceBlockRef : undefined}
+        value={editing![name]}
+        items={options}
+        disabled={disabled}
+        onValueChange={(value) => {
+          setInvalid(false);
+          if (name === 'kind') changeAddress('');
+          const changedIdentity = name === 'kind' && (value === 'conversation' || editing!.kind === 'conversation');
+          setEditing({
+            ...editing!,
+            ...(changedIdentity ? { revisionId: '', conversationId: '', messageId: '' } : {}),
+            [name]: value,
+          });
+        }}
+      />
     );
   }
   function apply(event: MouseEvent<HTMLButtonElement>) {

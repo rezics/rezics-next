@@ -5,11 +5,10 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { localizeHref } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import {
-  isKnowledgeCollaboratorRole,
   normalizeKnowledgeCollaboratorHandle,
   type KnowledgeCollaborator,
   type KnowledgeCollaboratorChange,
@@ -287,20 +286,16 @@ export function KnowledgeNotebookCollaborationPanel({
                 <p role="status">
                   <bdi>{label(lookup.identity)}</bdi>
                 </p>
-                <Field>
-                  <FieldLabel htmlFor={`${id}-role`}>{m.knowledge_collaboration_role({}, options)}</FieldLabel>
-                  <NativeSelect
-                    id={`${id}-role`}
-                    value={role}
-                    disabled={locked}
-                    onChange={(event) => {
-                      if (isKnowledgeCollaboratorRole(event.currentTarget.value)) setRole(event.currentTarget.value);
-                    }}
-                  >
-                    <NativeSelectOption value="reader">{roleLabel('reader')}</NativeSelectOption>
-                    <NativeSelectOption value="editor">{roleLabel('editor')}</NativeSelectOption>
-                  </NativeSelect>
-                </Field>
+                <ChoiceField
+                  label={m.knowledge_collaboration_role({}, options)}
+                  value={role}
+                  disabled={locked}
+                  onValueChange={setRole}
+                  items={[
+                    { value: 'reader', label: roleLabel('reader') },
+                    { value: 'editor', label: roleLabel('editor') },
+                  ]}
+                />
                 <Button
                   className="ui-control"
                   type="button"

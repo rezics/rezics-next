@@ -4,7 +4,7 @@ import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook
 import { withSurface } from '../stories/support.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
-import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
+import { ChoiceField } from '../patterns/choice-field';
 import { Textarea } from '../shadcn/textarea.tsx';
 import { ProgressRow } from './progress-row.tsx';
 import {
@@ -122,15 +122,13 @@ function createWorkflowColumns() {
 function WorkflowFilters() {
   return (
     <div className="grid min-w-0 gap-3">
-      <Field className="min-w-0 gap-1">
-        <FieldLabel htmlFor="workflow-filter-status" className="min-w-0 whitespace-normal break-words">
-          Filter by language and translated publication status
-        </FieldLabel>
-        <NativeSelect id="workflow-filter-status" className="w-full min-w-0 max-w-full">
-          <NativeSelectOption value="all">All languages and statuses</NativeSelectOption>
-          <NativeSelectOption value="localized">Localized status with a very long translated name</NativeSelectOption>
-        </NativeSelect>
-      </Field>
+      <ChoiceField
+        label="Filter by language and translated publication status"
+        items={[
+          { value: 'all', label: 'All languages and statuses' },
+          { value: 'localized', label: 'Localized status with a very long translated name' },
+        ]}
+      />
       <Field className="min-w-0 gap-1">
         <FieldLabel htmlFor="workflow-filter-notes" className="min-w-0 whitespace-normal break-words">
           Notes for this filter
@@ -452,7 +450,11 @@ export const ConnectedShelfConfigurationJourney: Story = {
       name: 'Filter by language and translated publication status',
     });
     const filterNotes = within(filterPanel).getByRole('textbox', { name: 'Notes for this filter' });
-    await userEvent.selectOptions(filterSelect, 'localized');
+    await userEvent.click(filterSelect);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Localized status with a very long translated name' }),
+    );
+    await waitFor(() => expect(filterSelect).toHaveFocus());
     await userEvent.type(filterNotes, 'Keep this native textarea usable in the connected shelf form.');
     const removeReading = `${workflowLabels.removeFilter}: Reading`;
     await userEvent.click(within(filterPanel).getByRole('button', { name: removeReading }));

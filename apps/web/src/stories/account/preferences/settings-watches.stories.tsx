@@ -1,3 +1,4 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useRef, useState } from 'react';
@@ -271,7 +272,7 @@ export const LargeInventoryPaging: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.settings_watches_next() }));
     await expect(await canvas.findByRole('link', { name: watchTitle(40) })).toBeVisible();
     const pages = canvas.getByRole('combobox', { name: m.catalogue_page_jump() });
-    await userEvent.selectOptions(pages, m.subject_connections_page_status({ page: 1 }));
+    await chooseSelectOptionByName(pages, m.subject_connections_page_status({ page: 1 }));
     await expect(await canvas.findByRole('link', { name: watchTitle(0) })).toBeVisible();
   },
 };

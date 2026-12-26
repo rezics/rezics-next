@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fixture } from './fixture.mjs';
 import {
+  selectChoice,
   account,
   button,
   click,
@@ -115,21 +116,21 @@ await fixture(async (ctx) => {
   await row(b, 'Other device').waitFor();
   await shown(b, 'Items synced');
   await click(b, review);
-  await choice(b).selectOption('synced');
+  await selectChoice(choice(b), 'Use the synced password');
   await field(dialog(b), remote).fill(local);
   await click(dialog(b), confirm);
   await shown(dialog(b), failed);
-  assert.equal(await choice(b).inputValue(), 'synced');
+  assert.equal(await choice(b).innerText(), 'Use the synced password');
   console.info(
     'Passed · lost password acknowledgement reconciled once, concurrent password changes allowed both item queues to sync',
   );
 
   await field(dialog(b), remote).fill(first);
   await rotatePassword(a, first, later, true);
-  await dialog(b).getByRole('combobox').locator('option:checked[value=""]').waitFor({ state: 'attached' });
+  await choice(b).filter({ hasText: 'Choose a password' }).waitFor();
   assert.ok(await button(dialog(b), confirm).isDisabled());
   assert.equal(await field(dialog(b), remote).count(), 0);
-  await choice(b).selectOption('synced');
+  await selectChoice(choice(b), 'Use the synced password');
   await field(dialog(b), remote).fill(later);
   const accepted = wrapped();
   await click(dialog(b), confirm);
@@ -172,7 +173,7 @@ await fixture(async (ctx) => {
   const before = wrapped();
   await b.context().setOffline(false);
   await click(b, review);
-  await choice(b).selectOption('device');
+  await selectChoice(choice(b), 'Use this device’s password');
   await dialog(b).getByRole('checkbox', { name: 'Use a recovery code' }).click();
   await field(dialog(b), 'Recovery code').fill(recovery);
   await field(dialog(b), device).fill(later);

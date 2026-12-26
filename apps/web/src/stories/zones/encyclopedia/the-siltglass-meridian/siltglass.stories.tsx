@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../../paraglide/messages.js';
@@ -352,13 +353,13 @@ export const CharacterCategoryJourney: Story = {
       'href',
       appPath(entryPath('iona-venn')),
     );
-    await userEvent.selectOptions(organization, 'tidemark-assembly');
+    await chooseSelectValue(organization, 'tidemark-assembly');
     await expect(index.getByRole('status')).toHaveTextContent('No characters match these filters.');
 
     await userEvent.click(index.getByRole('button', { name: 'Clear filters' }));
     await expect(name).toHaveFocus();
     await expect(index.getByRole('status')).toHaveTextContent('5 characters');
-    await userEvent.selectOptions(organization, 'tidemark-assembly');
+    await chooseSelectValue(organization, 'tidemark-assembly');
     await expect(index.getByRole('status')).toHaveTextContent('2 characters');
     await userEvent.click(index.getByRole('link', { name: 'Sera Orr' }));
     await canvas.findByRole('heading', { level: 1, name: 'Sera Orr' });

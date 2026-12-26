@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import type { AtlasDefinition, AtlasSheet, AtlasWindow } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -16,9 +16,8 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { branchTaken, dateInRange, maxDate, renameBranch, usedBranches } from './studio-model';
@@ -38,7 +37,7 @@ export function sheetOptions(sheets: AtlasSheet[]): Option[] {
   }));
 }
 
-export function ChoiceField({
+export function AtlasKeyField({
   label,
   options,
   value,
@@ -51,34 +50,15 @@ export function ChoiceField({
   empty?: string;
   change: (value: string | undefined) => void;
 }) {
-  const id = useId();
-  const items = empty ? [{ value: null, label: empty }, ...options] : options;
+  const items = options.map(({ value, label }) => ({ value, label: <span dir="auto">{label}</span> }));
   return (
-    <Field className="min-w-0 gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select
-        items={items}
-        value={value ?? null}
-        onValueChange={(next) => {
-          if (next !== null || empty) change(next ?? undefined);
-        }}
-      >
-        <SelectTrigger id={id} className="h-auto min-h-11 w-full min-w-0">
-          <SelectValue className="min-w-0 text-start whitespace-normal wrap-anywhere" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value ?? ''} value={item.value}>
-                <span className="whitespace-normal wrap-anywhere" dir="auto">
-                  {item.label}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
+    <ChoiceField
+      wrap
+      label={label}
+      items={empty ? [{ value: '', label: empty }, ...items] : items}
+      value={value ?? ''}
+      onValueChange={(key) => change(key || undefined)}
+    />
   );
 }
 
@@ -307,7 +287,7 @@ export function WindowFields<T extends AtlasWindow>({
     <NativeDisclosure data-window="" label={[m.atlas_studio_visibility(), summary].filter(Boolean).join(' · ')}>
       <div className="grid min-w-0 gap-3">
         {branches.length ? (
-          <ChoiceField
+          <AtlasKeyField
             label={m.atlas_studio_branch()}
             value={item.branch}
             empty={m.atlas_studio_all()}

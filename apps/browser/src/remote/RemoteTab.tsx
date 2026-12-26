@@ -40,17 +40,23 @@ export function RemoteTab({ initial }: { initial: Saved }) {
 
 export function RemoteView({ initial, start, system }: { initial: Saved; start: Start; system?: string }) {
   const [connection, setConnection] = useState<Connection>(initial);
-  const { fields, preview, read, protocol, available, platform, ready } = useConnectionForm(
-    'connect',
-    connection,
-    system,
-  );
   const reviews = useFileReviews(connection);
   const [session, setSession] = useState<Session>();
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
   const [disconnected, setDisconnected] = useState(false);
   const [busy, setBusy] = useState(false);
+  function clearFeedback() {
+    setDisconnected(false);
+    setReason('');
+    setNotice('');
+  }
+  const { fields, preview, read, protocol, available, platform, ready } = useConnectionForm(
+    'connect',
+    connection,
+    system,
+    clearFeedback,
+  );
   const { adapter, icon: Icon } = protocol;
   useEffect(() => () => session?.close(), [session]);
   if (!ready) return null;
@@ -104,17 +110,11 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
     <main className="remote-tab remote-setup">
       <form
         autoComplete="off"
-        onChange={() => {
-          setDisconnected(false);
-          setReason('');
-          setNotice('');
-        }}
+        onChange={clearFeedback}
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy || !available) return;
-          setDisconnected(false);
-          setReason('');
-          setNotice('');
+          clearFeedback();
           try {
             const target = read(new FormData(event.currentTarget));
             const result = start(target, platform, setReason, event.nativeEvent);

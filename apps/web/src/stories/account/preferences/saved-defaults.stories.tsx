@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { defaultAudienceQuery } from '../../../library/record-audience';
 import { favoritesKey } from '../../../favorites/current';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
 import { prepareFavoriteChoices, savePublicLinkElsewhere, savedAudience } from '../../../kernel/fake/favorite-defaults';
@@ -104,7 +104,7 @@ export const FollowDefault: Story = {
     const chooser = () => page.getByRole('combobox', { name: m.library_follow_visibility() });
     const review = () => page.getByRole('link', { name: m.saved_manage_audience() });
     await page.findByRole('combobox', { name: m.library_follow_visibility() });
-    await selectSharedOption(chooser(), new RegExp(m.library_visibility_public()));
+    await chooseSelectOptionByName(chooser(), new RegExp(m.library_visibility_public()));
     await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
     await page.findByText(m.settings_saved(), { exact: true });
     await userEvent.click(review());
@@ -132,18 +132,18 @@ export const ExistingCollection: Story = {
     const visibility = row.getByRole('combobox');
     const liked = (await page.findByRole('link', { name: m.library_dynamic_liked() })).closest('li')!;
     await expect(within(liked).queryByRole('combobox')).toBeNull();
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       page.getByRole('combobox', { name: m.library_collection_new() }),
       m.library_visibility_public(),
     );
     await userEvent.click(page.getByRole('button', { name: m.settings_save_visibility_defaults() }));
     await page.findByText(m.settings_saved(), { exact: true });
     await expect(visibility).toHaveTextContent(m.settings_privacy_private());
-    await selectSharedOption(visibility, m.settings_privacy_public());
+    await chooseSelectOptionByName(visibility, m.settings_privacy_public());
     await expect(row.getByText(m.collection_sharing_notes(), { exact: false })).toBeVisible();
     await userEvent.click(row.getByRole('button', { name: m.settings_privacy_use_current() }));
     await expect(settingsCollection()).toEqual(initial);
-    await selectSharedOption(visibility, m.settings_privacy_unlisted());
+    await chooseSelectOptionByName(visibility, m.settings_privacy_unlisted());
     await expect(settingsCollection()).toEqual(initial);
     await userEvent.click(row.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await row.findByText(m.settings_saved());
