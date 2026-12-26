@@ -660,35 +660,28 @@ export function createCommerceCommands(config: {
     if (!Number.isSafeInteger(expectedOfferRevision) || expectedOfferRevision < 1)
       throw new TypeError('Invalid expected offer revision');
     const creditFunded = funding === 'credit-funded';
-    // Every actual attempt gets fresh parent/account evidence at its own T.
-    function admission() {
-      const parent = offerParentAnchor(offerId, work !== undefined);
-      const authorization = accountAuthorization(
+    const parent = offerParentAnchor(offerId, work !== undefined);
+    const buyerAuthorization = accountAuthorization(
+      actor,
+      parentCreationAuthorization({
+        access,
         actor,
-        parentCreationAuthorization({
-          access,
-          actor,
-          action: 'order:create',
-          parent,
-          context: {
-            ...context(),
-            resource: { route: r, id },
-            creation: {
-              async validate() {
-                return false;
-              },
+        action: 'order:create',
+        parent,
+        context: {
+          ...context(),
+          resource: { route: r, id },
+          creation: {
+            async validate() {
+              return false;
             },
           },
-        }),
-      );
-      return {
-        parent,
-        authorization: workGate(authorization, actor, 'purchases', 'order:create', (time) =>
-          parent.isPrivateWorkAt(time),
-        ),
-      };
-    }
-    const { parent, authorization } = admission();
+        },
+      }),
+    );
+    const authorization = workGate(buyerAuthorization, actor, 'purchases', 'order:create', (time) =>
+      parent.isPrivateWorkAt(time),
+    );
     type UpgradePreparation = { evidence: readonly ChapterCreditEvidence[] } | { error: unknown };
     const sale = withSalePreparation<Capture & { upgrade?: UpgradePreparation }>(
       authorization,
@@ -729,157 +722,121 @@ export function createCommerceCommands(config: {
         return requireCurrentCapturedContentBenefit(offer, { pool, access, ...saleConsent }, { actor, deadline });
       },
     );
-    try {
-      return await runCommand<CapturedOrderResult>(
-        pool,
-        {
-          ...options(actor, r, 'commerce.order.create', requestKey, {
-            offerId,
-            expectedOfferRevision,
-            ...(upgradeBinding === undefined ? {} : { upgradeBinding }),
-            ...(creditFunded ? { funding } : {}),
-          }),
-          authorization: sale.authorization,
-        },
-        async (tx, command) => {
-          const offer = parent.at(command.time);
-          if (!parent.availableAt(command.time) || offer.state !== 'active') throw new OfferUnavailableError();
-          // The command body runs only after current authorization and exact receipt replay.
-          if (offer.revision !== expectedOfferRevision) throw new OfferRevisionConflictError();
-          let money;
-          try {
-            money = validateOfferAmount({ currency: offer.currency, amountMinor: offer.unitAmountMinor }, moneyPolicy);
-          } catch (error) {
-            if (error instanceof RangeError) throw new OfferUnavailableError();
-            throw error;
-          }
-          if (
-            offer.taxBehavior !== money.taxBehavior ||
-            !offer.moneyUnit ||
-            offer.moneyUnit.system !== money.moneyUnit.system ||
-            offer.moneyUnit.exponent !== money.moneyUnit.exponent ||
-            offer.moneyUnit.factsVersion !== money.moneyUnit.factsVersion
-          )
-            throw new OfferUnavailableError();
-          const capture = sale.at(tx, command.time);
-          const nativeCapture = capture.contentPost ?? capture.contentEdition;
-          if (
-            !sameCapture(offer, capture) ||
-            (capture.workBuyout
-              ? offer.targetSubjectId !== capture.workBuyout.workId
-              : !nativeCapture ||
-                offer.creatorAccountId !== nativeCapture.creatorAccountId ||
-                offer.targetSubjectId !== nativeCapture.targetSubjectId)
-          )
-            throw new GrantDeniedError();
-          let upgrade;
-          if (upgradeBinding !== undefined) {
-            if (!capture.workBuyout || !capture.upgrade) throw new GrantDeniedError();
-            if ('error' in capture.upgrade) throw capture.upgrade.error;
-            upgrade = requireAcceptedWorkUpgrade(
-              offer,
-              buyer.accountId,
-              capture.upgrade.evidence,
-              moneyPolicy,
-              upgradeBinding,
-              funding,
-            );
-          }
-          if (creditFunded && !upgrade) throw new GrantDeniedError();
-          await admitBenefitAcquisition(tx, buyer, id, capture);
-          await declareCommerceCommandHistory(tx, 'commerce.order.create', {
-            creatorAccountId: offer.creatorAccountId,
-            buyerAccountId: buyer.accountId,
-            grantsEntitlement: creditFunded,
-          });
-          const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
-          const order = await store.insertOrder(
-            tx,
-            r,
-            {
-              id,
-              buyerAccountId: buyer.accountId,
-              offer,
-              ...(upgrade && !creditFunded ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
-            },
-            write,
+    return runCommand<CapturedOrderResult>(
+      pool,
+      {
+        ...options(actor, r, 'commerce.order.create', requestKey, {
+          offerId,
+          expectedOfferRevision,
+          ...(upgradeBinding === undefined ? {} : { upgradeBinding }),
+          ...(creditFunded ? { funding } : {}),
+        }),
+        authorization: sale.authorization,
+      },
+      async (tx, command) => {
+        const offer = parent.at(command.time);
+        if (!parent.availableAt(command.time) || offer.state !== 'active') throw new OfferUnavailableError();
+        // The command body runs only after current authorization and exact receipt replay.
+        if (offer.revision !== expectedOfferRevision) throw new OfferRevisionConflictError();
+        let money;
+        try {
+          money = validateOfferAmount({ currency: offer.currency, amountMinor: offer.unitAmountMinor }, moneyPolicy);
+        } catch (error) {
+          if (error instanceof RangeError) throw new OfferUnavailableError();
+          throw error;
+        }
+        if (
+          offer.taxBehavior !== money.taxBehavior ||
+          !offer.moneyUnit ||
+          offer.moneyUnit.system !== money.moneyUnit.system ||
+          offer.moneyUnit.exponent !== money.moneyUnit.exponent ||
+          offer.moneyUnit.factsVersion !== money.moneyUnit.factsVersion
+        )
+          throw new OfferUnavailableError();
+        const capture = sale.at(tx, command.time);
+        const nativeCapture = capture.contentPost ?? capture.contentEdition;
+        if (
+          !sameCapture(offer, capture) ||
+          (capture.workBuyout
+            ? offer.targetSubjectId !== capture.workBuyout.workId
+            : !nativeCapture ||
+              offer.creatorAccountId !== nativeCapture.creatorAccountId ||
+              offer.targetSubjectId !== nativeCapture.targetSubjectId)
+        )
+          throw new GrantDeniedError();
+        let upgrade;
+        if (upgradeBinding !== undefined) {
+          if (!capture.workBuyout || !capture.upgrade) throw new GrantDeniedError();
+          if ('error' in capture.upgrade) throw capture.upgrade.error;
+          upgrade = requireAcceptedWorkUpgrade(
+            offer,
+            buyer.accountId,
+            capture.upgrade.evidence,
+            moneyPolicy,
+            upgradeBinding,
+            funding,
           );
-          if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote, funding)))
+        }
+        if (creditFunded && !upgrade) throw new GrantDeniedError();
+        await admitBenefitAcquisition(tx, buyer, id, capture);
+        await declareCommerceCommandHistory(tx, 'commerce.order.create', {
+          creatorAccountId: offer.creatorAccountId,
+          buyerAccountId: buyer.accountId,
+          grantsEntitlement: creditFunded,
+        });
+        const write = { transactionId: command.transactionId, time: authoritativeTimeValue(command.time) };
+        const order = await store.insertOrder(
+          tx,
+          r,
+          {
+            id,
+            buyerAccountId: buyer.accountId,
+            offer,
+            ...(upgrade && !creditFunded ? { unitAmountMinor: upgrade.receipt.dueMinor } : {}),
+          },
+          write,
+        );
+        if (upgrade && !(await reserveWorkUpgradeCredit(tx, id, capture.workBuyout!, upgrade.quote, funding)))
+          throw new WorkUpgradeSourceConflictError();
+        const events: CommandEvent[] = [
+          {
+            type: 'com.rezics.commerce.order.created.v1',
+            subject: id,
+            data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
+          },
+        ];
+        if (creditFunded && upgrade) {
+          const completed = await store.fulfilCreditFundedWorkOrder(tx, order, upgrade.receipt.binding, {
+            ...write,
+            newEntitlementId: newId(r),
+          });
+          if (
+            !completed ||
+            (await finalizeWorkUpgradeCredit(tx, buyer.accountId, id, 'consumed')) !==
+              upgrade.quote.contributions.length
+          )
             throw new WorkUpgradeSourceConflictError();
-          const events: CommandEvent[] = [
-            {
-              type: 'com.rezics.commerce.order.created.v1',
-              subject: id,
-              data: { orderId: id, ...(order.workBuyout ? { testOnly: true } : {}) },
-            },
-          ];
-          if (creditFunded && upgrade) {
-            const completed = await store.fulfilCreditFundedWorkOrder(tx, order, upgrade.receipt.binding, {
-              ...write,
-              newEntitlementId: newId(r),
-            });
-            if (
-              !completed ||
-              (await finalizeWorkUpgradeCredit(tx, buyer.accountId, id, 'consumed')) !==
-                upgrade.quote.contributions.length
-            )
-              throw new WorkUpgradeSourceConflictError();
-            const entitlementId = completed.entitlement.id;
-            events.push({
-              type: 'com.rezics.commerce.entitlement.granted.v1',
-              subject: entitlementId,
-              data: { entitlementId, orderId: id },
-            });
-            return {
-              value: {
-                ...completed.order,
-                workUpgrade: upgrade.receipt,
-                creditFunded: { kind: 'credit-funded', entitlementId },
-              },
-              events,
-            };
-          }
+          const entitlementId = completed.entitlement.id;
+          events.push({
+            type: 'com.rezics.commerce.entitlement.granted.v1',
+            subject: entitlementId,
+            data: { entitlementId, orderId: id },
+          });
           return {
-            value: upgrade ? { ...order, workUpgrade: upgrade.receipt } : order,
+            value: {
+              ...completed.order,
+              workUpgrade: upgrade.receipt,
+              creditFunded: { kind: 'credit-funded', entitlementId },
+            },
             events,
           };
-        },
-      );
-    } catch (error) {
-      if (upgradeBinding !== undefined || !(error instanceof IdempotencyConflictError)) throw error;
-      return recoverOrderReceipt(error);
-    }
-
-    // A retained order receipt may predate consent bound to the offer revision.
-    // Only an existing response can satisfy that digest, under the current policy.
-    async function recoverOrderReceipt(error: IdempotencyConflictError) {
-      const current = admission().authorization;
-      const replay = await runCommand<CapturedOrderResult>(
-        pool,
-        {
-          ...options(actor, r, 'commerce.order.create', requestKey, { offerId }),
-          authorization: {
-            ...current,
-            async authorize(tx, attempt, evidence) {
-              // Retain the full current policy, then remove fresh execution capability.
-              await current.authorize(tx, attempt, evidence);
-              return 'receipt-only';
-            },
-            // Only Core's missing-receipt branch uses this denial. Current policy
-            // failures still propagate from the normal authorization above.
-            denied: () => error,
-          },
-        },
-        async () => {
-          // Defensive only: Core must never invoke a receipt-only business body.
-          throw error;
-        },
-      );
-      // The historical digest did not bind consent to a revision. Check the
-      // actual immutable native response before returning it to any caller.
-      if (replay.value.offerId !== offerId || replay.value.offerRevision !== expectedOfferRevision) throw error;
-      return replay;
-    }
+        }
+        return {
+          value: upgrade ? { ...order, workUpgrade: upgrade.receipt } : order,
+          events,
+        };
+      },
+    );
   }
   // Both trusted creation ports fence the current buyer before receipt lookup and hold
   // the one order lock only through native work. No permission snapshot reaches Stripe.

@@ -69,9 +69,7 @@ test('a verified paid event delivered twice runs one event parent and one Sessio
     queuePartitionKey: expect.stringContaining(session.id),
   });
   const checkoutSteps = await fixture.client.listWorkflowSteps(checkoutId);
-  expect(checkoutSteps).toHaveLength(1);
-  expect(checkoutSteps?.map((step) => step.name)).not.toContain('commerce.readCheckout');
-  expect(checkoutSteps?.map((step) => step.name)).not.toContain('commerce.clock');
+  expect(checkoutSteps?.map((step) => step.name)).toEqual(['commerce.refreshCheckout']);
   const receipts = (
     await fixture.pool.query(
       'SELECT idempotency_key AS receipt_key, partition_no FROM core.receipt WHERE command_kind=$1 AND idempotency_key=$2',

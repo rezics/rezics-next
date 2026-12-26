@@ -50,8 +50,6 @@ async function cancelled(workflow: string) {
   expect((await f.client.getWorkflow(workflow))?.status).toBe('CANCELLED');
 }
 
-// These histories are created by this binary. Incompatible old split-step function IDs need an explicit
-// deployment cutover; none of these tests silently replays old histories against a changed registration.
 test('ordinary same-Session refresh children serialize on effects while another Session progresses and distinct triggers survive', async () => {
   const first = await f.checkout(),
     other = await f.checkout();
@@ -303,7 +301,7 @@ test('DBOS result loss after actual native commit replays stable completion with
   await view(order.id, true);
   const revision = (await f.state(order.id)).revision;
   const steps = await f.client.listWorkflowSteps(a.child);
-  expect(steps?.some((step) => step.name === 'commerce.applyCheckout')).toBe(false);
+  expect(steps?.some((step) => step.name === 'commerce.refreshCheckout')).toBe(false);
   const death = await f.stop();
   expect(death).toMatchObject({ pid: committed.pid, signal: 'SIGKILL' });
   const restart = await f.start();

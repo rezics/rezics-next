@@ -816,22 +816,9 @@ and denial behavior. The digest binds the offer ID and expected revision: an exa
 captured order after repricing, while a changed revision under the same key is `422 idempotency_conflict`.
 No lock or native connection spans provider I/O or a foreign-home checkout.
 
-A retained native create-order receipt from before revision consent used `{offerId}` in the semantic digest.
-Only a real modern digest conflict permits one additional `runCommand` invocation with that old digest, in the
-same principal/kind/key/partition namespace. It prepares and runs the full current parent, principal, assignment,
-scope, account-floor and buyer account-T authorization again at its own attempt T, then returns Core's
-`receipt-only` mode. It performs no fresh sale preparation or business execution. Missing old evidence preserves
-the original idempotency conflict; current denials and unavailable/erased evidence propagate normally. A missing
-current offer cannot bypass parent authorization. No alternate key, Session, inferred revision or receipt rewrite
-is admitted. Before returning the genuine old response, Commerce requires its captured native `offerId` and
-`offerRevision` to equal the submitted intent exactly; a mismatch remains an idempotency conflict without disclosure.
-
-Old responses retain their original UNKNOWN or mapped benefit and money provenance. Native checkout reads the
-current owned order after replay; it does not return the receipt's pre-Checkout state or treat history as authority
-for a fresh charge. Existing immutable physical request/expiry and 23-hour retry guards still apply. Focused
-[historical replay cases](../../test/commerce/legacy-order-replay.test.ts) use real current Auth/Access and Content
-setup plus immutable historical order and receipt data. Retire this receipt lookup only after accounting for every
-retained pre-consent order and its replay eligibility. Workflow retention alone says nothing about those records.
+An order has one replay identity. A digest conflict ends the request. Exact replay still requires current
+authorization and returns the captured revision. Checkout reads the current owned order after replay before
+applying the physical request, expiry and 23-hour retry guards.
 
 The offer page displays the observed terms/revision and submits that revision once through CSRF/BFF/client.
 A revision conflict shows localized terms-changed copy and an explicit reload/review action. Reload obtains a
@@ -905,17 +892,13 @@ A restarted worker must begin again with the same workflow identity. A completed
 The order lock fences earlier observations even when the newer attempt fails, is cancelled or does nothing.
 Keep `observedAt` and `event.created` as evidence. Only the admitted order revision determines precedence.
 
-DBOS `5.4.6-preview` recovery/cancellation may overlap live bodies; checkpoint ownership is not a native commit fence.
-Resume/fork/rewind must preserve `effects` and Session routing explicitly. Fork preserves the source; rewind requires
-terminal history and cannot undo native money/receipts. Cancellation is cooperative, not an atomic cancel-to-commit
-barrier. Physically drain old unfenced binaries before relying on admission.
+Event, reconciliation, expiry and repair workflows all start the same Session-partitioned child.
+Its single argument binds the native order and Session to the trigger's stable intent. Reconciliation
+checkpoints store only settlement state, Session ID and expiry. Each attempt reads current evidence.
 
-[Split-step recovery](work.ts) preserves the recorded application version and original step positions for interrupted
-event, reconciliation and expiry workflows. It accepts only a candidate Session and order locator from checkpoints,
-rechecks the native binding, and enqueues a combined refresh with the original apply intent and Session partition.
-It discards cached payment evidence. The [retention sweep](../work/contract/bounds.ts) covers terminal workflows only.
-Before retiring these registrations, account for nonterminal workflows, retained restartable histories, pending timers,
-delayed deliveries and repair work across every configured Stripe account and mode.
+DBOS recovery and cancellation may overlap live bodies. Keep the native revision fence and preserve
+`effects` routing and the Session partition on resume, fork and rewind. A fork preserves its source.
+Rewind requires terminal history and cannot undo native receipts or payment effects.
 
 Paid orders remain repairable through `enqueueKnownOrderRepair(orderId,name)` with a new bounded repair identity;
 reusing a name dedupes it. Initial/expiry paid/failed shortcuts are not late-payment recovery.
