@@ -4,7 +4,6 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { loadManifest, MANIFEST_PATH, ownedModulesForBriefPaths } from './architecture-map.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
-import { uiInventory } from './storybook/ui-inventory.ts';
 
 const root = join(import.meta.dir, '..');
 
@@ -48,10 +47,12 @@ function ownerContext(path: string, all: boolean) {
   };
 }
 
-export function guide(query: string, path?: string, all = false) {
+async function guide(query: string, path?: string, all = false) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const context = path ? ownerContext(path, all) : undefined;
   if (!words.length) return context ?? { tasks: decisions.map(({ task }) => task) };
+  // A fresh checkout can resolve ownership and list tasks before installing the UI parser.
+  const { uiInventory } = await import('./storybook/ui-inventory.ts');
   const modules = uiInventory();
   const byName = new Map(modules.flatMap((item) => item.names.map((name) => [name, item] as const)));
   const tasks = findDecisions(words, ({ choices }) => choices.map(({ name }) => byName.get(name)?.entry ?? '')).map(
@@ -98,6 +99,6 @@ if (import.meta.main) {
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');
     console.log('bun run guide --path services/kernel/src/search/discovery.ts');
   } else {
-    console.log(JSON.stringify(guide(positionals.join(' '), values.path, values.all), null, 2));
+    console.log(JSON.stringify(await guide(positionals.join(' '), values.path, values.all), null, 2));
   }
 }
