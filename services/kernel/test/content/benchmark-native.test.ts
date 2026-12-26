@@ -1,5 +1,8 @@
 import { benchmarkPriceFrontier, benchmarkPrompt } from '@rezics/document/benchmarks';
 import { expect, test } from 'bun:test';
+import { grantAccountActions } from './support/native-board-host.ts';
+import { nativeGrantor } from './support/native-system.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 import { evaluate, judgmentScore, type Info } from '../../src/content/benchmarks/model.ts';
 import { rankingTable } from '../../src/content/benchmarks/rankings.ts';
@@ -129,6 +132,123 @@ test('a blind voter sees no model metadata before choosing, and cannot revise th
     const privatePath = '/v1/benchmarks?id=' + privateVersion.id;
     expect((await f.call('GET', privatePath, undefined, { other: true })).status).toBe(404);
     expect(JSON.stringify((await f.call('GET', privatePath)).value)).not.toContain('Secret answer');
+  } finally {
+    await f.close();
+  }
+}, 180000);
+
+test('a report compares only disclosed, independent observations without creating a version or a run', async () => {
+  const f = await postPublicationFixture();
+  try {
+    const subject = async (type: string) =>
+      (await f.command('/v1/subjects', { type, labels: { en: crypto.randomUUID() } })).subject.id as string;
+    const subjectId = await subject('rezics:Benchmark');
+    const releaseId = await subject('rezics:AIModelRelease');
+    const secondRelease = await subject('rezics:AIModelRelease');
+    const owner = '/v1/accounts/' + f.author.actor.accountId + '/benchmarks';
+    const other = '/v1/accounts/' + f.system.actors.other.actor.accountId + '/benchmarks';
+    const report = {
+      kind: 'report',
+      subjectId,
+      visibility: 'public',
+      method: 'Test set 2',
+      metric: 'Error',
+      unit: '%',
+      lowerIsBetter: true,
+      conditions: 'Zero shot',
+      source: 'https://example.org/study#page=2',
+      results: [{ releaseId, score: 0, samples: 42 }],
+    };
+    const key = crypto.randomUUID();
+    const saved = await f.call('POST', owner, report, { key });
+    expect(saved.status).toBe(200);
+    expect((await f.call('POST', owner, report, { key })).value).toEqual(saved.value);
+    const first = saved.value.id;
+    const route = '/v1/benchmarks?view=reports';
+    const detail = route + '&id=' + first;
+    const publicRead = (path: string) => f.call('GET', path, undefined, { anonymous: true });
+    const compare = (id: string) => publicRead(detail + '&against=' + id);
+    const byRelease = () => publicRead(route + '&releaseId=' + releaseId);
+    expect((await byRelease()).value.reports).toMatchObject([
+      { id: first, origin: 'external', owned: false, results: report.results },
+    ]);
+    expect((await publicRead('/v1/benchmarks?subjectId=' + subjectId)).value.items).toEqual([]);
+    expect((await publicRead(route + '&releaseId=' + secondRelease)).value.reports).toEqual([]);
+    await f.command(owner, { ...report, results: [...report.results, ...report.results] }, 400);
+    await f.command(owner, { ...report, results: [{ releaseId: subjectId, score: 1 }] }, 404);
+    await f.command(owner, { ...report, source: 'http://example.org' }, 400);
+    await f.command(owner, { ...report, origin: 'platform' }, 400);
+    const { id: privateId } = await f.command(owner, { ...report, visibility: 'private', source: undefined }, 200);
+    expect((await compare(privateId)).status).toBe(404);
+    expect((await f.call('GET', route + '&id=' + privateId)).value.reports).toMatchObject([
+      { owned: true, origin: 'declared' },
+    ]);
+    expect((await byRelease()).value.reports).toHaveLength(1);
+    const { id: repeat } = await f.command(owner, { ...report, source: 'https://example.org/study#table2' }, 200);
+    expect((await compare(repeat)).value.comparison.rows).toEqual([
+      { releaseId, first: 0, second: 0, repeated: 'duplicate' },
+    ]);
+    const { id: correction } = await f.command(owner, { ...report, results: [{ releaseId, score: 2 }] }, 200);
+    expect((await compare(correction)).value.comparison.rows).toEqual([
+      { releaseId, first: 0, second: 2, repeated: 'conflict' },
+    ]);
+    const { id: otherScale } = await f.command(
+      owner,
+      {
+        ...report,
+        source: undefined,
+        citation: 'Results, table 3',
+        unit: 'ratio',
+        conditions: undefined,
+      },
+      200,
+    );
+    const incompatible = (await compare(otherScale)).value.comparison;
+    expect(incompatible.mismatches).toEqual(['unit', 'conditions']);
+    expect(incompatible.rows[0].delta).toBeUndefined();
+    const external = { ...report, source: 'https://example.org/replication' };
+    const { id: pair } = await f.command(
+      owner,
+      {
+        ...external,
+        results: [
+          { releaseId, score: 2 },
+          { releaseId: secondRelease, score: 3 },
+        ],
+      },
+      200,
+    );
+    expect((await compare(pair)).value.comparison.rows).toEqual([
+      { releaseId, first: 0, second: 2, delta: 2 },
+      { releaseId: secondRelease, first: null, second: 3 },
+    ]);
+    const { id: another } = await f.command(
+      owner,
+      {
+        ...external,
+        results: [{ releaseId: secondRelease, score: 3 }],
+      },
+      200,
+    );
+    expect((await compare(another)).value.comparison.betweenReleases).toBe(3);
+    const withdrawal = { kind: 'withdrawReport', id: another };
+    expect((await f.call('POST', other, withdrawal, { other: true })).status).toBe(404);
+    expect((await compare(another)).status).toBe(200);
+    const withdrawKey = crypto.randomUUID();
+    for (let i = 0; i < 2; i++)
+      expect((await f.call('POST', owner, withdrawal, { key: withdrawKey })).status).toBe(200);
+    expect((await compare(another)).status).toBe(404);
+    await grantAccountActions(
+      f.system.kernel,
+      nativeGrantor(f.system),
+      { route: 0, id: GLOBAL_CONTEXT },
+      f.author.actor.accountId,
+      ['moderation:hide'],
+    );
+    await f.command('/v1/subjects/' + secondRelease + ':hide', { reason: 'Withhold release' }, 200);
+    expect((await compare(pair)).status).toBe(404);
+    expect((await publicRead(detail)).status).toBe(200);
+    expect(JSON.stringify((await byRelease()).value)).not.toContain(pair);
   } finally {
     await f.close();
   }
