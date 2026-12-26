@@ -574,6 +574,7 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
     writable: true,
     first: 1,
     visits: [entry, alternative],
+    endings: [2],
     lastRelease: releaseId,
   });
   const later = client
@@ -595,4 +596,65 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
   expect(
     (await other.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId }).get({ query: {} })).status,
   ).toBe(403);
+});
+
+test('Gamebook trials join across a page boundary and deletion cannot revive an erased route or invalidate a sibling', async () => {
+  const accountId = await person(false);
+  const catalogueId = newId(0x7315),
+    releaseId = newId(0x7315);
+  const books = (await website(accountId, 'progress_session:read progress_session:update')).accounts({
+    accountId,
+  }).gamebooks;
+  const slot = books({ catalogueId }).saves({ releaseId });
+  const sibling = books({ catalogueId }).saves({ releaseId: newId(0x7315) });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const visit = {
+    parent: 0,
+    position: { occurrenceId: newId(0x7315), point: 1 },
+    returns: [],
+    selected: ['option:' + '1'.repeat(32)],
+    counters: [],
+    ended: false,
+  };
+  const fresh = { generation: 0, expectedRevision: 0, change: { kind: 'visit' as const, visit } };
+  await sibling.put(fresh, options());
+  await slot.put(fresh, options());
+  const trial = {
+    cursor: 9,
+    visits: Array.from({ length: 9 }, (_, i) => ({ ...visit, parent: i })),
+    markers: [{ step: 1, name: 'Quay' }],
+    endings: [9],
+  };
+  const add = { generation: 0, expectedRevision: 1, language: 'zh-Hans', change: { kind: 'import' as const, trial } };
+  const retry = options();
+  expect((await slot.put(add, retry)).data?.revision).toBe(2);
+  expect((await slot.put(add, retry)).data?.revision).toBe(2);
+  expect((await slot.get({ query: {} })).data).toMatchObject({
+    cursor: 10,
+    first: 9,
+    endings: [10],
+    markers: [{ step: 2, name: 'Quay' }],
+    visits: [{ parent: 8 }, { parent: 9 }],
+  });
+  expect((await slot.get({ query: { step: 2 } })).data?.visits[1]?.parent).toBe(0);
+  const saved = await books.get({ query: {} });
+  expect(saved.data?.items[0]).toMatchObject({ releaseId, cursor: 10, count: 10, bookmarks: 1, language: 'zh-Hans' });
+  expect(JSON.stringify(saved.data)).not.toContain('Quay');
+  const erase = { generation: 0, expectedRevision: 2, change: { kind: 'erase' as const } };
+  const deletion = options();
+  expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
+  expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
+  expect((await slot.put(fresh, options())).status).toBe(409);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ generation: 1, revision: 0, count: 0, visits: [] });
+  const after = await books.get({ query: {} });
+  expect(after.data?.items).toHaveLength(1);
+  expect(after.data!.usedBytes).toBeLessThan(saved.data!.usedBytes);
+  expect(
+    (
+      await sibling.put(
+        { generation: 0, expectedRevision: 1, change: { kind: 'marker', step: 1, name: 'Still here' } },
+        options(),
+      )
+    ).data?.revision,
+  ).toBe(2);
 });

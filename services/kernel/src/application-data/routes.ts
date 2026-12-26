@@ -8,7 +8,7 @@ import {
   type SaveChange,
   type SavePage,
 } from '@rezics/narrata';
-import { gamebooks, readGamebook, writeGamebook } from './gamebook.ts';
+import { gamebooks, listGamebooks, readGamebook, writeGamebook } from './gamebook.ts';
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -57,7 +57,7 @@ function detail(product: Product, verb: Operation) {
     security: [{ bearerAuth: [] }],
     ...(write && {
       'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
-      'x-body-limit': (product === gamebookAccess ? saveLimits.visitBytes : limits.recordBytes) + 1024,
+      'x-body-limit': (product === gamebookAccess ? saveLimits.trialBytes : limits.recordBytes) + 1024,
     }),
   };
 }
@@ -230,6 +230,36 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
   const books = operations(config, gamebookAccess, gamebooks);
   const bookPath = '/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId';
   const editionId = t.String({ pattern: occurrencePattern });
+  const before = t.String({ pattern: '^[1-9][0-9]{0,15}$' });
+  const catalogueProgress = t.Object(
+    {
+      items: t.Array(
+        t.Object(
+          {
+            catalogueId: editionId,
+            releaseId: editionId,
+            revision,
+            generation: revision,
+            cursor: revision,
+            count: revision,
+            language: t.Union([t.String({ maxLength: 128 }), t.Null()]),
+            bookmarks: revision,
+            endings: revision,
+            updatedAt: t.String({ format: 'date-time' }),
+          },
+          closed,
+        ),
+        { maxItems: 8 },
+      ),
+      before: t.Union([before, t.Null()]),
+      writable: t.Boolean(),
+      usedRecords: revision,
+      maxRecords: revision,
+      usedBytes: revision,
+      maxBytes: revision,
+    },
+    closed,
+  );
   const bookParams = t.Object({ accountId, catalogueId: editionId, releaseId: editionId }, closed);
   const launcher = operations(config, launcherAccess, launcherStore);
   const games = operations(config, gameSaveAccess, saveStore);
@@ -334,6 +364,16 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
       },
     )
     .get(
+      '/v1/accounts/:accountId/gamebooks',
+      {
+        params: account,
+        query: t.Object({ before: t.Optional(before) }, closed),
+        response: { 200: catalogueProgress, ...failures },
+        detail: books.detail('list'),
+      },
+      (ctx) => books.read(ctx, (db, owner) => listGamebooks(db, owner, ctx.query.before)),
+    )
+    .get(
       bookPath,
       {
         params: bookParams,
@@ -355,7 +395,7 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
       async (ctx) => {
         const { catalogueId, releaseId } = ctx.params;
         const outcome = await books.execute(ctx, { catalogueId, releaseId, ...ctx.body }, (tx, owner) =>
-          writeGamebook(tx, config.tokens, owner, ctx.params, ctx.body),
+          writeGamebook(tx, config.tokens, owner, ctx.params, ctx.body, config.clock()),
         );
         ctx.session.record(outcome);
         return outcome.value;
