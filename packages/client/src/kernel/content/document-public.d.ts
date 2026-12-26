@@ -1,8 +1,1 @@
-import type { DocumentView } from './document-read.ts';
-export type PublicDocumentView = Omit<Extract<DocumentView, {
-    origin: 'import';
-}>, 'origin'> | Extract<DocumentView, {
-    origin: 'account';
-}>;
-export declare function publicDocument(document: DocumentView): PublicDocumentView;
-export declare function PublicDocumentViewSchema(): import("typebox").TUnsafe<PublicDocumentView>;
+export type PublicDocumentView = Omit<Readonly<{ id: string; subjectId: string; candidateId: string; revision: number; language: string; digest: string; }> & (Readonly<{ origin: 'import'; source: import('./imported-contract.ts').ImportedSource; rights: import('./imported-contract.ts').Rights; }> & (Readonly<{ availability: 'available'; body: import('@rezics/document').DocumentSnapshot; }> | Readonly<{ availability: 'erased'; body: null; }>)), 'origin'> | (Readonly<{ id: string; subjectId: string; candidateId: string; revision: number; language: string; digest: string; }> & Readonly<{ origin: 'account'; author: string; licence: string; }> & Readonly<{ availability: 'available'; body: import('@rezics/document').DocumentSnapshot; }>);

@@ -22,7 +22,7 @@ const meta = {
   id: 'pages-library-archive-recovery',
   parameters: {
     layout: 'fullscreen',
-    admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'],
+    admitted: ['personal_library', 'library_portability', 'library_export.create', 'reading_progress', 'collections'],
   },
 } satisfies Meta;
 export default meta;

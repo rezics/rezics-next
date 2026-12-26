@@ -187,7 +187,7 @@ test('XML → exact target/state review → explicit selected apply → a separa
             outcomes: rows.map((row) =>
               row.scoreReviewId
                 ? { ordinal: row.ordinal, scoreReviewId: row.scoreReviewId, status: 'unavailable' }
-                : { ordinal: row.ordinal, reviewId: row.reviewId, status: 'applied' },
+                : { ordinal: row.ordinal, reviewId: row.reviewId, status: 'applied', progress: null },
             ),
             stopped: null,
           });

@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -11,6 +12,7 @@ import type { Access } from '../request/access.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { LibraryConflictError } from './entry-errors.ts';
 import { createVndbLabelAdoption } from './list-import-vndb-labels.ts';
+import { vndbLabelResponses } from './list-import-vndb-http.ts';
 import { vndbLabelChoiceSchema, VNDB_LABEL_LIMITS } from './list-import-vndb-label-model.ts';
 
 type Service = ReturnType<typeof createVndbLabelAdoption>;
@@ -39,10 +41,10 @@ function errors() {
     ),
   }));
 }
-const response = <T>() => ({ 200: t.Unsafe<T>(t.Any()), ...errors() });
 const detail = (operation: string, write = true) => ({
   operationId: `library_vndb_labels.${operation}`,
   'x-action': 'library_entry:update',
+  'x-required-actions': ENTRY_REVIEW_ACTIONS,
   'x-exposure': 'gate:library_portability',
   'x-authority-anchor': 'own-account',
   'x-authority-resource-types': Object.keys(bundledRelease.types),
@@ -73,7 +75,7 @@ export function vndbLabelAdoptionRoutes(
         params,
         headers: headers(),
         body: vndbLabelChoiceSchema,
-        response: response<Output<'review'>['value']>(),
+        response: { 200: t.Unsafe<Output<'review'>['value']>(vndbLabelResponses.review), ...errors() },
         detail: detail('review'),
       },
       ({ actor, params, headers, body, admission, job, session, set }) =>
@@ -93,7 +95,7 @@ export function vndbLabelAdoptionRoutes(
           { after: t.Optional(t.Integer({ minimum: -1, maximum: VNDB_LABEL_LIMITS.items - 1 })) },
           closed,
         ),
-        response: response<Output<'page'>>(),
+        response: { 200: t.Unsafe<Output<'page'>>(vndbLabelResponses.page), ...errors() },
         detail: detail('page', false),
       },
       ({ actor, params, query, admission, job, set }) =>
@@ -113,7 +115,7 @@ export function vndbLabelAdoptionRoutes(
           },
           closed,
         ),
-        response: response<Output<'apply'>>(),
+        response: { 200: t.Unsafe<Output<'apply'>>(vndbLabelResponses.apply), ...errors() },
         detail: detail('apply'),
       },
       ({ actor, params, body, request, admission, job, session, set }) =>
@@ -136,7 +138,7 @@ export function vndbLabelAdoptionRoutes(
         params,
         headers: headers(),
         body: t.Object({ previewId: uuid }, closed),
-        response: response<Output<'cancel'>['value']>(),
+        response: { 200: t.Unsafe<Output<'cancel'>['value']>(vndbLabelResponses.cancel), ...errors() },
         detail: detail('cancel'),
       },
       ({ actor, params, body, headers, admission, job, session, set }) =>

@@ -30,9 +30,9 @@ export type ReadingInsightsPanelFailure =
 export type ReadingInsightsPanel<T> =
   | Readonly<{ status: 'received'; value: T }>
   | Readonly<{ status: 'failed'; reason: ReadingInsightsPanelFailure }>;
-export type ReadingInsightsDiaryAction = Readonly<{
+export type ReadingInsightsDiaryAction<Month extends number | 'unallocated' | undefined = undefined> = Readonly<{
   operationId: 'library_diary.list';
-  query: Readonly<{ year: number; month?: number | 'unallocated' }>;
+  query: Readonly<Month extends undefined ? { year: number } : { year: number; month: Month }>;
 }>;
 export type ReadingInsightsOverview = Readonly<{
   scope: 'private_reading_insights';
@@ -46,8 +46,8 @@ export type ReadingInsightsOverview = Readonly<{
   }>;
   actions: Readonly<{
     diary: ReadingInsightsDiaryAction;
-    months: readonly (ReadingInsightsDiaryAction & { month: number })[];
-    unallocatedMonth: ReadingInsightsDiaryAction;
+    months: readonly (ReadingInsightsDiaryAction<number> & { month: number })[];
+    unallocatedMonth: ReadingInsightsDiaryAction<'unallocated'>;
   }>;
 }>;
 

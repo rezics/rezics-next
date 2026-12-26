@@ -236,6 +236,8 @@ test('lost save replays its original sender, envelope, exact body, CAS and posit
   let calls = 0;
   const write = mock(async (request: CheckpointDispatch): Promise<CheckpointWrite> => {
     if (calls++ === 0) throw new TypeError('lost response');
+    if (calls === 2) return { state: 'conflict' };
+    if (calls === 3) return { state: 'denied', access: 'closed' };
     return acknowledgement(request);
   });
   const transport: CheckpointTransport = { read, write };
@@ -273,6 +275,13 @@ test('lost save replays its original sender, envelope, exact body, CAS and posit
   transport.write = replacementSender;
   await click(button(m.book_reader_checkpoint_retry_save()));
   expect(write.mock.calls[1]![0]).toBe(first);
+  expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
+  await click(button(m.book_reader_checkpoint_retry_save()));
+  expect(write.mock.calls[2]![0]).toBe(first);
+  expect(host.textContent).toContain(m.platform_closed_message());
+  expect(host.querySelector('a')).toBeNull();
+  await click(button(m.book_reader_checkpoint_retry_save()));
+  expect(write.mock.calls[3]![0]).toBe(first);
   expect(replacementSender).not.toHaveBeenCalled();
   expect(props.position.capture).not.toHaveBeenCalled();
   expect(read).toHaveBeenCalledTimes(1);
@@ -383,6 +392,19 @@ test('an invalid device observation leaves the admitted server restore and resum
   expect(host.querySelector('fieldset')).toBeNull();
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
   expect(write).not.toHaveBeenCalled();
+});
+
+test('an applied clear without current readback offers only read recovery', async () => {
+  const write = mock(async (): Promise<CheckpointWrite> => ({ state: 'applied' }));
+  await mount({ read: async () => observation(), write });
+  await clearCheckpoint();
+  expect(host.textContent).toContain(m.book_reader_checkpoint_applied());
+  expect(host.textContent).not.toContain(m.book_reader_checkpoint_retry_clear());
+  expect(host.textContent).not.toContain(m.book_reader_checkpoint_cleared());
+  expect(host.querySelector('a')).toBeNull();
+  await click(button(m.book_reader_checkpoint_recover_current()));
+  expect(props.reload).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledTimes(1);
 });
 
 test('unknown clear retains its supplied saved chapter, replays CAS and confirms only native none', async () => {

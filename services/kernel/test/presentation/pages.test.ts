@@ -527,7 +527,18 @@ test('the kernel contract documents the page read', () => {
     'x-action': 'presentation:read',
     security: [{ bearerAuth: [] }, {}],
   });
-  expect(Object.keys(operation.responses!).sort()).toEqual(['200', '202', '308', '400', '401', '403', '404', '503']);
+  expect(Object.keys(operation.responses!).sort()).toEqual([
+    '200',
+    '202',
+    '308',
+    '400',
+    '401',
+    '403',
+    '404',
+    '413',
+    '500',
+    '503',
+  ]);
 });
 
 test('native subject redirect, credentials and aggregate observations retain standalone authority', async () => {

@@ -127,11 +127,6 @@ export function feedTools(context: AgentContext, personal: boolean) {
           query: { ...query, limit },
           ...(language ? { headers: { 'accept-language': language } } : {}),
         });
-        const problem: unknown = response.error?.value;
-        const code = problem && typeof problem === 'object' && 'code' in problem ? problem.code : undefined;
-        if (response.status === 409 || (response.status === 400 && code === 'invalid_cursor'))
-          throw new AgentError('Feed cursor expired or invalid. Restart the same selection without a cursor.');
-        if (response.status === 422) throw new AgentError('The Kernel does not support this feed selection (HTTP 422).');
         return readPage(result(response), query.stream, personal, limit);
       },
       personal ? 'private' : 'read',

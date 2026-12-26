@@ -125,7 +125,8 @@ export type BulkOccurrenceRemoveReader = (address: OperationAddress) => Promise<
 type CurrentAdmission = {
   context: () => boolean;
   read: () => boolean;
-  write: () => boolean;
+  preview: () => boolean;
+  confirm: () => boolean;
 };
 
 /** Mounted memory only; result recovery never replaces the captured preview or confirmation command. */
@@ -184,13 +185,13 @@ export class BulkOccurrenceRemoveJourney {
 
   async preview(retry = false) {
     const expected = retry ? 'preview_uncertain' : 'review';
-    if (!this.current('write') || this.state.phase !== expected || !this.manifestValue) return false;
+    if (!this.current('preview') || this.state.phase !== expected || !this.manifestValue) return false;
     const manifest = this.manifestValue;
     this.state = { phase: 'previewing' };
     this.changed();
     try {
       const operation = await manifest.sender.preview(manifest.preview);
-      if (!this.current('write')) return false;
+      if (!this.current('preview')) return false;
       const capture = this.captureValue;
       if (
         !capture ||
@@ -206,7 +207,7 @@ export class BulkOccurrenceRemoveJourney {
       this.changed();
       return true;
     } catch {
-      if (!this.current('write')) return false;
+      if (!this.current('preview')) return false;
       this.state = { phase: 'preview_uncertain' };
       this.changed();
       return false;
@@ -214,7 +215,7 @@ export class BulkOccurrenceRemoveJourney {
   }
 
   async confirm(retry = false) {
-    if (!this.current('write') || !this.manifestValue) return false;
+    if (!this.current('confirm') || !this.manifestValue) return false;
     if (retry) {
       if (this.state.phase !== 'confirmation_uncertain' || !this.confirmCall) return false;
     } else {
@@ -230,7 +231,7 @@ export class BulkOccurrenceRemoveJourney {
     this.changed();
     try {
       const operation = await manifest.sender.confirm(call);
-      if (!this.current('write')) return false;
+      if (!this.current('confirm')) return false;
       if (operation.id !== call.operationId || operation.action !== 'remove_from_collection') {
         this.state = { ...this.state, phase: 'confirmation_uncertain' };
         this.changed();
@@ -240,7 +241,7 @@ export class BulkOccurrenceRemoveJourney {
       this.changed();
       return true;
     } catch {
-      if (!this.current('write')) return false;
+      if (!this.current('confirm')) return false;
       this.state = { ...this.state, phase: 'confirmation_uncertain' };
       this.changed();
       return false;

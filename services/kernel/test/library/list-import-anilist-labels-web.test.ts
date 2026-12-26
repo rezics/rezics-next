@@ -110,7 +110,7 @@ test('generated Web label methods reopen actual admitted rows, preserve source d
   ).toBe(409);
   const reviewed = await calls.review(id, body, crypto.randomUUID());
   expect(reviewed.status).toBe(200);
-  expect(reviewed.data!.review.items[1]!.target).toEqual({ name: 'É Private', primary: 1 });
+  expect(reviewed.data!.review.items[1]!).toMatchObject({ member: true, target: { name: 'É Private', primary: 1 } });
   const confirmation = { confirmations: [{ ordinal: 0, reviewId: reviewed.data!.review.id }] };
   const applied = await calls.apply(id, confirmation);
   expect(applied.status).toBe(200);

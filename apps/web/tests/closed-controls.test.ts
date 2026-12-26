@@ -293,8 +293,9 @@ test('Web controls require their declared gate or independent operation admissio
     const native = verification[operation] ?? operation;
     expect(operationIsAdmitted(operation, undefined), operation).toBe(false);
     expect(operationIsAdmitted(operation, ['unrelated']), operation).toBe(false);
-    if (key === operation || operation === 'library_entry.delete' || operation === 'library_entry.restore') {
+    if (key === operation) {
       // A group alone cannot authorize a control that needs explicit operation admission.
+      if (operation.startsWith('library_')) expect(gated[native], operation).toBeDefined();
       if (gated[native]) expect(operationIsAdmitted(operation, [gated[native]!]), operation).toBe(false);
       expect(operationIsAdmitted(operation, [operation]), operation).toBe(true);
     } else {

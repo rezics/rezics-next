@@ -241,7 +241,13 @@ const fake = Bun.serve({
     const alice = website.actor(request) === 'alice';
     if (url.pathname === '/v1/platform/exposure')
       return json({
-        admitted: ['personal_library', 'reading_progress', 'collections', ...(alice ? ['library_entry.delete'] : [])],
+        admitted: [
+          'personal_library',
+          'reading_progress',
+          'library_continue.list',
+          'collections',
+          ...(alice ? ['library_entry.delete'] : []),
+        ],
       });
     if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
 

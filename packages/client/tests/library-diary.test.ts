@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { recordingClient } from './recording-client.ts';
-import type { DiaryPage } from '../src/kernel/library/diary-model.ts';
+import type { DiaryPage } from '../src/index.ts';
 
 test('typed diary client preserves continuation and uses the native cancellation and addressed detail methods', async () => {
   const payload: DiaryPage = {

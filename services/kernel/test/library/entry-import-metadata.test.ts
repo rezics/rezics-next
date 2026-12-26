@@ -224,6 +224,9 @@ test('retained metadata review adopts selected native facts, preserves partial w
     ['sourceCreated', 'applied'],
     ['sourceUpdated', 'applied'],
   ]);
+  const page = await body(await send('GET', `${root}/${uploadId}`));
+  expect(page.rows[0].review.token).toBe(sourceReview.token);
+  expect(page.rows[0].review).not.toHaveProperty('metadata');
   const saved = await personal();
   expect(saved).toMatchObject({
     annotationRevision: beforeConsent.annotationRevision + 2,
@@ -579,6 +582,11 @@ for (const provider of ['mal', 'anilist'] as const) {
     expect(final.annotationKey).toBe(pending.annotationKey);
     expect(final.annotationInput).toEqual(pending.annotationInput);
     expect(final.outcome).toEqual(complete);
+    if (provider === 'anilist') {
+      const page = await body(await send('GET', `${root}/${id}`));
+      expect(page.rows[0].review.id).toBe(sourceReviewToken);
+      expect(page.rows[0]).not.toHaveProperty('metadataReviews');
+    }
     expect(await body(await send('POST', applyPath, applyInput))).toEqual(complete);
     expect(await nativeFacts()).toEqual(saved);
     const viewPath = `${root}/${id}/metadata/0?reviewToken=${token}`;

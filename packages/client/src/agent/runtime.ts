@@ -1,36 +1,64 @@
 import { Type as t, type Static, type TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { createKernelClient, type KernelClient } from '../index.ts';
+import { decodeKernelFailure, parseRetryAfterDeadline, type KernelFailure, type KernelProblem } from '../problem.ts';
 
 export const closed = { additionalProperties: false };
 export const id = t.String({ pattern: '^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$' });
 export const language = t.String({ pattern: '^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$', maxLength: 35 });
 export const command = (key: string) => ({ headers: { 'idempotency-key': JSON.stringify(key) } });
 
-export class AgentError extends Error {}
+export class AgentError extends Error {
+  declare readonly cause?: KernelFailure;
+}
 
-export function result<T>({ status, data }: { status: number; data: T | null }): T {
-  if (status >= 200 && status < 300 && data != null) return data;
-  switch (status) {
+const uncertain = 'Retry an uncertain write only with its original key and payload.';
+
+function advice(problem: KernelProblem): string {
+  if (problem.effect_status === 'applied')
+    return 'The command was applied. Read the current state without resubmitting.';
+  if (problem.effect_status === 'unknown') return uncertain;
+  if (problem.code === 'platform_closed') return 'This operation is not open on this platform.';
+  if (problem.code === 'stale_cursor' || problem.code === 'invalid_cursor')
+    return 'Restart the same selection without a cursor.';
+  if (problem.retryable) return 'Retry with the same input and key.';
+  switch (problem.status) {
     case 401:
     case 403:
-      throw new AgentError('Kernel denied access (HTTP ' + status + '). Check the host grant and account permissions.');
+      return 'Check the host grant and account permissions.';
     case 404:
-      throw new AgentError('Resource unavailable (HTTP 404). Check the selected identity, visibility and revision.');
+      return 'Check the selected identity, visibility and revision.';
     case 409:
-      throw new AgentError('Conflict (HTTP 409). Reconcile the last write before changing the request or key.');
     case 412:
-      throw new AgentError('Stale version. Reload and review again.');
-    case 429:
-      throw new AgentError('Kernel rate limit reached (HTTP 429). Wait before retrying with the same input.');
+    case 422:
+      return 'Read the current state and review the original request.';
     default:
-      throw new AgentError(
-        'Kernel request failed with HTTP ' +
-          status +
-          '.' +
-          (status >= 500 ? ' Retry uncertain writes only with the same key and payload.' : ''),
-      );
+      return 'Review the request before trying again.';
   }
+}
+
+/** CLI and MCP expose only the message. Keep native details and extensions out of it. */
+function agentFailure(failure: KernelFailure) {
+  const status = failure.status === null ? '' : ' (HTTP ' + failure.status + ')';
+  const now = Date.now();
+  const deadline = parseRetryAfterDeadline(failure.retryAfter, now);
+  const wait = deadline && deadline > now ? ' Wait ' + Math.ceil((deadline - now) / 1000) + ' seconds.' : '';
+  if (failure.kind !== 'problem') {
+    const reason = failure.kind === 'transport' ? 'No Kernel response' : 'Invalid Kernel response';
+    return new AgentError(reason + status + '.' + wait + ' ' + uncertain, { cause: failure });
+  }
+  const p = failure.problem;
+  const trace = /^[a-zA-Z0-9_-]{1,64}$/.test(p.request_id) ? ' request_id=' + p.request_id : '';
+  const metadata = p.code + status + ' effect_status=' + p.effect_status + ' retryable=' + p.retryable + trace;
+  // A refusal speaks only for this attempt. It cannot resolve a previous lost reply.
+  const earlier =
+    p.effect_status === 'not_applied' ? ' Keep the original key and payload for any earlier lost reply.' : '';
+  return new AgentError(metadata + '.' + wait + ' ' + advice(p) + earlier, { cause: failure });
+}
+
+export function result<T>(response: { status: number; data: T | null }): T {
+  if (response.status >= 200 && response.status < 300 && response.data != null) return response.data;
+  throw agentFailure(decodeKernelFailure(response));
 }
 
 type Access = 'local' | 'read' | 'private' | 'draft' | 'publish' | 'discard';
@@ -173,6 +201,7 @@ export function dispatcher(options: AgentOptions, build: (context: AgentContext)
         return await entry.call(input);
       } catch (error) {
         if (error instanceof AgentError) throw error;
+        if (error instanceof SyntaxError) throw agentFailure(decodeKernelFailure(error));
         throw new AgentError(
           'Check the selected source, inputs, access and Kernel connection. Retry an uncertain mutation with its original key and payload.',
         );

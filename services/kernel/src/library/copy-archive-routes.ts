@@ -7,8 +7,23 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
+import {
+  copyArchivePage,
+  archiveProgressPage,
+  archiveProgressUnitPage,
+  archiveProgressReview,
+  archiveProgressApplication,
+  archiveProgressResult,
+} from './copy-archive-http.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
-import { createCopyArchive, copyArchiveAuthorityTypes, type CopyArchiveDependencies } from './copy-archive.ts';
+import {
+  createCopyArchive,
+  copyArchiveAuthorityTypes,
+  copyArchiveGate,
+  copyArchiveProgressActions,
+  copyArchiveProgressGate,
+  type CopyArchiveDependencies,
+} from './copy-archive.ts';
 import { MAX_EPISODE_IDS } from './episode-progress.ts';
 import { MAX_PROGRESS_MEASURES } from './progress.ts';
 
@@ -62,16 +77,15 @@ function failures() {
 function detail(name: string, write = false, progressAction?: 'progress_session:read' | 'progress_session:create') {
   return {
     operationId: `library_copy_archive.${name}`,
-    'x-action': progressAction ?? 'copy:list',
-    'x-required-actions': progressAction
-      ? [
-          'copy:list',
-          progressAction,
-          ...(progressAction === 'progress_session:create' ? ['progress_session:read', 'progress_session:update'] : []),
-        ]
-      : ['copy:list'],
-    'x-exposure': progressAction ? 'gate:reading_progress' : 'gate:personal_library',
-    ...(progressAction ? { 'x-required-exposures': ['gate:personal_library', 'gate:reading_progress'] } : {}),
+    'x-action': progressAction ?? copyArchiveGate.clientAction,
+    'x-required-actions': [
+      copyArchiveGate.clientAction,
+      ...(progressAction ? copyArchiveProgressActions(progressAction) : []),
+    ],
+    'x-exposure': `gate:${progressAction ? copyArchiveProgressGate : copyArchiveGate.group}`,
+    ...(progressAction && {
+      'x-required-exposures': [`gate:${copyArchiveGate.group}`, `gate:${copyArchiveProgressGate}`],
+    }),
     'x-authority-anchor': 'own-account',
     'x-authority-resource-types': copyArchiveAuthorityTypes(),
     security: [{ bearerAuth: [] }],
@@ -139,7 +153,7 @@ export function copyArchiveRoutes(
           { after: t.Optional(t.Integer({ minimum: -1, maximum: COPY_ARCHIVE_LIMITS.records - 1 })) },
           closed,
         ),
-        response: { 200: t.Unsafe<Page>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Page>(copyArchivePage), ...failures() },
         detail: detail('page'),
       },
       async ({ actor, params, query, admission, job, set }) => {
@@ -155,7 +169,7 @@ export function copyArchiveRoutes(
           { after: t.Optional(t.Integer({ minimum: -1, maximum: COPY_ARCHIVE_LIMITS.records - 1 })) },
           closed,
         ),
-        response: { 200: t.Unsafe<ProgressPage>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<ProgressPage>(archiveProgressPage), ...failures() },
         detail: detail('progress_page', false, 'progress_session:read'),
       },
       async ({ actor, params, query, admission, job, set }) => {
@@ -173,7 +187,7 @@ export function copyArchiveRoutes(
           { after: t.Optional(t.Integer({ minimum: -1, maximum: COPY_ARCHIVE_LIMITS.records - 1 })) },
           closed,
         ),
-        response: { 200: t.Unsafe<ProgressUnitPage>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<ProgressUnitPage>(archiveProgressUnitPage), ...failures() },
         detail: detail('progress_units', false, 'progress_session:read'),
       },
       async ({ actor, params, query, admission, job, set }) => {
@@ -189,7 +203,7 @@ export function copyArchiveRoutes(
         params,
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }),
         body: reviewBody(),
-        response: { 200: t.Unsafe<Review>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Review>(archiveProgressReview), ...failures() },
         detail: detail('progress_review', true, 'progress_session:read'),
       },
       async ({ actor, params, body, headers, admission, job, set }) => {
@@ -204,7 +218,7 @@ export function copyArchiveRoutes(
       {
         params: reviewParams,
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String() }),
-        response: { 200: t.Unsafe<Application>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Application>(archiveProgressApplication), ...failures() },
         detail: detail('progress_apply', true, 'progress_session:create'),
       },
       async ({ actor, params, headers, admission, job, session, set }) => {
@@ -225,7 +239,7 @@ export function copyArchiveRoutes(
       '/v1/libraryCopyArchives/:id/progressReviews/:reviewId',
       {
         params: reviewParams,
-        response: { 200: t.Unsafe<Result>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Result>(archiveProgressResult), ...failures() },
         detail: detail('progress_result', false, 'progress_session:read'),
       },
       async ({ actor, params, admission, job, set }) => {

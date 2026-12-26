@@ -208,6 +208,10 @@ test.serial(
       finishDate: { year: 2024, month: 2, day: 29 },
     });
     const reopenedDates = await (await f.send(importer.bearer, 'GET', path)).json();
+    expect(correctedReview).not.toHaveProperty('profileBinding');
+    expect(correctedReview).not.toHaveProperty('sourceFingerprint');
+    expect(reopenedDates.rows[0].consumptionDateReview).toEqual(correctedReview);
+    expect(reopenedDates.rows[0]).not.toHaveProperty('consumptionDateIntent');
     expect(
       reopenedDates.rows[0].consumptionDateOutcome.fields.map((field: { status: string }) => field.status),
     ).toEqual(['applied', 'applied']);
