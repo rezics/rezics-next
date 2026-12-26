@@ -118,6 +118,12 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
+Use trusted modules with `run`. They have the host process's local access. The
+[Steam shortcut guide](../../docs/launcher/steam-shortcuts.md) covers creating a shortcut with the
+installed Windows host. The [Thunderstore guide](../../docs/launcher/thunderstore.md) covers reviewing
+local packages and preparing a separate BepInEx profile. Both workflows bind confirmation to the preview.
+For a distributed extension, use the [isolated provider API](../../docs/launcher/extension-sdk.md#script-contract).
+
 The desktop opens local games with or without a Subject link. In **REZICS online**, use a
 [named device session](../../docs/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
 storage is optional. The command line never reads the desktop credential.
@@ -213,7 +219,11 @@ instance ID and backup history remain available when repairing paths after movin
 
 ### Game sessions without a window
 
-Open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
+For a [Steam shortcut](../../docs/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
+running host when available. With a free profile it owns one direct session through shutdown and
+after-exit work. Keep a signed-in host open for Minecraft.
+
+For `start-game`, open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
 the Overlay and work after game exit. Terminal launches use direct play.
 
@@ -289,6 +299,9 @@ Disable or remove any enabled dependents before disabling or removing their requ
 Extensions list and the active Overlay update after a successful change.
 
 ### Minecraft without a window
+
+For [optional BMCLAPI downloads](../../docs/launcher/minecraft.md#use-bmclapi-for-minecraft-downloads),
+set `REZICS_MINECRAFT_MIRROR=bmclapi` before starting the host. The default uses the original sources.
 
 Start `serve` to keep authorization, preparation and launch in the same host. These commands also work
 against the running desktop. For selection, use the exact game and loader releases returned by the catalogue.

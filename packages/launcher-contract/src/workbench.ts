@@ -102,7 +102,8 @@ export type ExtensionSurface = Contribution & {
 };
 export type WorkbenchSurface = ExtensionSurface & { extension: string; builtin?: true };
 export type ExtensionView = Contribution & { location: 'library' | 'game' | 'overlay'; game?: string; text: string };
-export type ExtensionCommand = Contribution & { game?: string; script: string };
+export type ExtensionScript = string | { wasm: string };
+export type ExtensionCommand = Contribution & { game?: string; script: ExtensionScript };
 export type ExtensionSetting = Contribution & { default: boolean };
 export type ExtensionLibrary = Contribution & {
   layout: 'list' | 'grid' | 'compact';
@@ -117,7 +118,7 @@ export type ExtensionLoader = Contribution &
   } & (
     | { strategy: 'rename' }
     | { strategy: 'list'; stateFile: string }
-    | { strategy: 'script'; stateFile: string; script: string }
+    | { strategy: 'script'; stateFile: string; script: ExtensionScript }
   );
 export type ExtensionManifest = {
   schemaVersion: 1;
@@ -385,6 +386,19 @@ export function loaderDestination(loader: ExtensionLoader, name: string) {
   return loaderRoots(loader).find((root) => root.extensions.some((ext) => name.toLowerCase().endsWith(ext)));
 }
 
+function validateScript(value: unknown) {
+  if (typeof value === 'string') return label(value, 'script', 32768, true);
+  const { wasm } = fields(value, ['wasm'], 'script');
+  if (
+    typeof wasm !== 'string' ||
+    !wasm.length ||
+    wasm.length > 32768 ||
+    wasm.length % 4 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/u.test(wasm)
+  )
+    invalid('script.wasm');
+}
+
 function validateLoader(item: Record<string, unknown>) {
   target(item.game, true);
   const { directory, extensions } = validateRoot(item);
@@ -416,7 +430,7 @@ function validateLoader(item: Record<string, unknown>) {
       extensions.some((ext) => file.toLowerCase().endsWith(ext))
     )
       invalid('stateFile');
-    if (item.strategy === 'script') label(item.script, 'script', 32768, true);
+    if (item.strategy === 'script') validateScript(item.script);
     else if ('script' in item) invalid('script');
   } else if (item.strategy !== 'rename' || 'stateFile' in item || 'script' in item) invalid('strategy');
 }
@@ -553,7 +567,7 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
           break;
         case 'commands':
           if ('game' in item) target(item.game);
-          label(item.script, 'script', 32768, true);
+          validateScript(item.script);
           break;
         case 'loaders':
           validateLoader(item);

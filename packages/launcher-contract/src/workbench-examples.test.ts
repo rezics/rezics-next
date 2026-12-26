@@ -42,6 +42,7 @@ test('the exported schema and host share extension IDs, built-in targets and con
     'starlight-loader',
     'starlight-folders',
     'minecraft-info',
+    'fabric-check',
     'shelves',
     ...workspaces,
   ]) {

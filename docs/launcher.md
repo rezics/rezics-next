@@ -14,14 +14,20 @@ for windowed and borderless games.
 
 Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
 
+Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
+To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
+For a BepInEx game, [prepare a Thunderstore profile](launcher/thunderstore.md) from local archives and
+check the exact dependencies and file destinations. The profile stays separate from the game folder.
+Extension authors can also [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers).
+
 ## Desktop ownership
 
 [Launcher](../apps/launcher/README.md) owns Electron Main, preload actions and the React desktop interface.
 [Launcher contract](../packages/launcher-contract/README.md) defines the shared command, instance, plugin
 and Overlay vocabulary. [Overlay](../apps/overlay/README.md) owns the native sidecar and its bundled panel.
 [Launcher core](../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
-downloads official game and runtime assets through XMCL and signs in through the REZICS Microsoft public
-application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
+downloads game and runtime assets through XMCL, with an [optional mirror](launcher/minecraft.md#use-bmclapi-for-minecraft-downloads)
+for files with published checksums. It signs in through the REZICS Microsoft public application. Minecraft entitlement and profile checks precede launch. The instance owns its worlds and mods.
 Electron and the [headless command](../apps/launcher/README.md#headless-launcher-host) compose the same
 host and acquire one write lock for the local library. Headless callers can inspect or import a batch of visual
 novels, use explicit Subject IDs, and call the same typed core operations and Overlay controls from a module.

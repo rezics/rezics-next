@@ -54,7 +54,9 @@ library. Launcher never downloads replacement pictures or writes to Steam’s ca
 
 Folder scans group candidates by containing directory. Steam scans read only directly contained
 `appmanifest_<number>.acf` files, checking the top-level AppState identifier against the filename.
-The name and one safe install directory component identify the game under `steamapps/common`.
+Steam must also set the FullyInstalled bit in the top-level `StateFlags`. A paused download can leave
+an executable behind. The name and one safe install directory component identify the game under
+`steamapps/common`. If Steam changes the manifest before registration, scan again to review the new installation.
 Nested configuration, owner IDs, launch paths and command lines have no role in discovery.
 Missing or unsupported installations can appear without a selectable file.
 
