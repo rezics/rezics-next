@@ -48,8 +48,6 @@ import {
 const MAX_BODY_BYTES = 8192;
 
 const publicationKind = t.Union([t.Literal('discussion'), t.Literal('review')]);
-const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
-
 async function resolvePolicy(
   deps: { pool: Parameters<typeof readPublicationPolicy>[0] },
   placeId: string,
@@ -176,6 +174,7 @@ export function moderationRoutes(
   app: ReturnType<typeof reportRoutes>,
   deps: ModerationDependencies & ContentRuntime & Pick<ContentReadDependencies, 'tokens'>,
 ) {
+  const placeParams = t.Object({ placeId: ContentIdSchema }, { additionalProperties: false });
   const operations: AuthorErasureDependencies = {
     pool: deps.pool,
     get access() {

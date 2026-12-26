@@ -127,7 +127,6 @@ import matchThreadTextBatch from './match-thread-text-batch.sql';
 function reactionKinds(): ReadonlySet<string> {
   return memoizedValue(reactionKinds, () => new Set(REACTION_KINDS));
 }
-const subjectReactionKinds = REACTION_KINDS;
 /** The receipt revision for the command response currently being disclosed. */
 const replayedRevision = new AsyncLocalStorage<string>();
 export type RealmDisclosureScope = {
@@ -2698,7 +2697,7 @@ export async function withViewerReactions<T extends { readonly id: string }>(
 
 export type ReactionCountFreshness = Readonly<{ epoch: number; position: string }>;
 type ReactionCountMap = Partial<Record<ViewerReactionKind, number>>;
-export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
+export type SubjectReactionKind = ViewerReactionKind;
 export type SubjectReactionCount = Readonly<{ kind: SubjectReactionKind; count: number }>;
 export type SubjectReactionCounts = readonly SubjectReactionCount[];
 type Counted<T> = T extends ErasedPlaceholder & { readonly revisionId?: never }
@@ -2837,7 +2836,7 @@ export async function readSubjectReactionCounts(
       ? await withConnection(dependencies.pool, read)
       : await withReadConnection(dependencies.pool, deadline, ({ client }) => read(client));
   for (const row of result.rows) {
-    if (typeof row.targetId !== 'string' || !subjectReactionKinds.includes(row.kind as SubjectReactionKind))
+    if (typeof row.targetId !== 'string' || typeof row.kind !== 'string' || !reactionKinds().has(row.kind))
       throw new TypeError('Invalid subject reaction count');
     if (!Number.isSafeInteger(row.count) || row.count < 0) throw new TypeError('Invalid subject reaction count');
     const counted = counts.get(row.targetId);

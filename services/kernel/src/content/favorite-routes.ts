@@ -19,37 +19,6 @@ import {
 } from './favorites.ts';
 import { strictContentSchema } from './schemas.ts';
 
-const closed = { additionalProperties: false };
-const id = t.String({ format: 'uuid' });
-const params = t.Object({ id }, closed);
-const idResult = t.Object({ id }, closed);
-const cursor = t.String({ minLength: 1, maxLength: 4096 });
-const date = t.String({ format: 'date-time' });
-const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
-const audience = t.Union([t.Literal('public'), t.Literal('private')]);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const sessionHeaders = { [SESSION_HEADER]: t.String() };
-const readFailures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  500: problemSchema('internal_error'),
-  503: problemSchema(
-    'overloaded',
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'transaction_retry_exhausted',
-    'partition_unavailable',
-  ),
-};
-const writeFailures = {
-  ...readFailures,
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('idempotency_conflict', 'too_many_events'),
-};
-
 function detail(operationId: string, write = false, body = false) {
   return {
     operationId,
@@ -63,6 +32,36 @@ function detail(operationId: string, write = false, body = false) {
 }
 
 export function favoriteRoutes(app: ReturnType<typeof createApp>, deps: FavoriteDependencies) {
+  const closed = { additionalProperties: false };
+  const id = t.String({ format: 'uuid' });
+  const params = t.Object({ id }, closed);
+  const idResult = t.Object({ id }, closed);
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const date = t.String({ format: 'date-time' });
+  const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
+  const audience = t.Union([t.Literal('public'), t.Literal('private')]);
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const sessionHeaders = { [SESSION_HEADER]: t.String() };
+  const readFailures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    500: problemSchema('internal_error'),
+    503: problemSchema(
+      'overloaded',
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'transaction_retry_exhausted',
+      'partition_unavailable',
+    ),
+  };
+  const writeFailures = {
+    ...readFailures,
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('idempotency_conflict', 'too_many_events'),
+  };
   const resource = collectionTargetSchema();
   const summary = resourceSummarySchema();
   const target = t.Object({ target: resource }, closed);

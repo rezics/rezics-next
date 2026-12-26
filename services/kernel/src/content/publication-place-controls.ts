@@ -38,76 +38,6 @@ import { watchOwner } from './watch-authority.ts';
 
 type Dependencies = ContentCommandDependencies & ContentReadDependencies;
 
-const closed = { additionalProperties: false };
-const params = t.Object({ placeId: ContentIdSchema }, closed);
-const summaryParams = t.Object({ placeId: ContentIdSchema, subjectId: ContentIdSchema }, closed);
-const article = t.Union([t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed), t.Null()]);
-const selectionId = t.Union([ContentIdSchema, t.Null()]);
-const summaryResponse = t.Object(
-  {
-    ...summaryParams.properties,
-    article,
-    management: t.Optional(t.Object({ selectionId, canClear: t.Boolean() }, closed)),
-  },
-  closed,
-);
-const pinParams = t.Object({ placeId: ContentIdSchema, threadId: ContentIdSchema }, closed);
-const query = t.Object({ kind: t.Union([t.Literal('discussion'), t.Literal('review')]) }, closed);
-const interval = t.Integer({ minimum: 0, maximum: 86400 });
-const retryAt = t.Union([t.String({ format: 'date-time' }), t.Null()]);
-const slowMode = t.Object(
-  {
-    intervalSeconds: interval,
-    retryAt,
-    nextEligibleAt: retryAt,
-    canChange: t.Boolean(),
-    exempt: t.Boolean(),
-    admissionState: t.Union([t.Literal('ready'), t.Literal('interval'), t.Literal('pending')]),
-    retryAfterSeconds: interval,
-  },
-  closed,
-);
-const watchRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
-const watchState = t.Object({ watching: t.Boolean(), revision: watchRevision }, closed);
-const watchAdvice = t.Union([t.Literal('available'), t.Literal('denied'), t.Literal('not-applicable')]);
-const watchPage = t.Object(
-  {
-    placeId: ContentIdSchema,
-    accountId: ContentIdSchema,
-    viewer: t.Object({ state: t.Literal('current'), ...watchState.properties }, closed),
-    actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice }, closed),
-    source: t.Object({ epoch: t.Integer(), position: t.String() }, closed),
-  },
-  closed,
-);
-const pinResult = t.Object(
-  {
-    placeId: ContentIdSchema,
-    threadId: BoardThreadPinResponseSchema.properties.threadId,
-    pinned: BoardThreadPinResponseSchema.properties.pinned,
-    pinPosition: BoardThreadPinResponseSchema.properties.pinPosition,
-  },
-  closed,
-);
-const pinAdviceWithSelection = BoardPinAdviceResponseSchema.anyOf[1];
-const pinAdvice = t.Union([
-  BoardPinAdviceResponseSchema.anyOf[0],
-  t.Object(
-    {
-      state: pinAdviceWithSelection.properties.state,
-      placeId: ContentIdSchema,
-      viewer: pinAdviceWithSelection.properties.viewer,
-      pinRevision: pinAdviceWithSelection.properties.pinRevision,
-      management: pinAdviceWithSelection.properties.management,
-      threads: pinAdviceWithSelection.properties.threads,
-    },
-    closed,
-  ),
-]);
-const accountSecurity = [{ bearerAuth: [] }];
-const readSecurity = [{ bearerAuth: [] }, {}];
-const privateOperation = { 'x-exposure': 'public', 'x-private-response': true };
-
 function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request'),
@@ -212,6 +142,75 @@ async function controlPolicy(dependencies: Dependencies, selection: PublicationP
 
 /** A place and discussion purpose select the control policy. Policy identities stay internal. */
 export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
+  const closed = { additionalProperties: false };
+  const params = t.Object({ placeId: ContentIdSchema }, closed);
+  const summaryParams = t.Object({ placeId: ContentIdSchema, subjectId: ContentIdSchema }, closed);
+  const article = t.Union([t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed), t.Null()]);
+  const selectionId = t.Union([ContentIdSchema, t.Null()]);
+  const summaryResponse = t.Object(
+    {
+      ...summaryParams.properties,
+      article,
+      management: t.Optional(t.Object({ selectionId, canClear: t.Boolean() }, closed)),
+    },
+    closed,
+  );
+  const pinParams = t.Object({ placeId: ContentIdSchema, threadId: ContentIdSchema }, closed);
+  const query = t.Object({ kind: t.Union([t.Literal('discussion'), t.Literal('review')]) }, closed);
+  const interval = t.Integer({ minimum: 0, maximum: 86400 });
+  const retryAt = t.Union([t.String({ format: 'date-time' }), t.Null()]);
+  const slowMode = t.Object(
+    {
+      intervalSeconds: interval,
+      retryAt,
+      nextEligibleAt: retryAt,
+      canChange: t.Boolean(),
+      exempt: t.Boolean(),
+      admissionState: t.Union([t.Literal('ready'), t.Literal('interval'), t.Literal('pending')]),
+      retryAfterSeconds: interval,
+    },
+    closed,
+  );
+  const watchRevision = t.Integer({ minimum: 0, maximum: 2147483646 });
+  const watchState = t.Object({ watching: t.Boolean(), revision: watchRevision }, closed);
+  const watchAdvice = t.Union([t.Literal('available'), t.Literal('denied'), t.Literal('not-applicable')]);
+  const watchPage = t.Object(
+    {
+      placeId: ContentIdSchema,
+      accountId: ContentIdSchema,
+      viewer: t.Object({ state: t.Literal('current'), ...watchState.properties }, closed),
+      actions: t.Object({ watch: watchAdvice, unwatch: watchAdvice }, closed),
+      source: t.Object({ epoch: t.Integer(), position: t.String() }, closed),
+    },
+    closed,
+  );
+  const pinResult = t.Object(
+    {
+      placeId: ContentIdSchema,
+      threadId: BoardThreadPinResponseSchema.properties.threadId,
+      pinned: BoardThreadPinResponseSchema.properties.pinned,
+      pinPosition: BoardThreadPinResponseSchema.properties.pinPosition,
+    },
+    closed,
+  );
+  const pinAdviceWithSelection = BoardPinAdviceResponseSchema.anyOf[1];
+  const pinAdvice = t.Union([
+    BoardPinAdviceResponseSchema.anyOf[0],
+    t.Object(
+      {
+        state: pinAdviceWithSelection.properties.state,
+        placeId: ContentIdSchema,
+        viewer: pinAdviceWithSelection.properties.viewer,
+        pinRevision: pinAdviceWithSelection.properties.pinRevision,
+        management: pinAdviceWithSelection.properties.management,
+        threads: pinAdviceWithSelection.properties.threads,
+      },
+      closed,
+    ),
+  ]);
+  const accountSecurity = [{ bearerAuth: [] }];
+  const readSecurity = [{ bearerAuth: [] }, {}];
+  const privateOperation = { 'x-exposure': 'public', 'x-private-response': true };
   return app
     .get(
       '/v1/publication-places/:placeId/review-summaries/:subjectId',
