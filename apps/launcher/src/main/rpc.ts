@@ -1,5 +1,5 @@
 import { manualModDesktop } from './manual-mods';
-import { searchPublicPlatforms } from './library-source-reader';
+import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
@@ -187,9 +187,15 @@ export function createDesktopRpc(
     publishInstalled,
   );
   let toolRequest = 0;
+  let gameSearch: AbortController | undefined;
   let platformSearch: AbortController | undefined;
   const host: HostRpcHandlers = {
     ...protectedGame.handlers,
+    searchInstallGames(text) {
+      gameSearch?.abort();
+      gameSearch = new AbortController();
+      return searchPublicGames(shelfOptions, text, gameSearch.signal);
+    },
     searchInstallPlatforms(text) {
       platformSearch?.abort();
       platformSearch = new AbortController();
@@ -441,6 +447,7 @@ export function createDesktopRpc(
       toolRequest++;
       core.creativeTools.clear();
       protectedGame.abandon();
+      gameSearch?.abort();
       platformSearch?.abort();
       workbench.abandon();
       gameImport.abandonRendererRequests();
