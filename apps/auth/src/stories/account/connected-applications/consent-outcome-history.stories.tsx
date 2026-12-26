@@ -21,6 +21,7 @@ type Mode =
   | 'failed'
   | 'loading'
   | 'replacement'
+  | 'replacement-approved'
   | 'acknowledged'
   | 'approved'
   | 'declined'
@@ -28,6 +29,9 @@ type Mode =
   | 'mixed'
   | 'long-copy'
   | 'recovered';
+const replacement = { account_id: 'replacement-viewer', email: 'samira@international-library.example.test' };
+const replacementApp = 'Internationales Archiv für gemeinsame Sammlungen und Veröffentlichungen';
+
 // Presentation responses only; the stories make no native execution claim.
 function Visit({ mode }: { mode: Mode }) {
   const mixed = mode === 'mixed';
@@ -53,9 +57,13 @@ function Visit({ mode }: { mode: Mode }) {
   });
   useLayoutEffect(() => {
     const original = globalThis.fetch;
-    const marker = `auth.consent.pending:${JSON.stringify(['story-viewer', 'story-consent', scope])}`;
-    const retained = window.sessionStorage.getItem(marker);
-    window.sessionStorage.removeItem(marker);
+    const accounts = mode === 'replacement-approved' ? ['story-viewer', replacement.account_id] : ['story-viewer'];
+    const markers = accounts.map((account) => {
+      const key = `auth.consent.pending:${JSON.stringify([account, 'story-consent', scope])}`;
+      const retained = window.sessionStorage.getItem(key);
+      window.sessionStorage.removeItem(key);
+      return { key, retained };
+    });
     let reads = 0;
     let posts = 0;
     let release: ((response: Response) => void) | undefined;
@@ -80,10 +88,13 @@ function Visit({ mode }: { mode: Mode }) {
           return new Promise<Response>((resolve) => {
             release = resolve;
           });
-        return mixed || mode === 'long-copy' || mode === 'acknowledged' || (mode === 'approved' && posts > 1)
+        return mixed ||
+          mode === 'long-copy' ||
+          mode === 'acknowledged' ||
+          ((mode === 'approved' || mode === 'replacement-approved') && posts > 1)
           ? Response.json({
               client_id: review.client_id,
-              account_id: 'story-viewer',
+              account_id: mode === 'replacement-approved' ? replacement.account_id : review.acting_account.account_id,
               requested: review.requested,
               scope: mixed ? ['openid', 'subject:read', 'offline_access'] : review.requested,
             })
@@ -95,6 +106,15 @@ function Visit({ mode }: { mode: Mode }) {
           release = resolve;
         });
       if (mode === 'approved' || mode === 'declined') return Response.json(review);
+      if (mode === 'replacement-approved')
+        return Response.json({
+          ...review,
+          display_name: replacementApp,
+          acting_account: replacement,
+          scopes: ['openid', 'archive:read'],
+          // The later read reports a permission absent from the acknowledgement.
+          granted: reads > 2 ? ['openid', 'archive:read'] : [],
+        });
       if (mode === 'replacement')
         return Response.json({
           ...review,
@@ -112,8 +132,10 @@ function Visit({ mode }: { mode: Mode }) {
     return () => {
       release?.(Response.json({ code: 'unavailable' }, { status: 503 }));
       globalThis.fetch = original;
-      if (retained === null) window.sessionStorage.removeItem(marker);
-      else window.sessionStorage.setItem(marker, retained);
+      for (const { key, retained } of markers) {
+        if (retained === null) window.sessionStorage.removeItem(key);
+        else window.sessionStorage.setItem(key, retained);
+      }
     };
   }, [mode, mixed, scope]);
   return (
@@ -176,6 +198,35 @@ async function latest(canvas: HTMLElement, decision: 'approve' | 'decline') {
 export const UnknownThenApproved = {
   render: () => <Visit mode="approved" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => latest(canvasElement, 'approve'),
+};
+
+export const ApprovalAfterAccountChange = {
+  render: () => <Visit mode="replacement-approved" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await latest(canvasElement, 'approve');
+    const check = button(canvasElement, m.auth_consent_review_current())!;
+    const earlier = button(canvasElement, m.auth_consent_history_dismiss_first())!.closest('section')!;
+    const summary = check.closest('[tabindex="-1"]')!;
+    if (
+      document.activeElement !== summary ||
+      !summary.textContent?.includes(replacement.email) ||
+      !summary.textContent.includes(replacementApp) ||
+      !summary.textContent.includes(m.auth_consent_approved_permissions()) ||
+      !(summary.compareDocumentPosition(earlier) & Node.DOCUMENT_POSITION_FOLLOWING)
+    )
+      throw new Error('Focus the approved app and acting account with the current permissions check before history.');
+    if (
+      !earlier.textContent?.includes(m.auth_consent_history_unknown()) ||
+      [replacement.email, replacementApp, 'story-consent', 'openid'].some((text) =>
+        earlier.textContent?.includes(text),
+      ) ||
+      canvasElement.textContent?.includes('reader@example.test') ||
+      canvasElement.textContent?.includes('archive:read')
+    )
+      throw new Error(
+        'Historical uncertainty must stay generic and the approval must show only the acknowledged permissions.',
+      );
+  },
 };
 
 export const UnknownThenDeclined = {

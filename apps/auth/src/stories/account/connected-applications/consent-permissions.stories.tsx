@@ -330,7 +330,7 @@ export const DeletionPreflight = {
     await waitFor(() =>
       [...canvasElement.querySelectorAll('code')].some((code) => code.textContent === '<unknown:permission>'),
     );
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_unrecognized_detail()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_unrecognized_granted()));
     const ids = relatedClients.map((app) => app.client_id);
     const rows = [...canvasElement.querySelectorAll('li')].filter(
       (item) => item.querySelector('h3')?.textContent === bookClub.display_name,
