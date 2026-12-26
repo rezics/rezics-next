@@ -187,27 +187,31 @@ export const PlatformInventory: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     const [game, book, secondGame, order] = platformCopies;
-    const item = (copy: typeof game) => m.library_copy_item_id() + ' · ' + copy.externalItemId;
+    const item = (copy: typeof game) =>
+      context.canvasElement.querySelector<HTMLElement>(`[data-copy-row="${copy.id}"]`);
     const form = () => within(canvas.getByRole('form', { name: m.library_copy_filters_active() }));
-    const first = (await canvas.findByText(item(game))).closest('li');
-    if (!first) throw new globalThis.Error('Missing game copy');
+    await waitFor(() => expect(item(game)).toBeVisible());
+    const first = item(game)!;
     expect(first).toHaveTextContent(game.subject.label);
-    expect((await canvas.findByText(item(book))).closest('li')).toHaveTextContent(book.subject.label);
-    expect(canvas.queryByText(item(secondGame))).toBeNull();
+    expect(first).toHaveTextContent(game.platformLabel);
+    expect(first).not.toHaveTextContent(game.externalItemId);
+    expect(item(book)).toHaveTextContent(book.subject.label);
+    expect(item(secondGame)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
     await userEvent.click(within(first).getByRole('button', { pressed: false }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_copy_compare_open() }));
     const review = within(canvas.getByRole('region', { name: m.library_copy_compare_heading() }));
     expect(review.getByText(game.platformAccount)).toBeVisible();
+    expect(review.getByText(game.externalItemId)).toBeVisible();
     expect(review.getByRole('link', { name: game.subject.label }).getAttribute('href')).not.toContain(game.platformId);
     await userEvent.click(review.getByRole('button', { name: m.library_copy_compare_close() }));
 
     await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
-    expect(await canvas.findByText(item(secondGame))).toBeVisible();
-    expect(canvas.getByText(item(game))).toBeVisible();
-    expect(canvas.queryByText(item(order))).toBeNull();
+    await waitFor(() => expect(item(secondGame)).toBeVisible());
+    expect(item(game)).toBeVisible();
+    expect(item(order)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
     const picker = form().getByRole('combobox', { name: m.library_copy_platform() });
@@ -217,14 +221,14 @@ export const PlatformInventory: Story = {
     });
     await userEvent.click(option);
     await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
-    await waitFor(() => expect(canvas.queryByText(item(game))).toBeNull());
-    expect(await canvas.findByText(item(secondGame))).toBeVisible();
-    expect(canvas.queryByText(item(order))).toBeNull();
-    expect(canvas.queryByText(item(book))).toBeNull();
+    await waitFor(() => expect(item(game)).toBeNull());
+    await waitFor(() => expect(item(secondGame)).toBeVisible());
+    expect(item(order)).toBeNull();
+    expect(item(book)).toBeNull();
 
     await userEvent.click(canvas.getByRole('link', { name: m.library_copy_filter_reset() }));
-    expect(await canvas.findByText(item(order))).toBeVisible();
-    for (const copy of platformCopies) expect(canvas.getByText(item(copy))).toBeVisible();
+    await waitFor(() => expect(item(order)).toBeVisible());
+    for (const copy of platformCopies) expect(item(copy)).toBeVisible();
   },
 };
 
@@ -265,7 +269,10 @@ export const ExactCopyOwner: Story = {
   async play(context) {
     await libraryHeadingReady(context, m.library_copy_exact_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    expect(await main.findByText(exactCopy.id, { exact: true })).toBeVisible();
+    const label = await main.findByText(m.library_copy_compare_identifiers(), { selector: 'summary' });
+    await userEvent.click(label);
+    expect(main.getByText(exactCopy.id, { exact: true })).toBeVisible();
+    await userEvent.click(label);
     const location = within(main.getByRole('group', { name: m.library_copy_location() }));
     expect(location.getByText(exactCopy.location, { exact: true })).toBeVisible();
     expect(main.getByText(exactCopy.note, { exact: true })).toBeVisible();

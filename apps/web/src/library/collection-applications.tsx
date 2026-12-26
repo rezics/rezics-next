@@ -1,4 +1,5 @@
-import { useSelectionIdentity } from './selection-identity';
+import { identityPeers } from './identity-peers';
+import { ResourceIdentifier } from '../resource-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { TagsIcon } from 'lucide-react';
@@ -358,26 +359,26 @@ function CollectionApplicationResults({
   }
 
   const next = result?.next;
-  const subject = { subjectId: selected.id, title: selected.title };
   const rows = (pending ? [] : (result?.members ?? [])).map((member) => ({
     ...member,
-    title: titles.get(member.subjectId) ?? '',
+    title: titles.get(member.subjectId) || m.subject_value_unlabelled(),
   }));
-  const identity = useSelectionIdentity([subject, ...rows]);
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [row.title, row.note, positions.get(row.id)],
+  );
   return (
-    <section id={identity.id} aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
+    <section aria-labelledby={labelId} className="grid min-w-0 gap-3 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 flex-auto">
           <h3 data-application-matches id={labelId} ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
             {m.rwappdetails_matches({ title: selected.title })}
           </h3>
           <p className="text-sm text-muted-foreground">
-            {[selected.typeLabel, selected.year, identity.showId(subject) ? selected.id : null]
-              .filter((part) => part != null && part !== '')
-              .join(' · ')}
+            {[selected.typeLabel, selected.year].filter((part) => part != null && part !== '').join(' · ')}
           </p>
         </div>
-        {identity.toggle}
         <Button type="button" className={actionClass} variant="outline" onClick={clear}>
           {m.collection_workbench_clear_selection()}
         </Button>
@@ -397,7 +398,7 @@ function CollectionApplicationResults({
         <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
           {rows.map((row, index) => {
             const { id, subjectId, note } = row;
-            const title = row.title || subjectId;
+            const title = row.title;
             const position = positions.get(id);
             const evidenceId = `${labelId}-match-${index}`;
             return (
@@ -411,18 +412,18 @@ function CollectionApplicationResults({
                   >
                     {title}
                   </a>
-                  {position ? (
-                    <span className="ms-2 text-sm text-muted-foreground">
-                      {m.library_collection_position_on_page({ position })}
-                    </span>
-                  ) : null}
-                  {note ? <p className="mt-2 border-s-2 ps-2 text-sm whitespace-pre-wrap">{note}</p> : null}
-                  <p
-                    id={evidenceId}
-                    className={identity.showId(row) ? 'mt-1 text-xs leading-5 text-muted-foreground' : 'sr-only'}
-                  >
-                    {m.rwappdetails_occurrence({ id })}
-                  </p>
+                  <span id={evidenceId} className="text-sm text-muted-foreground">
+                    {position ? (
+                      <span className="ms-2">{m.library_collection_position_on_page({ position })}</span>
+                    ) : null}
+                    {peers.has(id) || title === m.subject_value_unlabelled() ? (
+                      <>
+                        {' '}
+                        <ResourceIdentifier value={id} peers={peers.get(id)} />
+                      </>
+                    ) : null}
+                    {note ? <span className="mt-2 block border-s-2 ps-2 whitespace-pre-wrap">{note}</span> : null}
+                  </span>
                 </div>
                 {position && titles.has(subjectId) ? (
                   <Button
