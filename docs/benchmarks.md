@@ -39,33 +39,55 @@ A citation conveys no verification by REZICS. Leave both fields empty for a self
 withdraw its own report. Withdraw and replace a mistaken report. No votes or charges are involved.
 
 Choose **Compare** on a report, then **Compare reports** on a second one, including on another
-directory page. Open either report for its source. Where the same release appears in both,
-the difference is the second value minus the first, in the original unit. A change from 84% to 86%
-is two percentage points. With one distinct release in each report the difference compares the two
-releases. A missing score stays missing. There is
+directory page. Open either report for its source. Use **Copy link** on a public report to cite it
+on its own. Return to the comparison to inspect the other report.
+
+Where the same release appears in both, the difference is the second value minus the first in the
+original unit. A change from 84% to 86% is two percentage points. With one distinct release in
+each report the difference compares the two releases. A missing score stays missing. There is
 no interpolation, rescaling, weighting or pooled sample count.
 
 - Match the benchmark identity, method, metric, unit, direction, conditions and evidence origin.
   Names and conditions compare exactly after trimming and collapsing whitespace. Missing direction
   or conditions prevent subtraction. The original claims remain visible for inspection.
-- A matching source address ignoring the fragment, a matching citation or the same account's own
-  declarations may repeat an observation. For the same release and method, show repeated or
-  conflicting values instead of calculating a difference. Inconsistent known sample counts also
-  signal a conflict. Different links alone cannot establish that studies are independent.
+- A matching citation, a matching HTTPS address or the same account's own declarations may
+  repeat an observation. An address can be in the source field or stand alone as a citation.
+  Ignore the URL fragment for matching and retain it for reading. Compare account identities
+  for declarations. Matching display names carry no authority. Different links alone cannot
+  establish that studies are independent.
+- For a shared source and the same release, keep both observations without a difference.
+  A changed score or unequal known sample sizes signal a conflict. Equal scores with the same
+  disclosed fields repeat a score. If only one copy supplies the sample size, leave the match
+  unresolved. If both report 0% and only one mentions 400 examples, keep both zeros and
+  the single disclosed sample size.
 - Share a comparison link only when both reports are public. Every read rechecks the contributor
   and all referenced Subjects. If a release is hidden, withhold the whole report because the
   citation or conditions can also name it. An unavailable report prevents a partial comparison.
   Account erasure removes the contributor's reports.
 
-Use the same [wire contract](../packages/document/src/benchmarks.ts) and account authorization as
-versions below. Send `kind: "report"` with `subjectId`, `visibility`, `method`, `metric`, `unit` and
-`results`. Each result has `releaseId`, `score` and optional `samples`. Optional report fields are
+The [report contract](../packages/document/src/benchmark-reports.ts) is available as
+`@rezics/document/benchmark-reports`. The [public routes](../services/kernel/src/content/benchmarks/routes.ts)
+select this contract's operations using the same account authorization as versions.
+Use `POST /v1/accounts/{accountId}/benchmarks` for publication and withdrawal.
+Send `kind: "report"` with `subjectId`, `visibility`, `method`, `metric`, `unit` and `results`.
+Each result has `releaseId`, `score` and optional `samples`. Optional report fields are
 `lowerIsBetter`, `conditions`, `source` and `citation`. The server derives origin and contributor.
 List with `GET /v1/benchmarks?view=reports` and optional `subjectId`, `releaseId` or `cursor`.
 Use `view=reports&id=…` for one report and append `&against=…` for a second report. The response
 orders `reports` as requested, followed by `comparison` with mismatches, shared provenance,
 per-release rows and any supported difference. Withdrawal takes `kind: "withdrawReport"` and
 the report ID. Retry uncertain commands with the original key and identical payload.
+
+[Intake](../services/kernel/src/content/benchmark-reports/ingestion.ts) rejects duplicate releases
+and unusable source links. [Report writes](../services/kernel/src/content/benchmark-reports/commands.ts)
+verify the Benchmark and exact releases. [Report reads](../services/kernel/src/content/benchmark-reports/reads.ts)
+select only report rows and active contributors. [Disclosure](../services/kernel/src/content/benchmark-reports/disclosure.ts)
+checks the complete set of public references before comparing the requested reports in order.
+The standalone page has `reports`, optional `comparison` and `nextCursor`. The HTTP response also
+has empty `items` and `providers` arrays. Neither path loads task data or looks up a provider.
+Withdrawal checks ownership even when a reference has since been hidden. Account erasure
+drains [report pages](../services/kernel/src/content/benchmark-reports/erase.sql) independently
+of task entries and votes.
 
 ## Catalogue and versions
 
@@ -106,7 +128,7 @@ The cursor advances past the last inspected candidate even if its release or ano
 prevented disclosure. It says nothing about that candidate’s identity or the visibility of later rows.
 
 [Kernel’s list cursor](../services/kernel/docs/http.md#opaque-list-cursors) protects this position.
-[Benchmark reads](../services/kernel/src/content/benchmarks/cursor.ts) bind the current account and
+[Benchmark reads](../services/kernel/src/content/benchmark-shared/cursor.ts) bind the current account and
 personal access, operation, filters and page size. They recheck the native partition generation and the
 published mappings of the filters and version references. Every read checks account and Subject
 visibility again. A withdrawal can change the next page.
@@ -124,7 +146,7 @@ revision label alone does not prove that a public edition contains that text. Ke
 attribution, reviews and other contextual clues out of the submitted text. Earlier publication may
 also have exposed a work to model training. Use separate versions to study that effect.
 
-Each request contains the [common instruction](../packages/document/src/benchmarks.ts) followed by
+Each request contains the [common instruction](../packages/document/src/benchmark-tasks.ts) followed by
 two line breaks and one text. It has no earlier turns or tools. For an external prediction submit
 five probabilities in ascending star order as the answer, for example `[0.05,0.1,0.15,0.4,0.3]`.
 The mean is 3.8 stars and the predicted share of four or five stars is 70%. The five probabilities
@@ -176,9 +198,8 @@ changes in model performance.
 
 ## Optional execution
 
-[Report reads](../services/kernel/src/content/benchmarks/read-reports.ts) take stored observations
-and the current disclosure rules. There is no provider lookup on that path. Manual answers, pairs, reader judgments and per-task reported values can also work without
-providers. Evaluations by rubric require a separate text judge. Web only offers publication of a
+[Reports](#reports), manual answers, pairs, reader judgments and per-task reported values can
+all work without providers. Evaluations by rubric require a separate text judge. Web only offers publication of a
 version with **AI assessment** when a judge can be selected. Publishing the task definition does not call the
 judge. A submitted score keeps its source even if a runner later produces the same value.
 

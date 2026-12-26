@@ -26,11 +26,11 @@ A second reader enters a result from a different lab. No lab needs to be a REZIC
 
 1. The [method and exact model releases](../../packages/definitions/README.md) can already be found
    in the index. Discovering a method should work before anyone reports a score.
-2. [Content](../../services/kernel/src/content/benchmarks/commands.ts) accepts an attributed report.
+2. [Content](../../services/kernel/src/content/benchmark-reports/commands.ts) accepts an attributed report.
    Its publisher, the cited lab, the release being measured and the person viewing it are separate.
    A correction can replace a claim without renaming a release or overwriting another lab's claim.
-3. [Report reads](../../services/kernel/src/content/benchmarks/read-reports.ts) check visibility of
-   the whole report, including every release mentioned. [Comparison](../../packages/document/src/benchmarks.ts)
+3. [Report reads](../../services/kernel/src/content/benchmark-reports/reads.ts) check visibility of
+   the whole report, including every release mentioned. [Comparison](../../packages/document/src/benchmark-reports.ts)
    operates on the disclosed inputs. Changing a condition can make a difference meaningless even
    when the scores have the same units. Keep the evidence open to inspection.
 4. [Web](../../apps/web/src/benchmarks/README.md) lets the reader move between the method, release,

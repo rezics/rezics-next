@@ -30,6 +30,17 @@ when a change crosses HTTP, native reads and commands.
 | Preview, copy or restore a notebook document | [Knowledge publication and recovery](knowledge-contract.md) |
 | Upload a file or attach an image | [Claims, covers and avatars](media-contract.md), [Realm presentation](realm-contract.md) |
 
+## Compare benchmark results
+
+A contributor can submit a [benchmark report](../../../../docs/benchmarks.md#reports) without a task or
+provider. [Intake](benchmark-reports/ingestion.ts) validates the evidence. The report
+[commands](benchmark-reports/commands.ts) and [queries](benchmark-reports/reads.ts) use independent
+storage. [Disclosure](benchmark-reports/disclosure.ts) decides which results a reader can compare.
+
+[Routes](benchmarks/routes.ts) dispatch both report and task operations. They share
+[authorization](benchmark-shared/change.ts), [Subject checks](benchmark-shared/disclosure.ts) and
+[continuation](benchmark-shared/cursor.ts). Only task execution needs the [worker](benchmarks/worker.ts).
+
 ## Resolve reports and deliver notices
 
 A reporter can [submit, withdraw and revisit a report](reports-contract.md).

@@ -1,4 +1,4 @@
-import type { BenchmarkAnswer, BenchmarkDetail } from '@rezics/document/benchmarks';
+import type { BenchmarkAnswer, BenchmarkDetail } from '@rezics/document/benchmark-tasks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type FormEvent } from 'react';

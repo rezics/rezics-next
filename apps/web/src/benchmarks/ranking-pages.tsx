@@ -1,4 +1,4 @@
-import { cohortKey } from '@rezics/document/benchmarks';
+import { cohortKey } from '@rezics/document/benchmark-tasks';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';

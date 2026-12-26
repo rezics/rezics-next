@@ -1,8 +1,7 @@
-import type { BenchmarkQuery } from '@rezics/document/benchmarks';
 import type { PoolClient } from 'pg';
 import { ProblemError } from '../../http/problem-error.ts';
 import { readNativePartitionCoverage } from '../../partition/partition.ts';
-import type { Actor } from '../../request/access.ts';
+import { accessCheck, type Actor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
 import { readReleasedIdentityMappingsInSnapshot } from '../../semantic/identity-adapters/identity-epoch-read.ts';
 import { withReadTransaction } from '../../semantic/read.ts';
@@ -13,7 +12,12 @@ import {
   KnowledgeStaleCursorError,
   type KnowledgeDependencies,
 } from '../knowledge-model.ts';
-import { beforeAll, digest } from './model.ts';
+import { digest } from './model.ts';
+import { visible } from './disclosure.ts';
+
+const beforeAll = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+export type BenchmarkReader = Pick<KnowledgeDependencies, 'pool' | 'clock' | 'tokens' | 'access'>;
+type Filter = { id?: string; cursor?: string; subjectId?: string; releaseId?: string };
 
 // These lists span account homes. A position pins the topology and the original Subjects
 // defining this list. Never follow an old filter into a newly published identity mapping.
@@ -30,18 +34,29 @@ async function source(client: PoolClient, ids: string[]) {
 }
 
 export async function benchmarkWindow(
-  deps: Pick<KnowledgeDependencies, 'pool' | 'clock' | 'tokens'>,
+  deps: BenchmarkReader,
   actor: Actor,
-  viewer: string | null,
-  filter: BenchmarkQuery,
+  list: 'reports' | 'entries' | 'versions',
+  filter: Filter,
   deadline: number,
 ) {
-  const limit = filter.id ? 16 : 12;
+  let viewer: string | null = null;
+  if (actor.kind === 'account' && actor.scopes.includes('account:read')) {
+    const check = await accessCheck(
+      deps.access,
+      actor,
+      'account:read',
+      { route: routeOf(actor.accountId)!, id: actor.accountId },
+      { pool: deps.pool, deadline },
+    );
+    if (await withReadTransaction(deps.pool, (client) => check(client), deadline)) viewer = actor.accountId;
+  }
+  const limit = list === 'entries' ? 16 : 12;
   const binding: ListCursorBinding = {
     route: 'GET /v1/benchmarks',
     viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
-      list: filter.view ?? (filter.id ? 'entries' : 'versions'),
+      list,
       id: filter.id ?? null,
       subjectId: filter.subjectId ?? null,
       releaseId: filter.releaseId ?? null,
@@ -72,20 +87,21 @@ export async function benchmarkWindow(
     prior = stamp;
   }
 
+  const { subjectId, releaseId } = filter;
+  const filters = [...(subjectId ? [subjectId] : []), ...(releaseId ? [releaseId] : [])];
+  if (filters.length && !(await visible(deps, filters, deadline))) {
+    if (filter.id) throw new KnowledgeNotFoundError();
+    return null;
+  }
   return {
+    viewer,
     before,
-    async select<T extends { id: string }>(client: PoolClient, rows: T[], versionSubjects: string[] = []) {
+    async select<T extends { id: string }>(client: PoolClient, rows: T[], references: string[] = []) {
       const candidates = rows.slice(0, limit);
       // Always advance over the entire inspected window, including any withheld tail.
       const pivot = rows.length > limit ? candidates[limit - 1]!.id : null;
       if (!pivot && !prior) return { candidates, next: async () => null };
-      const ids = [
-        ...new Set([
-          ...versionSubjects,
-          ...(filter.subjectId ? [filter.subjectId] : []),
-          ...(filter.releaseId ? [filter.releaseId] : []),
-        ]),
-      ];
+      const ids = [...new Set([...references, ...filters])];
       const stamp = await source(client, ids);
       if (prior && prior !== stamp) throw new KnowledgeStaleCursorError();
       if (!stamp) throw new KnowledgeNotFoundError();
@@ -102,4 +118,4 @@ export async function benchmarkWindow(
   };
 }
 
-export type BenchmarkWindow = Awaited<ReturnType<typeof benchmarkWindow>>;
+export type BenchmarkWindow = NonNullable<Awaited<ReturnType<typeof benchmarkWindow>>>;
