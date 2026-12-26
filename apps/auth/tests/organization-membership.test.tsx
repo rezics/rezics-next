@@ -53,7 +53,8 @@ const approval = () =>
 const ready = (id = organizationId): membership.MembershipPage => ({
   kind: 'ready',
   organizationId: id,
-  viewer: { accountId, role: 'owner', leave: 'unavailable' },
+  organization: { handle: id === organizationId ? 'north-pier' : 'west-pier', displayName: null },
+  viewer: { accountId, handle: 'owner', role: 'owner', leave: 'unavailable' },
   members: {
     state: 'ready',
     holders: [
@@ -168,7 +169,8 @@ test('an unavailable inventory is explicit, reloadable and never presented as em
   list.mockResolvedValueOnce({
     kind: 'ready',
     organizationId,
-    viewer: { accountId, role: 'owner', leave: 'unavailable' },
+    organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+    viewer: { accountId, handle: 'owner', role: 'owner', leave: 'unavailable' },
     members: { state: 'unavailable' },
   });
   await click(m.auth_inventory_reload());
@@ -269,8 +271,8 @@ for (const stage of ['list', 'selection', 'signin', 'session', 'reservation', 'a
     expect(window.sessionStorage.getItem('rezics.organization-membership.command')).toBe(stored);
     if (stage === 'selection') expect(stored).toBeNull();
     if (stage === 'execute') expect(JSON.parse(stored!).unresolved).toBe(true);
-    if (stage === 'list' || stage === 'selection') expect(host.textContent).toContain(other);
-    else expect(host.textContent).not.toContain(other);
+    if (stage === 'list' || stage === 'selection') expect(host.textContent).toContain('@west-pier');
+    else expect(host.textContent).not.toContain('@west-pier');
     expect(host.querySelector('#membership-confirmation')).toBeNull();
   });
 
@@ -304,7 +306,7 @@ test('determinate refusals preserve review; reauthentication requires confirmati
   await click(m.auth_members_reauthenticate());
   expect(calls.slice(beforeRefusal).map(({ path }) => path)).toEqual(['/signin', '/session']);
   expect(host.querySelector('#membership-confirmation')).not.toBeNull();
-  expect(host.textContent).toContain(memberAccountId);
+  expect(host.textContent).toContain('@reader');
   expect(membership.readMembershipCommand()).toEqual(command);
   expect(calls.some(({ path }) => path.endsWith('/execute'))).toBe(false);
   expect(host.querySelector<HTMLInputElement>('#membership-password')!.value).toBe('');
@@ -383,7 +385,7 @@ test.each(['signed-out', 'actor', 'profile', 'roster', 'reservation'])(
     }
     expect(host.querySelector('#membership-confirmation')).toBeNull();
     expect(host.querySelector('#membership-password')).toBeNull();
-    expect(host.textContent).not.toContain(memberAccountId);
+    expect(host.textContent).not.toContain('@reader');
     expect(membership.readMembershipCommand()).toBeNull();
     expect(calls.some(({ path }) => path.endsWith('/execute'))).toBe(false);
   },
@@ -412,8 +414,8 @@ test('a lost acknowledgement stays generic after page return and native refusal'
   await click(m.auth_members_recovery_retry());
 
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(organizationId);
-  expect(host.textContent).not.toContain(memberAccountId);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@reader');
   expect(host.textContent).not.toContain(reservationId);
   expect(host.querySelector('#membership-confirmation')).toBeNull();
   expect(membership.readMembershipCommand()).toEqual(saved);
@@ -432,9 +434,9 @@ test('a replacement session cannot inspect or inherit the original pending revie
       : Response.json({ accountId: memberAccountId });
   await click(m.auth_members_recovery_retry());
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(organizationId);
-  expect(host.textContent).not.toContain(memberAccountId);
-  expect(host.textContent).not.toContain(accountId);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@reader');
+  expect(host.textContent).not.toContain('@owner');
   expect(list).not.toHaveBeenCalled();
   expect(membership.readMembershipCommand()).toEqual(saved);
   expect(calls.some(({ path }) => /\/(approve|execute)$/.test(path))).toBe(false);
@@ -456,7 +458,7 @@ test('same-initiator reauthentication only restores a read-only review', async (
   expect(calls.some(({ path }) => /\/(approve|execute)$/.test(path))).toBe(false);
   expect(membership.readMembershipCommand()).toEqual(saved);
   await click(m.auth_members_recovery_retry());
-  expect(host.textContent).toContain(organizationId);
+  expect(host.textContent).toContain('@north-pier');
   expect(host.querySelector('#membership-confirmation')).not.toBeNull();
   expect(calls.some(({ path }) => /\/(approve|execute)$/.test(path))).toBe(false);
 });
@@ -465,9 +467,9 @@ test('a read-only recovery review restores private review only for the exact ini
   const saved = saveUnknown();
   await mount();
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(organizationId);
-  expect(host.textContent).not.toContain(memberAccountId);
-  expect(host.textContent).not.toContain(accountId);
+  expect(host.textContent).not.toContain('@north-pier');
+  expect(host.textContent).not.toContain('@reader');
+  expect(host.textContent).not.toContain('@owner');
   expect(host.textContent).not.toContain(reservationId);
   expect(list).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(host.querySelector('#membership-recovery-heading'));
@@ -480,9 +482,9 @@ test('a read-only recovery review restores private review only for the exact ini
   expect(list.mock.calls).toHaveLength(1);
   expect(calls.slice(before).some(({ path }) => /\/(approve|execute)$/.test(path))).toBe(false);
   expect(calls.slice(before).some(({ path }) => path.endsWith('/member'))).toBe(true);
-  expect(host.textContent).toContain(organizationId);
-  expect(host.textContent).toContain(memberAccountId);
-  expect(host.textContent).toContain(accountId);
+  expect(host.textContent).toContain('@north-pier');
+  expect(host.textContent).toContain('@reader');
+  expect(host.textContent).toContain('@owner');
   expect(host.textContent).not.toContain(reservationId);
   expect(document.activeElement).toBe(host.querySelector('#membership-confirmation'));
   expect(membership.readMembershipCommand()).toEqual(saved);
@@ -516,8 +518,8 @@ test('a replacement descriptor or inaccessible storage fails closed without dele
   expect(membership.saveMembershipCommand(replacement)).toBe(true);
   await click(m.auth_members_recovery_retry());
   expect(host.textContent).toContain(m.auth_members_unknown());
-  expect(host.textContent).not.toContain(memberAccountId);
-  expect(host.textContent).not.toContain(other);
+  expect(host.textContent).not.toContain('@reader');
+  expect(host.textContent).not.toContain('@west-pier');
   expect(membership.readMembershipCommand()).toEqual(replacement);
   expect(list).not.toHaveBeenCalled();
   expect(calls.some(({ path }) => /\/(approve|execute)$/.test(path))).toBe(false);

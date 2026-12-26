@@ -1779,6 +1779,13 @@ ALTER TABLE ONLY economy.spot_settlement
 
 
 --
+-- Name: asset_market_payment_page; Type: INDEX; Schema: economy; Owner: -
+--
+
+CREATE INDEX asset_market_payment_page ON economy.asset USING btree (book_id, asset_id) WHERE transferable;
+
+
+--
 -- Name: asset_program_expiry_ready_idx; Type: INDEX; Schema: economy; Owner: -
 --
 

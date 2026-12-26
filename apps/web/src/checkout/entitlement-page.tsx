@@ -1,4 +1,3 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
@@ -9,15 +8,17 @@ import { EntitlementStatus, EntitlementTime, EntitlementsState, hasActiveAccess 
 import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover, subjectCover } from './subject-cover';
 import { capturedBenefit } from './benefit';
-import { BenefitDetails, BenefitReader } from './benefit-details';
+import { BenefitDetails, BenefitReader, BenefitReference } from './benefit-details';
 import { BuyerLink, BuyerRecord } from './buyer-layout';
 
 function AccessHistory({
   record,
+  benefit,
   locale,
   receiptHref,
 }: {
   record: BuyerEntitlement;
+  benefit: ReturnType<typeof capturedBenefit>;
   locale: string;
   receiptHref: string;
 }) {
@@ -47,9 +48,10 @@ function AccessHistory({
             <div>
               <dt className="text-muted-foreground">{m.order_reference()}</dt>
               <dd className="mt-1">
-                <ResourceIdentifier value={record.orderId} />
+                <ResourceIdentifier full label={m.order_reference()} value={record.orderId} />
               </dd>
             </div>
+            <BenefitReference benefit={benefit} />
             {record.revokeReason !== null && (
               <div>
                 <dt className="text-muted-foreground">{m.entitlements_revoke_code()}</dt>
@@ -105,6 +107,7 @@ export function EntitlementPage({
       history={
         <AccessHistory
           record={record}
+          benefit={benefit}
           locale={locale}
           receiptHref={purchaseHistoryHref(locale, `orders/${record.orderId}`, history)}
         />
@@ -127,9 +130,6 @@ export function EntitlementPage({
               <h2 className="text-xl font-semibold leading-snug">{title}</h2>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
-            {m.order_reference()} <span className="font-mono">{shortenIdentifier(record.orderId)}</span>
-          </p>
           {subject.href && <BuyerLink href={subject.href}>{m.entitlements_subject_link()}</BuyerLink>}
         </div>
       </div>
