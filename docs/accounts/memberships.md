@@ -156,8 +156,8 @@ The signed-in Profile toolbar reopens the active account at the current handle r
 It offers incoming counts for the exact agent Subject only after the native private target read admits it.
 The target read supplies count authority independently of Profile-edit advice. The toolbar receives only the destination.
 
-[Membership and ban acceptance](../areas/accounts.capabilities.md#membership-and-ban-protection) ·
-[Follow counts acceptance](../areas/accounts.capabilities.md#follow-owner-counts)
+[Membership and ban acceptance](../areas/accounts/authority.md#membership-and-ban-protection) ·
+[Follow counts acceptance](../areas/accounts/authority.md#follow-owner-counts)
 
 [lifecycle]: ../../services/kernel/src/access/lifecycle.ts
 [membership-work]: ../../services/kernel/src/access/membership-work.ts

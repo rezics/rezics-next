@@ -32,7 +32,7 @@ this adopted row. Notifications remain the existing replies/mentions/moderation 
 | Private incoming/outgoing counts, canonical reverse support, readiness     | Yes       | Target aggregate, bootstrap, delivery and routes absent            | No count component or endpoint                                     | Seventeen frozen scenarios in `specs/follow-counts-outcomes.test.ts`; `specs/follow-counts-driver.ts` is a contract, not a native driver. Whole outcomes remain unproven. |
 | Identity rekey and terminal count withdrawal with actual receiving custody | Yes       | Local follow purge exists; complete count participant does not     | No follow restore or count lifecycle UI                            | Existing participant delivery does not establish target withdrawal, shared-copy closure or final erasure ACK.                                                             |
 
-The owning [Accounts](../areas/accounts.capabilities.md#follow-owner-counts),
+The owning [Accounts](../areas/accounts/authority.md#follow-owner-counts),
 [Commerce](../areas/commerce.capabilities.md) and [Web](../areas/web.capabilities.md) manifests retain the
 cross-owner outcome debt. `apps/web/tests/library-following.test.ts` and
 `apps/web/tests/native/native-following.host.test.ts` provide existing Following coverage; reading these tests

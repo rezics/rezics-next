@@ -209,8 +209,8 @@ Core’s event-callback prepare, checkpoint and finish operands and History’s 
 operands. The Accounts declaration alone is insufficient. Independent publication and readback
 continue while those operands remain outstanding.
 
-[Public identity acceptance](../areas/accounts.capabilities.md#agent-identity) ·
-[Profile editing acceptance](../areas/accounts.capabilities.md#self-profile)
+[Public identity acceptance](../areas/accounts/authority.md#agent-identity) ·
+[Profile editing acceptance](../areas/accounts/authority.md#self-profile)
 
 [schema]: ../../services/kernel/db/access/schema.sql
 [account-data]: ../../services/kernel/src/access/account-data.ts

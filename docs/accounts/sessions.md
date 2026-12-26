@@ -159,7 +159,7 @@ schema/caller proposal and missing owning interfaces explicitly. It adds no runt
 retention exception or completion flag. Existing client registration and the dedicated two-scope Auth page
 operation client retain their exact party/scope-set contract.
 
-[Credentials and recovery](sign-in.md) · [Account deletion acceptance](../areas/accounts.capabilities.md#terminal-erasure)
+[Credentials and recovery](sign-in.md) · [Account deletion acceptance](../areas/accounts/lifecycle.md#terminal-erasure)
 
 [lifecycle]: ../../services/kernel/src/access/lifecycle.ts
 [authenticate]: ../../services/kernel/src/access/authenticate.ts

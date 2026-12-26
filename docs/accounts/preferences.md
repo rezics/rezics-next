@@ -80,7 +80,7 @@ and bind `KERNEL_RECEIPT_KEYS` from `workerTestEnv` to the child pool before enq
 worker does. Test preloads and parent-pool WeakMap bindings do not reach that child. Erasure fixtures
 use `post.published` as notice authority. A native source-set command cannot return `noEffect` after
 begin registers the seal-guard callback.
-[Notification acceptance](../areas/accounts.capabilities.md#notification-preferences)
+[Notification acceptance](../areas/accounts/lifecycle.md#notification-preferences)
 
 ## Download personal data
 

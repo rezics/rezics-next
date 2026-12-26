@@ -1,6 +1,6 @@
 # Permissions, gates and limits
 
-[Account rules](../accounts.md) · [Native Access][access] · [Permission outcomes](../areas/accounts.capabilities.md#permission-formula)
+[Account rules](../accounts.md) · [Native Access][access] · [Permission outcomes](../areas/accounts/authority.md#permission-formula)
 
 An actor may hold a direct grant, act under an assignment or operate a separate automated account.
 Determine which account authenticated, what the client can request and who granted authority on
@@ -209,7 +209,7 @@ Auth separately limits login, recovery and step-up attempts with native Better A
 atomic `UNLOGGED` counters, and guards signup/recovery with Turnstile. Those controls do not replace kernel write
 budgets. See [rate-limit.ts][auth-rate], [turnstile.ts][turnstile] and [Auth host][auth-host-source].
 
-[Gate acceptance](../areas/accounts.capabilities.md#platform-gates) · [Client consent](clients.md#importer-and-account-wide-consent)
+[Gate acceptance](../areas/accounts/authority.md#platform-gates) · [Client consent](clients.md#importer-and-account-wide-consent)
 
 [access]: ../../services/kernel/src/access/README.md
 [schema]: ../../services/kernel/db/access/schema.sql
