@@ -6596,6 +6596,10 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
             post: {
                 body: {
                     placeId: string;
+                    publishingAs?: {
+                        accountId: string;
+                        grantId: string;
+                    };
                     kind?: "discussion" | "review";
                     question?: true;
                     subjectId?: string;
@@ -6639,6 +6643,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6659,6 +6664,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                             id: import("./model.ts").ThreadId;
                             route: import("./model.ts").Route;
                             authorId: import("./model.ts").ContentId;
+                            publishedByDelegate?: true;
                             kind: 'discussion' | 'review';
                             question?: true;
                             publishedAt?: string;
@@ -6840,6 +6846,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -6861,6 +6868,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -7049,6 +7057,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                 id: import("./model.ts").ThreadId;
                                 route: import("./model.ts").Route;
                                 authorId: import("./model.ts").ContentId;
+                                publishedByDelegate?: true;
                                 kind: 'discussion' | 'review';
                                 question?: true;
                                 publishedAt?: string;
@@ -7171,6 +7180,10 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                 posts: {
                     post: {
                         body: {
+                            publishingAs?: {
+                                accountId: string;
+                                grantId: string;
+                            };
                             visibility?: "draft" | "protected" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence: string;
@@ -7769,6 +7782,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -8793,6 +8807,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                         kind: "discussion" | "review";
                                         title: string | null;
                                         authorId: string;
+                                        publishedByDelegate?: true;
                                         boardId: string;
                                         placeId: string;
                                         subjectIds: string[];
@@ -8810,6 +8825,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                         revisionId: string | null;
                                         state: "current" | "erased";
                                         authorId: string | null;
+                                        publishedByDelegate?: true;
                                         createdAt: string | null;
                                         revisedAt: string | null;
                                     };
@@ -9164,6 +9180,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     sha256: string;
                                     recordedAt: string;
                                     authorId: string;
+                                    publishedByDelegate?: true;
                                     licence: string;
                                     kind: "discussion" | "review";
                                     documentKind: "opening" | "reply";
@@ -9399,6 +9416,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;
@@ -9433,6 +9451,7 @@ export declare function contentRoutes(app: ReturnType<typeof createApp>, depende
                                     id: import("./model.ts").ThreadId;
                                     route: import("./model.ts").Route;
                                     authorId: import("./model.ts").ContentId;
+                                    publishedByDelegate?: true;
                                     kind: 'discussion' | 'review';
                                     question?: true;
                                     publishedAt?: string;

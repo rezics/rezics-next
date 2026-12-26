@@ -77,6 +77,7 @@ export type FeedParentContext = Readonly<{
         id: PostId;
         revisionId: RevisionId;
         createdAt: string;
+        publishedByDelegate?: true;
         author: FeedParentAuthor | null;
         excerpt: string | null;
         language: string | null;
@@ -93,6 +94,7 @@ export type ItemMetadata = Readonly<{
     threadId: ThreadId;
     route: Route;
     authorId: ContentId;
+    publishedByDelegate?: true;
     parentId: PostId | null;
     licence: string;
     subjectIds: readonly ContentId[];
@@ -113,6 +115,7 @@ export type RevisionMetadata = Readonly<{
     threadId: ThreadId;
     route: Route;
     authorId: ContentId;
+    publishedByDelegate?: true;
     licence: string;
     subjectIds: readonly ContentId[];
     boardId: BoardId;
@@ -154,6 +157,7 @@ export type ThreadView = Readonly<{
     id: ThreadId;
     route: Route;
     authorId: ContentId;
+    publishedByDelegate?: true;
     kind: 'discussion' | 'review';
     question?: true;
     publishedAt?: string;
@@ -185,7 +189,12 @@ export type BoardView = Readonly<{
     createdAt: string;
 }>;
 export type BoardRecord = Omit<BoardView, 'community'>;
+export type PublishingAs = Readonly<{
+    accountId: ContentId;
+    grantId: ContentId;
+}>;
 export type ThreadInput = Readonly<{
+    publishingAs?: PublishingAs;
     placeId: ContentId;
     kind?: 'discussion' | 'review';
     question?: true;
@@ -201,6 +210,7 @@ export type ThreadInput = Readonly<{
     poll?: import('./community-poll-store.ts').CommunityPollInput;
 }>;
 export type PostInput = Readonly<{
+    publishingAs?: PublishingAs;
     threadId: ThreadId;
     visibility?: 'published' | 'draft' | 'protected';
     body: unknown;
