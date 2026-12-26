@@ -37,7 +37,11 @@ export const readCollectionChoice = createServerFn({ method: 'GET' })
     if (result.error || !result.data) return null;
     const { collection } = readLibraryResult(result);
     if (collection.id !== data.id) return null;
-    const handle = collection.curator?.handle;
+    if (collection.membershipKind === 'curated' && 'builtinKind' in collection) {
+      if (collection.builtinKind !== 'favorites' || !data.viewer || collection.curatorAccountId !== data.viewer)
+        return null;
+    }
+    const handle = 'curator' in collection ? collection.curator?.handle : null;
     return {
       id: collection.id,
       title: dynamicCollectionTitle(collection, data.locale),
