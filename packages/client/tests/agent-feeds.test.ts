@@ -55,6 +55,31 @@ test('public Home refuses private scope and incomplete account configuration bef
   expect(partial.sent).toHaveLength(0);
 });
 
+test('guest Home can reopen a ready first page and respects current disclosure on return', async () => {
+  const replay = 'guest.opening/+?=%2F';
+  const sources = { discovery: 'ready', following: 'not_requested', continue: 'not_requested' };
+  const page = { asOf, sources, feedItems: [], next: null };
+  const first = { ...page, replay, next: 'more' };
+  const { agent, sent } = host([
+    Response.json(first),
+    Response.json(page),
+    Response.json(first),
+    Response.json({ ...first, sources: { ...sources, discovery: 'preparing' } }),
+  ]);
+  const query = { stream: 'home', kind: 'schema:Book', language: 'en' };
+  const opened = await agent.call('feed_read', query);
+  expect(opened).toMatchObject({ replay, next: 'more' });
+  const returnToPage = { ...query, cursor: replay };
+  expect(await agent.call('feed_read', returnToPage)).toEqual({ stream: 'home', sources, items: [], next: null, asOf });
+  const url = new URL(sent[1]!.url);
+  expect(url.searchParams.get('cursor')).toBe(replay);
+  expect(url.searchParams.get('kind')).toBe(query.kind);
+  expect(sent[1]!.headers.get('accept-language')).toBe('en');
+  expect(sent[1]!.headers.has('authorization')).toBe(false);
+  await expect(agent.call('feed_read', returnToPage)).rejects.toThrow('scope');
+  await expect(agent.call('feed_read', query)).rejects.toThrow('scope');
+});
+
 test('an image-only Subject introduction keeps its exact origin without substituting a catalogue description', async () => {
   const id = crypto.randomUUID();
   const revision = { postId: crypto.randomUUID(), revisionId: crypto.randomUUID() };

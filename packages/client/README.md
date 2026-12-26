@@ -41,11 +41,17 @@ for [curation](../../examples/agents/README.md#curate-a-feed-with-your-own-model
 The `feed_read` tool projects compact previews from one `client.feedItems.get` result. A Subject
 recommendation keeps the Subject destination and the selected Post identity, revision and language.
 The preview can contain only images. The agent receives their count. The tool omits
-viewer actions, votes, progress sessions and parent context. Signed-in pages remain private.
-An authenticated first page can return a private `replay` cursor. Signed-in Home accepts
-`mix: 'explore'` with optional, explicitly selected `focus` terms. The local `feed_tuning_preview`
-applies the same ranking as Web to at most 20 supplied rows. It reports matched signals and
-omissions without making requests. Pass `tail` as `previous` across pages with identical caps.
+viewer actions, votes, progress sessions and parent context. A `read` grant opens anonymous
+Home. A `private` grant opens signed-in Home and Following. Only signed-in Home accepts
+`mix: 'explore'` with optional, explicitly selected `focus` terms. Keep signed-in pages private.
+
+Either grant can receive `replay` on the first page. Pass it as `cursor` with the same reader
+and selection to revisit the original starting point under current access. Use `next` to
+continue. Keep both tokens private.
+
+The local `feed_tuning_preview` applies the same ranking as Web to at most 20 supplied rows.
+It reports matched signals and omissions without making requests. Pass `tail` as `previous`
+across pages with identical caps.
 `feed_configuration_read` and `feed_configuration_preview` require a private grant.
 `feed_configuration_save` requires draft access, a reviewed change, its expected version and a
 fresh idempotency key. It confirms the resulting layout with a fresh owner read. The

@@ -6,9 +6,13 @@ import { CheckIcon, RotateCwIcon } from 'lucide-react';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import { useRecordDefault, type RecordAudience } from './record-audience';
+import { followAudienceHelp, useRecordDefault, type RecordAudience } from './record-audience';
 
 const FollowVisibility = lazy(async () => ({ default: (await import('./follow-visibility')).FollowVisibility }));
+
+export function followCommand(audience: RecordAudience, locale = getLocale()) {
+  return audience === 'public' ? m.library_follow_publicly({}, { locale }) : m.library_follow_privately({}, { locale });
+}
 
 type Props = {
   targetId: string;
@@ -74,15 +78,7 @@ export function FollowAction({
   }
   if ((disabled || locked) && draft !== undefined) setDraft(undefined);
   const editing = !creating && following && !locked;
-  const title = creating || editing ? m.library_follow_visibility({}, options) : label;
-  const labels = {
-    private: m.library_visibility_private({}, options),
-    public: m.library_visibility_public({}, options),
-  };
-  const help = {
-    private: m.library_follow_private_help({}, options),
-    public: m.library_follow_public_help({}, options),
-  };
+  const title = editing ? m.library_follow_manage({}, options) : m.library_follow_visibility({}, options);
   const hold = () => {
     if (creating && !locked) setHeld(audience);
   };
@@ -105,14 +101,14 @@ export function FollowAction({
   }, disabled || !canChoose);
   const choice = draft ?? audience;
   const panelShortcuts = dismissPanel ? { ...secondary, 'aria-keyshortcuts': 'Shift+F10' } : {};
-  const showAudience = creating && (audience === 'public' || retry || !allowPublic);
-  const directLabel = showAudience ? `${label} · ${labels[audience]}` : label;
+  const showAudience = creating && (audience === 'public' || retry || !allowPublic || !!panelTarget);
+  const directLabel = showAudience && !pending ? followCommand(audience, locale) : label;
   // A named destination can manage its own edge. Delete-only recovery and sealed retries stay direct.
   const manage = editing && !!panelTarget && !renderMenu;
   const choose = chooseAudience && creating && canChoose;
   const opensDialog = manage || manageOnly || choose;
   const actionName = manage ? m.library_following({}, options) : choose ? label : directLabel;
-  const description = opensDialog ? title : creating ? help[audience] : undefined;
+  const description = opensDialog ? title : creating ? followAudienceHelp(locale)[audience] : undefined;
   const direct = (
     <Button
       onPointerDownCapture={hold}
@@ -134,9 +130,6 @@ export function FollowAction({
       {retry && <RotateCwIcon aria-hidden />}
       {manage && <CheckIcon aria-hidden />}
       {actionName}
-      {creating && !choose && !showAudience && panelTarget && (
-        <span className="font-normal text-muted-foreground">· {labels[audience]}</span>
-      )}
       {context && <span className="sr-only">— {context}</span>}
     </Button>
   );
@@ -186,7 +179,7 @@ export function FollowAction({
           disabled={disabled}
           onClick={() => commit(choice)}
         >
-          {label} · {labels[choice]}
+          {followCommand(choice, locale)}
         </Button>
       </div>
     </>

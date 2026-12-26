@@ -67,7 +67,9 @@ test('the editor and preview cannot reuse or disclose a full result window', asy
   expect(editor).toMatchObject({ discovery: { status: 'ready', page: { hits: [], next: null } } });
   expect(editor.typeChoices).toHaveLength(discoveryExample.kinds.values.length);
   const full = await app.read(input, context);
-  expect(bodies[2]).toMatchObject({ text: 'Mira', limit: 10 });
+  expect(bodies[2]).toMatchObject({ text: 'Mira', limit: 10, representation: 'discovery-v1', descriptions: true });
+  expect(bodies[2]).not.toHaveProperty('properties');
+  expect(full.yearProperties.length).toBeGreaterThan(0);
   expect(full.discovery).toMatchObject({ status: 'ready', page: { hits: discoveryExample.hits, next: 'next-window' } });
   expect(bodies).toHaveLength(3);
 });

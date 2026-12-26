@@ -2,7 +2,7 @@ import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { GlobeIcon, LockKeyholeIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import type { RecordAudience } from './record-audience';
+import { followAudienceHelp, type RecordAudience } from './record-audience';
 
 export function FollowAudienceChoices({
   locale,
@@ -10,22 +10,21 @@ export function FollowAudienceChoices({
   select,
   disabled,
   allowPublic = true,
+  profileCollections = null,
 }: {
   locale: Locale;
   value: RecordAudience;
   select: (value: RecordAudience) => void;
   disabled: boolean;
   allowPublic?: boolean;
+  profileCollections?: boolean | null;
 }) {
   const options = { locale };
   const labels = {
     private: m.library_visibility_private({}, options),
     public: m.library_visibility_public({}, options),
   };
-  const help = {
-    private: m.library_follow_private_help({}, options),
-    public: m.library_follow_public_help({}, options),
-  };
+  const help = followAudienceHelp(locale, profileCollections);
   return (
     <RadioGroup
       className="gap-1"

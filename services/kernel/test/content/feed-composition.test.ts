@@ -14,6 +14,7 @@ import { createNativeFeedPorts, selectFollowedActivities } from '../../src/conte
 import { bindContentApplication, tryContentApplication } from '../../src/content/adapters/bind.ts';
 import { AuthenticationError } from '../../src/access/contract/authentication.ts';
 import { createFeedReads } from '../../src/content/feed.ts';
+import { createFeedApplication } from '../../src/content/application/index.ts';
 import { createFeedActivityStore } from '../../src/content/feed-activity.ts';
 import { SubjectSummarySchema } from '../../src/semantic/contract/index.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation } from '../../src/semantic/summaries.ts';
@@ -87,6 +88,47 @@ test('default composition installs and retains real suppliers once before IO', a
   } finally {
     restore(previous, feed);
   }
+});
+
+test('guest Home seals the initial key separately from the native continuation and binds the selection', async () => {
+  const actor = { kind: 'anonymous' } as const;
+  const installed = tryFeedCapabilities();
+  const capabilities = composeContentFeed();
+  if (!installed) unbindFeedCapabilities();
+  const requests: unknown[] = [];
+  const ports = createNativeFeedPorts(
+    {
+      ...dependencies,
+      async discovery(_principal, request, context) {
+        const opening = context.feedIntroductions?.opening;
+        requests.push([request.cursor, opening?.after]);
+        opening?.onFirst?.('first-raw-key');
+        return {
+          hits: [],
+          kinds: { values: [], next: null },
+          next: 'native-next',
+          as_of: dependencies.clock().toISOString(),
+        };
+      },
+    },
+    () => actor,
+    capabilities,
+  );
+  const app = createFeedApplication(ports);
+  const list = (cursor?: string, kind?: string) =>
+    app.list(actor, { ...(cursor && { cursor }), ...(kind && { kind }) }, Date.now() + 30_000, ['en']);
+  const page = await list();
+  expect(page.replay).toBeTruthy();
+  expect(page.replay).not.toContain('first-raw-key');
+  expect(page.next).toBeTruthy();
+  expect((await list(page.next!)).replay).toBeUndefined();
+  expect((await list(page.replay)).replay).toBeUndefined();
+  await expect(list(page.replay, 'schema:Book')).rejects.toMatchObject({ code: 'invalid_cursor' });
+  expect(requests).toEqual([
+    [undefined, undefined],
+    ['native-next', undefined],
+    [undefined, 'first-raw-key'],
+  ]);
 });
 
 test('native ports retain one supplied producer set and forward live operands unchanged', async () => {

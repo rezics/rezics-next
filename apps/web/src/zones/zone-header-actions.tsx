@@ -27,7 +27,7 @@ function ZoneFollow({ entry, following, visibility, openOptions }: FollowActionP
       aria-keyshortcuts={options ? 'Shift+F10' : undefined}
       disabled={entry.disabled}
       focusableWhenDisabled
-      aria-description={!following && options && entry.label !== m.library_follow() ? entry.label : undefined}
+      aria-description={manage ? m.library_follow_manage() : undefined}
       aria-haspopup={manage ? 'dialog' : undefined}
       onClick={(event) => (manage ? openOptions?.(event.currentTarget) : entry.onSelect())}
     >
@@ -36,8 +36,6 @@ function ZoneFollow({ entry, following, visibility, openOptions }: FollowActionP
           <Check aria-hidden />
           {m.library_following()}
         </>
-      ) : options ? (
-        m.library_follow()
       ) : (
         entry.label
       )}
