@@ -961,7 +961,9 @@ export function createDefaultDiscoverySearch(
               const home = defaultHomeDiscoveryPlan(registry);
               if (
                 !home ||
-                plan.sort !== 'name' ||
+                plan.feedIntroductions !== home.feedIntroductions ||
+                plan.sort !== home.sort ||
+                plan.descendingId !== home.descendingId ||
                 plan.text ||
                 request.realmId ||
                 request.kindPage ||

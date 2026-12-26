@@ -91,7 +91,7 @@ function routed(id: string): number {
 }
 
 export async function accountUpdateAuthorization(
-  deps: KnowledgeDependencies,
+  deps: Pick<KnowledgeDependencies, 'pool' | 'access'>,
   actor: Actor,
   ownerId: string,
   context: KnowledgeCommandContext,

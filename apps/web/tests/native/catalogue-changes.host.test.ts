@@ -5,7 +5,6 @@ import type { Page } from 'playwright';
 import { expect as pageExpect } from 'playwright/test';
 import { m } from '../../src/paraglide/messages.js';
 import { languageName } from '../../src/subject/language.ts';
-import { valueExplanationHref } from '../../src/features/catalogue/value-explanation.ts';
 import { startCatalogueChangesFixture, type CatalogueChangesFixture } from './catalogue-changes-fixture.ts';
 
 let fixture: CatalogueChangesFixture;
@@ -33,7 +32,7 @@ async function replaceTermsName(page: Page, name: string): Promise<void> {
 }
 
 test('the served Changes route explains native terms and recorded adoption independently of the current reading', async () => {
-  const { stack, auth, id, label, path, selected } = fixture;
+  const { stack, auth, id, path, selected } = fixture;
   const signedIn = await auth.signIn('alice');
   expect(signedIn.url).toStartWith(stack.web);
   expect((await signedIn.requestHeaders()).every((headers) => !headers.has('authorization'))).toBe(true);
@@ -137,6 +136,7 @@ test('the served Changes route explains native terms and recorded adoption indep
   await explain(page, fixture.firstProposal);
   await pageExpect(changes.getByText(m.changes_proposal_detail())).toBeVisible();
   await pageExpect(changes.getByText(m.value_not_selected())).toBeVisible();
+  await pageExpect(changes.getByRole('link', { name: m.value_why() })).toHaveCount(0);
 
   await explain(page, fixture.secondAdoption);
   await pageExpect(
@@ -203,16 +203,20 @@ test('the served Changes route explains native terms and recorded adoption indep
     );
   expect(served.some((request) => request.url.startsWith(detailPath))).toBe(true);
 
-  await page.goto(
-    `${stack.web}${valueExplanationHref({ id, title: label, property: 'schema:url', statement: selected.id }, 'en')}`,
-    { waitUntil: 'domcontentloaded' },
-  );
-  await hydrate(page);
-  const why = page.locator('[data-slot="value-explanation"]');
+  await explain(page, fixture.secondProposal);
+  const evidence = changes.getByRole('link', { name: m.value_why() });
+  await evidence.focus();
+  const [reading] = await Promise.all([page.context().waitForEvent('page'), evidence.press('Enter')]);
+  await hydrate(reading);
+  const why = reading.locator('[data-slot="value-explanation"]');
+  await pageExpect(why.getByRole('link', { name: 'https://example.test/evidence' })).toBeVisible();
+  expect(new URL(reading.url()).searchParams.get('statement')).toBe(fixture.secondCandidate);
   await pageExpect(why.getByRole('heading', { name: m.value_why(), exact: true })).toBeVisible();
   await pageExpect(why.getByText(selected.content)).toBeVisible();
   await pageExpect(why.getByText(m.changes_proposal_detail())).toBeVisible();
   await pageExpect(why.getByText(m.context_selected())).toBeVisible();
   await pageExpect(why.getByText(m.changes_terms())).toHaveCount(0);
   await pageExpect(why.getByRole('link', { name: m.changes_title(), exact: true })).toBeVisible();
+  await reading.close();
+  await pageExpect(changes.getByText(m.changes_proposal_live())).toBeVisible();
 }, 900_000);

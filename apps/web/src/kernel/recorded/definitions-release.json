@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:9c47d5aa4bb39aa450d0216dac78146a62991543d810e7d03a9de6d6cb1cfca2",
+  "digest": "sha256:b3cdd5019d00a46b4baceb8143f675394c2485a4e8ea4bcd34ff9afce804b3b6",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -19,6 +19,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -68,6 +69,7 @@
         "mappings": ["wd:Q95074"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:characterAge",
           "rezics:characterBirthday",
@@ -567,6 +569,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:arcPart",
@@ -823,6 +826,7 @@
         "coverRatio": "5:7",
         "properties": [
           "foaf:focus",
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -888,6 +892,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:distributedOn",
@@ -962,6 +967,7 @@
         "mappings": ["wd:Q5"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -1022,6 +1028,7 @@
         "mappings": ["wd:Q219239"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:distributedOn",
@@ -1816,6 +1823,7 @@
         "mappings": [],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -1878,6 +1886,7 @@
         "properties": [
           "bf:hasPart",
           "marcrel:fds",
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -1968,6 +1977,7 @@
         "mappings": ["wd:Q43229"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2029,6 +2039,7 @@
         "mappings": ["wd:Q1238720"],
         "coverRatio": "5:7",
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -2177,6 +2188,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -2253,6 +2265,7 @@
         "mappings": [],
         "bases": ["schema:Organization", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2301,6 +2314,7 @@
         "mappings": ["wd:Q5057302"],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -2383,6 +2397,7 @@
         "mappings": ["wd:Q108041547"],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -2471,6 +2486,7 @@
         "mappings": ["wd:Q815341"],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2520,6 +2536,7 @@
         "mappings": [],
         "bases": ["schema:Place", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2563,6 +2580,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2608,6 +2626,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2651,6 +2670,7 @@
         "mappings": ["wd:Q34379"],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2692,6 +2712,7 @@
         "mappings": [],
         "bases": ["schema:Event", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2739,6 +2760,7 @@
         "mappings": [],
         "bases": ["schema:Place", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2782,6 +2804,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2814,6 +2837,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:distributedOn",
@@ -2871,6 +2895,7 @@
         "mappings": [],
         "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2914,6 +2939,7 @@
         "mappings": [],
         "bases": ["schema:AdministrativeArea", "schema:Place", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -2957,6 +2983,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -3002,6 +3029,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alphaMode",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
@@ -3202,6 +3230,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alphaMode",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
@@ -3402,6 +3431,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:editorialNote",
@@ -3464,6 +3494,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -3585,6 +3616,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -3708,6 +3740,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:distributedOn",
@@ -3773,6 +3806,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:documentation",
@@ -3820,6 +3854,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:culturalImpact",
           "rezics:distributedOn",
@@ -3888,6 +3923,7 @@
         "mappings": [],
         "bases": ["schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:background",
           "rezics:benchmarkMethod",
           "rezics:benchmarkMetric",
@@ -4112,6 +4148,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4178,6 +4215,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4244,6 +4282,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4310,6 +4349,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4376,6 +4416,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4444,6 +4485,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4512,6 +4554,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4580,6 +4623,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4648,6 +4692,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4713,6 +4758,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4780,6 +4826,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -4847,6 +4894,7 @@
         "mappings": [],
         "bases": ["schema:CreativeWork", "schema:Thing"],
         "properties": [
+          "rezics:aboutPost",
           "rezics:alternativeSetting",
           "rezics:alternativeVersion",
           "rezics:artbookCounterpart",
@@ -5622,7 +5670,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.37" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.38" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {

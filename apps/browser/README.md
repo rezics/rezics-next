@@ -16,7 +16,7 @@ window with sample files, sites and connections. [Reference decisions](../../ref
 map each journey to its sources and remaining platform checks.
 
 The [worker](src/agent/worker.js) handles browser events without the page UI. Vault runs in its own
-[component](../vault/README.md#rezics-browser). They exchange approved destinations through the
+[component](../vault/development.md#rezics-browser). They exchange approved destinations through the
 [workspace contract](../../packages/browser-contract/src/workspace.ts). Native bridges, packaging
 and Chromium patches live in [browser](../../browser). Keep permissions and identity separate
 when sharing interface code.

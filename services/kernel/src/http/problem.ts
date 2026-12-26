@@ -33,6 +33,7 @@ import {
 } from '../command/command.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import { PlatformClosedError, RealmLastOwnerError } from '../access/contract/errors.ts';
+import { SubjectIdentityUnavailableError } from '../library/contract/presentation.ts';
 import {
   SubjectProjectionPreparingError,
   SubjectSourceDisclosureChangedError,
@@ -180,6 +181,10 @@ export function problemResponse(
     code = 'platform_closed';
   } else if (error instanceof RealmLastOwnerError) {
     code = 'realm_last_owner';
+  } else if (error instanceof SubjectIdentityUnavailableError) {
+    code = 'partition_unavailable';
+    headers.set('retry-after', '1');
+    headers.set('cache-control', 'private, no-store');
   } else if (error instanceof SubjectProjectionPreparingError || error instanceof SubjectSourceDisclosureChangedError) {
     code = 'semantic_not_ready';
     headers.set('retry-after', '1');

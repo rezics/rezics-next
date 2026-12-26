@@ -1,9 +1,11 @@
-import type {
-  BenchmarkPage,
-  BenchmarkQuery,
-  BenchmarkReport,
-  BenchmarkReportComparison,
-} from '@rezics/document/benchmarks';
+import { catalogueWebUrl } from '@rezics/definitions/contract';
+import {
+  conflictingFields,
+  type BenchmarkObservation,
+  type BenchmarkReport,
+  type BenchmarkReportComparison,
+  type BenchmarkReportQuery,
+} from '@rezics/document/benchmark-reports';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
@@ -15,12 +17,9 @@ import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels, type Labels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
 import { DirectoryControls, DirectoryLookups } from './directory-controls';
-import { ShareComparison } from './directory';
-import { originName, Remove, SourceLink } from './evidence';
-import { openBenchmark, restoreDirectoryLink, returnedChoices } from './navigation';
+import { originName, Remove, CopyBenchmarkLink, SourceLink } from './evidence-controls';
+import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { columns, date, heading, help, href, link, number, row, type Send } from './shared';
-
-type Observation = BenchmarkReport['results'][number];
 
 function direction(report: BenchmarkReport) {
   return report.lowerIsBetter === undefined
@@ -31,27 +30,35 @@ function direction(report: BenchmarkReport) {
 }
 
 function precision(score: number) {
-  return score.toLocaleString(getLocale(), { maximumSignificantDigits: 15 });
+  return score.toLocaleString(getLocale(), { maximumSignificantDigits: 17 });
 }
 
-function Score({ result, unit }: { result: Observation | undefined; unit: string }) {
+function Score({ result, unit }: { result: BenchmarkObservation | undefined; unit: string }) {
   return result ? (
     <span className="grid min-w-0 gap-0.5 tabular-nums">
       <strong className="text-lg font-semibold">
         {precision(result.score)} <bdi>{unit}</bdi>
       </strong>
       <span className={help}>
-        {m.benchmark_samples()} {number(result.samples)}
+        {m.benchmark_samples()}{' '}
+        {result.samples === undefined ? (
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">{m.benchmark_not_reported()}</span>
+          </>
+        ) : (
+          number(result.samples)
+        )}
       </span>
     </span>
   ) : (
-    <span className="block" aria-label={m.benchmark_not_reported()}>
-      —
-    </span>
+    <span className={'block ' + help}>{m.benchmark_not_reported()}</span>
   );
 }
 
 function Attribution({ report }: { report: BenchmarkReport }) {
+  const citation = catalogueWebUrl(report.citation?.trim());
+  const linkedCitation = citation?.protocol === 'https:';
   return (
     <div className="grid min-w-0 gap-1">
       <p className={help}>
@@ -59,11 +66,12 @@ function Attribution({ report }: { report: BenchmarkReport }) {
         <time dateTime={report.createdAt}>{date(report.createdAt)}</time>
         {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
       </p>
-      {report.citation && (
+      {report.citation && !linkedCitation && (
         <p className="text-sm">
           <bdi>{report.citation}</bdi>
         </p>
       )}
+      {linkedCitation && citation.href !== catalogueWebUrl(report.source)?.href && <SourceLink url={citation.href} />}
       <SourceLink url={report.source} />
     </div>
   );
@@ -79,7 +87,7 @@ function useReportLabels(reports: BenchmarkReport[], selected?: string) {
 }
 
 type DirectoryProps = {
-  query: BenchmarkQuery;
+  query: BenchmarkReportQuery;
   reports: BenchmarkReport[];
   refresh: () => void;
   refreshing: boolean;
@@ -106,6 +114,7 @@ export function ReportDirectory({
   setFirst,
 }: DirectoryProps) {
   const router = useRouter();
+  const directory = { ...query, view: 'reports' as const };
   const scope = query.subjectId ?? query.releaseId;
   const labels = useReportLabels(reports, scope);
   const selectedHere = reports.find((item) => item.id === first);
@@ -129,7 +138,7 @@ export function ReportDirectory({
     });
   const restore = useCallback(
     (link: HTMLAnchorElement | null) => {
-      restoreDirectoryLink(router, accountId, returned, link);
+      restoreBenchmarkLink(router, accountId, returned, link);
     },
     [router, accountId, returned],
   );
@@ -147,7 +156,7 @@ export function ReportDirectory({
         </div>
       )}
       <DirectoryControls
-        query={query}
+        query={directory}
         canPublish={canPublish}
         refresh={() => {
           refresh();
@@ -155,7 +164,7 @@ export function ReportDirectory({
         }}
         refreshing={refreshing || pinned.isFetching}
       />
-      <DirectoryLookups query={query} canPublish={canPublish} />
+      <DirectoryLookups query={directory} canPublish={canPublish} />
       {first ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
           <a
@@ -236,7 +245,9 @@ export function ReportDirectory({
               <ul className="col-span-full min-w-0 divide-y divide-border/60 @3xl:col-span-1">
                 {results.map((result) => (
                   <li key={result.releaseId} className="flex min-w-0 items-baseline justify-between gap-3 py-1">
-                    <SubjectLink id={result.releaseId} labels={labels} />
+                    <div className="min-w-0">
+                      <SubjectLink id={result.releaseId} labels={labels} />
+                    </div>
                     <span className="max-w-[48%] shrink-0 text-right font-semibold tabular-nums">
                       {precision(result.score)} <bdi>{report.unit}</bdi>
                     </span>
@@ -303,17 +314,68 @@ function difference(delta: number, unit: string) {
   );
 }
 
+function Finding({
+  item,
+  first,
+  second,
+  unit,
+}: {
+  item: BenchmarkReportComparison['rows'][number];
+  first: BenchmarkObservation;
+  second: BenchmarkObservation;
+  unit: string;
+}) {
+  if (item.repeated === 'duplicate') return m.benchmark_duplicate();
+  if (item.repeated === 'conflict') {
+    const fields = conflictingFields(first, second).map((field) =>
+      field === 'score' ? m.benchmark_score() : m.benchmark_samples(),
+    );
+    return (
+      <>
+        <span className={help}>{fields.join(' · ')}</span>
+        {m.benchmark_conflicting()}
+      </>
+    );
+  }
+  if (item.delta === undefined && (first.samples === undefined) !== (second.samples === undefined))
+    return (
+      <>
+        <span className={help}>
+          {first.samples === undefined ? 'A' : 'B'} · {m.benchmark_samples()}
+        </span>
+        {m.benchmark_not_reported()}
+      </>
+    );
+  return (
+    <>
+      <span className={help}>B − A</span>
+      {item.delta === undefined ? '—' : difference(item.delta, unit)}
+    </>
+  );
+}
+
 function ReportComparison({
+  accountId,
   first,
   second,
   comparison,
   labels,
 }: {
+  accountId: string | null;
   first: BenchmarkReport;
   second: BenchmarkReport;
   comparison: BenchmarkReportComparison;
   labels: Labels;
 }) {
+  const router = useRouter();
+  const returned = returnedChoices(router, accountId, 'benchmark-comparison');
+  const open: MouseEventHandler<HTMLAnchorElement> = (event) => openBenchmark(router, event, accountId);
+  const reportLink = (report: BenchmarkReport, placement: 'publisher' | 'citation') => ({
+    href: href({ view: 'reports', id: report.id }),
+    'data-history-return-key': placement + '-' + report.id,
+    ref: (node: HTMLAnchorElement | null) => restoreBenchmarkLink(router, accountId, returned, node),
+    onClick: open,
+  });
   const compatible = !comparison.mismatches.length;
   const reports = [first, second];
   const side = (index: number) => (index === 0 ? 'A' : 'B');
@@ -331,14 +393,14 @@ function ReportComparison({
       <div className={row + ' justify-between'}>
         <PageHeading>{m.benchmark_compare_reports()}</PageHeading>
         {first.visibility === 'public' && second.visibility === 'public' && (
-          <ShareComparison address={href({ view: 'reports', id: first.id, against: second.id })} />
+          <CopyBenchmarkLink address={href({ view: 'reports', id: first.id, against: second.id })} />
         )}
       </div>
       {compatible && <Method report={first} labels={labels} />}
       <div className="grid grid-cols-2 gap-3">
         {reports.map((report, index) => (
           <div key={report.id} className="min-w-0">
-            <a className={link + ' underline'} href={href({ view: 'reports', id: report.id })}>
+            <a className={link + ' underline'} {...reportLink(report, 'publisher')}>
               {side(index)} · <bdi>{report.publisher}</bdi>
             </a>
             <p className={help}>
@@ -362,46 +424,43 @@ function ReportComparison({
         </p>
       )}
       <ul className="divide-y border-y">
-        {comparison.rows.map((item) => (
-          <li
-            key={item.releaseId}
-            className="grid min-w-0 grid-cols-3 items-baseline gap-x-3 gap-y-1 py-3 @2xl:grid-cols-[1.35fr_1fr_1fr_1fr]"
-          >
-            <div className="col-span-full @2xl:col-span-1 [&>a]:text-base [&>a]:font-semibold">
-              <SubjectLink id={item.releaseId} labels={labels} />
-            </div>
-            <div>
-              <span className={help}>A</span>
-              <Score result={first.results.find((r) => r.releaseId === item.releaseId)} unit={first.unit} />
-            </div>
-            <div>
-              <span className={help}>B</span>
-              <Score result={second.results.find((r) => r.releaseId === item.releaseId)} unit={second.unit} />
-            </div>
-            <div className="grid gap-0.5 text-sm">
-              {item.repeated ? (
-                item.repeated === 'duplicate' ? (
-                  m.benchmark_duplicate()
-                ) : (
-                  m.benchmark_conflicting()
-                )
-              ) : (
-                <>
-                  <span className={help}>B − A</span>
-                  {item.delta === undefined ? '—' : difference(item.delta, first.unit)}
-                </>
+        {comparison.rows.map((item) => {
+          const a = first.results.find((r) => r.releaseId === item.releaseId);
+          const b = second.results.find((r) => r.releaseId === item.releaseId);
+          return (
+            <li
+              key={item.releaseId}
+              className="grid min-w-0 grid-cols-2 items-baseline gap-x-3 gap-y-1 py-3 @2xl:grid-cols-[1.35fr_1fr_1fr_1fr]"
+            >
+              <div className="col-span-full @2xl:col-span-1 [&>a]:text-base [&>a]:font-semibold">
+                <SubjectLink id={item.releaseId} labels={labels} />
+              </div>
+              <div>
+                <span className={help}>A</span>
+                <Score result={a} unit={first.unit} />
+              </div>
+              <div>
+                <span className={help}>B</span>
+                <Score result={b} unit={second.unit} />
+              </div>
+              {a && b && compatible && (
+                <div className="col-span-full flex flex-wrap items-baseline gap-x-2 text-sm @2xl:col-span-1 @2xl:grid @2xl:gap-0.5">
+                  <Finding item={item} first={a} second={b} unit={first.unit} />
+                </div>
               )}
-            </div>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
-      <p className={help}>{m.benchmark_difference_help()}</p>
+      {(comparison.betweenReleases !== undefined || comparison.rows.some((item) => item.delta !== undefined)) && (
+        <p className={help}>{m.benchmark_difference_help()}</p>
+      )}
       <section className="grid min-w-0 gap-2">
         <h2 className={heading}>{m.subject_sources()}</h2>
         <div className={columns}>
           {reports.map((report, index) => (
             <div key={report.id} className="min-w-0">
-              <a className={link + ' underline'} href={href({ view: 'reports', id: report.id })}>
+              <a className={link + ' underline'} {...reportLink(report, 'citation')}>
                 {side(index)} · {m.benchmark_report()}
               </a>
               <Attribution report={report} />
@@ -414,25 +473,38 @@ function ReportComparison({
 }
 
 export function ReportDetail({
+  accountId,
   reports,
   comparison,
   send,
   locked,
 }: {
+  accountId: string | null;
   reports: BenchmarkReport[];
-  comparison: BenchmarkPage['comparison'];
+  comparison: BenchmarkReportComparison | undefined;
   send: Send | null;
   locked: boolean;
 }) {
   const labels = useReportLabels(reports);
   const first = reports[0]!;
   if (comparison)
-    return <ReportComparison first={first} second={reports[1]!} comparison={comparison} labels={labels} />;
+    return (
+      <ReportComparison
+        accountId={accountId}
+        first={first}
+        second={reports[1]!}
+        comparison={comparison}
+        labels={labels}
+      />
+    );
   return (
     <>
       <div className={row + ' justify-between'}>
         <PageHeading>{m.benchmark_report()}</PageHeading>
-        {first.owned && send && <Remove report id={first.id} locked={locked} send={send} />}
+        <div className={row}>
+          {first.visibility === 'public' && <CopyBenchmarkLink address={href({ view: 'reports', id: first.id })} />}
+          {first.owned && send && <Remove report id={first.id} locked={locked} send={send} />}
+        </div>
       </div>
       <Method report={first} labels={labels} />
       <Attribution report={first} />
@@ -440,12 +512,13 @@ export function ReportDetail({
         <h2 className={heading}>{m.benchmark_report_scores()}</h2>
         <ul className="divide-y border-y">
           {first.results.map((result) => (
-            <li
-              key={result.releaseId}
-              className="flex items-center justify-between gap-3 py-2 text-right [&>a]:text-left [&>a]:text-base"
-            >
-              <SubjectLink id={result.releaseId} labels={labels} />
-              <Score result={result} unit={first.unit} />
+            <li key={result.releaseId} className="flex min-w-0 items-center justify-between gap-3 py-2">
+              <div className="min-w-0 [&>a]:text-base">
+                <SubjectLink id={result.releaseId} labels={labels} />
+              </div>
+              <div className="max-w-[48%] shrink-0 text-right">
+                <Score result={result} unit={first.unit} />
+              </div>
             </li>
           ))}
         </ul>

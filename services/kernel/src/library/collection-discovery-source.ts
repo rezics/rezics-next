@@ -6,7 +6,7 @@ import { FollowCountUnavailableError } from './follow-count-target.ts';
 import { readFollowCountHealthObservation, type FollowCountHealthObservation } from './follow-count-health.ts';
 import { readCollectionDiscoveryFollowCounts } from './adapters/follow-count-discovery.ts';
 import { readDiscoverySubjectMembership } from './collection-discovery-context.ts';
-import { readPartition, readPartitions, type Partition } from '../partition/partition.ts';
+import { readNativePartitionCoverage, readPartition, readPartitions, type Partition } from '../partition/partition.ts';
 import { PARTITIONS, partitionOf, routeOf } from '../route/route.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import selectedOutput from './collection-source-output-head.sql';
@@ -62,6 +62,11 @@ export type CollectionDiscoveryCensus = Readonly<{
   reason: 'native_collection_population_evidence_unavailable';
 }>;
 export type CollectionDiscoverySource = Readonly<{
+  /** Current metadata without Subject or popularity operands. No shared source means separate reads. */
+  readSelection?(
+    groups: ReadonlyMap<number, readonly CollectionDiscoveryKey[]>,
+    context: CollectionDiscoveryReadContext,
+  ): Promise<ReadonlyMap<number, CollectionDiscoverySnapshot> | undefined>;
   /** Unfiltered empty-key observations in request order, including unavailable homes. */
   readEmpty?(partitions: readonly number[]): Promise<readonly CollectionDiscoverySnapshot[]>;
   /** Only homes whose first unfiltered raw page is empty at the returned stamp. */
@@ -118,6 +123,24 @@ function keyIn(partition: number, key: CollectionDiscoveryKey) {
 }
 function compare(a: CollectionDiscoveryKey, b: CollectionDiscoveryKey) {
   return a.route - b.route || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+function requested(partition: number, ids: readonly CollectionDiscoveryKey[]) {
+  partitionKey(partition);
+  if (ids.length > 100) throw new RangeError('Collection discovery reads at most 100 keys');
+  for (const key of ids) keyIn(partition, key);
+  return [...new Map(ids.map(({ route, id }) => [id, { route, id }])).values()].sort(compare);
+}
+
+async function readKeys(client: AccessClient, keys: readonly CollectionDiscoveryKey[]) {
+  if (!keys.length) return [];
+  const { rows } = await client.query<Row>(
+    `SELECT ${metadata} FROM unnest($1::integer[],$2::uuid[],$3::integer[]) AS k(route,id,home)
+     JOIN library.collection c ON c.route=k.route AND c.collection_id=k.id
+     WHERE c.route >= k.home*16 AND c.route < (k.home+1)*16`,
+    [keys.map((key) => key.route), keys.map((key) => key.id), keys.map((key) => partitionOf(key.route))],
+  );
+  return rows;
 }
 
 async function item(client: AccessClient, key: CollectionDiscoveryKey, row?: Row): Promise<CollectionDiscoveryItem> {
@@ -238,6 +261,40 @@ export function publicCollectionDiscoverySource({ pool }: { pool: Pool }): Colle
     }
   }
   return {
+    async readSelection(groups, context) {
+      if (groups.size > 100) throw new RangeError('Collection discovery reads at most 100 partitions');
+      const requestedKeys = new Map<number, CollectionDiscoveryKey[]>();
+      let remaining = 100;
+      for (const [partition, ids] of groups) {
+        if (ids.length > remaining) throw new RangeError('Collection discovery reads at most 100 keys');
+        remaining -= ids.length;
+        requestedKeys.set(partition, requested(partition, ids));
+      }
+      return withReadTransaction(
+        pool,
+        async (connection) => {
+          const client = deadlineClient(connection, context.deadline);
+          if (!(await readNativePartitionCoverage(client))) return;
+          const owners = await readPartitions(client, [...requestedKeys.keys()]);
+          const stamps = new Map(owners.map((owner) => [owner.partitionNo, discoveryStamp(owner)]));
+          const keys = [...requestedKeys].flatMap(([partition, ids]) => (stamps.get(partition) ? ids : []));
+          const byId = new Map((await readKeys(client, keys)).map((row) => [row.id, row]));
+          const observations = new Map<number, CollectionDiscoverySnapshot>();
+          for (const [partition, ids] of requestedKeys) {
+            const stamp = stamps.get(partition);
+            if (!stamp) {
+              observations.set(partition, { status: 'unavailable', reason: 'native_partition_unavailable' });
+              continue;
+            }
+            const items: CollectionDiscoveryItem[] = [];
+            for (const key of ids) items.push(await item(client, key, byId.get(key.id)));
+            observations.set(partition, { status: 'available', stamp, items });
+          }
+          return observations;
+        },
+        context.deadline,
+      );
+    },
     async readEmptyFirstPages(partitions) {
       if (partitions.length > 100) throw new RangeError('Collection discovery reads at most 100 partitions');
       for (const partition of partitions) partitionKey(partition);
@@ -271,22 +328,8 @@ export function publicCollectionDiscoverySource({ pool }: { pool: Pool }): Colle
       });
     },
     async read(partition, ids, query, context) {
-      partitionKey(partition);
-      if (ids.length > 100) throw new RangeError('Collection discovery reads at most 100 keys');
-      for (const key of ids) keyIn(partition, key);
-      const keys = [...new Map(ids.map(({ route, id }) => [id, { route, id }])).values()].sort(compare);
-      return snapshot(partition, query, context, async (client) => {
-        if (!keys.length) return { keys, rows: [] };
-        const rows = (
-          await client.query<Row>(
-            `SELECT ${metadata} FROM unnest($1::integer[],$2::uuid[]) AS k(route,id)
-             JOIN library.collection c ON c.route=k.route AND c.collection_id=k.id
-             WHERE c.route >= $3*16 AND c.route < ($3+1)*16`,
-            [keys.map((key) => key.route), keys.map((key) => key.id), partition],
-          )
-        ).rows;
-        return { keys, rows };
-      });
+      const keys = requested(partition, ids);
+      return snapshot(partition, query, context, async (client) => ({ keys, rows: await readKeys(client, keys) }));
     },
     async page(partition, after, limit, query, context) {
       partitionKey(partition);

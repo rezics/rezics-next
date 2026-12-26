@@ -1,7 +1,8 @@
 import type { MenuEntry } from '@rezics/ui/menu';
 import { savedPostSource } from '../../favorites/post';
 import type { ReactNode } from 'react';
-import { Folders } from 'lucide-react';
+import { FileText, Folders } from 'lucide-react';
+import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import {
@@ -21,8 +22,8 @@ import { homeFeedReaction, homeFeedReactionStatus, homeNativeReactionAdviceInsta
 import { admittedFeedWorkId } from './home-work-library/contract';
 import { HomeWorkLibraryAction } from './home-work-library/view';
 import { feedPostByline } from './card-attribution';
-import { feedReviewDetails } from './card-presentation';
-import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
+import { feedPostRevision, feedReviewDetails } from './card-presentation';
+import { ThreadCardMenu, ThreadCardSave } from './thread-card-menu';
 
 /** Consume only the generated feed contract. No invented reaction fields and no per-row point reads. */
 type CardProps = {
@@ -47,7 +48,7 @@ function threadProps({ item, locale, signedIn, origin }: CardProps) {
   };
 }
 
-export function HomeFeedHeader({
+export function HomeFeedMenu({
   tuning = [],
   verification,
   sourceIsCurrent,
@@ -57,11 +58,11 @@ export function HomeFeedHeader({
   sourceIsCurrent?: () => boolean;
   tuning?: MenuEntry[] | undefined;
 }) {
-  const { item, locale, children } = props;
+  const { item, locale } = props;
   const href = homeFeedDestination(item, locale);
   const dest = item.destination;
   const kind = dest.kind;
-  if (!href || (kind === 'account' && (dest.id !== item.key.id || dest.id !== item.summary.id))) return children;
+  if (!href || (kind === 'account' && (dest.id !== item.key.id || dest.id !== item.summary.id))) return null;
   const currentSource = sourceIsCurrent ? { sourceIsCurrent } : {};
   const thread = threadProps(props);
   const title = thread?.title ?? homeFeedTitle(item, locale);
@@ -72,11 +73,23 @@ export function HomeFeedHeader({
     item.source === 'discovery' && workId && item.key.id === workId
       ? parsePublicCollectionDirectoryAddress({ subject: workId })
       : undefined;
-  const menu = thread ? (
+  const revision = feedPostRevision(item);
+  const entries: MenuEntry[] = revision
+    ? [
+        {
+          type: 'link',
+          href: exactRevisionHref(revision, locale),
+          label: m.subject_review_summary_post({}, { locale: locale as Locale }),
+          icon: <FileText />,
+        },
+        ...tuning,
+      ]
+    : tuning;
+  return thread ? (
     <ThreadCardMenu
       key={thread.origin.key}
       {...thread}
-      extraEntries={tuning}
+      extraEntries={entries}
       contentTitle={contentTitle}
       details={feedReviewDetails(item, locale)}
       shareHref={href}
@@ -91,7 +104,7 @@ export function HomeFeedHeader({
       shareTitle={title}
       verification={kind === 'realm' || kind === 'subject' ? verification : undefined}
       extraEntries={[
-        ...tuning,
+        ...entries,
         ...(collections?.state === 'ready' && collections.address.subject
           ? [
               {
@@ -106,7 +119,6 @@ export function HomeFeedHeader({
       {...currentSource}
     />
   );
-  return <FeedCardHeader menu={menu}>{children}</FeedCardHeader>;
 }
 
 export function HomeFeedActions({
@@ -158,7 +170,8 @@ export function HomeFeedActions({
     reactionsAsOf,
     hasReactionFreshness,
   });
-  const reactionStatus = busy ? undefined : homeFeedReactionStatus(item, reaction);
+  // The response owner handles a pending or retired binding once, outside the individual rows.
+  const reactionStatus = busy || (origin && !origin.isCurrent()) ? undefined : homeFeedReactionStatus(item, reaction);
   return (
     <FeedActionBar
       locale={locale}

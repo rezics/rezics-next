@@ -89,7 +89,7 @@ keeps the existing producer declarations unless it introduces additional work.
 
 Trace enqueue, registration, selected admission and retirement from
 [Work composition](../../../services/kernel/performance-contract.md#work-domain-composition)
-to [the selected executor](../../../services/kernel/src/work/README.md#selected-execution-producer).
+to [the selected executor](../../../services/kernel/src/work/docs/selected-runtime.md#selected-execution-producer).
 Server and worker assembly use the native SQL, SDK, authorization and receipt
 adapters. Include Rating and the Search account-erasure and erasure registrations.
 Check [domain decisions](../../../services/kernel/test/work/domain-composition.test.ts),
@@ -102,7 +102,7 @@ Observe status, steps, cascades and payload through the
 ### History
 
 [History composition](../../../services/kernel/performance-contract.md#history-domain-composition)
-binds the [native executor](../../../services/kernel/src/history/README.md#selected-native-executor-binding)
+binds the [native executor](../../../services/kernel/src/history/docs/identity.md#selected-native-executor-binding)
 at startup and through the same preload for commands and tests. Follow the
 Work registry, selected runtime, durable locator and Access history calls to
 the History application. Keep prepaid identity, recorded identity history,

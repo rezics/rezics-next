@@ -3,6 +3,7 @@ export const products = [
   {
     label: 'Products',
     items: [
+      'products',
       'guides/books',
       'knowledge/benchmarks',
       'guides/music-and-screen',

@@ -95,7 +95,7 @@ whose `completed_at` is older than the configured period. Scheduled selection us
 application, exclusive cutoff, `ORDER BY completed_at, workflow_uuid` and `LIMIT 1000`. Examined keys are the returned
 batch plus logarithmic index descent. Unrelated applications, nonterminal rows, recent completions and later long-lived
 terminals stay outside that range. SDK `deleteWorkflows(ids, false)` charges owned payload and FK cascades. See
-[Work cleanup and replay](../src/work/README.md#installed-queue-controls-and-cleanup-replay).
+[Work cleanup and replay](../src/work/docs/retention.md#installed-queue-controls-and-cleanup-replay).
 `KERNEL_WORKFLOW_RETENTION_DAYS` defaults to 30 and accepts whole numbers from 7 through 365. A UTC schedule runs every
 10 minutes; each run deletes at most 60 batches of 1,000 workflows, oldest first, with each batch committed by the DBOS
 SDK in its own transaction and checkpointed as a durable step. Recovery preserves the invocation's original time, days and

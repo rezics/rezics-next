@@ -18,6 +18,7 @@ export type {
 import { treaty } from '@elysia/eden';
 import { SESSION_HEADER } from '@rezics/operations/protocol';
 export { SESSION_HEADER };
+export { readSubjectProposalStatus } from './proposal-status.ts';
 export { decodeKernelFailure, parseRetryAfterDeadline, type KernelFailure, type KernelProblem } from './problem.ts';
 export type { ProblemCode, ProblemDocument, FieldError, FieldErrorCode } from '@rezics/operations/problem';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';

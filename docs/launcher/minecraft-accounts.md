@@ -80,7 +80,7 @@ launching. A Microsoft sign-in completed during this error does not become the d
 
 ## Host commands
 
-Use a [running desktop or terminal host](../../apps/launcher/README.md#headless-launcher-host) with
+Use a [running desktop or terminal host](../../apps/launcher/host.md) with
 the same data folder. Read `minecraft-accounts` for player IDs, account kinds, the default, the current
 session and authorization status. The following commands use JSON files or a single JSON value on stdin.
 

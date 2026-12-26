@@ -166,7 +166,7 @@ bun services/importer/src/on-demand/cli.ts prepare --subject "$VERSION" \
 ```
 
 This prints a proposed statement with a grouped citation. Follow the
-[on-demand contribution workflow](../../services/importer/README.md#on-demand-contribution)
+[on-demand contribution workflow](../../services/importer/docs/contribution.md)
 to review and submit it under an authorized account. For permitted preview imports, the same CLI
 offers `image-submit` for `schema:image` or `rezics:galleryImage` with independent image credits.
 Search reflects selected facts after indexing.

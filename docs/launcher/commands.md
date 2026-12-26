@@ -1,6 +1,6 @@
 # Launcher extension commands
 
-Use the [desktop host](../../apps/launcher/README.md#headless-launcher-host) from a shell or an agent.
+Use the [desktop host](../../apps/launcher/host.md) from a shell or an agent.
 Each example command follows `rezics-launcher-host.exe --data-dir <profile>`. From the repository root,
 use `bun apps/launcher/scripts/host.ts --data-dir <profile>` instead. Profile operations can reach a running desktop.
 `--commands` lists local and transport commands. `extension-context` lists

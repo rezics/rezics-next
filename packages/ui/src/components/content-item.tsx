@@ -1,4 +1,11 @@
-import { useId, type ComponentType, type HTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import {
+  useId,
+  type ComponentType,
+  type HTMLAttributes,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from '../utils.ts';
 import { ResourcePreview, type ResourcePreviewData } from './resource-preview.tsx';
 import { ListRow, ListRowControl, ListRowLink, listRowFrameClassName } from './list-row.tsx';
@@ -95,7 +102,8 @@ export type ContentItemProps = ContentItemElement & {
   titleDataSlot?: string;
   headingLevel?: ContentItemHeadingLevel;
   visual?: ReactNode;
-  context?: ReactNode;
+  /** A compact row may compose its semantic heading into the identity line. */
+  context?: ReactNode | ((heading: ReactElement) => ReactNode);
   /** Facts that describe this item or the reader's relationship to it, such as progress or a personal score. */
   metadata?: ReactNode;
   preview?: ReactNode;
@@ -141,6 +149,20 @@ export function ContentItem({
   ...liProps
 }: ContentItemProps) {
   const titleId = useId();
+  const heading = (
+    <ContentItemHeading
+      level={headingLevel}
+      id={titleId}
+      lang={titleLang}
+      data-slot={titleDataSlot}
+      className={cn(
+        'whitespace-normal leading-snug font-semibold wrap-anywhere',
+        density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
+      )}
+    >
+      {title}
+    </ContentItemHeading>
+  );
   const hasRail = hasSlot(state) || hasSlot(actions) || hasSlot(trailing);
   const widePreview = previewPlacement === 'below' && hasSlot(visual);
   const fullWidthRail = (widePreview || (hasRail && railPlacement === 'below')) && hasSlot(visual);
@@ -201,7 +223,7 @@ export function ContentItem({
         )}
       >
         <div className={cn('min-w-0 wrap-anywhere', widePreview && 'self-center')}>
-          {hasSlot(context) && (
+          {(typeof context === 'function' || hasSlot(context)) && (
             <div
               data-content-item-slot="context"
               className={cn(
@@ -209,21 +231,10 @@ export function ContentItem({
                 independentControlsClassName,
               )}
             >
-              {context}
+              {typeof context === 'function' ? context(heading) : context}
             </div>
           )}
-          <ContentItemHeading
-            level={headingLevel}
-            id={titleId}
-            lang={titleLang}
-            data-slot={titleDataSlot}
-            className={cn(
-              'whitespace-normal leading-snug font-semibold wrap-anywhere',
-              density === 'compact' ? 'text-sm' : 'text-[17px] sm:text-lg md:text-xl',
-            )}
-          >
-            {title}
-          </ContentItemHeading>
+          {typeof context !== 'function' && heading}
           {hasSlot(metadata) && (
             <div
               data-content-item-slot="metadata"

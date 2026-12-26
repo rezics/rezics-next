@@ -92,7 +92,7 @@ to the button that opened it. Keep identity, the primary content and visible
 ratings in place. Metadata, revision identifiers and provenance belong in the dialog. Use the same pattern
 on cards, detail pages and replies.
 
-Use the [shared disclosure controls](../../../packages/ui/README.md#form-fields) for content that opens in place.
+Use the [shared disclosure controls](../../../packages/ui/docs/controls.md#form-fields) for content that opens in place.
 Place **More** after the last visible item in a short list. Expand in place and keep **Less** after the final
 item. Omit the control when the list fits. When the section has its own destination, link its heading
 directly, with a visible directional cue and its count when useful. Avoid repeating the destination in a
@@ -141,7 +141,7 @@ This applies to management and authoring tools as well as reading.
   Compare a full list on a phone. A dedicated ID row, column or copy button repeated on every item can
   displace the facts someone came for, even when each code is short.
 - If someone still needs to distinguish instances or regularly copies the reference, place the
-  [shared identifier](../../../packages/ui/README.md#identifiers) beside its subject. Use the shortest
+  [shared identifier](../../../packages/ui/docs/identity.md#identifiers) beside its subject. Use the shortest
   unambiguous context. Omit a repeated “Item ID” label when the item is clear. Name the references
   when several compete, such as an order and a refund.
 - Put occasional references in existing details, receipts or resource actions. Keep the full value in

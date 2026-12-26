@@ -75,7 +75,7 @@ in place. Once recovery completes, review the setup or switch to the original ga
 
 ## Use the host
 
-The [headless Launcher host](../../apps/launcher/README.md#headless-launcher-host) exposes the
+The [headless Launcher host](../../apps/launcher/host.md) exposes the
 same profile store and Play selection. Use the commands below with your local profile.
 
 | Command | Input and result |

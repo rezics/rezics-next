@@ -78,9 +78,16 @@ facts across responses. The native examined-candidate bound remains 160 per requ
 saved topic and Search pages. At most once a minute while visible and ready, read the current selection's
 head without a continuation. Compare membership, discard the reply and offer **Show new items**
 without shifting the list. On a deep visit without a known head, the first check establishes the
-comparison. Dismiss acknowledges those items. A transient failure is silent. Refusal retires the
-reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
+comparison. Dismiss acknowledges those items. A transient failure is silent. After an unavailable
+response double the delay up to five minutes. Preparing sources keep the one-minute interval.
+Refusal retires the reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
 available across further checks and reloads.
+
+When a source is preparing or unavailable, continue the same head check. If the first page is
+still empty, a complete response can fill it while the reader is at the top with no control focused.
+Keep existing rows in place and offer the notice for additions. A visibility change never starts a
+second catalogue read. An unresolved session can recover the public stream without reading or
+writing anyone's stored place.
 
 [Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
 eight recently visited selections. Scope by reader, locale, tab and native selection. Persist
@@ -169,10 +176,12 @@ new page without changing membership, requesting other pages or changing the sig
 
 The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
-level-two stream heading and level-three item titles. The first displayed Discovery work receives the larger title. Let titles wrap through the distinguishing
-words in both the stream and the index. Give covers a narrow column. At 32rem of row width, keep
-actions under the text beside the cover. Below that, use the whole row for touch controls. Continue
-shows disclosed progress below the title. A personal book opens through the
+level-two stream heading and level-three item titles. Keep the same compact identity on every row.
+Place a supplied thumbnail, name and byline together. A conversation can keep its heading available
+to assistive technology while leading with the author and text. Use the first line of an unnamed
+introduction for navigation, falling back to the localized open action for a photo alone. Only a
+catalogue label may supply a Subject slug. Keep actions below the reading area. Continue shows
+disclosed progress below the title. A personal book opens through the
 [reader destination](../../books/reader/reading.md#chapter-contents-and-publication-selection).
 Keep the public work address for sharing and item actions. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
@@ -182,7 +191,7 @@ its own author, excerpt, activity and reply destination where supplied. `homeFee
 The [2026-12-12 desktop review](../../../../../ref/web/reference-structure.md#outside-references) found that LINUX DO
 keeps directory choices distinct from its latest conversations. Home uses that separation for Books, Collections
 and Discussions alongside Browse by type. Following uses this space for Manage follows and Feeds, including on an empty page.
-On phones those links form two columns above the results. On wide screens they sit beside the stream, above
+On phones those links share one wrapping row above the results. On wide screens they sit beside the stream, above
 a short index of the mounted page. The index skips the first row, offers up to five more admitted destinations in
 order and disappears when fewer than two remain. Choosing one focuses its primary link and scrolls the row into
 view. It changes neither the address nor history. Replacing the page or retiring its reader replaces the index.

@@ -2,11 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useRetryWait } from '../kernel/use-retry-wait';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { BookReadNotice } from './book-read-notice';
 import { savedFeedPosition, useFeedContinuity } from './continuity';
 import { topicName } from './interest-label';
 import { firstPosition, targetPosition, type Position } from './reading';
@@ -153,6 +155,7 @@ function TopicPageReader({
     feed.zone && ready?.primaryRoute !== undefined
       ? { ...feed, zone: { ...feed.zone, route: ready.primaryRoute } }
       : feed;
+  const restartWaiting = useRetryWait(position.cursor && page?.state !== 'ready' ? page?.retryAt : undefined);
   const stalled = ready?.next && (ready.next === position.cursor || position.trail.prior.includes(ready.next));
   return (
     <div
@@ -188,34 +191,16 @@ function TopicPageReader({
         </div>
       </div>
       {reading.notice}
-      {!ready && (
-        <div role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          {busy
-            ? m.candidate_loading()
-            : page?.state === 'denied'
-              ? m.public_account_denied()
-              : page?.state === 'preparing'
-                ? list
-                  ? m.zone_preparing_heading()
-                  : m.feeds_topic_preparing()
-                : page?.state === 'restart'
-                  ? m.feeds_changed()
-                  : list
-                    ? m.feeds_zone_unavailable()
-                    : m.feeds_topic_unavailable()}
-          {!busy && page?.state !== 'denied' && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (page?.state === 'restart' && position.cursor) move(firstPosition());
-                else void query.refetch();
-              }}
-            >
-              {page?.state === 'restart' ? m.home_feed_restart() : m.library_follow_retry()}
-            </Button>
-          )}
-        </div>
+      {page?.state !== 'ready' && (
+        <BookReadNotice
+          surface={list ? 'zone-list' : 'topic'}
+          failure={page ?? { state: 'unavailable' }}
+          busy={busy}
+          retry={() => {
+            if (page?.state === 'restart' && position.cursor) move(firstPosition());
+            else void query.refetch();
+          }}
+        />
       )}
       {ready && (
         <div aria-busy={busy}>
@@ -244,8 +229,14 @@ function TopicPageReader({
           />
         </div>
       )}
-      {(stalled || (!ready && !busy && position.cursor && page?.state !== 'restart' && page?.state !== 'denied')) && (
-        <Button variant="outline" onClick={() => move(firstPosition())}>
+      {(stalled ||
+        (!ready &&
+          !busy &&
+          position.cursor &&
+          page?.state !== 'restart' &&
+          page?.state !== 'denied' &&
+          page?.state !== 'unsupported')) && (
+        <Button variant="outline" disabled={restartWaiting} onClick={() => move(firstPosition())}>
           {m.home_feed_restart()}
         </Button>
       )}

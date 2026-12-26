@@ -1,6 +1,3 @@
-/** Source and target vocabulary shared by native listing readers and outcome drivers. */
-import type { CommandEvent } from '../command/command.ts';
-
 export interface ListingStamp {
   readonly partition: number;
   readonly epoch: number;
@@ -12,17 +9,6 @@ export function compareListingStamp(a: ListingStamp, b: ListingStamp): -1 | 0 | 
   if (a.partition !== b.partition) throw new Error('Cannot compare listing stamps from different source partitions');
   if (a.epoch !== b.epoch) return a.epoch < b.epoch ? -1 : 1;
   return a.position < b.position ? -1 : a.position > b.position ? 1 : 0;
-}
-
-export interface ListingPublicHistory {
-  readonly currentlyPublic: boolean;
-  readonly everPublic: boolean;
-  readonly knownPublicPair: boolean;
-}
-
-/** Public-history evidence is required even for a zero version or Collection fence. */
-export function mayRetainListingVersion(history: ListingPublicHistory): boolean {
-  return history.currentlyPublic || history.everPublic || history.knownPublicPair;
 }
 
 export interface ListingKey {
@@ -38,22 +24,3 @@ export interface ListingObservation extends ListingKey {
   readonly currentlyPublic: boolean;
   readonly everPublic: boolean;
 }
-
-export interface ListingVersion extends ListingKey {
-  readonly collectionRoute: number;
-  readonly stamp: ListingStamp;
-  readonly multiplicity: number; // zero is a retained ordering tombstone
-}
-
-/** Per-Collection zero fence at one target partition; contains no private holder identities. */
-export interface ListingSourceFence {
-  readonly collectionId: string;
-  readonly collectionRoute: number;
-  readonly stamp: ListingStamp;
-}
-
-export type ListingApplyResult = {
-  readonly status: 'applied' | 'stale' | 'duplicate' | 'unretained';
-  readonly projectionChanged: boolean;
-  readonly events: readonly CommandEvent[];
-};

@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
-import { DocumentImageGallery, DocumentImageInspector } from './document-image-inspector';
+import { DocumentImageGallery, DocumentImageInspector, type DocumentImageTile } from './document-image-inspector';
 import type { DocumentImageOccurrence } from '@rezics/editor/reader';
 
 type DocumentImageProps = {
@@ -17,7 +17,7 @@ type DocumentImageProps = {
   /** Callers without a mounted disclosed-reader lifetime can leave inspection disabled. */
   inspectable?: boolean;
   feedHref?: string;
-  tile?: boolean;
+  tile?: DocumentImageTile;
   occurrence?: DocumentImageOccurrence;
   /** A selected overview image can place its caption in the page bibliography. */
   caption?: ReactNode;
@@ -35,7 +35,7 @@ export function NativeDocumentImage(props: DocumentImageProps) {
 }
 
 function DocumentImageDisclosure({
-  image,
+  image: suppliedImage,
   alt,
   locale,
   mediaId,
@@ -43,9 +43,11 @@ function DocumentImageDisclosure({
   caption,
   inspectable = true,
   feedHref,
-  tile = false,
+  tile,
   stage = false,
 }: DocumentImageProps) {
+  // The disclosure key already covers every image fact. Identical refreshes must keep the live viewer registered.
+  const [image] = useState(suppliedImage);
   const gallery = useContext(DocumentImageGallery);
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
   const figure = useRef<HTMLElement | null>(null);
@@ -81,7 +83,7 @@ function DocumentImageDisclosure({
   const recovering = phase === 'retrying';
   const available = admitted && phase !== 'failed' && !recovering;
   const sizes = tile
-    ? '(min-width: 48rem) 32ch, 50vw'
+    ? '(min-width: 48rem) 36rem, 85vw'
     : stage
       ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
       : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
@@ -116,7 +118,9 @@ function DocumentImageDisclosure({
     admitted && phase !== 'failed' ? (
       <picture
         hidden={recovering}
-        className={stage ? 'flex size-full items-center justify-center' : feedHref ? 'block size-full' : undefined}
+        className={
+          stage ? 'flex size-full items-center justify-center' : feedHref || tile ? 'block size-full' : undefined
+        }
       >
         {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
         <img
@@ -128,22 +132,16 @@ function DocumentImageDisclosure({
           height={occurrence?.height ?? fallback.height}
           title={occurrence?.title ?? undefined}
           style={{
-            ...(tile && image.focalPoint
-              ? { objectPosition: `${image.focalPoint.x * 100}% ${image.focalPoint.y * 100}%` }
-              : {}),
             ...(occurrence?.width ? { width: occurrence.width } : {}),
             ...(occurrence?.height ? { height: occurrence.height } : {}),
           }}
           alt={imageAlt}
           aria-hidden={decorative || undefined}
           loading={recovering ? 'eager' : 'lazy'}
+          draggable={tile ? false : undefined}
           decoding="async"
           className={
-            tile
-              ? 'block size-full object-cover'
-              : stage || feedHref
-                ? 'block size-full object-contain'
-                : 'block h-auto max-w-full rounded-xl'
+            tile || stage || feedHref ? 'block size-full object-contain' : 'block h-auto max-w-full rounded-xl'
           }
           onLoad={(event) => settle(event.currentTarget, 'ready')}
           onError={(event) => settle(event.currentTarget, 'failed')}
@@ -163,7 +161,7 @@ function DocumentImageDisclosure({
       tabIndex={-1}
       className={
         tile
-          ? 'relative m-0 size-full min-w-0 overflow-auto bg-muted'
+          ? 'relative m-0 size-full min-w-0 overflow-auto rounded-xl bg-muted flex flex-col items-center justify-center-safe focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
           : stage
             ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
             : feedHref
@@ -176,11 +174,7 @@ function DocumentImageDisclosure({
           <a
             href={feedHref}
             aria-label={alt || m.feed_photo_open({}, options)}
-            className={
-              tile
-                ? 'block size-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-ring'
-                : 'flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
-            }
+            className="flex w-full max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-ring"
           >
             {picture}
           </a>
@@ -194,6 +188,7 @@ function DocumentImageDisclosure({
             onUnavailable={failInspection}
             stage={stage}
             stageImage={picture}
+            tile={tile}
             ready={phase === 'ready' || (!occurrence && !recovering)}
             hidden={recovering}
           />
@@ -207,14 +202,21 @@ function DocumentImageDisclosure({
             role="img"
             aria-label={alt ? `${unavailable}: ${alt}` : unavailable}
             aria-hidden={decorative || undefined}
-            className="max-w-full rounded-xl bg-muted p-5 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+            className={
+              tile
+                ? 'max-w-full truncate px-2 text-xs font-medium text-muted-foreground'
+                : 'max-w-full rounded-xl bg-muted p-5 text-sm text-muted-foreground [overflow-wrap:anywhere]'
+            }
           >
             <span className="block font-medium">{unavailable}</span>
-            {alt ? <span className="mt-1 block whitespace-pre-wrap [overflow-wrap:anywhere]">{alt}</span> : null}
+            {alt && !tile ? (
+              <span className="mt-1 block whitespace-pre-wrap [overflow-wrap:anywhere]">{alt}</span>
+            ) : null}
           </div>
           {admitted && (phase === 'failed' || recovering) ? (
             <Button
               className="ui-control-sm"
+              tabIndex={tile?.tabIndex}
               type="button"
               variant="link"
               size="sm"
