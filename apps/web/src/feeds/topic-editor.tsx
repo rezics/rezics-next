@@ -9,7 +9,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Check, PinOff, Plus, Rss, SlidersHorizontal, X } from 'lucide-react';
 import { lazy, Suspense, useContext, useLayoutEffect, useRef, useState, type MouseEventHandler } from 'react';
 import { m } from '../paraglide/messages.js';
-import { topicName } from './interest-label';
+import { topicFeedName, topicName } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
@@ -224,6 +224,7 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
 export function TopicAction({
   topic,
   source,
+  listTitle,
   edit,
   compact,
   signInHref,
@@ -231,6 +232,7 @@ export function TopicAction({
 }: {
   topic: ListSelection;
   source: string;
+  listTitle?: string | undefined;
   edit?: SavedList;
   compact?: boolean;
   signInHref?: string | undefined;
@@ -312,6 +314,7 @@ export function TopicAction({
         <TopicForm
           topic={topic}
           source={source}
+          listTitle={listTitle}
           edit={edit}
           close={(saved) => {
             restore.current = !edit && !!saved;
@@ -343,11 +346,13 @@ function saveListFeed(settings: SidebarSettings, feed: SavedList, remove: boolea
 function TopicForm({
   topic,
   source,
+  listTitle,
   edit,
   close,
 }: {
   topic: ListSelection;
   source: string;
+  listTitle: string | undefined;
   edit: SavedList | undefined;
   close: (saved?: boolean) => void;
 }) {
@@ -356,7 +361,8 @@ function TopicForm({
   const [id] = useState(() => edit?.id ?? crypto.randomUUID());
   const [original] = useState(() => JSON.stringify(edit));
   const [name, setName] = useState(
-    () => edit?.title ?? [...('terms' in topic ? topicName(topic) : source)].slice(0, 80).join(''),
+    () =>
+      edit?.title ?? ('terms' in topic ? topicFeedName(topic, listTitle || source) : [...source].slice(0, 80).join('')),
   );
   const [pinned, setPinned] = useState(edit?.pinned ?? false);
   const [tab, setTab] = useState(!edit || !!settings.feedTabs?.includes(edit.id));

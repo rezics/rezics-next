@@ -20,7 +20,7 @@ import { BookDirectionForm } from './book-direction-form';
 import { bookPreview, type PreviewPosition } from './book-directions';
 import { bookShelfWindow, pinnedBookPlans, savedShelfId, toggleBookShelfPin } from './book-pins';
 import { BookReadNotice } from './book-read-notice';
-import { termName, topicName } from './interest-label';
+import { termName, topicFeedName, topicName } from './interest-label';
 import { SaveSearchFeed } from './search-editor';
 import { InterestEditor, TopicAction } from './topic-editor';
 import { Books, topicHref } from './topic-items';
@@ -600,7 +600,12 @@ function Discovery({
                     onClick={(event) =>
                       void updateShelf(
                         plan,
-                        toggleBookShelfPin(sidebar.settings, plan, locale, name),
+                        toggleBookShelfPin(
+                          sidebar.settings,
+                          plan,
+                          locale,
+                          'topic' in plan ? topicFeedName(plan.topic, host?.listTitle || source, name) : name,
+                        ),
                         event.detail === 0,
                       )
                     }
@@ -614,6 +619,7 @@ function Discovery({
                     compact
                     topic={plan.topic}
                     source={source || m.feeds_topic_catalogue()}
+                    listTitle={host?.listTitle}
                     onOpen={capture}
                     signInHref={signInHref}
                   />

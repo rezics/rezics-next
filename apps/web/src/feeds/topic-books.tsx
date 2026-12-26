@@ -10,7 +10,7 @@ import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { BookReadNotice } from './book-read-notice';
 import { savedFeedPosition, useFeedContinuity } from './continuity';
-import { topicName } from './interest-label';
+import { additionalTopicTerms } from './interest-label';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { TopicAction } from './topic-editor';
 import { Books, topicHref } from './topic-items';
@@ -150,6 +150,7 @@ function TopicPageReader({
 
   const list = !('terms' in feed);
   const source = ready?.source || (feed.zone ? m.feeds_topic_zone() : m.feeds_topic_catalogue());
+  const terms = 'terms' in feed && additionalTopicTerms(feed);
   // A saved alias must still be authorized on every read. Links use the current primary route.
   const destination =
     feed.zone && ready?.primaryRoute !== undefined
@@ -178,10 +179,10 @@ function TopicPageReader({
           ) : (
             source
           )}
-          {'terms' in feed && (
+          {terms && (
             <>
               {' '}
-              · <bdi>{topicName(feed)}</bdi>
+              · <bdi>{terms}</bdi>
             </>
           )}
         </div>
