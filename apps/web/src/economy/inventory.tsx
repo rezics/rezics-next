@@ -2,7 +2,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Clock3, LockKeyhole, Package, Tag } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Exposure } from '../kernel/exposure';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identifierPreview } from '@rezics/ui/short-identifier';
 import { ItemIdentity } from './item-identity';
 import { m } from '../paraglide/messages.js';
 import { economyHref, type InventorySearch } from './address';
@@ -77,7 +77,8 @@ function ItemRow({
   const listed = item.listingId !== null;
   const available = item.marketable && !item.reserved && !listed;
   const name = inventoryName(item);
-  const short = shortenIdentifier(item.itemId, peers);
+  const preview = identifierPreview(item.itemId, peers);
+  const short = preview.text;
   const target = name === item.itemId ? short : peers.length > 1 ? `${name} · ${short}` : name;
   const market = (panel: 'items' | 'auctions') =>
     economyHref(locale, {
@@ -98,16 +99,17 @@ function ItemRow({
       {(sale || auction) && (
         <div className="flex flex-wrap items-center gap-x-4 text-sm">
           {sale && (
-            <a
+            <EconomyLink
+              preview={preview}
               className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
               href={market('items')}
             >
               {listed ? m.economy_inventory_listing() : m.economy_list_item()}
               <span className="sr-only"> {target}</span>
-            </a>
+            </EconomyLink>
           )}
           {auction && (
-            <EconomyLink href={market('auctions')}>
+            <EconomyLink href={market('auctions')} preview={preview}>
               {m.economy_inventory_auction()}
               <span className="sr-only"> {target}</span>
             </EconomyLink>

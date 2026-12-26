@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryWait } from '../kernel/use-retry-wait';
@@ -5,9 +6,9 @@ import { m } from '../paraglide/messages.js';
 import { economyHref, marketPages, type MarketSearch } from './address';
 import { assetAmount, formatEconomyAmount } from './amount';
 import { ResourceIdentifier } from '../resource-identifier';
-import { ItemIdentity } from './item-identity';
+import { ItemIdentity, marketReferences } from './item-identity';
 import { itemReview, pendingCommand, type BuyItem } from './commands';
-import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
+import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, economyTimeText, PageMoves } from './frame';
 import type { ItemViewData } from './native';
 import { CommandStatus, type SubmitEconomyCommand } from './spot-order-form';
 
@@ -45,19 +46,41 @@ function TradeReceipt({
   locale,
   link,
   peers,
+  receiptPeers,
+  current,
 }: {
   trade: Receipt;
   locale: string;
   link?: string;
-  peers?: string[];
+  peers?: readonly string[] | undefined;
+  receiptPeers?: readonly string[] | undefined;
+  current?: boolean;
 }) {
   return (
     <div className="space-y-2">
-      <ItemIdentity item={trade} href={link} peers={peers} locale={locale} />
+      <ItemIdentity
+        item={trade}
+        href={link}
+        peers={peers}
+        locale={locale}
+        current={current}
+        reference={
+          link && receiptPeers
+            ? { value: trade.tradeId, peers: receiptPeers, label: m.economy_trade_receipt() }
+            : undefined
+        }
+      />
       <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
         <span>{tradeStatus[trade.status]()}</span>
         {'startedAt' in trade && <EconomyTime time={new Date(Number(trade.startedAt)).toISOString()} locale={locale} />}
-        {!link && <ResourceIdentifier value={trade.tradeId} label={m.economy_trade_receipt()} locale={locale} />}
+        {!link && (
+          <ResourceIdentifier
+            value={trade.tradeId}
+            peers={receiptPeers}
+            label={m.economy_trade_receipt()}
+            locale={locale}
+          />
+        )}
       </div>
       <EconomyFacts
         entries={[
@@ -73,6 +96,7 @@ function TradeReceipt({
 function ItemListing({
   listing,
   peers,
+  listingPeers,
   locale,
   canBuy,
   readClock,
@@ -82,7 +106,8 @@ function ItemListing({
   back,
 }: {
   listing: Listing;
-  peers: string[];
+  peers: readonly string[];
+  listingPeers?: readonly string[] | undefined;
   locale: string;
   canBuy: boolean;
   readClock: () => number;
@@ -106,7 +131,12 @@ function ItemListing({
 
   return (
     <li className="space-y-3 py-3">
-      <ItemIdentity item={listing} peers={reviewing && peers.length === 1 ? undefined : peers} locale={locale} />
+      <ItemIdentity
+        item={listing}
+        peers={reviewing && peers.length === 1 && !listingPeers ? undefined : peers}
+        locale={locale}
+        reference={listingPeers && { value: listing.listingId, peers: listingPeers, label: m.economy_listing_id() }}
+      />
       <EconomyFacts
         entries={[
           [m.economy_market_price(), assetAmount(locale, listing, listing.amount)],
@@ -129,6 +159,9 @@ function ItemListing({
             <div className="flex flex-wrap gap-2">
               <Button className="ui-control-sm" size="sm" onClick={confirm}>
                 {m.economy_confirm_purchase()}
+                {listingPeers && (
+                  <span className="sr-only"> · {shortenIdentifier(listing.listingId, listingPeers)}</span>
+                )}
               </Button>
               <Button
                 className="ui-control-sm"
@@ -153,6 +186,7 @@ function ItemListing({
             onClick={review}
           >
             {m.economy_review_purchase()}
+            {listingPeers && <span className="sr-only"> · {shortenIdentifier(listing.listingId, listingPeers)}</span>}
           </Button>
         ))}
     </li>
@@ -189,6 +223,33 @@ export function ItemView({
     const mountedAt = performance.now();
     return () => data.listingsReadAt + (performance.now() - mountedAt);
   }, [data.listingsReadAt]);
+
+  const trades = marketReferences(
+    data.trades.trades,
+    (trade) => trade.tradeId,
+    (trade) => [
+      tradeStatus[trade.status](),
+      economyTimeText(new Date(Number(trade.startedAt)).toISOString(), locale),
+      assetAmount(locale, trade, trade.amount),
+      assetAmount(locale, trade, trade.fee),
+      assetAmount(locale, trade, trade.sellerNet),
+    ],
+  );
+  const now = readClock();
+  const listings = marketReferences(
+    data.listings.listings,
+    (listing) => listing.listingId,
+    (listing) => [
+      assetAmount(locale, listing, listing.amount),
+      economyTimeText(new Date(Number(listing.expiresAt)).toISOString(), locale),
+      Number(listing.expiresAt) <= now,
+      canBuy &&
+        listing.listingId !== ownedListingId &&
+        !pending &&
+        listing.status === 'open' &&
+        Number(listing.expiresAt) > now,
+    ],
+  );
 
   async function buy(listing?: Listing) {
     if (!canBuy || inFlight.current) return;
@@ -230,7 +291,12 @@ export function ItemView({
       {data.selected && (
         <EconomySection id="market-receipt" title={m.economy_selected_trade()}>
           <div className="max-w-xl">
-            <TradeReceipt trade={data.selected} locale={locale} />
+            <TradeReceipt
+              trade={data.selected}
+              locale={locale}
+              peers={trades.copies.get(data.selected.itemId)}
+              receiptPeers={trades.visits.get(data.selected.tradeId)}
+            />
           </div>
           <EconomyLink href="#market-receipts">{m.economy_your_item_trades()}</EconomyLink>
         </EconomySection>
@@ -246,7 +312,12 @@ export function ItemView({
             <div className="space-y-2 border-s-2 ps-4">
               {pending.review && (
                 <>
-                  <ItemIdentity item={pending.review} locale={locale} />
+                  <ItemIdentity
+                    item={pending.review}
+                    locale={locale}
+                    peers={listings.copies.get(pending.review.itemId)}
+                    reference={listings.reference(pending.listing, m.economy_listing_id())}
+                  />
                   <p className="font-semibold tabular-nums">
                     {assetAmount(locale, pending.review, pending.review.amount)}
                   </p>
@@ -264,9 +335,8 @@ export function ItemView({
                 <ItemListing
                   key={listing.listingId}
                   listing={listing}
-                  peers={data.listings.listings
-                    .filter((row) => row.itemName === listing.itemName)
-                    .map((row) => row.itemId)}
+                  peers={listings.copies.get(listing.itemId) ?? [listing.itemId]}
+                  listingPeers={listings.visits.get(listing.listingId)}
                   locale={locale}
                   canBuy={canBuy && listing.listingId !== ownedListingId && !pending}
                   readClock={readClock}
@@ -295,9 +365,9 @@ export function ItemView({
                   <li key={trade.tradeId} className="py-3">
                     <TradeReceipt
                       trade={trade}
-                      peers={data.trades.trades
-                        .filter((row) => row.itemName === trade.itemName)
-                        .map((row) => row.itemId)}
+                      peers={trades.copies.get(trade.itemId) ?? [trade.itemId]}
+                      receiptPeers={trades.visits.get(trade.tradeId)}
+                      current={search.receipt === trade.tradeId}
                       locale={locale}
                       link={economyHref(locale, {
                         kind: 'market',

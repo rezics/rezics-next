@@ -7,6 +7,8 @@ import {
   auctionFixtureId,
   prepareAuctionFixture,
   prepareAuctionSellerFixture,
+  repeatedAuctions,
+  otherAuctionItem,
   sellerAuctionAsset,
   sellerAuctionId,
   sellerAuctionItem,
@@ -93,6 +95,22 @@ async function placeUncertainBid(canvas: ReturnType<typeof within>) {
   await userEvent.click(canvas.getByRole('button', { name: m.economy_auction_confirm_bid() }));
   await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
 }
+
+const relisted = prepareAuctionSellerFixture('relisted');
+export const RepeatedAuctions: Story = {
+  render: () => <PageStory visitor="Signed In" path={market} prepareFixture={relisted} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const auctions = within(await canvas.findByRole('region', { name: m.economy_auction_mine() }));
+    const cue = shortenIdentifier(repeatedAuctions[1]!, repeatedAuctions);
+    const link = auctions.getByRole('link', { name: new RegExp(cue) });
+    await expect(auctions.getByText(cue)).toBeVisible();
+    await expect(link).toHaveAttribute('href', expect.stringContaining('auction=' + repeatedAuctions[1]));
+    await userEvent.click(link);
+    const receipt = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
+    await expect(receipt.getByText(cue)).toBeVisible();
+  },
+};
 
 export const Browse: Story = {
   render: () => <PageStory visitor="Signed In" path={market} prepareFixture={prepareAuctionFixture} />,
@@ -187,7 +205,10 @@ export const SellerLifecycle: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const sellerForm = within(await canvas.findByRole('region', { name: m.economy_auction_list() }));
-    await userEvent.click(sellerForm.getByRole('button', { name: /Winter light/ }));
+    const chosen = shortenIdentifier(sellerAuctionItem, [sellerAuctionItem, otherAuctionItem]);
+    await userEvent.click(
+      sellerForm.getByRole('button', { name: m.economy_choose_copy() + ' ' + sellerAuctionName + ' · ' + chosen }),
+    );
 
     const asset = await canvas.findByRole('combobox', { name: m.economy_listing_asset() });
     await expect(asset).toHaveTextContent(sellerAuctionAsset);
@@ -197,6 +218,7 @@ export const SellerLifecycle: Story = {
     await expect(options.getByRole('option', { name: sellerAuctionAsset, selected: true })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     const review = await reviewSellerListing(canvas);
+    await expect(review.getByText(chosen)).toBeVisible();
     await userEvent.click(review.getByRole('button', { name: m.economy_auction_confirm_list() }));
 
     const initial = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));

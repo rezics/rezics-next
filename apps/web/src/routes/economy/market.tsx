@@ -23,7 +23,13 @@ export const Route = createFileRoute('/economy/market')({
       <EconomyCurrent
         destination={{ kind: 'market', search }}
         locale={getLocale()}
-        navigateMarket={(next, hash) => void navigate({ search: next, ...(hash ? { hash } : {}) })}
+        navigateMarket={(next, hash, preview) =>
+          void navigate({
+            search: next,
+            ...(hash ? { hash } : {}),
+            ...(preview ? { state: { economyPreview: preview } } : {}),
+          })
+        }
       />
     );
   },

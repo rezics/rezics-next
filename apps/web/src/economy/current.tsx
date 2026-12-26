@@ -9,7 +9,7 @@ import { economyHref, walletFundingHref, type EconomyDestination, type MarketSea
 import { AssetShop } from './asset-shop-view';
 import { AuctionView } from './auctions';
 import { readCommand } from './commands';
-import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
+import { type EconomyPreview, EconomyFrame, EconomyLink, EconomyNotice } from './frame';
 import { InventoryView } from './inventory';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
@@ -34,9 +34,10 @@ export function EconomyCurrent({
 }: {
   destination: EconomyDestination;
   locale: string;
-  navigateMarket?: (search: MarketSearch, hash?: 'market-sell') => void;
+  navigateMarket?: (search: MarketSearch, hash?: 'market-sell', preview?: EconomyPreview) => void;
 }) {
   const client = useQueryClient();
+  const preview = useLocation({ select: (location) => location.state.economyPreview });
   const fragment = useLocation({ select: (location) => location.hash });
   const session = useSession();
   const owner = browserObservation(client);
@@ -186,7 +187,7 @@ export function EconomyCurrent({
       return { kind: 'uncertain' };
     }
   };
-  const readSellerItem = (item?: string, cancelledListing?: string) => {
+  const readSellerItem = (item?: string, cancelledListing?: string, copy?: EconomyPreview) => {
     if (!stillOwns() || destination.kind !== 'market' || !navigateMarket) return;
     const {
       cancelledListing: prior,
@@ -203,6 +204,7 @@ export function EconomyCurrent({
     navigateMarket(
       { ...search, panel: 'items', ...(item ? { item } : {}), ...(cancelledListing ? { cancelledListing } : {}) },
       'market-sell',
+      copy,
     );
   };
   const walletActions =
@@ -291,6 +293,7 @@ export function EconomyCurrent({
     <EconomyFrame
       key={JSON.stringify([observation.id, href])}
       current={data.kind}
+      preview={preview}
       admission={data.admission}
       locale={locale}
       selected={destination.kind !== 'inventory' && Object.keys(destination.search).some((key) => key !== 'panel')}
@@ -365,12 +368,12 @@ export function EconomyCurrent({
           canList={!!session.csrfToken && !!data.admission.listAuction}
           canBid={!!session.csrfToken && !!data.admission.bidAuction}
           canCancel={!!session.csrfToken && !!data.admission.cancelAuction}
-          findItem={(item) => {
+          findItem={(item, copy) => {
             if (!stillOwns()) return;
             if (item === destination.search.item) refresh();
             else {
               const { item: _item, auction: _auction, ...search } = destination.search;
-              navigateMarket({ ...search, panel: 'auctions', ...(item ? { item } : {}) }, 'market-sell');
+              navigateMarket({ ...search, panel: 'auctions', ...(item ? { item } : {}) }, 'market-sell', copy);
             }
           }}
           submit={submit}
@@ -379,7 +382,7 @@ export function EconomyCurrent({
             if (!data.admission.readAuction || auction === destination.search.auction) refresh();
             else {
               const { item: _item, ...search } = destination.search;
-              navigateMarket({ ...search, panel: 'auctions', auction });
+              navigateMarket({ ...search, panel: 'auctions', auction }, undefined, preview);
             }
           }}
         />
@@ -402,10 +405,10 @@ export function EconomyCurrent({
                 subject={observation.subject}
                 canList={!!session.csrfToken && data.admission.listItem}
                 canCancel={!!session.csrfToken && data.admission.cancelListing}
-                findItem={readSellerItem}
+                findItem={(item, copy) => readSellerItem(item, undefined, copy)}
                 submit={submit}
                 readAccepted={(command, listingId) =>
-                  readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined)
+                  readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined, preview)
                 }
               />
             )
