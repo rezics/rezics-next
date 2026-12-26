@@ -73,7 +73,7 @@ function resolveProse(block: DocumentNode, state: ReadonlyMap<string, number>): 
     if (index) content.push({ type: 'hardBreak' });
     if (line) content.push({ type: 'text', text: line });
   }
-  return { type: 'paragraph', attrs: { id: block.attrs!.id }, content };
+  return { type: 'paragraph', attrs: { id: block.attrs!.id! }, content };
 }
 export function passage(chapter: Chapter, visit: Visit) {
   const view = decision(chapter, visit);
