@@ -2715,6 +2715,39 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const remaining = m.inputLimit - m.cost.inputKeys;
     if (subjects.length > remaining) throw new ConsumerFailure('source_pending');
     let bySubject: Map<string, BookIdentityRow> | undefined;
+    // An unfiltered generation has already reconciled the projected bodies. Its
+    // prepared segment retains only the five identity witnesses checked below.
+    // Finish a signed multi-page projection in its original order. A redirect,
+    // pending owner or incomplete batch keeps the ordinary projection path.
+    if (
+      population &&
+      !population.work.populationProjection &&
+      config.source.readPublicFilterSubjectIdentities &&
+      hits.length &&
+      remaining > hits.length + PUBLIC_FILTER_PREPARATION_INPUT_RESERVE &&
+      sourceContext.deadline > Date.now()
+    ) {
+      const originals = [...new Set(hits.map(({ id }) => id))];
+      const result = m.take(
+        await config.source.readPublicFilterSubjectIdentities({
+          subjects: originals,
+          meaning,
+          context: sourceContext,
+          inputLimit: originals.length,
+          requireVisibleOriginals: true,
+        }),
+      );
+      if (result.status === 'observed') {
+        const identities = new Map(result.rows.map((row) => [row.subject, row]));
+        if (
+          result.rows.length !== originals.length ||
+          identities.size !== originals.length ||
+          originals.some((id) => identities.get(id)?.terminal !== id)
+        )
+          throw new ConsumerFailure('source_pending');
+        bySubject = identities;
+      }
+    }
     if (readIdentities && subjects.length) {
       const request = { subjects, meaning, inputLimit: remaining, context };
       const grouped = composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
