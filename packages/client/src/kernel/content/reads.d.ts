@@ -127,6 +127,7 @@ export type NativePostMetadata = Readonly<{
     threadId: string;
     revisionId: string;
     authorId: string;
+    publishedByDelegate?: true;
     createdAt: string;
     isReply: boolean;
     licence: string;
@@ -155,6 +156,7 @@ type Row = {
     board_id: string | null;
     parent_id: string | null;
     author_id: string | null;
+    published_by_delegate?: boolean;
     head_id: string | null;
     first_post_id: string | null;
     thread_kind: 'discussion' | 'review' | null;
@@ -163,8 +165,8 @@ type Row = {
     vote_citation: StoredReviewCitations;
     translations?: AvailablePayload['translations'] | null;
     translation_body?: Buffer | null;
-    review_tag_ids?: string[];
-    platform_review_tag_ids?: string[];
+    review_tag_ids?: string[] | null;
+    platform_review_tag_ids?: string[] | null;
     title: string | null;
     visibility: Visibility;
     security_revision: string;
@@ -501,6 +503,7 @@ export type NoticePostReference = Readonly<{
 export type NoticePostContext = Readonly<{
     threadId: string;
     postId: string | null;
+    publishedByDelegate?: true;
     boardId: string;
     threadTitle: string | null;
     boardTitle: string | null;
