@@ -17,6 +17,7 @@ import {
   artworkQualifiers,
 } from '../../subject/artwork-editor';
 import { assetCodeLabel, assetCodeOptions } from './asset-codes';
+import { assetMeasurementUnit } from './asset-specifications';
 import { FileSourceFields } from './file-source-fields';
 import { ProposalOutcomeLink } from './proposal-outcome-link';
 import { ReportedSourceCitation } from './reported-source-citation';
@@ -274,6 +275,12 @@ function ScalarControl({
       </div>
     );
   const bookCount = bookCountInput(part, definition);
+  const measurement = assetMeasurementUnit(part.property.id, definition);
+  const countUnit = bookCount
+    ? '1'
+    : record.unit === undefined || record.unit === measurement
+      ? measurement
+      : undefined;
   const field = (
     key: ScalarField | 'year' | 'month' | 'day',
     label: string,
@@ -290,7 +297,7 @@ function ScalarControl({
         {...(key === 'year' || key === 'month' || key === 'day' ? { id: id(key), ...invalid('date') } : control(key))}
         aria-label={ariaLabel ?? label}
         type={type}
-        inputMode={bookCount && key === 'amount' ? 'numeric' : undefined}
+        inputMode={countUnit && key === 'amount' ? 'numeric' : undefined}
         onKeyDown={(event) => {
           // Enter in a scalar field must not submit the entire correction or creation.
           if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
@@ -380,7 +387,7 @@ function ScalarControl({
       (value) =>
         onChange({
           type: 'value',
-          content: { ...record, unit: '1', amount: /^\d+$/.test(value) ? `+${value}` : value },
+          content: { ...record, unit: countUnit, amount: /^\d+$/.test(value) ? `+${value}` : value },
         }),
     );
   if (directCount && bookCount) return countField();
@@ -453,12 +460,14 @@ function ScalarControl({
           countField()
         ) : definition.datatype === 'quantity' ? (
           <>
-            {field(
-              'amount',
-              m.correction_amount({}, o),
-              typeof record.amount === 'string' ? record.amount : '',
-              (value) => patch('amount', value),
-            )}
+            {countUnit
+              ? countField()
+              : field(
+                  'amount',
+                  m.correction_amount({}, o),
+                  typeof record.amount === 'string' ? record.amount : '',
+                  (value) => patch('amount', value),
+                )}
             <Field className="min-w-0">
               <FieldLabel className={labelClassName} htmlFor={id('unit')}>
                 {m.correction_unit({}, o)}
