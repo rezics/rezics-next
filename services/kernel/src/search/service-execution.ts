@@ -408,7 +408,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
   async function acquireFacetProvider(context: { deadline: number }) {
     const provider = facetProvider ? await requestStep(() => facetProvider(context), context.deadline) : undefined;
     if (provider || publicFilters === undefined) return provider;
-    return requestStep(() => publicFilters().facetProvider(context), context.deadline);
+    return requestStep(() => publicFilters().facetProvider(context, preparePublic), context.deadline);
   }
   const realmRelease = releaseOverride
     ? async (expected?: string) => {
