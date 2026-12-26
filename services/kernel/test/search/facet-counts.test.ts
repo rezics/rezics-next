@@ -294,7 +294,17 @@ test('the facets route serves anonymous readers and is documented', async () => 
     security: [{ bearerAuth: [] }, {}],
   });
   expect(JSON.stringify(operation.responses)).not.toContain('"format":"uuid"');
-  expect(Object.keys(operation.responses!).sort()).toEqual(['200', '400', '401', '403', '409', '422', '503']);
+  expect(Object.keys(operation.responses!).sort()).toEqual([
+    '200',
+    '400',
+    '401',
+    '403',
+    '409',
+    '413',
+    '422',
+    '500',
+    '503',
+  ]);
 });
 
 test('a type facet returns ordered types with release labels and no public counts', async () => {

@@ -113,6 +113,7 @@ type NativeVoteGuard =
   | { state: 'cleared'; revision: number }
   | { state: 'set'; units: number; revision: number };
 type StoredReview = BangumiReview & {
+  metadata?: EntryImportMetadataReview[];
   scoreGuard: NativeVoteGuard | null;
   scoreNativeGuard?: VoteReviewGuard | null;
   scoreObservation?: VoteObservation | null;
@@ -186,13 +187,8 @@ function reviewView(review: StoredReview): BangumiReview;
 function reviewView(review: StoredReview | null): BangumiReview | null;
 function reviewView(review: StoredReview | null): BangumiReview | null {
   if (!review) return null;
-  const {
-    scoreGuard: _scoreGuard,
-    scoreNativeGuard: _scoreNativeGuard,
-    scoreObservation: _scoreObservation,
-    ...visible
-  } = review;
-  return visible;
+  const { token, match, candidates, target, guard, proposedState, current, conflict, score } = review;
+  return { token, match, candidates, target, guard, proposedState, current, conflict, ...(score && { score }) };
 }
 
 function assertJsonBytes(value: unknown, maximum: number): void {
@@ -350,6 +346,8 @@ export function bangumiMetadataProposals(evidence: BangumiRow['evidence']): Entr
     sourceUpdated: timestamp('updated_at'),
   };
 }
+export const bangumiReviewActions = ['library_entry:list', 'library_entry:update'] as const;
+
 export function createBangumiImport(deps: Dependencies) {
   const { pool, access, votes } = deps;
   const runner = createLibraryCommandRunner(deps);
@@ -397,7 +395,7 @@ export function createBangumiImport(deps: Dependencies) {
   const read = <T>(actor: Actor, body: (tx: CommandTransaction, a: AccountActor, route: number) => Promise<T>) =>
     authorizedRead(actor, ['library_entry:list'], body);
   const applyRead = <T>(actor: Actor, body: (tx: CommandTransaction, a: AccountActor, route: number) => Promise<T>) =>
-    authorizedRead(actor, ['library_entry:list', 'library_entry:update'], body);
+    authorizedRead(actor, bangumiReviewActions, body);
   const args = (a: AccountActor, id: string) => [requireRoute(a.accountId), a.accountId, id];
   async function header(tx: CommandTransaction, a: AccountActor, id: string, lock = false) {
     if (routeOf(id) !== routeOf(a.accountId)) throw new LibraryNotFoundError();

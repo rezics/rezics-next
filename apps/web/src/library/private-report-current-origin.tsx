@@ -7,8 +7,10 @@ import { sessionQuery, useSession } from '../session';
 
 type Session = ReturnType<typeof useSession>;
 const idleSubscribe = () => () => {};
+export const bulkOperationRead = ['personal_library', 'library_operation.get', 'library_operation.outcomes'] as const;
 const groups = [
-  'personal_library',
+  ...bulkOperationRead,
+  'library_operation.cancel',
   'library_entry.restore',
   'reading_progress',
   'library_label.assignment_list',
@@ -16,7 +18,7 @@ const groups = [
 ] as const;
 export type ReportGroup = (typeof groups)[number];
 
-/** Local composition for the named-label shelf and count report, using the shared viewer observer. */
+/** Bind private Library reads and commands to the same viewer, address and admission episode. */
 export function usePrivateReportOrigin(
   address: string,
   locale: string,

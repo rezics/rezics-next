@@ -23,8 +23,11 @@ send these inputs to the indicated tools.
 | `rezics_operation` | `{"operationId":"conversation.publish","section":["requestBody","content","application/json","schema","required"]}` |
 
 The search matches all words in the operation ID or path. Continue with `nextOffset` as `offset`.
-An operation summary lists its parameters, response codes and available sections. An empty section
-array starts at the operation root. For large objects, append a returned key to the section.
+Both tools return the primary `action` and `exposure`. When present, `requiredActions` and `requiredExposures`
+list all unconditional requirements, including the primary ones. For example, `library_continue.list`
+requires both Library entry and progress session list scopes. A request can have additional requirements
+for the chosen options and target. The exact summary also lists parameters, response codes and available
+sections. An empty section array starts at the operation root. For large objects, append a returned key to the section.
 Array positions are strings such as `"0"`. At a local schema reference append `"@schema"`.
 Discovery tools only read the catalogue. They cannot execute an arbitrary HTTP request.
 

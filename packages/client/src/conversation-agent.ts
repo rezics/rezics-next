@@ -157,7 +157,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
           languages: [language ?? 'en'],
           ...(cursor ? { cursor } : {}),
         });
-        const page = response.data;
+        const page = result(response);
         if (response.status !== 200 || !page || !('subjects' in page))
           throw new ConversationAgentError('Subject search unavailable (' + response.status + ').');
         return {
@@ -174,9 +174,10 @@ export function conversationTools({ kernel, account }: AgentContext) {
         const response = await kernel()
           .subjects({ id: subjectId })
           .get({ query: { includeViewerActions: false } });
-        if (response.status !== 200 || response.error || response.data?.subject?.id !== subjectId)
+        const data = result(response);
+        if (response.status !== 200 || data.subject?.id !== subjectId)
           throw new ConversationAgentError('Exact Subject unavailable. Resolve the label again.');
-        const { id, type, labels, descriptions, revision, statements } = response.data.subject;
+        const { id, type, labels, descriptions, revision, statements } = data.subject;
         const evidence = [
           'rezics:releaseOfAIModel',
           'rezics:modelInFamily',

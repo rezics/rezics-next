@@ -3,7 +3,7 @@ import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense, type ReactNode } from 'react';
 import type { Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createKernelClient } from '@rezics/client';
+import { createKernelClient, withPlatformClosedRecognition } from '@rezics/client';
 import { Window } from 'happy-dom';
 import * as start from '../.storybook/react-start';
 import {
@@ -2288,7 +2288,7 @@ test('native checkpoints use body-free metadata for observation and CAS readback
   // A second reader device can write the identical address before the original receipt is replayed.
   response = { ...saved, revision: '3' };
   expect(await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal)).toEqual({
-    state: 'changed',
+    state: 'applied',
   });
   // Receiver compatibility only: the Library server schema is separately owned.
   for (const position of [511, 512, Number.MAX_SAFE_INTEGER]) {
@@ -2299,6 +2299,54 @@ test('native checkpoints use body-free metadata for observation and CAS readback
     response = { ...saved, metadata: { ...saved.metadata, position } };
     expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({ state: 'unavailable' });
   }
+});
+
+test('checkpoint recovery reads the effect before the HTTP status, including wrapped closure and lost readback', async () => {
+  const { writeHostedCheckpoint } = await import('../src/books/reader/checkpoint-api');
+  const problem = (status: number, code: string, title: string, effect_status: string) =>
+    Response.json(
+      {
+        type: 'https://rezics.com/problems/' + code,
+        status,
+        code,
+        title,
+        effect_status,
+        request_id: crypto.randomUUID(),
+        retryable: status === 429,
+      },
+      { status, headers: { 'content-type': 'application/problem+json', 'retry-after': '15' } },
+    );
+  const responses = [
+    problem(403, 'platform_closed', 'Platform Closed', 'not_applied'),
+    problem(403, 'forbidden', 'Forbidden', 'not_applied'),
+    problem(429, 'rate_limited', 'Request Budget Exhausted', 'not_applied'),
+    problem(409, 'conflict', 'Conflict', 'applied'),
+    Response.json({ code: 'conflict' }, { status: 409 }),
+    Response.json({ subjectId: ids.post, cleared: true }),
+  ];
+  const native = withPlatformClosedRecognition(
+    createKernelClient('https://kernel.test', {
+      fetch: async () => {
+        const response = responses.shift();
+        if (!response) throw new TypeError('metadata response lost');
+        return response;
+      },
+    }),
+  );
+  const clear = () =>
+    writeHostedCheckpoint(
+      native,
+      'Bearer member',
+      { kind: 'clear', subjectId: ids.post, expectedRevision: '2' },
+      'clear-key',
+      new AbortController().signal,
+    );
+  expect(await clear()).toMatchObject({ state: 'denied', access: 'closed' });
+  expect(await clear()).toMatchObject({ state: 'denied', access: 'denied' });
+  expect(await clear()).toEqual({ state: 'retry', retryAfterSeconds: 15 });
+  expect(await clear()).toMatchObject({ state: 'applied' });
+  expect(await clear()).toEqual({ state: 'uncertain' });
+  expect(await clear()).toEqual({ state: 'applied' });
 });
 
 test('checkpoint save and restore use the authored anchor in a code-only chapter', async () => {

@@ -1,10 +1,15 @@
+import { LIBRARY_OPERATION_MARKERS } from '@rezics/operations/protocol';
 import { queryOptions, useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { Fragment, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from '../session/query';
 import { viewerExposureLifetime, viewerExposureQuery, type ExposureReadState } from './viewer-exposure';
 
-/** The site's gated operations. Controls name an operation; OpenAPI owns its group. */
+const libraryMarkers = Object.fromEntries(LIBRARY_OPERATION_MARKERS.map((id) => [id, id])) as {
+  [Id in (typeof LIBRARY_OPERATION_MARKERS)[number]]: Id;
+};
+
+/** Controls require either their gate group or an exact operation marker. */
 export const operationGroups = {
   'search.profile_contributions': 'profile_search',
   'knowledge_document.public_export': 'knowledge_document.public_export',
@@ -61,11 +66,7 @@ export const operationGroups = {
   'collection_member.delete': 'collections',
   'collection_member.update': 'collections',
   'collection_member.move': 'collections',
-  // Provisional operation-specific exposure until the generated catalogue operations land.
-  'library_label.list': 'library_label.list',
-  'library_label.create': 'library_label.create',
-  'library_label.rename': 'library_label.rename',
-  'library_label.delete': 'library_label.delete',
+  ...libraryMarkers,
   'copy.list': 'personal_library',
   'copy.create': 'personal_library',
   'copy.delete': 'personal_library',
@@ -82,26 +83,13 @@ export const operationGroups = {
   'rating.vote_get': 'personal_library',
   'classification_ballot.own_page': 'personal_library',
   'library_entry.list': 'personal_library',
-  'library_continue.list': 'personal_library',
-  'library_entry.delete': 'personal_library',
   'library_entry.get': 'personal_library',
   'library_entry.put': 'personal_library',
-  'library_entry.restore': 'personal_library',
-  'library_entry_annotation_correction.create': 'personal_library',
-  'library_entry_annotation_correction.read': 'personal_library',
-  'library_entry_annotation_correction.confirm_item': 'personal_library',
-  'library_entry_annotation_correction.cancel': 'personal_library',
   'library_pin.list': 'personal_library',
   'library_pin.put': 'personal_library',
   'library_pin.delete': 'personal_library',
   'library_shelf.summary': 'personal_library',
   'library_shelf.types': 'personal_library',
-  'library_export.create': 'library_portability',
-  'library_import_anilist.preview': 'library_portability',
-  'library_import_goodreads.preview': 'library_portability',
-  'library_bangumi.preview': 'library_portability',
-  'library_mal.preview': 'library_portability',
-  'library_vndb.preview': 'library_portability',
   'offer.get': 'purchases',
   'subject_offers.list': 'purchases',
   'entitlement.list': 'purchases',
@@ -145,31 +133,10 @@ export const operationGroups = {
   'definitions.activate_extension': 'definition_publication',
 } as const;
 export type GatedOperation = keyof typeof operationGroups;
-export type LibraryLabelOperation =
-  | 'library_label.create'
-  | 'library_label.list'
-  | 'library_label.assign'
-  | 'library_label.unassign'
-  | 'library_label.assignment_list';
-type LibraryOperation =
-  | 'library_entry_state_history.list'
-  | 'library_entry_state_history.review'
-  | 'library_entry_state_history.restore'
-  | 'library_operation.preview'
-  | 'library_operation.confirm'
-  | 'library_operation.get'
-  | 'library_operation.outcomes';
-type ExposureOperation = GatedOperation | LibraryLabelOperation | LibraryOperation;
 
 /** Resolve one operation against its admitted response, failing closed when it is absent. */
-export function operationIsAdmitted(operation: ExposureOperation, admitted: readonly string[] | undefined): boolean {
-  // Entry removal and optional Undo require independent native operation admission.
-  if (operation === 'library_entry.delete' || operation === 'library_entry.restore')
-    return admitted?.includes(operation) ?? false;
-  const admittedKey = Object.hasOwn(operationGroups, operation)
-    ? operationGroups[operation as GatedOperation]
-    : operation;
-  return admitted?.includes(admittedKey) ?? false;
+export function operationIsAdmitted(operation: GatedOperation, admitted: readonly string[] | undefined): boolean {
+  return admitted?.includes(operationGroups[operation]) ?? false;
 }
 
 const minute = 60_000;
@@ -232,7 +199,7 @@ const subscribe = () => () => {};
 // Standalone server-rendered previews have no query provider and remain closed.
 const previewClient = new QueryClient();
 export function useOperationAdmission(
-  operation: ExposureOperation,
+  operation: GatedOperation,
   documentAdmitted?: readonly string[],
   refreshWhenActive = false,
 ): OperationAdmission {
@@ -278,7 +245,7 @@ export function useOperationAdmission(
   return operationIsAdmitted(operation, result.admitted) ? 'available' : 'denied';
 }
 
-export function useOperation(operation: ExposureOperation): boolean {
+export function useOperation(operation: GatedOperation): boolean {
   return useOperationAdmission(operation) === 'available';
 }
 
@@ -287,7 +254,7 @@ export function Exposure({
   children,
   documentAdmitted,
 }: {
-  operation: ExposureOperation;
+  operation: GatedOperation;
   children: ReactNode;
   documentAdmitted?: readonly string[] | undefined;
 }) {

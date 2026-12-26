@@ -16,13 +16,13 @@ export type {
   AssetWorkspaceReceipt,
 } from './asset-workspace.ts';
 import { treaty } from '@elysia/eden';
-import type { Static } from 'typebox';
-import type { PublicationPreparationSchema } from './kernel/community/publication-preparation.ts';
-import type { DecisionPageSchema } from './kernel/content/decision-page.ts';
-import type { HostedPublicationActivationProgressSchema } from './kernel/content/hosted-publication-preparation-schemas.ts';
-import type { SESSION_HEADER as KernelSessionHeader } from './kernel/http/request.ts';
+import { SESSION_HEADER } from '@rezics/operations/protocol';
+export { SESSION_HEADER };
+export { decodeKernelFailure, parseRetryAfterDeadline, type KernelFailure, type KernelProblem } from './problem.ts';
+export type { ProblemCode, ProblemDocument, FieldError, FieldErrorCode } from '@rezics/operations/problem';
 import type { ClientKernel as KernelType } from './kernel/http/kernel.ts';
-import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
+import type { ZoneDirectoryPage } from './models.ts';
+export type * from './models.ts';
 
 export {
   verifiedShopFile,
@@ -52,11 +52,6 @@ export {
   type PrivateFileSnapshot,
   type PrivateFileList,
 } from './private-files.ts';
-export type {
-  ContributionAttribution,
-  DeletedContributionAttribution,
-  LiveContributionAttribution,
-} from './kernel/access/contribution-attribution';
 export {
   isPlatformClosedError,
   isPlatformClosedProblem,
@@ -98,7 +93,6 @@ export type RealmThreadTagPage = RealmThreadTagRead['response'][200];
 export type { ClientKernel as Kernel } from './kernel/http/kernel.ts';
 export { ENABLED_CONTENT_VOTES, isEnabledContentVote } from './kernel/content/contract/bounds.ts';
 export { zoneCollections, zoneReadPage, zoneSubjects } from './zones.ts';
-export type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
 export type ZoneDirectoryEntry = ZoneDirectoryPage['zones'][number];
 export type {
   ZoneCollectionsCall,
@@ -116,7 +110,6 @@ export type {
   ZoneSubjectsClient,
   ZoneSubjectsQuery,
 } from './zones.ts';
-export type { ZoneCollectionPublicView } from './kernel/zones/index.ts';
 export {
   decodePreferenceAdvice,
   decodePreferencePage,
@@ -163,70 +156,16 @@ export {
   writeApplicationData,
   writeGameSave,
 } from './application-data.ts';
-export type {
-  PersonalEntry,
-  PersonalEntryAnnotationWrite,
-  PersonalEntryFieldChange,
-  PersonalEntryGuard,
-  PersonalEntryObservation,
-  PersonalEntryPrivacy,
-  PersonalEntryPrivacyValue,
-  PersonalEntrySourceAdmission,
-  PersonalEntrySourceCorrection,
-  PersonalEntryTimestampValue,
-  PersonalEntryTimestamp,
-  PersonalEntryTimestampInput,
-} from './kernel/library/entry-personal-model';
-export type { DiaryOccurrence, DiaryPage, DiaryQuery, DiarySubject } from './kernel/library/diary-model';
-export type {
-  EntryAnnotationCorrectionItem,
-  EntryAnnotationOperation as EntryAnnotationCorrectionOperation,
-  EntryAnnotationCorrectionPage,
-  EntryAnnotationCorrectionSelection,
-} from './kernel/library/entry-annotation-correction';
-export type {
-  WatchManagementAdvice,
-  WatchManagementActions,
-  WatchManagementCommand,
-  WatchManagementItem,
-  WatchManagementKind,
-  WatchManagementPage,
-  WatchManagementViewer,
-} from './kernel/content/schemas';
-export type { PreferencePage, PreferencePageAction, PreferencePageKind } from './kernel/access/preferences';
-export type {
-  RealmClaimApprovalAdvice as RealmClaimReviewApprovalAdvice,
-  RealmClaimantPresentation as RealmClaimReviewClaimant,
-  RealmClaimReviewInspection,
-  RealmClaimReviewItem,
-  RealmClaimReviewPage,
-  RealmClaimReviewPresentation,
-} from './kernel/community/realm-claim-review';
-export type RealmPublicationPreparation = Static<typeof PublicationPreparationSchema>;
+export type RealmPublicationPreparation =
+  Routes['realms'][':realmId']['publications'][':subjectId']['preparation']['get']['response'][200]['preparation'];
 export type PublicationCommand = RealmPublicationPreparation['commands']['publish'];
 /** Exact activation progress from Content's emitted schema; ready still requires the activate command. */
-export type HostedPublicationActivationProgress = Static<ReturnType<typeof HostedPublicationActivationProgressSchema>>;
+export type HostedPublicationActivationProgress =
+  Routes['hostedCatalogues'][':id']['publicationPreparations'][':stageId']['$activate']['post']['response'][200];
 type AnnotationCorrectionRoute = Routes['libraryEntryAnnotationCorrections'];
 export type EntryAnnotationCorrectionInput = AnnotationCorrectionRoute['post']['body'];
 export type EntryAnnotationCorrectionCancelResult =
   AnnotationCorrectionRoute[':reviewId']['cancel']['post']['response'][200];
-export type {
-  BangumiChoice,
-  BangumiOutcome,
-  BangumiReview,
-  BangumiScoreChoice,
-  BangumiScoreCurrentVote,
-  BangumiScoreOutcome,
-  BangumiScoreReview,
-  BangumiScoreSelection,
-} from './kernel/library/list-import-bangumi-model.ts';
-export type { BangumiTag, BangumiTagPage } from './kernel/library/list-import-bangumi-label-model.ts';
-export type {
-  MalLabelOutcome,
-  MalLabelReview,
-  MalLabelSelection,
-  MalTagEvidence,
-} from './kernel/library/list-import-mal-tags.ts';
 
 type NativePostHistoryPage = Routes['posts'][':id']['revisions']['get']['response'][200]['page'];
 type Routes = KernelType['~Routes']['v1'];
@@ -276,23 +215,6 @@ export type ReadingPageResponse = NonNullable<Awaited<ReadingPageCall>['data']>;
 type PublicationThreadsCall = ReturnType<ReturnType<KernelClient['publication-places']>['threads']['get']>;
 export type PublicationThreadsResponse = NonNullable<Awaited<PublicationThreadsCall>['data']>;
 
-export type {
-  OwnCountedVoteAccountObservation,
-  OwnCountedVoteIdentity,
-  OwnCountedVoteMeasurement,
-  OwnCountedVoteObservation,
-  OwnCountedVotePrepareResult,
-  OwnCountedVotePreparedTarget,
-  OwnCountedVotePreparation,
-  OwnCountedVoteQuestionObservation,
-  OwnCountedVoteReader,
-  OwnCountedVoteReaderDependencies,
-  OwnCountedVoteReadResult,
-  OwnCountedVoteRequest,
-  OwnCountedVoteResult,
-  OwnCountedVoteRow,
-  StandardRatingMeasurement,
-} from './kernel/rating/own-votes-counted';
 type LibraryExportRoute = Routes['libraryExports'][':id'];
 export type LibraryExportStatus = LibraryExportRoute['get']['response'][200];
 export type LibraryExportState = LibraryExportStatus['state'];
@@ -315,11 +237,8 @@ export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
   CopyPlatformFields,
   CopyConditionChoice,
-  CopyConditionDisplay,
   CopyConditionEditing,
-  CopyConditionPatch,
   CopyConditionPresentation,
-  CopyConditionValue,
   CopyInventoryOptions,
 } from './copy-contracts.ts';
 
@@ -332,7 +251,7 @@ export type LoanWrite = Parameters<CopyLoansRoute['post']>[0];
 export type LoanMutation = NonNullable<Awaited<ReturnType<CopyLoansRoute['post']>>['data']>;
 export type ContributedPostEntry = Routes['posts'][':id']['get']['response'][200]['post'];
 export type PostHistoryPage = NativePostHistoryPage;
-export type ModerationDecisionPage = Static<ReturnType<typeof DecisionPageSchema>>;
+export type ModerationDecisionPage = Routes['moderation-decisions'][':id']['get']['response'][200];
 export type DecisionPageAppeal = NonNullable<ModerationDecisionPage['appeal']>;
 export type DecisionPageAppealAdvice = ModerationDecisionPage['viewer']['appeal'];
 export type DecisionPageTargetContext = ModerationDecisionPage['targetContext'];
@@ -342,7 +261,6 @@ type UnreadNoticeRead = Awaited<ReturnType<NoticeInboxClient['count']['get']>>;
 export type NoticeInboxPage = NonNullable<NoticeInboxRead['data']>;
 export type NoticeInboxItem = NoticeInboxPage['items'][number];
 export type UnreadNoticeSummary = NonNullable<UnreadNoticeRead['data']>;
-export type { InboxSelection as InboxNoticeSelection } from './kernel/content/notice-inbox.ts';
 export type KernelSubjectsClient = Omit<SubjectsClient, keyof Function> &
   ((...args: Parameters<SubjectsClient>) => SubjectPath);
 type MountedSubjectRead = SubjectRoutes[':id']['get']['response'][200];
@@ -375,8 +293,6 @@ type RealmHomeCall = ReturnType<ReturnType<KernelClient['realms']>['home']['get'
 export type RealmHomePage = NonNullable<Awaited<RealmHomeCall>['data']>;
 export type RealmHomeViewer = RealmHomePage['viewer'];
 export type RealmHomeActions = RealmHomePage['actions'];
-
-export const SESSION_HEADER: typeof KernelSessionHeader = 'rezics-session-token';
 
 export type KernelClientOptions = {
   /** Fetch implementation used for requests. */

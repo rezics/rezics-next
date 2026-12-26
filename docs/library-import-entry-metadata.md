@@ -74,6 +74,9 @@ the current native values and mapped provider values. Confirmation sends that to
 operations (`adopt` or `clear`). `adopt` takes only the exact retained value shown by that review. Priority adoption
 also requires its displayed mapping identifier. No caller-supplied note, priority or provenance value is accepted.
 
+Provider pages and source reviews omit metadata history, native command inputs and receipt digests. Use the metadata
+read with its review token to refresh proposals and recover field outcomes under current access.
+
 The metadata ledger is stored with the provider's existing upload row and is capped at two reviews per row. Bangumi's
 source evidence, proposals, operands and ordinary outcomes are scrubbed at seven days; its selected fields, original
 command keys and opaque native receipt digests remain for at most 24 additional hours. Recovery returns applied only

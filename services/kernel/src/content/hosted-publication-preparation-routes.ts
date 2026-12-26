@@ -6,10 +6,9 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod } from '../http/route-metadata.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
-import type { contentRoutes } from './routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 import {
@@ -149,7 +148,7 @@ function activationResponse() {
 /** Adds only the private preparation author API. It is registered by the
  * existing hosted chapter route owner and never changes publication pointers. */
 export function hostedPublicationPreparationRoutes(
-  app: ReturnType<typeof contentRoutes>,
+  app: ReturnType<typeof createApp>,
   deps: HostedPublicationPreparationDependencies,
 ) {
   const reviewBody = t.Union([

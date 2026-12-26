@@ -1,3 +1,4 @@
+import { ENTRY_REVIEW_ACTIONS } from './entry-review-admission.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -217,7 +218,7 @@ export type MalReview = {
   skip: boolean;
   replace: boolean;
   state: string | null;
-  current: Pick<Entry, 'state' | 'revision' | 'incarnationId'> | null;
+  current: Required<Pick<Entry, 'state' | 'revision' | 'incarnationId'>> | null;
   binding: Binding | null;
   source: { release: string; epoch: string; acceptingType: string } | null;
   conflict: boolean;
@@ -397,7 +398,7 @@ function sameReviewContext(
     target: string | null;
     binding: Binding | null;
     source: MalReview['source'];
-    current: Pick<Entry, 'state' | 'revision' | 'incarnationId'> | null;
+    current: MalReview['current'];
     state: string | null;
   },
 ) {
@@ -554,8 +555,7 @@ export function createMalImport(deps: Dependencies) {
     personalEntries = createEntryPersonalCommands(deps);
   function owner(actor: Actor): AccountActor {
     if (actor.kind !== 'account') throw new ProblemError('authentication_required');
-    if (!actor.scopes.includes('library_entry:read') || !actor.scopes.includes('library_entry:update'))
-      throw new ProblemError('forbidden');
+    if (!ENTRY_REVIEW_ACTIONS.every((action) => actor.scopes.includes(action))) throw new ProblemError('forbidden');
     return actor;
   }
   async function authority(actor: Actor, deadline: number) {

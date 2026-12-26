@@ -14,8 +14,8 @@ discovery growth relies on `checkGrowth`'s per-scale settle and `ANALYZE` instea
 
 `@rezics/access` is the pure public policy surface for normalized declarations, the installed exposure catalogue and
 the shared public/open/closed combining rule. Kernel's `declaration.ts` adapter reads trusted mounted metadata and
-passes only the explicit `x-exposure` value to the package. `visibility.ts` adapts the installed operation
-descriptor, including `x-action`, then discovery and management compile the same immutable catalogue through the
+parses the primary `x-exposure`. [Visibility](visibility.ts) includes `x-action` and the complete sets of
+unconditional actions and gates. Discovery and management compile the same immutable catalogue through the
 public entry. Admission and discovery use the same exact `gate:<group>` / `gate:any` action alternatives and
 decision function. The package has no router or runtime imports. Opening changes exposure only; resource permission,
 native authority, currentness and audit remain with their existing Kernel owners. Unavailable opening or authority
@@ -31,7 +31,10 @@ returns empty `paths`. Shared components remain independent of route selection.
 
 Both selectors apply after the same visibility decision as the full document. Each request observes the
 current viewer and gate state. The response is always `no-store`. Reading a descriptor grants no authority
-over the resource. Agent discovery and the Website controls consume the compact view.
+over the resource. The compact and full views preserve `x-required-actions` and `x-required-exposures` when
+declared. Each list includes its primary value. Discovery requires all gates. A closed gate requires every
+listed client scope and current gate authority. When all gates are open the contract is visible to everyone.
+An authenticated control can still require a scoped operation marker from `GET /v1/platform/exposure`.
 [Exposure cases](../../../test/access/gates/discovery.test.ts)
 
 ### Admission
@@ -41,6 +44,12 @@ first checks the actor's authentication, then checks `gate:<group>` or `gate:any
 actor and any authenticated principal. The check uses the route's `x-action` scope and happens before the route's own
 authorization and domain reads. Anonymous and ungranted account callers receive the same `403 platform_closed`.
 Public routes do not read the exposure catalogue. Gate state is read for each request and is never cached.
+
+The HTTP stage checks the primary gate. Native owners use the same declared requirements for additional checks
+at the existing permission boundary, including in-process entry and retry. For example, [Continue](../../library/continue-routes.ts)
+checks the account and both list scopes before admitting `reading_progress`. [Export](../../library/library-export.ts)
+checks six scopes and three further gates after `library_portability`. Requirements that depend on a filter,
+an ordering option or a particular target stay with the code that selects that branch.
 
 Economy is a grant-only group. Route admission, operation discovery and viewer actions require the actor's direct,
 current `gate:economy` identity grant on the Global Context, plus the regular native authorization and client scope.
@@ -112,7 +121,10 @@ actor and principal requirement for delegated callers. Both served discovery rou
 which holds the viewer's authenticated identity evidence. The read additionally advertises `commerce_sale.list`,
 `subject.create`, `realm.create` and `provider_review.list` when each exact mounted operation is visible. These
 operation markers enable shell journeys without inferring endpoint support from group admission; native exposure and
-authorization stay unchanged. They add no Access or SQL calls. The read sends `cache-control: no-store`.
+authorization stay unchanged. The [shared Library marker list](../../../../../packages/operations/src/protocol.ts)
+requires a signed-in viewer with every declared scope, even when the gates are open. In particular, bulk preview,
+confirmation and cancellation require `library_entry:update`. The operation and its outcomes require `library_entry:list`.
+Target permissions still apply. These markers add no Access or SQL calls. The read sends `cache-control: no-store`.
 
 Studio calls this read with `X-Rezics-Studio-Feature: studio_device_drafts` or `studio_book_import` for a
 fresh, targeted admission. The response contains only the requested group when the current account holds its

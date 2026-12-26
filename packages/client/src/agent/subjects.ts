@@ -174,9 +174,9 @@ export function subjectTools(context: AgentContext) {
           .kernel()
           .subjects({ id: subjectId })
           .get({ query: { language, includeViewerActions: false, includeDocuments: false } });
-        if (response.status !== 200 || response.error || response.data?.subject?.id !== subjectId)
+        const { subject } = result(response);
+        if (response.status !== 200 || subject?.id !== subjectId)
           throw new AgentError('Exact Subject unavailable. Search again.');
-        const { subject } = response.data;
         if ((offset && !revision) || (revision !== undefined && subject.revision !== revision))
           throw new AgentError('Repeat subject_inspect from the first page of the current revision.');
         const statements = statementPage(subject.statements, propertyId, offset);

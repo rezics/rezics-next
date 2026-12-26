@@ -469,7 +469,7 @@ test('failing reservation and transfer keep Retry-After observed before body cle
   let now = 1_000;
   spyOn(Date, 'now').mockImplementation(() => now);
   const date = 'Sat, 31 Oct 2026 00:01:00 GMT';
-  let step: 'limit' | 'unavailable' | 'invalid' = 'limit';
+  let step: 'limit' | 'date' | 'unavailable' | 'invalid' = 'limit';
   intercept((_path, init) => {
     const later = () =>
       new ReadableStream({
@@ -480,7 +480,8 @@ test('failing reservation and transfer keep Retry-After observed before body cle
           now += 4_000;
         },
       });
-    if (step === 'invalid') return new Response(null, { status: 429, headers: { 'retry-after': 'later' } });
+    if (step === 'invalid') return new Response(null, { status: 429, headers: { 'retry-after': '-1' } });
+    if (step === 'date') return new Response(later(), { status: 429, headers: { 'retry-after': date } });
     if (init.method === 'POST' && step === 'limit')
       return new Response(later(), { status: 429, headers: { 'retry-after': '7200' } });
     if (init.method === 'POST') return media('reserved', mediaId, 'original-account');
@@ -496,6 +497,11 @@ test('failing reservation and transfer keep Retry-After observed before body cle
     mediaId: undefined,
   });
 
+  step = 'date';
+  now = Date.parse(date) - 7_000;
+  const dated = await refusal(uploadAvatar('original-account', file, signal()));
+  expect(dated.retryAfter).toBe(7);
+
   step = 'unavailable';
   now = 6_000;
   const paused = await refusal(uploadAvatar('original-account', file, signal()));
@@ -510,7 +516,7 @@ test('failing reservation and transfer keep Retry-After observed before body cle
   step = 'invalid';
   now = 10_000;
   const ignored = await refusal(uploadAvatar('original-account', file, signal()));
-  expect(ignored).toMatchObject({ reason: 'rate-limited', retryAfterHeader: 'later', responseTime: 10_000 });
+  expect(ignored).toMatchObject({ reason: 'rate-limited', retryAfterHeader: '-1', responseTime: 10_000 });
   expect(ignored.retryAfter).toBeUndefined();
 });
 
