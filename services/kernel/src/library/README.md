@@ -1587,7 +1587,7 @@ header unless its owner explicitly requires and documents it. A new
 `POST /v1/libraryEntries/:subjectId:restore` has operation ID `library_entry.restore`, accepts only the closed
 body `{ deletionId, revision }`, uses its own
 `Idempotency-Key`, and returns the normal entry response. `revision` binds the deletion revision in the header.
-Register it with `customMethod` as required by the [HTTP contract](../../README.md#http-contract).
+Register it with `customMethod` as required by the [HTTP contract](../../docs/http.md#http-contract).
 Restore uses the exact stored `subject_id` and current source-read eligibility; redirects affect eligibility only and
 never rewrite `subject_id` or `requested_subject_id`. Reuse existing native scopes, gates and pin validation; add no
 profile, permission or cache authority. Use the existing `library_entry:update` owner authority and `shareAccount`
@@ -2445,7 +2445,7 @@ the request carries a bearer. The account-viewer lifetime does not apply to this
 recovers the checkpoint; confidentiality protects its representation on the wire and its associated-data binding.
 Signed-only cursors and Library-local AES/HMAC wrappers do not satisfy this contract. `sitemap-position.ts` only validates and
 maps the typed checkpoint through the shared helper; it implements no cryptography. This shared helper supersedes
-the research's open token representation question. See [Opaque list cursors](../../README.md#opaque-list-cursors).
+the research's open token representation question. See [Opaque list cursors](../../docs/http.md#opaque-list-cursors).
 
 ## FULL Collection member facts
 

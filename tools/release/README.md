@@ -167,7 +167,7 @@ Auth store is account. Account migrations advance Platform and Auth. The platfor
 Platform. Main API and Main worker jobs advance only kernel. Vault Sync has its own vault database.
 Use independent owners and block public database access. No migration job activates a product.
 
-Start the [current baseline](../../services/kernel/README.md#database-changes) with empty stores.
+Start the [current baseline](../../services/kernel/docs/database.md#database-changes) with empty stores.
 For an installation with earlier pre-release migration history, provision separate empty databases
 and keep the original stores and [backups](https://github.com/rezics/ops/blob/main/docs/recovery.md) isolated. Do not apply the baseline
 over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.

@@ -202,7 +202,7 @@ Comparison sources were the existing native Collection editor and recovery, `leg
 page (reference only), and the BookWyrm shelf view and Ryot Collection filter form named by the shelf research. The
 retained behaviors are explicit owner controls, private visibility, order and unknown evidence without inferred kinds.
 The existing Web recovery visit consumes presentation review, confirmation and result fields through the
-[generated Kernel client](../../services/kernel/README.md#client-declaration-output-placement). Browser acceptance
+[generated Kernel client](../../services/kernel/docs/client.md#client-declaration-output-placement). Browser acceptance
 must use those declarations and the mounted route.
 
 ## Original source checkpoint address
