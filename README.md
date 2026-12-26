@@ -6,10 +6,13 @@ REZICS also provides [the works themselves](docs/README.md#providing-the-works).
 What people learn by reading, watching, listening, playing or using a tool can change what
 everyone else discovers. [Why REZICS exists](docs/README.md#why-rezics-exists)
 
-**We design for frequent use, low latency under heavy traffic and data volumes at or beyond
-the scale of X.** Readers should be able to shape [their own feeds](docs/feeds.md), check for
-updates and switch interests throughout the day. These actions should stay fast as the catalogue
-and each reader's history grow.
+Our long-term ambition is to support frequent use with low latency under heavy traffic,
+even at data volumes on the scale of X or larger.
+
+**Build within today's budget. Avoid designs that depend on small datasets.** Size infrastructure
+for current demand. When a reader switches [feeds](docs/feeds.md), for example, use indexes to find
+a bounded set of candidates. Opening a feed should never require scanning the whole catalogue or
+replaying the reader's entire history.
 
 - **[Discovery](docs/README.md#one-centre-of-knowledge).** Follow a melody from a game to an older
   song, compare the evidence and bring a new connection back to a community.
