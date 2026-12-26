@@ -83,7 +83,7 @@ export function setManuscriptVisibility(
   return mutate(deps, actor, { kind: 'set_visibility', catalogueId, expectedRevisionId, visibility }, context);
 }
 
-function manuscriptSnapshot(input: ManuscriptInput): ManuscriptSnapshot {
+function manuscriptSnapshot(input: ManuscriptInput, chapter: boolean): ManuscriptSnapshot {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InvalidDocumentError();
   const { title, ...content } = input;
   if (
@@ -98,7 +98,15 @@ function manuscriptSnapshot(input: ManuscriptInput): ManuscriptSnapshot {
   )
     throw new InvalidDocumentError();
   const validated = validateContentDocument(content);
+  // The normalized text already exists here. Count code points, including
+  // punctuation, without allocating a second copy or reading the body again.
+  let characters = 0;
+  if (chapter) {
+    const whitespace = /\s/u;
+    for (const character of validated.searchText) if (!whitespace.test(character)) characters++;
+  }
   return {
+    characterCount: chapter ? characters : null,
     title,
     body: validated.canonicalBytes,
     sha256: validated.sha256,
@@ -189,7 +197,7 @@ async function mutate(
       const saved =
         change.kind === 'set_visibility'
           ? await copyManuscriptOpening(tx, write, recording)
-          : await saveManuscript(tx, write, manuscriptSnapshot(change.input), recording);
+          : await saveManuscript(tx, write, manuscriptSnapshot(change.input, documentId !== catalogueId), recording);
       const events: CommandEvent[] = [
         {
           type: 'com.rezics.content.manuscript.changed.v1',

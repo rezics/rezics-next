@@ -245,6 +245,8 @@ test('a Global reviewer reverses the right decision without publishing the priva
 
 test('report admission, late report outcomes and reversal bind the exact released revision after a private save', async () => {
   const { opening, chapter, address, report } = await release();
+  const description = `/v1/hostedCatalogues/${opening.catalogueId}?kind=publication&includeTitle=1&includeEstimates=1`;
+  const estimates = async () => (await call('anonymous', description, 200)).estimates;
   const saved = await call<HostedDocumentTarget>('author', api(chapter), 200, source('Later draft'), {
     method: 'PUT',
     head: chapter.revisionId,
@@ -274,13 +276,16 @@ test('report admission, late report outcomes and reversal bind the exact release
   const withheld = await call('anonymous', address, 200);
   expect(withheld).toMatchObject({ occurrence: { availability: 'unavailable' }, document: null });
   expect(withheld.occurrence).not.toHaveProperty('title');
+  expect(await estimates()).toBeUndefined();
 
   // Out-of-order delivery must find the exact decision even after another restriction.
   const outcome = createReportOutcomeEffect(pool());
   await outcome.run(await latestEvent('com.rezics.content.manuscript.restricted.v1', chapter.documentId));
   await appeal(chapter, restricted.securityRevision);
   expect(await call('anonymous', address, 200)).toMatchObject({ document: { sha256: chapter.sha256 } });
+  expect(await estimates()).toEqual({ chapterCount: 1, characterCount: 16 });
   await call('moderator', restrict, 200, { reason, revisionId: saved.revisionId, mode: 'public' });
+  expect(await estimates()).toBeUndefined();
   await createReportEffect(pool()).run(await latestEvent('com.rezics.content.report.created.v1', receipt.reportId));
   await outcome.run(await latestEvent('com.rezics.content.report-target.projected.v1', chapter.documentId));
   const queue = await call('moderator', '/v1/catalogue/reports?targetKind=manuscript', 200);

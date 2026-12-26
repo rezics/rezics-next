@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Value } from 'typebox/value';
 import type { Effect } from '../events/effects.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import redact from './manuscript-redact-page.sql';
 import { jsonParameter } from '../database/json.ts';
 import { admitWorkEventEnvelope } from './core/index.ts';
 import { MODERATION_EVENTS, type ModerationEventData } from './moderation-events.ts';
@@ -18,14 +20,8 @@ const deadline = () => deadlineFor(120_000);
 
 async function redactPage(tx: CommandTransaction, route: number, catalogueId: string, documentId: string) {
   const redacted = await tx.query(
-    `UPDATE content.manuscript_revision r
-         SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,licence=NULL,subject_ids='{}',media_ids='{}'
-         WHERE r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$3 AND r.revision_id IN (
-           SELECT revision_id FROM content.manuscript_revision
-           WHERE route=$1 AND catalogue_id=$2 AND document_id=$3 AND availability='available'
-           ORDER BY revision_id LIMIT 25
-         )`,
-    [route, catalogueId, documentId],
+    redact.sql,
+    nativeQueryValues(redact, { route, catalogue_id: catalogueId, document_id: documentId }),
   );
   return { more: redacted.rowCount === 25, changed: !!redacted.rowCount };
 }

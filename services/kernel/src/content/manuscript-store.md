@@ -24,6 +24,26 @@ Takedown and restoration change eligibility and preserve both selections. Logica
 Only then can cleanup remove each revision's title, bytes, digest, licence and references. The original
 identity and transaction evidence remain available to enforce historical denials.
 
+## Published estimates
+
+For a chapter save, count non-whitespace Unicode code points, including punctuation, in the existing
+validated document text. Store this observation as `character_count_v1` on the immutable revision.
+This adds one pass over text bounded by the 2 MiB document limit. The opening contributes nothing.
+An unpublished save never changes the selected revision.
+
+[Direct publication](hosted-publication.md#direct-publication) groups the bounded, admitted canonical
+selection by document and revision. Keep a reuse count and selection ID per pinned revision and one
+summary for the current publication. Replacing the selection makes unused pins inert without walking
+the previous release. A point publication advances only the exact predecessor and changes at most two
+pin multiplicities on one document. A translation-only change advances the publication ID alone.
+
+A document takedown, exact restriction, head hold, restoration or logical erasure reselects one
+document under the summary lock. Indexed lookups find its previous contribution and the first
+eligible canonical revision. Apply the difference to the chapter, character and missing observation
+counts in the same transaction. Physical cleanup removes pins and stored observations with the existing
+25-revision page. The [public read](hosted-reading.md#current-original-estimates) looks up one current
+summary, with no chapter fetch, draft traversal or per-reader recount.
+
 ## Transaction and retry
 
 The writer snapshots caller input before asynchronous work. The command key, operation and authenticated account

@@ -146,6 +146,21 @@ export const HostedRevisionSchema = t.Object(
   { ...revision, title: t.Optional(t.String({ maxLength: 512 })), gamebookEntryId: t.Optional(HostedIdSchema) },
   closed,
 );
+export const HostedCatalogueDescriptionSchema = t.Object(
+  {
+    ...HostedRevisionSchema.properties,
+    estimates: t.Optional(
+      t.Object(
+        {
+          chapterCount: t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
+          characterCount: t.Optional(t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
+        },
+        closed,
+      ),
+    ),
+  },
+  closed,
+);
 const occurrence = t.Union([
   t.Object(
     { ...address, kind: t.Union([t.Literal('part'), t.Literal('chapter')]), availability: t.Literal('unavailable') },
@@ -220,7 +235,10 @@ const paging = {
 };
 export const HostedSelectionSchema = t.Object(selection, closed);
 /** The point GET alone may opt into the current published opening label. */
-export const HostedCatalogueQuerySchema = t.Object({ ...selection, includeTitle: t.Optional(t.Literal('1')) }, closed);
+export const HostedCatalogueQuerySchema = t.Object(
+  { ...selection, includeTitle: t.Optional(t.Literal('1')), includeEstimates: t.Optional(t.Literal('1')) },
+  closed,
+);
 /** Outline has no parent or navigation origin and reuses the bounded page wire. */
 export const HostedOutlineQuerySchema = t.Object(paging, closed);
 export const HostedChildrenQuerySchema = t.Object({ ...paging, parentId: t.Optional(HostedIdSchema) }, closed);

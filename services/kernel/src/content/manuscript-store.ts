@@ -15,6 +15,7 @@ export type ManuscriptWrite = Readonly<{
 }>;
 
 export type ManuscriptSnapshot = Readonly<{
+  characterCount: number | null;
   title: string;
   body: Uint8Array;
   sha256: string;
@@ -80,8 +81,8 @@ export async function saveManuscript(
   await tx.query(
     `INSERT INTO content.manuscript_revision
        (route,catalogue_id,document_id,revision_id,title,body,body_sha256,licence,subject_ids,media_ids,
-        recorded_transaction_id,recorded_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+        recorded_transaction_id,recorded_at,character_count_v1)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
     [
       route,
       catalogueId,
@@ -95,6 +96,7 @@ export async function saveManuscript(
       snapshot.mediaIds,
       recording.transactionId,
       recording.recordedAt,
+      snapshot.characterCount,
     ],
   );
   if (expectedRevisionId !== null) await advanceHead(tx, write, recording.recordedAt);
