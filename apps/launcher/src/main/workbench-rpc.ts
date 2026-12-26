@@ -39,6 +39,8 @@ export function workbenchRpc(
     return review;
   }
 
+  // Status can change activation during review, install or reporting, even if that operation then fails.
+  workbench.onRevocation(changed);
   const market = marketplaceRpc(preview, () => generation);
   const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi | keyof MarketplaceApi> = {
     ...market.handlers,

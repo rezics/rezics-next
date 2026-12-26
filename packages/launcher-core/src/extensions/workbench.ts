@@ -166,10 +166,23 @@ export class Workbench {
   readonly catalogue: ExtensionCatalogue;
   private readonly registry: ExtensionRegistry;
   private readonly activity: ExtensionActivityLog;
+  private readonly revocationObservers = new Set<() => void>();
   constructor(private readonly ports: Ports) {
-    this.catalogue = new ExtensionCatalogue(ports.catalogUrl, ports.fetcher);
+    this.catalogue = new ExtensionCatalogue(ports.catalogUrl, ports.fetcher, async (release) => {
+      try {
+        await this.registry.revoke(release);
+      } finally {
+        for (const notify of this.revocationObservers) notify();
+        await this.ports.refreshPanels();
+      }
+    });
     this.registry = new ExtensionRegistry(ports.profile, ports.fetcher, this.catalogue);
     this.activity = new ExtensionActivityLog(ports.profile);
+  }
+
+  onRevocation(notify: () => void) {
+    this.revocationObservers.add(notify);
+    return () => this.revocationObservers.delete(notify);
   }
 
   listActivity() {
@@ -276,19 +289,26 @@ export class Workbench {
       const { pending } = await this.registry.withSnapshot(async (state) => {
         const match = (await resolveContributions(state, this.ports.profile, instance)).commands.get(command);
         if (!match) throw new Error('This extension command is unavailable in the current context.');
-        const pending = evaluateProvider(match.contribution.script, {
-          argument,
-          settings: match.owner.settings,
-          ...(instance && {
-            instance: {
-              name: instance.name,
-              kind: instance.kind,
-              ...(instance.minecraft && {
-                minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
+        const pending = this.registry.execute(state, match.owner, match.contribution.game, (signal) =>
+          evaluateProvider(
+            match.contribution.script,
+            {
+              argument,
+              settings: match.owner.settings,
+              ...(instance && {
+                instance: {
+                  name: instance.name,
+                  kind: instance.kind,
+                  ...(instance.minecraft && {
+                    minecraft: { version: instance.minecraft.version, loader: instance.minecraft.loader },
+                  }),
+                },
               }),
             },
-          }),
-        });
+            false,
+            signal,
+          ),
+        );
         return { pending };
       });
       const result = await pending;
@@ -379,25 +399,28 @@ export class Workbench {
         const target = match.contribution.game;
         const targetRevision = targets.get(target)!;
         const evidence = context.games.flatMap((entry) => entry.evidence ?? []);
-        return use({
-          profile: this.ports.profile,
-          ...(playSignal && { playSignal }),
-          instance,
-          owner: match.owner,
-          loader: match.contribution,
-          peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
-          targetRevision,
-          evidence,
-          verifyTarget: async () => {
-            const fresh = await resolveContributions(state, this.ports.profile, instance);
-            if (
-              revisionOf([...fresh.targets]) !== revisionOf([...targets]) ||
-              revisionOf([...fresh.loaders.keys()]) !== revisionOf([...loaders.keys()])
-            ) {
-              throw new Error('The game evidence or active loaders changed. Review the change again.');
-            }
-          },
-        });
+        return this.registry.execute(state, match.owner, target, (signal) =>
+          use({
+            profile: this.ports.profile,
+            playSignal: playSignal ? AbortSignal.any([signal, playSignal]) : signal,
+            instance,
+            owner: match.owner,
+            loader: match.contribution,
+            peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
+            targetRevision,
+            evidence,
+            verifyTarget: async () => {
+              const fresh = await resolveContributions(state, this.ports.profile, instance);
+              signal.throwIfAborted();
+              if (
+                revisionOf([...fresh.targets]) !== revisionOf([...targets]) ||
+                revisionOf([...fresh.loaders.keys()]) !== revisionOf([...loaders.keys()])
+              ) {
+                throw new Error('The game evidence or active loaders changed. Review the change again.');
+              }
+            },
+          }),
+        );
       }),
     );
   }

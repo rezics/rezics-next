@@ -89,11 +89,14 @@ function Review({
           {replaces.identical
             ? 'This exact package is already installed.' +
               (installed?.rollback ? ' The saved copy of ' + installed.rollback.version + ' stays available.' : '')
-            : 'Launcher saves ' +
-              replaces.version +
-              ' and its settings for rollback' +
-              (installed?.rollback ? ', replacing the saved copy of ' + installed.rollback.version : '') +
-              '.'}
+            : installed?.revocation
+              ? 'The revoked copy cannot be restored.' +
+                (installed.rollback ? ' The saved copy of ' + installed.rollback.version + ' stays available.' : '')
+              : 'Launcher saves ' +
+                replaces.version +
+                ' and its settings for rollback' +
+                (installed?.rollback ? ', replacing the saved copy of ' + installed.rollback.version : '') +
+                '.'}
           {!replaces.enabled && ' The extension will stay disabled.'}
         </p>
       )}
@@ -174,7 +177,7 @@ function InstalledExtension({
   const { dependencyPlan } = extension;
   const impact = dependencyImpact(dependencyPlan);
   const blocked = !!dependencyPlan?.blocked;
-  const { manifest, enabled, revision, source, settings, rollback } = extension;
+  const { manifest, enabled, revision, source, settings, rollback, revocation, revokedBackup } = extension;
   const { id, name, version, contributes } = manifest;
   const hasGameTools =
     contributes.games?.length ||
@@ -220,7 +223,7 @@ function InstalledExtension({
             <Button
               variant="outline"
               size="sm"
-              disabled={locked}
+              disabled={locked || (!enabled && !!revocation)}
               onClick={() =>
                 edit({
                   action: enabled ? 'disable' : 'enable',
@@ -258,8 +261,14 @@ function InstalledExtension({
           Check game support
         </Button>
       )}
+      {revocation && (
+        <p role="alert" className="text-sm wrap-anywhere">
+          REZICS revoked this file. {revocation.reason && <bdi>{revocation.reason} </bdi>}
+          Launcher blocked it on this device. Choose a different release or remove the extension.
+        </p>
+      )}
       {listing}
-      <InstalledDependencies plan={dependencyPlan} actions={dependencies} />
+      {!revocation && <InstalledDependencies plan={dependencyPlan} actions={dependencies} />}
       {manifest.contributes.settings?.map((setting) => (
         <label key={setting.id} className="flex items-center gap-2 py-1 text-sm wrap-anywhere">
           <Checkbox
@@ -271,6 +280,13 @@ function InstalledExtension({
           {setting.title}
         </label>
       ))}
+      {revokedBackup && (
+        <p role="alert" className="text-sm wrap-anywhere">
+          REZICS revoked the saved copy of {revokedBackup.version}.{' '}
+          {revokedBackup.reason && <bdi>{revokedBackup.reason} </bdi>}
+          Rollback is unavailable.
+        </p>
+      )}
       {hasDependencyDetails(rollback?.dependencyPlan) && (
         <NativeDisclosure
           label={'Dependencies after rollback to ' + rollback.version}
