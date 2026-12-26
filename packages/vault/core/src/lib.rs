@@ -6,7 +6,7 @@ mod custody;
 use custody::{Profile, Recipient, Session};
 use serde::Deserialize;
 use serde_json::json;
-use totp_rs::{Algorithm, Secret, TOTP};
+use totp_rs::{Algorithm, Builder, Secret};
 use zeroize::Zeroizing;
 
 type Result<T> = std::result::Result<T, &'static str>;
@@ -156,14 +156,19 @@ fn otp(seed: &str, time_ms: u64, algorithm: &str, digits: usize, period: u64) ->
         .filter(|c| !c.is_whitespace() && *c != '-')
         .map(|c| c.to_ascii_uppercase())
         .collect::<String>();
-    let encoded = Secret::Encoded(normalized.trim_end_matches('=').to_owned());
-    let bytes = encoded.to_bytes().map_err(|_| invalid)?;
-    if bytes.is_empty() {
+    let secret = Secret::try_from_base32(normalized.trim_end_matches('=')).map_err(|_| invalid)?;
+    if secret.as_bytes().is_empty() {
         return Err(invalid);
     }
     // Imported accounts can already have seeds shorter than the RFC recommendation.
-    let token = TOTP::new_unchecked(algorithm, digits, 0, period, bytes);
-    Ok(token.generate(time_ms / 1000))
+    let token = Builder::new()
+        .with_algorithm(algorithm)
+        .with_digits(digits as u8)
+        .with_skew(0)
+        .with_step_duration(period)
+        .with_secret(secret)
+        .build_noncompliant();
+    Ok(token.generate(time_ms / 1000).to_string())
 }
 
 #[derive(Default)]

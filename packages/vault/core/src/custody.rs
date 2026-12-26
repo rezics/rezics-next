@@ -5,11 +5,13 @@ use chacha20poly1305::{
     XChaCha20Poly1305, XNonce,
     aead::{Aead, KeyInit, Payload},
 };
-use crypto_box::{PublicKey, SecretKey};
+use crypto_box::{
+    PublicKey, SecretKey,
+    aead::{OsRng, rand_core::RngCore},
+};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
-use rand_core::{OsRng, RngCore};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -91,8 +93,9 @@ fn encrypt(key: &Key, aad: &[u8], msg: &[u8]) -> Result<Vec<u8>> {
 
 fn decrypt(key: &Key, aad: &[u8], record: &[u8]) -> Result<Vec<u8>> {
     let (nonce, msg) = record.split_at_checked(24).ok_or(INVALID)?;
+    let nonce: &XNonce = nonce.try_into().map_err(|_| INVALID)?;
     XChaCha20Poly1305::new((&**key).into())
-        .decrypt(XNonce::from_slice(nonce), Payload { msg, aad })
+        .decrypt(nonce, Payload { msg, aad })
         .map_err(|_| INVALID)
 }
 
@@ -131,7 +134,7 @@ impl Recipient {
                 .map_err(|_| RECIPIENT)?;
         // crypto_box accepts any 32 bytes. Reject non-contributory public keys before sealing.
         let peer = x25519_dalek::PublicKey::from(public_key.to_bytes());
-        if !x25519_dalek::EphemeralSecret::random_from_rng(OsRng)
+        if !x25519_dalek::EphemeralSecret::random()
             .diffie_hellman(&peer)
             .was_contributory()
         {
@@ -301,7 +304,7 @@ impl Session {
 
     fn archive_mac(&self, digest: &str) -> Result<Hmac<Sha256>> {
         let key = self.derive(b"rezics-vault-archive-v1")?;
-        let mut tag = <Hmac<Sha256> as Mac>::new_from_slice(key.as_slice()).map_err(|_| INVALID)?;
+        let mut tag = Hmac::<Sha256>::new_from_slice(key.as_slice()).map_err(|_| INVALID)?;
         tag.update(digest.as_bytes());
         Ok(tag)
     }
