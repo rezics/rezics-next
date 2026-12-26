@@ -155,6 +155,7 @@ function RuleFields({
   const options = effect ? { set: copy.set, add: copy.add } : comparisons;
   return (
     <div
+      data-rule-row
       className={
         flag
           ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1'
@@ -261,7 +262,7 @@ export function Rules<R extends Rule>({
     );
   };
   return (
-    <fieldset className="grid min-w-0 gap-1.5" ref={section}>
+    <fieldset className="grid min-w-0 gap-1.5" ref={section} data-rule-group={name}>
       <legend className={rules.length ? 'mb-1 font-medium' : 'sr-only'}>{title}</legend>
       {rules.map((rule, index) => (
         <RuleFields

@@ -84,6 +84,8 @@ export type StudioFeedback =
   | 'withdrawn';
 export type StudioFailure = Readonly<{
   kind: 'denied' | 'unavailable' | 'stale' | 'block-stale' | 'withdrawn' | 'invalid' | 'uncertain';
+  /** Confirmed absence on a read, distinct from an interrupted request. */
+  notFound?: true;
   /** A known Book receipt that no longer matches the owner's current release. */
   replacedPublicationId?: string;
   gamebook?: import('./gamebook-release').GamebookProblem;

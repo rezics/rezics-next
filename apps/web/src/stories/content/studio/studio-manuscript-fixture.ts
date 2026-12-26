@@ -67,6 +67,7 @@ type Scenario =
   | 'many'
   | 'trial'
   | 'trial-review'
+  | 'trial-problems'
   | 'translation'
   | 'branching'
   | 'empty'
@@ -85,7 +86,9 @@ type Scenario =
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
   const review = scenario === 'trial-review';
-  const bilingual = scenario === 'trial' || scenario === 'translation' || review;
+  const problems = scenario === 'trial-problems';
+  let interruptedQuay = problems;
+  const bilingual = problems || scenario === 'trial' || scenario === 'translation' || review;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
@@ -147,9 +150,16 @@ async function manuscriptResponses(scenario: Scenario) {
   }
 
   if (bilingual) {
-    for (const { document, occurrence, input: original } of trialChapters(id)) {
+    function releaseRules(input: ManuscriptInput, value: number) {
+      compileChapter(input.body).choices[1]!.options[1]!.enabledIf = [
+        { key: 'whistles', op: 'ge', value: 0 },
+        { key: 'lamp', op: 'eq', value },
+      ];
+    }
+    for (const { document, occurrence, input: original } of trialChapters(id, problems)) {
       const french = scenario === 'translation' && document === 73;
       const input = french ? signalDesk(id, true) : original;
+      if (review && document === 73) releaseRules(input, 1);
       await save(id(document), input);
       items.push({
         kind: 'chapter', availability: 'available', occurrenceId: id(occurrence), parentId: null,
@@ -157,7 +167,7 @@ async function manuscriptResponses(scenario: Scenario) {
       });
     }
     const alternate = scenario === 'translation' ? revisedDesk(id) : signalDesk(id, true);
-    if (review) compileChapter(alternate.body).choices[1]!.options[1]!.enabledIf![0]!.value = 2;
+    if (review) releaseRules(alternate, 2);
     await save(id(80), alternate);
   }
 
@@ -405,6 +415,10 @@ async function manuscriptResponses(scenario: Scenario) {
       const occurrence = translations && language === alternate
         ? { ...row, target: target(translations), title: translations.title, selectedLanguage: alternate }
         : row;
+      if (interruptedQuay && endpoint === 'body' && occurrenceId === id(77)) {
+        interruptedQuay = false;
+        return Response.json({}, { status: 503 });
+      }
       if (endpoint === 'metadata') return Response.json({ ...revision, occurrence });
       if (endpoint === 'languages') return Response.json({
         ...revision, occurrenceId, nextCursor: null,

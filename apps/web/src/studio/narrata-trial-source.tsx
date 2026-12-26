@@ -1,14 +1,15 @@
 import { documentText } from '@rezics/document';
-import { readChoice, readVariant, type TrialAddress } from '@rezics/narrata';
+import { readChoice, readVariant } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { m } from '../paraglide/messages.js';
 import { manuscriptPlacementLink } from './book-toc';
-import { sourceHash } from './narrata-source-address';
+import { sourceHash, sourceMarker, type StoryJump } from './narrata-source-address';
 import { choiceCopy } from './narrata-choice-copy';
 import { trialCopy } from './narrata-trial-copy';
-import { markerFor, type TrialBook, type TrialFrame } from './narrata-trial-session';
+import type { TrialBook, TrialFrame } from './narrata-trial-session';
 
-export type TrialOrigin = { book: TrialBook; frame: TrialFrame; address: TrialAddress };
+export type TrialOrigin = { book: TrialBook; frame: Pick<TrialFrame, 'row' | 'document'>; address: StoryJump };
 
 export function TrialSourceView({
   origin,
@@ -21,12 +22,13 @@ export function TrialSourceView({
 }) {
   const { book, frame, address } = origin;
   const { locale, outline } = book.binding;
-  const { row, chapter, document } = frame;
+  const { row, document } = frame;
   const copy = trialCopy(locale);
-  const marker = markerFor(chapter, address);
-  const index = marker ? chapter.blocks.findIndex((item) => item.attrs?.id === marker) : 0;
-  const block = chapter.blocks[index];
-  const previous = chapter.blocks[index - 1];
+  const marker = sourceMarker(document, address);
+  const blocks = document.doc.content ?? [];
+  const index = marker ? blocks.findIndex((item) => item.attrs?.id === marker) : 0;
+  const block = blocks[index];
+  const previous = blocks[index - 1];
   const excerpt = (item: typeof block) =>
     item ? documentText({ ...document, doc: { type: 'doc', content: [item] } }) : '';
   const choice = block && readChoice(block);
@@ -73,7 +75,7 @@ export function TrialSourceView({
       </NativeDisclosure>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" variant="outline" className="ui-control" onClick={back}>
-          {copy.back}
+          {m.atlas_reader_back({}, { locale })}
         </Button>
         {link && (
           <a className="studio-skip" href={link} target="_blank" rel="noopener">

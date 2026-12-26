@@ -11,6 +11,7 @@ const meta = {
 export default meta;
 
 const prepareTrial = prepareManuscript('trial');
+const review = prepareManuscript('trial-review');
 
 export const Draft: StoryObj<typeof meta> = {
   name: 'The signal desk, quay and rail junction',
@@ -37,17 +38,19 @@ export const TranslationJump: StoryObj<typeof meta> = {
           optionId: 'option:' + '4'.padStart(32, '0'),
           language: 'fr',
           field: 'rules',
+          ruleGroup: 'enabledIf',
+          ruleRow: '1',
+          rulePart: 'value',
         })
       }
       visitor="Signed In"
       accountId={author.accountId}
       credentialMode="session"
-      prepareFixture={prepareTrial}
+      prepareFixture={review}
     />
   ),
 };
 
-const review = prepareManuscript('trial-review');
 export const PublicationIssues: StoryObj<typeof meta> = {
   name: 'An omitted destination and an inconsistent translation',
   render: () => (
@@ -57,6 +60,20 @@ export const PublicationIssues: StoryObj<typeof meta> = {
       accountId={author.accountId}
       credentialMode="session"
       prepareFixture={review}
+    />
+  ),
+};
+
+const problems = prepareManuscript('trial-problems');
+export const Warnings: StoryObj<typeof meta> = {
+  name: 'An interrupted read, blocked return, missing chapter and loop',
+  render: () => (
+    <PageStory
+      path={placedChapterPath}
+      visitor="Signed In"
+      accountId={author.accountId}
+      credentialMode="session"
+      prepareFixture={problems}
     />
   ),
 };

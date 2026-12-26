@@ -1,39 +1,11 @@
+import { trialMenuCopy } from './narrata-trial-menu';
 import type { Locale } from '../paraglide/runtime.js';
 
 export function trialCopy(locale: Locale) {
   const t = (en: string, zh: string, tw: string, ja: string, ko: string, de: string, fr: string, es: string) =>
     ({ en, 'zh-Hans': zh, 'zh-Hant': tw, ja, ko, de, fr, es })[locale];
   return {
-    menu: t(
-      'Play draft',
-      '试玩草稿',
-      '試玩草稿',
-      '下書きを試す',
-      '초안 플레이',
-      'Entwurf spielen',
-      'Jouer au brouillon',
-      'Probar borrador',
-    ),
-    play: t(
-      'Play from opening',
-      '从开头试玩',
-      '從開頭試玩',
-      '冒頭から試す',
-      '처음부터 플레이',
-      'Von Anfang an spielen',
-      'Jouer depuis le début',
-      'Jugar desde el inicio',
-    ),
-    resume: t(
-      'Resume trial',
-      '继续试玩',
-      '繼續試玩',
-      '試し読みを再開',
-      '이어서 플레이',
-      'Test fortsetzen',
-      'Reprendre l’essai',
-      'Reanudar prueba',
-    ),
+    ...trialMenuCopy(locale),
     trial: t(
       'Draft trial',
       '草稿试玩',
@@ -53,16 +25,6 @@ export function trialCopy(locale: Locale) {
       'Zurück zum Text',
       'Retour au texte',
       'Volver a editar',
-    ),
-    inspect: t(
-      'Route inspector',
-      '路线检查',
-      '路線檢查',
-      '経路を確認',
-      '경로 검사',
-      'Wege prüfen',
-      'Inspecter les parcours',
-      'Inspeccionar rutas',
     ),
     simulation: t(
       'Simulation',
@@ -217,6 +179,16 @@ export function trialCopy(locale: Locale) {
       'Enregistrer le parcours',
       'Guardar ruta',
     ),
+    captured: t(
+      'Route recorded',
+      '路线已记录',
+      '路線已記錄',
+      '経路を記録済み',
+      '경로 기록됨',
+      'Weg gemerkt',
+      'Parcours enregistré',
+      'Ruta guardada',
+    ),
     recorded: t(
       'Recorded routes',
       '已记录的路线',
@@ -236,16 +208,6 @@ export function trialCopy(locale: Locale) {
       'Bleibt in diesem Editor erhalten.',
       'Conservés tant que cet éditeur reste ouvert.',
       'Se guardan mientras el editor esté abierto.',
-    ),
-    replay: t(
-      'Replay after edits',
-      '修改后重放',
-      '修改後重播',
-      '編集後に再生',
-      '수정 후 재생',
-      'Nach Änderungen wiederholen',
-      'Rejouer après modification',
-      'Repetir tras editar',
     ),
     rerun: t('Replay', '重放', '重播', '再生', '재생', 'Wiederholen', 'Rejouer', 'Repetir'),
     remove: t(
@@ -471,14 +433,14 @@ export function trialCopy(locale: Locale) {
       'Probar rutas',
     ),
     budget: t(
-      'Recorded routes first. Then up to 24 routes, 32 steps each and 192 moves total.',
-      '先重放记录，再抽样至多 24 条路线，每条 32 步，共 192 步。',
-      '先重播紀錄，再抽樣至多 24 條路線，每條 32 步，共 192 步。',
-      '記録した経路を優先。次に最大24経路、各32手、合計192手。',
-      '기록된 경로부터 실행합니다. 이후 최대 24개 경로, 각 32단계, 총 192단계입니다.',
-      'Gemerkte Wege zuerst. Dann bis zu 24 Wege mit je 32 Schritten und insgesamt 192 Zügen.',
-      'Parcours enregistrés en premier. Puis 24 parcours de 32 étapes au maximum, 192 actions en tout.',
-      'Primero las rutas guardadas. Luego hasta 24 rutas de 32 pasos y 192 movimientos en total.',
+      'Recorded routes first, up to 512 steps. Then up to 24 routes, 32 steps each and 192 moves total.',
+      '先重放至多 512 步记录，再抽样至多 24 条路线，每条 32 步，共 192 步。',
+      '先重播最多 512 步紀錄，再抽樣至多 24 條路線，每條 32 步，共 192 步。',
+      '記録した経路を最大512手まで再生。次に最大24経路、各32手、合計192手。',
+      '기록된 경로를 최대 512단계까지 먼저 실행합니다. 이후 최대 24개 경로, 각 32단계, 총 192단계입니다.',
+      'Zuerst bis zu 512 Schritte der gemerkten Wege. Dann bis zu 24 Wege mit je 32 Schritten und insgesamt 192 Zügen.',
+      'D’abord les parcours enregistrés, jusqu’à 512 étapes. Puis 24 parcours de 32 étapes au maximum, 192 actions en tout.',
+      'Primero hasta 512 pasos de las rutas guardadas. Luego hasta 24 rutas de 32 pasos y 192 movimientos en total.',
     ),
     coverage: t(
       'Options tried at observed decisions',

@@ -1,5 +1,5 @@
 import { InvalidStoryBlock, type Choice, type StoryLocation } from './choice.ts';
-import { advance, decision, InvalidMove, start } from './runtime.ts';
+import { advance, allows, decision, InvalidMove, start } from './runtime.ts';
 import type { Visit } from './save.ts';
 
 /** Studio records author intent and the expected transition, never translated text or array offsets. */
@@ -26,7 +26,12 @@ export type TrialReason =
   | 'blocked'
   | 'limit'
   | 'loop';
-export type TrialProblem = TrialAddress & { reason: TrialReason; step: number; destinationId?: string };
+export type TrialProblem = TrialAddress & {
+  reason: TrialReason;
+  step: number;
+  destinationId?: string;
+  failedRule?: number;
+};
 export type TrialResult = {
   route: TrialRoute;
   visits: Visit[];
@@ -51,19 +56,30 @@ export function trialMove(
   expected?: TrialStep,
 ): Move {
   const address = trialAddress(chapter, visit);
-  const fail = (reason: TrialReason, optionId?: string): Move => ({
+  const fail = (reason: TrialReason, optionId?: string, failedRule?: number): Move => ({
     ok: false,
-    problem: { ...address, step, reason, ...(optionId && { optionId }) },
+    problem: {
+      ...address,
+      step,
+      reason,
+      ...(optionId && { optionId }),
+      ...(failedRule !== undefined && failedRule >= 0 && { failedRule }),
+    },
   });
   if (expected && (address.occurrenceId !== expected.occurrenceId || address.choicePointId !== expected.choicePointId))
     return fail('changed_decision');
   try {
     const { choice, options, status } = decision(chapter, visit);
     for (const id of optionIds) {
-      if (!choice?.options.some((option) => option.id === id)) return fail('removed', id);
-      const current = options.find((option) => option.id === id);
-      if (!current) return fail('hidden', id);
-      if (current.disabled) return fail('disabled', id);
+      const option = choice?.options.find((item) => item.id === id);
+      if (!option) return fail('removed', id);
+      const current = options.find((item) => item.id === id);
+      if (!current || current.disabled) {
+        const state = new Map(visit.counters.map(({ key, value }) => [key, value]));
+        const group = current ? option.enabledIf : option.visibleIf;
+        const failed = group?.findIndex((rule) => !allows([rule], state));
+        return fail(current ? 'disabled' : 'hidden', id, failed);
+      }
     }
     if (status === 'blocked') return fail('blocked');
     if (status === 'finished') return fail('changed_decision');
@@ -210,8 +226,13 @@ export async function sampleTrials(read: TrialRead, entry: string, saved: readon
   let remaining: number = trialLimits.recordedSteps;
   let truncated = false;
   for (const route of saved) {
+    if (remaining <= 0) {
+      truncated = true;
+      break;
+    }
     const result = await replayTrial(read, route, observe, remaining);
-    remaining -= result.visits.length - 1;
+    // Even a changed opening that rejects the first action consumes an attempted step.
+    remaining -= Math.max(1, result.visits.length - 1);
     for (let i = 1; i < result.visits.length; i++) edge(result.visits[i - 1]!, result.visits[i]!);
     if (result.problem?.reason === 'limit') truncated = true;
     if (result.problem?.reason === 'blocked') warn(result.problem);
