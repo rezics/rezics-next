@@ -68,6 +68,8 @@ import releaseExists from '../semantic/definitions-exists.sql';
 import compositeReference from '../semantic/composite-read.sql';
 import { discardConnection, withConnection, withoutQueryAccounting } from '../database/pool.ts';
 import { withBoundedReadLifetime, type NativeReadQueryConfig } from '../database/bounded-read-lifetime.ts';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { transactionQueries } from '../database/transaction-queries.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import { compileFilter } from './filter.ts';
@@ -394,8 +396,8 @@ function failure(error: unknown, meter: CustodyCost): CustodyFailure {
 async function sql(
   db: Queryable,
   meter: Meter,
-  statement: string | Readonly<{ name: string; text: string }>,
-  values: unknown[] = [],
+  statement: string | NativeReadQueryConfig,
+  values: unknown[] = typeof statement === 'string' ? [] : (statement.values ?? []),
   native?: Readonly<{ points: number; keys: number; writes: number }>,
 ): Promise<QueryResult> {
   const query = typeof statement === 'string' ? statement : statement.text;
@@ -424,8 +426,15 @@ function isReleaseReference(
   return 'authority' in release && release.authority === 'semantic.readRelease';
 }
 async function hasReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
-  const db = { query: (query: string, values?: unknown[]) => sql(pool, meter, query, values) } as Queryable;
-  return Boolean((await releaseExists.run(db, { route: 0, digest })) || (await compositeReference.run(db, { digest })));
+  // The metered pool can borrow a different client for each statement. Keep
+  // the complete text-row codec on this query-only transport.
+  const db = {
+    query: ((query: NativeReadQueryConfig) => sql(pool, meter, query)) as PoolClient['query'],
+  };
+  return Boolean(
+    (await nativeSourceQuery(db, releaseExists, { route: 0, digest })) ||
+    (await nativeSourceQuery(db, compositeReference, { digest })),
+  );
 }
 async function requireReleaseAuthority(pool: Queryable, meter: Meter, digest: string) {
   if (!(await hasReleaseAuthority(pool, meter, digest))) throw new Failure('definition_missing');
@@ -853,13 +862,14 @@ export async function readPublicFilterRepairSettlement(
         meter,
         async (client) => {
           const db = {
-            query: async (statement: string, values: unknown[] = []) => {
+            ...transactionQueries(client),
+            query: (async (statement: string | NativeReadQueryConfig, values?: unknown[]) => {
               admit();
               const result = await sql(client, meter, statement, values);
               admit();
               return result;
-            },
-          } as Queryable;
+            }) as PoolClient['query'],
+          };
           return work(db, client);
         },
         'BEGIN ISOLATION LEVEL REPEATABLE READ',
