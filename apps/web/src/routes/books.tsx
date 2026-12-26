@@ -1,13 +1,13 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { BookCataloguePage, loadBookCatalogue, normalizeBookIsbn, readBookIsbn } from '../books/catalogue/route';
+import { BookCataloguePage, readBookIsbn } from '../books/catalogue/route';
+import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
 import { loadBooksZone } from '../zones/directory/server';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export const Route = createFileRoute('/books')({
-  // The Books Zone binding must be resolved before showing a stale catalogue.
-  // Keep the object loader inline so its blocking reload mode survives splitting.
-  codeSplitGroupings: [['component']],
+  // Keep the blocking loader inline. Only a built-in Books visit needs the catalogue read.
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
   validateSearch: (search): { isbn?: string; view?: 'catalogue' } => {
@@ -29,6 +29,7 @@ export const Route = createFileRoute('/books')({
         });
       // A direct ISBN address is an explicit identifier lookup. Never display global shelves under a Zone.
       if (host.kind !== 'builtin') return { locale: getLocale(), choices: [], host };
+      const { loadBookCatalogue } = await import('../books/catalogue/server');
       return { ...(await loadBookCatalogue()), host };
     },
   },

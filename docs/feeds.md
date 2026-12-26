@@ -79,6 +79,11 @@ up to 16 interests, hide suggestions, restore them, or try another selection. Ge
 remain distinct. [Books discovery](book-discovery.md#visiting-the-books-zone) owns the
 selection of up to three live shelves.
 
+On the built-in Books page, a reader can try one or two topics for this visit. Each phrase
+opens a separate Book search with its own results and controls. Readers can also choose a
+saved text search or reuse a positive Home preference. A phrase reserved for another feed
+stays out of those suggestions. Trying a topic leaves saved settings alone.
+
 Save a topic or exact catalogue search to return to it. A sidebar link, a Home tab and a
 **pin on Books** are three independent choices. Two Books pins leave space for exploration.
 An unavailable pin can still be removed from the interest editor. Unpinning preserves the
@@ -117,12 +122,24 @@ account IDs, reserved topics, learning history, temporary breaks, item order, pr
 
 ### Keep an interest separate
 
-Save a Home mix called **Animation**. Put “anime” in **Only here** on that tab. Other Home
-recommendations now skip matches, including on a newly created tab. **Following**, explicit
-source feeds, search results and Zone pages remain available as chosen. To see which tab owns
-a phrase, expand **Reserved for other Home feeds**. Remove it from the original tab to release
-it. A copy of a tab starts without its reservations. If an item matches phrases reserved by
-two tabs, both exclude it. The reader can still look it up directly.
+A phrase in **Only here** belongs to one Home recommendation tab. A copy of that tab
+starts without its reservations. Each other recommendation tab skips matches, even when
+the owner is hidden from the tab bar. **Following**, source feeds, Search and Zone pages
+keep their own selections.
+
+Suppose **Screen** reserves “动画” and you add “配乐” to **Music**. An item titled
+“动画配乐” matches both. Screen skips it because of Music, Music skips it because of
+Screen, and **For You** skips it because of both. In **Tune feed**, the warning beside
+**Save** takes you to the matching phrases and their owners. The preview checks only the
+current batch, respects explicit filters and marks overlaps that depend on another tab's
+session trial. If the trial hides a saved reservation, **Edit feed** opens that saved
+rule. Saving ends the owner's trial. Cancelling leaves it running.
+
+Remove “配乐” from the Music draft to leave the item eligible for Screen under these
+reservations. To change Screen instead, choose **Edit feed** beside its phrase. Switching
+discards unsaved changes only after confirmation. You can also reach an owner from
+**Reserved for other Home feeds**. **Cancel** leaves the rules unchanged. **Save** updates
+the tab being edited. Its other filters and percentage limits still apply.
 
 ### How ranking works today
 

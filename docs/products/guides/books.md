@@ -6,6 +6,7 @@ description: "Find the right book, compare editions, read or follow a serial and
 A paperback, an online serial and a translation can tell the same story.
 Start with the **work** to explore it, the **edition** to cite it, or a **published
 chapter** to read the text. You can contribute even if you only have a paper copy.
+To browse without a title, [try a topic in Books](../personal/feeds.md#try-a-topic-in-books).
 
 ## Find books by title, language or ISBN
 

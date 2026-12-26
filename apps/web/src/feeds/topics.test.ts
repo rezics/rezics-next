@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { parseBookSelection, typeListFilter } from '@rezics/composition';
 import { appliesBookFilters } from '../zones/visit';
+import { bookPreview, type PreviewPosition } from './book-directions';
 import {
   bookSearch,
   bookPlans,
@@ -95,6 +96,31 @@ test('the initial browse has three reads at most, with no invented scheme or lab
   if (plan.kind !== 'facet') throw new Error('Expected a facet');
   expect(catalogueQuery(plan)).toEqual({ kind: 'facet', facet: { property: tag.property, concept } });
   const shuffled = selectPlans(choices, changePlans(choices, first));
-  expect(shuffled.map(({ kind }) => kind)).toEqual(['facet', 'rating', 'facet']);
+  expect(shuffled.map(({ kind }) => kind)).toEqual(['facet', 'facet', 'facet']);
   expect(selectPlans(choices)).toEqual(first);
+});
+
+test('samples seek a different window and literal searches consume the ranked window before advancing', () => {
+  const books = Array.from({ length: 20 }, (_, index) => ({
+    id: String(index),
+    title: index < 12 ? 'Same title' : 'Other ' + index,
+    summary: null,
+  }));
+  const sample = bookPreview(books, 'next', undefined, 0);
+  expect(new Set(sample.books.map(({ title }) => title)).size).toBe(6);
+  expect(sample.more).toEqual({ cursor: 'next', offset: 0 });
+  expect(bookPreview(books, null, undefined, 0).more).toEqual({ offset: 6 });
+  const seen = new Set<string>();
+  let position: PreviewPosition | undefined;
+  for (let i = 0; i < 4; i++) {
+    const preview = bookPreview(books, 'next', position);
+    for (const { id } of preview.books) {
+      expect(seen.has(id)).toBe(false);
+      seen.add(id);
+    }
+    position = preview.more;
+  }
+  expect(seen.size).toBe(20);
+  expect(position).toEqual({ cursor: 'next', offset: 0 });
+  expect(bookPreview(books, 'next', undefined).books).toEqual(books.slice(0, 6));
 });

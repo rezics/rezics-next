@@ -156,6 +156,44 @@ would require 64 + 14 + 3 + 2 × 230 + 2 × 230 = 1,001 inputs. Refuse it before
 selected rows. The [role regression](../../test/semantic/public-filter-population-lifetime.test.ts)
 uses the smaller ordinary request and checks that a changed child is still rejected.
 
+### Live Feed windows
+
+A continuation changes the exact Discovery request. For a fresh descending ID or scored Feed
+window, only the population lookup may ignore the validated sort tuple and ID direction.
+The child retains its original filter, compiled text, query order and cursor. An interior window
+cannot supply a population. Source still compares release, incarnation, registered consumer,
+kind set, dependencies and coverage keys, then rereads the current receiver and withdrawal gates.
+
+A Home requiring About posts has a separate population for each placement scope. Both the
+compiled Subject or mixed placement predicate and the selected About dependency must agree.
+A plain visitor, a Subject-only visitor and a mixed visitor cannot borrow each other's publication.
+Content resolves the selected post, language, revision and authorization on every live read.
+These rules [leave Book views and terminal search unchanged](../../test/semantic/public-filter-source-binding.test.ts).
+
+### Empty mixed Book projections
+
+A mixed Discovery repair may prove up to 128 consecutive original Books in one home have no public
+filter records to write. [Source](public-filter-unselected-books.sql) reads the raw route and ID
+range with one lookahead. It checks the release, active owner, enrollment and privacy cut, visible
+first revision, ready selection state, no active selections or redirects, a local self-mapping with
+no pending identity job, and no earlier mutable projection. The query reserves six ranges of 129
+rows, 128 keyed privacy probes and 16 controls. An unknown, withdrawn or changed original returns
+the first key to ordinary repair.
+
+[Privacy baselines](public-filter-unselected-baselines.sql) are keyed by the original Subject. A
+fresh write locks the same owner position and privacy head, then checks the original enrollment
+before inserting missing keys. The independent reader reopens the exact raw range and requires those baselines. Its receipt
+binds the ordered originals and lookahead, release and original enrollment. No replay may create a
+missing baseline. An ambiguous write can restart from the retained key or original predecessor.
+Account inventory, creation windows, receiver ACK, writer settlement and live disclosure still run.
+
+A mixed worker keeps its scheduler lease only while the same repair job makes progress and the
+original deadline has room for another turn. Every verified cursor remains durable. The worker
+releases the lease for a changed locator or retry, and a lost delivery recovers from the expired
+claim. [Interruption and changed keys](../../test/semantic/public-filter-unselected-books.test.ts)
+and [delivery liveness](../../test/search/public-preparation-delivery-liveness.test.ts) exercise
+these boundaries.
+
 ### Two-home Source preparation cost
 
 The [interrupted Source fixture](../../test/semantic/public-filter-held-subject.test.ts) uses seven compiler keys, one resident Book and one initially empty home.

@@ -37,8 +37,14 @@ export const isTuned = (rule: Tuning) =>
 
 export const normalize = (s: string) => s.normalize('NFKC').trim().toLowerCase();
 
+export type HomeTopics = { id: string; phrases: string[] };
+
 /** Direct visits and Following never inherit a recommendation tab's private exclusions. */
-export function otherHomeTopics(settings: SidebarSettings, id: string, temporary?: ReadonlyMap<string, Tuning>) {
+export function otherHomeTopics(
+  settings: SidebarSettings,
+  id: string,
+  temporary?: ReadonlyMap<string, Tuning>,
+): HomeTopics[] {
   const home = ['home', ...(settings.feedMixes ?? []).filter((mix) => mix.stream === 'home').map((mix) => mix.id)];
   if (!home.includes(id)) return [];
   const saved = new Map(settings.feedTuning?.map((rule) => [rule.id, rule]));
@@ -172,6 +178,33 @@ export function readFormula(text: string): Weights | undefined {
   return weights;
 }
 
+function eligibleMatch(row: Candidate, rule: Tuning) {
+  const text = normalize([row.title, row.label, row.detail, ...(row.bylines ?? [])].join('\n'));
+  const hit = (word: string) => text.includes(normalize(word));
+  if (
+    rule.exclude?.some(hit) ||
+    (rule.allOf && !rule.allOf.every(hit)) ||
+    (rule.anyOf?.length && !rule.anyOf.some(hit))
+  )
+    return;
+  return { text, hit };
+}
+
+/** Explain only this batch, using the same fields and explicit filters as ranking. */
+export function homeReservationOverlaps(items: readonly Candidate[], draft: Tuning, elsewhere: readonly HomeTopics[]) {
+  const owners = draft.homeOnly?.length ? [{ id: draft.id, phrases: draft.homeOnly }, ...elsewhere] : elsewhere;
+  if (owners.length < 2) return [];
+  return items.flatMap((item) => {
+    const match = eligibleMatch(item, draft);
+    if (!match) return [];
+    const matches = owners.flatMap(({ id, phrases }) => {
+      const hits = phrases.filter(match.hit);
+      return hits.length ? [{ id, phrases: hits }] : [];
+    });
+    return matches.length > 1 ? [{ item, owners: matches }] : [];
+  });
+}
+
 export type Match = { more: string[]; less: string[]; keep: string[]; affinity: number; repeat: number; score: number };
 export type RankOptions = {
   previous?: readonly number[] | undefined;
@@ -206,15 +239,9 @@ export function rankPage<T extends { id: string }>(
   const signals = rule.learning === 'off' ? undefined : interests;
   const scored = items.flatMap((item, index) => {
     const row = describe(item);
-    const text = normalize([row.title, row.label, row.detail, ...(row.bylines ?? [])].join('\n'));
-    const hit = (word: string) => text.includes(normalize(word));
-    if (
-      reserved?.some((word) => text.includes(word)) ||
-      rule.exclude?.some(hit) ||
-      (rule.allOf && !rule.allOf.every(hit)) ||
-      (rule.anyOf?.length && !rule.anyOf.some(hit))
-    )
-      return [];
+    const match = eligibleMatch(row, rule);
+    if (!match || reserved?.some((word) => match.text.includes(word))) return [];
+    const { hit } = match;
     const keep = rule.keep.filter(hit);
     const down = less.filter(hit);
     const more = positive.filter(hit);

@@ -4,6 +4,7 @@ import { zoneLists, zoneListName } from './zone-lists';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { isCatalogueHit, readDiscovery, type CatalogueSearchPage } from '../search/discovery';
 import { bookCatalogueSearchRequest, discoveryRequest } from '../search/search-request';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { readSearchOutcome } from '../search/search-recovery';
 import { facetRequest, readFacetPage } from '../search/refinement/request';
 import type { SearchLoaderDeps } from '../search/search-params';
@@ -18,6 +19,7 @@ import {
   zoneListSelection,
   type ZoneList,
   type BookFacet,
+  type BookFacets,
   type CatalogueQuery,
   type TopicBook,
   type TopicPage,
@@ -166,24 +168,32 @@ async function readFilteredBooks(
   state: SearchLoaderDeps,
 ): Promise<TopicPage> {
   const request = discoveryRequest(state, [locale]);
-  const { discovery } = await readDiscovery({ ...request, spoilerThreshold: 0 }, (body) =>
-    client.subjects.$search.post(body, {
+  let retryAt: number | undefined;
+  let limited = false;
+  const { discovery } = await readDiscovery({ ...request, spoilerThreshold: 0 }, async (body) => {
+    const response = await client.subjects.$search.post(body, {
       ...(authorization ? { headers: { authorization } } : {}),
       fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
-    }),
-  );
+    });
+    limited = response.status === 429;
+    retryAt = parseRetryAfterDeadline(response.response?.headers.get('retry-after') ?? null, Date.now());
+    return response;
+  });
   if (discovery.status !== 'ready') {
+    if (limited) return { state: 'limited', retryAt };
     switch (discovery.status) {
       case 'not-ready':
       case 'preparing':
-        return { state: 'preparing' };
+        return { state: 'preparing', retryAt };
       case 'restart':
-        return { state: 'restart' };
+        return { state: 'restart', retryAt };
+      case 'unsupported':
+        return { state: 'unsupported' };
       case 'closed':
       case 'denied':
         return { state: 'denied' };
       default:
-        return { state: 'unavailable' };
+        return { state: 'unavailable', retryAt };
     }
   }
   const books: TopicBook[] = [];
@@ -211,13 +221,16 @@ export async function readCataloguePreview(
   reader: Reader,
   query: CatalogueQuery,
   language = reader.locale,
+  cursor?: string,
 ): Promise<TopicPage> {
   const { client, locale, signal } = reader;
   const state = catalogueSearch(query, language);
-  if (query.kind !== 'all') return readFilteredBooks(reader, state);
-  const request = bookCatalogueSearchRequest(state, [locale])!;
+  if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
+  const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
+  // An exact Type has no statement or spoiler predicate. Keep the same public shape as Catalogue.
+  // The broad preview samples ID order. Search keeps its ordinary title order.
   const outcome = await readSearchOutcome(
-    { ...request, spoilerThreshold: 0 },
+    query.kind === 'all' ? { ...request, sort: 'id' } : request,
     (body) =>
       client.subjects.$search.post(body, {
         fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -225,13 +238,27 @@ export async function readCataloguePreview(
     signal,
   );
   if (!outcome.result) {
-    const status = outcome.recovery.status;
+    const { recovery } = outcome;
+    const status = recovery.status;
+    const retryAt = 'retryAt' in recovery ? recovery.retryAt : undefined;
+    const problem = 'problem' in recovery ? recovery.problem : undefined;
+    if (problem?.code === 'rate_limited' || problem?.status === 429) return { state: 'limited', retryAt };
+    if (status === 'invalid' && problem?.code === 'unsupported_query') return { state: 'unsupported' };
     if (status === 'closed' || status === 'denied') return { state: 'denied' };
-    return { state: status === 'index-not-ready' || status === 'source-not-ready' ? 'preparing' : 'unavailable' };
+    if (
+      cursor &&
+      (status === 'restart' || status === 'invalid-cursor' || status === 'exhausted' || status === 'sparse')
+    )
+      return { state: 'restart', retryAt };
+    return {
+      state: status === 'index-not-ready' || status === 'source-not-ready' ? 'preparing' : 'unavailable',
+      retryAt,
+    };
   }
   const books: TopicBook[] = [];
   for (const { id, type, summary, facts } of outcome.result.subjects) {
-    if (type !== 'schema:Book') return { state: 'unavailable' };
+    if (type !== 'schema:Book' || (summary && (summary.id !== id || summary.type !== type)))
+      return { state: 'unavailable' };
     if (!summary) continue;
     books.push({
       id,
@@ -245,7 +272,7 @@ export async function readCataloguePreview(
 }
 
 /** The native facet page identifies Concepts but does not supply scheme membership. */
-export async function readBookFacets({ client, locale, signal }: Reader): Promise<BookFacet[] | null> {
+export async function readBookFacets({ client, locale, signal }: Reader): Promise<BookFacets> {
   const request = facetRequest({ filter: { type: { in: ['schema:Book'] } }, languages: [locale] }, [
     { property: 'schema:keywords', size: 8 },
     { property: 'schema:genre', size: 8 },
@@ -255,7 +282,11 @@ export async function readBookFacets({ client, locale, signal }: Reader): Promis
       fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
     }),
   );
-  if (result.status !== 'ready') return null;
+  if (result.status !== 'ready') {
+    if (result.httpStatus === 429) return { state: 'limited', retryAt: result.retryAt };
+    if (result.status === 'refused' || result.status === 'withheld') return { state: 'denied' };
+    return { state: result.status === 'preparing' ? 'preparing' : 'unavailable', retryAt: result.retryAt };
+  }
   const terms: BookFacet[] = [];
   for (let index = 0; index < 8; index++) {
     for (const { property, values } of result.page.facets) {
@@ -266,5 +297,5 @@ export async function readBookFacets({ client, locale, signal }: Reader): Promis
       if (label) terms.push({ property, concept: item.value, label });
     }
   }
-  return terms;
+  return { state: 'ready', facets: terms };
 }
