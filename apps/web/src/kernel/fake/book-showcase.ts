@@ -4,9 +4,8 @@ import {
   publicRelatedWorkStatement,
   rankRelatedWorks,
   relatedWorkProperties,
-  definedViews,
   profileDigest,
-  resolveView,
+  resolveCatalogueSubjectView,
   type PageContinuation,
   type PresentationProfile,
   type SelectedContext,
@@ -473,8 +472,7 @@ export function bookShowcasePage(
 ): SubjectPageData {
   const locale = options.locale ?? 'en';
   const item = bookSubjectMap.get(id)!;
-  const target = { type: item.type, bases: release.types[item.type]!.bases };
-  const resolved = resolveView(profile, target, view)!;
+  const { resolved, views } = resolveCatalogueSubjectView(profile, release, item.type, view)!;
   const context: SelectedContext = options.realm
     ? { id: bookContext, population: { kind: 'realm', id: options.realm, title: 'The Tide Archive reading group' } }
     : { id: PAGE_GLOBAL_CONTEXT, population: { kind: 'global' } };
@@ -485,7 +483,9 @@ export function bookShowcasePage(
     {
       subject: id,
       context,
-      ...(view === 'overview' && literaryReaderType(item.type, target.bases) ? { literaryReviewPreview: true } : {}),
+      ...(view === 'overview' && literaryReaderType(item.type, release.types[item.type]!.bases)
+        ? { literaryReviewPreview: true }
+        : {}),
       ...(options.continuation ? { continuation: options.continuation } : {}),
       ...(options.sort ? { sort: options.sort } : {}),
       ...(options.reviewQuery ? { reviewQuery: options.reviewQuery } : {}),
@@ -668,7 +668,7 @@ export function bookShowcasePage(
     template: { scope: resolved.scope, key: resolved.key },
     document,
     streams,
-    views: definedViews(profile, target),
+    views,
     catalogue: {
       state: 'released',
       type: item.type,

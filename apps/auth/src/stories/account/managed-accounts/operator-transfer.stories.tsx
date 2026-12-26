@@ -1,6 +1,6 @@
 import { appDecorator } from '../connected-applications/app-journey';
 import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { OperatorTransferPage } from '../../../routes/operators.transfer';
 import { AuthShell } from '../../../frame';
 import { OPERATOR_MANAGEMENT_PROFILE, storeTransferAttempt, type TransferAttempt } from '../../../operator-transfer';
@@ -41,6 +41,8 @@ const source: TransferAttempt = {
     sourceOperationKey: 'original-source-key',
   },
 };
+const observation = new WeakMap<Element, { checks: string[]; writes: number }>();
+const attemptKey = 'rezics.operator-transfer.attempt';
 // Presentation fixtures only: no native/runtime acceptance claim.
 function Fixture({
   children,
@@ -52,11 +54,14 @@ function Fixture({
   mode?: 'ready' | 'unavailable' | 'denied' | 'conflict' | 'uncertain' | 'refused' | 'proof' | 'signed-out';
 }) {
   const [fixtureReady, setFixtureReady] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const calls = { checks: [] as string[], writes: 0 };
+    observation.set(frame.current!, calls);
     const release = preparePrivateAuthStoryRequest('/operators/transfer');
-    const saved = sessionStorage.getItem('rezics.operator-transfer.attempt');
+    const saved = sessionStorage.getItem(attemptKey);
     const original = globalThis.fetch;
-    sessionStorage.removeItem('rezics.operator-transfer.attempt');
+    sessionStorage.removeItem(attemptKey);
     if (attempt) storeTransferAttempt(structuredClone(attempt));
     let transferred: Pick<TransferAttempt['request'], 'previous' | 'operatorAccountId'> | undefined;
     globalThis.fetch = (async (input, init) => {
@@ -83,9 +88,11 @@ function Fixture({
             review: { kind: mode === 'refused' ? 'refused' : 'readiness' },
           });
         if (mode === 'unavailable') return new Response(null, { status: 503 });
+        calls.checks.push(input.kind);
+        if (mode === 'conflict' && calls.checks.length === 1)
+          return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'changed' } });
         if (input.kind === 'source') {
           if (mode === 'denied') return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'refused' } });
-          if (mode === 'conflict') return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'changed' } });
           const request = transferred ?? attempt?.request ?? source.request;
           const relation = transferred
             ? {
@@ -108,13 +115,13 @@ function Fixture({
               viewer: { kind: 'ready' },
               review: { kind: 'destination', destinationAccountId: input.request.operatorAccountId, action: 'denied' },
             });
-          if (mode === 'conflict') return Response.json({ viewer: { kind: 'ready' }, review: { kind: 'changed' } });
           return Response.json({
             viewer: { kind: 'ready' },
             review: { kind: 'destination', destinationAccountId: input.request.operatorAccountId, action: 'allowed' },
           });
         }
       }
+      if (path.startsWith('/account-operations/')) calls.writes++;
       if (path === '/account-operations/approve')
         return mode === 'uncertain' || mode === 'ready'
           ? Response.json({
@@ -142,11 +149,15 @@ function Fixture({
     return () => {
       release();
       globalThis.fetch = original;
-      if (saved === null) sessionStorage.removeItem('rezics.operator-transfer.attempt');
-      else sessionStorage.setItem('rezics.operator-transfer.attempt', saved);
+      if (saved === null) sessionStorage.removeItem(attemptKey);
+      else sessionStorage.setItem(attemptKey, saved);
     };
   }, [attempt, mode]);
-  return fixtureReady ? <AuthShell>{children}</AuthShell> : null;
+  return (
+    <div ref={frame} data-transfer-fixture>
+      {fixtureReady ? <AuthShell>{children}</AuthShell> : null}
+    </div>
+  );
 }
 const page = (
   attempt?: TransferAttempt,
@@ -293,14 +304,65 @@ export const Refused = {
     await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_denied()));
   },
 };
-export const NativeConflict = {
-  render: () => page({ ...source, acceptance: 'opaque-acceptance' }, 'conflict'),
-  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_conflict()));
-  },
+const savedSource = { ...source, acceptance: 'opaque-acceptance' };
+const savedDestination: TransferAttempt = { ...source, side: 'destination' };
+export const NativeConflict = { render: () => page(savedSource, 'conflict') };
+export const DestinationConflict = { render: () => page(savedDestination, 'conflict') };
+
+async function checkConflict(canvas: HTMLElement, saved: TransferAttempt) {
+  const fromSource = saved.side === 'source';
+  const message = fromSource
+    ? m.auth_transfer_recovery_source_conflict()
+    : m.auth_transfer_recovery_destination_conflict();
+  const status = await waitFor(() =>
+    canvas.querySelector<HTMLElement>('section[aria-labelledby="transfer-recovery-heading"]'),
+  );
+  await waitFor(() => status.textContent?.includes(message));
+  const calls = observation.get(canvas.querySelector('[data-transfer-fixture]')!);
+  const original = JSON.stringify(saved);
+  if (
+    !calls ||
+    calls.checks.length !== 1 ||
+    calls.writes ||
+    sessionStorage.getItem(attemptKey) !== original ||
+    canvas.textContent?.includes(saved.request.previous.subjectAccountId) ||
+    canvas.textContent?.includes(m.auth_transfer_conflict_import()) ||
+    canvas.querySelector(
+      '#transfer-request, #transfer-acceptance, #transfer-confirm, #transfer-request-file, #transfer-subject',
+    )
+  )
+    throw new Error('A conflict must preserve the private request and offer only a current review or return.');
+  await reviewSaved(status);
+  const confirm = await waitFor(() => canvas.querySelector<HTMLInputElement>('#transfer-confirm'));
+  const submit = button(canvas, fromSource ? m.auth_transfer_submit() : m.auth_transfer_accept());
+  if (
+    canvas.textContent?.includes(message) ||
+    canvas.textContent?.includes(m.auth_transfer_conflict()) ||
+    confirm.checked ||
+    confirm.disabled ||
+    !submit?.disabled ||
+    canvas.querySelector<HTMLTextAreaElement>('#transfer-request')?.value !== JSON.stringify(saved.request) ||
+    (fromSource &&
+      (canvas.querySelector<HTMLTextAreaElement>('#transfer-acceptance')?.value !== saved.acceptance ||
+        canvas.textContent?.includes(m.auth_transfer_handoff_send_request()))) ||
+    sessionStorage.getItem(attemptKey) !== original ||
+    calls.checks.join(',') !== [saved.side, saved.side].join(',') ||
+    calls.writes
+  )
+    throw new Error('Matching advice must replace the conflict and require fresh confirmation of the same request.');
+}
+export const SourceConflictRecovery = {
+  ...NativeConflict,
+  tags: ['!dev'],
+  play: ({ canvasElement }: { canvasElement: HTMLElement }) => checkConflict(canvasElement, savedSource),
+};
+export const DestinationConflictRecovery = {
+  ...DestinationConflict,
+  tags: ['!dev'],
+  play: ({ canvasElement }: { canvasElement: HTMLElement }) => checkConflict(canvasElement, savedDestination),
 };
 export const LostResponse = {
-  render: () => page({ ...source, acceptance: 'opaque-acceptance' }, 'uncertain'),
+  render: () => page(savedSource, 'uncertain'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_source_unknown()));

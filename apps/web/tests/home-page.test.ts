@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createKernelClient, type KernelClient } from '@rezics/client';
+import { renderedDocument } from './support/rendered-document';
 import home from '../src/kernel/recorded/home-page-ja.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -46,6 +47,36 @@ test('only an absent page is missing; an inactive publication is preparing', asy
   }
 });
 
+test('Home explains a shared catalogue outage once without merging retry addresses or delays', async () => {
+  const failure = { status: 503, body: { code: 'dependency_unavailable' } };
+  const reads = {
+    r0: { ...failure, headers: { 'retry-after': '7' } },
+    r1: failure,
+    r2: failure,
+    r3: failure,
+  };
+  const client = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const result = await loadRoutePage(client, '/', 'ja');
+  if (result.kind !== 'page') throw new Error('expected the home page');
+  const books = result.page.reads.r0!;
+  result.page.reads = reads;
+  const render = () => renderedDocument(renderToString(createElement(HomeCatalogue, { result, locale: 'ja' })));
+  const grouped = render();
+  expect(grouped.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  expect(grouped.querySelector('button:disabled')?.textContent).toBe(
+    m.home_catalogue_retry({ name: '書籍' }, { locale: 'ja' }),
+  );
+  expect(
+    [...grouped.querySelectorAll('a[data-slot="retry"]')].map((link) =>
+      new URL(link.getAttribute('href')!, 'https://web.test').searchParams.get('list'),
+    ),
+  ).toEqual(['anime', 'visual-novels', 'recipes']);
+  result.page.reads.r0 = books;
+  const mixed = render();
+  expect(mixed.body.textContent).toContain(home.reads.r0.body.subjects[0]!.labels.ja!);
+  expect(mixed.querySelectorAll('[role="alert"]')).toHaveLength(3);
+});
+
 test('Home preserves rejected, missing and unavailable page reads as separate outcomes with deliberate recovery', async () => {
   const response = (status: number, code: string) =>
     createKernelClient('https://kernel.invalid', {
@@ -76,5 +107,5 @@ test('Home preserves rejected, missing and unavailable page reads as separate ou
   expect(rejectedHtml).toContain('data-response-code="unsupported_query"');
   expect(unavailableHtml).toContain('data-home-catalogue-state="unavailable"');
   expect(unavailableHtml).toContain(m.subject_section_failed());
-  expect(unavailableHtml).toContain(m.subject_section_retry());
+  expect(unavailableHtml).toContain(m.home_catalogue_retry_host());
 });

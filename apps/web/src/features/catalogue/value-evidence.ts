@@ -17,7 +17,11 @@ async function fingerprint(address: ValueAddress, locale: string, realm?: string
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function valueEvidenceHref(page: ValuePage, locale: string, realm?: string) {
+export async function valueEvidenceHref(
+  page: { id: string; title: { text: string }; context: string; statement?: { id: string; property: { id: string } } },
+  locale: string,
+  realm?: string,
+) {
   const selected = page.statement;
   if (!selected || !uuid.test(page.id) || !uuid.test(selected.id) || !uuid.test(page.context)) return;
   if (realm === undefined ? page.context !== candidateContext : !uuid.test(realm)) return;
@@ -67,7 +71,11 @@ function subscribe(update: () => void) {
 }
 
 function useAddress() {
-  return useSyncExternalStore(subscribe, () => window.location.href, () => '');
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.href,
+    () => '',
+  );
 }
 
 export function useValueEvidence(page: ValuePage | undefined, locale: string) {
@@ -98,10 +106,10 @@ export function useValueEvidence(page: ValuePage | undefined, locale: string) {
   };
 }
 
-export function useEvidenceReturn(page: SourcesPageData | undefined, locale: string) {
+export function useEvidenceReturn(page: SourcesPageData | undefined, locale: string, fragment?: string) {
   const address = useAddress();
-  const hash = address ? new URL(address).hash : '';
-  const scope = useMemo(() => ({}), [page, locale, address]);
+  const hash = fragment ?? (address ? new URL(address).hash : '');
+  const scope = useMemo(() => ({}), [page, locale, address, hash]);
   const [target, setTarget] = useState<{
     scope: object;
     match: Awaited<ReturnType<typeof resolveValueEvidence>>;

@@ -117,7 +117,7 @@ navigates to `/security`, or to the `return_to` path when it is on the fixed lis
 it is never forwarded to `/authorize` and never an absolute URL or another origin. Form success still uses this client
 validation and the native handler does not return a navigation target. The page-read continuation is a separate
 same-origin hint for an already signed-in visitor; the native authorization route checks the session again on use.
-Sign-up preserves the login query. Exit to REZICS home sends a denial only to the configured
+Sign-up preserves the login query. Return to REZICS sends a denial only to the configured
 [Website callback](../web/src/session/README.md#website-sign-in).
 
 ## Passkeys and password entry

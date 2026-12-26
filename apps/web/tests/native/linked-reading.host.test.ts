@@ -543,11 +543,11 @@ async function selectedCharacter(
   }
   await visible(nav);
   const selected = status === 'active';
-  await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));
+  await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Site-wide entry', { exact: true }));
   const realmLink = nav.locator(`a[href="/en/realms/${selection.realmId}"]`);
   expect(await realmLink.count()).toBe(selected ? 1 : 0);
   if (!selected) {
-    await visible(nav.getByText('This selection shows the current Global reading.', { exact: true }));
+    await visible(nav.getByText('No community selection is in use for this entry.', { exact: true }));
     expect(await nav.getByText(selection.title, { exact: false }).count()).toBe(0);
   }
 }

@@ -2381,6 +2381,11 @@ function PrivateKnowledgeEditor({
     <KnowledgeWorkspaceNavigation
       address={{ notebookId: head.notebookId, documentId: head.documentId }}
       title={head.placement?.notebookTitle ?? head.title}
+      titleLabel={
+        head.placement?.notebookTitle != null
+          ? m.knowledge_private_notebook_title({}, options)
+          : m.knowledge_workspace_saved_title({}, options)
+      }
       locale={locale}
       binding={binding}
       operations={operations}
@@ -2903,6 +2908,8 @@ function PrivateKnowledgeEditor({
             binding={binding}
             admission={access.history ?? 'unavailable'}
             comparisonOnly={!!access.collaborationRole}
+            returnWhenUnavailable={!jump && returnControl}
+            onReturnToDocument={returnToDocument}
             compareAdmission={access.compare ?? 'unavailable'}
             {...(operations.backlinks
               ? {

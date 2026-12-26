@@ -13,6 +13,7 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   privateSite?: boolean;
+  publish?: 'denied' | 'fail-once' | 'lost-response';
   guestUnavailable?: string;
   advanceBeforePreview?: boolean;
   concurrentPage?: ConfiguredPage;
@@ -116,6 +117,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   let active = true;
   const ownerList = fixture.ownerPageCursor || fixture.created;
   let firstOwnerRead = true;
+  let firstPublish = true;
   let deletedAt: string | null = null;
   let restoreUntil: string | null = null;
   const installed = Object.assign(
@@ -171,7 +173,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
                 id: fixture.id,
                 viewerActions: [
                   { action: 'zone:configure', operations: ['zone.configure'] },
-                  { action: 'zone:publish', operations: ['zone.publish'] },
+                  ...(fixture.publish === 'denied' ? [] : [{ action: 'zone:publish', operations: ['zone.publish'] }]),
                 ],
               },
             ],
@@ -221,6 +223,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       const state = await current(request);
       if (method === 'GET') return Response.json({ ...state, zone: { ...state.zone, ...owned } });
       if (method !== 'PUT' && method !== 'POST') return problem(405, 'invalid_request');
+      if (method === 'POST' && fixture.publish === 'denied') return problem(403, 'forbidden');
 
       const body = await request.json();
       const key = request.headers.get('idempotency-key');
@@ -257,11 +260,19 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         if (state.zone.avatar?.id !== configuration.avatarMediaId) delete state.zone.avatar;
         if (state.zone.headerArtwork?.id !== configuration.headerArtworkMediaId) delete state.zone.headerArtwork;
       } else {
+        if (firstPublish && fixture.publish === 'fail-once') {
+          firstPublish = false;
+          return problem(503, 'dependency_unavailable');
+        }
         state.zone = { ...state.zone, visibility: (body as { visibility: ZonePublic['visibility'] }).visibility };
       }
       state.zone.revision = (BigInt(state.zone.revision) + 1n).toString();
       changed = true;
       if (key) receipts.set(key, { signature, zone: state.zone });
+      if (method === 'POST' && firstPublish && fixture.publish === 'lost-response') {
+        firstPublish = false;
+        throw new TypeError('Lost the visibility response after commit');
+      }
       return Response.json({ zone: { ...state.zone, ...owned } });
     },
     { preconnect: previous.preconnect },

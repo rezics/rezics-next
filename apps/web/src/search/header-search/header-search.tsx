@@ -44,6 +44,7 @@ import { withoutRetiredScopeFacets } from '../search-scope-restart';
 import {
   PageFilterOutlet,
   useHeaderSearchFilterRegion,
+  useShowCommittedQuery,
   useSearchComposer,
   type HeaderSearchFilterRegion,
   type SearchEditor,
@@ -1833,6 +1834,9 @@ function HeaderSearchController({
     requestScopeKey === suppliedScopeKey;
   const filterRegion = !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
   const editingRoute = standalone && !selectedType && requestScopeKey === suppliedScopeKey;
+  useShowCommittedQuery(
+    editingRoute && presentation !== 'icon' && requestState.query === initialQuery ? initialQuery : undefined,
+  );
   const embeddedRealm = !standalone && !committed && requestScope?.kind === 'Realm' && !!region;
   const generalAction =
     draftKey !== undefined && action && isGeneralSearchPath(new URL(action, 'https://rezics.invalid').pathname)

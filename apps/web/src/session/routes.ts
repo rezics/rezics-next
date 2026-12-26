@@ -1,4 +1,5 @@
 import * as oidc from 'openid-client';
+import { publicSubjectId } from '../library/save-link';
 import { dependencyUnavailable, problem, problemResponse } from '../media/kernel.ts';
 import { assertPublicCacheReadAllowed } from '../security/page-cache.ts';
 import { trustedAuthUrl } from '../settings/account-safety-links';
@@ -20,7 +21,7 @@ import {
   validId,
 } from './cookies.ts';
 import { recoveryHint, recoveryHintPath } from './login-recovery';
-import { recoveryReturnLocale } from './unavailable';
+import { recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
 import { accountSwitchReturnTarget, returnTarget, sessionDestination } from './return-target';
 import {
   nativeHandoffCompletePath,
@@ -149,13 +150,24 @@ async function callback(request: Request, env: SessionEnv): Promise<Response> {
   return response;
 }
 
+// A named public save review is usable signed out. Never resume a guard, a short alias or extra parameters.
+function isPublicSaveReview(target: string, origin: string) {
+  const path = safeRecoveryReturn(target, origin);
+  return !!path && target === `${path}?slot=save` && !!path.split('/')[4] && !!publicSubjectId(origin + path, origin);
+}
+
 async function completeLogin(url: URL, env: SessionEnv, transaction: Login): Promise<Response> {
   if (transaction.native) {
     nativeReturnTarget(transaction.returnTo, url.origin, env.NATIVE_SHARED_LINKS_ENABLED === 'true');
   }
   if (url.searchParams.has('error')) {
+    if (
+      !transaction.native &&
+      url.searchParams.get('error') === 'access_denied' &&
+      isPublicSaveReview(transaction.returnTo, url.origin)
+    )
+      return redirect(transaction.returnTo);
     const locale = recoveryReturnLocale(transaction.returnTo);
-    // The consumed authorization cannot reopen a guarded route after cancellation.
     return redirect(locale ? `/${locale}` : '/');
   }
   const config = await authClient(env);

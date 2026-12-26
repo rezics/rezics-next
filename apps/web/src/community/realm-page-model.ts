@@ -52,6 +52,7 @@ export type PublishedSubject = {
   labels: Record<string, string>;
   /** The kernel's preferred label, used when no label matches the viewer's language. */
   label: string | null;
+  description?: { language: string; value: string };
   cover: CoverSummary | null;
 };
 

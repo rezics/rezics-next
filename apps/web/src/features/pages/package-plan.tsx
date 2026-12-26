@@ -1,7 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
-import type { CataloguePlan } from '@rezics/distribution/catalogue';
-import type { SolveIssue } from '@rezics/distribution/solver';
+import type { ProjectManifest } from '@rezics/distribution/project';
+import type { PackageLock, SolveIssue } from '@rezics/distribution/solver';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
@@ -10,13 +10,17 @@ import { Download, GitFork } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { Reader } from '../../subject/reader';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { loadPackagePlan, type PlanChoices } from './package-plan-query';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { downloadLocalBlob } from '../../shell/local-download';
+import type { AssetField } from './asset-publication';
+import { PreviousProject, ProjectEvidence } from './package-project';
+import { loadPackagePlan, type PackageReview, type PlanChoices } from './package-plan-query';
 import { linkClass, linkColor, type Subject, type PageLink } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 
 type Props = {
   subject: Subject;
+  fields: AssetField[];
   locale: string;
   viewer: string | null | undefined;
   realm: string | undefined;
@@ -60,23 +64,33 @@ export function PackagePlan(props: Props) {
   return <Planner {...props} key={lifetime.key} current={lifetime.isCurrent} />;
 }
 
-function Planner({ subject, locale, realm, viewer, link: Link, current }: Props & { current: () => boolean }) {
+function Planner({ subject, fields, locale, realm, viewer, link: Link, current }: Props & { current: () => boolean }) {
   const o = { locale: locale as never };
   const [choices, setChoices] = useState(defaults);
-  const [snapshot, setSnapshot] = useState<{ plan: CataloguePlan; input: PlanChoices }>();
+  const [snapshot, setSnapshot] = useState<PackageReview & { input: PlanChoices }>();
+  // A local file never enters PlanChoices or the server request.
+  const [baseline, setBaseline] = useState<ProjectManifest>();
+  const [downloadFailed, setDownloadFailed] = useState(false);
   const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
   const busy = state === 'busy';
   const previous = snapshot?.plan;
-  const plan = state === 'idle' && snapshot?.input === choices ? previous : undefined;
+  const result = state === 'idle' && snapshot?.input === choices ? snapshot : undefined;
+  const plan = result?.plan;
+  const project = result?.project;
+  const parents = fields.find((field) => field.property === 'rezics:releaseOfPackage')?.rows;
+  const packageId =
+    subject.type === 'rezics:Package' ? subject.id : parents?.length === 1 ? parents[0]?.content : undefined;
   const entries = new Map(previous?.entries.map((row) => [row.id, row]));
   const versions = new Map(previous?.candidates.map(({ releaseId, version }) => [releaseId, version]));
   const entryName = (id: string) => {
     const label = entries.get(id)?.label.trim();
     const version = versions.get(id);
     const title = label && label !== id ? label : '';
-    return version && title !== version ? [title, version].filter(Boolean).join(' · ') : title;
+    return version && title !== version && !title.endsWith(' · ' + version)
+      ? [title, version].filter(Boolean).join(' · ')
+      : title;
   };
   const ids = [
     ...new Set([
@@ -135,6 +149,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
     if (!current() || controller.current) return;
     const pending = new AbortController();
     controller.current = pending;
+    setDownloadFailed(false);
     setState('busy');
     try {
       const response = await loadPackagePlan({
@@ -151,7 +166,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         signal: pending.signal,
       });
       if (!pending.signal.aborted && current()) {
-        setSnapshot(response ? { plan: response, input: choices } : undefined);
+        setSnapshot(response ? { ...response, input: choices } : undefined);
         setState(response ? 'idle' : 'error');
       }
     } catch {
@@ -163,28 +178,40 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
       if (controller.current === pending) controller.current = null;
     }
   }
-  function save() {
-    if (!current() || !plan?.result.lock) return;
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(plan.result.lock, null, 2) + '\n'], { type: 'application/json' }),
-    );
-    const a = document.createElement('a');
-    a.download = 'rezics-' + subject.id + '.lock.json';
-    a.href = url;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  function save(data: ProjectManifest | PackageLock, filename: string) {
+    if (!current() || !lock) return;
+    setDownloadFailed(false);
+    try {
+      downloadLocalBlob(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }), filename);
+    } catch {
+      setDownloadFailed(true);
+    }
   }
-  const issue = (row: SolveIssue, index: number) => (
-    <li key={index} className="space-x-2 wrap-anywhere">
-      <strong>{reason[row.code]({}, o)}</strong>
-      {row.chain.map((item) => (
-        <span key={item.releaseId}>{show(item.releaseId)} → </span>
-      ))}
-      {show(row.requirement.releaseId ?? row.requirement.packageId)}
-      {row.requirement.constraint && <code dir="ltr">{row.requirement.constraint}</code>}
-      {row.related && <span> · {show(row.related.releaseId)}</span>}
-    </li>
-  );
+  const lock = plan?.result.lock;
+  const issue = (row: SolveIssue, index: number) => {
+    // A release skipped because a different pin was requested says nothing about that pin's availability.
+    const excluded = row.code === 'pinned' && row.related;
+    const installed = row.requirement.external && choices.present[row.requirement.packageId]?.trim();
+    return (
+      <li key={index} className="space-x-2 wrap-anywhere">
+        <strong>{excluded ? m.package_project_excluded({}, o) : reason[row.code]({}, o)}</strong>
+        {row.chain.map((item) => (
+          <span key={item.releaseId}>{show(item.releaseId)} → </span>
+        ))}
+        {show(excluded ? excluded.releaseId : (row.requirement.releaseId ?? row.requirement.packageId))}
+        {row.requirement.constraint && <code dir="ltr">{row.requirement.constraint}</code>}
+        {installed && (
+          <span>
+            {' '}
+            · <bdi>{m.package_project_installed({ version: installed }, o)}</bdi>
+          </span>
+        )}
+        {row.related && !excluded && <span> · {show(row.related.releaseId)}</span>}
+      </li>
+    );
+  };
+  const rootRelease = baseline?.catalogue?.edges?.find((edge) => edge.kind === 'root')?.to?.releaseId;
+  const previousTitle = baseline?.catalogue?.nodes.find((node) => node.id === rootRelease)?.label;
   const packages = new Set(previous?.candidates.map((item) => item.packageId));
   const environment = [...new Set([...(previous?.environment ?? []), ...Object.keys(choices.present)])];
   const pins = [...new Set([...packages, ...Object.keys(choices.pins)])].filter(
@@ -196,6 +223,27 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
         {m.package_plan_title({}, o)}
       </NativeDisclosureSummary>
       <p className="text-sm text-muted-foreground">{m.package_plan_note({}, o)}</p>
+      {packageId && (
+        <PreviousProject
+          packageId={packageId}
+          context={subject.context}
+          locale={locale}
+          current={current}
+          previous={baseline}
+          select={setBaseline}
+        />
+      )}
+      {baseline && !project && (
+        <NativeDisclosure
+          label={
+            <>
+              {m.package_project_previous({}, o)} · <bdi>{previousTitle}</bdi>
+            </>
+          }
+        >
+          <ProjectEvidence previous={baseline} proposed={null} locale={locale} name={entryName} show={show} />
+        </NativeDisclosure>
+      )}
       <fieldset disabled={busy} className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-center gap-4">
           <ChoiceField<PlanChoices['optional']>
@@ -257,6 +305,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
               return (
                 <ChoiceField
                   key={id}
+                  wrap
                   label={<bdi className="wrap-anywhere">{optionName(id)}</bdi>}
                   value={pin ?? ''}
                   disabled={busy}
@@ -295,7 +344,7 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
           <p role="status" className="font-semibold">
             {status[plan.result.status]({}, o)}
           </p>
-          {plan.result.selected.length > 0 && (
+          {plan.result.selected.length > 0 && !project && (
             <ol className="list-decimal space-y-3 ps-5">
               {plan.result.selected.map((row) => (
                 <li key={row.releaseId}>
@@ -335,11 +384,33 @@ function Planner({ subject, locale, realm, viewer, link: Link, current }: Props 
             </details>
           )}
           {(plan.incomplete.length > 0 || plan.unavailable > 0) && <p>{m.package_plan_partial({}, o)}</p>}
-          {plan.result.lock && (
-            <Button type="button" variant="outline" size="sm" onClick={save}>
-              <Download aria-hidden />
-              {m.package_plan_save({}, o)}
-            </Button>
+          {lock && !project && <p role="alert">{m.package_project_failed({}, o)}</p>}
+          {project && (
+            <ProjectEvidence previous={baseline} proposed={project} locale={locale} name={entryName} show={show} />
+          )}
+          {lock && (
+            <div className="flex flex-wrap items-center gap-2">
+              {project && (
+                <Button
+                  type="button"
+                  className="h-auto min-h-10 max-w-full whitespace-normal"
+                  onClick={() => save(project, 'rezics-' + project.sha256 + '.project.json')}
+                >
+                  <Download aria-hidden />
+                  {m.package_project_save({}, o)}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-10 max-w-full whitespace-normal"
+                onClick={() => save(lock, 'rezics-' + subject.id + '.lock.json')}
+              >
+                <Download aria-hidden />
+                {m.package_plan_save({}, o)}
+              </Button>
+              {downloadFailed && <p role="alert">{m.package_project_download_error({}, o)}</p>}
+            </div>
           )}
         </div>
       )}

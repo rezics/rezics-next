@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../../paraglide/messages.js';
@@ -69,6 +69,7 @@ function ResolutionForm({
       (session.state === 'unknown' && onResolve !== resolveAppeal));
   const focusAttempt = useRef(0);
   const keyboardActivation = useRef<HTMLElement | null>(null);
+  const attemptFocusTarget = useRef<HTMLHeadingElement>(null);
   const resultFocusTarget = useRef<HTMLParagraphElement | null>(null);
   const pendingFocus = useRef<{
     attempt: number;
@@ -137,7 +138,7 @@ function ResolutionForm({
   const statement = intent.statement;
   const pending = intent.phase === 'pending';
   const uncertain = intent.phase === 'uncertain';
-  const terminal = intent.phase === 'settled';
+  const command = intent.command;
   const response = intent.result;
   const result = appealResolutionObservation(intent.phase, response, resolution);
   const confirmed = response?.state === 'resolved';
@@ -170,17 +171,26 @@ function ResolutionForm({
     // Embedded drafts inherit the enclosing report's full navigation context.
     onDraftChange ? undefined : appealNavigationContext,
   );
+  const action =
+    command?.outcome === 'uphold' ? m.moderation_appeal_uphold_action() : m.moderation_appeal_reverse_action();
   const message = uncertain
     ? m.moderation_appeal_intent_uncertain()
     : response?.state === 'forbidden'
-      ? `${m.moderation_appeal_other_moderator()} ${m.moderation_appeal_intent_forbidden_recovery()}`
+      ? m.moderation_appeal_intent_forbidden_recovery()
       : response?.state === 'conflict'
-        ? `${m.moderation_appeal_conflict()} ${m.moderation_appeal_intent_conflict_recovery()}`
+        ? m.moderation_appeal_intent_conflict_recovery()
         : '';
 
+  // A long draft can put the submit buttons a screen below the replacement heading.
+  // Orient once as the form disappears, never on a late reply or an unrelated rerender.
   useLayoutEffect(() => {
+    if (command) (attemptFocusTarget.current ?? resultFocusTarget.current)?.scrollIntoView({ block: 'nearest' });
+  }, [command]);
+
+  useLayoutEffect(() => {
+    // A retry can fail before React paints its pending state, leaving the same phase and command.
     const handoff = pendingFocus.current;
-    if (!handoff || response?.state !== 'resolved' || intent.phase !== 'settled') return;
+    if (!handoff || (intent.phase !== 'uncertain' && intent.phase !== 'settled')) return;
     if (
       handoff.attempt !== focusAttempt.current ||
       handoff.command !== intent.command ||
@@ -193,8 +203,8 @@ function ResolutionForm({
       return;
     }
     cancelFocusHandoff();
-    resultFocusTarget.current?.focus();
-  }, [admitted, appealId, intent, intent.phase, response, viewer]);
+    (resultFocusTarget.current ?? attemptFocusTarget.current)?.focus();
+  });
 
   function current() {
     if (!mounted.current) return false;
@@ -209,7 +219,8 @@ function ResolutionForm({
     return intent.phase !== 'retired';
   }
 
-  async function resolve(outcome?: ResolutionCommand['outcome'], keyboardTarget?: HTMLElement | null) {
+  async function resolve(event: MouseEvent<HTMLButtonElement>, outcome?: ResolutionCommand['outcome']) {
+    const keyboard = event.detail === 0 && keyboardActivation.current === event.currentTarget;
     keyboardActivation.current = null;
     cancelFocusHandoff();
     if (!current() || !admitted || result) return;
@@ -218,7 +229,7 @@ function ResolutionForm({
     // provide a replacement sender for an uncertain command.
     const command = outcome === undefined ? intent.retry() : intent.begin(outcome, captureSender());
     if (!command) return;
-    if (keyboardTarget) startFocusHandoff(attempt, command, keyboardTarget);
+    if (keyboard) startFocusHandoff(attempt, command, event.currentTarget);
     // Notify synchronously: a second click must not unmount this command before React renders.
     onUnresolvedChange?.(intent.unresolved);
     redraw();
@@ -229,13 +240,9 @@ function ResolutionForm({
         intent.settle(response);
         // A validated receipt acknowledges this frozen statement without waiting for any parent read.
         if (response.state === 'resolved') departure.release();
-        else cancelFocusHandoff();
       }
     } catch {
-      if (current()) {
-        intent.uncertain();
-        cancelFocusHandoff();
-      }
+      if (current()) intent.uncertain();
     } finally {
       if (current()) {
         onUnresolvedChange?.(intent.unresolved);
@@ -258,7 +265,7 @@ function ResolutionForm({
         ref={resultFocusTarget}
         role="status"
         tabIndex={-1}
-        className="space-y-2 font-medium focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="scroll-mt-24 space-y-2 font-medium focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {result.outcome === 'upheld' ? m.moderation_appeal_upheld() : m.moderation_appeal_reversed()}
         <span className="block whitespace-pre-wrap wrap-anywhere font-normal">{result.statement}</span>
@@ -288,8 +295,36 @@ function ResolutionForm({
         cancelFocusHandoff();
       }}
     >
-      {mayResolve || statement ? (
-        <form className="space-y-3" aria-busy={pending} onSubmit={(event) => event.preventDefault()}>
+      {command ? (
+        <>
+          <div role={pending ? 'status' : 'alert'} className="space-y-1 wrap-anywhere">
+            <h4
+              ref={attemptFocusTarget}
+              tabIndex={-1}
+              className="scroll-mt-24 text-lg font-semibold focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {m.moderation_appeal_intent_choice({ action })}
+              {uncertain ? <span className="block">{m.moderation_appeal_intent_unconfirmed()}</span> : null}
+            </h4>
+            <p>{pending ? m.moderation_queue_pending() : message}</p>
+          </div>
+          {uncertain && admitted ? (
+            <Button
+              className={moderationControl}
+              type="button"
+              data-resolution-action="retry"
+              onClick={(event) => void resolve(event)}
+            >
+              {m.moderation_appeal_intent_retry({ action })}
+            </Button>
+          ) : null}
+          <dl className="space-y-1 border-s-2 ps-3">
+            <dt className="text-sm text-muted-foreground">{m.moderation_statement_label()}</dt>
+            <dd className="whitespace-pre-wrap wrap-anywhere">{command.statement}</dd>
+          </dl>
+        </>
+      ) : mayResolve ? (
+        <form className="space-y-3" onSubmit={(event) => event.preventDefault()}>
           <label className="block space-y-1">
             <span>{m.moderation_statement_label()}</span>
             <Textarea
@@ -297,7 +332,7 @@ function ResolutionForm({
               required
               rows={4}
               value={statement}
-              disabled={pending || uncertain || terminal || !admitted}
+              disabled={!admitted}
               aria-invalid={count > 2000}
               onChange={(event) => {
                 if (current() && admitted && intent.edit(event.target.value)) {
@@ -308,7 +343,7 @@ function ResolutionForm({
             />
           </label>
           <p className="text-sm text-muted-foreground">{m.decision_appeal_count({ count })}</p>
-          {onDraftChange && intent.phase === 'draft' && intent.needsDecision ? (
+          {onDraftChange && intent.needsDecision ? (
             <Button
               type="button"
               variant="outline"
@@ -318,77 +353,31 @@ function ResolutionForm({
               {m.authored_discard()}
             </Button>
           ) : null}
-          {mayResolve && !terminal ? (
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-              <Button
-                className={moderationControl}
-                type="button"
-                disabled={!admitted || pending || uncertain || count < 1 || count > 2000}
-                data-resolution-action="uphold"
-                onClick={(event) =>
-                  void resolve(
-                    'uphold',
-                    event.detail === 0 && keyboardActivation.current === event.currentTarget
-                      ? event.currentTarget
-                      : null,
-                  )
-                }
-              >
-                {m.moderation_appeal_uphold_action()}
-              </Button>
-              <Button
-                className={moderationControl}
-                type="button"
-                variant="outline"
-                disabled={!admitted || pending || uncertain || count < 1 || count > 2000}
-                data-resolution-action="reverse"
-                onClick={(event) =>
-                  void resolve(
-                    'reverse',
-                    event.detail === 0 && keyboardActivation.current === event.currentTarget
-                      ? event.currentTarget
-                      : null,
-                  )
-                }
-              >
-                {m.moderation_appeal_reverse_action()}
-              </Button>
-            </div>
-          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              className={moderationControl}
+              type="button"
+              disabled={!admitted || count < 1 || count > 2000}
+              data-resolution-action="uphold"
+              onClick={(event) => void resolve(event, 'uphold')}
+            >
+              {m.moderation_appeal_uphold_action()}
+            </Button>
+            <Button
+              className={moderationControl}
+              type="button"
+              variant="outline"
+              disabled={!admitted || count < 1 || count > 2000}
+              data-resolution-action="reverse"
+              onClick={(event) => void resolve(event, 'reverse')}
+            >
+              {m.moderation_appeal_reverse_action()}
+            </Button>
+          </div>
         </form>
       ) : (
         <p className="text-sm text-muted-foreground">{m.moderation_appeal_other_moderator()}</p>
       )}
-      {pending ? <p role="status">{m.moderation_queue_pending()}</p> : null}
-      {message ? (
-        <div role="alert" className="space-y-1">
-          {uncertain && intent.command ? (
-            <p className="font-medium">
-              {intent.command.outcome === 'uphold'
-                ? m.moderation_appeal_uphold_action()
-                : m.moderation_appeal_reverse_action()}
-            </p>
-          ) : null}
-          <p>{message}</p>
-        </div>
-      ) : null}
-      {uncertain ? (
-        <Button
-          className={moderationControl}
-          type="button"
-          variant="outline"
-          disabled={!admitted}
-          data-resolution-action="retry"
-          onClick={(event) =>
-            void resolve(
-              undefined,
-              event.detail === 0 && keyboardActivation.current === event.currentTarget ? event.currentTarget : null,
-            )
-          }
-        >
-          {m.moderation_appeal_intent_retry()}
-        </Button>
-      ) : null}
     </div>
   );
 }

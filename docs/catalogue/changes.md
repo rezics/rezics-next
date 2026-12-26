@@ -56,14 +56,21 @@ lookup. A recorded selection describes its own revision even if the public field
 
 ## Return to a cited proposal
 
-Keep the revision link offered after submission. **Reload current values** rechecks that same revision
-and the public Subject, even if the list has advanced past it. For a Global proposal the statement's own
-revision and definition release must match the receipt. A review decision has its own revision.
+Keep the revision link offered after submission. The receipt shows the review decision and links
+to the revision that recorded it. Read the current selection below the decision. **View proposal**
+opens the exact candidate under the current reader's permissions. Only a proposal awaiting a decision
+invites review. Guests first sign in and return to the saved revision.
 
-Choose **Why this value** beside the matched statement to open its [current citations](sources.md#why-this-value)
-in a separate tab. The destination reads again for its visitor. If another statement replaces
-the credit while the tab is opening, even an identical name cannot supply the old link's evidence.
-Keep the original revision open to retry. Share the public fact link only when the value reader offers it.
+Each displayed public value has its own **Why this value** link to its [current evidence](sources.md#why-this-value)
+when the statement can be addressed. A displayed value can identify the Global proposal
+only when its original revision and definition release also match. If Global uses a different statement with the same text,
+the evidence beside that value belongs to the other statement. The record does not reveal the original
+value. A selection can remain visible in the decision record even when the public value is unavailable here.
+
+The evidence opens in a separate tab and reads again for its visitor. A changed statement cannot
+supply the old link's evidence. Share the public fact link only when the value reader offers it.
+**Reload current values** rechecks the original revision and public Subject, even if the history list
+has advanced past that revision.
 
 An accepted proposal can remain unselected. To establish a loss of selection, compare a previous
 confirmed selection of this same candidate in the same Context with its current reading. A missing

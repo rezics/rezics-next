@@ -112,7 +112,12 @@ import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
 import { createPortal } from 'react-dom';
-import { useRegisterHeaderSearchFilters, useSearchComposer, type SearchEditor } from './header-search/filter-region';
+import {
+  useRegisterHeaderSearchFilters,
+  useSearchComposer,
+  useVisibleSearchQuery,
+  type SearchEditor,
+} from './header-search/filter-region';
 import { SearchPreview } from './search-preview';
 import { hasResultSearchIntent } from './search-intent';
 import { isGeneralSearchPath } from './search-address';
@@ -874,6 +879,7 @@ export function SearchPage({
       languages: committedState.languages?.filter((entry) => entry !== tag),
     });
   const composer = useSearchComposer();
+  const visibleQuery = useVisibleSearchQuery();
   if (standalone && !composer && !fixedResourceScope && currentScope)
     add(
       'scope',
@@ -1112,36 +1118,6 @@ export function SearchPage({
         signInHref={saveAccess === 'signed-out' && searchHref ? websiteSignInHref(searchHref) : undefined}
       />
     );
-  const results = (
-    <SearchResultsRegion
-      subjectRestricted={standalone && hasSubjectType}
-      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
-      query={query}
-      result={result}
-      locale={locale}
-      type={type}
-      selectedFacets={selectedFacets}
-      share={share}
-      save={editing ? null : save}
-      saveAccess={saveAccess}
-      data={data}
-      pendingWindow={pendingWindow}
-      onRetry={onRetry}
-      onCheckSpelling={onCheckSpelling}
-      retryState={committedState}
-      recoveryOwnerKey={recoveryOwnerKey}
-      onNavigate={navigate}
-      onResultLink={standalone ? followResult : undefined}
-      retryFocus={retryFocus}
-      currentSearchHref={searchHref}
-      personal={personal}
-      windowNavigation={windowNavigation}
-      hrefForState={hrefFor}
-      formAction={formAction}
-      standalone={standalone}
-      onEditQuery={onEditQuery}
-    />
-  );
   function navigate(href: string) {
     if (!isCurrent() || !router) return;
     if (!standalone || !isGeneralSearchPath(new URL(href, 'https://rezics.invalid').pathname)) {
@@ -1296,12 +1272,15 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
-  const visibleFilterCount =
-    bookType && (appliedBookTags.tags.length || Object.keys(committedState.ranges ?? {}).some(isBookCount))
-      ? 6
-      : standalone || (hasSubjectType && committedState.kinds?.length === 1)
-        ? 3
-        : 2;
+  const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
+  const bookToolbar = Boolean(
+    standalone && bookType && !filtersOnly && !textError && (result || discovery || data?.recovery),
+  );
+  const visibleFilterCount = bookType
+    ? constraints.length
+    : standalone || (hasSubjectType && committedState.kinds?.length === 1)
+      ? 3
+      : 2;
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1331,8 +1310,21 @@ export function SearchPage({
       )}
     </li>
   ));
+  const editAction = standalone && composer && (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-haspopup="dialog"
+      className={cn('ui-touch-target', !bookToolbar && 'size-9 p-0 sm:h-auto sm:w-auto sm:px-3')}
+      title={m.search_edit_criteria({}, options)}
+      onClick={() => composer.current?.editFilters()}
+    >
+      <PencilIcon aria-hidden="true" />
+      <span className={bookToolbar ? undefined : 'sr-only sm:not-sr-only'}>{m.search_edit_criteria({}, options)}</span>
+    </Button>
+  );
   const resultHeading = standalone && heading == null && !filtersOnly && (
-    <PageHeading className="text-lg sm:text-2xl">
+    <PageHeading className={bookToolbar && query && visibleQuery === query ? 'sr-only' : 'text-lg sm:text-2xl'}>
       {query ? (
         <>
           <span className="sr-only">{m.search_page_title({}, options)} </span>
@@ -1344,9 +1336,14 @@ export function SearchPage({
     </PageHeading>
   );
   const filterEntrance = (
-    <div className="min-w-0 space-y-2" onClick={follow}>
+    <div
+      className={bookToolbar ? 'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1' : 'min-w-0 space-y-2'}
+      onClick={follow}
+    >
       {(!editor || standalone) && (
-        <div className={cn('flex min-w-0 items-center justify-between gap-2', !standalone && 'flex-wrap')}>
+        <div
+          className={cn('flex min-w-0 items-center justify-between gap-2', (!standalone || bookToolbar) && 'flex-wrap')}
+        >
           {resultHeading}
           {((!resultHeading && query) || showScope) && (
             <div className="min-w-0 space-y-1">
@@ -1361,21 +1358,15 @@ export function SearchPage({
               )}
             </div>
           )}
-          <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-1', standalone && 'max-w-[65%]')}>
-            {feedAction}
-            {standalone && composer && (
-              <Button
-                type="button"
-                variant="ghost"
-                aria-haspopup="dialog"
-                className="ui-touch-target size-9 p-0 sm:h-auto sm:w-auto sm:px-3"
-                title={m.search_edit_criteria({}, options)}
-                onClick={() => composer.current?.editFilters()}
-              >
-                <PencilIcon aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">{m.search_edit_criteria({}, options)}</span>
-              </Button>
+          <div
+            className={cn(
+              'flex shrink-0 flex-wrap items-center justify-end gap-1',
+              standalone && !bookToolbar && 'max-w-[65%]',
+              bookToolbar && 'max-w-full',
             )}
+          >
+            {!bookToolbar && feedAction}
+            {!bookToolbar && editAction}
             <Button
               title={filterTitle}
               id="search-filter-entry"
@@ -1387,7 +1378,14 @@ export function SearchPage({
               onClick={filterSurface ? closeFilters : openFilters}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
-              <span className={feedAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
+              {bookToolbar && fields?.tags && counts.length ? (
+                <>
+                  <span className="sr-only">{filterTitle} · </span>
+                  {m.search_book_length_tags({}, options)}
+                </>
+              ) : (
+                <span className={!bookToolbar && feedAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
+              )}
             </Button>
           </div>
         </div>
@@ -1419,9 +1417,14 @@ export function SearchPage({
         </p>
       )}
       {constraints.length > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <div className="flex min-w-0 max-w-full items-start gap-1">
-            <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
+        <div className={bookToolbar ? 'contents' : 'flex min-w-0 flex-wrap items-center gap-1'}>
+          <div className={bookToolbar ? 'contents' : 'flex min-w-0 max-w-full items-start gap-1'}>
+            <ul
+              role="list"
+              aria-label={filterCopy.current}
+              data-search-constraints
+              className={bookToolbar ? 'contents' : 'flex min-w-0 flex-wrap gap-1.5'}
+            >
               {filterChips.slice(0, visibleFilterCount)}
               {filterChips.length > visibleFilterCount && (
                 <li className="min-w-0 max-w-full">
@@ -1470,6 +1473,38 @@ export function SearchPage({
         </div>
       )}
     </div>
+  );
+
+  const results = (
+    <SearchResultsRegion
+      subjectRestricted={standalone && hasSubjectType}
+      key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
+      query={query}
+      result={result}
+      locale={locale}
+      type={type}
+      selectedFacets={selectedFacets}
+      bookToolbar={bookToolbar ? { filters: filterEntrance, edit: editAction, feed: feedAction } : undefined}
+      share={share}
+      save={editing ? null : save}
+      saveAccess={saveAccess}
+      data={data}
+      pendingWindow={pendingWindow}
+      onRetry={onRetry}
+      onCheckSpelling={onCheckSpelling}
+      retryState={committedState}
+      recoveryOwnerKey={recoveryOwnerKey}
+      onNavigate={navigate}
+      onResultLink={standalone ? followResult : undefined}
+      retryFocus={retryFocus}
+      currentSearchHref={searchHref}
+      personal={personal}
+      windowNavigation={windowNavigation}
+      hrefForState={hrefFor}
+      formAction={formAction}
+      standalone={standalone}
+      onEditQuery={onEditQuery}
+    />
   );
 
   const resourceLanguageCurrentness = resourceLanguage?.asOf
@@ -2131,7 +2166,6 @@ export function SearchPage({
 
   const suggestion = standalone && !editing && data?.recovery?.status === 'ready' && refineSearch(committedState);
   const browsing = isRealmDiscoverySearch(committedState) && !result && !discovery && !data?.recovery;
-  const textError = data?.recovery?.status === 'invalid' ? data.recovery.textError : undefined;
   const content =
     textError && textError.query === query && committedState.query === query ? (
       standalone ? (
@@ -2180,7 +2214,7 @@ export function SearchPage({
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
       {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
-      {hasFilterPanel ? filterEntrance : resultHeading}
+      {!bookToolbar && (hasFilterPanel ? filterEntrance : resultHeading)}
       {suggestion && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 rounded-md bg-muted px-3 py-1.5 text-sm">
           {suggestion.type !== committedState.type && <span>{m.work_franchise_kind_book({}, options)}</span>}

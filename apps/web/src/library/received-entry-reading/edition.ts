@@ -1,12 +1,11 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { PersonalLibraryEntry } from '../entries-read';
-import type { LibrarySubject, LibraryTitleLabel } from '../reads';
 import type { ShelfRow } from '../shelf-rows';
 import { currentShelfWorkContext } from '../shelf-work-context/context';
 import { displayLibraryTitle } from '../title';
 
 export function shelfEdition(entry: PersonalLibraryEntry) {
-  const subject: (LibrarySubject & { description?: Exclude<LibraryTitleLabel, string> }) | null = entry.subject;
+  const subject = entry.subject;
   return subject?.id === entry.subjectId && (subject.type === 'bf:Instance' || subject.types.includes('bf:Instance'))
     ? subject
     : null;

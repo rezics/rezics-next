@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
+import type { TransferAttempt } from './operator-transfer';
 import type { TransferRecoveryKind } from './operator-transfer-recovery';
 
 const descriptions: Record<Exclude<TransferRecoveryKind, 'none'>, () => string> = {
@@ -12,8 +13,22 @@ const descriptions: Record<Exclude<TransferRecoveryKind, 'none'>, () => string> 
   unreadable: () => m.auth_transfer_recovery_unreadable(),
 };
 
+function conflictAdvice(kind: TransferRecoveryKind, side: TransferAttempt['side']) {
+  switch (kind) {
+    case 'saved-step':
+      return side === 'source'
+        ? m.auth_transfer_recovery_source_conflict()
+        : m.auth_transfer_recovery_destination_conflict();
+    case 'destination-accepted':
+      return m.auth_transfer_recovery_accepted_conflict();
+    case 'source-unknown':
+      return m.auth_transfer_conflict();
+  }
+}
+
 export function OperatorTransferRecoveryView({
   kind,
+  conflict,
   pending,
   authorityRetired,
   readUnavailable,
@@ -23,6 +38,7 @@ export function OperatorTransferRecoveryView({
   children,
 }: {
   kind: TransferRecoveryKind;
+  conflict: TransferAttempt['side'] | undefined;
   pending: boolean;
   authorityRetired: boolean;
   readUnavailable: boolean;
@@ -32,6 +48,7 @@ export function OperatorTransferRecoveryView({
   children?: ReactNode;
 }) {
   if (kind === 'none') return null;
+  const advice = conflict && conflictAdvice(kind, conflict);
   return (
     <section
       aria-labelledby="transfer-recovery-heading"
@@ -39,7 +56,10 @@ export function OperatorTransferRecoveryView({
       role="status"
     >
       <h2 id="transfer-recovery-heading">{m.auth_transfer_recovery_heading()}</h2>
-      <p role={kind === 'source-unknown' ? 'alert' : undefined}>{descriptions[kind]()}</p>
+      {kind !== 'saved-step' || !advice ? (
+        <p role={kind === 'source-unknown' ? 'alert' : undefined}>{descriptions[kind]()}</p>
+      ) : null}
+      {advice ? <p role="alert">{advice}</p> : null}
       {children}
       {authorityRetired ? <p>{m.auth_transfer_recovery_authority()}</p> : null}
       {pending ? <p role="status">{m.auth_transfer_recovery_pending()}</p> : null}
