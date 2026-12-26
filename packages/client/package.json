@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@dbos-inc/dbos-sdk": "5.8.0",
-    "@elysia/eden": "2.0.0-rc.1",
+    "@elysia/eden": "2.0.0-rc.2",
     "@rezics/access": "workspace:*",
     "@rezics/auth-contract": "workspace:*",
     "@rezics/bounds": "workspace:*",
@@ -35,12 +35,12 @@
     "@rezics/progress": "workspace:*",
     "@rezics/search-text": "workspace:*",
     "@types/pg": "8.23.1",
-    "elysia": "2.0.0-rc.6",
+    "elysia": "2.0.0-rc.13",
     "jose": "6.3.1",
-    "openapi-types": "13.0.0",
+    "openapi-types": "13.1.1",
     "pg": "8.23.1",
     "reylo": "0.12.0",
-    "typebox": "1.4.10"
+    "typebox": "1.4.12"
   },
   "devDependencies": {
     "@types/bun": "1.5.0"

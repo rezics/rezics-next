@@ -49,13 +49,13 @@ test('response mirrors preserve closed refs, formats and unknown-field normaliza
   const app = new Elysia().model('Node', node).get('/refs', { response }, () => result);
   compiledMembers.length = 0;
   app.compile();
-  expect(compiledMembers.length).toBeGreaterThan(0);
-  expect(new Set(compiledMembers).size).toBeLessThan(compiledMembers.length);
   expect(await (await app.handle(request('/refs'))).json()).toEqual({
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000001',
     left: { title: ['harbour', 7] },
     right: ['ferry'],
   });
+  expect(compiledMembers.length).toBeGreaterThan(0);
+  expect(new Set(compiledMembers).size).toBeLessThan(compiledMembers.length);
   result = { id: 'invalid', left: 'harbour', right: 7 };
   expect((await app.handle(request('/refs'))).status).toBe(500);
   // Supply an invalid node to exercise the mounted response validator.

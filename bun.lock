@@ -358,7 +358,7 @@
         "satori": "0.67.0",
         "tailwindcss": "4.3.5",
         "three": "0.187.0",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
         "valibot": "1.6.0",
       },
       "devDependencies": {
@@ -440,7 +440,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@dbos-inc/dbos-sdk": "5.8.0",
-        "@elysia/eden": "2.0.0-rc.1",
+        "@elysia/eden": "2.0.0-rc.2",
         "@rezics/access": "workspace:*",
         "@rezics/auth-contract": "workspace:*",
         "@rezics/bounds": "workspace:*",
@@ -457,12 +457,12 @@
         "@rezics/progress": "workspace:*",
         "@rezics/search-text": "workspace:*",
         "@types/pg": "8.23.1",
-        "elysia": "2.0.0-rc.6",
+        "elysia": "2.0.0-rc.13",
         "jose": "6.3.1",
-        "openapi-types": "13.0.0",
+        "openapi-types": "13.1.1",
         "pg": "8.23.1",
         "reylo": "0.12.0",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -475,7 +475,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "canonicalize": "5.1.0",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -514,7 +514,7 @@
         "canonicalize": "5.1.0",
         "recheck": "4.6.2",
         "spdx-license-ids": "3.0.24",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@rezics/composition": "workspace:*",
@@ -548,7 +548,7 @@
         "prosemirror-schema-basic": "1.2.5",
         "prosemirror-schema-list": "1.6.1",
         "prosemirror-tables": "1.8.5",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -779,7 +779,7 @@
         "@rezics/client": "workspace:*",
         "@rezics/conversion": "workspace:*",
         "@rezics/definitions": "workspace:*",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -790,7 +790,7 @@
       "name": "@rezics/kernel",
       "dependencies": {
         "@dbos-inc/dbos-sdk": "5.8.0",
-        "@elysia/openapi": "2.0.0-rc.1",
+        "@elysia/openapi": "2.0.0-rc.2",
         "@noble/hashes": "2.5.1",
         "@opentelemetry/api": "1.10.0",
         "@opentelemetry/exporter-logs-otlp-proto": "0.303.0",
@@ -817,12 +817,12 @@
         "@rezics/search-text": "workspace:*",
         "aws4fetch": "1.0.20",
         "canonicalize": "5.1.0",
-        "elysia": "2.0.0-rc.6",
+        "elysia": "2.0.0-rc.13",
         "exact-mirror": "1.2.8",
         "fast-xml-parser": "5.12.1",
         "fractional-indexing": "4.0.0",
         "jose": "6.3.1",
-        "openapi-types": "13.0.0",
+        "openapi-types": "13.1.1",
         "pg": "8.23.1",
         "reylo": "0.12.0",
         "sharp": "0.35.6",
@@ -830,7 +830,7 @@
         "stripe": "23.4.0",
         "structured-headers": "2.1.1",
         "thumbhash": "0.1.1",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@rezics/client": "workspace:*",
@@ -855,13 +855,13 @@
       "name": "@rezics/vault-server",
       "dependencies": {
         "@rezics/vault": "workspace:*",
-        "elysia": "2.0.0-rc.6",
+        "elysia": "2.0.0-rc.13",
         "exact-mirror": "1.2.8",
         "jose": "6.3.1",
-        "openapi-types": "13.0.0",
+        "openapi-types": "13.1.1",
         "openid-client": "6.9.1",
         "pg": "8.23.1",
-        "typebox": "1.4.10",
+        "typebox": "1.4.12",
       },
       "devDependencies": {
         "@types/bun": "1.5.0",
@@ -872,8 +872,8 @@
   "patchedDependencies": {
     "storybook@11.0.7": "patches/storybook@11.0.7.patch",
     "@better-auth/oauth-provider@1.8.0-beta.3": "patches/@better-auth%2Foauth-provider@1.8.0-beta.3.patch",
-    "typebox@1.4.10": "patches/typebox@1.4.10.patch",
-    "elysia@2.0.0-rc.6": "patches/elysia@2.0.0-rc.6.patch",
+    "typebox@1.4.12": "patches/typebox@1.4.12.patch",
+    "elysia@2.0.0-rc.13": "patches/elysia@2.0.0-rc.13.patch",
     "@xmcl/file-transfer@2.0.3": "patches/@xmcl%2Ffile-transfer@2.0.3.patch",
     "@dbos-inc/dbos-sdk@5.8.0": "patches/@dbos-inc%2Fdbos-sdk@5.8.0.patch",
   },
@@ -1169,9 +1169,9 @@
 
     "@electron/windows-sign": ["@electron/windows-sign@1.2.2", "", { "dependencies": { "cross-dirname": "^0.1.0", "debug": "^4.3.4", "fs-extra": "^11.1.1", "minimist": "^1.2.8", "postject": "^1.0.0-alpha.6" }, "bin": { "electron-windows-sign": "bin/electron-windows-sign.js" } }, "sha512-dfZeox66AvdPtb2lD8OsIIQh12Tp0GNCRUDfBHIKGpbmopZto2/A8nSpYYLoedPIHpqkeblZ/k8OV0Gy7PYuyQ=="],
 
-    "@elysia/eden": ["@elysia/eden@2.0.0-rc.1", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-5W2/OaTOYlF3XU/nQDQ4HeL8SfWHD8YV+YE7YlbZdvK3hDjCcwqc2C7/CvjmE8QZ8XbYDLzk5rj0rY+xBVH6dw=="],
+    "@elysia/eden": ["@elysia/eden@2.0.0-rc.2", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-IJPW11XPsVBnioG9gBTHGsK8fiyq9e1oe39a97athqW9vOoVIGxlv7iFC0pHDxGxY+0Hq6VeTNHknc7gZAFF3A=="],
 
-    "@elysia/openapi": ["@elysia/openapi@2.0.0-rc.1", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-XzNbSVkgxrsTxK3tq+IUXV84FvmM7dO2uDJ9xS55JJQalKbXOM4TgNAg3Um/pBML5UApIXKh8IZmWXK5WdHitQ=="],
+    "@elysia/openapi": ["@elysia/openapi@2.0.0-rc.2", "", { "peerDependencies": { "elysia": ">= 2.0.0-rc.0" } }, "sha512-1VtAJoyAWSocwvYq8fplbk6GcTuQv+0o9EHLZE2IIkn87rhKdqxMZVklJoVjmuut/wBmdmO/3AE7LbK/4h8LhQ=="],
 
     "@emnapi/core": ["@emnapi/core@1.11.0", "", { "dependencies": { "@emnapi/wasi-threads": "1.2.2", "tslib": "^2.4.0" } }, "sha512-l9Oo58x0HOP5znGzVhYW9U3e5wVuA4LAZU2AGezTmkhO1CgQRFDhDg4nneHsu/t3WniXg9QrG2nIXL/ZS8ln8Q=="],
 
@@ -2801,7 +2801,7 @@
 
     "elementtree": ["elementtree@0.1.7", "", { "dependencies": { "sax": "1.1.4" } }, "sha512-wkgGT6kugeQk/P6VZ/f4T+4HB41BVgNBq5CDIZVbQ02nvTVqAiVTbskxxu3eA/X96lMlfYOwnLQpN2v5E1zDEg=="],
 
-    "elysia": ["elysia@2.0.0-rc.6", "", { "dependencies": { "deuri": "^3.0.0", "memoirist": "1.2.4" }, "peerDependencies": { "@types/bun": ">= 1.3.0", "exact-mirror": ">= 1.2.7", "openapi-types": ">= 12.0.0", "typebox": ">= 1.3.35", "typescript": ">= 5.7.0" }, "optionalPeers": ["@types/bun", "typescript"] }, "sha512-aeC6NX85wg+Bh9D8v4AA2UMoI/+7PDgyUDEcBbXUKoiYsBT8anKe0YxbAzUBEPfEquSI+yepDNNdHth3U4jrKw=="],
+    "elysia": ["elysia@2.0.0-rc.13", "", { "dependencies": { "deuri": "^3.0.0", "memoirist": "1.2.5" }, "peerDependencies": { "@types/bun": ">= 1.4.0", "exact-mirror": ">= 1.2.8", "openapi-types": ">= 12.0.0", "typebox": ">= 1.3.35", "typescript": ">= 5.7.0" }, "optionalPeers": ["@types/bun", "typescript"] }, "sha512-0MbKv2LP5bFIX7mET9DsJTzzpf+/7G2HuNnxx1eRA15A03ADF7h5+kS6S0Qk1lpy+2Ur8gYNi+HuSAS8w3e/yg=="],
 
     "embla-carousel": ["embla-carousel@8.6.0", "", {}, "sha512-SjWyZBHJPbqxHOzckOfo8lHisEaJWmwd23XppYFYVh10bU66/Pn5tkVkbkCMZVdbUE5eTCI2nD8OyIP4Z+uwkA=="],
 
@@ -3267,7 +3267,7 @@
 
     "media-typer": ["media-typer@1.1.1", "", {}, "sha512-yz3xRaG20c6/BOzvYoDaGtPmGscs7YivItZEEqe6GbwNfHuxu9YNmvnEkMzKldAGY4/80pRcQRZSEnhquk9XuQ=="],
 
-    "memoirist": ["memoirist@1.2.4", "", {}, "sha512-4ZQz65pzZQl1fQEy0EPplIo+rzn0c1vzrqhrdnswr2IKYoPje58p2hZCCeiDD3iB0Bh6OVIaScirDIw8S5qHaQ=="],
+    "memoirist": ["memoirist@1.2.5", "", {}, "sha512-dF6ZZAB+rws85drdKkfkZedPIJolhvD1d04kOaBy9txjyKi8NvDB39rJ//EDOBH5H6RnO/W824Nbds7woADS+g=="],
 
     "merge-stream": ["merge-stream@2.0.0", "", {}, "sha512-abv/qOcuPfk3URPfDzmZU1LKmuw8kT+0nIHvKrKgFrwifol/doWcdA4ZqsWQ8ENrFKkd67Mfpo/LovbIUsbt3w=="],
 
@@ -3425,7 +3425,7 @@
 
     "open": ["open@8.4.2", "", { "dependencies": { "define-lazy-prop": "^2.0.0", "is-docker": "^2.1.1", "is-wsl": "^2.2.0" } }, "sha512-7x81NCL719oNbsq/3mh+hVrAWmFuEYUqrq/Iw3kUzH8ReypT9QQ0BLoJS7/G9k6N81XjW4qHWtjWwe/9eLy1EQ=="],
 
-    "openapi-types": ["openapi-types@13.0.0", "", {}, "sha512-lJOgHQZvoJGdBkVnib9wsILSu4nwPBm+cjgCo0etUd5xIvIvS5ioNWWJl6NjKRnscRI2VIhU/FA3djCltHaRaQ=="],
+    "openapi-types": ["openapi-types@13.1.1", "", {}, "sha512-t5nEPDFpCBY0Sz0MwZ+D8W0u/cOuYJ/xuN9RnUv76yFyKHE3b+dA//UMqJcc2wy4g+AEwcTOpdke5CLs20GddA=="],
 
     "openid-client": ["openid-client@6.9.1", "", { "dependencies": { "jose": "^6.2.18", "oauth4webapi": "^3.8.9" } }, "sha512-wysSRjtNRRpu1S/HCVaQ7LRPSNc42lhS1szB1SihVTcA2kAarpzKyvAd+sjFX41ky7iDblGerORC8ASwpt3zqA=="],
 
@@ -3941,7 +3941,7 @@
 
     "type-is": ["type-is@2.1.0", "", { "dependencies": { "content-type": "^2.0.0", "media-typer": "^1.1.0", "mime-types": "^3.0.0" } }, "sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA=="],
 
-    "typebox": ["typebox@1.4.10", "", {}, "sha512-J4vXsQP+0BgbTD/VXngh2nNvCYDoOUmxX86q3f3CMXDns2O5P5HNezEspzwH3pBztHDy6rFQb6X6FqoXsZocqA=="],
+    "typebox": ["typebox@1.4.12", "", {}, "sha512-zHVc+dPJxfHkGwU5A04vR4cVxp2VYfsKGoio2ULDfQqj3/gFqk+ywQC2LGwF9r3IRdjxdb8irqf5KT2p3vOcWA=="],
 
     "typebox-historical": ["typebox@1.4.3", "", {}, "sha512-u3nyf7ZciAv1GOijVpI0TDt9At5wmEi7lSHSlRrnjuThv1DcB7fgGBqqrz+fGZ54jAfTpOOX0JXwxSIg3pnxQA=="],
 

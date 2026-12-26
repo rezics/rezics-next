@@ -37,7 +37,7 @@
     "prosemirror-schema-basic": "1.2.5",
     "prosemirror-schema-list": "1.6.1",
     "prosemirror-tables": "1.8.5",
-    "typebox": "1.4.10"
+    "typebox": "1.4.12"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

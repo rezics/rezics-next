@@ -10,13 +10,13 @@
   },
   "dependencies": {
     "@rezics/vault": "workspace:*",
-    "elysia": "2.0.0-rc.6",
+    "elysia": "2.0.0-rc.13",
     "exact-mirror": "1.2.8",
     "jose": "6.3.1",
-    "openapi-types": "13.0.0",
+    "openapi-types": "13.1.1",
     "openid-client": "6.9.1",
     "pg": "8.23.1",
-    "typebox": "1.4.10"
+    "typebox": "1.4.12"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",

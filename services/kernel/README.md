@@ -981,17 +981,18 @@ only for lists that have not yet moved.
 
 ## HTTP schema compilation
 
-Decision: retain Elysia's validation, coercion and exact-mirror normalization. Its pinned dependency patch reuses
-successful TypeBox union-member compilations only during one synchronous mirror build. The key is the existing
-complete `computeSchemaMeta` fingerprint, recomputed for every member so a mutable schema cannot reuse an earlier
-shape. Opaque refinements and codecs bypass reuse; reference definitions and function identity retain the owner's
-fingerprint rules. The local map clears on success or failure and introduces no process-wide cache or timer.
+Elysia handles validation, coercion and exact-mirror normalization. Its identity cache reuses compilations
+of the same schema object. When exact-mirror constructs a fresh `$defs` wrapper for each recursive union member,
+the Elysia patch also reuses matching closed graphs during that one mirror build. Elysia's own schema
+fingerprint excludes opaque refinements and codecs from this additional reuse. Ordinary schemas go directly
+to the built-in compiler. The mirror can be built on the first request.
 
-The defect is repeated compilation of identical closed reference graphs while building recursive response mirrors.
-The response/ref/format/unknown-field and function/codec controls live in
-`test/http/response-mirror-compilation.test.ts`. Remove the package-manager patch when the pinned upstream provides
-equivalent scoped reuse and these controls pass. Later published TypeBox, exact-mirror and Elysia prereleases were
-checked before choosing this focused patch; their mirror compile callback still performed the same repeated work.
+TypeBox resolves a repeated anchor by walking its resource. The TypeBox patch shares these lookups within
+one compilation, keyed by resource, base and target URI. Interpreted checks and later builds read current data.
+
+Remove each patch when the upstream package handles its reproducer. The response, reference, format, codec
+and normalization cases live in `test/http/response-mirror-compilation.test.ts`. The resource walk count,
+external context and mutation cases live in `test/scripts/typebox-reference-build.test.ts`.
 
 ## HTTP ingress body bounds
 
