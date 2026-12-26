@@ -1,12 +1,6 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
-import type {
-  CatalogueSelection,
-  ExtensionOrigin,
-  Page,
-  WorkbenchExtension,
-  WorkbenchState,
-} from '@rezics/launcher-contract';
+import type { CatalogueSelection, Page, WorkbenchExtension, WorkbenchState } from '@rezics/launcher-contract';
 import { satisfiesExtensionVersion } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -135,7 +129,12 @@ function ReportForm({
   );
 }
 
-function Report({ api, disabled, selection }: Pick<Controls, 'api' | 'disabled'> & { selection: CatalogueSelection }) {
+function Report({
+  api,
+  disabled,
+  selection,
+  copy,
+}: Pick<Controls, 'api' | 'disabled'> & { selection: CatalogueSelection; copy?: 'installed' | 'saved' }) {
   const account = useDeviceAccount();
   const [open, setOpen] = useState(false);
   if (!api.reportExtensionListing) return null;
@@ -145,10 +144,11 @@ function Report({ api, disabled, selection }: Pick<Controls, 'api' | 'disabled'>
         size="sm"
         variant="ghost"
         aria-expanded={open}
+        aria-label={copy ? (open ? 'Close report for ' : 'Report ') + copy + ' ' + selection.releaseId : undefined}
         disabled={disabled && !open}
         onClick={() => setOpen(!open)}
       >
-        {open ? 'Close report' : 'Report release'}
+        {open ? 'Close report' : copy ? 'Report' : 'Report release'}
       </Button>
       {open && (
         <ReportForm
@@ -163,7 +163,7 @@ function Report({ api, disabled, selection }: Pick<Controls, 'api' | 'disabled'>
   );
 }
 
-function Versions({
+export function CatalogueVersions({
   title,
   api,
   id,
@@ -263,7 +263,7 @@ export function CatalogueSearch({ query, state, ...controls }: Controls & { quer
                       </p>
                     )}
                   </div>
-                  <Versions
+                  <CatalogueVersions
                     {...controls}
                     title={
                       item.title + (peers.has(item.id) ? ' ' + shortenIdentifier(item.id, peers.get(item.id)) : '')
@@ -288,37 +288,36 @@ function ReleaseStatus({
   disabled,
   selection,
   backup,
-  revoked,
 }: Pick<Controls, 'api' | 'disabled'> & {
   selection: CatalogueSelection;
   backup: boolean;
-  revoked: boolean;
 }) {
   const action = useAction();
   const [result, setResult] = useState<ListingStatus>();
   const check = api.checkExtensionListing;
+  const copy = backup ? 'saved' : 'installed';
   if (!check) return null;
   return (
     <div className="grid gap-1">
       <div className="actions">
-        <span>
-          {backup ? 'Rollback copy' : 'Installed'} · {selection.releaseId}
-        </span>
         <Button
           variant="outline"
           size="sm"
           disabled={disabled || action.pending}
           onClick={() => void action.run(async () => setResult(await check(selection)))}
         >
-          {backup ? 'Check rollback status' : 'Check REZICS status'}
+          <span>
+            Check {copy} <bdi>{selection.releaseId}</bdi> on REZICS
+          </span>
         </Button>
-        <Report api={api} disabled={disabled} selection={selection} />
+        <Report api={api} disabled={disabled} selection={selection} copy={copy} />
       </div>
       {action.pending && <Pending>Checking release status…</Pending>}
       <Failure error={action.error} />
-      {result && !revoked && (
+      {result && (
         <p role={result.state === 'revoked' ? 'alert' : 'status'}>
-          Last check · {result.state}. {result.reason && <bdi>{result.reason} </bdi>}
+          Last successful check · {result.state}.{' '}
+          {result.state !== 'revoked' && result.reason && <bdi>{result.reason} </bdi>}
           {result.state === 'withdrawn' && 'Your local copy is unchanged.'}
         </p>
       )}
@@ -326,36 +325,13 @@ function ReleaseStatus({
   );
 }
 
-export function InstalledListing({ extension, ...controls }: Controls & { extension: WorkbenchExtension }) {
-  const id = extension.manifest.id;
-  function selection(source: ExtensionOrigin | undefined) {
-    if (source?.kind === 'github' && source.catalogue)
-      return { packageId: id, releaseId: source.tag, signature: source.catalogue.signature };
-  }
-  const current = selection(extension.source);
-  const backup = selection(extension.rollback?.source ?? extension.revokedBackup?.source);
-  if (!current && !backup) return null;
-  return (
-    <div className="market-installed grid gap-2 justify-items-start text-sm wrap-anywhere">
-      {current && (
-        <ReleaseStatus
-          {...controls}
-          key={current.signature}
-          selection={current}
-          backup={false}
-          revoked={!!extension.revocation}
-        />
-      )}
-      {backup && (
-        <ReleaseStatus
-          {...controls}
-          key={backup.signature}
-          selection={backup}
-          backup
-          revoked={!!extension.revokedBackup}
-        />
-      )}
-      {current && <Versions {...controls} id={id} installed={extension} />}
-    </div>
-  );
+export function ListingCheck({
+  extension,
+  backup = false,
+  ...controls
+}: Pick<Controls, 'api' | 'disabled'> & { extension: WorkbenchExtension; backup?: boolean }) {
+  const source = backup ? (extension.revokedBackup ?? extension.rollback)?.source : extension.source;
+  if (source?.kind !== 'github' || !source.catalogue) return null;
+  const selection = { packageId: extension.manifest.id, releaseId: source.tag, signature: source.catalogue.signature };
+  return <ReleaseStatus {...controls} key={selection.signature} selection={selection} backup={backup} />;
 }

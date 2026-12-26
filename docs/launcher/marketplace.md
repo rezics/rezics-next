@@ -138,22 +138,27 @@ The package ID is the manifest ID. Each release points to one GitHub asset.
    blockers, then install or cancel. Confirmation repeats verification and checks publication again
    after downloading. An unavailable, withdrawn, revoked or changed listing stops a new installation.
 3. For a listed installation, open **REZICS releases** again to review a replacement. Check changes
-   to the publisher, permissions and affected extensions. **Check GitHub directly** uses the independent
-   GitHub route. A direct update has no REZICS proof. Each saved copy retains its own source and proof
-   in the local profile. [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
+   to the publisher, permissions and affected extensions. **Check GitHub directly** becomes **Look for
+   a replacement on GitHub** when the installed file is revoked. A direct update has no REZICS proof.
+   Each saved copy retains its own source and proof in the local profile.
+   [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
 
-**Check REZICS status** and **Check rollback status** send only the selected package ID and tag to
-REZICS. Withdrawal removes the listing from discovery and leaves installed copies usable. A verified
+Use **Check installed** or **Check saved** to check the indicated release on REZICS. Each sends only
+the selected package ID and tag. Neither check restores a file or changes the enabled preference.
+To replace the installed version and its settings, choose **Review rollback** beside the saved copy
+and confirm **Roll back**. A revoked copy cannot be restored.
+
+Withdrawal removes the listing from discovery and leaves installed copies usable. A verified
 revocation blocks the matching file in this profile, including copies from GitHub or disk. The installed
 card shows the reason when available. [Recover from a revocation](extension-trust.md#revoked-files)
 by reviewing a different release or a usable backup. Offline profiles keep the decisions they have
 already received. Launcher never polls for new decisions in the background.
 
-Choose **Report release** on a version or installed copy, describe the problem on one line and choose
-**Send report**. Reporting requires a connected REZICS account with `launcher:report`. Only submission
-uses the device credential. REZICS receives the account, exact release reference and message. Keep
-private information out of the report. A successful submission returns a report ID. Changing accounts
-discards an open draft. No report is queued in offline mode.
+Choose **Report release** in the version list or **Report** beside the installed or saved copy.
+Describe the problem on one line and choose **Send report**. Reporting requires a connected REZICS
+account with `launcher:report`. Only submission uses the device credential. REZICS receives the account,
+exact release reference and message. Keep private information out of the report. A successful submission
+returns a report ID. Changing accounts discards an open draft. No report is queued in offline mode.
 
 ## Acceptance
 

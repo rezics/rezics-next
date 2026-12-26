@@ -103,12 +103,27 @@ test('the default header history keeps removal focus useful and current', async 
     await remove('id-6');
     expect(window.document.activeElement).toBe(action('id-7'));
 
-    await act(async () => updateEntries([entry('only', 'Only')]));
+    await act(async () =>
+      updateEntries([
+        {
+          ...entry('only', 'Mira'),
+          scope: {
+            kind: 'Collection',
+            id: '438cb7b1-e7a2-4a40-831e-a90b1b143264',
+            name: 'Winter reading',
+            searchAction: '/en/collections/438cb7b1-e7a2-4a40-831e-a90b1b143264',
+          },
+          syntax: 'advanced',
+        },
+      ]),
+    );
+    const name = `Mira · Winter reading · ${m.search_text_operators()}`;
+    expect(action('only').getAttribute('aria-label')).toBe(m.header_search_remove_recent({ name }));
     await remove('only');
     expect(window.document.activeElement).toBe(region());
     expect(region().getAttribute('aria-label')).toBe(m.header_search_recent());
     expect(region().querySelector('a[href="/en/search/history"]')?.textContent).toBe(m.header_search_recent());
-    expect(announcement()).toBe(m.search_history_management_removed({ name: 'Only' }));
+    expect(announcement()).toBe(m.search_history_management_removed({ name }));
 
     await act(async () => {
       updateEntries([entry('deferred', 'Deferred'), entry('stay', 'Stay')]);
