@@ -10,13 +10,26 @@ release for the full asset workflow. The [Shop](../economy/shop.md) requires pri
 
 ## Inspect a version
 
-Open the asset's overview and follow the link to a version. **Compare versions** shows
-differences in reported formats, technical details and terms. Check the source and licence
-for the version you need. Permission to display a preview can cover only that preview.
+From a game gallery, open the artwork and follow a listed component. A lighting kit can
+also link directly to the model it includes. Check the version, format and licence under
+the title. **Files and reuse** takes you to the item's own evidence. A licence for a
+gallery image may cover only that image.
 
-Where available, open a preview tool from **Discover** or the overview. Try the example
-or select a file on your device. Choose **Compare** to keep the first pane while opening
-a second one.
+Choose **Compare published versions** to check the reported formats, specifications
+and terms side by side. Follow a linked version to see its sources. An unreported
+licence leaves permission to reuse the file unknown. Use the return link to retrace
+your steps to the artwork and the selected gallery item.
+
+## Inspect a local file
+
+Choose **Preview local file** on a supported item, then **Open local file** to select
+a file on your device. **Use sample** opens a built-in example. The tools in **Discover**
+start with that example.
+
+**Add a second file** opens an empty pane B. On a phone, use the A and B buttons to
+switch panes. If B cannot read the file, choose another one there or select **Close pane B**.
+Your first file and view stay in place. Closing the preview returns you to the item
+and releases both files.
 
 | Tool | What to check |
 | --- | --- |
@@ -25,8 +38,9 @@ a second one.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
-Files and preview adjustments stay in the browser. A local preview leaves the public
-catalogue entry unchanged.
+The tools work in your browser without fetching publisher files or uploading yours.
+Measurements describe the open file or sample. Even identical counts cannot establish
+that a file belongs to a published version. Previewing leaves the catalogue unchanged.
 
 ## Keep track of what you use
 

@@ -1,10 +1,7 @@
-import { queryOptions } from '@tanstack/react-query';
-import { personalRead, publicRead } from '../../kernel/query';
 import {
   addAssessmentCost,
   classificationAssociationKey,
   emptyAssessmentCost,
-  sameClassificationAssociation,
   type ClassificationAggregateOutcome,
   type ClassificationAssociationIdentity,
   type ClassificationAssessmentCost,
@@ -17,6 +14,7 @@ import {
   type ClassificationCommandOutcome,
 } from './subject-classification-assessment-commands';
 import {
+  assessmentReadMatches,
   assessmentVisitKey,
   readSubjectClassificationAssessment,
   type ClassificationAssessmentRead,
@@ -44,7 +42,7 @@ export type ClassificationAssessmentTransport = {
   write: (command: ClassificationCommand) => Promise<ClassificationCommandOutcome>;
 };
 
-const defaultTransport: ClassificationAssessmentTransport = {
+export const defaultTransport: ClassificationAssessmentTransport = {
   read: (data) => readSubjectClassificationAssessment({ data }),
   write: (command) =>
     import('./subject-classification-assessment-actions').then(({ changeSubjectClassificationAssessment }) =>
@@ -62,29 +60,16 @@ export function emptyClassificationSnapshot(
     identity,
     reader,
     session,
-    own: session === 'signed-out' ? { kind: 'signed-out' } : { kind: 'preparing' },
+    own:
+      session === 'signed-out'
+        ? { kind: 'signed-out' }
+        : session === 'unavailable' || (session === 'signed-in' && !reader)
+          ? { kind: 'unavailable' }
+          : { kind: 'preparing' },
     aggregate: { kind: 'preparing' },
     command: null,
     cost: emptyAssessmentCost(),
   };
-}
-
-export function retireClassificationSnapshot(
-  previous: ClassificationAssessmentSnapshot | null,
-  next: {
-    identity: ClassificationAssociationIdentity | null;
-    reader: string | null;
-    session: ClassificationAssessmentSession;
-  },
-): ClassificationAssessmentSnapshot {
-  if (
-    previous &&
-    previous.session === next.session &&
-    previous.reader === next.reader &&
-    sameClassificationAssociation(previous.identity, next.identity)
-  )
-    return previous;
-  return emptyClassificationSnapshot(next.session, next.identity, next.reader);
 }
 
 export function concealClassificationSnapshot(
@@ -102,37 +87,11 @@ export function applyClassificationRead(
   snapshot: ClassificationAssessmentSnapshot,
   read: ClassificationAssessmentRead,
 ): ClassificationAssessmentSnapshot {
-  if (!snapshot.identity || !sameClassificationAssociation(snapshot.identity, read.identity))
+  if (!snapshot.identity || !assessmentReadMatches(read, snapshot.identity, snapshot.reader))
     return concealClassificationSnapshot(snapshot);
-  if (snapshot.reader !== null && read.reader !== snapshot.reader) return concealClassificationSnapshot(snapshot);
-  if (snapshot.command?.kind === 'uncertain') {
-    return {
-      ...snapshot,
-      own: {
-        kind: 'pending',
-        value:
-          snapshot.command.command.operands.kind === 'withdraw'
-            ? {
-                associationId: snapshot.identity.associationId,
-                hasBallot: false,
-                assessment: null,
-                falsePositive: false,
-                revision: null,
-                pending: true,
-              }
-            : {
-                associationId: snapshot.identity.associationId,
-                hasBallot: true,
-                assessment: snapshot.command.command.operands.assessment,
-                falsePositive: snapshot.command.command.operands.falsePositive,
-                revision: null,
-                pending: true,
-              },
-      },
-      aggregate: read.aggregate.kind === 'ready' ? read.aggregate : snapshot.aggregate,
-      cost: addAssessmentCost(snapshot.cost, read.cost),
-    };
-  }
+  if (read.own.kind === 'concealed' || read.aggregate.kind === 'concealed')
+    return concealClassificationSnapshot(snapshot);
+  if (snapshot.command?.kind === 'uncertain') return snapshot;
   return {
     visit: snapshot.visit,
     identity: snapshot.identity,
@@ -140,12 +99,7 @@ export function applyClassificationRead(
     session: snapshot.session,
     own: read.own,
     aggregate: read.aggregate,
-    command:
-      snapshot.command?.kind === 'pending' && read.own.kind === 'pending'
-        ? snapshot.command
-        : read.own.kind === 'acknowledged' || read.own.kind === 'absent'
-          ? null
-          : snapshot.command,
+    command: null,
     cost: addAssessmentCost(snapshot.cost, read.cost),
   };
 }
@@ -160,48 +114,15 @@ export function applyClassificationCommand(
   )
     return concealClassificationSnapshot(snapshot);
   if (snapshot.reader !== outcome.command.expectedReader) return concealClassificationSnapshot(snapshot);
-  if (outcome.kind === 'uncertain')
-    return { ...snapshot, command: outcome, own: { kind: 'pending', value: pendingOwn(outcome.command) } };
-  if (outcome.kind === 'pending')
-    return {
-      ...snapshot,
-      command: outcome,
-      own: { kind: 'pending', value: pendingOwn(outcome.command, outcome.result?.revision ?? null) },
-    };
-  if (outcome.kind === 'accepted')
-    return {
-      ...snapshot,
-      command: null,
-      own: {
-        kind: outcome.command.operands.kind === 'withdraw' ? 'absent' : 'pending',
-        value: pendingOwn(outcome.command, outcome.result?.revision ?? null),
-      },
-    };
+  // A receipt describes a request. Only a separate read can establish the current ballot.
+  if (outcome.kind === 'uncertain') return { ...snapshot, command: outcome };
+  if (outcome.kind === 'pending' || outcome.kind === 'accepted')
+    return { ...snapshot, command: outcome, own: { kind: 'preparing' } };
   if (outcome.kind === 'conflict') return { ...snapshot, command: outcome, own: { kind: 'conflict' } };
   if (outcome.kind === 'denied')
     return { ...snapshot, command: outcome, own: { kind: 'denied' }, aggregate: { kind: 'denied' } };
   if (outcome.kind === 'concealed') return concealClassificationSnapshot(snapshot);
   return { ...snapshot, command: outcome, own: { kind: 'unavailable' } };
-}
-
-function pendingOwn(command: ClassificationCommand, revision: string | null = null) {
-  if (command.operands.kind === 'withdraw')
-    return {
-      associationId: command.identity.associationId,
-      hasBallot: false,
-      assessment: null,
-      falsePositive: false,
-      revision,
-      pending: true,
-    };
-  return {
-    associationId: command.identity.associationId,
-    hasBallot: true,
-    assessment: command.operands.assessment,
-    falsePositive: command.operands.falsePositive,
-    revision,
-    pending: true,
-  };
 }
 
 export function retryableClassificationCommand(
@@ -213,38 +134,9 @@ export function retryableClassificationCommand(
 
 export function canEditClassification(snapshot: ClassificationAssessmentSnapshot): boolean {
   if (snapshot.session !== 'signed-in' || !snapshot.identity) return false;
-  if (snapshot.own.kind === 'denied' || snapshot.own.kind === 'concealed' || snapshot.own.kind === 'unavailable')
+  if (snapshot.own.kind !== 'absent' && snapshot.own.kind !== 'acknowledged' && snapshot.own.kind !== 'pending')
     return false;
   return newClassificationEditAllowed(snapshot.command);
-}
-
-export function classificationOwnQuery(
-  identity: ClassificationAssociationIdentity,
-  locale: string,
-  reader: string | null,
-  visit: string,
-  transport: ClassificationAssessmentTransport = defaultTransport,
-) {
-  return queryOptions({
-    ...personalRead,
-    queryKey: ['subject-classification-own', classificationAssociationKey(identity), locale, reader, visit] as const,
-    retry: false,
-    queryFn: () => transport.read({ identity, locale, expectedReader: reader }),
-  });
-}
-
-export function classificationAggregateQuery(
-  identity: ClassificationAssociationIdentity,
-  locale: string,
-  visit: string,
-  transport: ClassificationAssessmentTransport = defaultTransport,
-) {
-  return queryOptions({
-    ...publicRead,
-    queryKey: ['subject-classification-aggregate', classificationAssociationKey(identity), locale, visit] as const,
-    retry: false,
-    queryFn: () => transport.read({ identity, locale, expectedReader: null }),
-  });
 }
 
 export async function dispatchClassificationCommand(
@@ -254,8 +146,11 @@ export async function dispatchClassificationCommand(
 ): Promise<ClassificationAssessmentSnapshot> {
   if (!canEditClassification(snapshot) && snapshot.command?.kind !== 'uncertain') return snapshot;
   const sent = snapshot.command?.kind === 'uncertain' ? replayClassificationCommand(snapshot.command.command) : command;
-  const outcome = await transport.write(sent);
-  return applyClassificationCommand(snapshot, outcome);
+  try {
+    return applyClassificationCommand(snapshot, await transport.write(sent));
+  } catch {
+    return applyClassificationCommand(snapshot, { kind: 'uncertain', command: sent });
+  }
 }
 
 export function measureClassificationVisit(input: {

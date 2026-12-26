@@ -8,7 +8,7 @@ import unselectedBaselines from '../../src/semantic/public-filter-unselected-bas
 import unselectedBooks from '../../src/semantic/public-filter-unselected-books.sql';
 import { openIsolatedDatabase } from '../support/isolated-database.ts';
 
-test('mixed repair retains an exact unselected Book prefix through a lost reply, a hidden tail and a changed key', async () => {
+test('original Book repair retains the exact prefix across lost replies, prior builds and hidden or changed keys', async () => {
   const db = await openIsolatedDatabase();
   const pool = createPool(db.url);
   try {
@@ -67,6 +67,31 @@ test('mixed repair retains an exact unselected Book prefix through a lost reply,
     expect(replay.map((b) => b.id)).toEqual(ids.slice(0, 128));
     expect(replay.every((b) => b.eligible && !b.missing)).toBe(true);
     expect(await scan(1)).toEqual([]);
+    const addBuilds = (keys: string[]) =>
+      pool.query(
+        `WITH builds AS (
+           INSERT INTO semantic.public_filter_projection_build
+             (partition_no,route,subject_id,meaning_digest,build_id,generation,owner_epoch,source_position,
+              privacy_position,terminal_id,subject_revision,security_revision,current_release)
+           SELECT $1,$2,id,$3,gen_random_uuid(),1,1,$4,$5,id,1,0,$3 FROM unnest($6::uuid[]) raw(id)
+           RETURNING build_id,partition_no,owner_epoch,privacy_position
+         ) INSERT INTO semantic.public_filter_projection_head
+           SELECT build_id,partition_no,owner_epoch,privacy_position FROM builds`,
+        [home, route, digest, command, privacy, keys],
+      );
+    await addBuilds([ids[3]!]);
+    const current = await scan();
+    expect(current[3]).toMatchObject({ eligible: true, build: expect.any(String), generation: '1' });
+    expect(current).toHaveLength(128);
+    await pool.query('INSERT INTO semantic.public_filter_projection_head VALUES ($1,$2,1,0)', [
+      current[3]!.build,
+      home + 1,
+    ]);
+    expect((await scan()).filter((b) => !b.eligible).map((b) => b.id)).toEqual([ids[3]!]);
+    await pool.query('DELETE FROM semantic.public_filter_projection_head WHERE build_id=$1 AND partition_no=$2', [
+      current[3]!.build,
+      home + 1,
+    ]);
     await pool.query('UPDATE semantic.search_selection_state SET ready=false WHERE (route,subject_id)=($1,$2)', [
       route,
       ids[19],
@@ -79,6 +104,14 @@ test('mixed repair retains an exact unselected Book prefix through a lost reply,
       [route, ids[37], digest],
     );
     expect(await scan()).toEqual([]);
+    // A dense home must use exact probes. The active selection still blocks
+    // the next raw window even though the first page stops before it.
+    await addBuilds(ids.filter((_, i) => i !== 3));
+    const dense = await scan();
+    expect(dense.map((b) => b.id)).toEqual(ids.slice(0, 24));
+    expect(dense.every((b) => b.more && b.build)).toBe(true);
+    expect(dense.filter((b) => !b.eligible).map((b) => b.id)).toEqual([ids[19]!]);
+    expect(await scan(24)).toEqual([]);
   } finally {
     await pool.end();
     await db.close();

@@ -1764,7 +1764,7 @@ export function createNativePublicFilterSourceBinding(
     cost: BindingCost,
     retained?: RepairRecord,
     compactSubjectCuts = false,
-    mixedRelease?: string,
+    bookRelease?: string,
   ): Promise<
     Readonly<{
       next: RepairState;
@@ -2006,7 +2006,7 @@ export function createNativePublicFilterSourceBinding(
       // records or writer locators. Prove the complete ordered prefix, including
       // the underlying selection state and identity cut, before grouping it.
       if (
-        mixedRelease &&
+        bookRelease &&
         inputLimit >= 64 &&
         state.heldBirth === undefined &&
         subjectHomeScan(state) &&
@@ -2017,14 +2017,18 @@ export function createNativePublicFilterSourceBinding(
         const maximum = Math.min(inputLimit, repairHomeBatchLimit);
         const take = retained?.scan?.emptyBooks ?? maximum;
         if (!Number.isInteger(take) || take < 1 || take > maximum) throw new BindingError('binding_mismatch');
-        const books = await nativeSourceQuery(db, unselectedBooks, {
+        const observed = await nativeSourceQuery(db, unselectedBooks, {
           ...owner,
           route: last.route,
           subject_id: last.subject_id,
-          digest: mixedRelease,
+          digest: bookRelease,
           take,
         });
-        cost.candidates += books.length;
+        cost.candidates += observed.length;
+        // Stop before the first key that needs its own projection. A verifier
+        // reopens the shorter prefix with that same key as its lookahead.
+        const stop = observed.findIndex((row) => !row.eligible);
+        const books = stop < 0 ? observed : observed.slice(0, stop);
         const first = books[0];
         const end = books.at(-1);
         if (
@@ -2032,8 +2036,8 @@ export function createNativePublicFilterSourceBinding(
           end &&
           first.id === last.subject_id &&
           first.receipt &&
-          books.length <= take &&
-          books.every((b) => b.eligible && b.id && routeOf(b.id) === b.route)
+          observed.length <= take &&
+          books.every((b) => b.id && routeOf(b.id) === b.route)
         ) {
           const missing = books.filter((b) => b.missing);
           if (missing.length) {
@@ -2052,12 +2056,13 @@ export function createNativePublicFilterSourceBinding(
             if (inserted !== missing.length) throw new BindingError('configuration_changed');
           }
           const emptyBooks = books.length;
+          const more = stop >= 0 || end.more;
           return {
             next: {
               ...state,
-              partition: last.partition_no + (end.more ? 0 : 1),
-              epoch: end.more ? last.epoch : null,
-              after: end.more ? { route: end.route, id: end.id } : null,
+              partition: last.partition_no + (more ? 0 : 1),
+              epoch: more ? last.epoch : null,
+              after: more ? { route: end.route, id: end.id } : null,
             },
             receipt: {
               kind: 'semantic',
@@ -2068,11 +2073,13 @@ export function createNativePublicFilterSourceBinding(
                   input: state,
                   inputLimit,
                   rows,
-                  release: mixedRelease,
+                  release: bookRelease,
                   receipt: first.receipt,
                   privacy: first.privacy,
-                  keys: books.map((b) => [b.route, b.id]),
-                  more: end.more,
+                  keys: books.map((b) =>
+                    b.build ? [b.route, b.id, b.build, b.generation, b.source_position] : [b.route, b.id],
+                  ),
+                  more,
                 }),
               ),
             },
@@ -2989,7 +2996,7 @@ export function createNativePublicFilterSourceBinding(
     });
     if (heldBirth !== undefined && !originalSubject) throw new BindingError('binding_mismatch');
     const mixed = 'representation' in bootstrap.definition.capture;
-    const fusedAdvanceAllowed = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
+    const groupedRepair = mixed || stockSubjectRepairAdvance(joined.cut, originalSubject);
     const keys = { bootstrap: id, execution: request.execution, predecessor: request.frontier ?? '' };
     const retainedLink =
       originalSubject || (mixed && request.frontier !== null)
@@ -3251,7 +3258,11 @@ export function createNativePublicFilterSourceBinding(
           request.compactSubjectCuts === true &&
             joined.cut.row.ack_protocol === 1 &&
             joined.cut.row.subscription_protocol === 1,
-          mixed ? bootstrap.definition.meaning.digest : undefined,
+          // A scan-only continuation reserves just the key seek. An existing
+          // receipt must always replay the original range and release.
+          groupedRepair && (!request.scanOnly || replay?.scan?.emptyBooks)
+            ? bootstrap.definition.meaning.digest
+            : undefined,
         );
         next = scanned.next;
         scan = scanned.receipt;
@@ -3316,7 +3327,7 @@ export function createNativePublicFilterSourceBinding(
         }
       } else if (state.phase === 'advance' && replay?.output?.advancedVersion !== undefined) {
         // The projection's final native home check reopens the exact committed command.
-        next = repairProjectionState(replay, fusedAdvanceAllowed);
+        next = repairProjectionState(replay, groupedRepair);
       } else if (state.phase === 'advance') {
         const route = routeOf(state.subject!);
         if (route === null || partitionOf(route) !== state.partition) throw new BindingError('binding_mismatch');
@@ -3388,7 +3399,7 @@ export function createNativePublicFilterSourceBinding(
         };
       }
       const advanceAndProject =
-        fusedAdvanceAllowed &&
+        groupedRepair &&
         ordinaryRepairAdvance(state) &&
         (replay
           ? replay.output?.advancedVersion !== undefined
@@ -5900,7 +5911,7 @@ export function createNativePublicFilterSourceBinding(
                 cost,
                 record,
                 false,
-                'representation' in cut.definition.capture ? cut.definition.meaning.digest : undefined,
+                mixed || stockSubjectRepairAdvance(cut, originalSubject) ? cut.definition.meaning.digest : undefined,
               );
               expected = scanned.next;
               expectedScan = scanned.receipt;
@@ -6066,6 +6077,7 @@ export function createNativePublicFilterSourceBinding(
               record.input.heldBirth === undefined &&
               subjectPublication &&
               record.scan?.kind === 'semantic' &&
+              !record.scan.emptyBooks &&
               subjectHomeScan(record.next)
                 ? {
                     nextScan: {
