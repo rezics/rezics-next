@@ -43,7 +43,7 @@ function sources(directory: string): string[] {
 
 // The components the shadcn CLI writes for `add --all`: every UI item with files. `sonner` is the deprecated toast
 // library the CLI leaves out (the Base UI `toast` replaces it).
-const notCloned = new Set(['sonner']);
+const notCloned = new Set(['sonner', 'native-select']);
 
 const registry = JSON.parse(text(join(root, 'shadcn-registry.json'))) as Snapshot;
 const css = text(join(root, 'src', 'styles.css'));
@@ -273,7 +273,7 @@ test('interface text is set in Manrope and only Work titles in the serif face, b
   }
 });
 
-test('SHADCN.md indexes every shadcn registry item with its purpose and add command, regenerated from the committed registry snapshot', async () => {
+test('SHADCN.md indexes each registry item with its purpose and installation or shared alternative', async () => {
   const types = new Set(registry.items.map((item) => item.type));
   for (const type of ['registry:ui', 'registry:block', 'registry:hook', 'registry:lib'])
     expect(types, type).toContain(type);
@@ -283,12 +283,14 @@ test('SHADCN.md indexes every shadcn registry item with its purpose and add comm
   const committed = text(join(root, 'SHADCN.md'));
   expect(committed).toBe(rendered);
 
-  // One line per item: its name, its purpose and the command that adds it.
   const lines = Map.groupBy(committed.split('\n'), (line) => /^- `([^`]+)`/.exec(line)?.[1]);
   for (const item of registry.items) {
     const matching = lines.get(item.name) ?? [];
     expect(matching.length, item.name).toBe(1);
-    expect(matching[0], item.name).toContain(`bunx shadcn@latest add ${item.name}`);
+    if (item.name === 'native-select' || item.name === 'native-select-example') {
+      expect(matching[0]).toContain('[ChoiceField](README.md#fixed-choices)');
+      expect(matching[0]).not.toContain('shadcn@latest add');
+    } else expect(matching[0], item.name).toContain(`bunx shadcn@latest add ${item.name}`);
     const purpose = matching[0]!
       .slice(`- \`${item.name}\``.length)
       .split('`bunx')[0]!
