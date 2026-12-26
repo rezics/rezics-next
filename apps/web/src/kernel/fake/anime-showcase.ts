@@ -435,6 +435,10 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     }),
   };
 };
+export function animeStoryEntry(id: string) {
+  return entries.get(id);
+}
+
 function libraryEntry(id: string) {
   return {
     subjectId: id,

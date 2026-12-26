@@ -6,6 +6,7 @@ import type { SubjectLabelStep } from './subject-label-step';
 import { SubjectLabelMore } from './subject-labels.tsx';
 import { labelReadMessage, SubjectLabelReadNotice } from './subject-labels.tsx';
 import { EntryUndoForm, EntryRemoveForm, EntryRestoreFeedback } from './entry-undo';
+import { refreshWorkAudience } from './mine-following-refresh';
 import { Exposure, operationIsAdmitted, useOperation } from '../kernel/exposure';
 import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -999,6 +1000,7 @@ function SubjectLibrarySlotView({
         setActionResult(undefined);
       }
       if (restored.ok) {
+        if (entryProvenance) refreshWorkAudience(queryClient, entryProvenance.viewer, subject.id);
         setEntry(restored.entry);
         setSavedEntry(restored.entry);
         setEntryStateLabel(stateOptions.find(({ id }) => id === restored.entry.state)?.label.text ?? m.library_other());
@@ -1140,6 +1142,7 @@ function SubjectLibrarySlotView({
         // Update only the same private observation. Other readers and addresses own independent data.
         const nextEntry = response.entry ?? null;
         const submitted = operation.input;
+        if (submitted.expectedReader) refreshWorkAudience(queryClient, submitted.expectedReader, subject.id);
         queryClient.setQueriesData<SubjectLibrarySlotData>(
           { queryKey: ['subject-library', subject.id, locale] },
           (current) => {
@@ -2527,6 +2530,7 @@ function SubjectLibrarySlotView({
               onReadback={(current) => {
                 if (!entryLifetime.current('library_entry.get', 'library_entry_state_history.list')) return;
                 setEntry(current);
+                refreshWorkAudience(queryClient, entryProvenance.viewer, subject.id);
                 setSavedEntry(undefined);
                 setActionResult(undefined);
                 void queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] });
