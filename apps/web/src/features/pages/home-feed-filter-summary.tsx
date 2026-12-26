@@ -13,6 +13,7 @@ export type HomeFeedFilterSummary = {
   description?: string | undefined;
   descriptionLang?: string | undefined;
   state?: string | undefined;
+  recovery?: { label: string; busy: boolean; run: () => void } | undefined;
   onRemove: () => void;
 };
 
@@ -21,11 +22,13 @@ export function HomeFeedFilterSummary({
   locale,
   onClear,
   fallback,
+  editing = false,
 }: {
   selections: readonly HomeFeedFilterSummary[];
   locale: string;
   onClear?: (() => void) | undefined;
   fallback: RefObject<HTMLButtonElement | null>;
+  editing?: boolean;
 }) {
   const options = { locale: locale as Locale };
   const summaryId = useId();
@@ -43,7 +46,10 @@ export function HomeFeedFilterSummary({
     <div ref={container} className="flex min-w-0 flex-wrap items-center gap-2" data-home-filter-summary>
       <ul aria-label={m.refinement_selected({}, options)} className="flex min-w-0 flex-wrap gap-2">
         {selections.map((selection, index) => (
-          <li key={selection.key} className="relative min-h-8 max-w-full min-w-0 rounded-lg bg-muted hover:bg-accent">
+          <li
+            key={selection.key}
+            className={`relative min-h-8 max-w-full min-w-0 rounded-lg bg-muted ${selection.recovery ? '' : 'hover:bg-accent'}`}
+          >
             <div className="min-w-0 px-3 py-1.5 pe-9 text-sm font-medium [overflow-wrap:anywhere]">
               <span className="text-muted-foreground">{selection.label}: </span>
               <bdi lang={selection.lang}>{selection.value}</bdi>
@@ -57,14 +63,37 @@ export function HomeFeedFilterSummary({
                       {selection.description}
                     </p>
                   ) : null}
-                  {selection.state ? <p>{selection.state}</p> : null}
+                  {selection.state ? (
+                    <p className={editing && selection.recovery ? 'sr-only' : undefined}>{selection.state}</p>
+                  ) : null}
                 </div>
               ) : null}
+              {!editing && selection.recovery && (
+                <Button
+                  type="button"
+                  className="mt-2 ui-control aria-disabled:opacity-50"
+                  size="sm"
+                  variant="outline"
+                  aria-disabled={selection.recovery.busy}
+                  aria-describedby={`${summaryId}-${selection.key}`}
+                  onClick={() => {
+                    if (!selection.recovery || selection.recovery.busy) return;
+                    fallback.current?.focus({ preventScroll: true });
+                    selection.recovery.run();
+                  }}
+                >
+                  {selection.recovery.label}
+                </Button>
+              )}
             </div>
             <Button
               type="button"
               variant="ghost"
-              className="ui-control absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent"
+              className={
+                selection.recovery
+                  ? 'ui-control absolute end-0 top-0 rounded-lg px-2'
+                  : 'ui-control absolute inset-0 h-full w-full items-center justify-end rounded-lg px-2 hover:bg-transparent'
+              }
               aria-label={m.refinement_remove({ value: selection.value }, options)}
               aria-describedby={selection.description || selection.state ? `${summaryId}-${selection.key}` : undefined}
               data-home-filter-remove={selection.key}
