@@ -82,7 +82,8 @@ import { SelectionReviewView, SelectionReviewList, type SelectionReviewItem } fr
 import { OperationDetailsLink } from './bulk-operation-presentation';
 import { hasOutstandingTargets, selectionReviewSignature, selectionResultState } from './selection-review';
 import { SelectionResultView } from './selection-result-view';
-import { recordEdition, shelfEdition } from './received-entry-reading/edition';
+import { editionDescriptionLabel } from '../features/pages/work-shelf';
+import { recordEdition } from './received-entry-reading/edition';
 import { useReceivedEntryReading } from './received-entry-reading/use-reading';
 import { LibraryOwnScore, type LibraryScoreQuestion, type LibraryViewerFacts } from './score';
 import { ShelfSelectionControl } from './shelf-selection-control';
@@ -148,6 +149,11 @@ type Controls = ReturnType<typeof useShelfRows> & {
   destination: ReturnType<typeof useShelfDestination>;
   editionPeers: ReturnType<typeof useReceivedEntryReading>['editionPeers'];
 };
+
+function editionOf(entry: PersonalLibraryEntry, controls: Controls) {
+  return recordEdition(entry, controls.locale, controls.editionPeers.get(entry.subjectId));
+}
+
 function useEntryStatusActions(row: ShelfRow, controls: Controls) {
   const navigate = useNavigate();
   const { entry } = row;
@@ -207,7 +213,7 @@ function EntryStatus({ row, controls }: { row: ShelfRow; controls: Controls }) {
   const { manage, quick, statusChoices, opener } = useEntryStatusActions(row, controls);
   const status = visibleStateLabel(entry);
   if (!status || (!quick && !manage)) return status;
-  const title = titleOf(entry, controls.locale).text;
+  const title = editionOf(entry, controls)?.name ?? titleOf(entry, controls.locale).text;
   const trigger = (
     <Button
       type="button"
@@ -262,6 +268,9 @@ function EntryMenu({
   const progressAdmitted = useOperation('progress_session.list');
   const { entry } = row;
   const title = titleOf(entry, controls.locale).text;
+  const edition = editionOf(entry, controls);
+  const clue =
+    edition?.reference ?? editionDescriptionLabel(edition?.description ?? undefined, title) ?? edition?.actionClue;
   const subjectId = entry.subject?.id;
   const { quick, manage, statusChoices, opener } = useEntryStatusActions(row, controls);
   const entries: MenuEntry[] = [];
@@ -317,7 +326,7 @@ function EntryMenu({
       entries={entries}
       closeOnNavigation
       title={title}
-      sheetDescription={visibleStateLabel(entry)}
+      sheetDescription={[clue, visibleStateLabel(entry)].filter(Boolean).join(' · ')}
       backLabel={m.library_menu_back()}
       {...(triggerSlot !== undefined ? { triggerSlot } : {})}
       trigger={
@@ -331,7 +340,7 @@ function EntryMenu({
           variant="ghost"
           size={triggerSlot ? 'icon-xs' : 'icon-sm'}
           disabled={!controls.hydrated || controls.pending}
-          aria-label={m.library_entry_actions({ title })}
+          aria-label={m.library_entry_actions({ title: edition?.name ?? title })}
         >
           <EllipsisIcon aria-hidden="true" />
         </Button>
@@ -627,7 +636,7 @@ function ShelfEntryIdentity({
   controls: Controls;
   includeType?: boolean;
 }) {
-  const edition = recordEdition(entry, controls.locale, controls.editionPeers.get(entry.subjectId));
+  const edition = editionOf(entry, controls);
   return (
     <span className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground empty:hidden" data-shelf-entry-identity>
       {includeType && entry.subject?.typeLabel && controls.type !== entry.subject.type ? (
@@ -681,6 +690,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
         const { entry } = row;
         const progress = entryProgress(entry, locale);
         const title = titleOf(entry, locale);
+        const edition = editionOf(entry, controls);
         const selection = selectionControl(entry, controls);
         const notes =
           row.conflict || row.failure ? (
@@ -700,10 +710,11 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
             <CoverCard
               {...(entry.subject ? { href: controls.destination(entry, locale).href } : {})}
               compactTitle
+              {...(edition && { linkLabel: edition.name })}
               coverControls={
                 <>
                   <ShelfSelectionControl
-                    label={title.text}
+                    label={edition?.name ?? title.text}
                     selection={selection}
                     className="absolute top-2 start-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
                   />
@@ -718,7 +729,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
               secondary={
                 <>
                   <ShelfEntryIdentity entry={entry} controls={controls} />
-                  {shelfEdition(entry) && <span className="text-xs">{visibleStateLabel(entry)}</span>}
+                  {edition && <span className="text-xs">{visibleStateLabel(entry)}</span>}
                   <TileProgress progress={progress} />
                   {notes}
                 </>
@@ -738,6 +749,7 @@ function ListView({ controls }: { controls: Controls }) {
         const { entry } = row;
         const localizedTitle = titleOf(entry, locale);
         const title = localizedTitle.text;
+        const name = editionOf(entry, controls)?.name ?? title;
         const status = visibleStateLabel(entry);
         const progress = entryProgress(entry, locale);
         const selection = selectionControl(entry, controls);
@@ -762,10 +774,11 @@ function ListView({ controls }: { controls: Controls }) {
             href={controls.destination(entry, locale).href}
             cover={coverOf(entry)}
             title={title}
+            {...(name !== title && { primaryLinkLabel: name })}
             {...(localizedTitle.lang ? { titleLang: localizedTitle.lang } : {})}
             meta={
               <>
-                <ShelfSelectionControl label={title} selection={selection} className="w-fit" />
+                <ShelfSelectionControl label={name} selection={selection} className="w-fit" />
                 <ShelfEntryIdentity entry={entry} controls={controls} includeType />
               </>
             }
@@ -804,6 +817,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   const tableRows: ShelfTableRow[] = rows.map((row) => {
     const { entry } = row;
     const title = titleOf(entry, locale);
+    const edition = editionOf(entry, controls);
     const selection = selectionControl(entry, controls);
     const progress = entryProgress(entry, locale);
     return {
@@ -811,7 +825,8 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
       href: entry.subject ? controls.destination(entry, locale).href : '',
       ...selection,
       selectable: !!selection,
-      selectLabel: title.text,
+      selectLabel: edition?.name ?? title.text,
+      ...(edition && { primaryLinkLabel: edition.name }),
       titleContext: <ShelfEntryIdentity entry={entry} controls={controls} />,
       title: title.text,
       ...(title.lang ? { titleLang: title.lang } : {}),

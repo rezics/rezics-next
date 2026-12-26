@@ -59,8 +59,9 @@ audience, account and credentials out of the return link. Discard a draft on an 
 
 A missing entry permits a reviewed [exact Subject write](../../../../services/kernel/src/library/entry-retention.md#write-fences).
 After an uncertain result, check the current account, Edition and entry again. An existing entry offers
-**Open Library** and management. The shelf uses the current summary’s edition description alongside
-its existing facts. Shared titles and ISBNs are never lookup keys.
+**Open Library** and management. Shelf rows, action names and the record drawer use the same
+edition description and current facts. When those clues coincide on a page, the short reference
+distinguishes the records. Shared titles and ISBNs are never lookup keys.
 
 ## Manage one Subject’s status
 
