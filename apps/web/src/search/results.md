@@ -1,0 +1,191 @@
+# Read and revisit Search results
+
+[Search interface](README.md) · [Results region](search-regions/results.tsx) · [Native row identities](discovery-public-results.md)
+
+## Catalogue presentation
+
+Keep the executed query and its applied constraints visible. Show the first two filters and one
+more if both a Subject family and an exact kind would hide the next facet. Expand the rest in place.
+Number duplicate labels to match the operands in details. Show the current order above the rows.
+Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
+a selected Realm population so readiness and recovery stay visible.
+
+[Search options](search.tsx) holds criteria, refresh and index status. Keep any catch-up warning
+visible outside it. Place the [Search link](reuse.md#query-sharing) beside the order and an
+admitted [Feed action](reuse.md#correct-and-save-a-search) with the filters. Explain who can
+read a link and when it is the available way to repeat a query. Offer signed-out readers a way
+back to the same search after sign-in.
+
+| Shared view | Caller’s responsibility |
+| --- | --- |
+| [CatalogueFilterForm](catalogue-filter-form.tsx) | Use a cursor-free GET action, distinct field names and a committed visit key. Supply labels, options and admitted hidden criteria. Keep `page` and `cursor` out. Replace drafts on Apply and history traversal. The route validates fixed scopes and clear links |
+| [GetChoiceField](get-choice-field.tsx) | Offer fixed GET choices from the same options before and after hydration. The shared trigger inherits the native select's draft and focus |
+| [PublicResultWindow](public-result-window.tsx) | Supply ready rows, sparse when a continuation exists or terminal when exhausted. Keep navigation outside the polite status. Use only producer counts. Preserve exact recovery addresses for unavailable and refused reads |
+| [CataloguePageNavigation](catalogue-page-navigation.tsx) | Supply known page and count plus the full address per page. Ordinary clicks and jumps can use `onPageChange` and `disabled`. Preserve modified clicks. Omit addresses for private in-memory selections to use buttons |
+
+For known totals, pair numbers with the count and repeat navigation below long lists. A gap
+opens the jump control on narrow layouts. Use the inline field on wide layouts. Each page URL
+retains filters and sort. The caller supplies detail and return destinations with the current
+page and source anchor. Editorial examples use their own ordered fixtures. Opaque cursors use
+[the visit controller](#result-traversal-and-native-windows).
+
+## Distinguish same-name results
+
+[Subject rows](results.tsx) use the UI library’s SearchResultRow. One wrapping title link covers
+artwork and plain facts including the year. A drag can select text. Linked credits and controls
+keep their own targets. Put type, date and key facts before aliases. Keep qualifiers and links
+with the corresponding admitted statement. If details cover the list, repeat the selected title,
+available cover, type and short description.
+
+For a single same-named parent work keep a separate direct link with its full accessible name.
+Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
+explanations below the summary. [Mixed results](discovery-results.tsx) retain full native
+identity and order. Use the [public row rules](discovery-public-results.md) for Account, Collection,
+review, Realm and template summaries. The results region supplies admitted actions.
+
+Compare [the matched Book and its author](https://storybook.rezics.com/?path=/story/discover-search-result-components--subjects)
+and [homonyms](../stories/discover/search/search-work-context.stories.tsx). The UI library’s
+**Data Display → Search Result** shows the primitive. Web’s **Discover → Search → Result Components**
+shows complete synthetic row examples.
+
+## Page analysis
+
+Standalone Search offers [Analyze this page](../../../../docs/entity-analysis.md#compare-a-page-of-results)
+when at least two Subject hits are available on a valid results page. On a mixed page, take only
+catalogue Subjects. Analyze the current page on expansion. Keep the ranked rows and their order
+unchanged. Do not issue a second search, fetch missing facts or infer totals for the query.
+
+[The grouping code](result-analysis.tsx) counts each Subject ID once. Bars use that distinct
+page count. A Subject can have several links, so link counts need not sum to the page total.
+
+| Breakdown | Identity and evidence |
+| --- | --- |
+| Type | Use the exact type ID when named. Put missing labels together as unnamed. Order by frequency. Omit a single type when shared links already distinguish the page |
+| Date | Group the first recorded date by property and year, newest first with missing dates separate. For one property show its label once. Suppress a mixed-property breakdown when names are missing or ambiguous |
+| Shared facts | Require a property label and linked Subject ID. Group by property and target ID, count a row once per pair and keep groups shared by at least two rows. Translated names alone cannot join groups |
+
+Rows and analysis use the [same preview](work-context/facts.ts). Inspect at most four date
+properties and three values each. For key facts inspect at most four properties and three values
+each, keeping at most four displayed facts. Show five groups per breakdown and expand the rest
+in place. For n rows the summary uses O(n) space and O(n log n) worst-case sorting work.
+
+Check [shared authors and genres](../stories/discover/search/result-components.stories.tsx).
+Open a shared author, follow one work, then go Back. Return to the unique ranked work link even
+when the same destination appears in multiple groups.
+
+## Exact kinds and metadata
+
+[Kind navigation](result-kind-navigation.tsx) shows **All** and up to three shortcuts. Reserve
+space for committed selections first, then Book, Account, Person and remaining page order.
+**Other result types** opens the rest without a request, even before hydration. Wrap links
+before tools on small screens. Hide a group containing only **All**.
+
+A Subject type includes subtypes. When the only available exact kind matches that type and has a
+current-language name, distinguish **Include subtypes** from **Book only**, or its equivalent.
+Show both conditions in the applied chips. A single active destination has a check and `aria-current`.
+Multiple selections stay visible without a single current link. Keep a missing selected type’s
+destination with a numbered unavailable label and its exact ID in details.
+
+A link changes only `kinds` and clears the hit cursor. Preserve other submitted fields, history,
+focus and modified clicks. Use Filters to combine kinds or request more metadata.
+[Kind continuation](kind-continuation.ts) permits eight entries per page and 32 successful
+continuations per mounted query, including local restarts. Reject duplicates, repeated tokens
+and nonterminal empty pages. Bind the traversal to query, locale and initial `as_of`.
+Offer a return to the start after traversal or a limit, without renewing that budget.
+A complete initial directory needs no restart.
+
+Check [keyboard selection](../../tests/search-constraint-identity.test.tsx) and
+[Back with multiple selections](../../tests/search-route-session-owner.test.tsx). Compare
+**Mixed Cards** and **More Kind Metadata** at 390 and 1280 pixels under **Discover → Search → Results**.
+
+## Result traversal and native windows
+
+[The shared controller](search-window/use-search-window.ts) serves General Search,
+[Character and People](character-person-window.md) and [Release groups](release-window.md).
+Supply the full cursor-free address, locale, reader, sort, criteria, languages, scope,
+rating basis and native checkpoint. Routes provide localized actions and positions.
+[ResultWindowNavigation](search-window/navigation.tsx) renders the visit’s links and busy state.
+
+- [History](search-window/history.ts) accepts only successful addresses for this browser entry
+  and reader observation. Keep up to 12 positions total, including the first while retained.
+  Bound each cursor to 4,864 characters. Skip persistence if the request identity or address
+  exceeds 131,072 characters. Validate stored positions and token uniqueness. Never store rows,
+  labels, credentials, viewer advice or totals there.
+- **Next** replaces the window. Reject self and ancestor tokens. A direct cursor has no assumed
+  predecessor or absolute page number. Show known positions without inventing a total.
+  **Previous** walks the retained suffix. **First** uses the original cursor-free address
+  even after clipping. On General Search page two omit First when Previous already goes there.
+- Browser traversal and return read one native address with no-store. An unfinished preparation
+  gains no position. Keep [recovery](README.md#distinguish-failures) explicit. Avoid chain replay.
+  Escape closes the active composer or sheet without adding history. Back returns to the prior
+  visit. A direct arrival has no synthetic Home entry.
+- For an empty or sparse window, put the explanation in the live region and keep retry, restart
+  and sign-in as separate controls. [ResultEmptyState](result-empty-state.tsx) also serves
+  configured Type Lists. A Zone keeps its own address and cursor. Retry a failed Type List
+  section at that address.
+
+[Realm discovery](realm-discovery-owner.ts) binds its reader, locale, order and QueryClient.
+Replacements hide old rows immediately. Injected readers have distinct cache identities.
+Disposing one anonymous reader cannot cancel another. A [broken Realm continuation](realm-page-progress.ts)
+keeps admitted rows and changes Retry into a first-page restart.
+
+A [Realm catalogue](realm-catalogue-window.ts) window has at most 20 rows. Preserve prior rows
+only while loading, preparing or unavailable. Drop the previous kind metadata and next token.
+A native 409 requiring a restart offers a fresh first page.
+
+[Composed Members](../features/pages/lists.md#composed-member-continuation) uses the planned
+native page limit with at most 12 rows with facts when paged and 24 in previews. Reject malformed
+or oversized pages as 422 before projection or cursor advancement. Retry-After applies to
+outer and selected-leaf refusals, never to that admission error.
+
+## Return focus to the right occurrence
+
+[Activated navigation](search-window/focus.ts) can hand focus once to the surviving navigation
+or recovery action, otherwise to the named results region. Leave room for controls when focusing
+results. [Keyboard Retry](search-retry-focus.ts) follows the committed request, locale, browser
+session, checkpoint and native observation. Preserve the distinction between an unknown session,
+a signed-out session and an admitted subject. Unfinished filter edits and CSRF changes alone
+do not identify that action. For Realm discovery prefer the same labelled action and then
+the named discovery region. Passive reads never take focus.
+
+[Same-tab return](search-window/result-return.ts) retains one identity and viewport position
+in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
+read focus the unique surviving link once. For linked facts combine the result, property and
+destination. For a Collection member combine the Collection, occurrence and Subject. A missing
+or ambiguous match falls back to Results. A different interaction, reader, request or visit
+cancels restoration.
+
+## Release child windows
+
+Use the native group order, checkpoint, complete cards, destinations, standalone `workLink` and
+each work’s child cursor. Group identity includes the role and Subject UUID. A work can also
+appear as a release. Reject duplicate work identities or duplicate release identities across
+previews and standalone releases. Check up to 20 groups and 60 preview cards in linear time.
+
+A work starts collapsed with at most three preview children. Opening it performs no read.
+[Continue](release-child-window.tsx) captures one request per work synchronously. Different
+works can proceed independently. Never persist child data or cursors in browser storage.
+
+| Native outcome | Rows and continuation |
+| --- | --- |
+| Ready | Replace the preview or accepted window, even with a sparse empty page. Announce the current window in the supplied locale |
+| Preparing | Keep the last accepted rows and offer explicit Retry with the supplied next token. The same token can be valid here |
+| Unavailable | Keep the last accepted rows and requested token |
+| Restart, denied, invalid or unsupported | Withhold the old window |
+
+Each work keeps up to 12 distinct requested tokens from ready or preparing responses. A cycle
+or a further continuation at the ceiling offers **First window**. Use the exact release form
+without the group-page cursor. This bound belongs to this visit and says nothing about native
+expiry. Never treat a preview size as a total.
+
+For W works and S standalone releases with W + S ≤ 20, retain at most
+`W × (1 + 3 + 20) + S ≤ 480` rows. Display at most `W × (1 + max(3, 20)) + S ≤ 420`.
+The native page retains its previews. Never append earlier child windows or slice an oversized
+response into an accepted one.
+
+Bind each child to the exact applied form, ordered operands, locale, initial native page and
+checkpoint. Use the session owner’s address and response observations. Even an equal principal
+or equal result under a new observation retires the old owner. Hide replaced windows during
+render, abort their requests and reject late replies. Equivalent renders retain expansion.
+Only the activated action can return focus to itself or its named work region. Closing,
+replacement, disposal or reader movement cancels that intent.

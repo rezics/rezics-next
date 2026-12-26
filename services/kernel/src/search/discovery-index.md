@@ -198,5 +198,4 @@ Review's `C_i` includes five Content snapshots, two ancestry walks (`d <= 33`, `
 reference transactions, nested Access/preparation/citation and optional question work, and full admitted body bytes
 before excerpting. Route-range plus ANY requires examined-row and physical-prefix measurements. Native all-pool
 1x/4x/16x measurements, including unrelated growth, sparse/all-rejected candidates, maximum bodies, nonstandard
-citations and replay, remain unmeasured until controller acceptance executes them; source counts and output limits
-are not execution evidence.
+citations and replay, remain outstanding. Source counts and output limits describe bounds only.

@@ -18,6 +18,7 @@ import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import { afterwordManuscript, releaseStoryChapter } from './hosted-book-release-story';
 import { savedStoryChapter } from './book-catalogue-stress';
 import { bookFollowRoutes } from './book-follows';
 import {
@@ -28,6 +29,7 @@ import {
   classicSubjectRead,
   classicSummary,
   isClassicBookSubject,
+  longSerial,
 } from '../fixtures/classic-books';
 import {
   communityAuthor,
@@ -101,38 +103,70 @@ function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<Aut
 
 async function pageSubjectRead(id: string, locale: string, context?: string) {
   const read = classicSubjectRead(id, locale, context);
+  function link(href: string, statement: string, placement?: string) {
+    (read.subject.statements['rezics:hostedChapter'] ??= []).push({
+      id: statement,
+      rank: 'normal',
+      property: { id: 'rezics:hostedChapter', data_type: 'string' },
+      value: { type: 'value', content: href },
+      qualifiers: placement
+        ? [
+            {
+              property: { id: 'rezics:chapterPlacement', data_type: 'string' },
+              value: { type: 'value', content: placement },
+            },
+          ]
+        : [],
+      references: [
+        {
+          hash: href,
+          parts: [
+            {
+              property: { id: 'schema:url', data_type: release.properties['schema:url']!.datatype },
+              value: { type: 'value', content: 'https://rezics.invalid' + href },
+            },
+          ],
+        },
+      ],
+      rezics: { release: digest, revision: 1 },
+    });
+  }
   // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
   if (id === classicFixtureId(chamber.id, 600)) {
     const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
-    if (reading) {
-      const href = hostedBookHref(reading.publication.catalogueId, 'en', {
-        view: 'chapter',
-        release: reading.publication.revisionId,
-        occurrence: reading.metadata.occurrenceId,
-        ...bodySearch(reading.metadata.target),
-        ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
-      });
-      read.subject.statements['rezics:hostedChapter'] = [
-        {
-          id: classicFixtureId(chamber.id, 740),
-          rank: 'normal',
-          property: { id: 'rezics:hostedChapter', data_type: 'string' },
-          value: { type: 'value', content: href },
-          qualifiers: [],
-          references: [
-            {
-              hash: href,
-              parts: [
-                {
-                  property: { id: 'schema:url', data_type: release.properties['schema:url']!.datatype },
-                  value: { type: 'value', content: 'https://rezics.invalid' + href },
-                },
-              ],
-            },
-          ],
-          rezics: { release: digest, revision: 1 },
-        },
-      ];
+    if (reading)
+      link(
+        hostedBookHref(reading.publication.catalogueId, 'en', {
+          view: 'chapter',
+          release: reading.publication.revisionId,
+          occurrence: reading.metadata.occurrenceId,
+          ...bodySearch(reading.metadata.target),
+          ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
+        }),
+        classicFixtureId(chamber.id, 740),
+      );
+  }
+  // One Post, two cited revisions and an unbound opening excerpt. Only one of
+  // the identically titled afterwords links to a manuscript.
+  for (const [chapter, placement, edition] of [
+    [2003, 2006, 'earlier'],
+    [2003, 2016, 'current'],
+    [2005, 2017, 'manuscript'],
+  ] as const) {
+    if (id === longSerial.chapter(chapter)) {
+      const { identity, occurrence } =
+        edition === 'manuscript' ? await afterwordManuscript() : await releaseStoryChapter(edition);
+      link(
+        hostedBookHref(identity.catalogueId, 'en', {
+          view: 'chapter',
+          release: identity.revisionId,
+          occurrence: occurrence.occurrenceId,
+          ...bodySearch(occurrence.target),
+          bodyLanguage: occurrence.selectedLanguage,
+        }),
+        longSerial.membership(placement + 2000),
+        longSerial.membership(placement),
+      );
     }
   }
   const sources = synopsisSources.filter((source) => source.work.id === id);

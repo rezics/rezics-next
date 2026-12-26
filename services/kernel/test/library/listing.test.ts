@@ -147,8 +147,12 @@ test('only distinct active public Collections count, with a keyset page in the s
   const absent = newId(sourceRoute);
   for (const collectionId of [privateOne.id, unlisted.id, deleted.id, absent]) {
     await sync(subjectId, collectionId);
-    expect((await state(subjectId)).pairs).toEqual([]);
-    expect((await state(subjectId)).events).toEqual([]);
+    expect(await state(subjectId)).toEqual({ listing: [], pairs: [], events: [] });
+    const versions = await pool.query(
+      'SELECT collection_id FROM library.subject_collection_version WHERE route=$1 AND subject_id=$2',
+      [subjectRoute, subjectId],
+    );
+    expect(versions.rows).toEqual([]);
   }
   await sync(subjectId, publicOne.id);
   await sync(subjectId, publicTwo.id);

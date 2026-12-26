@@ -1,4 +1,4 @@
-import { cohortKey } from '@rezics/document/benchmarks';
+import { cohortKey } from '@rezics/document/benchmark-tasks';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';

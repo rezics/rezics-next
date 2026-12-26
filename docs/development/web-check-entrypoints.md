@@ -7,14 +7,13 @@ The verifier retains its existing admission and publication authority. Web does 
 
 ## Finite execution
 
-`scripts/check-placement.ts` is the Web receiving adapter. Every finite route below enters it before native heavy
+[Web placement](../../apps/web/scripts/check-placement.ts) calls the [shared placement driver](../../scripts/check-placement.ts). Every finite route below enters it before native heavy
 work. The default native continuation requires an actual, realpath-resolved workspace and cwd confined beneath the
 existing remote-check run root. Caller remote markers, local/off switches, memory/stack leases and historical weights
 cannot admit native work on a worker. Missing producer source, missing hosts and failed transport fail closed; there
 is no local replay. The sole opt-in exception is ordinary Storybook publication validation with `--local`, bounded
 to its exact clean committed snapshot and the finite deployment validation commands below. Unknown focused commands
-also go remote. Workspace typecheck scripts remain direct compiler routes; this slice adds no competing small-unit
-classifier.
+also go remote. Workspace typecheck scripts use the compiler directly.
 
 A Web `check --tests-only` requires explicit test files or matching file globs. A directory or test name alone
 cannot select this mode. The routed driver still prepares the workspace and isolates the selected tests. It skips
@@ -77,18 +76,18 @@ Decision: a focused Web check can always be run again; leftover occupancy adds n
 
 ## Routes and returned artifacts
 
-| Entry                                                                 | Physical command / behavior                                                                                                                                                                                              | Returns to the caller                                                                                |
+| Entry | Physical command / behavior | Returns to the caller |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| Web `build`                                                           | `node node_modules/vite/bin/vite.js build --config vite.config.ts`                                                                                                                                                        | `apps/web/.cloudflare/output`                                                                        |
-| Web `check`, `test:stories`, `test:host`, explicit host/browser modes | Original check argv and native test selection; preparation occurs remotely before tests                                                                                                                                  | Timing cache; explicit browser report directory; prepare-only template `.dev.vars`                   |
-| Web `test`                                                            | Original isolated wrapper and its Bun test argv                                                                                                                                                                          | Declared named state/profile/event paths; otherwise no persistent result tree                        |
-| `focused.ts`                                                          | Original command after remote message/route preparation; each call starts a new placement; leftover journals never refuse; optional private network, output relay and independent process-group/fixture cleanup retained | Declared named state/profile/event paths                                                             |
-| `storybook-build.ts`                                                  | Both original Web and UI Storybook builds in the same physical run                                                                                                                                                       | Entire selected output tree, including `ui/`, compatibility indexes and exact candidate `build.json` |
-| `storybook-deploy.ts`                                                 | Remote validation by default; explicit `--local` uses the same finite build and unchanged six smoke scenarios before local publication                                                                                   | Entire validated Storybook output tree                                                               |
-| `storybook-smoke.ts`                                                  | Same six selectors and render/image/language/cover assertions, on existing artifacts in that physical snapshot                                                                                                           | No new artifact tree                                                                                 |
-| `screenshots.ts`                                                      | Original capture selectors, locales, themes and widths, then build/browser capture remotely                                                                                                                              | Exact contained `--out` tree; default `.temp/screenshots`                                            |
-| UI `test`, `test:stories:slow-frames`, direct UI `isolated.ts`        | Original command after placement and before network probing or child spawn                                                                                                                                               | Declared named state/profile/event paths; no implicit temp fixture returns                           |
-| UI `check`                                                            | Existing formatting/compiler steps, then routed test command                                                                                                                                                             | Same as UI test                                                                                      |
+| Web `build` | `node node_modules/vite/bin/vite.js build --config vite.config.ts` | `apps/web/.cloudflare/output` |
+| Web `check`, `test:stories`, `test:host`, explicit host/browser modes | Original check argv and native test selection; preparation occurs remotely before tests | Timing cache; explicit browser report directory; prepare-only template `.dev.vars` |
+| Web `test` | Original isolated wrapper and its Bun test argv | Declared named state/profile/event paths; otherwise no persistent result tree |
+| `focused.ts` | Original command after remote message/route preparation; each call starts a new placement; leftover journals never refuse; optional private network, output relay and independent process-group/fixture cleanup retained | Declared named state/profile/event paths |
+| `storybook-build.ts` | Build all [six catalogues](../../apps/web/.storybook/README.md) together | Complete static tree and `build.json` |
+| `storybook-deploy.ts` | Default remote validation or `--local` at a clean revision | Verified publication archive for the remote path |
+| `storybook-smoke.ts` | Inspect the built pages in the same snapshot | No new artifact tree |
+| `screenshots.ts` | Original capture selectors, locales, themes and widths, then build/browser capture remotely | Exact contained `--out` tree; default `.temp/screenshots` |
+| UI `test`, `test:stories:slow-frames`, direct UI `isolated.ts` | Original command after placement and before network probing or child spawn | Declared named state/profile/event paths; no implicit temp fixture returns |
+| UI `check` | Existing formatting/compiler steps, then routed test command | Same as UI test |
 
 Run `bun run --cwd apps/web check:release` for standalone Web release qualification. The root Gate
 (`bun scripts/gate.ts`) selects the same entry, including with `--workspaces apps/web`. It uses the existing finite
@@ -120,74 +119,33 @@ only under actual remote custody; a local programmatic caller receives unavailab
 
 ## Validation and native publication
 
-`storybook-deploy.ts --validate-only` is a finite build-and-smoke command with no upload or publication branch.
-The ordinary deployment command accepts this explicit local validation option:
+The [Storybook publisher](../../apps/web/scripts/storybook-deploy.ts) keeps Cloudflare credentials
+out of build and smoke processes. The default remote path returns a verified artifact. Standalone
+smoke requires built indexes in that same snapshot. An ignored local tree does not travel with a check.
 
-```sh
-bun run --cwd apps/web storybook:deploy --local
-```
-
-Without `--local`, validation keeps its default remote placement. With it, the deploy entrypoint labels validation as
-local, requires a full commit SHA and a clean tree, and passes that exact revision to check-placement. Check-placement
-admits only `storybook-deploy.ts --validate-only`, `storybook-build.ts` with no extra arguments, and
-`storybook-smoke.ts` with no extra arguments from `apps/web`; each local continuation rechecks the revision and
-clean tree. The build and the same six smoke scenarios run unchanged. This narrow grant does not admit interactive
-servers or other heavy commands, create remote custody or receipts, or alter the separate remote receiver and
-prepare/register work. `--local` cannot be combined with `--validate-only` or `--status`.
-
-`runDeployment` retains its clean-tree check and unchanged same-commit/force cadence before validation. For the local
-option it checks the same committed snapshot again after validation, then removes local leftover Cloudflare output,
-performs dry-run or upload/deploy/triggers through the native local Wrangler runner, and requires live `build.json`
-equality. The existing build/smoke callback contract remains usable; the CLI uses the finite combined validation
-callback. No other workflow or publication authorization changes.
-
-Standalone smoke does not implicitly transfer a previous ignored local build. The finite CLI has no agreed input-
-artifact option. When its physical snapshot has no built Web/UI indexes, it reports unavailable before launching a
-browser. Use finite validation for a source-derived build and smoke together; an independently supplied prepared
-artifact/input identity remains a Performance interface gap. Do not invent an input flag or use stale local output.
+The [deployment workflow](../../.github/workflows/storybook-deploy.yml) uses `--local` at the checked-out
+commit. That exception covers the finite Storybook commands only. Local publication rechecks the
+working tree and commit before the [static Worker publisher](../../scripts/publish-static-worker.ts)
+invokes `cf`. See the [publication runbook](storybook/publication.md) for transport, validation
+and recovery. The `--status` read and `--validate-only` check cannot take `--local`.
 
 ## Interactive access
 
-Decision: ordinary Web `dev` starts the product app on loopback, separately from the local Storybook interface catalogue.
-Local startup does not enter finite check routing, publication or capture. The supported preparation and command
-are documented in [the Web README](../../apps/web/README.md#local-public-app).
+Use [Web development](../../apps/web/README.md#local-public-app) for the product and
+[Storybook](storybook/preview.md#agent-access) for component review. A local interactive
+session grants no authority to launch a finite test fixture. When `REZICS_TEST_RUNTIME=1`,
+the Web test launcher checks the run before starting Vite.
 
-The finite remote CLI does not provide interactive access, a tunnel API or durable long-running interactive custody
-for Web or Storybook. Web `dev` callers with `REZICS_TEST_RUNTIME=1` still require an actual remote run before Vite
-starts; the `--web` launcher remains finite-only, and test-runtime environment alone is insufficient. Those finite
-fixtures retain their existing independent server/browser cleanup.
+## Direct launchers
 
-## Receiving obligations and remaining coverage
+A direct test file can bypass a package wrapper. Follow the fixture to its first listener,
+temporary story, server or browser. Check placement there, including callers that create a
+mock API before starting Vite. Ownership of an already spawned process covers cleanup only.
 
-`check-placement.test.ts` authors pure mocked placement, argv/environment/returns, native/transport failure,
-cleanup aggregation, cancellation and callable/supplied-browser regressions. It starts no browser/build/server.
-This source slice does not supply physical proof. The original native acceptance, six-smoke execution, artifact
-round trips, authenticated receipts and cancellation cases require normal integration receiving.
-No claim of runtime release, all-launcher closure, or overall acceptance follows from compiler success.
-
-The integrated producer CLI, prepared-input/return verification and physical host admission remain Performance/CP
-receiving obligations. The verifier's durable pre-spawn acquire/bind/release interface is not the existing post-spawn
-ProcessCustody helper; this slice neither invents that ABI nor changes its consumers.
-Direct `apps/web/scripts/isolated.ts` and shared `stack-run.ts` receiving remain Performance-owned: their historical
-fallback is not repaired by changing Web's package wrapper. This slice guards the Web package route and its own
-check/browser workers, and makes no claim that a direct invocation of that other owner's isolated script is closed.
-
-Direct test launchers still need sequential receiving work under Web ownership. Package placement protects a test
-started through these packages, but a raw `bun test <file>` can reach a direct launcher without visiting a package
-wrapper. Guard/route at the owning test's entry before fixture creation, not only after starting its fake server or
-creating an ignored temporary story. Preserve exact native argv/assertions and independent safety cleanup. In
-particular:
-
-- `tests/support/dev-server.ts` needs its physical-custody guard before the first server spawn; Vite-caller tests
-  need receiving at their fixture entry, including callers that start fake API listeners first.
-- Raw Storybook tests need receiving before scratch-tree generation and direct Storybook/browser launch. Existing
-  post-spawn custody and cleanup helpers remain responsible for independent fixture settlement.
-- Raw Vitest wrappers need receiving before writing probe stories/reports. UI tests already invoking `isolated.ts`
-  reach its new guard, but transport of a caller-created host-absolute report or probe is not implicitly supported.
-- Native stack/private-browser and public-render/pages-worker fixtures need their own supported physical placement
-  and admission, before their first listener/container/browser spawn. This slice changes no native fixture file.
-- Bounded mock/compiler/helper fixtures in the inventory need positive shared classification, not a blanket browser
-  label. Neither an import match nor the historical inventory establishes heavy work or proves closure.
+For example, [the Web server fixture](../../apps/web/tests/support/dev-server.ts) takes
+custody of the child after spawn. The [shared story launcher](../../packages/ui/scripts/check-stories.ts)
+serves both UI and Editor selections. Review each call path, including any locally generated
+report path, before assuming the fixture can move to another host.
 
 ### Finding launch sites
 
@@ -202,142 +160,3 @@ rg -n -g '*.ts' -g '*.tsx' \
   -e '\b(launch(PersistentContext|Server)?|connectOverCDP|newContext|newPage)\s*\(' \
   apps/web/tests packages/ui/tests packages/ui/scripts/check-stories.ts
 ```
-
-The groups below retain the receiving categories of previously identified files. Review new matches too.
-`inspect` marks a site awaiting classification. Multiple categories on one file cover different call paths.
-A file remains open for review until the relevant wrapper covers its invocation path. The UI and Editor story
-selections share the indirect Vitest launcher in `packages/ui/scripts/check-stories.ts`.
-
-#### `inspect`
-
-- `apps/web/tests/auth-binding.host.test.ts`
-- `apps/web/tests/cover-viewer.test.ts`
-- `apps/web/tests/dev-server.test.ts`
-- `apps/web/tests/dev-vars.test.ts`
-- `apps/web/tests/focused-runner.test.ts`
-- `apps/web/tests/generate.test.ts`
-- `apps/web/tests/hydration.test.ts`
-- `apps/web/tests/inbox-list-rows.test.ts`
-- `apps/web/tests/label-shelf.test.ts`
-- `apps/web/tests/library-copies.browser.ts`
-- `apps/web/tests/library-logs.test.ts`
-- `apps/web/tests/library-profiles.test.ts`
-- `apps/web/tests/meta-separators.test.ts`
-- `apps/web/tests/native-lifecycle.test.ts`
-- `apps/web/tests/native/library-labels.host.test.ts`
-- `apps/web/tests/native/lifecycle-injection.ts`
-- `apps/web/tests/native/lifecycle.ts`
-- `apps/web/tests/native/native-auth-security-fixture.ts`
-- `apps/web/tests/native/native-moderation-fixture.ts`
-- `apps/web/tests/native/private-browser-host.ts`
-- `apps/web/tests/native/private-browser.ts`
-- `apps/web/tests/native/search-stack.host.test.ts`
-- `apps/web/tests/native/stack.host.test.ts`
-- `apps/web/tests/native/subject-rating.host.test.ts`
-- `apps/web/tests/native/web-publication-wrapper.host.test.ts`
-- `apps/web/tests/network-isolation.test.ts`
-- `apps/web/tests/new-thread-media-cost.test.ts`
-- `apps/web/tests/post-history-recovery.test.ts`
-- `apps/web/tests/progress-pages-layout.test.ts`
-- `apps/web/tests/record-script.test.ts`
-- `apps/web/tests/recorded-responses.test.ts`
-- `apps/web/tests/recorder-isolation.test.ts`
-- `apps/web/tests/screenshots-build.test.ts`
-- `apps/web/tests/screenshots.test.ts`
-- `apps/web/tests/server-custody.test.ts`
-- `apps/web/tests/session-token.ts`
-- `apps/web/tests/stabilize-bootstrap.test.ts`
-- `apps/web/tests/storybook-catalogue.test.ts`
-- `apps/web/tests/storybook-deploy.test.ts`
-- `apps/web/tests/subject-labels.test.ts`
-- `apps/web/tests/subject-reactions-phone.test.ts`
-- `apps/web/tests/support/dev-server.ts`
-- `apps/web/tests/support/reaction-pages.ts`
-- `apps/web/tests/upload-memory.test.ts`
-- `apps/web/tests/vite-config.test.ts`
-- `packages/ui/tests/consumer-types.test.ts`
-
-#### `storybook-direct`
-
-- `apps/web/tests/header-search-composition.test.tsx`
-- `apps/web/tests/library-stories.test.ts`
-- `apps/web/tests/mine-cards.test.ts`
-- `apps/web/tests/shell-toast.test.tsx`
-- `apps/web/tests/space-story.test.ts`
-- `apps/web/tests/storybook-local-manifest.test.ts`
-- `apps/web/tests/subject-relation-continuation.test.tsx`
-- `apps/web/tests/thread-replies.test.ts`
-
-#### `vite-dev-preview`
-
-- `apps/web/tests/agent-handle-forwarding.test.ts`
-- `apps/web/tests/anonymous-reads.test.ts`
-- `apps/web/tests/checkout-cost.test.ts`
-- `apps/web/tests/checkout.test.ts`
-- `apps/web/tests/closed-controls.test.ts`
-- `apps/web/tests/csrf.test.ts`
-- `apps/web/tests/dev-inspector.test.ts`
-- `apps/web/tests/home-continue.test.ts`
-- `apps/web/tests/library-collection-editing.test.ts`
-- `apps/web/tests/library-collection.test.ts`
-- `apps/web/tests/library-copies-filter.test.ts`
-- `apps/web/tests/library-entries.test.ts`
-- `apps/web/tests/library-mine.test.ts`
-- `apps/web/tests/library-progress.test.ts`
-- `apps/web/tests/library-rebuild.test.ts`
-- `apps/web/tests/library-subject-slot.test.ts`
-- `apps/web/tests/locale-labels.test.ts`
-- `apps/web/tests/media-reserve.test.ts`
-- `apps/web/tests/media.test.ts`
-- `apps/web/tests/native/auth-stack.ts`
-- `apps/web/tests/new-thread-media.test.ts`
-- `apps/web/tests/page-heading.test.ts`
-- `apps/web/tests/platform-closed.test.ts`
-- `apps/web/tests/rate-limit.test.ts`
-- `apps/web/tests/refresh-errors.test.ts`
-- `apps/web/tests/report.test.ts`
-- `apps/web/tests/request-cost.test.ts`
-- `apps/web/tests/request-languages.test.ts`
-- `apps/web/tests/scaffold.test.ts`
-- `apps/web/tests/security-headers.test.ts`
-- `apps/web/tests/session-controls.test.ts`
-- `apps/web/tests/session.test.ts`
-- `apps/web/tests/settings-notifications.test.ts`
-- `apps/web/tests/settings-page.test.ts`
-- `apps/web/tests/shelf-page.test.ts`
-- `apps/web/tests/shell-frame.test.ts`
-- `apps/web/tests/shell-menus.test.ts`
-- `apps/web/tests/shell-navigation.test.ts`
-- `apps/web/tests/shell.test.ts`
-- `apps/web/tests/signed-in-routes.test.ts`
-- `apps/web/tests/sitemap-serve.test.ts`
-- `apps/web/tests/subject-urls.test.ts`
-- `apps/web/tests/subject-view-continuation.test.ts`
-- `apps/web/tests/subject.test.ts`
-- `apps/web/tests/support/browser-issuer.ts`
-- `apps/web/tests/support/library-browser.ts`
-- `apps/web/tests/support/media-session.ts`
-- `apps/web/tests/support/pages-worker-fixture.ts`
-- `apps/web/tests/support/public-render-fixture.ts`
-- `apps/web/tests/support/session-browser.ts`
-- `apps/web/tests/thread-urls.test.ts`
-- `apps/web/tests/type-names.test.ts`
-- `apps/web/tests/worker-persistence-isolation.test.ts`
-- `apps/web/tests/zone-shell.test.ts`
-
-#### `vitest-indirect`
-
-- `packages/ui/scripts/check-stories.ts`
-
-#### `inspect`, `storybook-direct`
-
-- `apps/web/tests/fake-modules.test.ts`
-
-#### `storybook-direct`, `vitest-indirect`
-
-- `apps/web/tests/page-stories.test.ts`
-
-#### `vite-dev-preview`, `inspect`
-
-- `apps/web/tests/dev-dependencies.test.ts`
-- `apps/web/tests/native/stack.ts`

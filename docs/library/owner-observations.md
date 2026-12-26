@@ -110,7 +110,7 @@ is permitted. `enqueueIntent` uses pinned DBOS `enqueueInTransaction` on the SAM
 no separate intent table, relay leg, new queue or held second connection. DBOS recovers work; only terminal workflows
 expire. The consumer owns uniqueness via `INSERT ON CONFLICT DO NOTHING RETURNING` and enqueues ONLY when created,
 with deterministic workflowID, no deduplicationID and locators-only input under shared-history custody.
-The actual API belongs solely to [Core's operational contract](../../services/kernel/src/command/README.md#operational-transactions).
+The actual API belongs solely to [Core's operational contract](../../services/kernel/src/command/docs/operational.md#operational-transactions).
 Its executor and frozen contract are now present in inspected source; Library consumer binding, native preparation
 transactions and their full custody proof remain REQUIRED pending implementation. This does not activate Members.
 

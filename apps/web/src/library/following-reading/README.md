@@ -66,7 +66,7 @@ with the visitor's current access. Private lists, counts, feed selection and Rea
 On phones show the selected kind as one button beside the page order. Its popover contains the
 same destination links as the desktop row. A new kind always starts at its first page.
 
-The name finder uses the [header list preset](../../search/README.md#page-presets) when mounted and
+The name finder uses the [header list preset](../../search/header.md#page-presets) when mounted and
 a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
 field. Search and Sort this page use the displayed names on the current page. A Realm category includes
 its category name. The initial order comes from the native page. Name ordering uses the current locale

@@ -7,8 +7,8 @@ Engine-invisible multiversion work is outside the adopted examined-work criterio
 
 **Status: source-derived negative-witness bound; composed native growth is unmeasured.** The retained source
 already installs an ordered partial B-tree for the live unidentified-label predicate. Its path removes deleted
-assignment history from the witness relation. The exact plan and the composed native 64/512/4096 campaign remain
-controller acceptance; no physical scan or end-to-end cost is claimed here.
+assignment history from the witness relation. The exact plan and the composed native 64/512/4096 campaign still
+need measurement before drawing conclusions about physical scans or end-to-end cost.
 
 Decision: retain the existing `owner_index_label_legacy` path instead of duplicating its index or migration;
 the Library baseline already defines it. Record this source-derived

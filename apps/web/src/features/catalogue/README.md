@@ -89,6 +89,25 @@ Return here to check again after editing. **Reviewed this visit** is a reversibl
 only. It submits nothing. Rechecking clears the mark and prior links before loading. [Both lists](encyclopedia-tasks.tsx)
 discard removed rows, ignore late responses and clear on page departure or reader replacement.
 
+## Comparing two entries
+
+**Compare with another entry** opens on an ordinary Subject overview. Pick an entry by name,
+site link or exact ID. Both [page reads](subject-comparison/query.ts) must still return the selected
+Subjects in the same Global or Realm Context. Replacing the selection, closing the panel or retiring
+the page or viewer clears the comparison. Account, Board and embedded pages have no comparison entry.
+
+The [comparison](subject-comparison/model.ts) uses the disclosed, top-ranked statements and linked
+Subjects in those two readings. A shared target keeps each role, position and statement. Equal names
+on distinct IDs receive separate identifiers. Text retains its language, dates retain precision and
+calendar, and quantities retain units and bounds. A one-sided row describes only these readings.
+Relation previews can be incomplete. Spoilers, inaccessible targets, unsupported values and fields
+without a disclosed label stay out. Each side is limited to 512 facts and 512 KiB.
+
+**Show sources** exposes a **Why this value** link for every occurrence. Returning from its dialog
+reads both entries again and restores focus to the same statement if it remains visible. Try the
+[album and concert](../../stories/catalogue/work-relationships/subject-comparison.stories.tsx)
+for a complete overview visit and the film and recording for two people with the same name.
+
 ## Choosing a fact to correct
 
 Keep the public work, volume or release and its context visible when choosing a correction. A Realm book

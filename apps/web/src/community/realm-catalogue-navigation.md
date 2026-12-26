@@ -21,7 +21,7 @@ and available rating options. Its embedded view uses the current Realm identity,
 a single 20-row window.
 
 Browse opens the localized Search page with the current Realm resource filter. The admitted home may supply
-the [standard search preset](../search/README.md#page-presets) alongside that scope. Search owns the draft,
+the [standard search preset](../search/header.md#page-presets) alongside that scope. Search owns the draft,
 submitted address, conditions, facets, rating controls and recovery. Browse and header submission leave the
 original history entry intact. Browser Back restores the Realm view, shelf cursor and section anchor.
 An empty scoped query opens all matching works. Native Search checks reader access when executing the

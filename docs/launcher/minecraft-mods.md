@@ -126,7 +126,7 @@ review and enforcement. Other loaders retain their existing inventory and provid
 The desktop keeps the selected path in the host. A single-use token binds the confirmation to the
 instance and the reviewed selection. The host checks the source identity, the SHA-256 and manifest of
 the staged copy, instance metadata, installed records and destination files before publishing. If these
-change, choose the file again. The [Host CLI](../../apps/launcher/README.md#minecraft-mods-without-a-window)
+change, choose the file again. The [Host CLI](../../apps/launcher/minecraft.md#review-and-install-mods)
 retains its explicit single-import command.
 
 ## Checks

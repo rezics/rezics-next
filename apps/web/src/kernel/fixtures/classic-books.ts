@@ -259,6 +259,8 @@ export const longSerial = {
   edition: '0193d120-0000-7000-8000-000000000002',
   series: '0193d120-0000-7000-8000-000000000004',
   companion: '0193d120-0000-7000-8000-000000000005',
+  revised: '0193d120-0000-7000-8000-000000000008',
+  pocket: '0193d120-0000-7000-8000-000000000009',
   keeper: '0193d120-0000-7000-8000-000000000006',
   pilot: '0193d120-0000-7000-8000-000000000007',
   chapter: (number: number) => `0193d120-0000-7000-8000-${String(10000 + number).padStart(12, '0')}`,
@@ -279,6 +281,20 @@ export function prepareLongSerial() {
   });
   const preview = node('0193d120-0000-7000-8000-000000000003', 'skos:Concept', { en: 'Flash-forward' });
   const source = 'https://example.org/lantern-ships';
+  const revised = node(longSerial.revised, 'bf:Instance', {
+    en: 'The Lantern Ships · Expanded edition',
+    'zh-Hant': '燈船記增訂版',
+    'zh-Hans': '灯船记增订版',
+  });
+  const pocket = node(longSerial.pocket, 'bf:Instance', {
+    en: 'The Lantern Ships · Pocket edition',
+    'zh-Hant': '燈船記袖珍版',
+    'zh-Hans': '灯船记袖珍版',
+  });
+  for (const [i, holder] of [edition, revised, pocket].entries()) {
+    add(holder, statement(longSerial.membership(3030 + i), 'schema:exampleOfWork', book.id, source));
+    add(holder, statement(longSerial.membership(3040 + i), 'schema:inLanguage', 'en', source));
+  }
   const series = node(longSerial.series, 'schema:BookSeries', { en: 'The Lantern Fleet', 'zh-Hant': '燈船系列' });
   const companion = node(longSerial.companion, 'schema:Book', { en: 'The Winter Crossing', 'zh-Hant': '冬渡' });
   const keeper = node(longSerial.keeper, 'wd:Q95074', { en: 'Mira Vale', 'zh-Hant': '米拉', 'zh-Hans': '米拉' });
@@ -300,23 +316,31 @@ export function prepareLongSerial() {
     add(volume, row);
   }
   add(book, statement(longSerial.membership(3020), 'schema:character', keeper.id, source));
-  function place(owner: Subject, chapter: number, number: number, position: number) {
+  function place(
+    owner: Subject,
+    chapter: number,
+    number: number,
+    position?: number | string,
+    spoiler: false | 2 = false,
+  ) {
     const membership = statement(
       longSerial.membership(number),
       'rezics:chapter',
       longSerial.chapter(chapter),
-      'https://example.org/lantern-ships',
+      source,
+      spoiler,
     );
-    membership.qualifiers.push({
-      property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
-      value: { type: 'value', content: String(position) },
-    });
-    const member = [1600, 1602, 2005].includes(number) ? 'extra' : number === 2000 ? 'epilogue' : 'main';
+    if (position !== undefined)
+      membership.qualifiers.push({
+        property: { id: 'schema:position', data_type: release.properties['schema:position']!.datatype },
+        value: { type: 'value', content: String(position) },
+      });
+    const member = [1600, 1602, 2005, 2010, 2020].includes(number) ? 'extra' : number === 2000 ? 'epilogue' : 'main';
     membership.qualifiers.push({
       property: { id: 'rezics:chapterKind', data_type: 'wikibase-item' },
       value: { type: 'value', content: chapterKinds.find((kind) => kind.member === member)!.id },
     });
-    if (number === 16)
+    if (number === 16 || number === 2010 || number === 2020)
       membership.qualifiers.push({
         property: { id: 'wdt:P642', data_type: 'wikibase-item' },
         value: { type: 'value', content: preview.id },
@@ -346,6 +370,33 @@ export function prepareLongSerial() {
   node(longSerial.chapter(2002), 'schema:Chapter', { en: 'The ice pilot', 'zh-Hant': '引水人' });
   place(companion, 2001, 2004, 1);
   place(companion, 2002, 2005, 2);
+  // The same essay is reprinted twice. Two different afterwords share a title.
+  node(longSerial.chapter(2003), 'schema:Chapter', {
+    en: 'Harbour lanterns',
+    fr: 'Les lanternes du port',
+    'zh-Hant': '港燈',
+    'zh-Hans': '港灯',
+  });
+  node(longSerial.chapter(2004), 'schema:Chapter', { en: 'Afterword', 'zh-Hant': '後記', 'zh-Hans': '后记' });
+  node(longSerial.chapter(2005), 'schema:Chapter', { en: 'Afterword', 'zh-Hant': '後記', 'zh-Hans': '后记' });
+  place(edition, 2003, 2006, 4);
+  place(edition, 2004, 2007, 5);
+  place(revised, 2003, 2010, 1);
+  place(revised, 1610, 2011, 2);
+  place(revised, 1600, 2012, 3);
+  place(revised, 1602, 2013, 3);
+  place(revised, 2001, 2014, 4);
+  place(revised, 2002, 2015, 5);
+  place(revised, 2003, 2016, 6);
+  place(revised, 2005, 2017, 7);
+  // A match that only becomes visible after the first eight placements.
+  place(revised, 1590, 2018, 8);
+  // Two distinct placements share an unnumbered caption. A third has a printed, nonnumeric label.
+  place(pocket, 2001, 2020);
+  place(pocket, 2001, 2021);
+  place(pocket, 2002, 2022, 'B');
+  node(longSerial.chapter(2006), 'schema:Chapter', { en: 'The captain’s secret' });
+  place(pocket, 2006, 2023, undefined, 2);
   let witness = 3100;
   for (const [chapter, cast, tags] of [
     [1600, [keeper, pilot], [memory, voyage]],

@@ -32,7 +32,7 @@ Access owns the private Collection mutation concealment rule. Library applies it
 
 [Accounts](../../../../docs/accounts.md) owns product identity, delegation, consent and preferences;
 [Deletion](../../../../docs/deletion.md) owns erasure/restore policy;
-[Auth](../../../auth/README.md#ordinary-native-host-assembly) owns trusted composition.
+[Auth](../../../auth/configuration.md#ordinary-native-host-assembly) owns trusted composition.
 `createNativeAccountBindings` returns `accountOperations` and `accountManagementReads` through
 [`auth-host-management.ts`](auth-host-management.ts), sharing workflow approval authority and the caller-owned pool.
 

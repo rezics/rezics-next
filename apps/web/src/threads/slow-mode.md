@@ -69,6 +69,5 @@ Only a valid original PUT body with the requested interval acknowledges the comm
 body remains unknown; no GET follows PUT to infer acknowledgement. Point readers preserve pending independently of
 countdown advice. Reads reject missing fields, wrappers and aliases instead of inventing an off policy.
 
-Reference observations: `legacy-final:apps/web/features/feed/reply-composer.tsx` preserves a draft and reply parent
-across refusal; `/home/edge/projects/rezics/rezics/apps/web/features/following/components/follow-button.tsx` separates
-status failure from mutation pending and opens explicit settings. These were source comparisons, not rendered parity.
+Keep a reply draft and its parent when admission fails. Present status errors independently
+of a pending policy change so a moderator can still inspect the current settings.

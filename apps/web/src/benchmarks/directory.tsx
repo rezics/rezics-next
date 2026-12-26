@@ -5,9 +5,9 @@ import {
   compareBenchmarks,
   cohortKey,
   type BenchmarkDetail,
-  type BenchmarkPage,
-  type BenchmarkQuery,
-} from '@rezics/document/benchmarks';
+  type BenchmarkTaskPage,
+  type BenchmarkTaskQuery,
+} from '@rezics/document/benchmark-tasks';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -19,9 +19,10 @@ import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { SubjectLink, useSubjectLabels } from '../subject/public-labels';
 import { readBenchmarks } from './api';
-import { conditions, Identity, originName, Summary } from './evidence';
+import { originName, CopyBenchmarkLink } from './evidence-controls';
+import { conditions, Identity, Summary } from './evidence';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
-import { openBenchmark, restoreDirectoryLink, returnedChoices } from './navigation';
+import { openBenchmark, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { heading, help, href, link, modes, number, row, Text } from './shared';
@@ -37,7 +38,7 @@ type Scope = {
   showVersions: () => void;
   locate: (key: string | undefined) => void;
 };
-function series(item: BenchmarkPage['items'][number]) {
+function series(item: BenchmarkTaskPage['items'][number]) {
   return JSON.stringify([item.subjectId, item.publisher, item.mode]);
 }
 
@@ -211,44 +212,6 @@ function Index({
   );
 }
 
-export function ShareComparison({ address }: { address: string }) {
-  const [copied, setCopied] = useState(false);
-  const [fallback, setFallback] = useState('');
-  async function copy() {
-    const url = new URL(address, window.location.origin).href;
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setFallback('');
-    } catch {
-      setFallback(url);
-      setCopied(false);
-    }
-  }
-  return (
-    <div className="grid gap-2 justify-items-start">
-      <Button variant="outline" size="sm" onClick={copy}>
-        {m.thread_content_copy_link()}
-      </Button>
-      {copied && (
-        <span role="status" className={help}>
-          {m.board_feed_link_copied()}
-        </span>
-      )}
-      {fallback && (
-        <div className="w-full">
-          <Text
-            label={m.following_reading_copy_failed()}
-            value={fallback}
-            readOnly
-            onFocus={(e) => e.currentTarget.select()}
-          />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function CompareVersions({
   selected,
   accountId,
@@ -306,7 +269,7 @@ function CompareVersions({
       <div className={row + ' justify-between'}>
         {shared ? <PageHeading>{m.benchmark_index()}</PageHeading> : <h2 className={heading}>{m.benchmark_index()}</h2>}
         {complete && !releaseId && selection.every(({ detail }) => detail.visibility === 'public') && (
-          <ShareComparison key={address} address={address} />
+          <CopyBenchmarkLink key={address} address={address} />
         )}
       </div>
       <NativeDisclosure
@@ -415,8 +378,8 @@ export function Directory({
   returned: ReturnType<typeof returnedChoices>;
   history: string[];
   initialComparison: string | undefined;
-  page: BenchmarkPage;
-  query: BenchmarkQuery;
+  page: BenchmarkTaskPage;
+  query: BenchmarkTaskQuery;
   canPublish: boolean;
   accountId: string | null;
 }) {
@@ -472,7 +435,7 @@ export function Directory({
   const showResults = useRef<HTMLButtonElement | null>(null);
   // A shared index loads above the directory. Wait until it has occupied its space
   // before restoring the version link's viewport position.
-  const [waitingForIndex, setWaitingForIndex] = useState(!!initialComparison && !!returned?.selected.length);
+  const [waitingForIndex, setWaitingForIndex] = useState(!!initialComparison && !!returned?.selected?.length);
   function showComparison() {
     if (waitingForIndex) setWaitingForIndex(false);
     const trigger = showResults.current;
@@ -485,7 +448,7 @@ export function Directory({
   }
   const restore = useCallback(
     (node: HTMLAnchorElement | null) => {
-      if (!waitingForIndex) restoreDirectoryLink(router, accountId, returned, node);
+      if (!waitingForIndex) restoreBenchmarkLink(router, accountId, returned, node);
     },
     [router, accountId, returned, waitingForIndex],
   );

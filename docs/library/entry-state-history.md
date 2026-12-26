@@ -70,7 +70,7 @@ rows, plus the current owner entry and fixed authority checks. Review reads one 
 entry/profile; restore reads one selected change and the current entry/profile, then uses the ordinary native edit,
 owner sequence and support transition.
 Account cleanup examines bounded subject pages, with at most 64 retained changes per subject. These are derived
-storage bounds; native growth, buffers, bytes and cleanup remain controller acceptance work.
+storage bounds. Native growth, buffers, bytes and cleanup still need measurement.
 
 Focused native coverage is in `services/kernel/test/library/personal-http.test.ts` and
 `services/kernel/test/library/account-fact-purge.test.ts`.

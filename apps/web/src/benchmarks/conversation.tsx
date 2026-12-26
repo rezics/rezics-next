@@ -1,6 +1,6 @@
 import { downloadConversation } from '../conversations/download';
 import { fromPlainText } from '@rezics/document';
-import { benchmarkPrompt, type BenchmarkDetail, type BenchmarkEvidence } from '@rezics/document/benchmarks';
+import { benchmarkPrompt, type BenchmarkDetail, type BenchmarkEvidence } from '@rezics/document/benchmark-tasks';
 import { parseConversation, type Conversation } from '@rezics/document/conversation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';

@@ -52,8 +52,8 @@ locking and pool-preflight restrictions. Unsupported leave stays unavailable.
 ### Delete an organization
 
 Deleting an organization is a selected Auth operation with its own private review, retained step-up
-key and recovery for unresolved commands. See [Auth pages](../../apps/auth/README.md#delete-organization)
-and the [native review](../../services/auth/README.md#organization-deletion-review) for response,
+key and recovery for unresolved commands. See [Auth pages](../../apps/auth/deletion.md#delete-organization)
+and the [native review](../../services/auth/management.md#organization-deletion-review) for response,
 browser descriptor and cleanup rules. [Account erasure](../deletion.md) is a separate operation.
 
 ## Realms and Spaces boundary

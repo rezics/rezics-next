@@ -27,9 +27,10 @@ before entering the Subject command.
 
 ## Apply an observation
 
-A released observation is a locator. [`applySubjectListing`](listing.ts) checks equal-stamp
-conflicts against current truth and synchronizes from the source again. An old positive arriving
-after withdrawal must never restore the pair by replaying its payload.
+A notification supplies only the Subject and Collection IDs to [synchronization](listing.ts).
+An observation made before the Collection went private can arrive after withdrawal. The receiver
+rereads the source before acting. A delayed positive cannot restore a withdrawn pair.
+If the first delivery is already a withdrawal, there is no public pair or version to update.
 
 | Path | Required behavior |
 | --- | --- |
@@ -63,20 +64,15 @@ a completed public output and erasing a private Collection have different source
 
 ## Verify native behavior
 
-- [Pure comparisons](../../../../specs/library-listing-freshness-contract.test.ts) check
-  [stamp ordering and retention](listing-freshness-contract.ts). [Source reads](../../test/library/listing-source-native.test.ts)
+- [Source reads](../../test/library/listing-source-native.test.ts)
   cover routed identities, observation failure, current truth and history.
 - [Version guards](../../test/library/listing-version-guards.test.ts) check exact keys, reverse
   indexes, rebinding and regression. [Publication cases](../../test/library/collection-publication-growth.test.ts)
   exercise delayed observations, duplicate delivery, visibility cycles, deletion and growth.
   Also test [live-copy recovery](../../test/access/live-copy.test.ts).
-- The [outcome suite](../../../../specs/library-listing-freshness-outcomes.test.ts) needs
-  `LIBRARY_LISTING_FRESHNESS_DRIVER` set to an absolute path or file URL exporting
-  [`createLibraryListingFreshnessDriver`](../../../../specs/library-listing-freshness-driver.ts).
-  Use real commands and positions. Pause after releasing the observation and before target apply.
-  Inspect actual rows, counts, receipts, guards and outbox.
-
-The driver’s first-withdrawal cases expect a zero version for a previously public pair that never
-reached the target. Native negative cleanup updates an existing version only. Revalidate stale positive
-admission and this difference separately. The schema also permits a completely unstamped pair.
-A passing order comparison alone cannot establish the driver’s prepared-writer rejection requirement.
+- [Listing reads](../../test/library/listing.test.ts) cover never-public and deleted sources.
+  Check the pair, version, aggregate and outbox. Repeat the same delivery after a later visibility
+  change. The same locator must yield current truth in either order.
+- [Source stamps](../../../../specs/collection-source-contract.test.ts) exercise partition-local
+  bigint comparison. The [database guards](../../db/library/schema.sql) reject a conflicting
+  payload at an equal stamp. Inspect raw versions independently of public counts.
