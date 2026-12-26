@@ -82,6 +82,7 @@ import {
   ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
+import { votePairKey } from '../../ratings/own-votes/inventory';
 import { recordedBookState } from './library-entry-states';
 import { prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
@@ -107,6 +108,8 @@ export type BookScenario =
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
+  | 'translation'
+  | 'translation-uncertain'
   | 'limited'
   | 'long'
   | 'short'
@@ -152,13 +155,24 @@ function bookHistory() {
   };
 }
 
+export const translationQuestion = {
+  id: bookId(9701),
+  realmId: bookRealm,
+  label: 'Would you recommend this translation?',
+  meaning: 'Consider how Mara Chen conveys the voices of the two narrators.',
+  revision: 1,
+  lifecycle: { state: 'active', revision: 1 },
+  grain: 'work',
+  scale: { min: 0, max: 4, displayStep: 1 },
+} as const;
+
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
   const libraryEntries = new Map<string, { state: string; revision: number; audience?: 'private' | 'public' }>();
   const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
-      votes.set(id, { units: 17, audience: 'private', revision: 1 });
+      votes.set(votePairKey({ targetId: id, questionId: QUESTION }), { units: 17, audience: 'private', revision: 1 });
       const latest = id === book.id ? history?.changes[0] : undefined;
       libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
@@ -169,6 +183,8 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
+    translation: scenario === 'translation' || scenario === 'translation-uncertain',
+    interrupted: null as { key: string; body: string } | null,
     libraryEntries,
     history,
   };
@@ -770,22 +786,57 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   const visit = selected;
   const { votes } = visit;
   const id = match?.[1];
-  if (!isBookShowcase(id)) return;
+  const questionId = match?.[2];
+  if (!id || !isBookShowcase(id) || !questionId) return;
+  const pair = votePairKey({ targetId: id, questionId });
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (visit.scenario === 'limited' && request.method !== 'GET') return { status: 403, code: 'forbidden' };
   if (request.method === 'PUT') {
-    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
-    votes.set(id!, {
+    const body = await request.text();
+    const { units, audience, expectedRevision } = JSON.parse(body) as {
+      units: number;
+      audience?: 'private' | 'public';
+      expectedRevision?: number | null;
+    };
+    const previous = votes.get(pair);
+    const key = request.headers.get('idempotency-key');
+    if (questionId === translationQuestion.id) {
+      if (
+        !visit.translation ||
+        id !== book.id ||
+        request.headers.has('x-rating-observation') ||
+        !key ||
+        !Number.isInteger(units) ||
+        units < 0 ||
+        units > 4
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (visit.interrupted?.key === key)
+        return visit.interrupted.body === body
+          ? { status: 200, ...previous, at: '2026-11-10T12:00:00.000Z' }
+          : { status: 422, code: 'invalid_request' };
+      if (expectedRevision !== (previous?.revision ?? null)) return { status: 409, code: 'vote_review_stale' };
+    }
+    votes.set(pair, {
       units,
-      audience: audience ?? votes.get(id!)?.audience ?? 'private',
-      revision: (votes.get(id!)?.revision ?? 0) + 1,
+      audience: audience ?? previous?.audience ?? 'private',
+      revision: (previous?.revision ?? 0) + 1,
     });
+    if (
+      questionId === translationQuestion.id &&
+      visit.scenario === 'translation-uncertain' &&
+      !visit.interrupted &&
+      key
+    ) {
+      visit.interrupted = { key, body };
+      return { status: 503, code: 'dependency_unavailable' };
+    }
   }
   if (request.method === 'DELETE') {
-    votes.delete(id!);
+    votes.delete(pair);
     return { status: 204 };
   }
-  const vote = votes.get(id!);
+  const vote = votes.get(pair);
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
@@ -885,6 +936,31 @@ function summaryManager(request: Request) {
 
 const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/follows',
+    story: ({ request }) =>
+      selected.translation && new URL(request.url).searchParams.get('targetType') === 'realm'
+        ? {
+            status: 200,
+            follows: [
+              {
+                state: 'following',
+                targetId: bookRealm,
+                targetType: 'realm',
+                destination: { kind: 'realm', realmId: bookRealm },
+                target: { id: bookRealm },
+              },
+            ],
+            next: null,
+          }
+        : undefined,
+  },
+  {
+    method: 'GET',
+    path: '/v1/rating-questions/' + translationQuestion.id,
+    story: () => (selected.translation ? { status: 200, ...translationQuestion } : undefined),
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',
@@ -1197,6 +1273,20 @@ export const routes: FakeRoute[] = [
       const figure =
         ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
+      if (selected.translation && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
+        const question = new URL(request.url).searchParams.get('question');
+        const members = ratingsFixtures['subject-ratings-realms'].aggregate.figures[2]!;
+        return {
+          status: 200,
+          subject: book.id,
+          question,
+          figures: [
+            question === translationQuestion.id
+              ? { population: bookRealm, count: 0, freshness: { asOf: null, updating: false } }
+              : { ...members, population: bookRealm },
+          ],
+        };
+      }
       return {
         status: 200,
         ...figure,

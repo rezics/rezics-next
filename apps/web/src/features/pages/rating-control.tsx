@@ -159,6 +159,7 @@ export function RatingControlView({
   onSet,
   onClear,
   nativeFallback = true,
+  discrete = false,
   allowClear = true,
   hideValue = false,
   preserveDraft = false,
@@ -176,6 +177,8 @@ export function RatingControlView({
   onSet: (units: number, audience: RecordAudience) => void;
   onClear: () => void;
   nativeFallback?: boolean;
+  /** Only for a bounded list of points on a validated Realm work question. */
+  discrete?: boolean;
   allowClear?: boolean;
   hideValue?: boolean;
   preserveDraft?: boolean;
@@ -349,6 +352,48 @@ export function RatingControlView({
               onChange={choose}
             />
           </>
+        ) : discrete ? (
+          <fieldset className="min-w-0 space-y-3" disabled={locked} aria-describedby={scaleId}>
+            <legend id={labelId} className="sr-only">
+              {question.label}
+            </legend>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span id={scaleId} className="text-sm text-muted-foreground tabular-nums">
+                {m.rating_native_scale(
+                  { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
+                  options,
+                )}
+              </span>
+              <output
+                aria-live="polite"
+                className="text-lg font-semibold tabular-nums"
+                data-slot="rating-control-value"
+              >
+                {valueText}
+              </output>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {Array.from({ length: (scale.max - scale.min) / scale.displayStep + 1 }, (_, i) => {
+                const units = scale.min + i * scale.displayStep;
+                return (
+                  <label
+                    key={units}
+                    className="flex min-h-11 min-w-11 flex-1 cursor-pointer items-center justify-center rounded-lg border text-lg font-medium tabular-nums has-checked:border-primary has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:opacity-60"
+                  >
+                    <input
+                      className="sr-only"
+                      type="radio"
+                      name="units"
+                      value={units}
+                      checked={value === units}
+                      onChange={() => choose(units)}
+                    />
+                    {displayNumber.value(units)}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -421,6 +466,7 @@ export function RatingControlView({
             {visibility}
           </div>
         )}
+        {discrete && <p className="text-sm text-muted-foreground">{m.work_rating_anonymous({}, options)}</p>}
         <div className="flex flex-wrap gap-2 pt-3">
           {allowClear && (!inDialog || state.units !== null) && (
             <Button

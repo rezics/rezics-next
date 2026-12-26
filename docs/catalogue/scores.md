@@ -13,6 +13,14 @@ Arrow keys move one quarter-star at a time. Select the number to type a score. E
 field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
 previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
+On a work, choose **Answer this question** beside a community's question to see your own answer.
+The named members are the population for that figure. Following the community or answering a question
+does not establish that your vote counts in that population. An admitted question can have zero ratings.
+Choose a point by touch or use Tab, Space and the arrow keys. Save the value and visibility together.
+Reopen that question to edit or confirm a clear. The cover keeps the separate overall rating.
+For example, 8.5/10 for a book and 4/4 for a question about its translation can coexist. A question
+defined for a specific release belongs on that release.
+
 An uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer
 observations change; a new choice creates a new intent. Reloading the current answer preserves the unresolved request

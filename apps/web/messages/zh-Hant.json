@@ -17476,6 +17476,8 @@
   "work_global_reviews": "全域評論",
   "work_rating_members": "{name} 成員",
   "work_reviews_in": "{place} 的評論",
+  "work_rating_anonymous": "私密評分也可能匿名計入社群與全站平均分。",
+  "work_rating_answer": "回答這道題",
   "work_rating_count": "{count} 個評分",
   "work_rating_explore": "查看所有評分",
   "work_rating_media": "媒體評分",

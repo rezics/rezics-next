@@ -17476,6 +17476,8 @@
   "work_global_reviews": "グローバルのレビュー",
   "work_rating_members": "{name} のメンバー",
   "work_reviews_in": "{place} のレビュー",
+  "work_rating_anonymous": "非公開の評価も、コミュニティや全体の平均に匿名で含まれる場合があります。",
+  "work_rating_answer": "この質問に回答する",
   "work_rating_count": "{count}件の評価",
   "work_rating_explore": "すべての評価を見る",
   "work_rating_media": "メディア評価",
