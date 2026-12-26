@@ -1,3 +1,4 @@
+import { messages } from './messages.ts';
 import { randomBytes } from 'node:crypto';
 import type { PublishingAs } from '@rezics/client';
 import {
@@ -36,9 +37,6 @@ type Input = Room & {
 };
 type Effect = () => void;
 const ignore = () => {};
-const missing = 'Reply to a REZICS card or supply an exact REZICS Thread or Post link.';
-const groupOnly = 'A current, identifiable Telegram group admin must make this change.';
-const unavailable = 'This request could not be confirmed. Check public access and your permissions, then try again.';
 
 function parse(state: Store, bot: Deployment, msg: Message): Input | null {
   const { chat, from, text } = msg;
@@ -102,15 +100,20 @@ function parse(state: Store, bot: Deployment, msg: Message): Input | null {
   };
 }
 
-function help(name: string) {
+function help(name: string, language: string) {
+  const words = messages(language);
   return [
-    'REZICS · Public discussions',
-    `Start privately at https://t.me/${name}?start=connect to publish under your REZICS account. Never paste a pairing code in a group.`,
-    'Paste a REZICS link by itself, or use /share link when privacy mode is on. Reply to a card with /read or /parent.',
-    '/thread Title | Text starts a public discussion. Reply to a card with /reply Text to publish under that exact Post. Short replies may combine for eight seconds. /merge controls this for you. /cancel stops pending messages here.',
-    'Ordinary chat stays here unless you opt in. /replies on publishes plain replies to marked cards. /join reviews automatic publishing in a linked public topic. /leave stops both here.',
-    '/watch link daily follows replies. Use /subscriptions, /digest and /unwatch number to manage delivery. See /settings for group controls.',
-    `In groups, address commands to @${name}, for example /share@${name} link.`,
+    words.helpTitle,
+    words.zh
+      ? `请私聊 https://t.me/${name}?start=connect 绑定你的 REZICS 账号。不要把配对码发到群里。`
+      : `Start privately at https://t.me/${name}?start=connect to publish under your REZICS account. Never paste a pairing code in a group.`,
+    words.helpShare,
+    words.helpPost,
+    words.helpPrivate,
+    words.helpWatch,
+    words.zh
+      ? `群内命令可以带上 @${name}，例如 /share@${name} 链接。`
+      : `In groups, address commands to @${name}, for example /share@${name} link.`,
   ].join('\n\n');
 }
 
@@ -146,7 +149,7 @@ export class Commands {
           effect = await this.prepare(input, now);
         } catch (error) {
           if (!(error instanceof RemoteError)) throw error;
-          effect = () => this.notice(input, unavailable, now);
+          effect = () => this.notice(input, messages(input.language).unavailable, now);
         }
       }
     }
@@ -164,6 +167,7 @@ export class Commands {
   }
 
   private async prepare(input: Input, now: number): Promise<Effect> {
+    const words = messages(input.language);
     const state = this.state;
     const { chat, topic, user, command, args, anchor } = input;
     const notice = (text: string) => () => this.notice(input, text, now);
@@ -176,7 +180,7 @@ export class Commands {
       text: string,
       mode: Draft['mode'] = 'command',
     ): Promise<Effect> => {
-      if (!input.plain) return notice('Send unprotected plain text without spoilers or hidden links.');
+      if (!input.plain) return notice(words.plainOnly);
       const commit = await preparePublication(state, { ...input, destination, text, mode }, now, this.bot);
       return () => {
         const error = commit();
@@ -200,11 +204,7 @@ export class Commands {
     if (command === 'disconnect' && chat > 0)
       return () => {
         state.disconnect(user);
-        this.notice(
-          input,
-          'Disconnected. Pending publications and opt-ins removed. Revoke the bot’s grant in REZICS Settings to withdraw its authority.',
-          now,
-        );
+        this.notice(input, words.disconnected, now);
       };
     if (command === 'cancel')
       return () => {
@@ -214,29 +214,19 @@ export class Commands {
           topic,
           user,
         );
-        this.notice(
-          input,
-          count
-            ? 'Pending messages canceled.'
-            : 'No unsent messages. A publication already attempted may appear on REZICS.',
-          now,
-        );
+        this.notice(input, count ? words.cancelled : words.alreadySent, now);
       };
     if (command === 'leave' || (command === 'replies' && args === 'off'))
       return () => {
         stopPlain(state, input, user, 'card');
         if (command === 'leave') stopPlain(state, input, user, 'topic');
-        this.notice(
-          input,
-          command === 'leave' ? 'Automatic publishing is off for you here.' : 'Plain card replies stay here.',
-          now,
-        );
+        this.notice(input, command === 'leave' ? words.left : words.cardOff, now);
       };
     if (command === 'merge' && args === 'off' && binding) {
       return () => {
         state.run("DELETE FROM optins WHERE chat=? AND topic=? AND user=? AND mode='smart'", chat, topic, user);
         state.run("INSERT OR IGNORE INTO optins VALUES(?,?,?,'separate')", chat, topic, user);
-        this.notice(input, 'Your future short replies here will stay separate. Model review is off.', now);
+        this.notice(input, words.mergeOff, now);
       };
     }
     // A busy group cannot rate-limit an admin out of withdrawing consent.
@@ -248,7 +238,7 @@ export class Commands {
     )
       return ignore;
     if ((command === 'start' && args !== 'connect') || command === 'help')
-      return notice(help(this.bot.profile.username));
+      return notice(help(this.bot.profile.username, input.language));
     if (command === 'connect' || command === 'disconnect' || command === 'start') {
       if (chat < 0)
         return () =>
@@ -257,7 +247,9 @@ export class Commands {
             null,
             {
               kind: 'notice',
-              text: `Manage your connection privately at https://t.me/${this.bot.profile.username}?start=connect. Keep your code private.`,
+              text: words.zh
+                ? `请私聊 https://t.me/${this.bot.profile.username}?start=connect 管理绑定。不要分享配对码。`
+                : `Manage your connection privately at https://t.me/${this.bot.profile.username}?start=connect. Keep your code private.`,
             },
             now,
           );
@@ -265,8 +257,8 @@ export class Commands {
     }
 
     if (command === 'merge') {
-      if (!binding) return notice('Pair your account with /connect in private first.');
-      if (chat < 0 && !group?.merge) return notice('Short-message merging is off for this group.');
+      if (!binding) return notice(words.pairFirst);
+      if (chat < 0 && !group?.merge) return notice(words.noMerge);
       const model = this.bot.mergeModel;
       if (args !== 'on' && !(model && args === 'smart on')) {
         const current = state.opted(input, user, 'separate')
@@ -276,16 +268,8 @@ export class Commands {
             : 'on';
         return notice(
           [
-            'Short replies here · ' +
-              current +
-              '. /merge on combines consecutive replies for eight seconds. /merge off keeps them separate.',
-            ...(model
-              ? [
-                  'With /merge smart on, the operator’s local model (' +
-                    model.name +
-                    ') sees the text of your eligible short replies here. It can keep different thoughts separate. It cannot rewrite your words.',
-                ]
-              : []),
+            words.mergeStatus + current + words.mergeInstructions,
+            ...(model ? [words.mergeExplain + model.name + words.mergePrivacy] : []),
           ].join('\n\n'),
         );
       }
@@ -297,109 +281,94 @@ export class Commands {
           user,
         );
         if (args === 'smart on') state.run("INSERT INTO optins VALUES(?,?,?,'smart')", chat, topic, user);
-        this.notice(
-          input,
-          args === 'smart on'
-            ? 'Local model review is on for your short replies here. /merge off stops it.'
-            : 'Short replies combine for eight seconds. Model review is off.',
-          now,
-        );
+        this.notice(input, args === 'smart on' ? words.modelOn : words.modelOff, now);
       };
     }
     if (command === 'settings') {
       if (chat > 0)
         return notice(
           binding
-            ? `Paired for ${binding.actions}. Place ${binding.placeId}${binding.threadId ? ' · Thread ' + binding.threadId : ''}. Grant expires ${new Date(binding.expires).toISOString()}. /disconnect removes this pairing.`
-            : 'Use /connect to pair your REZICS account. /help lists public commands.',
+            ? words.zh
+              ? `已授权 ${binding.actions}。发布位置 ${binding.placeId}${binding.threadId ? ' · 讨论 ' + binding.threadId : ''}。授权有效期至 ${new Date(binding.expires).toISOString()}。/disconnect 解除本地绑定。`
+              : `Paired for ${binding.actions}. Place ${binding.placeId}${binding.threadId ? ' · Thread ' + binding.threadId : ''}. Grant expires ${new Date(binding.expires).toISOString()}. /disconnect removes this pairing.`
+            : words.connectHint,
         );
       if (!args)
         return notice(
           [
             group
-              ? `Public publishing is on here for ${group.placeId === GLOBAL ? 'Global' : group.placeId}. Automatic follows ${group.follow ? 'on' : 'off'}. Short merges ${group.merge ? 'on' : 'off'}.`
-              : 'Publishing is off. Guests can still read public Posts.',
-            'Admins can use /settings on global or /settings on PLACE_ID. This enables publishing and follows shared discussions. /settings follow off stops new automatic subscriptions. /settings merge off keeps short posts separate. /settings off removes this group’s settings, subscriptions and queue.',
-            ...(this.bot.relayChat === chat
-              ? [
-                  group?.relay
-                    ? 'Group relay is on. /relay Title | Text starts a public Thread as this group’s bot. Reply to a REZICS card with /relay Text to publish as the bot. /settings relay off stops it.'
-                    : 'Group relay is off. An admin can use /settings relay on to let any group member explicitly publish publicly as the bot.',
-                ]
-              : []),
-            'Use /topic LINK inside a public forum topic to enable opt-in sync. /topic off clears the topic. Each member chooses /join or /leave.',
+              ? words.zh
+                ? `本群已开启公开发布。位置 ${group.placeId === GLOBAL ? '综合论坛' : group.placeId}，自动跟帖${group.follow ? '已开' : '已关'}，短消息合并${group.merge ? '已开' : '已关'}。`
+                : `Public publishing is on here for ${group.placeId === GLOBAL ? 'Global' : group.placeId}. Automatic follows ${group.follow ? 'on' : 'off'}. Short merges ${group.merge ? 'on' : 'off'}.`
+              : words.readOnly,
+            words.adminHint,
+            ...(this.bot.relayChat === chat ? [group?.relay ? words.relayOn : words.relayHint] : []),
+            words.topicHint,
           ].join('\n\n'),
         );
-      if (!(await admin())) return notice(groupOnly);
+      if (!(await admin())) return notice(words.groupOnly);
       if (args === 'off')
         return () => {
           state.reset(chat);
-          this.notice(input, 'Publishing, subscriptions and automatic sync are off for this group.', now);
+          this.notice(input, words.disabled, now);
         };
-      if (args === 'id') return notice(`Telegram group ID ${chat}. Share it only with your deployment operator.`);
+      if (args === 'id')
+        return notice(
+          words.zh
+            ? `本群的 Telegram ID 为 ${chat}。请仅提供给本机器人的运营者。`
+            : `Telegram group ID ${chat}. Share it only with your deployment operator.`,
+        );
       if (args === 'relay on' || args === 'relay off') {
-        if (!group || this.bot.relayChat !== chat)
-          return notice(
-            'Relay requires group publishing and a dedicated bot configured for this group by its operator.',
-          );
+        if (!group || this.bot.relayChat !== chat) return notice(words.relayDenied);
         const enable = args === 'relay on';
         return () => {
           state.run('UPDATE groups SET relay=? WHERE chat=?', enable ? 1 : 0, chat);
           if (!enable) state.run("DELETE FROM jobs WHERE chat=? AND mode='relay'", chat);
-          this.notice(
-            input,
-            enable
-              ? 'Group relay enabled. /relay Title | Text starts a public discussion as the bot. Reply with /relay Text to a REZICS card. Any member can use it. /thread and /reply still require personal grants.'
-              : 'Group relay disabled. Its pending publications were canceled.',
-            now,
-          );
+          this.notice(input, enable ? words.relayReady : words.relayDisabled, now);
         };
       }
       const setting = args.match(/^(follow|merge) (on|off)$/);
       if (setting && group)
         return () => {
           state.run(`UPDATE groups SET ${setting[1]}=? WHERE chat=?`, setting[2] === 'on' ? 1 : 0, chat);
-          this.notice(input, `Group setting saved · ${setting[1]} ${setting[2]}.`, now);
+          this.notice(
+            input,
+            words.zh
+              ? `已保存群设置 · ${setting[1]} ${setting[2]}`
+              : `Group setting saved · ${setting[1]} ${setting[2]}.`,
+            now,
+          );
         };
       const place = args.match(/^on (\S+)$/)?.[1];
       const id = place === 'global' ? GLOBAL : place;
-      if (!resourceId(id)) return notice('Choose /settings on global or /settings on PLACE_ID.');
-      if (group && group.placeId !== id)
-        return notice('Use /settings off to clear existing subscriptions and local consent before changing place.');
+      if (!resourceId(id)) return notice(words.pickPlace);
+      if (group && group.placeId !== id) return notice(words.changePlace);
       await this.api.page({ kind: 'place', id });
       return () => {
         state.run('INSERT OR IGNORE INTO groups(chat,placeId) VALUES(?,?)', chat, id);
-        this.notice(
-          input,
-          'Publishing enabled. Each member must pair privately. /settings shows the place and group controls.',
-          now,
-        );
+        this.notice(input, words.enabled, now);
       };
     }
 
     if (command === 'topic') {
-      if (!group || !topic || topic === 1 || !(await admin()))
-        return notice('An admin must enable /settings and choose a dedicated public forum topic.');
+      if (!group || !topic || topic === 1 || !(await admin())) return notice(words.needTopic);
       if (args === 'off')
         return () => {
           state.reset(chat, topic);
-          this.notice(input, 'Topic sync, subscriptions and pending posts cleared here.', now);
+          this.notice(input, words.topicOff, now);
         };
-      if (state.topic(input)) return notice('Use /topic off first to remove existing subscriptions and consent here.');
+      if (state.topic(input)) return notice(words.topicReplace);
       const target = resolved();
-      if (!target) return notice(missing);
-      if (!(await this.tg.publicForum(chat))) return notice('Only an unprotected public forum can enable topic sync.');
+      if (!target) return notice(words.missing);
+      if (!(await this.tg.publicForum(chat))) return notice(words.publicTopic);
       if (!this.bot.profile.can_read_all_group_messages && !(await this.tg.admin(chat, this.bot.profile.id))) {
-        return notice(
-          'This bot cannot receive ordinary group messages. Use explicit commands or ask the operator about Telegram privacy mode.',
-        );
+        return notice(words.privacy);
       }
       const card = await this.api.read(target);
-      if (!card.discussion || card.placeId !== group.placeId)
-        return notice('Choose a public discussion in this group’s publishing place.');
+      if (!card.discussion || card.placeId !== group.placeId) return notice(words.pickThread);
       return () => {
         if (!follow(state, input, { kind: 'thread', id: card.threadId }, now, 'live'))
-          return this.notice(input, 'Remove a subscription first with /unwatch.', now);
+          return this.notice(input, words.dropFirst, now);
         state.run('INSERT INTO topics VALUES(?,?,?,?)', chat, topic, card.threadId, card.postId);
         state.enqueue(
           input,
@@ -407,8 +376,7 @@ export class Commands {
           {
             kind: 'card',
             target: { threadId: card.threadId, postId: card.postId },
-            label:
-              'Linked public topic · /post publishes here. Use /join to publish your plain messages and card replies. /leave stops both.',
+            label: words.linked,
           },
           now,
         );
@@ -416,74 +384,74 @@ export class Commands {
     }
     if (command === 'join' || command === 'replies') {
       if (!group || !binding || !binding.actions.includes('post:create') || binding.placeId !== group.placeId)
-        return notice('Pair a reply grant in private and check /settings here first.');
+        return notice(words.pairReplies);
       const target = state.topic(input);
       if (
         command === 'join' &&
         (!target || (binding.threadId && binding.threadId !== target.threadId) || !(await this.tg.publicForum(chat)))
       )
-        return notice('Join a linked public topic covered by your grant.');
+        return notice(words.joinScope);
       if (command === 'join' && args !== 'public')
         return notice(
-          `To publish your own plain text and marked card replies publicly under your REZICS account here, send /join@${this.bot.profile.username} public. Use /leave to stop.`,
+          words.zh
+            ? `发送 /join@${this.bot.profile.username} public 后，你的普通文本和对指定卡片的回复将以你的 REZICS 账号公开发布。用 /leave 停止。`
+            : `To publish your own plain text and marked card replies publicly under your REZICS account here, send /join@${this.bot.profile.username} public. Use /leave to stop.`,
         );
-      if (command === 'replies' && args !== 'on')
-        return notice(
-          '/replies on publishes your plain replies to marked REZICS cards here. Use /replies off to stop.',
-        );
+      if (command === 'replies' && args !== 'on') return notice(words.cardConsent);
       return () => {
         state.run("INSERT OR IGNORE INTO optins VALUES(?,?,?,'card')", chat, topic, user);
         if (command === 'join') state.run("INSERT OR IGNORE INTO optins VALUES(?,?,?,'topic')", chat, topic, user);
-        this.notice(
-          input,
-          command === 'join'
-            ? 'Your plain messages and replies to marked cards here now publish publicly under your REZICS account. /leave stops both.'
-            : 'Your plain replies to marked cards here now publish publicly. /replies off stops them.',
-          now,
-        );
+        this.notice(input, command === 'join' ? words.joined : words.cardOn, now);
       };
     }
 
     if (command === 'relay') {
-      if (!group?.relay || this.bot.relayChat !== chat)
-        return notice('Public posting as the group bot is off. Use /settings to review available options.');
+      if (!group?.relay || this.bot.relayChat !== chat) return notice(words.relayOff);
       if (input.replying) {
-        if (anchor?.card !== 1 || !args)
-          return notice('Reply to a marked REZICS card with /relay Text to publish as the bot.');
+        if (anchor?.card !== 1 || !args) return notice(words.relayReply);
         return write({ threadId: anchor.threadId, postId: anchor.postId }, args, 'relay');
       }
     }
     if (command === 'thread' || command === 'relay') {
       const split = args.search(/[|\n]/);
-      if (command === 'relay' && split < 0) return notice('Use /relay Title | Text to publish publicly as the bot.');
+      if (command === 'relay' && split < 0)
+        return notice(
+          words.zh
+            ? '用 /relay 标题 | 正文 以机器人名义公开发帖。'
+            : 'Use /relay Title | Text to publish publicly as the bot.',
+        );
       const title = split < 0 ? args : args.slice(0, split).trim();
       const body = split < 0 ? args : args.slice(split + 1).trim();
       if (!title || title.length > 1024 || !body)
-        return notice(`Use /${command} Title | Text. The title can have at most 1,024 characters.`);
+        return notice(
+          words.zh
+            ? `请用 /${command} 标题 | 正文。标题最多 1,024 个字符。`
+            : `Use /${command} Title | Text. The title can have at most 1,024 characters.`,
+        );
       return write({ title }, body, command === 'relay' ? 'relay' : 'command');
     }
     if (command === 'post') {
       const topicTarget = state.topic(input);
-      if (!topicTarget || !args || input.replying)
-        return notice('Use /post Text in a linked topic. Use /reply Text for a specific Post.');
+      if (!topicTarget || !args || input.replying) return notice(words.postHint);
       return write(topicTarget, args);
     }
     if (command === 'reply') {
       if (input.replying) {
-        if (!anchor || !args) return notice('Reply to a REZICS card with /reply followed by your text.');
+        if (!anchor || !args) return notice(words.replyHint);
         return write({ threadId: anchor.threadId, postId: anchor.postId }, args);
       }
       const parts = args.match(/^(\S+)\s+([\s\S]+)$/);
       const target = parts && address(this.bot.web, parts[1]!);
-      if (!target || !parts?.[2]) return notice('Use /reply LINK Text, or reply to a REZICS card with /reply Text.');
+      if (!target || !parts?.[2]) return notice(words.replyLink);
       const { threadId, postId } = await this.api.read(target);
       return write({ threadId, postId }, parts[2]);
     }
     if (command === 'share' || command === 'read' || command === 'parent') {
       const target = resolved();
-      if (!target) return notice(missing);
+      if (!target) return notice(words.missing);
       const card = await this.api.read(target);
-      if (command === 'parent' && !card.parentId) return notice('This Post has no direct parent.');
+      if (command === 'parent' && !card.parentId)
+        return notice(words.zh ? '该帖没有上一层回复。' : 'This Post has no direct parent.');
       const selected: Target = { threadId: card.threadId, postId: command === 'parent' ? card.parentId! : card.postId };
       return () => {
         if (command === 'share') state.remember(input, input.message, selected, 'source', now);
@@ -491,36 +459,36 @@ export class Commands {
           command === 'share' &&
           (chat > 0 || (group?.follow && card.placeId === group.placeId)) &&
           follow(state, input, { kind: 'thread', id: card.threadId }, now);
-        const label = following ? 'REZICS · Following replies' : command === 'parent' ? 'Parent Post' : 'REZICS';
+        const label = following
+          ? words.following
+          : command === 'parent'
+            ? words.zh
+              ? '上层帖子'
+              : 'Parent Post'
+            : 'REZICS';
         state.enqueue(input, input.message, { kind: 'card', target: selected, label, full: command !== 'share' }, now);
       };
     }
     if (command === 'subscriptions') {
       const watches = state.all<Watch>('SELECT * FROM watches WHERE chat=? AND topic=? ORDER BY id', chat, topic);
       const lines = watches.map((w) => `${w.id} · ${w.schedule} · ${w.kind} ${w.source}`);
-      return notice(
-        [
-          ...(lines.length ? lines : ['No subscriptions here.']),
-          '/watch LINK daily · /watch place:global weekly · /watch subject:ID live · /unwatch NUMBER',
-        ].join('\n'),
-      );
+      return notice([...(lines.length ? lines : [words.noSubs]), words.watchHint].join('\n'));
     }
     if (command === 'watch' || command === 'unwatch' || command === 'digest') {
-      if (chat < 0 && !(await admin())) return notice(groupOnly);
+      if (chat < 0 && !(await admin())) return notice(words.groupOnly);
       if (command === 'unwatch') {
-        if (!/^[1-9]\d{0,14}$/.test(args)) return notice('Choose a number from /subscriptions.');
+        if (!/^[1-9]\d{0,14}$/.test(args)) return notice(words.selectSub);
         const watch = state.one<Watch>(
           'SELECT * FROM watches WHERE id=? AND chat=? AND topic=?',
           Number(args),
           chat,
           topic,
         );
-        if (!watch) return notice('Choose a number from /subscriptions.');
-        if (watch.kind === 'thread' && state.topic(input)?.threadId === watch.source)
-          return notice('Use /topic off to end sync for this linked discussion.');
+        if (!watch) return notice(words.selectSub);
+        if (watch.kind === 'thread' && state.topic(input)?.threadId === watch.source) return notice(words.topicEnd);
         return () => {
           state.run('DELETE FROM watches WHERE id=?', watch.id);
-          this.notice(input, 'Subscription stopped.', now);
+          this.notice(input, words.unwatched, now);
         };
       }
       if (command === 'digest')
@@ -532,13 +500,7 @@ export class Commands {
             chat,
             topic,
           );
-          this.notice(
-            input,
-            changed
-              ? 'Checking for new public items. Only unseen updates will be sent.'
-              : 'Use /watch LINK daily or /watch LINK weekly to start a digest.',
-            now,
-          );
+          this.notice(input, changed ? words.checking : words.digestHint, now);
         };
       const tokens = args.trim().split(/\s+/);
       const schedule: Schedule = tokens.at(-1) === 'weekly' ? 'weekly' : tokens.at(-1) === 'daily' ? 'daily' : 'live';
@@ -548,32 +510,35 @@ export class Commands {
       let source: Source;
       if (scoped) {
         const id = scoped[1] === 'place' && scoped[2] === 'global' ? GLOBAL : scoped[2];
-        if (!resourceId(id)) return notice('Use /watch place:global, place:ID or subject:ID.');
+        if (!resourceId(id)) return notice(words.sources);
         source = { kind: scoped[1] === 'place' ? 'place' : 'subject', id };
       } else {
         const target = raw ? address(this.bot.web, raw) : anchor;
-        if (!target) return notice(missing);
+        if (!target) return notice(words.missing);
         source = { kind: 'thread', id: (await this.api.read(target)).threadId };
       }
       if (schedule !== 'live' && source.kind === 'thread' && state.topic(input)?.threadId === source.id)
-        return notice('A linked public topic needs live delivery. Use /topic off first.');
+        return notice(words.topicLive);
       await this.api.page(source);
       return () => {
         const ok = follow(state, input, source, now, schedule);
         this.notice(
           input,
           ok
-            ? `Following new ${source.kind === 'thread' ? 'replies' : 'discussions'} · ${schedule}. Manage with /subscriptions.`
-            : 'Subscription limit reached. Remove a subscription using /unwatch.',
+            ? words.zh
+              ? `已订阅新${source.kind === 'thread' ? '回复' : '讨论'} · ${schedule}。用 /subscriptions 管理。`
+              : `Following new ${source.kind === 'thread' ? 'replies' : 'discussions'} · ${schedule}. Manage with /subscriptions.`
+            : words.subLimit,
           now,
         );
       };
     }
-    return input.addressed ? notice('Use /help to see the available REZICS commands.') : ignore;
+    return input.addressed ? notice(words.unknown) : ignore;
   }
 
   private async connect(input: Input, now: number): Promise<Effect> {
     const { user, topic } = input;
+    const words = messages(input.language);
     const state = this.state;
     const value = input.command === 'start' ? '' : input.args.trim();
     if (!value)
@@ -597,18 +562,12 @@ export class Commands {
     );
     const [accountId, grantId, ...rest] = value.split('.');
     if (!pending || !resourceId(accountId) || !resourceId(grantId) || rest.length) {
-      return () =>
-        this.notice(
-          input,
-          'Start with /connect and use the code in this same private conversation within 15 minutes.',
-          now,
-        );
+      return () => this.notice(input, words.restartPair, now);
     }
     const as: PublishingAs = { accountId, grantId };
     const grant = await this.api.claim(as, pending.nonce, pending.key);
     if (!validGrant(grant, as, this.bot.account, Date.now()) || Date.now() >= pending.expires) {
-      return () =>
-        this.notice(input, 'This grant is unavailable, expired or assigned elsewhere. Start again with /connect.', now);
+      return () => this.notice(input, words.grantFailed, now);
     }
     return () => {
       state.disconnect(user);
@@ -622,11 +581,7 @@ export class Commands {
         Date.parse(grant.expiresAt),
         grant.actions.join(' '),
       );
-      this.notice(
-        input,
-        'Connected. /settings shows your grant. /thread and /reply publish publicly under your REZICS account. Ordinary chat stays private unless you explicitly opt in. /disconnect removes this pairing.',
-        now,
-      );
+      this.notice(input, words.paired, now);
     };
   }
 }

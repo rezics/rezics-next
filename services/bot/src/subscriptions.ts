@@ -15,11 +15,12 @@ export function follow(state: Store, room: Room, source: Source, now: number, sc
     source.id,
   );
   if (existing) {
-    if (schedule && existing.schedule !== schedule) {
+    if (schedule) {
       state.run(
-        'UPDATE watches SET schedule=?,digest=? WHERE id=?',
+        'UPDATE watches SET language=?,schedule=?,digest=? WHERE id=?',
+        room.language ?? 'en',
         schedule,
-        now + digestDelay(schedule),
+        existing.schedule === schedule ? existing.digest : now + digestDelay(schedule),
         existing.id,
       );
     }
@@ -32,9 +33,10 @@ export function follow(state: Store, room: Room, source: Source, now: number, sc
     return false;
   const cadence = schedule ?? 'live';
   state.run(
-    'INSERT INTO watches(chat,topic,kind,source,schedule,start,since,poll,digest) VALUES(?,?,?,?,?,?,?,?,?)',
+    'INSERT INTO watches(chat,topic,language,kind,source,schedule,start,since,poll,digest) VALUES(?,?,?,?,?,?,?,?,?,?)',
     room.chat,
     room.topic,
+    room.language ?? 'en',
     source.kind,
     source.id,
     cadence,

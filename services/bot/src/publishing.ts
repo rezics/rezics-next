@@ -1,3 +1,4 @@
+import { messages } from './messages.ts';
 import type { PublishingAs } from '@rezics/client';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import {
@@ -26,39 +27,38 @@ export async function preparePublication(
   deployment: Deployment,
 ): Promise<() => string | null> {
   const { chat, topic, user, message, mode, text, date } = draft;
+  const words = messages(draft.language);
   const group = state.settings(chat);
-  if (chat < 0 && !group) return () => 'Group publishing is off. An admin can use /settings.';
+  if (chat < 0 && !group) return () => words.groupOff;
   const opening = 'title' in draft.destination;
   let accountId: string;
   let grantId: string | null;
   let placeId: string;
   if (mode === 'relay') {
-    if (chat >= 0 || !group?.relay || deployment.relayChat !== chat) return () => 'Group relay is off.';
+    if (chat >= 0 || !group?.relay || deployment.relayChat !== chat) return () => words.groupRelayOff;
     accountId = deployment.account;
     grantId = null;
     placeId = group.placeId;
   } else {
     const binding = state.binding(user);
-    if (!binding || binding.expires <= now) return () => 'Use /connect in private to pair your REZICS account first.';
-    if (group && group.placeId !== binding.placeId)
-      return () => 'Your grant does not cover this group’s publishing place.';
+    if (!binding || binding.expires <= now) return () => words.needsBinding;
+    if (group && group.placeId !== binding.placeId) return () => words.wrongPlace;
     if (
       !binding.actions.split(' ').includes(opening ? 'thread:create' : 'post:create') ||
       (binding.threadId && (!('threadId' in draft.destination) || binding.threadId !== draft.destination.threadId))
     ) {
-      return () => 'Your grant does not cover this command or discussion. Review it in REZICS Settings.';
+      return () => words.wrongScope;
     }
     ({ accountId, grantId, placeId } = binding);
   }
-  if (now - date * 1000 > 15 * 60_000)
-    return () => 'This message is too old to publish. Send it again if you still want it public.';
+  if (now - date * 1000 > 15 * 60_000) return () => words.tooOld;
   const authored = 'title' in draft.destination ? draft.destination.title + '\n' + text : text;
   if (
     !text.trim() ||
     text.length > 4096 ||
     /#publishing\?|[\da-f-]{36}\.[\da-f-]{36}|t\.me\/(?:c|joinchat)\/|t\.me\/\+/i.test(authored)
   ) {
-    return () => 'Send plain text without a pairing link or code.';
+    return () => words.codes;
   }
   const destination = JSON.stringify(draft.destination);
   const merge =
@@ -106,21 +106,22 @@ export async function preparePublication(
     )
       return null;
     if (state.limited(`write:${user}`, now, 60_000, 10) || state.limited(`publish:${chat}`, now, 60_000, 16)) {
-      return 'Publishing limit reached. This message was skipped. Try again in a minute.';
+      return words.limited;
     }
     state.run(
-      `INSERT INTO jobs(key,chat,topic,user,mode,accountId,grantId,placeId,destination,text,first,last,firstDate,lastDate,created,due)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO jobs(key,chat,topic,language,user,mode,accountId,grantId,placeId,destination,text,first,last,firstDate,lastDate,created,due)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       crypto.randomUUID(),
       chat,
       topic,
+      draft.language ?? 'en',
       user,
       mode,
       accountId,
       grantId,
       placeId,
       destination,
-      mode === 'relay' ? 'Shared from Telegram\n\n' + text : text,
+      mode === 'relay' ? words.relaySource + text : text,
       message,
       message,
       date,
@@ -151,6 +152,7 @@ export class Publisher {
     const state = this.state;
     const job = state.one<Job>('SELECT * FROM jobs WHERE due<=? ORDER BY due,rowid LIMIT 1', now);
     if (!job) return false;
+    const words = messages(job.language);
     const destination: Destination = JSON.parse(job.destination);
     const binding = state.binding(job.user);
     const settings = state.settings(job.chat);
@@ -170,7 +172,7 @@ export class Publisher {
           (job.mode === 'command' || state.opted(job, job.user, job.mode));
     try {
       if (now - job.created > 30 * 60_000 || !allowed || (job.chat < 0 && settings?.placeId !== job.placeId)) {
-        this.fail(job, 'The pending publication expired or its permission changed. Check REZICS before resending.');
+        this.fail(job, words.expired);
         return true;
       }
       const linked = state.topic(job);
@@ -200,12 +202,7 @@ export class Publisher {
         ) {
           state.atomic(() => {
             state.disconnect(job.user);
-            state.enqueue(
-              job,
-              job.first,
-              { kind: 'notice', text: 'Publishing stopped. Review your grant in REZICS and reconnect privately.' },
-              now,
-            );
+            state.enqueue(job, job.first, { kind: 'notice', text: words.stopped }, now);
           });
           return true;
         }
@@ -215,7 +212,7 @@ export class Publisher {
       } else {
         const parent = await this.api.read(destination);
         if (!parent.discussion || parent.placeId !== job.placeId) {
-          this.fail(job, 'The selected Post must be in a public discussion at the allowed place.');
+          this.fail(job, words.parentUnavailable);
           return true;
         }
       }
@@ -237,7 +234,9 @@ export class Publisher {
           (job.chat > 0 || settings?.follow) &&
           follow(state, job, { kind: 'thread', id: target.threadId }, job.created);
         const count = job.last - job.first + 1;
-        const label = `${publishingAs ? 'Published' : 'Published as the group bot'}${count > 1 ? ` · ${count} messages combined` : ''}${watching ? ' · following replies' : ''}`;
+        const label = words.zh
+          ? `${publishingAs ? '已公开发布' : words.relayPublished}${count > 1 ? ` · 已合并 ${count} 条消息` : ''}${watching ? ' · 已订阅后续回复' : ''}`
+          : `${publishingAs ? 'Published' : words.relayPublished}${count > 1 ? ` · ${count} messages combined` : ''}${watching ? ' · following replies' : ''}`;
         state.enqueue(job, job.first, { kind: 'card', target, label }, now);
       });
     } catch (error) {
@@ -246,12 +245,7 @@ export class Publisher {
       if (error.transient && job.failures < 7 && due - job.created <= 30 * 60_000) {
         state.run('UPDATE jobs SET failures=failures+1,due=? WHERE key=?', due, job.key);
       } else {
-        this.fail(
-          job,
-          error.transient || job.body
-            ? 'Publication could not be confirmed. Check REZICS before sending it again.'
-            : 'The grant, place or parent is unavailable. Check your grant and the public discussion.',
-        );
+        this.fail(job, error.transient || job.body ? words.uncertain : words.noAccess);
       }
     }
     return true;

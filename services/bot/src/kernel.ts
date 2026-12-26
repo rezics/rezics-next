@@ -180,7 +180,7 @@ export class KernelApi implements Kernel {
       parentId: post.parentId,
       discussion: thread.kind === 'discussion' && !thread.question && !page.hasPoll,
       publishedByDelegate: 'publishedByDelegate' in post && post.publishedByDelegate === true,
-      title: thread.title || 'Untitled discussion',
+      title: thread.title ?? '',
       author: post.attribution?.displayName ?? null,
       text: documentTextWithoutSpoilers(post.body),
     };

@@ -2,6 +2,8 @@
 
 One deployment serves multiple Telegram groups and private chats. Its operator owns a Telegram bot and a REZICS automated Actor. Each writer grants that Actor limited permission to publish under their own REZICS account. Reading public Posts works without a member grant.
 
+The command menu, consent prompts and cards use Simplified Chinese for Chinese Telegram clients and English otherwise. Links open the matching supported Web locale, including Traditional Chinese. An explicit /watch saves the requesting member’s language for that subscription. Sharing the same discussion later leaves its language and schedule unchanged.
+
 ## Set up a deployment
 
 Use the repository root as the build context. The commands below keep local development files in the primary checkout’s private directory. For a server, use a separate private directory outside the checkout. Keep the state on a persistent local disk.

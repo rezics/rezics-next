@@ -180,6 +180,26 @@ function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
   };
 }
 
+test('pairing prompts, publication consent and delayed cards keep the initiating language', async () => {
+  const f = fixture();
+  const sender = { chat: dm, from: { ...member, language_code: 'zh-CN' } };
+  try {
+    await f.send('/connect', sender);
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain('/zh-Hans/settings#publishing?bot=');
+    await f.send(code, sender);
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain('公开发布');
+    await f.send(link(bot.web, shared), sender);
+    await f.deliver();
+    expect(f.sent.at(-1)!.text).toContain(link(bot.web, shared, 'zh-Hans'));
+    await f.send(link(bot.web, shared), { chat: dm });
+    expect(f.state.one<{ language: string }>('SELECT language FROM watches')?.language).toBe('zh-Hans');
+  } finally {
+    f.close();
+  }
+});
+
 test('a grant claim belongs to this private challenge, and a revoked grant cancels a pending write', async () => {
   const f = fixture();
   try {

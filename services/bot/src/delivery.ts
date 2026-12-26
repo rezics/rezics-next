@@ -1,3 +1,4 @@
+import { messages } from './messages.ts';
 import {
   link,
   RemoteError,
@@ -36,16 +37,14 @@ export class Delivery {
   }
 
   private card(room: Room, card: Card, label: string, full = false) {
+    const words = messages(room.language);
     const canReply = this.kind(room, card) === 'marked';
-    const instructions =
-      room.chat > 0
-        ? 'To publish a reply, reply here with /reply and your text.'
-        : 'Public replies · Use /reply here. Plain replies publish only with /replies on or /join.';
+    const instructions = room.chat > 0 ? words.privateCard : words.groupCard;
     return [
-      card.publishedByDelegate ? label + ' · Via a delegate' : label,
-      snippet(card.title, 160),
-      `${card.author ? snippet(card.author, 70) + ' · ' : ''}${snippet(card.text, full ? 3000 : 900) || 'Open on REZICS to read.'}`,
-      link(this.deployment.web, card),
+      card.publishedByDelegate ? label + (words.zh ? ' · 由协作者发布' : ' · Via a delegate') : label,
+      snippet(card.title, 160) || (words.zh ? '无标题讨论' : 'Untitled discussion'),
+      `${card.author ? snippet(card.author, 70) + ' · ' : ''}${snippet(card.text, full ? 3000 : 900) || (words.zh ? '在 REZICS 查看原文。' : 'Open on REZICS to read.')}`,
+      link(this.deployment.web, card, room.language),
       ...(canReply ? [instructions] : []),
     ].join('\n\n');
   }
@@ -73,6 +72,7 @@ export class Delivery {
 
   private async direct(row: Outgoing, now: number) {
     const payload: Payload = JSON.parse(row.payload);
+    const words = messages(row.language);
     let text: string | null = null;
     let card: Card | null = null;
     if (payload.kind === 'notice') text = payload.text;
@@ -86,14 +86,16 @@ export class Delivery {
       );
       if (pending && row.chat > 0)
         text = [
-          `Pair @${this.deployment.profile.username} with your REZICS account`,
-          'Review this bot’s identity, publishing place, actions and expiry. Only authorize an operator you trust. Never send a password or private key.',
+          words.zh
+            ? `将你的 REZICS 账号绑定到 @${this.deployment.profile.username}`
+            : `Pair @${this.deployment.profile.username} with your REZICS account`,
+          words.pairReview,
           `${this.deployment.web}/${payload.language}/settings#publishing?bot=${this.deployment.account}&pairing=${pending.nonce}`,
-          'Send the /connect command shown by REZICS back in this private chat within 15 minutes. Keep the link and code private.',
+          words.pairReturn,
         ].join('\n\n');
     } else {
       card = await this.guest(payload.target);
-      text = card ? this.card(row, card, payload.label, payload.full) : 'This Post is unavailable to guests.';
+      text = card ? this.card(row, card, payload.label, payload.full) : words.hidden;
     }
     const id = text ? await this.send(row, text, row.reply) : null;
     this.state.atomic(() => {
@@ -107,6 +109,7 @@ export class Delivery {
       this.state.stopSync(watch, now);
       return;
     }
+    const words = messages(watch.language);
     const live = watch.schedule === 'live';
     const rows = this.state.all<Candidate>(
       'SELECT * FROM pending WHERE watch=? ORDER BY time,postId LIMIT ?',
@@ -137,15 +140,26 @@ export class Delivery {
         : null;
       id = await this.send(
         watch,
-        this.card(watch, first, watch.kind === 'thread' ? 'New REZICS reply' : 'New REZICS discussion'),
+        this.card(watch, first, watch.kind === 'thread' ? words.newReply : words.newThread),
         parent?.message ?? null,
       );
     } else if (first) {
       const items = cards.map(
         (card) =>
-          `${card.publishedByDelegate ? 'Published by a delegate · ' : ''}${snippet(card.title, 90)}\n${snippet(card.text, 160)}\n${link(this.deployment.web, card)}`,
+          `${card.publishedByDelegate ? words.via : ''}${snippet(card.title, 90)}\n${snippet(card.text, 160)}\n${link(this.deployment.web, card, watch.language)}`,
       );
-      id = await this.send(watch, [`REZICS · ${watch.schedule} digest`, ...items].join('\n\n'), null);
+      id = await this.send(
+        watch,
+        [
+          words.zh
+            ? watch.schedule === 'weekly'
+              ? 'REZICS 周报'
+              : 'REZICS 日报'
+            : `REZICS · ${watch.schedule} digest`,
+          ...items,
+        ].join('\n\n'),
+        null,
+      );
     }
     this.state.atomic(() => {
       if (id && first && live) this.state.remember(watch, id, first, this.kind(watch, first), now);

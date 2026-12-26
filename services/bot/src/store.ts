@@ -1,3 +1,4 @@
+import { messages } from './messages.ts';
 import { Database } from 'bun:sqlite';
 import { DAY, type Deployment, type Destination, type Room, type Schedule, type Source, type Target } from './model.ts';
 
@@ -88,7 +89,7 @@ const schema = `
   CREATE INDEX IF NOT EXISTS old_anchors ON anchors (created);
   CREATE INDEX IF NOT EXISTS post_message ON anchors (chat, topic, postId, card DESC, message DESC);
   CREATE TABLE IF NOT EXISTS jobs (
-    key TEXT PRIMARY KEY, chat INTEGER, topic INTEGER, user INTEGER, mode TEXT,
+    key TEXT PRIMARY KEY, chat INTEGER, topic INTEGER, language TEXT NOT NULL, user INTEGER, mode TEXT,
     accountId TEXT NOT NULL, grantId TEXT, placeId TEXT NOT NULL,
     destination TEXT NOT NULL, text TEXT, body TEXT, first INTEGER, last INTEGER,
     firstDate INTEGER, lastDate INTEGER, created INTEGER, due INTEGER, failures INTEGER DEFAULT 0,
@@ -98,13 +99,13 @@ const schema = `
   CREATE INDEX IF NOT EXISTS due_jobs ON jobs (due);
   CREATE INDEX IF NOT EXISTS by_user ON jobs (user, chat, topic);
   CREATE TABLE IF NOT EXISTS outgoing (
-    id INTEGER PRIMARY KEY, chat INTEGER, topic INTEGER, reply INTEGER, payload TEXT,
+    id INTEGER PRIMARY KEY, chat INTEGER, topic INTEGER, language TEXT NOT NULL, reply INTEGER, payload TEXT,
     created INTEGER, due INTEGER, failures INTEGER DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS chat_outgoing ON outgoing (chat);
   CREATE INDEX IF NOT EXISTS due_outgoing ON outgoing (due);
   CREATE TABLE IF NOT EXISTS watches (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, chat INTEGER, topic INTEGER, kind TEXT, source TEXT, schedule TEXT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT, chat INTEGER, topic INTEGER, language TEXT NOT NULL, kind TEXT, source TEXT, schedule TEXT,
     start INTEGER, since INTEGER, scan INTEGER, cursor TEXT, poll INTEGER, digest INTEGER,
     failures INTEGER DEFAULT 0, deliveryFailures INTEGER DEFAULT 0, deliver INTEGER DEFAULT 0,
     UNIQUE(chat, topic, kind, source)
@@ -219,9 +220,10 @@ export class Store {
     if (payload.kind === 'notice' && this.one('SELECT 1 FROM outgoing WHERE chat=? LIMIT 1 OFFSET 19', room.chat))
       return;
     this.run(
-      'INSERT INTO outgoing(chat,topic,reply,payload,created,due) VALUES(?,?,?,?,?,?)',
+      'INSERT INTO outgoing(chat,topic,language,reply,payload,created,due) VALUES(?,?,?,?,?,?,?)',
       room.chat,
       room.topic,
+      room.language ?? 'en',
       reply,
       JSON.stringify(payload),
       now,
@@ -243,12 +245,7 @@ export class Store {
   stopSync(room: Room, now: number) {
     this.atomic(() => {
       this.reset(room.chat, room.topic);
-      this.enqueue(
-        room,
-        null,
-        { kind: 'notice', text: 'Public topic sync stopped. An admin can link an available public discussion again.' },
-        now,
-      );
+      this.enqueue(room, null, { kind: 'notice', text: messages(room.language).syncEnded }, now);
     });
   }
 
@@ -259,7 +256,12 @@ export class Store {
       this.enqueue(
         watch,
         null,
-        { kind: 'notice', text: `Subscription ${watch.id} stopped. Its source or destination is unavailable.` },
+        {
+          kind: 'notice',
+          text: messages(watch.language).zh
+            ? `第 ${watch.id} 项订阅的来源或接收位置已不可用，已停止推送。`
+            : `Subscription ${watch.id} stopped. Its source or destination is unavailable.`,
+        },
         now,
       );
     });

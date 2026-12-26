@@ -10,7 +10,7 @@ export function resourceId(value: unknown): value is `${string}-${string}-${stri
   );
 }
 
-export type Room = { chat: number; topic: number };
+export type Room = { chat: number; topic: number; language?: string };
 export type Target = { threadId: string; postId: string };
 export type Address = { threadId: string; postId?: string } | { threadId?: string; postId: string };
 export type Card = Target & {
@@ -116,8 +116,8 @@ export function locale(code = 'en') {
   return ['de', 'en', 'es', 'fr', 'ja', 'ko'].includes(language) ? language : 'en';
 }
 
-export function link(web: string, target: Target) {
-  return `${web}/en/threads/${target.threadId}?post=${target.postId}#post-${target.postId}`;
+export function link(web: string, target: Target, language = 'en') {
+  return `${web}/${locale(language)}/threads/${target.threadId}?post=${target.postId}#post-${target.postId}`;
 }
 
 // Parse an address, never fetch it. Resolve both halves of a Post link against the configured Kernel.

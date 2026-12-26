@@ -24,6 +24,30 @@ const commands = {
   replies: 'Opt in or out of publishing plain replies to marked cards',
 };
 
+const chinese: typeof commands = {
+  start: '了解如何在 Telegram 使用 REZICS',
+  help: '查看发帖、订阅和消息同步命令',
+  settings: '查看设置，管理员可设置群发布和订阅',
+  connect: '私聊绑定 REZICS 发布授权',
+  disconnect: '解除本地绑定并清除待发帖',
+  share: '分享 REZICS 讨论或帖子链接',
+  read: '阅读公开帖子或讨论',
+  parent: '查看回复对应的上层帖子',
+  thread: '以你的 REZICS 账号公开发起讨论',
+  reply: '以你的账号公开回复选中的帖子',
+  post: '公开回复当前话题关联的帖子',
+  merge: '选择是否合并你的连续短回复',
+  cancel: '取消在此处尚未发送的内容',
+  watch: '订阅讨论、发布位置或条目',
+  subscriptions: '查看订阅列表',
+  digest: '获取待推送的日报或周报',
+  unwatch: '按编号退订',
+  topic: '管理员可将此公开话题关联到一个帖子',
+  join: '查看自动公开发布话题消息的规则',
+  leave: '停止在此处自动公开发布消息',
+  replies: '设置是否自动公开发布对指定卡片的回复',
+};
+
 type Result<T> = { ok: true; result: T } | { ok: false; error_code: number; parameters?: { retry_after?: number } };
 type Member = { user: User; status: string };
 
@@ -63,12 +87,21 @@ export class TelegramApi implements Telegram {
   }
 
   async installMenu(relay: boolean) {
-    await this.call('setMyCommands', {
-      commands: [
-        ...Object.entries(commands).map(([command, description]) => ({ command, description })),
-        ...(relay ? [{ command: 'relay', description: 'Publish publicly as this group’s bot where enabled' }] : []),
-      ],
-    });
+    for (const [language, entries] of [
+      ['', commands],
+      ['zh', chinese],
+    ] as const) {
+      const description = language
+        ? '启用后可用本群机器人署名公开发帖'
+        : 'Publish publicly as this group’s bot where enabled';
+      await this.call('setMyCommands', {
+        ...(language ? { language_code: language } : {}),
+        commands: [
+          ...Object.entries(entries).map(([command, description]) => ({ command, description })),
+          ...(relay ? [{ command: 'relay', description }] : []),
+        ],
+      });
+    }
   }
 
   poll(offset: number, seconds: number) {
