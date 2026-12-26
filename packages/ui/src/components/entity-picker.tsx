@@ -183,6 +183,7 @@ export function EntityPicker({
   const inputRef = useRef<HTMLInputElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const preserveClosingDraft = useRef(false);
+  const replacing = useRef<string | null>(null);
   const boundary = useRef({ multiple, disabled: isDisabled, selectionKey: selectedKey });
   const searchRef = useRef(search);
   searchRef.current = search;
@@ -197,8 +198,12 @@ export function EntityPicker({
   useIsomorphicLayoutEffect(() => cancel, [cancel]);
 
   // Keep controlled label changes visible without treating fresh but equivalent parent objects as changes.
+  // Editing a committed title clears the single choice. The query that triggered that local
+  // change still belongs to this field when the parent acknowledges the empty selection.
+  const clearedByEdit = !multiple && !selected.length && replacing.current === boundary.current.selectionKey;
   const textBoundaryChanged =
-    boundary.current.multiple !== multiple || (!multiple && boundary.current.selectionKey !== selectedKey);
+    boundary.current.multiple !== multiple ||
+    (!multiple && boundary.current.selectionKey !== selectedKey && !clearedByEdit);
   const inputText = textBoundaryChanged ? (multiple ? '' : (selected[0]?.title ?? '')) : text;
 
   useIsomorphicLayoutEffect(() => {
@@ -206,7 +211,13 @@ export function EntityPicker({
     const modeChanged = previous.multiple !== multiple;
     const selectionChanged = previous.selectionKey !== selectedKey;
     const disabledChanged = previous.disabled !== isDisabled;
-    const singleSelectionChanged = selectionChanged && (!multiple || !previous.multiple);
+    const singleSelectionChanged = selectionChanged && (!multiple || !previous.multiple) && !clearedByEdit;
+    if (clearedByEdit) {
+      if (pending.current) pending.current.selectionKey = selectedKey;
+      setResults((current) => ({ ...current, selectionKey: selectedKey }));
+      setChoice(null);
+    }
+    if (selectionChanged || modeChanged) replacing.current = null;
 
     // Disabling/re-enabling and single selection changes retire any query that belonged to the old workflow.
     // Re-enabling keeps the person's draft; they can continue typing to admit a fresh query.
@@ -220,7 +231,7 @@ export function EntityPicker({
         selectionKey: multiple ? '' : selectedKey,
       });
     }
-    if (modeChanged || (!multiple && selectionChanged)) {
+    if (modeChanged || (!multiple && singleSelectionChanged)) {
       preserveClosingDraft.current = false;
       setText(multiple ? '' : selectedTitle);
       setChoice((current) => (!modeChanged && current?.key === selectedKey ? current : null));
@@ -231,7 +242,7 @@ export function EntityPicker({
     }
 
     boundary.current = { multiple, disabled: isDisabled, selectionKey: selectedKey };
-  }, [cancel, isDisabled, multiple, open, selectedKey, selectedTitle]);
+  }, [cancel, clearedByEdit, isDisabled, multiple, open, selectedKey, selectedTitle]);
 
   const run = (typed: string, wait: number) => {
     cancel();
@@ -373,6 +384,7 @@ export function EntityPicker({
               namesakes.has(value[0].id) ? { key: selectionKey(value), peers: resultPeers.get(value[0].id) } : null,
             );
           }
+          replacing.current = null;
           change(value);
         }}
         inputValue={inputText}
@@ -390,6 +402,29 @@ export function EntityPicker({
               setText(typed);
               setResults({ phase: 'idle', query: '', items: [], multiple, selectionKey: selectedKey });
             }
+            return;
+          }
+          // Base UI emits a clear itself when the user empties the field. A direct replacement
+          // (typing over a selection, paste or IME commit) need never pass through an empty input.
+          if (
+            details.reason === 'input-change' &&
+            typed &&
+            !multiple &&
+            !preserveSelectionOnSearch &&
+            selected.length &&
+            typed !== selectedTitle &&
+            replacing.current !== selectedKey
+          ) {
+            replacing.current = selectedKey;
+            change([]);
+          }
+          // A caller can keep an explicit selection while looking for another item, or decline a
+          // change. On dismissal reflect the actual selection instead of leaving a blank input.
+          if (!multiple && selected.length && details.reason === 'input-clear' && !typed && !singleValue) {
+            cancel();
+            replacing.current = null;
+            setText(selectedTitle);
+            setResults({ phase: 'idle', query: '', items: [], multiple, selectionKey: selectedKey });
             return;
           }
           setText(typed);

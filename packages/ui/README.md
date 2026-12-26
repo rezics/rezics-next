@@ -826,7 +826,9 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
-- Escape closes the results and aborts a pending search.
+- Editing a single selection clears the submitted choice immediately, including when a paste replaces
+  the whole name. Keep the draft query so that someone can finish searching. Escape closes the list and
+  aborts pending work. A cleared field cannot submit a previously chosen subject.
 - Each result shows a small cover, the title, type and year. Only matching rows need a short reference.
   The option is one selection target. A single selection keeps the distinguishing facts beside the field,
   where its reference can be copied. Multiple selections compare their visible rows. Keep type labels
@@ -834,7 +836,8 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
   The cover uses `Cover` at `xs` with one frame ratio for the list.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
 - `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
-  provide an explicit remove action. In multiple mode, the remove buttons return to the Tab order when the
+  keep the committed object visible beside the query and provide a way to replace or remove it. Dismissing
+  the search returns to that title. In multiple mode, the remove buttons return to the Tab order when the
   results popup closes.
 - An empty answer says nothing matches the text. A failed search says so in words and offers Try again. While a search is running the earlier results stay but cannot be chosen.
 - Long result and selected titles wrap to at most two lines; type metadata clips to one line. Status text wraps,

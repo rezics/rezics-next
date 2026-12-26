@@ -315,6 +315,40 @@ export const SelectWithKeyboard: Story = {
   },
 };
 
+function ReplaceSelection(args: EntityPickerProps) {
+  const [value, setValue] = useState<readonly EntityPickerSubject[]>([catalogue[0]!]);
+  return (
+    <div className="grid gap-4">
+      <EntityPicker {...args} value={value} onValueChange={setValue} />
+      <Button type="button" disabled={!value.length}>
+        Review choice
+      </Button>
+    </div>
+  );
+}
+
+export const EditSingleChoice: Story = {
+  name: 'Change a selection before reviewing',
+  render: (args) => <ReplaceSelection {...args} />,
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const input = canvas.getByRole<HTMLInputElement>('combobox');
+    const review = canvas.getByRole('button', { name: 'Review choice' });
+    await expect(review).toBeEnabled();
+    // A replacement can arrive in one edit without passing through an empty value.
+    await userEvent.type(input, 'Thur', { initialSelectionStart: 0, initialSelectionEnd: input.value.length });
+    await enabled(/Thursday Next/);
+    await expect(review).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(input).toHaveValue(''));
+    await expect(review).toBeDisabled();
+    await userEvent.type(input, 'Thur');
+    await choose(/Thursday Next/);
+    await waitFor(() => expect(input).toHaveValue('Thursday Next'));
+    await expect(review).toBeEnabled();
+  },
+};
+
 export const SelectSeveral: Story = {
   args: { multiple: true, onValueChange: fn() },
   async play({ canvasElement, args }) {

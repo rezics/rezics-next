@@ -139,7 +139,7 @@ function ItemTargetControl({
               const item = items[0];
               if (item && item.types.some((type) => definition.targets?.includes(type)))
                 setValue({ type: 'value', content: item.id }, item);
-              else if (!item) setValue({ type: 'somevalue' });
+              else if (!item) setValue({ type: 'value', content: '' });
             }}
           />
         </Field>
