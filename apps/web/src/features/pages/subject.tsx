@@ -102,6 +102,7 @@ import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } fr
 import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
+import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
@@ -987,6 +988,18 @@ export function SubjectPage({
     overview && !page.account && read && !read.account && releasedDefinitions
       ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale)
       : undefined;
+  const ratingTarget =
+    overview &&
+    read &&
+    !page.account &&
+    !read.account &&
+    page.subject === read.subject.id &&
+    page.catalogue?.state === 'released' &&
+    page.catalogue.type === read.subject.type &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm) &&
+    (!page.context || page.context.id === read.subject.context)
+      ? { id: read.subject.id, title: subjectPageTitle(page, locale), realm }
+      : undefined;
   const softwareHistoryHref =
     softwareFacts?.kind === 'application' && read && !tabs && page.views?.includes('releases')
       ? contextHref(
@@ -1008,7 +1021,14 @@ export function SubjectPage({
         realm={realm}
       />
     ) : softwareFacts?.kind === 'release' ? (
-      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} returnTo={readingOrigin} />
+      <>
+        <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} returnTo={readingOrigin} />
+        {ratingTarget && read?.subject.type === 'rezics:SoftwareRelease' && (
+          <ReleaseRatings
+            target={{ ...ratingTarget, type: read.subject.type, facts: softwareRatingFacts(softwareFacts, locale) }}
+          />
+        )}
+      </>
     ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -1262,6 +1282,30 @@ export function SubjectPage({
         )}
       </>
     );
+  const editionRating =
+    ratingTarget &&
+    literarySubject?.type === 'bf:Instance' &&
+    literarySubject.id === ratingTarget.id &&
+    read &&
+    literaryDefinitions &&
+    literaryCatalogue?.digest &&
+    literaryGrain(literarySubject.type, literaryDefinitions) === 'edition' ? (
+      <ReleaseRatings
+        target={{
+          ...ratingTarget,
+          type: literarySubject.type,
+          facts: editionRatingFacts({
+            subject: literarySubject,
+            related: read.related,
+            definitions: literaryDefinitions,
+            directions: literaryCatalogue.directions,
+            digest: literaryCatalogue.digest,
+            reader: publicationReader,
+            locale,
+          }),
+        }}
+      />
+    ) : null;
   const citationExport =
     overview &&
     read &&
@@ -2885,6 +2929,7 @@ export function SubjectPage({
                 </div>
               ) : readingOverview ? (
                 <BookOverviewSections>
+                  {editionRating}
                   {bookParts ? (
                     <>
                       {aboutArticle}
@@ -3176,7 +3221,10 @@ export function SubjectPage({
   return (
     <ReviewSummarySelection.Provider value={reviewSummary}>
       <AboutPostProvider value={introduction}>
-        {workVisit && page.context?.population.kind !== 'realm' ? (
+        {workVisit &&
+        !bookEdition &&
+        read?.subject.type !== 'rezics:SoftwareRelease' &&
+        page.context?.population.kind !== 'realm' ? (
           <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
         ) : (
           readingSurface

@@ -7,7 +7,8 @@ import { audienceLabel } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
 import { voteDisplayNumber } from '../../ratings/question-contract';
-import { activeWorkQuestion } from '../../ratings/work-sources-config';
+import { activeRealmQuestion, type ReleaseRatingType } from '../../ratings/work-sources-config';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
 import { RatingControlView } from './rating-control';
@@ -16,7 +17,12 @@ import type { RatingControlContext } from './subject-ratings-view';
 import type { WorkRatingSource } from './work-rating-sources';
 import { workQuestionVote, type WorkQuestionRequest, type WorkQuestionResult } from './work-question-vote';
 
-type Props = { source: WorkRatingSource; title: string; population: string };
+type Props = {
+  source: WorkRatingSource;
+  title: string;
+  population: string;
+  release?: { type: ReleaseRatingType; onLock: (locked: boolean) => void; refresh: () => void };
+};
 type Answer = { units: number; revision: number; audience: 'public' | 'private' } | { units: null };
 const triggerStyle = 'ui-control h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere';
 
@@ -31,7 +37,12 @@ export function WorkQuestionAnswer({
   const session = useSession();
   const { id, question, figure } = props.source;
   const { binding, locale } = control;
-  if (figure.population !== id || !activeWorkQuestion(question, id)) return null;
+  if (
+    figure.population !== id ||
+    props.source.answerTarget !== control.subjectId ||
+    !activeRealmQuestion(question, id, props.release ? 'release' : 'work')
+  )
+    return null;
   const label = m.work_rating_answer({}, { locale: locale as never });
   if (session.state === 'signed-out' && control.session === 'signed-out')
     return (
@@ -62,6 +73,7 @@ export function WorkQuestionAnswer({
     <AnswerDialog
       key={JSON.stringify([
         binding.key,
+        props.release?.type,
         id,
         question.id,
         question.revision,
@@ -77,6 +89,7 @@ export function WorkQuestionAnswer({
 }
 
 function AnswerDialog({
+  release,
   source,
   title,
   population,
@@ -105,10 +118,16 @@ function AnswerDialog({
   const [original, setOriginal] = useState<WorkQuestionRequest>();
   const [reading, setReading] = useState<RatingAnswerRecovery>({ kind: 'idle' });
   useLayoutEffect(() => () => active.current?.abort(), []);
+  const lock = release?.onLock;
+  useLayoutEffect(() => {
+    lock?.(pending || !!original);
+    return () => lock?.(false);
+  }, [lock, pending, original]);
   useLayoutEffect(() => {
     if (confirm) cancelClear.current?.focus();
   }, [confirm]);
   const address: WorkQuestionRequest = {
+    ...(release ? { releaseType: release.type } : {}),
     subjectId,
     questionId: question.id,
     meaning: question.meaning ?? question.canonicalLabel ?? question.label,
@@ -164,7 +183,8 @@ function AnswerDialog({
     setAnswer(current);
     if (result.kind === 'acknowledged') {
       void client.invalidateQueries({ queryKey: ['own-votes', binding.reader] });
-      void client.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
+      if (release) release.refresh();
+      else void client.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
       if (!current) setNotice(m.library_my_ratings_readback_unavailable({}, options));
       else if (
         change &&
@@ -244,6 +264,9 @@ function AnswerDialog({
       >
         {open && (
           <div className="min-w-0 space-y-3 pb-2 wrap-anywhere">
+            {release && (
+              <ResourceIdentifier label={m.draft_preview_subject_id({}, options)} value={subjectId} locale={locale} />
+            )}
             {question.meaning && question.meaning !== question.label && (
               <p className="text-sm text-muted-foreground">{question.meaning}</p>
             )}
