@@ -65,7 +65,7 @@ const inspect: Story['play'] = async ({ canvasElement }) => {
   const fullText = within(details).getByText(new RegExp(end, 'u'));
   await expect(title.getAttribute('href')).toContain(`/threads/${thread.id}/`);
   await expect(fullText).not.toBeVisible();
-  await expect(summary).toHaveTextContent(m.subject_summary_expand());
+  await expect(summary).toHaveTextContent(m.disclosure_show_more());
   await userEvent.click(summary);
   await expect(fullText).toBeVisible();
   await expect(preview).not.toBeVisible();

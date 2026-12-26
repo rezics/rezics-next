@@ -1,5 +1,6 @@
 import { CheckIcon, EllipsisIcon } from 'lucide-react';
 import {
+  Children,
   createContext,
   useContext,
   useId,
@@ -7,6 +8,7 @@ import {
   useSyncExternalStore,
   type ComponentProps,
   type ComponentType,
+  type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
   type PointerEventHandler,
@@ -43,6 +45,7 @@ import { ProgressRow } from './progress-row.tsx';
 export type CoverDensity = 'small' | 'medium' | 'large';
 const densityCoverSizes = { small: 'sm', medium: 'md', large: 'lg' } as const;
 const DensityContext = createContext<CoverDensity | undefined>(undefined);
+const DiscoveryContext = createContext<'single' | 'row' | undefined>(undefined);
 
 const RatioContext = createContext<CoverRatio | undefined>(undefined);
 
@@ -179,6 +182,8 @@ export function CoverCard({
   const ratio = useContext(RatioContext);
   const { density, maxBlockSize } = useCoverTileLayout(densityProp);
   const small = density === 'small';
+  const discovery = useContext(DiscoveryContext);
+  const single = discovery === 'single';
   const listPresentation = listPresentationForCover(cover.subject, cover.listPresentation);
   const Link = link ?? 'a';
   const credit = essentialCredit != null;
@@ -187,7 +192,12 @@ export function CoverCard({
     ? 'block text-base leading-snug font-medium wrap-anywhere'
     : coverControls
       ? 'block w-full text-center text-sm leading-snug font-medium wrap-anywhere'
-      : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
+      : discovery
+        ? cn(
+            'block w-full font-semibold text-balance wrap-anywhere',
+            single ? 'text-start text-base' : 'text-center text-sm @md:text-base',
+          )
+        : 'block w-full justify-center text-center text-xs leading-snug font-semibold wrap-anywhere';
   const caption = compactTitle ? (
     <span className={cn('line-clamp-2', !coverControls && 'min-h-[2lh]')}>{title}</span>
   ) : (
@@ -202,7 +212,7 @@ export function CoverCard({
       {...(ratio ? { ratio } : {})}
       decorative
       frameClassName="bg-transparent ring-0"
-      className={`w-full self-center ${independentControlsClassName}`}
+      className={cn('w-full self-center', single && 'max-w-[32%]', independentControlsClassName)}
     />
   );
   const previewRatio = ratio ?? cover.ratio;
@@ -257,8 +267,15 @@ export function CoverCard({
       onPointerDown={onPointerDown}
       data-slot="cover-card"
       className={cn(
-        'flex min-w-0 text-foreground focus-within:ring-2 focus-within:ring-ring',
-        credit ? (small ? 'items-center gap-3' : 'items-start gap-4') : 'h-full flex-col',
+        'flex min-w-0 text-foreground',
+        !discovery && 'focus-within:ring-2 focus-within:ring-ring',
+        credit
+          ? small
+            ? 'items-center gap-3'
+            : 'items-start gap-4'
+          : single
+            ? 'items-center gap-4'
+            : 'h-full flex-col',
       )}
     >
       {credit ? (
@@ -325,7 +342,20 @@ export function CoverCard({
       {badge != null && <div className="pointer-events-none absolute top-2 right-2 z-10">{badge}</div>}
       <div
         data-slot="cover-card-text"
-        className={`flex min-w-0 flex-1 flex-col ${credit ? (small ? 'gap-0.5' : 'gap-2') : coverControls ? 'gap-0 pt-1.5 pb-4' : 'gap-1 p-2'}`}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          credit
+            ? small
+              ? 'gap-0.5'
+              : 'gap-2'
+            : coverControls
+              ? 'gap-0 pt-1.5 pb-4'
+              : single
+                ? 'gap-2'
+                : discovery
+                  ? 'gap-1 pt-2'
+                  : 'gap-1 p-2',
+        )}
       >
         <ContentItemHeading
           level={headingLevel}
@@ -346,7 +376,13 @@ export function CoverCard({
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.
-              className={`${titleClass} static! before:bg-transparent outline-none ${credit ? 'hover:text-destination focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
+              className={cn(
+                titleClass,
+                'static! before:bg-transparent outline-none',
+                credit && 'hover:text-destination focus-visible:outline-2 focus-visible:outline-ring',
+                discovery &&
+                  'scroll-my-28 underline-offset-4 hover:underline focus-visible:underline focus-visible:after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring',
+              )}
             >
               {caption}
             </ContentItemTitleLink>
@@ -355,7 +391,12 @@ export function CoverCard({
         {secondaryContent != null && (
           <div
             data-slot="cover-card-secondary"
-            className={`min-w-0 text-center text-[11px] leading-4 text-muted-foreground whitespace-normal wrap-anywhere empty:hidden ${independentControlsClassName}`}
+            className={cn(
+              'min-w-0 text-muted-foreground whitespace-normal wrap-anywhere empty:hidden',
+              discovery ? 'text-[13px] leading-snug text-pretty @md:text-sm' : 'text-[11px] leading-4',
+              single ? 'text-start text-sm' : 'text-center',
+              independentControlsClassName,
+            )}
           >
             {secondaryContent}
           </div>
@@ -455,6 +496,38 @@ const coverRowDensityClasses: Record<CoverDensity, string> = {
 };
 const coverRowContainerClasses =
   'gap-3 @md:gap-4 [&>*]:basis-[44%] @md:[&>*]:basis-[calc((100%_-_2rem)/3)] @xl:[&>*]:basis-[calc((100%_-_3rem)/4)] @3xl:[&>*]:basis-[calc((100%_-_4rem)/5)] @5xl:[&>*]:basis-[calc((100%_-_5rem)/6)]';
+const discoveryClasses = [
+  'gap-3 @md:gap-4 @4xl:gap-6 [scrollbar-width:none]',
+  '[&>*]:basis-[calc((100%_-_1.5rem)/3)] @md:[&>*]:basis-[calc((100%_-_2rem)/3)]',
+  '@xl:[&>*]:basis-[calc((100%_-_3rem)/4)] @3xl:[&>*]:basis-[calc((100%_-_4rem)/5)]',
+  '@4xl:[&>*]:basis-[calc((100%_-_6rem)/5)] @5xl:[&>*]:basis-[calc((100%_-_7.5rem)/6)]',
+  '[&>:only-child]:basis-full',
+];
+
+/** A history return may deliberately suppress page scrolling. Reveal the whole card within this row only. */
+function revealFocusedCover({ currentTarget: row, target }: FocusEvent<HTMLDivElement>) {
+  if (target === row) return;
+  const item = Array.from(row.children).find((child) => child.contains(target));
+  if (!item) return;
+  const { left, right } = item.getBoundingClientRect();
+  const bounds = row.getBoundingClientRect();
+  const delta = left < bounds.left - 1 ? left - bounds.left : right > bounds.right + 1 ? right - bounds.right : 0;
+  if (delta) row.scrollBy({ left: delta, behavior: 'instant' });
+}
+
+function moveAmongCovers(event: KeyboardEvent<HTMLDivElement>) {
+  const row = event.currentTarget;
+  if (event.target === row) return scrollToCoverRowEdge(event);
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const links = Array.from(row.querySelectorAll<HTMLAnchorElement>('a[data-slot="cover-card-title"][href]'));
+  const index = links.findIndex((link) => link === event.target);
+  if (index < 0) return;
+  const direction = getComputedStyle(row).direction === 'rtl' ? -1 : 1;
+  const next = { ArrowLeft: index - direction, ArrowRight: index + direction, Home: 0, End: links.length - 1 };
+  if (!Object.hasOwn(next, event.key)) return;
+  event.preventDefault();
+  links[next[event.key as keyof typeof next]]?.focus();
+}
 
 function scrollToCoverRowEdge(event: KeyboardEvent<HTMLDivElement>) {
   const row = event.currentTarget;
@@ -485,45 +558,68 @@ export function CoverRow({
   density = 'medium',
   layout = 'density',
   navigation,
+  heading,
   children,
 }: {
   ratio: CoverRatio;
   label: string;
-  role?: 'region' | 'group';
+  role?: 'region' | 'group' | 'list';
   density?: CoverDensity;
-  layout?: 'density' | 'container';
+  layout?: 'density' | 'container' | 'discovery';
   navigation?: CoverRowNavigation;
+  heading?: ReactNode;
   children: ReactNode;
 }) {
   const rowId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
+  const discovery = layout === 'discovery';
   const row = (
     <div
       ref={rowRef}
       role={role}
       aria-label={label}
-      tabIndex={0}
+      tabIndex={discovery ? undefined : 0}
       data-slot="cover-row"
       id={navigation ? rowId : undefined}
-      onKeyDown={scrollToCoverRowEdge}
+      onKeyDown={discovery ? moveAmongCovers : scrollToCoverRowEdge}
+      onFocusCapture={discovery ? revealFocusedCover : undefined}
       className={cn(
         'flex min-w-0 snap-x snap-mandatory overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:outline-ring [&>*]:min-w-0 [&>*]:shrink-0 [&>*]:snap-start',
         coverRadius,
-        layout === 'container' ? coverRowContainerClasses : ['gap-2', coverRowDensityClasses[density]],
+        discovery
+          ? discoveryClasses
+          : layout === 'container'
+            ? coverRowContainerClasses
+            : ['gap-2', coverRowDensityClasses[density]],
       )}
     >
-      {children}
+      {discovery ? (
+        <DiscoveryContext.Provider value={Children.count(children) === 1 ? 'single' : 'row'}>
+          {children}
+        </DiscoveryContext.Provider>
+      ) : (
+        children
+      )}
     </div>
   );
-  const controls = navigation && <CoverRowControls {...navigation} rowRef={rowRef} rowId={rowId} />;
+  const controls = navigation && (
+    <CoverRowControls {...navigation} rowRef={rowRef} rowId={rowId} hideWhenFit={discovery} />
+  );
   return (
     <RatioContext.Provider value={ratio}>
       <DensityContext.Provider value={density}>
-        {navigation || layout === 'container' ? (
-          <div className="@container min-w-0 space-y-2">
-            {navigation?.placement === 'before' && controls}
+        {heading || navigation || layout !== 'density' ? (
+          <div className={cn('@container min-w-0', heading ? 'space-y-4' : 'space-y-2')}>
+            {heading ? (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                {heading}
+                {controls}
+              </div>
+            ) : (
+              navigation?.placement === 'before' && controls
+            )}
             {row}
-            {navigation && navigation.placement !== 'before' && controls}
+            {!heading && navigation && navigation.placement !== 'before' && controls}
           </div>
         ) : (
           row

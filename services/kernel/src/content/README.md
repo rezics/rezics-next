@@ -934,6 +934,11 @@ Accounts summary batch supplies at most 20 current identities with its own final
 omits `author`; withheld or empty text omits `excerpt`. No author IDs, ratings or per-row enrichment are added.
 Excerpts collapse native document whitespace and count at most 160 Unicode code points, stopping before a
 whole grapheme would exceed the cap. Home uses these fields without a second content or identity request.
+Selected creative works can add [work recommendations](../../../../docs/feeds.md#work-recommendations).
+`prepareFeedRecommendations` combines current author and artwork observations with the exact About revision
+using the shared Post publication reader. Body checks include the selected work in the revision's Subject IDs.
+Only the requested revision can supply a body. An unavailable optional field leaves the work and its actions usable.
+
 The [feed contract](../../../../docs/feeds.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.
 Decision: mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: ['upvote', 'downvote']}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.

@@ -1,5 +1,5 @@
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
-import type { ReactNode } from 'react';
+import { Suspense, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 
@@ -8,18 +8,21 @@ export function ContentPreviewDisclosure({
   preview,
   children,
   locale,
+  onOpenChange,
 }: {
   preview?: ReactNode;
   children: ReactNode;
   locale: string;
+  onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const options = { locale: locale as Locale };
   return (
     <NativeTextDisclosure
       data-slot="content-preview-disclosure"
       preview={preview}
-      moreLabel={m.subject_summary_expand({}, options)}
-      lessLabel={m.subject_summary_collapse({}, options)}
+      onOpenChange={onOpenChange}
+      moreLabel={m.disclosure_show_more({}, options)}
+      lessLabel={m.disclosure_show_less({}, options)}
     >
       {children}
     </NativeTextDisclosure>
@@ -40,18 +43,32 @@ function teaserEnd(text: string) {
   return end;
 }
 
-/** Expands only the supplied text. A row's title remains the destination for the full post. */
-export function TextContentPreview({ text, locale, className }: { text: string; locale: string; className: string }) {
+/** A selected rich body is opened only on demand and retired when the reader closes it. */
+export function TextContentPreview({
+  text,
+  locale,
+  className,
+  language,
+  expanded,
+}: {
+  text: string;
+  locale: string;
+  className: string;
+  language?: string | undefined;
+  expanded?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
   const end = teaserEnd(text);
   const paragraph = (value: string) => (
-    <p className={className} data-feed-card-preview>
+    <p className={className} data-feed-card-preview lang={language}>
       <bdi>{value}</bdi>
     </p>
   );
-  if (end === text.length) return paragraph(text);
+  if (!expanded && end === text.length) return paragraph(text);
+  const preview = end > 0 ? paragraph(`${text.slice(0, end).trimEnd()}${end < text.length ? '…' : ''}`) : null;
   return (
-    <ContentPreviewDisclosure locale={locale} preview={end > 0 ? paragraph(`${text.slice(0, end).trimEnd()}…`) : null}>
-      {paragraph(text)}
+    <ContentPreviewDisclosure locale={locale} preview={preview} onOpenChange={expanded ? setOpen : undefined}>
+      {expanded ? open && <Suspense fallback={preview}>{expanded}</Suspense> : paragraph(text)}
     </ContentPreviewDisclosure>
   );
 }

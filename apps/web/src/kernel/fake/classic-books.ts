@@ -143,7 +143,6 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
     ...read,
     subject: {
       ...read.subject,
-      descriptions: {},
       statements: {
         ...read.subject.statements,
         [property.id]: documents.map((document) => ({

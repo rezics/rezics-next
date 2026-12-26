@@ -21,6 +21,7 @@ import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
 import { subjectIntroduction } from '../../subject/about-selection';
+import { originalLanguage } from '../../subject/language';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../catalogue/game-reader/model';
@@ -1895,7 +1896,10 @@ export function SubjectPage({
       ) : null}
     </>
   );
-  const gameDescription = readingDomain === 'game' && read ? pageText(read.subject.descriptions, locale) : undefined;
+  const gameDescription =
+    readingDomain === 'game' && read
+      ? pickText(read.subject.descriptions, locale, originalLanguage(read.subject))
+      : undefined;
   const benchmarkEntry = overview && !framed && read && !page.account && !read.account && (
     <SubjectBenchmarkEntry subjectId={read.subject.id} subjectType={read.subject.type} locale={locale} />
   );
@@ -1982,9 +1986,14 @@ export function SubjectPage({
             />
           ),
           summary: gameDescription?.text ? (
-            <DescriptionPassage book text={gameDescription.text} language={gameDescription.lang} locale={locale} />
+            <DescriptionPassage
+              book
+              text={gameDescription.text}
+              language={gameDescription.lang ?? undefined}
+              locale={locale}
+            />
           ) : peopleFamily ? (
-            <PeopleProfileContext descriptions={read.subject.descriptions} locale={locale} detailsHref={profileDetails}>
+            <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (

@@ -6,6 +6,7 @@ export type SubjectSummary = {
   type: string;
   types?: readonly string[];
   label?: { value: string; language: string } | string | null;
+  description?: { value: string; language: string };
   cover?: CoverSummary | null;
 } | null;
 

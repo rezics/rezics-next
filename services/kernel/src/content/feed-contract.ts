@@ -180,9 +180,40 @@ export const FeedSubjectReactionsSchema = t.Object(
   closed,
 );
 export type FeedSubjectReactions = Static<typeof FeedSubjectReactionsSchema>;
+const introductionText = t.String({ minLength: 1, maxLength: 160 });
+const introduction = t.Union([
+  t.Object({ language: t.String(), text: introductionText }, closed),
+  t.Object(
+    {
+      language: t.String(),
+      text: t.Optional(introductionText),
+      revision: t.Object({ postId: uuid, revisionId: uuid }, closed),
+    },
+    closed,
+  ),
+]);
 function feedSubjectSummary() {
   return memoizedValue(feedSubjectSummary, () =>
-    t.Object({ ...SubjectSummarySchema.properties, subjectReactions: t.Optional(FeedSubjectReactionsSchema) }, closed),
+    t.Object(
+      {
+        ...SubjectSummarySchema.properties,
+        subjectReactions: t.Optional(FeedSubjectReactionsSchema),
+        authors: t.Optional(
+          t.Array(
+            t.Object(
+              {
+                id: uuid,
+                label: t.Object({ value: t.String(), language: t.String() }, closed),
+              },
+              closed,
+            ),
+            { minItems: 1, maxItems: 3 },
+          ),
+        ),
+        about: t.Optional(introduction),
+      },
+      closed,
+    ),
   );
 }
 

@@ -1,3 +1,4 @@
+import { coverCrop } from '../media/cover-crop';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../session/reading-policy';
@@ -28,6 +29,7 @@ const subject: v.GenericSchema<NativeSubject> = v.strictObject({
   type: v.string(),
   types: v.array(v.string()),
   label: v.nullable(v.strictObject({ value: v.string(), language: v.string() })),
+  description: v.exactOptional(v.strictObject({ value: v.string(), language: v.string() })),
   creativeWork: v.boolean(),
   cover: v.nullable(
     v.strictObject({
@@ -36,6 +38,7 @@ const subject: v.GenericSchema<NativeSubject> = v.strictObject({
       height: positiveInteger,
       placeholder: v.strictObject({ thumbhash: v.string(), color: v.string() }),
       variants: v.array(v.strictObject({ format: v.picklist(['avif', 'webp']), width: positiveInteger })),
+      ...coverCrop,
       focalPoint: v.nullable(v.strictObject({ x: v.pipe(v.number(), v.finite()), y: v.pipe(v.number(), v.finite()) })),
       credit: v.strictObject({
         rightsHolder: v.string(),

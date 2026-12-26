@@ -237,7 +237,10 @@ export function ResultRow({
   const subjectLink =
     subjectHrefFor?.({ id: hit.id, label: title }) ?? subjectHref({ id: hit.id, label: title }, locale).href;
   const typeName = localizedLabel(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
-  const description = localizedLabel(hit.descriptions ?? {}, locale);
+  const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
+  const description = selected
+    ? { text: selected.value, lang: selected.language }
+    : localizedLabel(hit.descriptions ?? {}, locale);
   const dateFact = resultDateFact(hit.facts, yearProperties);
   const date = dateFact?.date;
   const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);

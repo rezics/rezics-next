@@ -31,13 +31,15 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
   const author = 'author' in summary ? summary.author : undefined;
   const target = 'reviewContext' in summary ? summary.reviewContext?.target : undefined;
   const excerpt =
-    'excerpt' in summary
-      ? summary.excerpt
-      : 'description' in summary
-        ? summary.description
-        : 'summary' in summary
-          ? summary.summary
-          : undefined;
+    'label' in summary
+      ? (summary.about?.text ?? summary.description?.value)
+      : 'excerpt' in summary
+        ? summary.excerpt
+        : 'description' in summary
+          ? summary.description
+          : 'summary' in summary
+            ? summary.summary
+            : undefined;
   return {
     id,
     source,
@@ -54,6 +56,15 @@ function card({ id, source, key, occurredAt, summary, destination }: FeedItem) {
     ...('label' in summary && summary.label ? { language: summary.label.language } : {}),
     ...('kind' in summary ? { threadKind: summary.kind } : {}),
     ...(author ? { author: { displayName: preview(author.displayName, 96), handle: author.handle } } : {}),
+    ...('label' in summary && summary.authors?.length
+      ? {
+          authors: summary.authors.map(({ id, label }) => ({
+            id,
+            name: preview(label.value, 96),
+            language: label.language,
+          })),
+        }
+      : {}),
     ...(excerpt != null ? { excerpt: preview(excerpt) } : {}),
     ...(target?.state === 'available'
       ? { reviewedSubject: { id: target.subject.id, title: preview(target.subject.label?.value, 160) } }

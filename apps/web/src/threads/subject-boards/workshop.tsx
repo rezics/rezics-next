@@ -211,7 +211,7 @@ export function Workshop({
                             ? {
                                 ...i,
                                 style: styleChange(i.style ?? {}, {
-                                  artwork: undefined,
+                                  artworkStatement: undefined,
                                   upload,
                                   x: undefined,
                                   y: undefined,

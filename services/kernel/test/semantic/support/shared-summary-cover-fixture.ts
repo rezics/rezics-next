@@ -24,7 +24,10 @@ export async function coverSetupRetrySeconds(response: Response): Promise<number
   if (response.status !== 429) return;
   const retryAfter = response.headers.get('retry-after');
   if (!retryAfter || !/^(?:[1-9]|[1-5]\d|60)$/.test(retryAfter)) return;
-  const problem = (await response.clone().json().catch(() => undefined)) as ObjectValue | undefined;
+  const problem = (await response
+    .clone()
+    .json()
+    .catch(() => undefined)) as ObjectValue | undefined;
   if (problem?.code === 'rate_limited' && problem.retryable === true && problem.effect_status === 'not_applied')
     return Number(retryAfter);
 }
@@ -270,8 +273,12 @@ export async function createSharedSummaryCoverFixture() {
       ids: readonly string[],
       languages: readonly string[] = [],
       maySeeCover?: SummaryReaderDependencies['maySeeCover'],
+      coverAspectRatio?: number,
     ) {
-      return readSubjectSummaries({ ...dependencies(), ...(maySeeCover ? { maySeeCover } : {}) }, ids, { languages });
+      return readSubjectSummaries({ ...dependencies(), ...(maySeeCover ? { maySeeCover } : {}) }, ids, {
+        languages,
+        ...(coverAspectRatio !== undefined && { coverAspectRatio }),
+      });
     }
     return {
       runtime,

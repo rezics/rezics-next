@@ -640,6 +640,10 @@ export const ChangeBookLanguage: Story = {
     await userEvent.click(language);
     await userEvent.click(canvas.getByRole('button', { name: languageName('zh-Hant', getLocale()) ?? 'zh-Hant' }));
     await expect(await canvas.findByRole('heading', { level: 1, name: '紅樓夢' })).toBeVisible();
+    await expect(canvas.getByText(classicBook(frontPageClassic).descriptions['zh-Hant']!)).toHaveAttribute(
+      'lang',
+      'zh-Hant',
+    );
     const about = context.canvasElement.querySelector('[data-slot="subject-summary"]')!;
     await expect(about).toHaveTextContent(classicBook(frontPageClassic).synopsis['zh-Hant']!);
     await expect(about).not.toHaveTextContent(/English \(en\)|\(zh-Hant\)/);

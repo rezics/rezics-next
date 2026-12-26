@@ -1,3 +1,5 @@
+import { artworkAspectRatio } from '@rezics/composition/display';
+import { usableCoverVariants } from '@rezics/ui/cover';
 import { cn } from '@rezics/ui/utils';
 import { bookReadLink } from '../../books/reader/book-link';
 import { continueProgress } from '../../library/continue-source';
@@ -10,7 +12,7 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../th
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAccount, FeedCardByline, feedPostByline } from './card-attribution';
+import { FeedCardAccount, FeedCardByline, feedPostByline, WorkByline } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -58,9 +60,19 @@ export function homeFeedItemPresentation(
   const kind = feedCardKind(item);
   const conversation = item.destination.kind === 'thread' || item.destination.kind === 'post';
   const byline = feedPostByline(item, locale);
-  const visual = kind === 'collection' && !href ? undefined : FeedCardVisual({ item, title });
+  const recommendation = item.source !== 'continue' && workId !== undefined;
+  const cover = recommendation && 'label' in summary ? coverOf(summary) : null;
+  const ratio = cover && !cover.withheld ? artworkAspectRatio(cover) : undefined;
+  const wide = ratio !== undefined && ratio >= 1.25;
+  // Extreme artwork still fits inside an ordinary row. A withheld image keeps its compact reveal control.
+  const frame = ratio === undefined ? undefined : ratio < 0.5 ? '1:2' : ratio > 3 ? '3:1' : 'artwork';
+  const illustration =
+    (kind === 'collection' && !href) || (recommendation && !usableCoverVariants(cover?.variants).length)
+      ? undefined
+      : FeedCardVisual({ item, title, wide, frame });
+  const visual = wide ? undefined : illustration;
   const linkPreview =
-    href && !conversation && kind !== 'collection'
+    href && !conversation && !recommendation && kind !== 'collection'
       ? {
           title,
           lang: 'label' in summary ? summary.label?.language : undefined,
@@ -97,10 +109,12 @@ export function homeFeedItemPresentation(
     ...(leadWork ? { titleDataSlot: 'home-lead-work' } : {}),
     ...('label' in summary && summary.label?.language ? { titleLang: summary.label.language } : {}),
     railPlacement: 'below',
+    ...(recommendation && visual ? { previewPlacement: 'below' as const } : {}),
     className: cn(
       'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 wrap-anywhere sm:py-4 [&_[data-content-item-slot=title]]:text-pretty [&_[data-content-item-slot=title]]:font-bold',
       '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
       visual &&
+        !recommendation &&
         '@min-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-2 @min-[32rem]/content-item:[&_:has(>[data-content-item-slot=actions])]:col-auto',
       visual &&
         kind === 'collection' &&
@@ -111,7 +125,9 @@ export function homeFeedItemPresentation(
           '@max-[32rem]/content-item:[&_[data-content-item-slot=metadata]]:mt-0 ' +
           '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:col-span-full ' +
           '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:mt-0',
-      leadWork
+      recommendation && '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=title]]:line-clamp-4',
+      recommendation && visual && '@max-[22rem]/content-item:[&_[data-content-item-slot=title]]:text-lg',
+      leadWork && !recommendation
         ? 'sm:gap-x-5 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight @min-[32rem]/content-item:[&_[data-content-item-slot=title]]:text-[1.75rem]'
         : !conversation &&
             'sm:gap-x-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
@@ -120,6 +136,7 @@ export function homeFeedItemPresentation(
     context: (
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
         <FeedCardContext item={item} kind={kind} locale={locale} mixed={mixed} />
+        {recommendation && <WorkByline item={item} locale={locale} />}
         {conversation && (
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <FeedCardByline item={item} locale={locale} now={now} />
@@ -159,6 +176,7 @@ export function homeFeedItemPresentation(
     preview: (
       <>
         {(!publicOwner || href) && <FeedCardPreview key={origin?.key} item={item} locale={locale} />}
+        {wide && illustration}
         {kind === 'collection' && <HomeCollectionPreview item={item} locale={locale} />}
         {href && 'photos' in summary && summary.photos?.length ? (
           <div className="mt-2">

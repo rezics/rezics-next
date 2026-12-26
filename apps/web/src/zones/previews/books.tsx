@@ -50,7 +50,7 @@ const classicWorks = classics.works.map((work): SampleBookWork => {
     id: work.key,
     title: work.title.en,
     creator: work.author.label.en,
-    summary: work.synopsis.en,
+    summary: work.descriptions.en,
     subjectId: work.id,
     cover,
     intent: work.topics[0]!,

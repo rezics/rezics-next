@@ -1,4 +1,3 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,11 +6,12 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { InputGroup, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ChevronDown, ExternalLink } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
 import type { TermDraft } from './create-subject';
+import type { TermField } from './subject-terms';
 
 export function CatalogueNameLookup({ locale, name }: { locale: string; name: string }) {
   const o = { locale: locale as never };
@@ -106,6 +106,15 @@ export function CatalogueLanguageInput({
   );
 }
 
+// A Summary wraps visually, but pressing Enter must leave a reviewed sentence unchanged.
+function keepSentence(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+}
+
+function sentence(value: string) {
+  return value.replace(/[\r\n]+/g, ' ');
+}
+
 type Key = keyof TermDraft;
 type Feedback = {
   'aria-invalid'?: boolean | undefined;
@@ -121,7 +130,6 @@ export function CatalogueNameFields({
   onChange,
   feedback,
   nameLabel,
-  optionalLabel,
   lookup,
   additional,
   bounded = false,
@@ -132,7 +140,6 @@ export function CatalogueNameFields({
   onChange: (field: Key, value: string) => void;
   feedback: (id: string, field: Key) => Feedback;
   nameLabel?: string;
-  optionalLabel?: string | undefined;
   lookup?: ReactNode;
   additional?: boolean;
   bounded?: boolean;
@@ -156,9 +163,9 @@ export function CatalogueNameFields({
         ? m.catalogue_create_language_help({}, o)
         : field === 'aliases'
           ? m.catalogue_create_aliases_help({}, o)
-          : field === 'label'
-            ? lookup
-            : null;
+          : field === 'description'
+            ? m.catalogue_create_description_help({}, o)
+            : lookup;
     const described =
       [help && `${id}-help`, state['aria-describedby'], state.error && `${id}-error`].filter(Boolean).join(' ') ||
       undefined;
@@ -180,24 +187,26 @@ export function CatalogueNameFields({
             locale={locale}
             onChange={(tag) => onChange(field, tag)}
           />
-        ) : field === 'aliases' ? (
+        ) : field !== 'label' ? (
           <Textarea
             {...props}
-            className="min-h-11 text-base sm:text-sm"
+            className="min-h-16 text-base sm:text-sm"
+            maxLength={bounded && field === 'description' ? 250 : undefined}
             rows={2}
             lang={lang}
             dir="auto"
-            onChange={(e) => onChange(field, e.target.value)}
+            onKeyDown={field === 'description' ? keepSentence : undefined}
+            onChange={(e) => onChange(field, field === 'description' ? sentence(e.target.value) : e.target.value)}
           />
         ) : (
           <Input
             {...props}
             maxLength={bounded ? 250 : undefined}
-            required={bounded && field === 'label'}
+            required={bounded}
             className="min-w-0 text-base max-md:h-11 pointer-coarse:h-11 sm:text-sm"
             lang={lang}
             dir="auto"
-            aria-required={field === 'label' || undefined}
+            aria-required
             onChange={(e) => onChange(field, e.target.value)}
           />
         )}
@@ -210,13 +219,56 @@ export function CatalogueNameFields({
       </Field>
     );
   });
-  if (!optionalLabel) return <FormFields className="sm:gap-x-5">{fields}</FormFields>;
+  return <FormFields className="sm:gap-x-5">{fields}</FormFields>;
+}
+
+/** Editing an existing term and resolving a conflict use the same controls and limits. */
+export function TermReplacement({
+  id,
+  field,
+  language,
+  locale,
+  value,
+  invalid,
+  errorId,
+  onChange,
+}: {
+  id: string;
+  field: TermField;
+  language: string;
+  locale: string;
+  value: string;
+  invalid: boolean;
+  errorId: string | undefined;
+  onChange: (value: string) => void;
+}) {
+  const options = { locale: locale as never };
+  const helpId = `${id}-help`;
+  const props = {
+    id,
+    lang: language,
+    dir: 'auto',
+    value,
+    maxLength: field === 'aliases' ? undefined : 250,
+    'aria-invalid': invalid,
+    'aria-describedby': [field !== 'labels' && helpId, errorId].filter(Boolean).join(' ') || undefined,
+  };
+  if (field === 'labels')
+    return <Input {...props} className="min-w-0 scroll-mt-40" onChange={(event) => onChange(event.target.value)} />;
   return (
     <>
-      <FormFields className="sm:gap-x-5">{fields.slice(0, 2)}</FormFields>
-      <NativeDisclosure label={optionalLabel}>
-        <FormFields className="sm:gap-x-5">{fields.slice(2)}</FormFields>
-      </NativeDisclosure>
+      <Textarea
+        {...props}
+        className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-40 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+        rows={field === 'aliases' ? 3 : 2}
+        onKeyDown={field === 'descriptions' ? keepSentence : undefined}
+        onChange={(event) => onChange(field === 'descriptions' ? sentence(event.target.value) : event.target.value)}
+      />
+      <FieldDescription id={helpId}>
+        {field === 'aliases'
+          ? m.catalogue_terms_alias_limits({}, options)
+          : m.catalogue_create_description_help({}, options)}
+      </FieldDescription>
     </>
   );
 }

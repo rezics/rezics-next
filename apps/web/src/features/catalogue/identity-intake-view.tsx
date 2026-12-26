@@ -329,6 +329,15 @@ export function IdentityIntakePanel({
                       <h4 id={candidateId} lang={label.language} dir="auto" className="font-semibold">
                         {label.value}
                       </h4>
+                      {hit.summary?.description && (
+                        <p
+                          lang={hit.summary.description.language}
+                          dir="auto"
+                          className="max-w-prose text-sm wrap-anywhere"
+                        >
+                          {hit.summary.description.value}
+                        </p>
+                      )}
                       <p className="break-words text-sm text-muted-foreground">
                         {m.catalogue_create_type({}, options)}: {typeLabel}
                         {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}

@@ -32,6 +32,7 @@ import { m } from '../../paraglide/messages.js';
 import type { LinkProps } from './shared';
 import { CatalogueSecondary } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
+import { WorkShelf, workDescription } from './work-shelf';
 
 export function ExactEditionLink(props: LinkProps) {
   return <a {...props} />;
@@ -74,6 +75,7 @@ export function ItemCard({
   creditLinkLabel,
   openExactEdition = false,
   compactRow = false,
+  discovery = false,
   catalogue,
   inspect,
   showSources = true,
@@ -94,6 +96,7 @@ export function ItemCard({
   creditLinkLabel?: string | undefined;
   openExactEdition?: boolean;
   compactRow?: boolean;
+  discovery?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
   showSources?: boolean;
@@ -149,6 +152,7 @@ export function ItemCard({
   const software = exactEdition && item.summary?.type === gameReleaseType;
   const fit = software && item.release ? [...item.release.platforms, ...item.release.languages] : [];
   const TitleLink = link ?? (exactEdition ? ExactEditionLink : value.link);
+  const description = discovery ? workDescription(item.summary?.description, title) : null;
   const renderCard = (preview: boolean) =>
     credit ? (
       <QualifiedCredit
@@ -250,7 +254,9 @@ export function ItemCard({
         {...(item.label.lang ? { titleLang: item.label.lang } : {})}
         cover={cover}
         secondary={
-          !preview && catalogue?.context.state === 'ready' ? (
+          !preview && description ? (
+            description
+          ) : !preview && catalogue?.context.state === 'ready' ? (
             <CatalogueSecondary context={catalogue.context} title={title} value={value} />
           ) : notes.length ? (
             <MetaLine items={notes} />
@@ -307,6 +313,7 @@ export function CoverList({
   memberFacts,
   openExactEditions = false,
   compactRows = false,
+  discovery,
   memberCatalogue,
   creditRole,
   creditVisit,
@@ -329,6 +336,8 @@ export function CoverList({
   openExactEditions?: boolean;
   /** Keep identifying notes alongside a small cover in a list of related works or editions. */
   compactRows?: boolean;
+  /** Browse a bounded set of works, with the full list reachable from its heading. */
+  discovery?: { heading?: ReactNode } | undefined;
   /** Current native TypeList rows only; this public seam never carries personal state or actions. */
   memberCatalogue?: Readonly<Record<string, CatalogueRowContext>>;
   /** The current role heading. An unqualified credit still uses the same compact list. */
@@ -438,6 +447,7 @@ export function CoverList({
           : {})}
         openExactEdition={openExactEditions}
         compactRow={compactRows}
+        discovery={!!discovery}
         {...(memberCatalogue && Object.hasOwn(memberCatalogue, item.id) ? { catalogue: memberCatalogue[item.id] } : {})}
         {...(listPresentationFor ? { listPresentationFor } : {})}
         {...(facts ? { facts } : {})}
@@ -453,6 +463,7 @@ export function CoverList({
         key={key}
         role="listitem"
         id={visit?.rowId}
+        data-work={discovery && !item.gated ? item.id : undefined}
         data-statement={item.statement}
         {...(item.statement && visit?.holder
           ? { 'data-connection-statement': item.statement, 'data-connection-holder': visit.holder }
@@ -525,6 +536,13 @@ export function CoverList({
           </Button>
         )}
       </div>
+    );
+  }
+  if (discovery) {
+    return (
+      <WorkShelf key={visitIdentity} locale={value.locale} ratio={ratio} label={label} heading={discovery.heading}>
+        {cards}
+      </WorkShelf>
     );
   }
   if (compactRows) {

@@ -156,7 +156,7 @@ export const classicCatalogueBooks: ReviewItem[] = classicBooks.map((work) => ({
   id: work.id,
   type: 'schema:Book',
   labels: work.title,
-  description: work.synopsis.en ?? '',
+  description: work.descriptions.en ?? '',
   creator: { id: work.author.id, label: work.author.label.en ?? '' },
   year: work.year,
   color: '#584231',

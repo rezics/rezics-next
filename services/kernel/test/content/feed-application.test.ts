@@ -88,6 +88,7 @@ function ports(overrides: Partial<FeedApplicationPorts> = {}): FeedApplicationPo
       reactions: async (items) => ({ items }),
       reactionAdvice: async (items) => ({ items }),
       subjectReactions: async (items) => ({ items }),
+      prepareRecommendations: async () => undefined,
       followSupport: async (items) => ({ items }),
       preparePersonalActions: async () => undefined,
       reopenSelected: async (items) => items,

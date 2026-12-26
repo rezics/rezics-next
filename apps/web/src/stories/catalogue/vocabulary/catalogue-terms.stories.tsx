@@ -1,7 +1,7 @@
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectTermsPage } from '../../../features/catalogue/subject-terms-page';
 import { catalogueTermsFixture, termsSubjectId, type TermsScenario } from '../../../kernel/fake/catalogue-terms';
 import { m } from '../../../paraglide/messages.js';
@@ -89,6 +89,25 @@ export const EmptyLanguage: Story = {
     await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_terms_new_language() }), 'it');
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
     expect(await canvas.findByText(m.catalogue_terms_empty())).toBeVisible();
+  },
+};
+export const ReplaceSummary: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await fill(canvasElement, 'The Last Crossing');
+    const group = within(canvas.getByRole('group', { name: m.catalogue_create_description() }));
+    await chooseSelectValue(group.getByRole('combobox'), 'set');
+    const summary = group.getByRole('textbox');
+    await expect(summary).toHaveAccessibleDescription(m.catalogue_create_description_help());
+    await expect(summary).toHaveAttribute('lang', 'en');
+    await userEvent.clear(summary);
+    const sentence = 'A ferryman must choose who can leave the island before the bridge opens.';
+    await userEvent.type(summary, sentence);
+    await phoneControls(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_save() }));
+    await expect(await canvas.findByText(m.catalogue_terms_saved())).toBeVisible();
+    await expect(canvas.getByText(sentence)).toHaveAttribute('lang', 'en');
+    await expect(canvas.getByText('元の説明')).toHaveAttribute('lang', 'ja');
+    await expect(canvas.queryByText('Original description')).toBeNull();
   },
 };
 export const PatchAndRemove: Story = {
@@ -275,6 +294,13 @@ export const ReaderDenied: Story = {
 export const TwoEditedLanguages: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
+    const discard = async (language: string) => {
+      const name = m.catalogue_terms_discard_language({ language });
+      await userEvent.click(canvas.getByRole('button', { name }));
+      const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+      await userEvent.click(within(dialog).getByRole('button', { name }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    };
     const language = canvas.getByRole('combobox', { name: m.catalogue_create_language() });
     await chooseSelectValue(language, 'ja');
     await chooseSelectValue(
@@ -288,7 +314,7 @@ export const TwoEditedLanguages: Story = {
       'true',
     );
     await userEvent.click(summary.getByRole('button', { name: `en: ${m.catalogue_create_label()}` }));
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_discard_language({ language: 'en' }) }));
+    await discard('en');
     await expect(summary.queryByRole('button', { name: `en: ${m.catalogue_create_label()}` })).toBeNull();
     await expect(summary.getByRole('button', { name: `ja: ${m.catalogue_create_description()}` })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.catalogue_create_remove_language() })).toBeNull();
@@ -301,7 +327,7 @@ export const TwoEditedLanguages: Story = {
       'set',
     );
     await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), 'Primo');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_discard_language({ language: 'it' }) }));
+    await discard('it');
     await expect(summary.queryByRole('button', { name: `it: ${m.catalogue_create_aliases()}` })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_remove_language() }));
     await expect(canvas.queryByRole('option', { name: 'it' })).toBeNull();

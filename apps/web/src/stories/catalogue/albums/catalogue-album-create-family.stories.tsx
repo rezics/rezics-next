@@ -203,7 +203,6 @@ async function fill(element: HTMLElement, complete = false) {
   await userEvent.clear(language);
   await userEvent.type(language, 'en');
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), longName);
-  await userEvent.click(canvas.getByText(m.album_other_names()));
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), longDescription);
   await pasteField(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), `${longAlias}\n港の別名`);
   const date = await add(element, 'schema:datePublished');

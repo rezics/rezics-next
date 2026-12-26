@@ -110,6 +110,7 @@ export type FeedViewerPersonalActionsPreparer = (
 /** Composition supplies one factory; a native reader retains its own producer instances. */
 export type FeedProducerCapabilities = Readonly<{
   enrichment: FeedEnrichmentPorts;
+  prepareListPresentationFacts: typeof import('../../semantic/copy-work-application.ts').prepareListPresentationFacts;
   prepareContentContext: FeedContentContextComposer;
   prepareViewerPersonalActions: FeedViewerPersonalActionsPreparer;
   create(deps: FeedDependencies, activityStore: FeedActivityStore): FeedNativeSuppliers;

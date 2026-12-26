@@ -70,6 +70,7 @@ properties:
   wdt:P1366: 继任者
   schema:image: '图像'
   rezics:imageRole: '图片用途'
+  rezics:imageAspectRatio: '图片比例'
   rezics:imageFocusX: '水平焦点'
   rezics:imageFocusY: '垂直焦点'
   rezics:imageZoom: '图片缩放'
@@ -223,7 +224,8 @@ propertyDescriptions:
   wdt:P1365: '此制作方所取代的组织。值为前身；这是有方向的更替，不是单纯按时间相邻的邻居。'
   wdt:P1366: '取代此制作方的组织。值为继任者，作为与前身陈述相互独立的方向保存。'
   schema:image: '描绘此对象的已上传媒体对象；使用媒体值，而非外部图片 URL。'
-  rezics:imageRole: '同一张图需要不同裁剪时，为每种用途分别添加一条陈述。'
+  rezics:imageRole: '每种裁剪单独添加一条陈述。同一张图、同一种用途也可以有多种裁剪。'
+  rezics:imageAspectRatio: '选择画框比例或保留原图比例。'
   rezics:imageFocusX: '从左到右用 0 到 100 的整数指定水平焦点。'
   rezics:imageFocusY: '从上到下用 0 到 100 的整数指定垂直焦点。'
   rezics:imageZoom: '以焦点为中心，在 100% 到 300% 之间缩放。'

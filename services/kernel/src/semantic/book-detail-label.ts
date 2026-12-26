@@ -13,10 +13,10 @@ import { summaryLanguageProofKeys } from './summary-language-proof.ts';
 import type { SubjectSummary } from './subject-reading-application.ts';
 
 /** Exact subset of the native Summary selection. Any image head, edition
- * link or unresolved original language requires the full projection. */
+ * link, description or unresolved original language requires the full projection. */
 export function bookDetailLabelSql(route: string, subject: string, image: string, original: string, languages: string) {
   return `WITH bounded AS MATERIALIZED (
-    SELECT slot_id FROM semantic.fact WHERE (route,subject_id)=(${route},${subject}) LIMIT 9
+    SELECT slot_id,kind FROM semantic.fact WHERE (route,subject_id)=(${route},${subject}) LIMIT 9
   ), labels AS MATERIALIZED (
     SELECT coalesce(jsonb_object_agg(language,body),'{}'::jsonb) AS body,count(*) AS size
     FROM semantic.current_label_fact
@@ -24,7 +24,7 @@ export function bookDetailLabelSql(route: string, subject: string, image: string
   )
   SELECT labels.body FROM labels
   WHERE (SELECT count(*) FROM bounded)<=8
-    AND NOT EXISTS (SELECT FROM bounded WHERE slot_id=${image})
+    AND NOT EXISTS (SELECT FROM bounded WHERE slot_id=${image} OR kind='description')
     AND (labels.size<=1 OR labels.body ?| ${languages}::text[]
       OR NOT EXISTS (SELECT FROM bounded WHERE slot_id=${original}))
     AND NOT EXISTS (

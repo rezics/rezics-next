@@ -43,7 +43,7 @@ const statementVisibilityChanged = 'com.rezics.subject.statement_visibility_chan
 const baseProfiles = [['en'], ['zh-Hant'], ['zh-Hant', 'zh', 'zh-Hans']] as const;
 const extendedProfiles = [...baseProfiles, ['zh-Hans', 'zh', 'zh-Hant']] as const;
 const profiles = [...extendedProfiles, ['zh-Hant', 'en']] as const;
-const profileRevision = '2';
+const profileRevision = '3';
 const maxPublicationBytes = 512_000;
 const profileKeys = new Set<string>(profiles.map((languages) => languages.join(',')));
 const restoreLineage = `(SELECT core.subject_retention_store_v1() || '/' || restore_generation::text
@@ -66,7 +66,8 @@ const currentBookCards = `FROM unnest($1::integer[], $2::uuid[]) requested(route
   JOIN semantic.book_card_publication c ON (c.route,c.subject_id)=(requested.route,requested.id)
   JOIN core.partition p ON (p.partition_no,p.epoch)=(c.route/16,c.source_epoch)
   WHERE c.published IS NOT NULL AND p.write_state='active' AND c.lineage=${restoreLineage}
-    AND c.publication_release=${activeRelease} AND c.published->'variants' ? $3::text`;
+    AND c.publication_release=${activeRelease} AND c.published->>'profileRevision'='${profileRevision}'
+    AND c.published->'variants' ? $3::text`;
 
 const currentSummary = `WITH packet AS MATERIALIZED (
   SELECT requested.route,requested.id,(c.published->'variants'->$3::text) - 'result' AS variant
@@ -110,6 +111,7 @@ SELECT closed.*,
 FROM closed)
 SELECT selected.*,
   CASE WHEN variant#>'{summaryInputs,media}'='null'::jsonb AND variant#>'{summaryInputs,reference}'='null'::jsonb
+    AND variant#>'{summaryInputs,descriptionSources}' IS NULL
     THEN ${anonymousSubjectObservationSql(
       "array_remove(ARRAY[(($2::uuid[])[1])::text,variant#>>'{summaryInputs,edition}'],NULL)",
       '$4',

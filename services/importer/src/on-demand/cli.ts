@@ -22,6 +22,7 @@ const help = `Usage: bun services/importer/src/on-demand/cli.ts COMMAND [options
   submit  --api ORIGIN --proposal PATH
   status  --api ORIGIN --receipt PATH
   image-submit --api ORIGIN --request PATH --property schema:image|rezics:galleryImage --key KEY
+               [--role ROLE] [--ratio W:H] [--focus-x PCT] [--focus-y PCT] [--zoom PCT]
   place-acquire --item QID [--languages en,ja] [--file PATH]
   place-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
   place-boundary-submit --api ORIGIN --subject UUID --snapshot PATH --key KEY
@@ -32,7 +33,8 @@ Prepare reads one native statement JSON file and adds the public URL citation.
 Submit reads the prepared JSON and uses the Account bearer in REZICS_IMPORTER_TOKEN.
 To retry an uncertain submission, submit the same prepared file to the same origin.
 Status reads current review and selection from a saved statement or image receipt.
-Image submit imports a sourced cover or gallery image and proposes it once available.
+Image submit imports a sourced image and proposes it once available.
+For schema:image choose a role and frame. Each ratio side is 1–64, focus is 0–100 and zoom is 100–300.
 For pending or uncertain delivery, repeat the exact command with the same file and key.
 Place acquire reads official Wikidata or a captured Wikibase record with the same item ID.
 Place submit sends the retained snapshot and explicit Subject for Geo review.
@@ -46,7 +48,7 @@ const commands = {
   status: ['api', 'receipt'],
   prepare: ['subject', 'statement', 'cite', 'key'],
   submit: ['api', 'proposal'],
-  'image-submit': ['api', 'request', 'property', 'key'],
+  'image-submit': ['api', 'request', 'property', 'key', 'role', 'ratio', 'focus-x', 'focus-y', 'zoom'],
   'place-acquire': ['item', 'languages', 'file'],
   'place-submit': ['api', 'subject', 'snapshot', 'key'],
   'place-boundary-submit': ['api', 'subject', 'snapshot', 'key'],
@@ -155,7 +157,16 @@ export async function runOnDemandCli(argv: readonly string[], options: CliOption
         const request = (await readJson(required('request'), options.signal)) as ImageProposal['request'];
         const token = accountToken();
         const output = await submitImageProposal(
-          { request, property, idempotencyKey },
+          {
+            request,
+            property,
+            idempotencyKey,
+            ...(values.role !== undefined ? { role: values.role } : {}),
+            ...(values.ratio !== undefined ? { aspectRatio: values.ratio } : {}),
+            ...(values['focus-x'] !== undefined ? { focusX: values['focus-x'] } : {}),
+            ...(values['focus-y'] !== undefined ? { focusY: values['focus-y'] } : {}),
+            ...(values.zoom !== undefined ? { zoom: values.zoom } : {}),
+          },
           { apiOrigin, token: async () => token, ...requestOptions },
         );
         return json(output, output.kind === 'proposed-awaiting-review' ? 0 : 1);

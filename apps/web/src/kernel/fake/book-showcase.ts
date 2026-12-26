@@ -1,3 +1,4 @@
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import {
   PAGE_GLOBAL_CONTEXT,
   publicRelatedWorkStatement,
@@ -22,7 +23,11 @@ import { comparisonProperties, editionProperty } from '../../features/catalogue/
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { CurrentEntry, EntryStateChange } from '../../library/entry-state-history/contract';
 import {
+  atlasCovers,
+  ferryman,
+  ferrymanIntroduction,
   atlasIntroduction,
+  atlasIntroductionChinese,
   atlasEditorial,
   atlasBiographyDocument,
   atlasBiographyDocumentId,
@@ -783,6 +788,19 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
+// An official illustrated introduction without a prose opening. Keep the image description on the image.
+const ferryPicture = '0193c100-0001-7000-8000-000000000001';
+const ferryBase = communityThread('discussion', false, ferryman);
+const ferryArticle = {
+  ...ferryBase.firstPost,
+  id: ferrymanIntroduction.postId,
+  revisionId: ferrymanIntroduction.revisionId,
+  threadId: bookId(2132),
+  mediaIds: [ferryPicture],
+  body: fromMarkdown(`![A paper lantern drifting above a boat at night](${ferryPicture})`),
+};
+const ferryThread = { ...ferryBase, id: ferryArticle.threadId, title: 'The last boat', firstPost: ferryArticle };
+
 const base = communityThread('discussion', false, book);
 const article = {
   ...base.firstPost,
@@ -790,31 +808,21 @@ const article = {
   revisionId: atlasIntroduction.revisionId,
   threadId: bookId(2130),
   licence: 'CC0-1.0',
-  body: fromMarkdown(`Every morning at six, the harbour clock strikes thirteen. The extra bell gives the night crew time to set out a row of shallow trays before the tide turns.
-
-### The lost property office
-
-One tray is for keys, another for spectacles. A handful of letters dry under glass. Anything without a name goes to the map room upstairs, where Sora draws the street it washed up on.
-
-### Reading the margins
-
-Look near the fold of each map. A tiny ink boat marks the home of the person who lent that day. The boat moves a little closer to shore each time the street appears.
-
-### The borrowed day
-
-In this town a day can change hands. A fisher lends one to a neighbour who needs an extra tide to finish a repair. The loan is recorded on a slip of blue paper. The map shows where the day began, but only the borrower knows where it ended.
-
-### A street that moves
-
-Try laying the two market maps side by side. On the first, a woman carrying a basket is about to turn a corner. On the second, the corner has moved past her. The little blue tiles under her feet are the only part of the street that stayed put.
-
-### Voices at the quay
-
-At dusk the people waiting for the ferry take over the telling. Each knows a different name for the same landing. Read their names aloud and you can hear the rhythm of the bell from the first page.
-
-### The last fold
-
-Leave the back cover open as you turn the final page. A line from the harbour wall meets a pencil mark on the endpaper. Together they trace the footpath from the lost property office to the water.`),
+  body: atlasAboutBody,
+};
+const chineseArticle = {
+  ...article,
+  id: atlasIntroductionChinese.postId,
+  revisionId: atlasIntroductionChinese.revisionId,
+  threadId: bookId(2131),
+  body: atlasAboutChinese,
+};
+const chineseThread = {
+  ...base,
+  id: chineseArticle.threadId,
+  title: '港口指南',
+  licence: chineseArticle.licence,
+  firstPost: chineseArticle,
 };
 // The discussion has moved on. The catalogue still cites the previous text.
 const articleThread = {
@@ -880,7 +888,15 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/subjects/previews',
     story: ({ request }) => {
-      if (new URL(request.url).searchParams.get('ids') !== bookAuthor.id) return;
+      const original = new URL(request.url).searchParams.get('ids');
+      if (original === book.id)
+        return {
+          status: 200,
+          previews: [
+            { original, summary: bookSummary(original, language(request)), typeLabel: 'Book', artwork: atlasCovers },
+          ],
+        };
+      if (original !== bookAuthor.id) return;
       return {
         status: 200,
         previews: [
@@ -1028,17 +1044,53 @@ export const routes: FakeRoute[] = [
     path: `/v1/threads/${editorial.threadId}/reading-page`,
     story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread, [], [editor]) }),
   },
+  { method: 'GET', path: `/v1/threads/${ferryThread.id}`, story: () => ({ status: 200, thread: ferryThread }) },
   {
     method: 'GET',
-    path: `/v1/posts/${article.id}/revisions/${article.revisionId}`,
+    path: `/v1/threads/${ferryThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(ferryThread) }),
+  },
+  {
+    method: 'POST',
+    path: '/v1/media/presentations',
+    story: async ({ request }) => {
+      const { ids } = (await request.json()) as { ids?: string[] };
+      if (ids?.length !== 1 || ids[0] !== ferryPicture) return;
+      return {
+        status: 200,
+        images: [
+          {
+            id: ferryPicture,
+            containerId: ferryThread.id,
+            digest: '283d634884cebb004d2ac2365fc30d020a11e9f04e6ba1b894bb8f9863398dcb',
+            width: 320,
+            height: 480,
+            variants: [{ format: 'webp', width: 320, height: 480 }],
+            placeholder: null,
+            focalPoint: null,
+            credit: null,
+          },
+        ],
+      };
+    },
+  },
+  ...[article, chineseArticle, ferryArticle].map((selectedArticle) => ({
+    method: 'GET' as const,
+    path: `/v1/posts/${selectedArticle.id}/revisions/${selectedArticle.revisionId}`,
     story: () => {
       if (selected.scenario === 'about-withdrawn') return { status: 404, code: 'not_found' };
       if (selected.scenario === 'about-retry' && !selected.failed) {
         selected.failed = true;
         return { status: 503, code: 'overloaded' };
       }
-      return { status: 200, post: article };
+      return { status: 200, post: selectedArticle };
     },
+  })),
+  { method: 'GET', path: `/v1/threads/${chineseThread.id}`, story: () => ({ status: 200, thread: chineseThread }) },
+  {
+    method: 'GET',
+    path: `/v1/threads/${chineseThread.id}/reading-page`,
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(chineseThread) }),
   },
   {
     method: 'GET',
