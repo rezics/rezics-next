@@ -18,7 +18,7 @@ import {
   type HostedPublicationPointPreparation,
   type HostedPublicationPointReads,
 } from './hosted-publication-point.ts';
-import { requireGamebookEntry, validateGamebookChapters } from './hosted-gamebook.ts';
+import { prepareHostedDirectPublication } from './hosted-direct-publication.ts';
 import type { HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
 import { HostedVersionPublicationWriteError } from './hosted-version-publication-write-model.ts';
@@ -27,8 +27,8 @@ import { prepareHostedChapterReleases, type ReleaseEvidence } from './hosted-cha
 import { snapshot } from './reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
 import { commitHostedDirectSelection } from './hosted-direct-selection.ts';
-import { appendHostedOrderedRootChapter, hostedOrderedReleasePlacements } from './hosted-ordered-chapters.ts';
-import { orderHostedPlacements, selectHostedRelease } from './hosted-chapters-tree.ts';
+import { appendHostedOrderedRootChapter } from './hosted-ordered-chapters.ts';
+import { orderHostedPlacements } from './hosted-chapters-tree.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,
@@ -45,13 +45,11 @@ import {
 } from './hosted-chapters-model.ts';
 import { commitHostedDraftPointWrite, type HostedDraftPointMutation } from './hosted-version-draft-write.ts';
 import {
-  prepareHostedChapterLanguageRows,
   retainHostedChapterLanguageAssociations,
   freezeHostedChapterLanguageNamespaces,
   commitHostedChapterLanguageNamespace,
   type HostedLanguageSnapshotRow,
 } from './hosted-chapter-languages.ts';
-import { HOSTED_PLACEMENT_LIMIT } from './hosted-chapters-limits.ts';
 
 export type HostedCommandDependencies = HostedDependencies & ContentCommandDependencies;
 
@@ -367,58 +365,14 @@ async function mutate(
   const authorization: CommandAuthorization = {
     ...base,
     async prepare(attempt) {
-      let placements =
-        mutation.kind === 'publish'
-          ? (
-              await snapshot(deps, catalogueId, context, async (client) => {
-                const selected = mutation.input;
-                const ordered = await hostedOrderedReleasePlacements(
-                  client,
-                  catalogueId,
-                  selected.expectedRevisionId,
-                  selected.occurrenceIds,
-                );
-                return selectHostedRelease(ordered, selected.occurrenceIds);
-              })
-            ).value
-          : authored!;
-      if (mutation.kind === 'revise')
-        placements = await retainHostedChapterLanguageAssociations(
-          deps,
-          catalogueId,
-          mutation.input.expectedRevisionId,
-          placements,
-          { actor, deadline: context.deadline },
-        );
-      await validateHostedChapterAttachments(deps, placements, { actor, deadline: context.deadline }, catalogueId);
+      const read = { actor, deadline: context.deadline };
+      let placements: readonly OrderedHostedPlacement[];
       let languageRows: readonly HostedLanguageSnapshotRow[] | null = null;
       if (mutation.kind === 'publish') {
-        const languages = await prepareHostedChapterLanguageRows(
-          deps,
-          catalogueId,
-          placements,
-          { actor, deadline: context.deadline },
-          HOSTED_PLACEMENT_LIMIT,
-        );
-        await validateHostedChapterAttachments(
-          deps,
-          languages.placements,
-          { actor, deadline: context.deadline },
-          catalogueId,
-        );
-        const entryId = mutation.input.gamebookEntryId;
-        if (entryId !== undefined) {
-          const chapters = placements.filter((placement) => placement.kind === 'chapter');
-          const selected = new Set(chapters.map((chapter) => chapter.occurrenceId));
-          const membership = async () => selected;
-          await requireGamebookEntry(entryId, membership);
-          await validateGamebookChapters(deps, { actor, deadline: context.deadline }, chapters, languages.rows, {
-            entryId,
-            membership,
-          });
-        }
+        const selection = await prepareHostedDirectPublication(deps, catalogueId, mutation.input, read);
+        placements = selection.placements;
         if (placements.some((placement) => placement.kind === 'chapter' && placement.bodyLanguages !== undefined)) {
-          languageRows = languages.rows;
+          languageRows = selection.languageRows;
           placements = freezeHostedChapterLanguageNamespaces(placements, revisionId);
         }
         releaseEvidence.set(
@@ -433,6 +387,17 @@ async function mutate(
             context.deadline,
           ),
         );
+      } else {
+        placements = authored!;
+        if (mutation.kind === 'revise')
+          placements = await retainHostedChapterLanguageAssociations(
+            deps,
+            catalogueId,
+            mutation.input.expectedRevisionId,
+            placements,
+            read,
+          );
+        await validateHostedChapterAttachments(deps, placements, read, catalogueId);
       }
       // Attachment currentness can outlast Access evidence. Mint the write
       // proof afterward; transactional authorization still rechecks authority.

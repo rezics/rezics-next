@@ -37,7 +37,7 @@ export function documentEvidence(input: Input, authorId: string) {
 type Options = {
   as?: ContentCredential | null;
   status?: number;
-  key?: string;
+  key?: string | null;
   ifMatch?: string;
 };
 
@@ -67,7 +67,9 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
         method,
         headers: {
           ...(actor ? { authorization: `Bearer ${actor.bearer}` } : {}),
-          ...(method === 'GET' ? {} : { 'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()) }),
+          ...(method === 'GET' || options.key === null
+            ? {}
+            : { 'idempotency-key': JSON.stringify(options.key ?? crypto.randomUUID()) }),
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...(options.ifMatch === undefined ? {} : { 'if-match': options.ifMatch }),
         },

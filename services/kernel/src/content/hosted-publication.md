@@ -67,6 +67,14 @@ changes the expected public pointer for a [prepared release](hosted-preparation.
 
 ## Gamebook releases
 
+Studio sends the direct selection with a required `gamebookEntryId` to
+`POST /v1/hostedCatalogues/{id}:reviewGamebook` (`hosted_catalogue.review_gamebook`).
+This private author read needs no idempotency key. It compares the draft and publication
+pointers before returning the catalogue and draft revision IDs or a source diagnostic.
+It creates no stage, receipt or public edition. Review and direct publication each
+[resolve and check the pins](hosted-direct-publication.ts) under the same 512-item budget.
+Publication independently checks authority, eligibility and both heads at write time.
+
 Supply `gamebookEntryId` on `:publish` or `:prepareRelease` to choose the starting chapter.
 Omit it for a reading-only release or withdrawal. The entry binds the command, stage and
 published descriptor. Changing a staged entry needs a new preparation. Only the selected

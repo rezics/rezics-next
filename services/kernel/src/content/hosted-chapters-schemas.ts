@@ -101,15 +101,16 @@ export const HostedMoveDraftPointSchema = t.Object(
   },
   closed,
 );
+const directSelection = {
+  expectedRevisionId: HostedIdSchema,
+  expectedPublicationId: nullableId,
+  occurrenceIds: t.Array(HostedIdSchema, { maxItems: HOSTED_PLACEMENT_LIMIT, uniqueItems: true }),
+};
 export const HostedPublishSchema = t.Object(
-  {
-    gamebookEntryId: t.Optional(HostedIdSchema),
-    expectedRevisionId: HostedIdSchema,
-    expectedPublicationId: nullableId,
-    occurrenceIds: t.Array(HostedIdSchema, { maxItems: HOSTED_PLACEMENT_LIMIT, uniqueItems: true }),
-  },
+  { gamebookEntryId: t.Optional(HostedIdSchema), ...directSelection },
   closed,
 );
+export const HostedGamebookReviewSchema = t.Object({ gamebookEntryId: HostedIdSchema, ...directSelection }, closed);
 /** Point commands carry one exact source selection and name only public-version anchors. */
 export const HostedPublishChapterSchema = t.Object(
   {
