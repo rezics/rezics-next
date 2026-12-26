@@ -17,9 +17,12 @@ password, device enrollment or recovery kit is required. REZICS can restore thes
 the same verified account on a replacement device. The hosted service holds keys that can read
 and sign for this profile. Sign out of shared computers when you leave.
 
-- In **Settings** choose **Enable device unlock** where available or **Set backup password**
-  to open this copy offline. The backup password also opens new encrypted exports. Keep earlier
-  passwords for older files. These choices keep account recovery enabled.
+- On supported phones and Macs your screen lock can unlock Vault while signed in. To keep
+  that access offline after disconnecting, choose **Keep device unlock after disconnecting**
+  in **Settings**. Other supported clients offer **Enable device unlock**. An offline device
+  learns of a remote sign-out when it reconnects.
+- Choose **Set backup password** for offline exports and local password unlock. Keep earlier
+  passwords for older files. Both offline options keep account recovery enabled.
 - On the installation that created Personal, choose **Save destruction code**. Store the DV1 code
   separately before clearing local storage. Account recovery and portable backups cannot replace it.
 - For secrets REZICS cannot recover, choose **Open independent vaults**. Confirm your account,
@@ -51,19 +54,24 @@ Vault and removes the sync connection. Your local nickname and items remain.
 
 In REZICS Browser, open **Vault passwords** from Workspace. On other clients, choose **Logins** in Vault.
 Search all readable vaults together by title, username, host, vault or folder. Combine terms such as
-a host and a team name. The list includes Login, Password and Website items, even without a URL.
+a host and a team name. A login groups its visible sign-in methods. Passwords, passkeys and websites can also appear
+separately.
 It uses local summaries and excludes secrets, notes, URL paths and query parameters.
 
-Choose **Incomplete logins** when available to find Login items missing a full HTTPS
-address, username or password. Combine the filter with search. Open one item and choose
-**Edit** to [complete a saved login](AUTOFILL.md#complete-a-saved-login). A manual-only
-entry can stay incomplete. Vault checks local fields without contacting any website.
+Use **Incomplete logins** to look for missing details. A passwordless login with a visible
+passkey needs no password. Check the username and HTTPS address on the account and on its
+password. Use **Edit** on the relevant item or choose **Add method** for a new credential.
+Changing an account never redirects its existing credentials to another site. See
+[Complete a saved login](AUTOFILL.md#complete-a-saved-login).
 
 Open a result to check its vault and readers. Editing stays in that vault. Read-only items have no edit
 action. Use **Back to logins** to keep your search or **All items** to browse that vault.
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.
 Locking or restarting clears the search and any unsaved draft. Nothing from the list is sent to a site.
-For a Login with a username, password and complete HTTPS address, choose **Update password**
+Open **Sign-in methods** to review an account's passwords, passkeys, authenticator and other
+credentials. Each has its own readers and history. Sharing the Login alone shares its account
+details, including any notes and files. To share a single password, select that password in
+Access. If you have several passwords, open one before choosing **Update password**
 to change only its saved password. For a personal login, **Review undo** is available after saving.
 Later, choose **Recover password** on the item to review recent versions by date and restore just
 the password. This also works offline after a restart.
@@ -113,8 +121,9 @@ account name to edit its source item. **Back to Authenticator** keeps the search
 
 Choose **Folders** to browse or move a folder. Its Authenticator shortcut includes subfolders.
 From Authenticator, select a vault and use **New folder** to create a folder under the current
-filter. **Add code** starts in the selected folder. To keep a password and code together, edit
-the login and choose **Add authenticator**. Moving the login moves its code too.
+filter. **Add code** starts in the selected folder. To link a code to an existing login, choose
+**Authenticator** in **Sign-in methods**, then **Add method**. Check its own placement
+and readers. A code embedded in another type of item stays with that item.
 
 Review the vault name and how many other profiles have access beside **Save**. If sharing changes while
 you edit, check the new audience before saving. When adding a code, you can choose another writable vault
@@ -133,11 +142,10 @@ backups can still hold a key you previously synced. Replace it at the provider i
 
 ## Development data format
 
-The indexed local store and streaming JSON backups use version 2. Earlier pre-release databases
-and archives are incompatible. Preserve any earlier installation with its matching client.
-Use a fresh profile for this version. Update the client and self-hosted service together for the
-chunked attachment protocol. Opening an indexed profile reads current summaries. Initial indexing
-and recovery must validate the full set of delivered revisions.
+The indexed local store and streaming JSON backups use version 3. Use fresh client storage and
+a fresh service database together. Keep any earlier pre-release data with its matching software.
+An attachment version is stored once across ordinary edits. Opening an indexed profile reads
+current summaries. Initial indexing and recovery must validate the full set of delivered revisions.
 
 ## Build from a source archive
 
@@ -229,7 +237,8 @@ or manage account sessions. Use **Open Vault and sync settings** to reach device
 For every hosted pairing, including recovery, the approving account must match the browser
 session at the start and again after approval, before a profile read or upload. For delegated
 access the approving account identifies the emergency contact.
-With matching browser and Vault Web sessions the bundled client submits its own fresh code.
+The bundled client can use the signed-in browser session to establish a matching Web session
+and submit its own fresh code. An explicit Web sign-out stops automatic sign-in.
 If prompted, approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
 account in Settings. Disconnect there to stop sync on this device. Hosted sync still requires a current
 Vault grant. The Workspace and agent bridge never receive the Vault password or device session.
@@ -362,9 +371,8 @@ when your host does not report screen lock.
 3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
    file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside
    the app for [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
-4. To pair a local independent profile in hosted Vault Web, choose **Sync with REZICS** under **Settings**, check
-   the signed-in account and choose **Connect this browser**. On an empty browser, start from
-   **Sync with REZICS** on the opening screen and unlock your synced profile locally.
+4. For hosted independent protection, open **Independent vaults** and check the signed-in
+   account before connecting. On a new device pair that same profile and unlock locally.
    On other clients, enter the trusted API origin under **Settings**. Open the approval site and
    enter the 12 characters shown on your device before the displayed expiry time. Check the server
    and account before approving. Never approve someone else's code. To pair another empty installation,
@@ -392,15 +400,21 @@ when your host does not report screen lock.
    reviewed versions with your draft. A further edit asks you to choose again. **History**
    filters commits by item, author and device. Choose a commit or local time. The time stays fixed as
    offline edits get their server timestamps. Compare the complete vault at
-   that point with the current state, including trash. Restore selected items or the whole vault in a new commit.
-   This cannot reactivate expired credentials or undo use of a recovery code.
-7. Moving an item to trash is reversible. To permanently erase a superseded version, item or vault, the owner
-   must confirm the target and supply the vault's destruction code. Other copies and exports can survive.
+   that point with the current state, including trash. Choose **Restore individual fields** to
+   keep a newer title while bringing back earlier notes or a file. Review the proposed changes
+   and current recipients before restoring items or a whole vault. Newly added readers can
+   receive an old value. Whole-vault restore keeps newer items unless you include them.
+   **Undo** applies to a single operation and preserves later changes. Both create new history.
+7. When moving a login to Trash, review the listed methods. You can return methods moved in
+   the same operation along with the login. A removed passkey needs a new registration.
+   Recovery codes already marked used stay used. Vault cannot roll back changes at a website.
+   Permanent erasure of a superseded version, item or vault needs the owner's destruction code.
+   Other copies and exports can survive.
    See the server guide for backup custody and recovery.
 
 ## Recover access
 
-**Account vaults**. Sign in to your original REZICS Account and choose **Open account vaults**.
+For account vaults sign in to your original REZICS Account and choose **Open account vaults**.
 Recover the account first if needed. Use the backup password to restore an encrypted export offline.
 
 **Lost all devices with independent protection?** On an empty installation, choose **Recover synced Vault**.
@@ -421,7 +435,7 @@ the change on sync. Your recovery code stays the same.
 **Have an encrypted backup?** Choose **Import backup** on an empty installation and select the file.
 Vault first checks the file format. If it looks incomplete, let the download finish or select another
 copy. Changing files clears the unlock fields. Only the full import verifies and restores the contents.
-Choose **Use a recovery code** and set up a device lock or separate password for the restored
+For independent protection choose **Use a recovery code** and set up a device lock or separate password for the restored
 copy. An archive made with a password can also be opened using the password from that export.
 Both paths work offline. The original file is unchanged. Reconnect in **Settings** to resume sync.
 

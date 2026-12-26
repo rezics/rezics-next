@@ -37,7 +37,12 @@ For the hosted browser's own connection, `GET /auth/session` checks both authori
 the account and a session-bound CSRF token with caching disabled. The visible signed-in client
 submits its own fresh challenge on the same origin. The bundled Vault extension may submit on
 its fixed extension origin with the matching browser subject, Web subject and CSRF token. It checks
-the issuer subject before and after approval. A missing Web session requires manual pairing.
+the issuer subject before and after approval. After a Web session expires, only the fixed bundled
+extension can initiate a form POST to `/auth/session` with the active issuer subject. Web
+attempts an OIDC authorization with `prompt=none`, a fresh state and PKCE. Check the same
+subject on return. An explicit Web sign-out blocks this shortcut. The callback only restores
+the Web session. Approval still requires the separate CSRF-bound POST to `/auth/vault`.
+Offer manual approval if the silent request cannot complete.
 Enhanced or Advanced Account protection still requires the issuer's separate review.
 
 Configure `VAULT_ACCESS_ORIGIN` and a separate random 32-byte base64url `VAULT_ACCESS_SECRET`
@@ -49,9 +54,9 @@ private deployment network, Sync also accepts exactly `http://platform:8080` for
 isolated Docker network. Keep credentials, request bodies and session IDs out of logs.
 Do not configure an OIDC issuer on hosted Sync. Missing or mixed configuration blocks access.
 
-During a rollout with no paired devices, install Account first, Web second and Sync last.
-Keep hosted access paused during the transition. Existing generation columns store the grant
-and session ID together. Startup adds lookup indexes. Old unbound approvals cannot be redeemed.
+Initialize a fresh database for this pre-release contract. Install Account first, Web second
+and Sync last. Keep hosted access paused while provisioning both custody keys and verifying
+the service credentials and origins. Each approval binds the grant, session ID and domain.
 
 An unauthenticated start creates a challenge with no account authority. On approval, Sync posts
 only the account subject to `/internal/vault/access`. Access checks the active account and its

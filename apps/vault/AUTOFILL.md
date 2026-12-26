@@ -45,8 +45,9 @@ a different profile or in **Conflicts**. Blocked sites have no site recovery act
 
 1. Search by username, vault or folder. Check the profile, account, deletion time and item ID.
    If an active login has the same username, restoring keeps both.
-2. Choose **Restore login** to return the whole item to the original vault, including its
-   other fields. This sends nothing to the site. Choose **Done** to stop here.
+2. Choose **Restore login** to return the selected password method to its original vault.
+   If the whole account went to Trash, restore it from the manager first. A restore sends
+   nothing to the site. Choose **Done** to stop here.
 3. To sign in now, choose **Review restored login**, check the account and choose **Fill login**.
    If the page or request changed, open Vault from the website again.
 
@@ -58,13 +59,11 @@ in that vault. A permanently destroyed value cannot be recovered this way.
 
 ## First login on a new profile
 
-From the login page, open Vault. Create your local profile, save the recovery code and confirm it.
-Then choose **Create vault**, name it and keep its destruction code safe. Vault shows **Add login
-for this site** when the original page request is still active. Verify the address before adding
-your login. Setup never sends either code to the site.
-
-Take the time you need to store both codes. Setup does not extend the two-minute request. If
-it expires, finish setup, return to the login page and open Vault from the toolbar again.
+From the sign-in page, open Vault. Sign in to your eligible REZICS Account and save to
+**Personal**. To work offline without an account, choose a local profile, store the recovery
+code and create a vault. Save its destruction code separately. If the original page request is
+still active, choose **Add login for this site** and check the address. Setup never sends
+credentials to the site. If the two-minute request expires, finish setup and open Vault again.
 Locking or switching away from the original profile also ends the request.
 
 ## Complete a saved login
@@ -72,16 +71,15 @@ Locking or switching away from the original profile also ends the request.
 If Vault shows no matching login, check **Logins** before adding another. Choose **Incomplete
 logins** to review missing details across your vaults. Search by title, username or vault.
 
-1. Open the entry. Check its vault and who can read it. **Edit** requires write access.
-2. Enter only the missing details. Use the full sign-in address, such as
-   `https://mail.example.invalid:8443/login`. Check the exact HTTPS origin above **Save**.
-   A bare host can be saved for manual use. Vault never assumes which site owns the account.
-3. Choose **Save**. **Back to logins** keeps the search and filter. Completed entries leave
-   the filtered list. Choose **Incomplete logins** again to switch off the filter.
+1. Open the entry and check its readers. A Login and its password have separate permissions.
+2. Check the username and address on the Login. Use a full address such as
+   `https://mail.example.invalid:8443/login`. A bare host can stay in Vault for manual use.
+3. In **Sign-in methods**, open the password and check the same username and origin.
+   To add one, select **Password** and choose **Add method**. A login with a passkey
+   can remain passwordless.
 
-This review checks field presence and address format. It skips conflicts and the separate
-Password and Website item types. A complete login can still be blocked or have an outdated
-password. A website request always needs a separate review and confirmation.
+**Back to logins** keeps the search and filter. A complete login can still be blocked or
+have an outdated password. A website request always needs separate review and confirmation.
 
 ## Save a login from a site
 
@@ -190,15 +188,14 @@ on the save result. Check the account and the date of the previous version befor
    Leave the new password field empty. You can also find the account directly in **Logins**
    by site and username. Check the vault and folder.
 2. Choose **Recover password** on your personal login. Choose a version saved before the
-   rejected change. The list includes edits to notes and other fields, so several versions may
-   have the same password. Compare the dates and the number of versions back.
+   rejected change. The list skips unrelated edits to the login, labels and notes. Compare
+   the dates and the number of password changes.
 3. Check the site, username and selected date. Choose **Restore password** to save a new
    version with the earlier password and all current fields, including notes and authenticator.
 
 This works offline after restarting. Recovery stops at a change of account or HTTPS origin,
 deletion, unreadable version, merge or edit from another profile. For older history, shared
-items, standby access or conflicts, review **History** in the original vault. Restoring an
-item there can also replace newer notes and other fields.
+items, standby access or conflicts, review **History** in the original vault. Review the selected items, fields and current readers before restoring.
 
 Restoring in Vault does not change a password on a website.
 

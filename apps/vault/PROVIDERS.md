@@ -1,11 +1,13 @@
 # Use Vault for website passkeys
 
 Connect the same Vault profile on each device. Select a private vault for registration.
-For an account-managed profile in REZICS Browser on Windows or macOS, click
-**Verify on this device**. The bundled picker checks your screen lock and the matching
-REZICS Account session. An existing device binding takes priority. On mobile or a
-desktop without the built-in system prompt, enable device unlock or set a backup
-password in Vault. Account sign-in alone cannot authorize a signature.
+For account vaults, sign in to REZICS. On supported Android and Apple installations the
+system picker uses your screen lock while you remain signed in. Disconnecting removes that
+temporary binding unless you explicitly enrolled offline device unlock. In REZICS Browser
+on Windows or macOS, **Verify on this device** checks your screen lock and matching Account
+session. An existing device binding takes priority. If neither is available, set up device
+unlock or a backup password in Vault. Independent profiles use their own device lock or
+master password. Every request needs fresh verification.
 
 ## Choose a provider
 

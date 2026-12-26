@@ -1,21 +1,36 @@
 ---
 title: "Vault"
-description: "Keep credentials on your devices with optional sharing and sync."
+description: "Save passwords and passkeys, choose how to recover them and use them on another device."
 ---
 
-Vault works offline without a site account. Start with a local vault on your device.
-Unlocking a vault and signing into REZICS are separate actions. Hosted sync is a
-restricted beta. Self-hosted sync has its own account configuration.
+Sign in with your REZICS Account to open **Personal** and save your first login. Hosted
+access is a restricted beta. There is no separate Vault password or passkey to set up.
+For offline use without an account, choose a local profile.
 
-## Choose where an item belongs
+## Decide who can recover your vaults
 
-Save a login in your personal vault or select a shared vault for a team.
-Check the destination and website before using the login. An invitation to a
-shared vault alone cannot enroll someone in the hosted beta.
+**Account vaults** let REZICS restore access after account verification. Adding device unlock
+or a backup password lets you open local data offline. It keeps account recovery enabled.
+
+Choose **Open independent vaults** before saving secrets you want to keep outside account
+recovery. Set up a device or separate master password and verify the recovery code you saved
+outside Vault. REZICS cannot supply the key. Losing all independent recovery methods means
+losing the contents. Switching profiles keeps their data separate.
+
+## Choose what to share
+
+A login can have several sign-in methods. Share a specific password to leave the
+authenticator, passkeys and account notes private. Check the readers and website.
+Personal folders, tags and favorites are private even on a shared login. Team editors
+can also organize items for everyone. An invitation cannot grant access to the hosted beta.
 
 ## Connect another device
 
-Choose the sync server and pair the device. A local change can be saved while
-offline and uploaded later. If two devices changed the same item, compare the
-conflicting versions before merging. Losing hosted access leaves local copies
-and unpublished changes on the device. Pair again if access is restored.
+Open the same profile on each device. With a supported credential provider
+you can create a passkey on a website, sync it and sign in on another device after local
+verification. An edit saved offline reaches other devices when sync completes.
+
+If two devices changed the same item, compare both versions before merging. In History,
+review the current readers before restoring an earlier value. A restore keeps the history
+and cannot reset a password at the website. Losing hosted access leaves encrypted local
+copies and unpublished changes on the device. Pair again if access is restored.
