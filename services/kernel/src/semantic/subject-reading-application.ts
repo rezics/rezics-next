@@ -630,31 +630,9 @@ async function readSubjectSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  {
-    languages = [],
-    publicationDateFor,
-    observeBookSummaries,
-    artwork,
-    artworkTarget,
-    coverAspectRatio,
-  }: SummaryReadOptions = {},
+  options: SummaryReadOptions = {},
 ): Promise<Map<string, DisplaySummary | null>> {
-  return readSummaryBatch(
-    ports,
-    deps,
-    ids,
-    languages,
-    undefined,
-    undefined,
-    false,
-    publicationDateFor,
-    observeBookSummaries,
-    undefined,
-    undefined,
-    artwork,
-    artworkTarget,
-    coverAspectRatio,
-  );
+  return readSummaryBatch(ports, deps, ids, options);
 }
 
 async function readBookPageSummaries(
@@ -665,18 +643,11 @@ async function readBookPageSummaries(
 ): Promise<BookPageSummaries> {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Book summary page size');
   const page: BookPageSelection = { limit };
-  const summaries = await readSummaryBatch(
-    ports,
-    deps,
-    ids,
+  const summaries = await readSummaryBatch(ports, deps, ids, {
     languages,
-    undefined,
-    undefined,
-    false,
-    undefined,
-    observeBookSummaries,
-    page,
-  );
+    ...(observeBookSummaries && { observeBookSummaries }),
+    bookPage: page,
+  });
   const selection = { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
   if (!retainClose || deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps)) return selection;
   const originals = [...ids];
@@ -703,15 +674,7 @@ async function readBookPageSummaries(
             decideBook: decide,
           },
           originals,
-          requested,
-          undefined,
-          false,
-          true,
-          undefined,
-          undefined,
-          false,
-          undefined,
-          currentPage,
+          { languages: requested, releaseHome: true, bookPage: currentPage },
         );
         return currentPage.lookahead === expected.lookahead && isDeepStrictEqual(current, expected.summaries);
       };
@@ -728,24 +691,15 @@ async function readBookSummaryPublications(
   if (deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps) || deps.maySeeCover || !profiles.length)
     return [];
   let publications: BookSummaryProjection[] = [];
-  await readSummaryBatch(
-    ports,
-    deps,
-    [original],
-    profiles[0]!,
-    undefined,
-    undefined,
-    false,
-    undefined,
-    undefined,
-    undefined,
-    {
+  await readSummaryBatch(ports, deps, [original], {
+    languages: profiles[0]!,
+    observeBookPublication: {
       profiles,
       retain(projections) {
         publications = projections;
       },
     },
-  );
+  });
   return publications;
 }
 
@@ -775,12 +729,12 @@ async function readSubjectSummaryObservation(
       witness: Awaited<ReturnType<typeof readSummaryWitness>>;
       region: Awaited<ReturnType<typeof summaryPositionRegion>>;
     } = { witness: { status: 'dependent-source' }, region: null };
-    const summaries = await readSummaryBatch(
-      ports,
-      deps,
-      originals,
-      selectedLanguages,
-      async (observed, selected, visible, states, client, onlyOriginals) => {
+    const summaries = await readSummaryBatch(ports, deps, originals, {
+      languages: selectedLanguages,
+      labelLanguages: labels,
+      displayFallback,
+      ...(coverAspectRatio !== undefined && { coverAspectRatio }),
+      async observe(observed, selected, visible, states, client, onlyOriginals) {
         sources = observed;
         batches = selected;
         disclosed = visible;
@@ -791,16 +745,7 @@ async function readSubjectSummaryObservation(
           exact.witness = await readSummaryWitness(client, deps, batches[0]!, previous?.at);
         }
       },
-      labels,
-      displayFallback,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      coverAspectRatio,
-    );
+    });
     return { sources, batches, disclosed, covers, summaries, ...exact };
   }
   const initial = await read();
@@ -904,22 +849,21 @@ async function readSubjectSummaryObservation(
   };
 }
 
+type SummaryBatchOptions = SummaryReadOptions & {
+  observe?: ObserveSummaries;
+  labelLanguages?: readonly string[];
+  displayFallback?: boolean;
+  bookPage?: BookPageSelection | undefined;
+  observeBookPublication?: ObserveBookPublication;
+};
+
 async function readSummaryBatch(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  languages: readonly string[],
-  observe?: ObserveSummaries,
-  labelLanguages?: readonly string[],
-  displayFallback = false,
-  publicationDateFor?: ReadonlySet<string>,
-  observeBookSummaries?: SummaryReadOptions['observeBookSummaries'],
-  bookPage?: BookPageSelection,
-  observeBookPublication?: ObserveBookPublication,
-  artwork?: Map<string, SubjectPreviewDetails>,
-  artworkTarget?: ArtworkTarget,
-  coverAspectRatio?: number,
+  { observeBookSummaries, ...projection }: SummaryBatchOptions,
 ): Promise<Map<string, DisplaySummary | null>> {
+  const { observe, bookPage, coverAspectRatio, artwork } = projection;
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
   if (deps.deadline !== undefined) requireAccessDeadline(deps.deadline);
@@ -999,19 +943,13 @@ async function readSummaryBatch(
               deadline,
             },
             [...results.keys()],
-            languages,
-            plan,
-            Boolean(preparePlan),
-            'access' in deps,
-            observe,
-            labelLanguages,
-            displayFallback,
-            publicationDateFor,
-            bookOpening ? bookPage : undefined,
-            observeBookPublication,
-            artwork,
-            artworkTarget,
-            coverAspectRatio,
+            {
+              ...projection,
+              expectedPlan: plan,
+              needsPreparation: Boolean(preparePlan),
+              releaseHome: 'access' in deps,
+              bookPage: bookOpening ? bookPage : undefined,
+            },
           );
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
@@ -1039,19 +977,25 @@ async function projectSummaries(
   ports: SubjectReadingPorts,
   storage: SummaryProjectionDependencies,
   ids: readonly string[],
-  languages: readonly string[],
-  expectedPlan: Map<string, string> | undefined,
-  needsPreparation: boolean,
-  releaseHome: boolean,
-  observe?: ObserveSummaries,
-  labelLanguages?: readonly string[],
-  displayFallback = false,
-  publicationDateFor?: ReadonlySet<string>,
-  bookPage?: BookPageSelection,
-  observeBookPublication?: ObserveBookPublication,
-  artwork?: Map<string, SubjectPreviewDetails>,
-  artworkTarget?: ArtworkTarget,
-  coverAspectRatio?: number,
+  {
+    languages = [],
+    expectedPlan,
+    needsPreparation = false,
+    releaseHome = false,
+    observe,
+    labelLanguages,
+    displayFallback = false,
+    publicationDateFor,
+    bookPage,
+    observeBookPublication,
+    artwork,
+    artworkTarget,
+    coverAspectRatio,
+  }: Omit<SummaryBatchOptions, 'observeBookSummaries'> & {
+    expectedPlan?: Map<string, string> | undefined;
+    needsPreparation?: boolean;
+    releaseHome?: boolean;
+  },
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -2823,10 +2767,7 @@ async function readAdmittedSubjectPage(
               ports,
               { client, pool, routeKey, deadline, release: active.release, decideBook: decideReferences },
               relatedIds,
-              input.languages,
-              undefined,
-              false,
-              false,
+              { languages: input.languages },
             )
           : new Map<string, SubjectSummary | null>();
         return {
