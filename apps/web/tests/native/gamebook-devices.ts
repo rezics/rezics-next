@@ -248,8 +248,11 @@ export async function readAcrossDevices(
       new URL('/en/books/' + catalogueId + '/read?view=contents&release=' + ordinary, stack.web).href,
       { waitUntil: 'domcontentloaded' },
     );
-    await visitorPage.getByRole('link', { name: 'Read chapter · The seventeenth coat', exact: true }).waitFor();
+    const firstChapter = visitorPage.getByRole('link', { name: 'Read chapter · The seventeenth coat', exact: true });
+    await firstChapter.waitFor();
     expect(await visitorPage.getByRole('tab', { name: 'Story route' }).count()).toBe(0);
+    await firstChapter.click();
+    await visitorPage.locator('article [data-block-id="quay-loan"]').waitFor();
     expect(await visitorPage.getByRole('link', { name: 'Interactive reading' }).count()).toBe(0);
     await desktop.goto(new URL('/en/library/continue', stack.web).href, { waitUntil: 'domcontentloaded' });
     await saves.locator('a[href*="' + first + '"]').waitFor();

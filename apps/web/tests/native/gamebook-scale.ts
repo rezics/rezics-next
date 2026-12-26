@@ -226,11 +226,13 @@ async function measure(stack: NativeWebStack, page: Page, url: string, size: num
   await page.reload({ waitUntil: 'domcontentloaded' });
   await ready(outward).waitFor();
   const resumeMs = Math.round(performance.now() - beforeResume);
+  await page.getByText('Visit 1026', { exact: true }).waitFor();
   const resume = await charges(page);
   const resumed = await kernelReads(stack, beforeResumeRequests);
   expect(resumed.outlines).toBe(0);
   expect(resumed.bodies).toBeLessThanOrEqual(2);
   expect(resumed.saves).toBeLessThanOrEqual(2);
+  expect(resume.pages).toBeGreaterThan(0);
   expect(resume.pages).toBeLessThanOrEqual(2);
   expect(resume.chapters).toBeLessThanOrEqual(2);
   const hint = new URL(issued.url());
@@ -267,17 +269,19 @@ async function measure(stack: NativeWebStack, page: Page, url: string, size: num
     elapsed.push(Math.round(performance.now() - before));
   }
   elapsed.sort((a, b) => a - b);
+  await page.getByText('Visit 1046', { exact: true }).waitFor();
   const through = await charges(page);
   const contents = new URL(url);
   contents.pathname = contents.pathname.replace(/play$/, 'read');
   contents.searchParams.set('view', 'contents');
   const beforeRoute = (await stack.sampleKernelRequests()).length;
   await page.goto(contents.href, { waitUntil: 'domcontentloaded' });
-  await page.locator('[data-slot="story-route"] [aria-current="step"]').waitFor();
+  await page.locator('[data-slot="story-route"] [aria-current="step"][aria-label^="Visit 1046 ·"]').waitFor();
   const route = await charges(page);
   const routeReads = await kernelReads(stack, beforeRoute);
   expect(routeReads.outlines).toBe(0);
   expect(routeReads.saves).toBeLessThanOrEqual(2);
+  expect(route.pages).toBeGreaterThan(0);
   expect(route.pages).toBeLessThanOrEqual(2);
   expect(route.chapters).toBe(0);
   expect(route.count).toBeLessThanOrEqual(8);
