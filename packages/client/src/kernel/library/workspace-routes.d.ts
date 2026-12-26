@@ -52,9 +52,7 @@ export declare function workspaceRoutes(app: ReturnType<typeof createApp>, deps:
                     tag?: string;
                     subjectId?: string;
                     sha256?: string;
-                } | {
-                    ownerId: string;
-                    view: "licenses";
+                    view?: "licenses";
                     before?: string;
                     orderId?: string;
                 };

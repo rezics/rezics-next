@@ -20,7 +20,7 @@ declare const record: t.TObject<{
         size: t.TInteger;
     }>>;
 }>;
-export declare const workspaceFilter: t.TUnion<[t.TObject<{
+export declare const workspaceFilter: t.TObject<{
     ownerId: t.TString;
     after: t.TOptional<t.TString>;
     entryId: t.TOptional<t.TString>;
@@ -29,12 +29,10 @@ export declare const workspaceFilter: t.TUnion<[t.TObject<{
     tag: t.TOptional<t.TString>;
     subjectId: t.TOptional<t.TString>;
     sha256: t.TOptional<t.TString>;
-}>, t.TObject<{
-    ownerId: t.TString;
-    view: t.TLiteral<"licenses">;
+    view: t.TOptional<t.TLiteral<"licenses">>;
     before: t.TOptional<t.TString>;
     orderId: t.TOptional<t.TString>;
-}>]>;
+}>;
 export declare const workspacePage: t.TObject<{
     ownerId: t.TString;
     role: t.TUnion<[t.TLiteral<"owner">, t.TLiteral<"curator">, t.TLiteral<"member">]>;
