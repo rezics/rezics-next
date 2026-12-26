@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './fixture.mjs';
-import { account, button, click, createProfile, dialog, field, onboard, pair, save, shown, unlock } from './actors.mjs';
+import {
+  shareWith,
+  account,
+  button,
+  click,
+  createProfile,
+  dialog,
+  onboard,
+  pair,
+  save,
+  shown,
+  unlock,
+} from './actors.mjs';
 
 async function interrupt(page) {
   const requests = [];
@@ -125,13 +137,7 @@ await fixture(async (ctx) => {
   await click(c, 'Settings');
   await click(a, 'Access and activity');
   async function share(history) {
-    const known = field(a, 'Recipient');
-    if (await known.isVisible()) await known.selectOption(id);
-    else await field(a, 'Recipient profile ID').fill(id);
-    await a
-      .locator('select')
-      .filter({ has: a.locator('option', { hasText: /^Entire vault$/ }) })
-      .selectOption('vault');
+    await shareWith(a, id, 'Entire vault');
     if (history) await a.getByRole('checkbox', { name: 'Include earlier versions' }).click();
     await click(a, 'Review access');
     await dialog(a).getByRole('checkbox').click();

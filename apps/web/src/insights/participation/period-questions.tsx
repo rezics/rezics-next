@@ -1,5 +1,13 @@
 import { FieldLabel } from '@rezics/ui/shadcn/field';
-import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import {
+  Select,
+  SelectGroup,
+  SelectLabel,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@rezics/ui/shadcn/select';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -47,6 +55,10 @@ export function usePeriodQuestions(
   const replyOptions = (['none', 'present', 'unavailable'] as const).filter(
     (status) => hasReplyFilter && (status === 'none' || selected.rows.some((row) => matches(row.id, status))),
   );
+  const groups = [
+    { label: m.rwreplies_scope(), options: replyOptions },
+    { label: m.rwactivityq_filter(), options: questionOptions },
+  ];
   const available: Status[] = [...replyOptions, ...questionOptions];
   const [choice, choose] = useState<Choice | undefined>(() => {
     const opener = router && openers.get(router);
@@ -84,41 +96,49 @@ export function usePeriodQuestions(
     },
     rows: status ? selected.rows.filter((row) => matches(row.id, status)) : selected.rows,
     control: available.length > 0 && (
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pb-2">
-        <FieldLabel htmlFor={id}>{hasReplyFilter ? m.gapresponse_filter() : m.rwactivityq_filter()}</FieldLabel>
-        <NativeSelect
-          id={id}
-          aria-controls={rowsId}
-          aria-describedby={hasReplyFilter ? scopeId : undefined}
-          className="w-full max-w-full sm:w-fit"
-          value={status ?? ''}
+      <div role="group" aria-controls={rowsId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pb-2">
+        <FieldLabel id={id + '-label'} htmlFor={id}>
+          {hasReplyFilter ? m.gapresponse_filter() : m.rwactivityq_filter()}
+        </FieldLabel>
+        <Select<Status, false>
+          items={[
+            { value: null, label: m.board_discussion_all() },
+            ...available.map((value) => ({ value, label: labels[value]() })),
+          ]}
+          value={status ?? null}
           disabled={busy}
-          onChange={(event) => {
+          onValueChange={(next) => {
             if (busy || !current()) return;
-            const next = available.find((value) => value === event.currentTarget.value);
             choose(next ? { scope, status: next } : undefined);
           }}
         >
-          <NativeSelectOption value="">{m.board_discussion_all()}</NativeSelectOption>
-          {hasReplyFilter && (
-            <NativeSelectOptGroup label={m.rwreplies_scope()}>
-              {replyOptions.map((value) => (
-                <NativeSelectOption key={value} value={value}>
-                  {labels[value]()}
-                </NativeSelectOption>
-              ))}
-            </NativeSelectOptGroup>
-          )}
-          {questionOptions.length > 0 && (
-            <NativeSelectOptGroup label={m.rwactivityq_filter()}>
-              {questionOptions.map((value) => (
-                <NativeSelectOption key={value} value={value}>
-                  {labels[value]()}
-                </NativeSelectOption>
-              ))}
-            </NativeSelectOptGroup>
-          )}
-        </NativeSelect>
+          <SelectTrigger
+            id={id}
+            aria-labelledby={id + '-label'}
+            aria-describedby={hasReplyFilter ? scopeId : undefined}
+            className="w-full min-w-0 max-w-full sm:w-fit"
+          >
+            <SelectValue className="block! min-w-0 truncate" />
+          </SelectTrigger>
+          <SelectContent align="start" alignItemWithTrigger={false} className="w-max max-w-(--available-width)">
+            <SelectGroup>
+              <SelectItem value={null}>{m.board_discussion_all()}</SelectItem>
+            </SelectGroup>
+            {groups.map(
+              ({ label, options }) =>
+                options.length > 0 && (
+                  <SelectGroup key={label}>
+                    <SelectLabel>{label}</SelectLabel>
+                    {options.map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {labels[value]()}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ),
+            )}
+          </SelectContent>
+        </Select>
         {hasReplyFilter && (
           <p id={scopeId} className="basis-full text-sm text-muted-foreground">
             {m.gapresponse_scope()}

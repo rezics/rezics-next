@@ -38,6 +38,11 @@ async function httpResponse(source: BrowserResponse | APIResponse): Promise<Resp
   return response;
 }
 
+async function chooseValue(page: Page, label: string, value: string) {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.locator(`[role="option"][data-value="${value}"]`).click();
+}
+
 async function hydrated(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 }
@@ -72,11 +77,7 @@ async function observePage(page: Page): Promise<PageObservation> {
     const signedInAccountId =
       identity?.dataset.accountId ??
       (accountLink ? (/\/accounts\/([^/]+)/.exec(new URL(accountLink.href).pathname)?.[1] ?? null) : null);
-    const stateSelect = document.querySelector('[data-library-entry] select');
     const state =
-      (stateSelect && 'value' in stateSelect && typeof stateSelect.value === 'string'
-        ? stateSelect.value
-        : undefined) ??
       document.querySelector<HTMLInputElement>('[data-library-entry] input[name="state"]')?.value ??
       document.querySelector<HTMLInputElement>('[data-library-entry] input[aria-hidden="true"]')?.value ??
       document.querySelector<HTMLElement>('[data-library-entry-state]')?.dataset.state ??
@@ -468,8 +469,8 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                   await page.getByRole('link', { name: 'Your copies', exact: true }).click();
                   await hydrated(page);
                   await page.getByRole('button', { name: 'Add a copy', exact: true }).click();
-                  await page.getByLabel('Kind', { exact: true }).selectOption(action.copyKind);
-                  await page.getByLabel('Status', { exact: true }).selectOption(action.status);
+                  await chooseValue(page, 'Kind', action.copyKind);
+                  await chooseValue(page, 'Status', action.status);
                   await page.getByRole('button', { name: 'More', exact: true }).click();
                   await page.getByLabel('Note', { exact: true }).fill(action.note);
                   return await submit(page, () => page.getByRole('button', { name: 'Add copy', exact: true }).click());
@@ -477,7 +478,7 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
                   await page.getByRole('link', { name: /^(?:Start progress|Progress records)$/ }).click();
                   await hydrated(page);
                   await page.getByText('Start tracking', { exact: true }).click();
-                  await page.getByLabel('Unit', { exact: true }).selectOption(action.unit);
+                  await chooseValue(page, 'Unit', action.unit);
                   await submit(page, () => page.getByRole('button', { name: 'Start', exact: true }).click());
                   await page.waitForURL((url) => /\/library\/progress\/[^/]+$/.test(url.pathname));
                   await page.getByRole('button', { name: 'Update progress', exact: true }).click();

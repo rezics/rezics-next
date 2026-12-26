@@ -473,6 +473,7 @@ export function DraftEditor({
               label={m.conversation_participant()}
               value={speaker.id}
               change={chooseSpeaker}
+              disabled={disabled}
               options={conversation.participants.map((p) => [p.id, p.displayName])}
             />
             <Participant

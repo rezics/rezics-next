@@ -125,8 +125,8 @@ export function Rankings({
             <Select
               label={m.library_sort_by()}
               value={sort}
-              onChange={(e) => {
-                order(e.currentTarget.value as typeof sort);
+              onValueChange={(value) => {
+                order(value as typeof sort);
                 locate(anchor && selected.includes(anchor) ? anchor : selected[0]);
               }}
               options={{
@@ -140,7 +140,7 @@ export function Rankings({
             <Select
               label={m.candidate_source()}
               value={source}
-              onChange={(e) => apply({ source: e.currentTarget.value })}
+              onValueChange={(source) => apply({ source })}
               options={{
                 '': m.favorites_filter_all(),
                 platform: m.benchmark_platform(),

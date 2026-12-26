@@ -52,6 +52,11 @@ function Workspace() {
   return (
     <AuthoringDepartureBoundary
       key={JSON.stringify([getLocale(), session.state, session.subject, search])}
+      navigationMessages={{
+        title: m.benchmark_leave_title(),
+        unsaved: m.benchmark_leave_unsaved(),
+        pending: m.benchmark_leave_pending(),
+      }}
       navigationContext={({ pathname, search }) => JSON.stringify([pathname, search])}
     >
       <Benchmarks search={search} session={session} />

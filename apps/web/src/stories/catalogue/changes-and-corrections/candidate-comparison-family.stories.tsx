@@ -12,7 +12,7 @@ import { m } from '../../../paraglide/messages.js';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { pickText } from '@rezics/composition';
 import { pagePaths, PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 const meta = {
   title: 'Catalogue/Changes and Corrections/Compare Evidence and Context',
@@ -79,7 +79,7 @@ function SameTitleEvidence({ onRequests }: Parameters<typeof CandidateStory>[0])
 async function openTitleEvidence(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
-  await selectSharedOption(
+  await chooseSelectOptionByName(
     await canvas.findByRole('combobox', { name: m.candidate_field() }),
     candidateFieldLabel('schema:alternateName'),
   );
@@ -129,7 +129,7 @@ export const NextUndecided: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await canvas.findByRole('combobox', { name: m.candidate_field() }),
       candidateFieldLabel('schema:inLanguage'),
     );
@@ -188,7 +188,7 @@ export const SameValueDifferentEvidence: Story = {
     const selection = () => canvas.getAllByRole('checkbox').map((box) => box.getAttribute('aria-checked'));
     const originalSelection = selection();
     const compare = canvas.getByRole('combobox', { name: m.rwreviewevidence_compare() });
-    await selectSharedOption(compare, m.wikicandidate_number({ number: '2' }));
+    await chooseSelectOptionByName(compare, m.wikicandidate_number({ number: '2' }));
     const other = panel('alternative');
     await expect(other.getByText('The Night Train')).toBeVisible();
     await expect(other.getByText('Series title')).toBeVisible();
@@ -281,7 +281,7 @@ function LongReview({ rtl = false }: { rtl?: boolean }) {
 async function inspectLong(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-  await selectSharedOption(
+  await chooseSelectOptionByName(
     await canvas.findByRole('combobox', { name: m.candidate_field() }),
     candidateFieldLabel('schema:alternateName'),
   );
@@ -352,7 +352,7 @@ export const IndependentReviewsAndActions: Story = {
     const [first, second] = scopes.map((scope) => within(scope));
     for (const canvas of [first!, second!]) {
       await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-      await selectSharedOption(
+      await chooseSelectOptionByName(
         await canvas.findByRole('combobox', { name: m.candidate_field() }),
         candidateFieldLabel('schema:inLanguage'),
       );
@@ -442,7 +442,10 @@ export const ImmutableUncertainContextReplay: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(await canvas.findByRole('combobox', { name: m.context_mode() }), m.context_suppress());
+    await chooseSelectOptionByName(
+      await canvas.findByRole('combobox', { name: m.context_mode() }),
+      m.context_suppress(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.context_adopt() }));
     const title = m.candidate_confirm_title({ action: m.context_adopt() });
     await userEvent.click(
@@ -517,7 +520,7 @@ export const SuppliedSelectionGrowth: Story = {
       const canvas = within(region);
       const size = Number(region.dataset.suppliedSize);
       await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-      await selectSharedOption(
+      await chooseSelectOptionByName(
         await canvas.findByRole('combobox', { name: m.candidate_field() }),
         candidateFieldLabel('schema:inLanguage'),
       );
@@ -554,7 +557,7 @@ export const RetainedUnresolvedChoice: Story = {
     const canvas = within(canvasElement);
     const open = async () => {
       await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-      await selectSharedOption(
+      await chooseSelectOptionByName(
         await canvas.findByRole('combobox', { name: m.candidate_field() }),
         candidateFieldLabel('schema:inLanguage'),
       );
@@ -619,7 +622,7 @@ export const RetiredReaderCompletion: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       await canvas.findByRole('combobox', { name: m.candidate_field() }),
       candidateFieldLabel('schema:datePublished'),
     );

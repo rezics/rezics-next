@@ -1,49 +1,13 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { Children, isValidElement, type ReactNode } from 'react';
+import { getByRole } from '@testing-library/dom';
+import { chooseSelect } from './support/select';
 import { harness, viewer, csrfToken, credential, access } from './knowledge-history-harness';
 import { m } from '../src/paraglide/messages.js';
 import type { KnowledgePrivateOperations } from '../src/knowledge/private-page';
 import type { KnowledgePrivateHead } from '../src/knowledge/private-knowledge';
 import { writeReference } from '../src/knowledge/reference-model';
-
-const selectModule = { ...(await import('@rezics/ui/shadcn/select')) };
-mock.module('@rezics/ui/shadcn/select', () => ({
-  ...selectModule,
-  // Keep the authoring command test independent of popup layout. Storybook exercises the real select.
-  Select: ({
-    children,
-    disabled,
-    items,
-    onValueChange,
-    value,
-  }: {
-    children: ReactNode;
-    disabled: boolean;
-    items: readonly { value: string | null; label: string }[];
-    onValueChange: (value: string | null) => void;
-    value: string | null;
-  }) => {
-    const trigger = Children.toArray(children)[0];
-    const id = isValidElement<{ id?: string }>(trigger) ? trigger.props.id : undefined;
-    return (
-      <select
-        id={id}
-        disabled={disabled}
-        value={value ?? ''}
-        onChange={(event) => onValueChange(event.currentTarget.value || null)}
-      >
-        {items.map((item) => (
-          <option key={item.value ?? ''} value={item.value ?? ''}>
-            {item.label}
-          </option>
-        ))}
-      </select>
-    );
-  },
-}));
-afterAll(() => mock.module('@rezics/ui/shadcn/select', () => selectModule));
 
 const documentId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
@@ -99,17 +63,6 @@ function operations(
     ...overrides,
   };
 }
-async function choose(label: string, value: string) {
-  const { act } = await import('react');
-  const select = [...document.querySelectorAll('select')].find(
-    (node) => node.labels?.[0]?.textContent?.trim() === label,
-  )!;
-  await act(async () => {
-    select.value = value;
-    const EventClass = select.ownerDocument.defaultView!.Event;
-    select.dispatchEvent(new EventClass('change', { bubbles: true }));
-  });
-}
 test('author exact definition beside a copied theorem; conflict reread retains manifest and exact retry freezes it', async () => {
   const page = await harness();
   let saved = head();
@@ -131,7 +84,7 @@ test('author exact definition beside a copied theorem; conflict reread retains m
     const view = await page.mount(address, ops);
     await view.findText('Original exact theorem');
     await view.click(view.button('Add reference'));
-    await choose(m.knowledge_reference_kind(), 'revision');
+    await chooseSelect(getByRole(document.body, 'combobox', { name: m.knowledge_reference_kind() }), 'revision');
     await view.setInput(await view.findInput('Document ID'), documentId);
     await view.setInput(await view.findInput('Revision ID'), revisionC);
     await view.setInput(await view.findInput('SHA-256 digest'), 'b'.repeat(64));

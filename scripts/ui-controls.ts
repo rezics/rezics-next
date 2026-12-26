@@ -9,6 +9,13 @@ const { parseSync, Visitor } = createRequire(new URL('../package.json', import.m
   'oxc-parser',
 ) as typeof import('oxc-parser');
 
+// Browser form owners that work without scripts. See packages/ui/README.md#fixed-choices.
+const browserForms = new Map([
+  ['apps/web/src/search/get-choice-field.tsx', 'GetChoiceField'],
+  ['apps/web/src/library/copies-fallback.tsx', 'CopiesFallback'],
+  ['apps/web/src/features/pages/rating-control.tsx', 'NoScriptForm'],
+]);
+
 const controls = new Set([
   'Button',
   'buttonVariants',
@@ -36,16 +43,31 @@ function overrides(token: string, wraps: boolean): boolean {
 }
 
 export function controlFindings(file: string, source: string): Finding[] {
-  if (!source.includes('shadcn/')) return [];
+  const styles = !file.startsWith('packages/ui/src/shadcn/') && !/\.stories\.tsx?$/.test(file);
+  const htmlSelect = /<\s*select\b/.test(source);
+  if (!htmlSelect && !source.includes('shadcn/native-select') && !(styles && source.includes('shadcn/'))) return [];
   const parsed = parseSync(file, source);
   if (parsed.errors.length) throw new Error(`${file}: ${parsed.errors[0]!.message}`);
   const program = parsed.program;
+  const findings: Finding[] = [];
+  const form = browserForms.get(file);
+  let fallback: Node | undefined;
   const imports = new Map<string, string>();
   const constants = new Map<string, Node>();
   for (const statement of program.body) {
+    const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+    if (form && declaration?.type === 'FunctionDeclaration' && declaration.id?.name === form) fallback = declaration;
     if (statement.type === 'ImportDeclaration' && statement.importKind !== 'type') {
       const path = statement.source.value;
       const entry = path.startsWith('.') ? join(dirname(file), path) : path;
+      if (/^(?:@rezics\/ui|packages\/ui\/src)\/shadcn\/native-select(?:\.tsx?)?$/.test(entry)) {
+        findings.push({
+          control: 'select',
+          token: 'NativeSelect',
+          line: source.slice(0, statement.start).split('\n').length,
+        });
+      }
+      if (!styles) continue;
       const shared =
         /^(?:@rezics\/ui|packages\/ui\/src)\/shadcn\/(?:button|input|select|toggle|toggle-group)(?:\.tsx?)?$/;
       if (!shared.test(entry)) continue;
@@ -61,9 +83,8 @@ export function controlFindings(file: string, source: string): Finding[] {
       }
     }
   }
-  if (!imports.size) return [];
+  if (!imports.size && !htmlSelect) return findings;
 
-  const findings: Finding[] = [];
   const visited = new Set<Node>();
   function inspect(root: Node, control?: string) {
     const pieces: { value: string; start: number }[] = [];
@@ -120,6 +141,9 @@ export function controlFindings(file: string, source: string): Finding[] {
   new Visitor({
     JSXOpeningElement(node) {
       if (node.name.type !== 'JSXIdentifier') return;
+      if (node.name.name === 'select' && !(fallback && node.start >= fallback.start && node.end <= fallback.end)) {
+        findings.push({ control: 'select', token: '<select>', line: source.slice(0, node.start).split('\n').length });
+      }
       const control = imports.get(node.name.name);
       if (!control) return;
       for (const attr of node.attributes) {
@@ -191,25 +215,33 @@ function review(root: string, base: string | undefined) {
   }
 
   let count = 0;
+  let styles = false;
   for (const [file, previous] of files) {
     if (!/^(?:apps\/overlay\/ui|(?:apps|packages)\/[^/]+\/src)\/.+\.tsx?$/.test(file)) continue;
-    if (file.startsWith('packages/ui/src/shadcn/') || /\.(?:stories|test|spec|d)\.tsx?$/.test(file)) continue;
+    if (/\.(?:test|spec|d)\.tsx?$/.test(file)) continue;
     const path = join(root, file);
     if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) continue;
     const current = controlFindings(file, readFileSync(path, 'utf8'));
     if (!current.length) continue;
     const before = previous ? controlFindings(previous, git(root, ['show', `${base}:${previous}`])) : [];
     for (const { control, token, line } of newFindings(before, current)) {
-      console.error(`${file}:${line}: ${control} overrides shared control styles with "${token}"`);
+      if (control === 'select') {
+        console.error(
+          `${file}:${line}: ${token} requires a browser fallback. Run bun run guide select for the shared choices.`,
+        );
+      } else {
+        styles = true;
+        console.error(`${file}:${line}: ${control} overrides shared control styles with "${token}"`);
+      }
       count++;
     }
   }
-  if (count) {
+  if (styles) {
     console.error(
       'Use shared size, variant and state styles or ui-control for wrapping. See packages/ui/README.md#control-sizes.',
     );
-    process.exitCode = 1;
   }
+  if (count) process.exitCode = 1;
 }
 
 if (import.meta.main) {

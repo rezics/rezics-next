@@ -2,7 +2,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { routedId } from '../accounts/identity-lookup';
@@ -67,24 +67,22 @@ function Selection({ tool, viewer, current }: { tool: Destination; viewer: strin
     >
       <Field>
         <FieldLabel htmlFor={id}>{m.staff_destination_mode()}</FieldLabel>
-        <NativeSelect
-          className="ui-control"
+        <ChoiceField
           id={id}
           value={mode}
-          onChange={(event) => {
-            setMode(event.currentTarget.value);
+          onValueChange={(value) => {
+            setMode(value);
             setRealm(null);
             setCollection(null);
             setInput('');
             setEditing(false);
           }}
-        >
-          <NativeSelectOption value="realm">{m.realm_resource_label()}</NativeSelectOption>
-          {tool === 'permissions' && (
-            <NativeSelectOption value="collection">{m.library_collection_identity()}</NativeSelectOption>
-          )}
-          <NativeSelectOption value="reference">{m.staff_destination_link()}</NativeSelectOption>
-        </NativeSelect>
+          items={[
+            { value: 'realm', label: m.realm_resource_label() },
+            ...(tool === 'permissions' ? [{ value: 'collection', label: m.library_collection_identity() }] : []),
+            { value: 'reference', label: m.staff_destination_link() },
+          ]}
+        />
       </Field>
       {mode === 'realm' ? (
         <RealmPicker

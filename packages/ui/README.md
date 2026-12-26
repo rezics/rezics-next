@@ -7,7 +7,8 @@ shows where these choices fit into complete pages. Search there for “pager” 
 
 ## Choose a component
 
-Start with the product behaviour. A Web owner already handling the data, navigation or permissions is the first
+Start with the product behaviour. Run `bun run guide select` to compare
+[fixed choices](#fixed-choices) with commands and `bun run guide picker` for search. A Web owner already handling the data, navigation or permissions is the first
 place to look. For shared presentation use `@rezics/ui/<name>`. For a base control use `@rezics/ui/shadcn/<name>`.
 Import the theme from `@rezics/ui/styles.css`. The package root has no component exports.
 
@@ -236,24 +237,56 @@ interaction cue in that custom layout. `NativeDisclosure` uses an inline, keyboa
 Use `DisclosureLabels` inside a button with `aria-expanded` when the caller owns the open state. A row that
 leads to a full view uses a link with an end chevron.
 
-Fixed-choice fields and toolbar selectors default to `Select` from `@rezics/ui/shadcn/select`. Use a labelled
-`SelectTrigger`, `SelectValue`, and `SelectItem`s inside a `SelectGroup`. For a form, use `Field` and `FieldLabel`
-and preserve the field name and submitted value. Native `<select>` and `NativeSelect` require an explicit, documented
-exception. Account forms, locale choice, creator offer/review fields and moderation filters use this shared Select
-without native exceptions. Keep controlled labels available through `items` before the popup opens, and put the
-field ID and accessible description on the trigger; keep `name`, `required` and the value on the root. Use links or buttons for a no-script navigation fallback. `Menu` is for actions and navigation, not values.
+### Fixed choices
 
-Page presentations migrate every ordinary fixed-choice selector to the shared Select primitives, preserving its label, selection state, disabled choices and form or route value.
+For one value from a known list use [ChoiceField](src/patterns/choice-field.tsx). See the
+[edition form](https://storybook.rezics.com/ui/?path=/story/forms-choice-field--default) and
+[feed editor](../../apps/web/src/feeds/editor.tsx). Give it one list of stable string values and
+localized labels. The same list supplies the current label, options and submitted value.
 
-Decision: Catalogue and search fixed-choice controls use shared shadcn `Select` with labelled `Field` composition;
-native select is reserved for a documented browser-native interaction.
+```tsx
+import { ChoiceField } from '@rezics/ui/choice-field';
 
-Decision: Library and Settings compose `Field` and shadcn `Select` directly; callers retain options, empty values,
-form names and review/route semantics. Use `null` for an empty-string choice so its named form field still submits
-`""`, and include its human label in `items`. Keep option availability, language, retained unavailable choices and
-multi-selection in the caller. The [Select patch](patches/shadcn/select.patch) preserves scalar values on
-`data-value` for locale-independent story interactions. It maps the empty choice to `""` and omits objects.
-The Select stories exercise these same primitives, without a shared control wrapper.
+<ChoiceField
+  label={labels.edition}
+  name="edition"
+  value={edition}
+  onValueChange={setEdition}
+  items={[
+    { value: '', label: labels.noEdition },
+    ...editions.map(({ id, title, lang, available }) => ({ value: id, label: title, lang, disabled: !available })),
+  ]}
+/>
+```
+
+Use `label` for a complete field. With an existing label, pass its target `id`, `aria-labelledby` or an
+accessible name on the trigger. Use `defaultValue` for an uncontrolled form. It defaults to the first enabled
+item. Resetting that form restores the default value and its label. An explicit empty item clears to `''` and submits
+that string. It fails `required` validation.
+Use `wrap` when the end of a long label distinguishes two records, as in [Atlas sheets](../../apps/web/src/atlas/studio-fields.tsx).
+Use `onValueChange` for effects such as protecting an unsaved draft or clearing a previous error.
+The [report editor](../../apps/web/src/benchmarks/report-editor.tsx) passes the same callback to its
+fields and the form. A choice updates `FormData` without firing a native change event on the form.
+Keep a retained unavailable value in the list with its label and `disabled`. The caller owns availability,
+validation, saving and the route. [Gallery](src/components/gallery.tsx) updates its media immediately
+while retaining the choice.
+
+- For commands or destinations use a button, a link or [Menu](#menu). For example,
+  [pinning a feed](../../apps/web/src/shell/sidebar-customizer.tsx) changes the draft on activation.
+- For filtered suggestions use [Combobox](src/shadcn/combobox.tsx). For a Subject lookup by identity
+  use [EntityPicker](#entity-picker). Use [Checkbox or RadioGroup](#choice-controls) for visible options.
+- Compose [Select](src/shadcn/select.tsx) directly for grouped options, complex items or multiple values.
+  Supply `items` for the closed label, label the trigger and preserve the field name and submitted values.
+  The [Select patch](patches/shadcn/select.patch) keeps scalar `data-value` available for locale-independent
+  interactions. It maps the empty choice (`null` in Select) to `''` and omits objects.
+
+An HTML `<select>` belongs only at a browser form boundary that must work without scripting.
+The [search GET field](../../apps/web/src/search/get-choice-field.tsx) preserves edits and focus across
+hydration. [Library copies](../../apps/web/src/library/copies-fallback.tsx) and
+[rating](../../apps/web/src/features/pages/rating-control.tsx) provide fallback forms.
+For navigation without JavaScript, use links or submit buttons.
+
+### Bounded values
 
 Use [Slider](src/shadcn/slider.tsx) to adjust a bounded value. Pass one array entry per thumb in `value`
 or `defaultValue`. Connect a visible label with `aria-labelledby`. Show the current value beside it and
@@ -303,6 +336,8 @@ pending, confirmation or close behavior.
 ## Menu
 
 Choose [Menu](src/components/menu.tsx) for a list of commands, such as the Library shelf’s status submenu.
+[ContentActionMenu](src/components/content-actions.tsx) gives custom commands and links a compact More
+button, as in [thread activity](../../apps/web/src/threads/thread-activity/view.tsx).
 [ContentActions](src/components/content-actions.tsx) adds the standard content commands and their dialogs.
 In Web, use [ResourceMoreActions](../../apps/web/src/report/content-actions.tsx) for a resource with a
 canonical destination and reader permissions. See [Home](../../apps/web/src/features/feed/home-feed-actions.tsx).
@@ -317,7 +352,9 @@ menu defaults to a bottom sheet with a title and rows at least 44 px high. Sideb
 `sheetSide="left"` for a full-height drawer with horizontal dismissal. On wider fine-pointer screens it opens as
 a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
-locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
+locale messages. A submenu becomes a sheet page. Browser Back returns to the previous page and then closes the sheet.
+Closing a nested sheet leaves the outer drawer and its draft open. If a command removes or disables its own
+trigger, the caller moves focus to the result, as in [sidebar customization](../../apps/web/src/shell/sidebar-customizer.tsx).
 An enabled choice closes the sheet even during its opening animation, unless the item requests `keepOpen`.
 Selecting a radio value closes the menu once. Escape closes either form, and focus returns to the trigger.
 A navigation Menu can register a phone opener through `navigationOpener`. Its current button owns focus return
@@ -355,7 +392,7 @@ Caller-supplied content remains a form or link panel; `Menu` does not convert it
 panel uses the shared anchored Popover, sizes to its content between a 16rem minimum and 32rem maximum, and clamps
 both limits to the available viewport width. It flips or shifts around its trigger and bounds its height to the
 available space. The Popover owns vertical scrolling and repositions when its trigger, viewport or content changes.
-Native inputs, selects and textareas remain keyboard reachable; initial focus moves to the first tabbable control.
+Inputs, choice fields and textareas remain keyboard reachable. Initial focus moves to the first tabbable control.
 Escape restores focus to the trigger. An outside press closes the panel while leaving focus on the clicked control,
 and a primary-navigation link remains exempt from outside dismissal. On phone, custom
 content stays in the BottomSheet and its body owns scrolling. Avoid adding a second viewport-height scroller inside
@@ -809,7 +846,7 @@ The content-owned `NativeDocumentImage` keeps its wrapper where derivative failu
 ## Gallery
 
 Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and external videos. The caller provides the
-permitted entries, localized labels, image renderer and credit. A labeled native selector and Previous/Next buttons
+permitted entries, localized labels, image renderer and credit. A labeled [ChoiceField](#fixed-choices) and Previous/Next buttons
 move within the admitted entries. Each selection mounts one image or video. The image renderer keeps its owning
 media disclosure and retry. Selecting a supported YouTube video loads the privacy-enhanced player without autoplay,
 including when the video is the initial selection. The player reports provider errors and startup timeouts, offers

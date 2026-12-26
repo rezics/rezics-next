@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { useEffect, useId, useRef, useState } from 'react';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { useEffect, useRef, useState } from 'react';
 import { personalRead } from '../kernel/query';
 import { m } from '../paraglide/messages.js';
 import { useSession } from '../session/query';
@@ -134,7 +134,6 @@ function RealmSettingsForm({
   onSave: () => Promise<void>;
   onReload: () => Promise<void>;
 }) {
-  const selector = useId();
   const officialId = editor.officialRealmId ?? '';
   const outsideCount = editor.sourceRealmIds.filter((id) => !realms.some((realm) => realm.id === id)).length;
   return (
@@ -186,33 +185,36 @@ function RealmSettingsForm({
               </p>
             )}
           </fieldset>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium" htmlFor={selector}>
-              {m.subject_realm_settings_official()}
-            </label>
-            <NativeSelect
-              id={selector}
-              value={officialId}
-              disabled={pending}
-              onChange={(event) => onChange({ ...editor, officialRealmId: event.target.value || null })}
-            >
-              <NativeSelectOption value="">{m.subject_realm_settings_no_official()}</NativeSelectOption>
-              {officialId && !realms.some((realm) => realm.id === officialId) && (
-                <NativeSelectOption value={officialId}>{m.subject_realm_settings_keep_official()}</NativeSelectOption>
-              )}
-              {realms.map((realm) => (
-                <NativeSelectOption key={realm.id} value={realm.id}>
-                  {realm.title}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </div>
+          <ChoiceField
+            label={m.subject_realm_settings_official()}
+            value={officialId}
+            disabled={pending}
+            onValueChange={(value) => onChange({ ...editor, officialRealmId: value || null })}
+            items={[
+              { value: '', label: m.subject_realm_settings_no_official() },
+              ...(officialId && !realms.some((realm) => realm.id === officialId)
+                ? [{ value: officialId, label: m.subject_realm_settings_keep_official() }]
+                : []),
+              ...realms.map((realm) => ({ value: realm.id, label: realm.title })),
+            ]}
+          />
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="ui-control-sm" type="submit" size="sm" disabled={!dirty || pending || failure === 'conflict'}>
+            <Button
+              className="ui-control-sm"
+              type="submit"
+              size="sm"
+              disabled={!dirty || pending || failure === 'conflict'}
+            >
               {m.subject_realm_settings_save()}
             </Button>
             {failure === 'conflict' && (
-              <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => void onReload()}>
+              <Button
+                className="ui-control-sm"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void onReload()}
+              >
                 {m.subject_realm_settings_reload()}
               </Button>
             )}

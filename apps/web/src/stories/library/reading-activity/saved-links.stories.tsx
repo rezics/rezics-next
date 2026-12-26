@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
@@ -106,11 +107,11 @@ export const ReturnToReply: StoryObj = {
     await waitFor(() => expect(next()).toBeEnabled());
     for (let number = 2; number <= 10; number++) {
       await userEvent.click(next());
-      await waitFor(() => expect(picker()).toHaveValue(String(number)));
+      await waitFor(() => expectSelectValue(picker(), String(number)));
     }
-    await userEvent.selectOptions(picker(), '2');
-    await waitFor(() => expect(picker()).toHaveValue('2'));
-    await userEvent.selectOptions(picker(), '10');
+    await chooseSelectValue(picker(), '2');
+    await waitFor(() => expectSelectValue(picker(), '2'));
+    await chooseSelectValue(picker(), '10');
     await userEvent.click(await reply());
     const document = canvasElement.ownerDocument;
     await waitFor(() => expect(document.getElementById('post-' + posts[2]!.id)).toBeVisible());
@@ -118,14 +119,14 @@ export const ReturnToReply: StoryObj = {
     document.defaultView!.history.back();
     await userEvent.click(await page.findByRole('button', { name: m.library_window_retry() }));
     await expect(await reply()).toHaveFocus();
-    await expect(picker()).toHaveValue('10');
+    await expectSelectValue(picker(), '10');
 
     await userEvent.click(await reply());
     await waitFor(() => expect(document.getElementById('post-' + posts[2]!.id)).toBeVisible());
     withholdSavedPost(posts[2]!.id);
     document.defaultView!.history.back();
     await expect(await page.findByText(m.library_records_missing())).toBeVisible();
-    await expect(picker()).toHaveValue('10');
+    await expectSelectValue(picker(), '10');
     await expect(
       page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_post()) }),
     ).not.toHaveFocus();
@@ -213,7 +214,7 @@ export const SelectSavedPosts: StoryObj = {
   async play({ canvasElement }) {
     const page = within(canvasElement);
     const kind = await page.findByRole('combobox', { name: m.favorites_filter_kind() });
-    await userEvent.selectOptions(kind, 'post');
+    await chooseSelectValue(kind, 'post');
     const reply = page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()) });
     await expect(page.queryByRole('checkbox')).toBeNull();
     await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));
@@ -222,7 +223,7 @@ export const SelectSavedPosts: StoryObj = {
     await expect(within(reply.closest('li')!).getByRole('checkbox')).toBeChecked();
     await expect(page.getByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeVisible();
     // A different filter must never carry a hidden post into the next copy or move.
-    await userEvent.selectOptions(kind, 'resource');
+    await chooseSelectValue(kind, 'resource');
     await expect(page.queryByRole('checkbox')).toBeNull();
     await expect(page.queryByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeNull();
     await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));

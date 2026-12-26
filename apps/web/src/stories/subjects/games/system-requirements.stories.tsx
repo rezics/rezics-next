@@ -1,5 +1,6 @@
+import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import {
   gameRequirementsExample,
   requirementExampleCopy,
@@ -65,7 +66,7 @@ export const WorkReleaseFilter: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const filter = await canvas.findByRole('combobox');
-    await userEvent.selectOptions(filter, within(filter).getByRole('option', { name: 'Linux' }));
+    await chooseSelectOptionByName(filter, 'Linux');
     await expect(canvas.getByRole('link', { name: 'Harbour standalone release' })).toHaveAttribute(
       'href',
       expect.stringContaining('/requirements'),

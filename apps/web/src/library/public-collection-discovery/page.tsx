@@ -1,6 +1,6 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useHydrated, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { PreviewScope } from '../../threads/subject-boards/preview-scope';
@@ -8,7 +8,7 @@ import { CuratorFilter, CatalogueField, usePublicAccountName } from '../library-
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
 import { useSearchRetryFocus } from '../../search/search-retry-focus';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from '../../search/get-choice-field';
 import { collectionPresentationChoices } from '../../shell/collection-presentation';
 import {
   continuePublicCollectionDirectory,
@@ -33,26 +33,28 @@ function PresentationFilter({ locale, current }: { locale: string; current: stri
   const options = messageOptions(locale);
   const choices = collectionPresentationChoices(locale);
   const custom = !!current && !choices.some(({ value }) => value === current);
+  const kindId = useId();
+  const hydrated = useHydrated();
   const [byId, setById] = useState(custom);
   return (
     <>
-      <label className="grid min-w-0 gap-1 text-sm font-medium">
-        {m.collection_discovery_kind_label({}, options)}
-        <NativeSelect
+      <div className="grid min-w-0 gap-1 text-sm font-medium">
+        <label htmlFor={kindId}>{m.collection_discovery_kind_label({}, options)}</label>
+        <GetChoiceField
+          id={kindId}
           name={byId ? undefined : 'presentationKind'}
+          disabled={custom && !hydrated}
           defaultValue={custom ? 'other' : current}
-          onChange={(event) => setById(event.currentTarget.value === 'other')}
-          className="w-full font-normal [&>select]:ui-touch-target"
-        >
-          <NativeSelectOption value="">{m.library_types_all({}, options)}</NativeSelectOption>
-          {choices.map(({ value, label }) => (
-            <NativeSelectOption key={value} value={value}>
-              {label}
-            </NativeSelectOption>
-          ))}
-          <NativeSelectOption value="other">{m.catalogue_creation_type_id({}, options)}</NativeSelectOption>
-        </NativeSelect>
-      </label>
+          onValueChange={(value) => setById(value === 'other')}
+          className="font-normal ui-touch-target"
+          items={[
+            { value: '', label: m.library_types_all({}, options) },
+            ...choices,
+            // Only the client can switch to a text field. The GET must never submit this local action.
+            ...(custom || hydrated ? [{ value: 'other', label: m.catalogue_creation_type_id({}, options) }] : []),
+          ]}
+        />
+      </div>
       {byId && (
         <CatalogueFilterTextField
           name="presentationKind"

@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useReducer,
   useLayoutEffect,
   useImperativeHandle,
@@ -83,6 +84,19 @@ function preparePresentation() {
 
 const TriggerContext = createContext<ReactElement | null>(null);
 const navigationSelection = 'rezics-menu-navigation-selection';
+
+// One browser Back belongs to the innermost sheet. A sheet closed by an action or
+// Escape has already handled its own return, even if it unmounts before popstate.
+const openSheets: Array<() => void> = [];
+let returningSheets = 0;
+function stopListeningWhenIdle() {
+  if (!openSheets.length && !returningSheets) window.removeEventListener('popstate', handleSheetBack);
+}
+function handleSheetBack() {
+  if (returningSheets) returningSheets--;
+  else openSheets.at(-1)?.();
+  stopListeningWhenIdle();
+}
 
 /** Signal an accepted selection through its physical host, including route-owned portals. */
 export function dismissMenuForNavigation(host: HTMLElement | null) {
@@ -206,7 +220,10 @@ export function Menu({
     cancelReturnFocus();
     setOpen(false);
     onOpenChange?.(false);
-    if (historyDepth.current && !fromHistory) window.history.go(-historyDepth.current);
+    if (historyDepth.current && !fromHistory) {
+      returningSheets++;
+      window.history.go(-historyDepth.current);
+    }
     historyDepth.current = 0;
     const secondary = secondaryTrigger.current;
     secondaryTrigger.current = null;
@@ -307,18 +324,22 @@ export function Menu({
       cancelAnimationFrame(inner);
     };
   }, [open, form]);
-  useEffect(() => {
+  const back = useEffectEvent(() => {
+    openingRef.current = false;
+    historyDepth.current = Math.max(0, historyDepth.current - 1);
+    if (stack.length && !closeOnNavigation) setStack((value) => value.slice(0, -1));
+    else close(true);
+  });
+  useLayoutEffect(() => {
     if (!open || form !== 'sheet') return;
-    const back = () => {
-      openingRef.current = false;
-      historyDepth.current = Math.max(0, historyDepth.current - 1);
-      if (stack.length && !closeOnNavigation) {
-        setStack((value) => value.slice(0, -1));
-      } else close(true);
+    const handleBack = () => back();
+    openSheets.push(handleBack);
+    window.addEventListener('popstate', handleSheetBack);
+    return () => {
+      openSheets.splice(openSheets.indexOf(handleBack), 1);
+      stopListeningWhenIdle();
     };
-    window.addEventListener('popstate', back);
-    return () => window.removeEventListener('popstate', back);
-  }, [open, form, stack, closeOnNavigation]);
+  }, [open, form]);
   const closeAfterSelection = () => {
     // An enabled entry can be activated while the sheet still guards against its opening tap.
     openingRef.current = false;

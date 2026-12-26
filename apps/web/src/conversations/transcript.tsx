@@ -9,13 +9,27 @@ import {
   type ConversationMessage,
   type PublishedConversation,
 } from '@rezics/document/conversation';
+import { Menu } from '@rezics/ui/menu';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { ArrowDown, ArrowUp, Bot, Download, GitCompare, GitFork, Link2, Search, UserRound, Wrench } from 'lucide-react';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import {
+  ArrowDown,
+  ArrowUp,
+  Bot,
+  ChevronDown,
+  Download,
+  GitCompare,
+  GitFork,
+  Link2,
+  Search,
+  UserRound,
+  Wrench,
+} from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
+import { passageLabel } from '../passage-label';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { usePageFind } from '../search/header-search/page-find';
@@ -39,17 +53,16 @@ export function ExportConversation({ conversation }: { conversation: Conversatio
   const [format, setFormat] = useState<ConversationFormat>('json');
   return (
     <div className={row}>
-      <NativeSelect
+      <ChoiceField
         value={format}
+        className="w-fit"
         aria-label={m.conversation_format()}
-        onChange={(e) => setFormat(e.target.value as ConversationFormat)}
-      >
-        {['json', 'md', 'html', 'txt', 'jsonl', 'docx'].map((value) => (
-          <NativeSelectOption key={value} value={value}>
-            {value === 'md' ? 'Markdown' : value.toUpperCase()}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        onValueChange={setFormat}
+        items={(['json', 'md', 'html', 'txt', 'jsonl', 'docx'] as const).map((value) => ({
+          value,
+          label: value === 'md' ? 'Markdown' : value.toUpperCase(),
+        }))}
+      />
       <Button type="button" variant="outline" onClick={() => downloadConversation(conversation, format)}>
         <Download aria-hidden="true" />
         {m.conversation_download()}
@@ -162,12 +175,16 @@ export function Transcript({
   const choices = comparison && source ? siblings.get(comparison.id) : undefined;
   const outline = useMemo(
     () =>
-      messages.map((message) => ({
-        id: message.id,
-        speaker: speaker.get(message.participantId)!.displayName,
-        model: message.generation?.sourceModelName,
-        body: documentTextWithoutSpoilers(message.body),
-      })),
+      messages.map((message) => {
+        const body = documentTextWithoutSpoilers(message.body);
+        return {
+          id: message.id,
+          speaker: speaker.get(message.participantId)!.displayName,
+          model: message.generation?.sourceModelName,
+          body,
+          excerpt: passageLabel(body.trim().replace(/\s+/g, ' ')),
+        };
+      }),
     [messages, speaker],
   );
   function find(text: string) {
@@ -303,21 +320,21 @@ export function Transcript({
       )}
       {messages.length > 1 && (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
-          <NativeSelect
-            aria-label={m.conversation_jump()}
-            className="max-w-full [&_select]:[field-sizing:content]"
-            value=""
-            onChange={(e) => go(e.currentTarget.value)}
-          >
-            <NativeSelectOption value="" disabled>
-              {m.conversation_jump()}
-            </NativeSelectOption>
-            {outline.map(({ id, speaker, model, body }, index) => (
-              <NativeSelectOption value={id} key={id}>
-                #{index + 1} · {model || speaker} · {body.slice(0, 72)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+          <Menu
+            title={m.conversation_jump()}
+            closeOnNavigation
+            trigger={
+              <Button type="button" variant="outline">
+                {m.conversation_jump()}
+                <ChevronDown aria-hidden />
+              </Button>
+            }
+            entries={outline.map(({ id, speaker, model, excerpt }, index) => ({
+              type: 'item',
+              label: '#' + (index + 1) + ' · ' + (model || speaker) + ' · ' + excerpt,
+              onSelect: () => go(id),
+            }))}
+          />
           <div className={field + ' grow basis-48 empty:hidden'}>
             {!inHeader && (
               <label className="relative">

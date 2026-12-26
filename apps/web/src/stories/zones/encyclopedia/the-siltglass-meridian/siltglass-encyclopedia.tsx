@@ -1,3 +1,4 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
 import type { ZoneHeaderMode } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
 import { Link, useLocation, useMatches, type AnyRouter, type LinkComponentProps } from '@tanstack/react-router';
@@ -482,18 +483,16 @@ export function CharacterLookup({ characters }: { characters: readonly Character
           Character name{' '}
           <input ref={nameField} type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <label>
-          Organization
-          <select value={organization} onChange={(event) => setOrganization(event.target.value)}>
-            <option value="all">All organizations</option>
-            {groupsIn('characters').map((group) => (
-              <option key={group} value={group}>
-                {groups[group].title}
-              </option>
-            ))}
-            {characters.some((entry) => !entry.group) && <option value="none">{noOrganization}</option>}
-          </select>
-        </label>
+        <ChoiceField
+          label="Organization"
+          value={organization}
+          onValueChange={setOrganization}
+          items={[
+            { value: 'all', label: 'All organizations' },
+            ...groupsIn('characters').map((group) => ({ value: group, label: groups[group].title })),
+            ...(characters.some((entry) => !entry.group) ? [{ value: 'none', label: noOrganization }] : []),
+          ]}
+        />
         {(query || organization !== 'all') && (
           <button
             type="button"

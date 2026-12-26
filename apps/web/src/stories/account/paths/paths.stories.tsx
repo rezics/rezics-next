@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -81,16 +82,18 @@ export const ZonePageTarget: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: m.paths_add() }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: m.access_resource() }), 'zone-page');
+    await chooseSelectValue(dialog.getByRole('combobox', { name: m.access_resource() }), 'zone-page');
     const group = within(await dialog.findByRole('group', { name: m.library_following_kind_zone() }));
     await userEvent.click(group.getByRole('button', { name: m.paths_choose() }));
     const picker = await group.findByRole('combobox', { name: m.zones_owner_title() });
-    await expect(group.getByRole('option', { name: /editions/ })).toBeInTheDocument();
-    await expect(group.getByRole('option', { name: /notes/ })).toBeInTheDocument();
-    await userEvent.selectOptions(picker, pathZone);
+    await userEvent.click(picker);
+    const directory = within(canvasElement.ownerDocument.body);
+    const editions = await directory.findByRole('option', { name: /editions/ });
+    await expect(directory.getByRole('option', { name: /notes/ })).toBeInTheDocument();
+    await userEvent.click(editions);
     await userEvent.click(group.getByRole('button', { name: m.paths_use_target() }));
     const select = await dialog.findByRole('combobox', { name: m.zone_editor_page() });
-    await userEvent.selectOptions(select, pathPage);
+    await chooseSelectValue(select, pathPage);
     const form = () => new FormData(select.closest('form')!);
     await expect(form().get('zoneId')).toBe(pathZone);
     await expect(form().get('targetId')).toBe(pathPage);
@@ -128,7 +131,7 @@ export const SaveZonePageName: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('button', { name: m.paths_add() }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    await userEvent.selectOptions(dialog.getByRole('combobox', { name: m.access_resource() }), 'zone-page');
+    await chooseSelectValue(dialog.getByRole('combobox', { name: m.access_resource() }), 'zone-page');
     const group = within(dialog.getByRole('group', { name: m.library_following_kind_zone() }));
     await userEvent.click(group.getByRole('button', { name: m.paths_choose() }));
     const link = group.getByRole('textbox', { name: m.paths_zone_page_link() });

@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger } from './support/select';
 import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createKernelClient } from '@rezics/client';
@@ -29,7 +30,11 @@ for (const [key, value] of Object.entries({
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
-  HTMLSelectElement: window.HTMLSelectElement,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  ResizeObserver: window.ResizeObserver,
   Element: window.Element,
   MouseEvent: window.MouseEvent,
   Event: window.Event,
@@ -511,12 +516,7 @@ test('preview does not apply, explicit replacement and exact uncertain retry kee
     configurable: true,
     value: [file],
   });
-  const score = host.querySelector('[data-anilist-score-format]') as HTMLSelectElement;
-  await act(async () => {
-    score.value = 'POINT_10';
-    score.dispatchEvent(new window.Event('change', { bubbles: true }));
-    await Promise.resolve();
-  });
+  await chooseSelect(selectTrigger(host), 'POINT_10');
   await click(m.library_anilist_upload());
   expect(previews).toHaveLength(1);
   expect(previews[0]!.scoreFormat).toBe('POINT_10');

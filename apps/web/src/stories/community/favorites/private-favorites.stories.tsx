@@ -1,3 +1,4 @@
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
@@ -238,7 +239,7 @@ export const KeepPrivateFilter: Story = {
     await canvas.findByText('Read the translation aloud.');
     await expect(field()).toHaveValue('translation');
     await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    await chooseSelectValue(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
     await userEvent.click(
       within(canvas.getByText('Read the translation aloud.').closest('li')!).getByRole('button', {
         name: (name) => name.startsWith(m.library_copy_more_actions()),
@@ -266,7 +267,7 @@ export const KeepPrivateFilter: Story = {
     await canvas.findByText('Read the translation aloud.');
     await expect(history.location.href).toBe(origin);
     await expect(field()).toHaveValue('translation');
-    await expect(canvas.getByRole('combobox', { name: m.favorites_filter_kind() })).toHaveValue('resource');
+    await expectSelectValue(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
   },
 };
 
@@ -335,7 +336,7 @@ export const ManagePrivateNote: Story = {
 
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_move_first() }));
     await expect(canvas.getAllByRole('listitem')[0]).toBe(unavailable);
-    await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'newest');
+    await chooseSelectValue(canvas.getByLabelText(m.favorites_sort()), 'newest');
     await expect(within(canvas.getAllByRole('listitem')[0]!).getByRole('link')).toHaveAttribute(
       'href',
       post.getAttribute('href'),
@@ -368,7 +369,7 @@ export const ReadOnly: Story = {
   play: async ({ canvas }) => {
     await expect(await canvas.findByText(/How did the annotated edition/)).toBeVisible();
     await expect(canvas.queryByRole('button')).toBeNull();
-    await userEvent.selectOptions(canvas.getByLabelText(m.favorites_sort()), 'oldest');
+    await chooseSelectValue(canvas.getByLabelText(m.favorites_sort()), 'oldest');
     await expect(canvas.getAllByRole('heading', { level: 2 })).toHaveLength(3);
     await expect(canvas.getAllByRole('listitem')[0]).toHaveTextContent(m.favorites_content_unavailable());
   },

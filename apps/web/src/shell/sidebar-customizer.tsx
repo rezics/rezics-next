@@ -1,8 +1,10 @@
-import { useContext, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { Menu } from '@rezics/ui/menu';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowDown, ArrowUp, SlidersHorizontal, GripVertical, Plus, Settings2, X } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { feedLimitReached, toggleFeedPin, type PinnableFeed } from '../feeds/model';
@@ -98,6 +100,12 @@ export function SidebarCustomizer({
   const [reset, setReset] = useState(false);
   const [error, setError] = useState(false);
   const [original, setOriginal] = useState('');
+  const focusAfterAdd = useRef<string | null>(null);
+  function focusAdded(key: string, node: HTMLElement | null) {
+    if (!node || focusAfterAdd.current !== key) return;
+    focusAfterAdd.current = null;
+    node.focus();
+  }
   const changed = open && original !== JSON.stringify(settings);
   if (!save) return null;
   const feeds = sidebarFeeds(draft);
@@ -149,24 +157,25 @@ export function SidebarCustomizer({
         <fieldset disabled={busy} className="min-w-0 overflow-y-auto overscroll-contain px-1">
           <p className="py-2 text-muted-foreground">{m.sidebar_hint()}</p>
           {unplaced.length > 0 && (
-            <label className="flex flex-wrap items-center justify-between gap-2 pb-3">
-              {m.feeds_pin()}
-              <NativeSelect
-                value=""
-                className="w-full sm:max-w-64"
-                onChange={(event) => {
-                  const feed = feeds.get(event.target.value);
-                  if (feed && !feed.pinned && !atCapacity(feed)) changePin(feed);
-                }}
-              >
-                <option value="">{m.feeds_title()}</option>
-                {unplaced.map(([id, feed]) => (
-                  <option key={id} value={id} disabled={atCapacity(feed)}>
-                    {feed.title}
-                  </option>
-                ))}
-              </NativeSelect>
-            </label>
+            <Menu
+              title={m.feeds_pin()}
+              trigger={
+                <Button type="button" variant="outline" className="mb-3" disabled={busy}>
+                  <Plus aria-hidden />
+                  {m.feeds_pin()}
+                </Button>
+              }
+              entries={unplaced.map(([id, feed]) => ({
+                type: 'item',
+                label: feed.title,
+                disabled: busy || atCapacity(feed),
+                onSelect: () => {
+                  if (busy || feed.pinned || atCapacity(feed)) return;
+                  if (unplaced.length === 1) focusAfterAdd.current = id;
+                  changePin(feed);
+                },
+              }))}
+            />
           )}
           <div className="divide-y border-t">
             {draft.sections.map((section, index) => {
@@ -177,6 +186,10 @@ export function SidebarCustomizer({
               const custom = section.id.startsWith('custom:');
               const favorite = section.id === 'favorites';
               const keys = favorite ? draft.favorites : section.items;
+              const available =
+                expanded === section.id && (kind || custom)
+                  ? items.filter((item) => (custom || item.kind === kind) && !keys.includes(itemKey(item)))
+                  : [];
               const setKeys = (items: string[]) =>
                 favorite ? setDraft({ ...draft, favorites: items }) : patch(section, { items });
               return (
@@ -208,13 +221,12 @@ export function SidebarCustomizer({
                       <GripVertical aria-hidden className="size-4" />
                     </span>
                     <label className="flex min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere">
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-primary"
+                      <Checkbox
+                        ref={(node) => focusAdded(section.id, node)}
                         checked={section.visible}
                         disabled={feed && atCapacity(feed)}
                         title={feed && atCapacity(feed) ? m.feeds_limit() : undefined}
-                        onChange={(e) => (feed ? changePin(feed) : patch(section, { visible: e.target.checked }))}
+                        onCheckedChange={(visible) => (feed ? changePin(feed) : patch(section, { visible }))}
                       />
                       {title}
                     </label>
@@ -247,56 +259,56 @@ export function SidebarCustomizer({
                       />
                     )}
                     <label className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        className="size-4 accent-primary"
+                      <Checkbox
                         checked={section.collapsed}
-                        onChange={(e) => patch(section, { collapsed: e.target.checked })}
+                        onCheckedChange={(collapsed) => patch(section, { collapsed })}
                       />
                       {m.sidebar_collapsed()}
                     </label>
                     <label className="flex flex-wrap items-center justify-between gap-2">
                       {m.sidebar_show()}
-                      <NativeSelect
-                        value={section.limit}
-                        onChange={(e) => patch(section, { limit: Number(e.target.value) })}
-                      >
-                        {kind && <option value={0}>{m.sidebar_selected()}</option>}
-                        {[3, 6, 12].map((n) => (
-                          <option key={n} value={n}>
-                            {n}
-                          </option>
-                        ))}
-                      </NativeSelect>
+                      <ChoiceField
+                        aria-label={m.sidebar_show()}
+                        disabled={busy}
+                        className="w-fit"
+                        value={String(section.limit)}
+                        onValueChange={(value) => patch(section, { limit: Number(value) })}
+                        items={[
+                          ...(kind ? [{ value: '0', label: m.sidebar_selected() }] : []),
+                          ...['3', '6', '12'].map((value) => ({ value, label: value })),
+                        ]}
+                      />
                     </label>
                     {(kind === 'zone' || kind === 'realm') && (
-                      <label className="grid grid-cols-[minmax(0,1fr)] gap-1">
-                        {m.sidebar_browse_zone()}
-                        <NativeSelect
-                          className="w-full"
-                          value={draft.directories[kind] ?? ''}
-                          onChange={(e) => {
-                            const directories = { ...draft.directories };
-                            if (e.target.value) directories[kind] = e.target.value;
-                            else delete directories[kind];
-                            setDraft({ ...draft, directories });
-                          }}
-                        >
-                          <option value="">{m.sidebar_default_directory()}</option>
-                          {draft.directories[kind] && !zones.some((z) => z.id === draft.directories[kind]) && (
-                            <option value={draft.directories[kind]}>{m.library_subject_unavailable()}</option>
-                          )}
-                          {zones.map((z) => (
-                            <option key={z.id} value={z.id}>
-                              {z.title}
-                            </option>
-                          ))}
-                        </NativeSelect>
-                      </label>
+                      <ChoiceField
+                        label={m.sidebar_browse_zone()}
+                        disabled={busy}
+                        value={draft.directories[kind] ?? ''}
+                        onValueChange={(value) => {
+                          const directories = { ...draft.directories };
+                          if (value) directories[kind] = value;
+                          else delete directories[kind];
+                          setDraft({ ...draft, directories });
+                        }}
+                        items={[
+                          { value: '', label: m.sidebar_default_directory() },
+                          ...(draft.directories[kind] && !zones.some((z) => z.id === draft.directories[kind])
+                            ? [{ value: draft.directories[kind], label: m.library_subject_unavailable() }]
+                            : []),
+                          ...zones.map((z) => ({ value: z.id, label: z.title })),
+                        ]}
+                      />
                     )}
                     {section.id === 'recent' && <p className="text-muted-foreground">{m.sidebar_recent_hint()}</p>}
                     {keys.map((key, i) => (
-                      <div role="group" aria-label={label(key)} className="flex min-w-0 items-center" key={key}>
+                      <div
+                        role="group"
+                        aria-label={label(key)}
+                        className="flex min-w-0 items-center"
+                        key={key}
+                        tabIndex={-1}
+                        ref={(node) => focusAdded(`${section.id}/${key}`, node)}
+                      >
                         <span className="min-w-0 flex-1 wrap-anywhere">
                           {label(key)}
                           {personalLink(key) && (
@@ -318,13 +330,20 @@ export function SidebarCustomizer({
                       </div>
                     ))}
                     {(kind || custom) && (
-                      <NativeSelect
-                        className="w-full"
-                        aria-label={m.sidebar_add()}
-                        value=""
-                        onChange={(e) => {
-                          const key = e.target.value;
-                          if (key)
+                      <Menu
+                        title={m.sidebar_add()}
+                        trigger={
+                          <Button type="button" variant="outline" disabled={busy || !available.length}>
+                            <Plus aria-hidden />
+                            {m.sidebar_add()}
+                          </Button>
+                        }
+                        entries={available.map((item) => ({
+                          type: 'item',
+                          label: item.title,
+                          onSelect: () => {
+                            const key = itemKey(item);
+                            if (available.length === 1) focusAfterAdd.current = `${section.id}/${key}`;
                             setDraft({
                               ...draft,
                               hidden: draft.hidden.filter((k) => k !== key),
@@ -332,17 +351,9 @@ export function SidebarCustomizer({
                                 s === section ? { ...s, items: [...keys, key] } : s,
                               ),
                             });
-                        }}
-                      >
-                        <option value="">{m.sidebar_add()}</option>
-                        {items
-                          .filter((item) => (custom || item.kind === kind) && !keys.includes(itemKey(item)))
-                          .map((item) => (
-                            <option key={itemKey(item)} value={itemKey(item)}>
-                              {item.title}
-                            </option>
-                          ))}
-                      </NativeSelect>
+                          },
+                        }))}
+                      />
                     )}
                     {custom && <NewLink pathname={pathname} add={(key) => setKeys([...new Set([...keys, key])])} />}
                     {kind && items.some((item) => item.kind === kind) && (
@@ -353,11 +364,11 @@ export function SidebarCustomizer({
                         .filter((item) => item.kind === kind)
                         .map((item) => (
                           <label className="flex min-h-9 items-center gap-2 wrap-anywhere" key={itemKey(item)}>
-                            <input
-                              type="checkbox"
-                              className="size-4 shrink-0 accent-primary"
+                            <Checkbox
                               checked={!draft.hidden.includes(itemKey(item))}
-                              onChange={() => setDraft({ ...draft, hidden: toggleKey(draft.hidden, itemKey(item)) })}
+                              onCheckedChange={() =>
+                                setDraft({ ...draft, hidden: toggleKey(draft.hidden, itemKey(item)) })
+                              }
                             />
                             {item.title}
                           </label>

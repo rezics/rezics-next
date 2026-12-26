@@ -1,7 +1,7 @@
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowUpRight, Ban, BookOpen, Cpu, List, Plus, Send, Star, X } from 'lucide-react';
@@ -338,44 +338,36 @@ export function Reader({
         }}
       >
         {!!names.length && (
-          <Label className="grid min-w-0 gap-2 leading-snug">
-            Model
-            <NativeSelect
-              className="w-full min-w-0"
-              disabled={!!busy}
-              value={model}
-              onChange={(e) => {
-                choose(e.target.value);
-                clearConversation();
-              }}
-            >
-              {names.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </NativeSelect>
-          </Label>
+          <ChoiceField
+            label="Model"
+            disabled={!!busy}
+            value={model}
+            items={names.map((value) => ({ value, label: value }))}
+            onValueChange={(value) => {
+              choose(value);
+              clearConversation();
+            }}
+          />
         )}
         {current.map((tab, index) => (
           <div key={index} className="reader-row">
-            <Label className="grid min-w-0 gap-2 leading-snug">
-              Open page {index + 1}
-              <NativeSelect
-                className="w-full min-w-0"
-                value={tab?.id ?? ''}
-                disabled={!!busy}
-                onChange={(event) => {
-                  const page = pages.find((page) => String(page.id) === event.target.value);
-                  sources(selected.map((item, i) => (i === index ? reference(page) : item)));
-                }}
-              >
-                <option value="">{pages.length ? 'Choose an HTTPS tab' : 'Open a public HTTPS page first'}</option>
-                {pages.map((t) => (
-                  <option key={t.id} value={t.id} disabled={t !== tab && current.includes(t)}>
-                    {t.url}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
+            <ChoiceField
+              label={'Open page ' + (index + 1)}
+              value={String(tab?.id ?? '')}
+              disabled={!!busy}
+              items={[
+                { value: '', label: pages.length ? 'Choose an HTTPS tab' : 'Open a public HTTPS page first' },
+                ...pages.map((page) => ({
+                  value: String(page.id),
+                  label: page.url,
+                  disabled: page !== tab && current.includes(page),
+                })),
+              ]}
+              onValueChange={(id) => {
+                const page = pages.find((page) => String(page.id) === id);
+                sources(selected.map((item, i) => (i === index ? reference(page) : item)));
+              }}
+            />
             {tab && (
               <Button
                 type="button"

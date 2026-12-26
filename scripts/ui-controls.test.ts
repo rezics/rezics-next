@@ -2,6 +2,19 @@ import { expect, test } from 'bun:test';
 import { controlFindings, newFindings } from './ui-controls.ts';
 
 const file = 'packages/ui/src/components/example.tsx';
+
+test('a raw select needs a browser form owner, even without imports or in a story', () => {
+  const source = `const example = '<select>'; // <select>
+    export function GetChoiceField() { return <select name="sort" /> }
+    const editor = <select />;`;
+  expect(controlFindings('apps/web/src/search/get-choice-field.tsx', source).map((item) => item.line)).toEqual([3]);
+  expect(controlFindings('packages/ui/src/components/editor.stories.tsx', source).map((item) => item.line)).toEqual([
+    2, 3,
+  ]);
+  const alias = `import { NativeSelect as Field } from '../shadcn/native-select'; const example = <Field />;`;
+  expect(controlFindings(file, alias).map((item) => item.token)).toEqual(['NativeSelect']);
+});
+
 const imports = `import { Button as Action, buttonVariants as link } from '../shadcn/button.tsx';
 import { Input } from '@rezics/ui/shadcn/input';
 import { SelectTrigger } from '@rezics/ui/shadcn/select';

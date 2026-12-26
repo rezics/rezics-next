@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useRouter } from '@tanstack/react-router';
 import { XIcon } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -47,15 +47,16 @@ export function ShelfTitleSearch({
         spellCheck: false,
         matchControl: (
           <div className="flex min-w-0 flex-1 basis-40 flex-wrap items-center gap-x-2 gap-y-1">
-            <NativeSelect
+            <ChoiceField
               aria-label={m.library_title_mode()}
-              className="max-w-full [&>select]:field-sizing-content"
+              className="w-44"
               value={field}
-              onChange={(event) => setPrefix(event.currentTarget.value === 'titlePrefix')}
-            >
-              <NativeSelectOption value="titleContains">{m.library_title_contains()}</NativeSelectOption>
-              <NativeSelectOption value="titlePrefix">{m.library_title_prefix()}</NativeSelectOption>
-            </NativeSelect>
+              onValueChange={(value) => setPrefix(value === 'titlePrefix')}
+              items={[
+                { value: 'titleContains', label: m.library_title_contains() },
+                { value: 'titlePrefix', label: m.library_title_prefix() },
+              ]}
+            />
             <span className="min-w-0 text-sm text-muted-foreground">{m.library_title_scope()}</span>
           </div>
         ),

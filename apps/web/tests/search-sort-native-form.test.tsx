@@ -1,8 +1,10 @@
-import { installDomGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
-import { act, createElement, Fragment } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { act, createElement, Fragment, StrictMode } from 'react';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { searchLoaderDeps } from '../src/search/search-params';
+import { GetChoiceField } from '../src/search/get-choice-field';
 import { SearchSort, searchSortHref } from '../src/search/sort';
 import { m } from '../src/paraglide/messages.js';
 
@@ -79,24 +81,61 @@ test('coexisting page locales label and describe the retained Realm choice witho
   }
 });
 
-test('mounted rating edits apply one visible GET pair and observation replacement retires the draft', async () => {
+async function serverForm() {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://search.test/en/search' });
-  const restoreDomGlobals = installDomGlobals(
-    {
-      window,
-      document: window.document,
-      navigator: window.navigator,
-      HTMLElement: window.HTMLElement,
-      Node: window.Node,
-      IS_REACT_ACT_ENVIRONMENT: true,
-    },
-    { preserveWritability: true },
-  );
-  const { createRoot } = await import('react-dom/client');
+  const restoreDomGlobals = installLayoutGlobals(window, {
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+  });
+  const { hydrateRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
+  const mount = host as unknown as HTMLDivElement;
   window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
+  const restore = async () => {
+    await window.happyDOM.abort();
+    restoreDomGlobals();
+  };
+  return { window, host, mount, hydrateRoot, restore };
+}
+
+test('an immediate directory choice made before hydration navigates once when effects replay', async () => {
+  const { mount, hydrateRoot, restore } = await serverForm();
+  const changes: string[] = [];
+  const field = (
+    <StrictMode>
+      <GetChoiceField
+        id="language"
+        name="primaryLanguage"
+        defaultValue=""
+        items={[
+          { value: '', label: 'All languages' },
+          { value: 'ja', label: 'Japanese' },
+        ]}
+        fallbackForm={(control) => <form method="get">{control}</form>}
+        onValueChange={(value) => changes.push(value)}
+      />
+    </StrictMode>
+  );
+  let root: ReturnType<typeof hydrateRoot>;
+  try {
+    mount.innerHTML = renderToString(field);
+    mount.querySelector('select')!.value = 'ja';
+    await act(async () => {
+      root = hydrateRoot(mount, field);
+    });
+    expect(changes).toEqual(['ja']);
+  } finally {
+    await act(async () => root?.unmount());
+    await restore();
+  }
+});
+
+test('pre-hydration rating edits survive enhancement until the executed observation changes', async () => {
+  const { window, host, mount, hydrateRoot, restore } = await serverForm();
+  let root: ReturnType<typeof hydrateRoot>;
   const population = 'c7a2a3f2-537c-4e72-b12d-8253fb240832';
   const render = async (
     status: 'preparing' | 'unavailable' | 'refused' | 'generation-change',
@@ -123,19 +162,24 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
       ['sort', 'ratingPopulation'].includes(name),
     );
   const consoleError = spyOn(console, 'error');
+  const initial = createElement(SearchSort, {
+    ...props,
+    sort: 'relevance',
+    formAction: '/en/search?scope=first&scope=second',
+    state: { ...props.state, languages: ['en', 'en'] },
+    facets: { 'schema:inLanguage': ['ja', 'ja'] },
+    ratingPopulations: [{ id: population, label: 'Native Realm' }],
+  });
   try {
-    await act(async () =>
-      root.render(
-        createElement(SearchSort, {
-          ...props,
-          sort: 'relevance',
-          formAction: '/en/search?scope=first&scope=second',
-          state: { ...props.state, languages: ['en', 'en'] },
-          facets: { 'schema:inLanguage': ['ja', 'ja'] },
-          ratingPopulations: [{ id: population, label: 'Native Realm' }],
-        }),
-      ),
-    );
+    host.innerHTML = renderToString(initial);
+    const realm = mount.querySelector<HTMLSelectElement>('select[name="ratingPopulation"]')!;
+    realm.value = population;
+    mount.querySelector<HTMLSelectElement>('select[name="sort"]')!.value = 'rating';
+    realm.focus();
+    await act(async () => {
+      root = hydrateRoot(mount, initial);
+    });
+    expect(window.document.activeElement).toBe(selectTrigger(mount, 1));
     const fields = new window.FormData(host.querySelector('form')!);
     expect(fields.getAll('scope')).toEqual(['first', 'second']);
     expect(fields.getAll('language')).toEqual(['en', 'en']);
@@ -145,10 +189,6 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
         String(message).includes('Encountered two children with the same key'),
       ),
     ).toEqual([]);
-    host.querySelector('select[name="ratingPopulation"]')!.value = population;
-    host.querySelector('select[name="ratingPopulation"]')!.dispatchEvent(new window.Event('change', { bubbles: true }));
-    host.querySelector('select[name="sort"]')!.value = 'rating';
-    host.querySelector('select[name="sort"]')!.dispatchEvent(new window.Event('change', { bubbles: true }));
     expect(pair()).toEqual([
       ['sort', 'rating'],
       ['ratingPopulation', population],
@@ -156,12 +196,8 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
     expect(host.querySelector('form')!.method).toBe('get');
     expect(host.querySelector('input[name="cursor"]')).toBeNull();
     await render('preparing');
-    const select = host.querySelector('select[name="ratingPopulation"]')!;
-    select.value = '';
-    select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    const order = host.querySelector('select[name="sort"]')!;
-    order.value = '';
-    order.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await chooseSelect(selectTrigger(mount, 1), '');
+    await chooseSelect(selectTrigger(mount), '');
     expect(pair()).toEqual([
       ['sort', ''],
       ['ratingPopulation', ''],
@@ -194,8 +230,7 @@ test('mounted rating edits apply one visible GET pair and observation replacemen
     ]);
   } finally {
     consoleError.mockRestore();
-    await act(async () => root.unmount());
-    await window.happyDOM.abort();
-    restoreDomGlobals();
+    await act(async () => root?.unmount());
+    await restore();
   }
 });

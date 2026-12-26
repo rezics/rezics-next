@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -296,7 +296,7 @@ async function revisionControl(canvasElement: HTMLElement, side: string, id: str
 }
 async function chooseRevision(canvasElement: HTMLElement, side: string, id: string) {
   const trigger = await revisionControl(canvasElement, side, id);
-  await selectSharedOption(trigger, new RegExp(revisionTitle(id)));
+  await chooseSelectOptionByName(trigger, new RegExp(revisionTitle(id)));
   await expect(trigger).toHaveTextContent(revisionTitle(id));
 }
 
@@ -326,7 +326,7 @@ export const MatchingRevisions: Story = {
       const control = await canvas.findByRole('combobox', { name: side });
       await waitFor(() => expect(control).toBeEnabled());
       const label = shortenIdentifier(id, [revisionA, revisionB]);
-      await selectSharedOption(control, new RegExp(label));
+      await chooseSelectOptionByName(control, new RegExp(label));
       await expect(control).toHaveTextContent(firstTitle);
       await expect(control).toHaveTextContent(label);
     }
@@ -530,10 +530,10 @@ export const ExactBacklinks: Story = {
     const selected = repairs()[1]!;
     const destination = selected.getAttribute('href');
     await expect(destination).toContain('/documents/0192f3a0-6c1e-7b2a-9d4e-000000000078?referenceRepair=');
-    await selectSharedOption(chooser, m.rwkbsource_copies());
+    await chooseSelectOptionByName(chooser, m.rwkbsource_copies());
     await expect(canvas.queryByRole('link', { name: 'The promise in the next scene' })).not.toBeInTheDocument();
     await expect(repairs()).toHaveLength(2);
-    await selectSharedOption(chooser, m.knowledge_reference_role_uses());
+    await chooseSelectOptionByName(chooser, m.knowledge_reference_role_uses());
     await expect(canvas.getAllByRole('link', { name: repeated })).toHaveLength(1);
     await expect(repairs()).toHaveLength(1);
     await expect(repairs()[0]).toHaveAttribute('href', destination);
@@ -548,7 +548,7 @@ export const ExactBacklinks: Story = {
     await expect(selected).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_return() }));
     await expect(chooser).toHaveFocus();
-    await selectSharedOption(chooser, m.rwkbsource_all());
+    await chooseSelectOptionByName(chooser, m.rwkbsource_all());
     await expect(repairs()).toHaveLength(3);
   },
 };

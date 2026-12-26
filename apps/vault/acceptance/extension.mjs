@@ -46,7 +46,7 @@ await withExtension(async ({ context, url }) => {
     await button(reopened, 'Dismiss').waitFor();
   }
   const other = 'https://other.example.invalid';
-  const options = reopened.getByRole('combobox', { name: 'Choose a login' });
+  const review = reopened.getByRole('dialog', { name: 'Review login' });
   await open(other);
   await reopened.getByText(/No matching login/).waitFor();
   await click(reopened, 'Add login for this site');
@@ -67,13 +67,15 @@ await withExtension(async ({ context, url }) => {
   assert.equal(await password.inputValue(), '');
   await click(reopened, 'Dismiss');
   await open(other);
-  await options.getByRole('option', { name: /other@example.invalid/ }).waitFor({ state: 'attached' });
-  assert.equal(await options.inputValue(), '');
+  await click(reopened, 'Review login');
+  await review.getByText('other@example.invalid', { exact: true }).waitFor();
   assert.equal(await password.inputValue(), '');
+  await click(review, 'Close');
   await click(reopened, 'Dismiss');
   await open(site);
-  assert.equal(await options.getByRole('option', { name: /other@example.invalid/ }).count(), 0);
-  await options.selectOption({ index: 1 });
+  await click(reopened, 'Review login');
+  await review.getByText('member@example.invalid', { exact: true }).waitFor();
+  assert.equal(await review.getByText('other@example.invalid').count(), 0);
   await button(dialog(reopened), 'Fill login').waitFor();
   assert.equal(await username.inputValue(), '');
   assert.equal(await password.inputValue(), '');
@@ -83,7 +85,7 @@ await withExtension(async ({ context, url }) => {
   assert.equal(await password.inputValue(), '');
   await click(reopened, 'Dismiss');
   await open(site);
-  await options.selectOption({ index: 1 });
+  await click(reopened, 'Review login');
   await click(dialog(reopened), 'Fill login');
   await login.waitForFunction(() => document.querySelector('input[type=password]').value.length > 0);
   assert.equal(await username.inputValue(), 'member@example.invalid');

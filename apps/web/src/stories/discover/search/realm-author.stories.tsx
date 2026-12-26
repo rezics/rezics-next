@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -64,7 +65,7 @@ export const OrderAndReturn: StoryObj<typeof meta> = {
       expect(canvas.getByRole('link', { name: m.library_sort_oldest() })).toHaveAttribute('aria-current', 'page'),
     );
     const kind = () => canvas.getByRole('combobox', { name: m.search_result_kind() });
-    await userEvent.selectOptions(kind(), 'review');
+    await chooseSelectValue(kind(), 'review');
     await userEvent.click(canvas.getByRole('button', { name: m.search_submit() }));
     await waitFor(() => expect(visit!.router.state.location.search).toMatchObject({ order: 'oldest', kind: 'review' }));
     visit!.router.history.back();

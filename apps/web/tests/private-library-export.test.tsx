@@ -1,3 +1,4 @@
+import { selectTrigger, selectValue } from './support/select';
 import { afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
 import type { LibraryExportStatus } from '@rezics/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -53,6 +54,11 @@ for (const [key, value] of Object.entries({
   Event: window.Event,
   Node: window.Node,
   MutationObserver: window.MutationObserver,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  ShadowRoot: window.ShadowRoot,
+  NodeFilter: window.NodeFilter,
+  ResizeObserver: window.ResizeObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -609,8 +615,7 @@ test('mounted note export includes only selected owner notes and their exact sou
     preview.open = true;
     preview.dispatchEvent(new window.Event('toggle'));
   });
-  const sections = preview.querySelector('select')!;
-  expect(sections.value).toBe('annotations');
+  expect(selectValue(selectTrigger(preview))).toBe('annotations');
   await act(async () => preview.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
   await click(m.library_export_note_download({ count: 1 }));
 

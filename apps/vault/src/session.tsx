@@ -1,4 +1,4 @@
-import { VaultOptions } from './references';
+import { vaultChoices } from './references';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
@@ -26,7 +26,7 @@ import {
 import type { Client, State } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useFieldError, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
 import { SiteLogins, useSiteRequest, type SiteRequest } from './autofill';
@@ -354,21 +354,18 @@ function Manager({
               <Clock3 className="text-brand" />
               {items.otp}
             </Button>
-            <NativeSelect
-              className="min-w-0 flex-1 lg:hidden"
+            <ChoiceField<Page>
+              className="flex-1 lg:hidden"
               aria-label={text.section}
               value={section === page ? active : section}
-              onChange={(event) => setPage(event.target.value as Page)}
-            >
-              <option value="logins">Logins</option>
-              <option value="totp">{items.otp}</option>
-              {nav.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.id === 'access' ? access.short : item.title}
-                </option>
-              ))}
-              <option value="settings">{text.settings}</option>
-            </NativeSelect>
+              onValueChange={setPage}
+              items={[
+                { value: 'logins', label: 'Logins' },
+                { value: 'totp', label: items.otp },
+                ...nav.map((item) => ({ value: item.id, label: item.id === 'access' ? access.short : item.title })),
+                { value: 'settings', label: text.settings },
+              ]}
+            />
             <div
               className={
                 active === 'totp' || active === 'logins'
@@ -376,14 +373,13 @@ function Manager({
                   : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
               }
             >
-              <NativeSelect
+              <ChoiceField
                 aria-label={text.vault}
                 value={view.directory.id}
-                className="min-w-0 flex-1"
-                onChange={(event) => switchVault(event.target.value)}
-              >
-                <VaultOptions views={state.vaults} />
-              </NativeSelect>
+                className="flex-1"
+                onValueChange={switchVault}
+                items={vaultChoices(state.vaults)}
+              />
               <Button
                 size="icon"
                 variant="outline"

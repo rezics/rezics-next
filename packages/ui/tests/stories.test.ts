@@ -7,6 +7,7 @@ const root = join(import.meta.dir, '..');
 // Select each covered file once. Storybook owns story discovery, interaction assertions and accessibility.
 const compositions = [
   'bottom-sheet',
+  'choice-field',
   'content-actions',
   'content-item',
   'content-section',
@@ -88,7 +89,6 @@ const primitives = [
   'menubar',
   'message',
   'message-scroller',
-  'native-select',
   'navigation-menu',
   'pagination',
   'popover',

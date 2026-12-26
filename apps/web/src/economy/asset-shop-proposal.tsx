@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, type ComponentProps } from 'react';
 import * as v from 'valibot';
@@ -210,16 +210,11 @@ export function ProposalForm({
         <SubjectField name="productId" labelName="productIdLabel" label={m.economy_shop_product()} />
         <SubjectField name="targetId" labelName="targetIdLabel" label={m.economy_shop_target()} />
         {input('version', m.definition_publication_version())}
-        <div className="space-y-1">
-          <FieldLabel htmlFor={prefix + 'kind'}>{m.home_kind_label()}</FieldLabel>
-          <NativeSelect id={prefix + 'kind'} name="kind">
-            {Object.entries(kinds).map(([key, label]) => (
-              <NativeSelectOption key={key} value={key}>
-                {label()}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </div>
+        <ChoiceField
+          label={m.home_kind_label()}
+          name="kind"
+          items={Object.entries(kinds).map(([value, label]) => ({ value, label: label() }))}
+        />
         {input('price', m.economy_asking_price({ asset: currency.assetId }), {
           inputMode: currency.scale ? 'decimal' : 'numeric',
           placeholder: economyAmountInput(locale, '1', currency.scale),

@@ -144,9 +144,10 @@ test(
       const box = (await population.boundingBox())!;
       expect((await help.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
 
-      // Apply a native selection while results are unavailable. Only the results query should change.
+      // Changing the order stays local until Apply, including while results are unavailable.
       const sort = results.getByRole('combobox', { name: m.search_sort_label({}, zh), exact: true });
-      await sort.selectOption('rating');
+      await sort.click();
+      await page.getByRole('option', { name: m.search_sort_rating({}, zh), exact: true }).click();
       expect(page.url()).toBe(visit.href);
       await results.getByRole('button', { name: m.search_sort_submit_button({}, zh) }).click();
       await page.waitForURL((url) => url.searchParams.get('sort') === 'rating');
@@ -166,7 +167,9 @@ test(
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
       await results.locator('[data-search-order] > summary').click();
       await results.getByLabel(m.search_population_label({}, ja), { exact: true }).waitFor();
-      expect(await results.getByRole('combobox', { name: m.search_sort_label({}, ja) }).inputValue()).toBe('rating');
+      expect(await results.getByRole('combobox', { name: m.search_sort_label({}, ja) }).innerText()).toBe(
+        m.search_sort_rating({}, ja),
+      );
       expect(await query.inputValue()).toBe('Steins;Gate');
       expect(new URL(page.url()).search).toBe(destination.search);
     } finally {

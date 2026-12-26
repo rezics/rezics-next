@@ -19,18 +19,22 @@ import type { ConversationFormat, ConversationImport } from '@rezics/conversatio
 import { identify, recordDetails, type Summary, type RecordItem } from './library-store';
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
-import { Check, Choice, Pager, Warnings, toggle } from './controls';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Check, Pager, Warnings, toggle } from './controls';
 import { Comparison, Review, type ReviewStart } from './review';
 import { WebLinks } from './providers';
 
 type Visit =
   | { type: 'review'; item: ConversationImport; start?: ReviewStart }
   | { type: 'compare'; items: ConversationImport[] };
-const sources = {
-  exchange: 'Question and answer',
-  assistant: 'Answer only',
-  structured: 'JSON, JSONL or speaker Markdown',
-};
+const sources = [
+  { value: 'exchange', label: 'Question and answer' },
+  { value: 'assistant', label: 'Answer only' },
+  { value: 'structured', label: 'JSON, JSONL or speaker Markdown' },
+] as const;
+const applications = ['ChatGPT', 'Gemini', 'Claude', 'DeepSeek', 'Grok', 'Perplexity', 'Google AI Studio', 'Other'].map(
+  (value) => ({ value, label: value }),
+);
 function ImportBox({
   read,
   busy,
@@ -38,7 +42,7 @@ function ImportBox({
   read: (files: File[], provider?: 'perplexity', pastedFrom?: string) => void;
   busy: boolean;
 }) {
-  const [mode, select] = useState<keyof typeof sources>('exchange');
+  const [mode, select] = useState<(typeof sources)[number]['value']>('exchange');
   const [question, ask] = useState(''),
     [text, answer] = useState('');
   const [provider, setProvider] = useState('ChatGPT');
@@ -121,23 +125,9 @@ function ImportBox({
         }
       >
         <div className="stack">
-          <Choice label="Input" options={sources} value={mode} set={select} />
+          <ChoiceField label="Input" items={sources} value={mode} onValueChange={select} />
           {mode !== 'structured' && (
-            <Choice
-              label="Application"
-              options={{
-                ChatGPT: 'ChatGPT',
-                Gemini: 'Gemini',
-                Claude: 'Claude',
-                DeepSeek: 'DeepSeek',
-                Grok: 'Grok',
-                Perplexity: 'Perplexity',
-                'Google AI Studio': 'Google AI Studio',
-                Other: 'Other',
-              }}
-              value={provider}
-              set={setProvider}
-            />
+            <ChoiceField label="Application" items={applications} value={provider} onValueChange={setProvider} />
           )}
           {mode === 'exchange' && (
             <label className="field">
@@ -580,7 +570,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                           Includes all messages, branches and metadata in each selected record. Open a record first to
                           make a redacted copy or excerpt.
                         </p>
-                        <Choice label="Bundle format" options={formats} value={format} set={setFormat} />
+                        <ChoiceField label="Bundle format" items={formats} value={format} onValueChange={setFormat} />
                         <Check checked={media} set={include}>
                           Include original files where available
                         </Check>

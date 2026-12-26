@@ -11,15 +11,14 @@ export default {
 
 export const PendingRevisions: Story = { name: 'Pending revisions', args: { scenario: 'offline' } };
 function chooseChange(sequence: number): NonNullable<Story['play']> {
-  return async ({ canvas, userEvent }) => {
+  return async ({ canvas, canvasElement, userEvent }) => {
     const title = await canvas.findByText('Saved changes', { selector: 'h2' });
     const name = new RegExp('#' + sequence + ' ·');
     if (title.getClientRects().length) await userEvent.click(await canvas.findByRole('button', { name }));
-    else
-      await userEvent.selectOptions(
-        await canvas.findByRole('combobox', { name: /^Commit/ }),
-        canvas.getByRole('option', { name }),
-      );
+    else {
+      await userEvent.click(await canvas.findByRole('combobox', { name: /^Commit/ }));
+      await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name }));
+    }
     await canvas.findByRole('button', { name: 'Review undo' });
   };
 }

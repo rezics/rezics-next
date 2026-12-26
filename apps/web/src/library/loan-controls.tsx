@@ -7,7 +7,7 @@ import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
 import {
@@ -418,20 +418,18 @@ export function LoanControls({
             <>
               <SelectedCopyIdentity copy={copy} id={`${id}-command-ids`} />
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <label className="min-w-0 space-y-1">
-                  <span>{m.library_loans_direction()}</span>
-                  <NativeSelect
-                    className="w-full"
-                    value={direction}
-                    disabled={!canEdit}
-                    onChange={(event) => {
-                      if (machine.current()) setDirection(event.currentTarget.value as 'lent' | 'borrowed');
-                    }}
-                  >
-                    <NativeSelectOption value="lent">{m.library_loans_lent()}</NativeSelectOption>
-                    <NativeSelectOption value="borrowed">{m.library_loans_borrowed()}</NativeSelectOption>
-                  </NativeSelect>
-                </label>
+                <ChoiceField<'lent' | 'borrowed'>
+                  label={m.library_loans_direction()}
+                  value={direction}
+                  disabled={!canEdit}
+                  onValueChange={(value) => {
+                    if (machine.current()) setDirection(value);
+                  }}
+                  items={[
+                    { value: 'lent', label: m.library_loans_lent() },
+                    { value: 'borrowed', label: m.library_loans_borrowed() },
+                  ]}
+                />
                 <label className="min-w-0 space-y-1">
                   <span>{m.library_loans_counterparty()}</span>
                   <Input

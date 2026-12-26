@@ -9,6 +9,7 @@ import {
   type Choice,
   type ChoiceOption,
 } from '@rezics/narrata';
+import { passageLabel } from '../passage-label';
 import { bookTocRows } from './book-toc';
 import type { BookStructure } from './contract';
 import type { HostedOutlineWindowNative, HostedOutlineWindowPage } from './hosted-contract';
@@ -59,7 +60,7 @@ export function choiceAnchors(body: DocumentSnapshot, markerId: string) {
         readChoice(node)
           ?.options.map((o) => o.label)
           .join(' / ') ?? documentText({ ...body, doc: { type: 'doc', content: [node] } });
-      return [{ id, position: position + 1, text: text.trim().replace(/\s+/g, ' ').slice(0, 90) }];
+      return [{ id, position: position + 1, text: passageLabel(text.trim().replace(/\s+/g, ' ')) }];
     }),
   };
 }

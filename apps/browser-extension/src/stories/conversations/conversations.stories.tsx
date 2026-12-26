@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps } from 'react';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Library } from '../../library';
 import { studioAccessDeclined } from '../../studio';
@@ -169,15 +169,15 @@ export const CompareAnswers: Story = { args: { screen: 'compare' } };
 /** Opening a review must keep the chosen response and the assessment available for revision. */
 export const ComparisonReturn: Story = {
   args: { screen: 'compare' },
-  play: async ({ canvas, userEvent }) => {
-    const first = canvas.getByRole('combobox', { name: 'Message 1' });
-    const alternate = canvas.getByRole('option', { name: /^#4 · ChatGPT/ });
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
     const note = 'Check the clock against the recording.';
-    await userEvent.selectOptions(first, alternate);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Message 1' }));
+    await userEvent.click(await body.findByRole('option', { name: /^#4 · ChatGPT/ }));
     await userEvent.type(canvas.getByRole('textbox', { name: 'Review' }), note);
     await userEvent.click(canvas.getByRole('button', { name: 'Review as a new conversation' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Comparison' }));
-    await expect(canvas.getByRole('combobox', { name: 'Message 1' })).toHaveDisplayValue(/^#4 · ChatGPT/);
+    await expect(canvas.getByRole('combobox', { name: 'Message 1' })).toHaveTextContent(/^#4 · ChatGPT/);
     await expect(canvas.getByRole('textbox', { name: 'Review' })).toHaveValue(note);
     await expect(canvas.getByRole('button', { name: 'Review as a new conversation' })).toHaveFocus();
   },

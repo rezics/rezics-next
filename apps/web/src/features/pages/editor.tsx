@@ -1,16 +1,14 @@
 import { ResourceDetails } from '../../resource-details';
 import { platformRegistry } from '@rezics/composition';
 import { Puck, createUsePuck, useGetPuck, type Config, type FieldRenderFunctions } from '@puckeditor/core';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import '@puckeditor/core/puck.css';
 import {
-  cloneElement,
   createContext,
   createElement,
-  isValidElement,
   useContext,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -40,11 +38,22 @@ function fieldName(path: string[]) {
   );
 }
 
-// Puck derives the default DOM id from the document path, shared by both responsive field panels.
-// Keep the store name and native select behavior, with an independent id for each mounted control.
-const PresentationSelect: FieldRenderFunctions['select'] = ({ children }) => {
-  const id = useId();
-  return isValidElement<{ id?: string }>(children) ? cloneElement(children, { id }) : children;
+// Puck mounts two responsive field panels. ChoiceField supplies independent label IDs.
+// Keep Puck's serialized option values so a numeric or boolean literal retains its type.
+export const PresentationSelect: FieldRenderFunctions['select'] = ({ field, name, value, readOnly, onChange }) => {
+  const selected = JSON.stringify({ value });
+  const items = field.options.map(({ label, value }) => ({ label, value: JSON.stringify({ value }) }));
+  const known = items.some((item) => item.value === selected);
+  return (
+    <ChoiceField
+      label={field.label || name}
+      name={name}
+      disabled={readOnly || !items.length}
+      value={known ? selected : ''}
+      items={known ? items : [{ value: '', label: m.correction_choose(), disabled: true }, ...items]}
+      onValueChange={(next) => onChange(JSON.parse(next).value)}
+    />
+  );
 };
 
 // Keep Puck's array controls and input ownership; open only the requested item's UI state.
@@ -130,7 +139,7 @@ function CorrectionFields({ children, isLoading }: { children: ReactNode; isLoad
         if (getComputedStyle(ancestor).display === 'none') return false;
       }
       // Compare owned input names; never interpolate a server pointer into a selector or HTML.
-      const control = Array.from(element!.querySelectorAll('input, textarea, select')).find(
+      const control = Array.from(element!.querySelectorAll<HTMLElement>('input, textarea')).find(
         (input) =>
           input.getAttribute('name') === fieldName(target!.field) &&
           !input.hasAttribute('disabled') &&
@@ -138,7 +147,12 @@ function CorrectionFields({ children, isLoading }: { children: ReactNode; isLoad
       );
       if (control) {
         correction!.focused.current = target!;
-        (control as HTMLElement).focus();
+        // A named choice submits through a hidden input. Focus its visible trigger.
+        const trigger =
+          control.getAttribute('aria-hidden') === 'true'
+            ? control.closest('[data-slot="field"]')?.querySelector<HTMLButtonElement>('button[role=combobox]')
+            : null;
+        (trigger ?? control).focus();
         return true;
       }
       return false;

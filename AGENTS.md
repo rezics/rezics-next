@@ -7,6 +7,8 @@ Keep one authority per topic. Replace an adopted discussion page with a pointer 
   Infer the need behind examples. Follow a realistic omitted case. Fix shared causes and affected uses.
   Keep solutions simple. Escalate only decisions needing maintainer authority or context.
 - Design AI-native tools, APIs and workflows for discovery, change and verification. Skip human-only optimizations.
+  Find the owner and examples with `bun run guide --path <file>` or `bun run guide <UI task>`.
+  [Fix what leads agents to repeat a mistake](docs/development/delivery.md#reuse-a-decision).
   Use the [project model](.codex/config.toml) for every role. Reassess reasoning effort with risk.
 - Follow [development](docs/development/README.md) and [agent conduct](docs/development/agent-conduct.md).
   On `dev` use [maximum efficiency](docs/development/delivery.md#maximum-efficiency-mode).

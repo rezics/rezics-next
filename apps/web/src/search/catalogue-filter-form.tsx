@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { GetChoiceField } from './get-choice-field';
 import { cn } from '@rezics/ui/utils';
 import { useId, type ReactNode, type Ref } from 'react';
 
@@ -107,13 +107,13 @@ export function CatalogueFilterForm({
         return (
           <div key={field.name} className={cn(fieldClass, field.className)}>
             <label htmlFor={id}>{field.label}</label>
-            <NativeSelect id={id} name={field.name} defaultValue={field.value} className="w-full font-normal [&>select]:ui-touch-target">
-              {field.options.map(({ value, label }) => (
-                <NativeSelectOption key={value} value={value}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+            <GetChoiceField
+              id={id}
+              name={field.name}
+              defaultValue={field.value}
+              className="font-normal ui-touch-target"
+              items={field.options}
+            />
           </div>
         );
       })}

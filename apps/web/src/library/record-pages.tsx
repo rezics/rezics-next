@@ -46,7 +46,7 @@ export function useRecordPages(clearReceipt: () => void) {
       target.scrollIntoView({ block: 'center' });
       return;
     }
-    (region.querySelector('select') ?? region).focus({ preventScroll: true });
+    (region.querySelector<HTMLButtonElement>('nav [role="combobox"]') ?? region).focus({ preventScroll: true });
     (region.closest('[data-record-view]') ?? region).scrollIntoView({ block: 'start' });
   }
   function discardLaterPages() {

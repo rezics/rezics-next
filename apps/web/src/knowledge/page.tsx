@@ -3,7 +3,7 @@ import { PassagePreview } from './passage-preview';
 import { focusPassage } from './scroll-to-passage';
 import { PublicComparison } from './public-comparison';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { blockCitationOptions } from './block-citation-options';
 import { knowledgeControl, knowledgeLink } from './workspace';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -163,7 +163,6 @@ function BlockCitation({
   locale: string;
   clipboard: KnowledgeCitationClipboard | null | undefined;
 }) {
-  const selectId = useId();
   const [options, setOptions] = useState<ReturnType<typeof blockCitationOptions> | null>(null);
   const [selected, setSelected] = useState('');
   const passage = options?.find((option) => option.id === selected);
@@ -178,22 +177,22 @@ function BlockCitation({
     >
       {options?.length ? (
         <div className="min-w-0 space-y-3">
-          <label htmlFor={selectId} className="block text-sm font-medium">
-            {m.knowledge_block_citation_choose()}
-          </label>
-          <NativeSelect
-            id={selectId}
-            className="w-full max-w-full"
+          <ChoiceField
+            label={m.knowledge_block_citation_choose()}
             value={selected}
-            onChange={(event) => setSelected(event.currentTarget.value)}
-          >
-            <NativeSelectOption value="">—</NativeSelectOption>
-            {options.map(({ id, label }, index) => (
-              <NativeSelectOption key={id} value={id} dir="auto">
-                {index + 1}. {label}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            onValueChange={setSelected}
+            items={[
+              { value: '', label: '—' },
+              ...options.map(({ id, label }, index) => ({
+                value: id,
+                label: (
+                  <bdi>
+                    {index + 1}. {label}
+                  </bdi>
+                ),
+              })),
+            ]}
+          />
           {passage && <PassagePreview text={passage.text} />}
           {blockId ? (
             <KnowledgeCitation

@@ -1,3 +1,4 @@
+import { chooseSelectValue } from '../../support/select-option';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -521,7 +522,7 @@ export const ExactCapturedStatusEdit: Story = {
   async play() {
     const view = within(document.body);
     const status = await view.findByRole('combobox', { name: m.library_copy_new_status() });
-    await userEvent.selectOptions(status, 'loan');
+    await chooseSelectValue(status, 'loan');
     await userEvent.click(view.getByRole('button', { name: m.library_copy_save() }));
     await view.findByText('loan', { exact: true });
     // The write response has no accepted presentation: retain raw status until another explicit inspect.

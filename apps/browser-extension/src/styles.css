@@ -1,9 +1,4 @@
 @import '@rezics/ui/styles.css';
 @import './appearance.css';
-@source '../../../packages/ui/src/shadcn/button.tsx';
-@source '../../../packages/ui/src/shadcn/native-select.tsx';
-@source '../../../packages/ui/src/shadcn/input.tsx';
-@source '../../../packages/ui/src/shadcn/textarea.tsx';
-@source '../../../packages/ui/src/components/native-checkbox.tsx';
-@source '../../../packages/ui/src/patterns/native-disclosure.tsx';
+@source '../../../packages/ui/src/**/*.{ts,tsx}';
 @source not './stories';

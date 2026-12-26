@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import {
+  selectChoice,
   account,
   button,
   click,
@@ -49,7 +50,7 @@ async function review(page, draft, current) {
   assert.equal(await button(form, 'Reveal Secret').count(), current.length);
   assert.equal(await field(form, 'Title').inputValue(), draft.name);
   assert.ok((await field(form, 'Secret').inputValue()) === draft.secret, 'A remote write replaced the open draft');
-  assert.equal(await choice.inputValue(), '');
+  assert.equal(await choice.innerText(), 'Choose an option');
   assert.ok(await button(form, 'Save draft').isDisabled());
   return choice;
 }
@@ -97,7 +98,7 @@ await fixture(async (ctx) => {
   // Keep the other writer's change even though it replaced the draft's only parent.
   await b.context().setOffline(false);
   const first = await review(a, alpha, [blue]);
-  await first.selectOption({ label: 'Keep new versions separate' });
+  await selectChoice(first, 'Keep new versions separate');
   await click(dialog(a), 'Save draft');
   await version(b, alpha).waitFor();
   assert.equal(heads(), '3,4');
@@ -111,7 +112,7 @@ await fixture(async (ctx) => {
   await c.context().setOffline(false);
   const all = [blue, alpha, green];
   const choice = await review(a, final, all);
-  await choice.selectOption({ label: 'Merge all current versions' });
+  await selectChoice(choice, 'Merge all current versions');
   assert.ok(await button(dialog(a), 'Save draft').isEnabled());
   const other = await review(b, partial, all);
   for (const item of all) await inspect(c, item);
@@ -119,12 +120,12 @@ await fixture(async (ctx) => {
   console.info('Passed · three distinct versions survived offline restart and late delivery into open editors');
 
   // Only the first two versions were part of this merge when its editor opened.
-  await other.selectOption({ label: 'Keep new versions separate' });
+  await selectChoice(other, 'Keep new versions separate');
   await click(dialog(b), 'Save draft');
   const renewed = await review(a, final, [partial, green]);
   await inspect(c, partial);
   assert.equal(heads(), '5,6');
-  await renewed.selectOption({ label: 'Merge all current versions' });
+  await selectChoice(renewed, 'Merge all current versions');
   await click(dialog(a), 'Save draft');
   for (const page of [a, b, c]) {
     await inspect(page, final);

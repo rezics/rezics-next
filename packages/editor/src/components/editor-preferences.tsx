@@ -6,7 +6,7 @@ import { useLayoutEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Toggle } from '@rezics/ui/shadcn/toggle';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import {
   Field,
@@ -298,20 +298,14 @@ export function EditorPreferencesPanel({
       <FieldLabel htmlFor={`${id}-${key}`} className="max-w-full whitespace-normal break-words">
         {text[key]}
       </FieldLabel>
-      <NativeSelect
+      <ChoiceField
         id={`${id}-${key}`}
-        className="w-full min-w-0 max-w-full"
         value={resolved[key]}
         disabled={disabled}
         aria-describedby={description ? `${id}-${key}-description` : undefined}
-        onChange={(event) => change({ [key]: event.target.value })}
-      >
-        {options.map((option) => (
-          <NativeSelectOption key={option} value={option}>
-            {text[option as keyof EditorPreferencesLabels] ?? option}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        items={options.map((value) => ({ value, label: text[value as keyof EditorPreferencesLabels] ?? value }))}
+        onValueChange={(value) => change({ [key]: value })}
+      />
       {description ? (
         <FieldDescription id={`${id}-${key}-description`} className="max-w-full whitespace-normal break-words">
           {description}
@@ -394,19 +388,13 @@ export function EditorPreferencesPanel({
             <FieldLabel htmlFor={`${id}-scope`} className="max-w-full whitespace-normal break-words">
               {text.scope}
             </FieldLabel>
-            <NativeSelect
+            <ChoiceField
               id={`${id}-scope`}
-              className="w-full min-w-0 max-w-full"
               value={scope}
               aria-describedby={`${id}-scope-description`}
-              onChange={(event) => onScopeChange(event.target.value as EditorPreferencesScope)}
-            >
-              {availableScopes.map((option) => (
-                <NativeSelectOption key={option} value={option}>
-                  {text[option]}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
+              items={availableScopes.map((value) => ({ value, label: text[value] }))}
+              onValueChange={onScopeChange}
+            />
             <FieldDescription id={`${id}-scope-description`} className="max-w-full whitespace-normal break-words">
               {text[`${scope}Description`]}
             </FieldDescription>

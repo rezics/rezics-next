@@ -3,7 +3,7 @@ import type { PathFamily, PathPolicy, PathTarget } from '@rezics/operations/path
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { RealmPicker, type RealmChoice } from '../community/realm-picker';
 import { CollectionPicker, type CollectionChoice } from '../library/collection-picker';
@@ -111,7 +111,19 @@ function PathDirectory({
   );
 }
 
-function ZonePages({ zone, viewer, editing }: { zone: DirectoryValue; viewer: string; editing: boolean }) {
+export type EditorChoice = { disabled: boolean; onValueChange: () => void };
+
+function ZonePages({
+  zone,
+  viewer,
+  editing,
+  choice,
+}: {
+  zone: DirectoryValue;
+  viewer: string;
+  editing: boolean;
+  choice: EditorChoice;
+}) {
   const [pages, show] = useState<{ id: string; route: string }[] | null>();
   const [manual, edit] = useState(false);
   const [retry, tryAgain] = useState(0);
@@ -143,23 +155,21 @@ function ZonePages({ zone, viewer, editing }: { zone: DirectoryValue; viewer: st
           </Button>
         </p>
       ) : (
-        <label className={field}>
-          {m.zone_editor_page()}
-          <NativeSelect
-            name="targetId"
-            className="w-full min-w-0"
-            required
-            defaultValue={zone.home ? pages.find((page) => !page.route)?.id || '' : ''}
-          >
-            <NativeSelectOption value="">{m.paths_choose()}</NativeSelectOption>
-            {pages.map(({ id, route }) => (
-              <NativeSelectOption key={id} value={id}>
-                {zoneRouteHeading(route, locale)}
-                {route.includes('/') ? ' · /' + route : ''}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
+        <ChoiceField
+          label={m.zone_editor_page()}
+          name="targetId"
+          required
+          disabled={choice.disabled || editing}
+          onValueChange={choice.onValueChange}
+          defaultValue={zone.home ? pages.find((page) => !page.route)?.id || '' : ''}
+          items={[
+            { value: '', label: m.paths_choose() },
+            ...pages.map(({ id, route }) => ({
+              value: id,
+              label: zoneRouteHeading(route, locale) + (route.includes('/') ? ' · /' + route : ''),
+            })),
+          ]}
+        />
       )}
       {pages !== undefined && !pages?.length && (
         <details onToggle={(event) => edit(event.currentTarget.open)}>
@@ -295,7 +305,7 @@ export function AddressLookup({
 }
 
 type OtherFamily = Exclude<PathFamily, 'subject' | 'account'>;
-export function OtherTarget({ family, viewer }: { family: OtherFamily; viewer: string }) {
+export function OtherTarget({ family, viewer, choice }: { family: OtherFamily; viewer: string; choice: EditorChoice }) {
   const [editing, edit] = useState(false);
   const [realm, selectRealm] = useState<RealmChoice | null>(null);
   const [collection, selectCollection] = useState<CollectionChoice | null>(null);
@@ -360,6 +370,7 @@ export function OtherTarget({ family, viewer }: { family: OtherFamily; viewer: s
               {family === 'zone-page' && (
                 <ZonePages
                   key={JSON.stringify([directory.id, directory.home, directory.page?.id])}
+                  choice={choice}
                   zone={directory}
                   viewer={viewer}
                   editing={editing}

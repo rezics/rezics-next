@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { SHOP_CHUNK_BYTES, verifiedShopFile, type AssetWorkspaceRecord } from '@rezics/client';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
@@ -653,15 +653,15 @@ function Workspace({ viewer, locale, csrf, access }: Props & { access: Access })
                           }}
                         >
                           {inputMember}
-                          <Field name="project" label={m.library_team_project()}>
-                            <NativeSelect name="project" required>
-                              {item.projects.map((p) => (
-                                <NativeSelectOption value={p} key={p}>
-                                  {p}
-                                </NativeSelectOption>
-                              ))}
-                            </NativeSelect>
-                          </Field>
+                          <div data-field="project" className="min-w-0">
+                            <ChoiceField
+                              label={m.library_team_project()}
+                              disabled={busy || !!pending}
+                              name="project"
+                              required
+                              items={item.projects.map((value) => ({ value, label: value }))}
+                            />
+                          </div>
                           <Field name="end" label={m.library_team_end()}>
                             <Input type="datetime-local" name="end" />
                           </Field>

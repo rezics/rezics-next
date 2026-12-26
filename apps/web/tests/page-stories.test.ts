@@ -475,7 +475,7 @@ test(
           // The previous window may still be visible when the memory router starts a history traversal.
           const value = url === rating ? 'rating' : '';
           await results
-            .locator(`[data-search-order] select[name="sort"] option[value="${value}"]:checked`)
+            .locator(`[data-search-order] input[name="sort"][value="${value}"]`)
             .waitFor({ state: 'attached' });
           expect(await page.locator('[data-header-search] input[name="q"]').inputValue()).toBe('Mira');
           expect(await page.locator('main').count()).toBe(1);
@@ -503,7 +503,8 @@ test(
         await input.press('Escape');
         await edit.and(page.locator(':focus')).waitFor();
         await results.locator('[data-search-order] > summary').click();
-        await order.selectOption('rating');
+        await order.click();
+        await page.getByRole('option', { name: m.search_sort_rating({}, { locale }), exact: true }).click();
         await atRoute(page, 'Signed Out', relevance);
         await results.getByRole('button', { name: m.search_sort_submit_button({}, { locale }), exact: true }).click();
         await checkResults(rating);

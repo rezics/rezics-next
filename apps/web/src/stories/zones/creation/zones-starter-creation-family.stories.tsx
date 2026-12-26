@@ -15,7 +15,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 
 function starterLabel(id: string, locale: string) {
   return pickText(starterChoices.find((choice) => choice.id === id)!.labels, locale).text;
@@ -140,7 +140,7 @@ async function prepare(canvasElement: HTMLElement) {
   const locale = getLocale();
   await userEvent.click(await canvas.findByRole('button', { name: starterLabel('book', locale) }));
   await expect(canvas.getByLabelText(m.zone_name_primary())).toHaveValue('');
-  await selectSharedOption(canvas.getByLabelText(m.zone_name_language()), languageLabel('ja', locale));
+  await chooseSelectOptionByName(canvas.getByLabelText(m.zone_name_language()), languageLabel('ja', locale));
   await userEvent.type(
     canvas.getByLabelText(m.zone_name_primary()),
     '長い名前の本棚と読書の記録、旅先で出会った物語と大切な思い出',
@@ -184,7 +184,7 @@ export const IndependentVisits: Story = {
     await userEvent.click(second.getByRole('button', { name: starterLabel('game', getLocale()) }));
     await userEvent.type(second.getByRole('textbox'), '独立したゲームの記録');
     const a = first.getByLabelText(m.zones_create_starter());
-    await selectSharedOption(a, starterLabel('manga', getLocale()));
+    await chooseSelectOptionByName(a, starterLabel('manga', getLocale()));
     await expect(first.getByRole('textbox')).toHaveValue('私の本棚');
     await expect(second.getByRole('textbox')).toHaveValue('独立したゲームの記録');
   },
@@ -193,10 +193,10 @@ export const AuthoredNaming: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await prepare(canvasElement);
     await userEvent.click(canvas.getByText(m.zone_name_translations()));
-    await selectSharedOption(canvas.getByLabelText(m.zone_name_add()), languageLabel('de', getLocale()));
+    await chooseSelectOptionByName(canvas.getByLabelText(m.zone_name_add()), languageLabel('de', getLocale()));
     const german = new Intl.DisplayNames([getLocale()], { type: 'language' }).of('de')!;
     await userEvent.type(canvas.getByLabelText(german), 'Meine Bücher und Geschichten von langen Reisen');
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       canvas.getByLabelText(m.zones_create_starter()),
       starterLabel('visual-novel', getLocale()),
     );
@@ -204,9 +204,9 @@ export const AuthoredNaming: Story = {
       '長い名前の本棚と読書の記録、旅先で出会った物語と大切な思い出',
     );
     await expect(canvas.getByLabelText(german)).toHaveValue('Meine Bücher und Geschichten von langen Reisen');
-    await selectSharedOption(canvas.getByLabelText(m.zone_name_language()), languageLabel('en', getLocale()));
+    await chooseSelectOptionByName(canvas.getByLabelText(m.zone_name_language()), languageLabel('en', getLocale()));
     await expect(canvas.getByLabelText(m.zone_name_primary())).toHaveValue('');
-    await selectSharedOption(canvas.getByLabelText(m.zone_name_language()), languageLabel('ja', getLocale()));
+    await chooseSelectOptionByName(canvas.getByLabelText(m.zone_name_language()), languageLabel('ja', getLocale()));
     await expect(canvas.getByLabelText(m.zone_name_primary())).not.toHaveValue('');
   },
 };
@@ -231,7 +231,7 @@ export const RequiredSelection: Story = {
     const label = starterLabel('book', getLocale());
     await userEvent.click(await canvas.findByRole('button', { name: label }));
     await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeDisabled();
-    await selectSharedOption(canvas.getByLabelText(m.zones_create_starter()), m.zones_create_choose());
+    await chooseSelectOptionByName(canvas.getByLabelText(m.zones_create_starter()), m.zones_create_choose());
     await expect(canvas.getByRole('button', { name: label })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.zones_create_submit() })).toBeNull();
   },
@@ -240,7 +240,7 @@ export const InvalidTranslation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await prepare(canvasElement);
     await userEvent.click(canvas.getByText(m.zone_name_translations()));
-    await selectSharedOption(canvas.getByLabelText(m.zone_name_add()), languageLabel('de', getLocale()));
+    await chooseSelectOptionByName(canvas.getByLabelText(m.zone_name_add()), languageLabel('de', getLocale()));
     await userEvent.click(canvas.getByText(m.zone_name_translations()));
     await expect(canvas.getByRole('button', { name: m.zones_create_submit() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.rwzonestart_review() }));

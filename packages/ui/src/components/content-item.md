@@ -53,6 +53,8 @@ outline. A form label is raised with its input so its text remains a usable targ
 primary hit area; do not wrap an entire preview in `ListRowControl` just to raise a disclosure or form field.
 
 ```tsx
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 
 <ContentItem
@@ -78,12 +80,12 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
         <NativeDisclosureSummary moreLabel="Read more" lessLabel="Show less" />
         <p>The rest of the supplied note appears here.</p>
         <label>
-          <input type="checkbox" name="pinned" /> Pin this note
+          <Checkbox name="pinned" /> Pin this note
         </label>
-        <select aria-label="Chapter">
-          <option>Chapter 1</option>
-          <option>Chapter 2</option>
-        </select>
+        <ChoiceField
+          aria-label="Chapter"
+          items={[{ value: '1', label: 'Chapter 1' }, { value: '2', label: 'Chapter 2' }]}
+        />
         <textarea aria-label="Private note" />
       </details>
     </>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Clock3, Fingerprint, KeyRound, Plus, ShieldCheck } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import type { Entry, View } from '@rezics/vault';
 import { accountRoot, credentialOrigin, credentialsFor, matchesAccount, passwordItem } from '@rezics/vault/view';
 import { defaultOtp } from './authenticator';
@@ -21,13 +21,13 @@ function AddMethod({ root, edit }: { root: Entry; edit: (draft: Draft) => void }
   const { title, username, url } = root.value;
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      <NativeSelect aria-label="Sign-in method" value={kind} onChange={(e) => set(e.target.value as Method)}>
-        {methods.map((key) => (
-          <option value={key} key={key}>
-            {kinds[key]}
-          </option>
-        ))}
-      </NativeSelect>
+      <ChoiceField
+        aria-label="Sign-in method"
+        className="w-fit"
+        value={kind}
+        onValueChange={set}
+        items={methods.map((value) => ({ value, label: kinds[value] }))}
+      />
       <Button
         variant="outline"
         className="ui-control"

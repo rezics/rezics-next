@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { m } from '../../paraglide/messages.js';
 import { lookupSubjectPreviews } from '../../subject/preview-lookup';
 import { readEntryStateChoices } from '../entries-actions';
@@ -9,7 +9,15 @@ import { occurrenceChoices } from '../occurrence-choices';
 import { progressStateLabel, progressModeLabel } from '../archive-progress-recovery/review';
 
 /** Remounted on a change of destination, including cancellation of its in-flight reads. */
-export function EntryStateChoice({ targetId, onEdit }: { targetId: string; onEdit: () => void }) {
+export function EntryStateChoice({
+  targetId,
+  disabled,
+  onEdit,
+}: {
+  targetId: string;
+  disabled: boolean;
+  onEdit: () => void;
+}) {
   const id = useId();
   const [choices, setChoices] = useState<Awaited<ReturnType<typeof readEntryStateChoices>>>();
   const [attempt, retry] = useState(0);
@@ -35,14 +43,18 @@ export function EntryStateChoice({ targetId, onEdit }: { targetId: string; onEdi
   return (
     <>
       <label htmlFor={id}>{m.library_entry_history_current_state()}</label>
-      <NativeSelect id={id} className="w-full" name="stateId" required defaultValue="" onChange={onEdit}>
-        <NativeSelectOption value="">{m.library_selection_choose()}</NativeSelectOption>
-        {choices?.map(({ id, label }) => (
-          <NativeSelectOption key={id} value={id} lang={label.lang}>
-            {label.text}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <ChoiceField
+        id={id}
+        name="stateId"
+        required
+        disabled={disabled}
+        defaultValue=""
+        onValueChange={onEdit}
+        items={[
+          { value: '', label: m.library_selection_choose() },
+          ...(choices ?? []).map(({ id, label }) => ({ value: id, label: label.text, lang: label.lang })),
+        ]}
+      />
       {targetId && !choices && <p role="status">{m.library_copy_lookup_loading()}</p>}
       {choices && !choices.length && (
         <>
@@ -56,7 +68,15 @@ export function EntryStateChoice({ targetId, onEdit }: { targetId: string; onEdi
   );
 }
 
-export function JournalSessionChoice({ targetId, viewer }: { targetId: string; viewer: string }) {
+export function JournalSessionChoice({
+  targetId,
+  viewer,
+  disabled,
+}: {
+  targetId: string;
+  viewer: string;
+  disabled: boolean;
+}) {
   const id = useId();
   const [page, setPage] = useState<Awaited<ReturnType<typeof readImportOccurrences>>>();
   const [cursors, setCursors] = useState<string[]>([]);
@@ -87,14 +107,15 @@ export function JournalSessionChoice({ targetId, viewer }: { targetId: string; v
   return (
     <>
       <label htmlFor={id}>{m.library_vndb_progress_occurrence()}</label>
-      <NativeSelect id={id} key={cursor ?? 'first'} className="w-full" name="sessionId" required defaultValue="">
-        <NativeSelectOption value="">{m.library_vndb_progress_choose()}</NativeSelectOption>
-        {choices.map(({ value, label }) => (
-          <NativeSelectOption key={value} value={value}>
-            {label}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <ChoiceField
+        id={id}
+        key={cursor ?? 'first'}
+        name="sessionId"
+        required
+        disabled={disabled}
+        defaultValue=""
+        items={[{ value: '', label: m.library_vndb_progress_choose() }, ...choices]}
+      />
       {targetId && !page && <p role="status">{m.library_copy_lookup_loading()}</p>}
       {page?.kind === 'unavailable' && (
         <>

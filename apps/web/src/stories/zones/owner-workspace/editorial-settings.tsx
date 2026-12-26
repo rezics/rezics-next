@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown } from 'lucide-react';
@@ -145,13 +145,15 @@ function RouteSelect({
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <NativeSelect className="w-full" id={id} value={path} onChange={(event) => onChange(event.target.value)}>
-        {Array.from(pages, ([route, page]) => (
-          <NativeSelectOption key={route} value={route}>
-            {route ? `${page.title} · /${route}` : 'Home · /'}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+      <ChoiceField
+        id={id}
+        value={path}
+        onValueChange={onChange}
+        items={Array.from(pages, ([route, page]) => ({
+          value: route,
+          label: route ? `${page.title} · /${route}` : 'Home · /',
+        }))}
+      />
     </Field>
   );
 }
@@ -268,21 +270,15 @@ function HomeSettings({ zone, update }: { zone: SampleZone; update: (value: Part
                   update({ [key]: replaceItem(home[key], index, item) });
                 return (
                   <div className="grid gap-3">
-                    <NativeSelect
-                      className="w-full"
+                    <ChoiceField
                       aria-label={`Entry for ${work.title}`}
                       value={work.id}
-                      onChange={(event) => {
-                        const selected = catalogueWorks.get(event.target.value);
+                      onValueChange={(value) => {
+                        const selected = catalogueWorks.get(value);
                         if (selected) setPick({ destination, work: selected });
                       }}
-                    >
-                      {choices.map((candidate) => (
-                        <NativeSelectOption key={candidate.id} value={candidate.id}>
-                          {candidate.title}
-                        </NativeSelectOption>
-                      ))}
-                    </NativeSelect>
+                      items={choices.map((candidate) => ({ value: candidate.id, label: candidate.title }))}
+                    />
                     <DestinationLabel
                       destination={destination}
                       pages={pages}

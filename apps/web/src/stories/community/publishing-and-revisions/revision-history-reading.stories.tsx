@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { selectSharedOption } from '../../support/shared-select-interaction';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { useMemo, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { RevisionHistoryNavigation } from '../../../threads/revision-history-navigation';
@@ -124,7 +124,7 @@ async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   await userEvent.click(canvas.getByText(m.revision_history_about()));
   await expect(canvas.getByText(m.revision_history_loaded_help())).toBeVisible();
   const choose = canvas.getByLabelText(m.revision_history_choose());
-  await selectSharedOption(choose, m.thread_history_version({ number: '8' }));
+  await chooseSelectOptionByName(choose, m.thread_history_version({ number: '8' }));
   await userEvent.click(canvas.getByRole('button', { name: m.revision_history_go() }));
   const trigger = canvas.getByRole('button', { name: m.revision_history_collapse({ number: '8' }) });
   await expect(trigger).toHaveFocus();
@@ -190,7 +190,7 @@ export const SuppliedHundred: Story = {
   args: { count: 100 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await selectSharedOption(
+    await chooseSelectOptionByName(
       canvas.getByLabelText(m.revision_history_choose()),
       m.thread_history_version({ number: '100' }),
     );

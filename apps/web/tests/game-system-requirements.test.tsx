@@ -1,4 +1,5 @@
-import { installDomGlobals } from './support/dom-globals.ts';
+import { chooseSelect, selectTrigger } from './support/select';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
@@ -70,12 +71,11 @@ test('only current exact releases supply requirements and only admitted platform
 test('mounted release and work sections support filtering, sparse evidence and exact links', async () => {
   const { Window } = await import('happy-dom');
   const browser = new Window({ url: 'https://site.example/en/subjects/game/harbour-game/requirements' });
-  const restoreDomGlobals = installDomGlobals({
-    window: browser,
-    document: browser.document,
-    HTMLElement: browser.HTMLElement,
-    Event: browser.Event,
-    IS_REACT_ACT_ENVIRONMENT: true,
+  const restoreDomGlobals = installLayoutGlobals(browser, {
+    HTMLButtonElement: browser.HTMLButtonElement,
+    HTMLInputElement: browser.HTMLInputElement,
+    ShadowRoot: browser.ShadowRoot,
+    NodeFilter: browser.NodeFilter,
   });
   const { createRoot } = await import('react-dom/client');
   const host = document.body.appendChild(document.createElement('div'));
@@ -85,11 +85,7 @@ test('mounted release and work sections support filtering, sparse evidence and e
     const release = (read = exact) => (
       <GameReleaseRequirements read={read} definitions={definitions} digest={digest} locale="en" copy={copy} />
     );
-    const filter = async (label: string) => {
-      const select = host.querySelector('select')!;
-      select.value = [...select.options].find((option) => option.textContent === label)!.value;
-      await act(async () => select.dispatchEvent(new Event('change', { bubbles: true })));
-    };
+    const filter = (label: string) => chooseSelect(selectTrigger(host), label);
     await act(async () => root.render(release()));
     expect(host.textContent).toContain('8 GiB');
     expect(host.textContent).toContain('16 GiB');
@@ -102,7 +98,7 @@ test('mounted release and work sections support filtering, sparse evidence and e
     expect(host.textContent).not.toContain('16 GiB');
     await act(async () => root.render(release(sparse)));
     expect(host.textContent).toContain(copy.emptyRelease);
-    expect(host.querySelector('select')).toBeNull();
+    expect(host.querySelector('[role=combobox]')).toBeNull();
 
     const window = readGameRequirementsWindow({ read: work, definitions, digest, locale: 'en', status: 200, body });
     if (!window?.ok) throw new Error('Expected an admitted edition window');

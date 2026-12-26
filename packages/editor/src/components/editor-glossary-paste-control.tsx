@@ -2,7 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import type { Editor } from '@tiptap/core';
 import { useId, useRef, useState } from 'react';
@@ -173,23 +173,21 @@ export function EditorGlossaryPasteControl({
               />
             </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={`${id}-format`}>{labels.columnOrder}</Label>
-            <NativeSelect
-              id={`${id}-format`}
-              className="max-w-full [&>select]:h-11"
-              value={format}
-              onChange={(event) => {
-                setFormat(event.currentTarget.value === 'identified' ? 'identified' : 'terms');
-                setResult(null);
-                setSelected(new Set());
-                setMessage('');
-              }}
-            >
-              <NativeSelectOption value="terms">{labels.terms}</NativeSelectOption>
-              <NativeSelectOption value="identified">{labels.identified}</NativeSelectOption>
-            </NativeSelect>
-          </div>
+          <ChoiceField<GlossaryPasteFormat>
+            label={labels.columnOrder}
+            className="min-h-11"
+            value={format}
+            items={[
+              { value: 'terms', label: labels.terms },
+              { value: 'identified', label: labels.identified },
+            ]}
+            onValueChange={(next) => {
+              setFormat(next);
+              setResult(null);
+              setSelected(new Set());
+              setMessage('');
+            }}
+          />
           <div className="space-y-1.5">
             <Label htmlFor={`${id}-paste`}>{labels.paste}</Label>
             <p id={`${id}-instructions`} className="text-sm text-muted-foreground">
