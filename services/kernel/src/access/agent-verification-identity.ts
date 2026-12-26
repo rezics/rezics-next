@@ -598,7 +598,7 @@ async function probeAccountIdentityPublicationBounded(pool: Pool, receipt: Accou
   const source = await loadAccountIdentitySource(pool, receipt);
   const maintenance = agentIdentityMaintenance();
   const identityEpochStore = maintenance.store();
-  const binding = await maintenance.lookupBinding(pool, {}, source.input);
+  const binding = await maintenance.lookupBinding(pool, { maintenance: true }, source.input);
   if (!binding) throw accountIdentityUnavailable(`missing published binding ${keyOf(receipt)}`);
   const saved = (
     await agentIdentityMaintenance().runTerminalCommand(

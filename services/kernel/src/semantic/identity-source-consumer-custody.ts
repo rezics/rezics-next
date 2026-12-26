@@ -1016,7 +1016,7 @@ async function original(pool: Pool, reference: IdentitySourceConsumerReference, 
       )
     ).value;
     if (!sameSource(reference, source)) return null;
-    const binding = await lookupIdentityBinding(pool, { deadline }, source.input);
+    const binding = await lookupIdentityBinding(pool, { maintenance: true, deadline }, source.input);
     if (!binding) return null;
     const data = identityBindingData(binding);
     if (
