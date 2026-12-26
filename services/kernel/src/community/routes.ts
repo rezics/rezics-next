@@ -436,20 +436,27 @@ function strict<S extends TSchema>(schema: S) {
 }
 
 const banParams = t.Object({ realmId: t.String(), accountId: id }, closed);
-const banRecord = t.Object(
-  {
-    accountId: id,
-    reason: t.String({ maxLength: 1024 }),
-    actor: t.Union([id, t.Null()]),
-    at: t.String(),
-    expiresAt: t.Union([t.String({ pattern: realmBanExpiryPattern }), t.Null()]),
-  },
-  closed,
-);
-const banResponse = t.Object(
-  { ban: t.Object({ ...banRecord.properties, realmId: id, workflowId: t.Union([t.String(), t.Null()]) }, closed) },
-  closed,
-);
+function banResponse() {
+  return memoizedValue(banResponse, () =>
+    t.Object(
+      {
+        ban: t.Object(
+          {
+            accountId: id,
+            reason: t.String({ maxLength: 1024 }),
+            actor: t.Union([id, t.Null()]),
+            at: t.String(),
+            expiresAt: t.Union([t.String({ pattern: realmBanExpiryPattern }), t.Null()]),
+            realmId: id,
+            workflowId: t.Union([t.String(), t.Null()]),
+          },
+          closed,
+        ),
+      },
+      closed,
+    ),
+  );
+}
 function banPage() {
   return memoizedValue(banPage, () => banReviewPageSchema);
 }
@@ -2717,7 +2724,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           ),
         ),
         response: {
-          200: withHeaders(strict(banResponse), sessionHeader()),
+          200: withHeaders(strict(banResponse()), sessionHeader()),
           ...writeFailures(),
           409: problemSchema('conflict'),
         },

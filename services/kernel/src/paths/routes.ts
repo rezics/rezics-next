@@ -20,19 +20,6 @@ import { listBindings, listNamespaces } from './lists.ts';
 import { account, forbidden, route } from './policy.ts';
 import { getNamespace, resolve } from './reads.ts';
 
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'semantic_not_ready',
-    'overloaded',
-    'deadline_exceeded',
-    'partition_unavailable',
-  ),
-};
 function detail(operation: string) {
   return {
     operationId: 'path.' + operation,
@@ -43,6 +30,19 @@ function detail(operation: string) {
   };
 }
 export function pathRoutes(app: ReturnType<typeof createApp>, config: DestinationConfig) {
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'semantic_not_ready',
+      'overloaded',
+      'deadline_exceeded',
+      'partition_unavailable',
+    ),
+  };
   return app
     .get(
       '/v1/paths/resolve',

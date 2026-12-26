@@ -17,7 +17,6 @@ import {
 
 const closed = { additionalProperties: false } as const;
 const uuid = t.String({ format: 'uuid' });
-const cursor = t.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength });
 const hit = t.Object(
   {
     id: uuid,
@@ -36,6 +35,7 @@ export function profileContributionSearchRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: { pool: Pool; tokens: KeyRing; clock: KernelClock; contentAccess: () => Access },
 ) {
+  const cursor = t.String({ minLength: 1, maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength });
   return app.post(
     customMethod('/v1/accounts/:accountId', 'searchContributions'),
     {
