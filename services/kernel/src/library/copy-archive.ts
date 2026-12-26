@@ -169,7 +169,7 @@ export type CopyArchiveProgressReview = {
     state: string;
     sourceRevision: number;
     versionSubjectId: string | null;
-    profilePin: unknown;
+    profilePin: ArchivedProgressSession['library_profile_pin'];
     sourceTimes: { startedAt: string; completedAt: string | null; lastChangedAt: string };
   };
   current: {
@@ -1636,7 +1636,14 @@ export function createCopyArchive(deps: CopyArchiveDependencies) {
               : undefined;
             const transitioned =
               command.kind === 'complete'
-                ? await sessions.completeSession(actor, commandSessionId, input, command.key, expected, archiveCompletion)
+                ? await sessions.completeSession(
+                    actor,
+                    commandSessionId,
+                    input,
+                    command.key,
+                    expected,
+                    archiveCompletion,
+                  )
                 : await sessions.abandonSession(actor, commandSessionId, input, command.key, expected, archiveUpdate);
             nativeReceipt = transitioned;
             sessionId = commandSessionId;

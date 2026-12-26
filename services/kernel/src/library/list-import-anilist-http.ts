@@ -1,13 +1,7 @@
 import { t } from 'elysia';
 import { profilePinSchema } from './entry-personal-schema.ts';
 import { ANILIST_LIMITS } from './list-import-anilist-parser.ts';
-import {
-  consumptionDateReview,
-  consumptionDateOutcome,
-  dateField,
-  dateApplication,
-  occurrence,
-} from './list-import-dates-http.ts';
+import { consumptionDateReview, consumptionDateOutcome, dateApplication } from './list-import-dates-http.ts';
 import {
   entryBaseline,
   labelIdentity,
@@ -16,8 +10,7 @@ import {
   scoreDisposition,
   voteGuard,
 } from './list-import-http.ts';
-import { retainedMetadataReviews } from './list-import-metadata-http.ts';
-import { profileBinding, progressMeasures, progressPlan, progressResult } from './list-import-progress-http.ts';
+import { progressMeasures, progressPlan, progressResult } from './list-import-progress-http.ts';
 import {
   responseSchemas,
   count,
@@ -28,7 +21,6 @@ import {
   text,
   uuid as id,
 } from './portability-schemas.ts';
-import { journalRevision, nullableJournalDate } from './progress-journal-schema.ts';
 
 const closed = { additionalProperties: false } as const;
 export const aniListReviewInput = object({
@@ -208,36 +200,6 @@ const labelWork = object({
   label: t.Optional(labelIdentity),
   outcome: t.Optional(labelOutcome),
 });
-const dateBinding = {
-  sourceFingerprint: text,
-  matchFingerprint: text,
-  profileDigest: text,
-  occurrenceProfileBinding: profilePinSchema(),
-};
-const dateIntent = object({
-  version: text,
-  fields: t.Array(dateField),
-  nativeRequestKey: text,
-  patch: nullable(
-    object({
-      revision: journalRevision,
-      startDate: t.Optional(nullableJournalDate),
-      finishDate: t.Optional(nullableJournalDate),
-    }),
-  ),
-  admissionIdentity: object({
-    provider: t.Literal('anilist'),
-    importId: id,
-    ordinal: count,
-    sourceReviewToken: text,
-    dateReviewVersion: text,
-    subjectId: id,
-    occurrence,
-    ...dateBinding,
-    ...requester,
-  }),
-  outcome: t.Optional(consumptionDateOutcome),
-});
 const row = object({
   ordinal: count,
   source,
@@ -253,9 +215,7 @@ const row = object({
   progressMeasures,
   progress: nullable(progressResult),
   consumptionDateReview: nullable(consumptionDateReview),
-  consumptionDateIntent: t.Optional(dateIntent),
   consumptionDateOutcome: nullable(consumptionDateOutcome),
-  metadataReviews: retainedMetadataReviews,
 });
 export const aniListResponses = responseSchemas({
   page: object({
@@ -271,11 +231,7 @@ export const aniListResponses = responseSchemas({
   }),
   review: object({ ordinal: count, review }),
   apply: object({ outcomes: t.Array(outcome), complete: t.Boolean() }),
-  reviewConsumptionDates: object({
-    ...consumptionDateReview.properties,
-    ...dateBinding,
-    profileBinding: nullable(profileBinding),
-  }),
+  reviewConsumptionDates: consumptionDateReview,
   applyConsumptionDates: object({ importId: id, ...dateApplication }),
   reviewLabels: object({ ordinal: count, review: labelReview }),
   applyLabels: object({

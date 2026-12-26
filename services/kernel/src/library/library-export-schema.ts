@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
-import { exportSections, LIBRARY_EXPORT_FORMAT } from './library-export-format.ts';
+import { exportSections, LIBRARY_EXPORT_FORMAT, type LibraryExportSection } from './library-export-format.ts';
 
 const closed = { additionalProperties: false } as const;
 const text = t.String();
@@ -19,9 +19,15 @@ export const manifestFields = {
   fullExport: t.Literal(false),
 };
 const sectionTotal = t.Object({ rows: t.Integer({ minimum: 0 }), recordBytes: t.Integer({ minimum: 0 }) }, closed);
-function sectionTotals() {
+export function sectionTotals() {
   return memoizedValue(sectionTotals, () =>
-    t.Object(Object.fromEntries(exportSections.map((section) => [section, sectionTotal])), closed),
+    t.Object(
+      Object.fromEntries(exportSections.map((section) => [section, sectionTotal])) as Record<
+        LibraryExportSection,
+        typeof sectionTotal
+      >,
+      closed,
+    ),
   );
 }
 export function finalManifest() {

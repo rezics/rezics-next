@@ -18,7 +18,7 @@ import { newId, partitionOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import readClaim from '../semantic/bulk-read-claim.sql';
 import { readLibraryProfileSourceObservation } from './profile-source.ts';
-import type { LibraryProfileDescriptor } from './profile.ts';
+import type { LibraryProfileDescriptor, LibraryProfilePin } from './profile.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { LibraryNotFoundError, requireRoute } from './collection-command-work.ts';
 import { createEntryCommands } from './entries.ts';
@@ -115,12 +115,14 @@ export type AniListMatch = {
 export type AniListObservation = {
   subjectId: string;
   epoch: string;
-  pin: unknown;
+  pin: LibraryProfilePin | null;
   proposedState: string | null;
   current: { state: string; revision: number; incarnationId: string | null } | null;
   states: { id: string; role?: string }[];
-  profile?: LibraryProfileDescriptor | null;
-  profileBinding?: ProgressProfileBinding | null;
+};
+type InspectedAniListEntry = AniListObservation & {
+  profile: LibraryProfileDescriptor | null;
+  profileBinding: ProgressProfileBinding | null;
 };
 export type AniListReviewInput = {
   subjectId?: string;
@@ -238,7 +240,13 @@ export type AniListStored = {
   scoreObservation?: VoteObservation;
 };
 type Stored = AniListStored;
-type Header = { document: unknown; rawUpload: string; scoreFormat: string | null; count: number; cancelled: boolean };
+type Header = {
+  document: ReturnType<typeof parseAniList>['document'];
+  rawUpload: string;
+  scoreFormat: string | null;
+  count: number;
+  cancelled: boolean;
+};
 const hash = (v: unknown) => createHash('sha256').update(canonicalize(v)!).digest('hex');
 function nativeQuestion(question: RatingQuestion): AniListNativeQuestion {
   return {
@@ -533,7 +541,7 @@ export function createAniListImport(deps: Dependencies) {
     actor: Actor,
     subjectId: string,
     deadline = deadlineFor(5000),
-  ): Promise<AniListObservation | null> {
+  ): Promise<InspectedAniListEntry | null> {
     const at = await withBoundedReadConnection(pool, deadline, (client) => mintReadTime(client, clock));
     const observed = await readLibraryProfileSourceObservation({ pool, access, actor, at, deadline }, subjectId);
     if (!observed) return null;
@@ -560,13 +568,12 @@ export function createAniListImport(deps: Dependencies) {
       proposedState: null,
     };
   }
-  function propose(observation: AniListObservation | null, row: AniListRow) {
-    if (observation) {
-      const desired = role[String(row.evidence.status)];
-      const choices = observation.states.filter((s) => desired !== undefined && s.role === desired);
-      observation.proposedState = choices.length === 1 ? choices[0]!.id : null;
-    }
-    return observation;
+  function propose(inspected: InspectedAniListEntry | null, row: AniListRow): AniListObservation | null {
+    if (!inspected) return null;
+    const { profile: _profile, profileBinding: _profileBinding, ...observation } = inspected;
+    const desired = role[String(row.evidence.status)];
+    const choices = observation.states.filter((s) => desired !== undefined && s.role === desired);
+    return { ...observation, proposedState: choices.length === 1 ? choices[0]!.id : null };
   }
   async function save(
     actor: Actor,
@@ -781,25 +788,21 @@ export function createAniListImport(deps: Dependencies) {
       }
       const matching = await match(actor, row.payload.source, deadline);
       const inspected = matching.state === 'matched' ? await observe(actor, matching.candidates[0]!, deadline) : null;
-      const { profile, profileBinding: _profileBinding, ...publicObservation } = inspected ?? {};
-      const observation = inspected ? propose(publicObservation as AniListObservation, row.payload.source) : null;
-      const {
-        scoreCommand: _scoreCommand,
-        scoreCommandActor: _scoreCommandActor,
-        scoreObservation: _scoreObservation,
-        ...publicPayload
-      } = row.payload;
+      const { source, review, started, outcome, labelReview, labelWork } = row.payload;
       rows.push({
         ordinal: row.ordinal,
-        ...publicPayload,
+        source,
+        ...(review && { review }),
+        ...(started !== undefined && { started }),
+        ...(outcome && { outcome }),
+        ...(labelReview && { labelReview }),
+        ...(labelWork && { labelWork }),
         currentScore,
-        labelEvidence: aniListLabelEvidence(row.payload.source),
+        labelEvidence: aniListLabelEvidence(source),
         match: matching,
-        proposal: observation,
-        progressMeasures: describeProgressSources(profile ?? null, aniListProgressSources(row.payload.source)),
-        progress: row.payload.review?.progress
-          ? publicProgress(row.payload.review.progress, row.payload.progress)
-          : null,
+        proposal: propose(inspected, source),
+        progressMeasures: describeProgressSources(inspected?.profile ?? null, aniListProgressSources(source)),
+        progress: review?.progress ? publicProgress(review.progress, row.payload.progress) : null,
         consumptionDateReview: row.payload.consumptionDateReview
           ? publicImportConsumptionDateReview(row.payload.consumptionDateReview)
           : null,
@@ -821,10 +824,8 @@ export function createAniListImport(deps: Dependencies) {
     const selected = input.subjectId ?? (matching.state === 'matched' ? matching.candidates[0] : undefined);
     if (!input.skip && !selected) throw new LibraryConflictError();
     const inspected = selected ? await observe(actor, selected, deadline) : null;
-    const { profile, profileBinding, ...publicObservation } = inspected ?? {};
-    const observation = selected
-      ? propose(inspected ? (publicObservation as AniListObservation) : null, stored.source)
-      : null;
+    const { profile, profileBinding } = inspected ?? {};
+    const observation = propose(inspected, stored.source);
     if (selected && (!observation || selected !== observation.subjectId)) throw new LibraryConflictError();
     if (input.progress && (!selected || !profile || !profileBinding)) throw new LibraryConflictError();
     let score: AniListScoreReview | undefined;
@@ -1695,7 +1696,7 @@ export function createAniListImport(deps: Dependencies) {
     const latest = await load(actor, id, input.ordinal);
     const published = latest.consumptionDateReview;
     if (!published || published.version !== reviewed.version) throw new LibraryConflictError();
-    return published;
+    return publicImportConsumptionDateReview(published);
   }
   async function currentConsumptionDates(
     actor: Actor,

@@ -2,7 +2,6 @@ import { t } from 'elysia';
 import { BANGUMI_LIMITS } from './list-import-bangumi-model.ts';
 import { BANGUMI_LABEL_LIMITS } from './list-import-bangumi-label-model.ts';
 import { disposition, labelIdentity, labelTarget, questionFields, scoreDisposition } from './list-import-http.ts';
-import { retainedMetadataReviews } from './list-import-metadata-http.ts';
 import { responseSchemas, count, nullable, nullableText, object, strings, text, uuid } from './portability-schemas.ts';
 
 const vote = { units: count, revision: count, at: text };
@@ -65,7 +64,6 @@ const review = nullable(
     current: nullable(object({ state: text, revision: count, incarnationId: t.Optional(nullableText) })),
     conflict: t.Boolean(),
     score: t.Optional(score),
-    metadata: retainedMetadataReviews,
   }),
 );
 const outcome = object({

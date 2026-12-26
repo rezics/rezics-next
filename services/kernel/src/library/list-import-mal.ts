@@ -218,7 +218,7 @@ export type MalReview = {
   skip: boolean;
   replace: boolean;
   state: string | null;
-  current: Pick<Entry, 'state' | 'revision' | 'incarnationId'> | null;
+  current: Required<Pick<Entry, 'state' | 'revision' | 'incarnationId'>> | null;
   binding: Binding | null;
   source: { release: string; epoch: string; acceptingType: string } | null;
   conflict: boolean;
@@ -398,7 +398,7 @@ function sameReviewContext(
     target: string | null;
     binding: Binding | null;
     source: MalReview['source'];
-    current: Pick<Entry, 'state' | 'revision' | 'incarnationId'> | null;
+    current: MalReview['current'];
     state: string | null;
   },
 ) {

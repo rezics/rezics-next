@@ -121,6 +121,7 @@ export function parseAniList(upload: string, scoreFormat?: string) {
   } catch {
     throw new AniListInputError();
   }
+  if (!object(document) && !(Array.isArray(document) && document.every(object))) throw new AniListInputError();
   const stack: [unknown, number][] = [[document, 0]];
   while (stack.length) {
     const [value, depth] = stack.pop()!;
@@ -141,7 +142,7 @@ export function parseAniList(upload: string, scoreFormat?: string) {
     }
   }
   const rawRows = sourceRows(sourceTree(upload));
-  let payload = document;
+  let payload: unknown = document;
   if (object(payload) && Object.hasOwn(payload, 'data')) payload = payload.data;
   if (object(payload) && Object.hasOwn(payload, 'MediaListCollection')) payload = payload.MediaListCollection;
   const items: { evidence: unknown; group: JsonObject | null }[] = [];

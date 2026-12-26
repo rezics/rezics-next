@@ -113,6 +113,7 @@ type NativeVoteGuard =
   | { state: 'cleared'; revision: number }
   | { state: 'set'; units: number; revision: number };
 type StoredReview = BangumiReview & {
+  metadata?: EntryImportMetadataReview[];
   scoreGuard: NativeVoteGuard | null;
   scoreNativeGuard?: VoteReviewGuard | null;
   scoreObservation?: VoteObservation | null;
@@ -186,13 +187,8 @@ function reviewView(review: StoredReview): BangumiReview;
 function reviewView(review: StoredReview | null): BangumiReview | null;
 function reviewView(review: StoredReview | null): BangumiReview | null {
   if (!review) return null;
-  const {
-    scoreGuard: _scoreGuard,
-    scoreNativeGuard: _scoreNativeGuard,
-    scoreObservation: _scoreObservation,
-    ...visible
-  } = review;
-  return visible;
+  const { token, match, candidates, target, guard, proposedState, current, conflict, score } = review;
+  return { token, match, candidates, target, guard, proposedState, current, conflict, ...(score && { score }) };
 }
 
 function assertJsonBytes(value: unknown, maximum: number): void {

@@ -12,7 +12,8 @@ import type { Access } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { KernelClock } from '../clock.ts';
 import { LIBRARY_ARCHIVE_LIMITS, LIBRARY_ARCHIVE_RECOVERY_LIMITS } from './library-archive.ts';
-import { exportSections } from './library-export-format.ts';
+import { exportSections, LIBRARY_EXPORT_FORMAT } from './library-export-format.ts';
+import { sectionTotals } from './library-export-schema.ts';
 import { exportAuthorityTypes } from './library-export.ts';
 import {
   collectionRecoveryActions,
@@ -23,33 +24,10 @@ const closed = { additionalProperties: false } as const;
 const text = t.String();
 const nullableText = t.Union([text, t.Null()]);
 const id = t.String({ format: 'uuid' });
-const exportSection = t.Union([
-  t.Literal('entries'),
-  t.Literal('labels'),
-  t.Literal('assignments'),
-  t.Literal('sessions'),
-  t.Literal('holdings'),
-  t.Literal('collections'),
-  t.Literal('collectionPins'),
-  t.Literal('bangumiUploads'),
-  t.Literal('bangumiEvidence'),
-  t.Literal('malImports'),
-  t.Literal('units'),
-  t.Literal('history'),
-  t.Literal('occurrences'),
-  t.Literal('malEvidence'),
-  t.Literal('annotations'),
-  t.Literal('provenance'),
-  t.Literal('journals'),
-  t.Literal('vndbUploads'),
-  t.Literal('vndbEvidence'),
-  t.Literal('anilistUploads'),
-  t.Literal('anilistEvidence'),
-  t.Literal('hostedReading'),
-]);
+const exportSection = t.Enum([...exportSections]);
 const manifestV1 = t.Object(
   {
-    format: t.Literal('https://rezics.com/formats/library-export'),
+    format: t.Literal(LIBRARY_EXPORT_FORMAT),
     version: t.Literal(1),
     exportId: id,
     capturedAt: text,
@@ -80,15 +58,7 @@ function manifestSchema() {
       {
         ...manifestV1.properties,
         coverage: t.Literal('private-library-owner-facts-v1'),
-        sectionTotals: t.Object(
-          Object.fromEntries(
-            exportSections.map((section) => [
-              section,
-              t.Object({ rows: t.Integer({ minimum: 0 }), recordBytes: t.Integer({ minimum: 0 }) }, closed),
-            ]),
-          ),
-          closed,
-        ),
+        sectionTotals: sectionTotals(),
       },
       closed,
     ),
