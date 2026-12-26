@@ -1,6 +1,6 @@
 import { assetAmount, formatEconomyAmount } from './amount';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ItemIdentity } from './item-identity';
+import { ItemIdentity, marketReferences } from './item-identity';
 import type { ChooseCopy } from './seller-choice';
 import { ResourceIdentifier } from '../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,7 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { economyHref, isPositiveUnits, marketPages, type MarketSearch } from './address';
 import { AuctionBidForm, AuctionClose, AuctionSellerForm, type Auction } from './auction-forms';
 import { itemReview, pendingCommand, type AuctionCommand } from './commands';
-import { EconomyFacts, EconomyLink, EconomySection, PageMoves } from './frame';
+import { EconomyFacts, EconomyLink, EconomySection, economyTimeText, PageMoves } from './frame';
 import type { AuctionViewData } from './native';
 import { CommandStatus, type SubmitEconomyCommand } from './spot-order-form';
 
@@ -36,8 +36,8 @@ const settlementStatus = {
   aborted: m.economy_aborted_item,
 };
 
-function AuctionSummary({ auction, locale, receipt }: { auction: Auction; locale: string; receipt: boolean }) {
-  const { ownBid, isSeller, status, settlement } = auction;
+function auctionTerms(auction: Auction, locale: string, receipt: boolean) {
+  const { ownBid, isSeller, settlement } = auction;
   const bid = receipt && ownBid;
   const trade = receipt && isSeller && settlement;
   const label = bid
@@ -45,7 +45,32 @@ function AuctionSummary({ auction, locale, receipt }: { auction: Auction; locale
     : trade
       ? settlementStatus[trade.status]()
       : m.economy_auction_opening_amount();
-  const amount = bid ? bid.amount : trade ? trade.amount : auction.openingAmount;
+  const units = bid ? bid.amount : trade ? trade.amount : auction.openingAmount;
+  return { label, amount: assetAmount(locale, auction, units) };
+}
+
+function auctionReferences(auctions: readonly Auction[], locale: string, receipt: boolean) {
+  return marketReferences(
+    auctions,
+    (auction) => auction.auctionId,
+    (auction) => {
+      const { label, amount } = auctionTerms(auction, locale, receipt);
+      return [
+        auction.isSeller,
+        auctionStatus[auction.status](),
+        label,
+        amount,
+        auction.status === 'cancelled'
+          ? null
+          : economyTimeText(new Date(Number(auction.closesAt)).toISOString(), locale, 'UTC', 'medium'),
+      ];
+    },
+  );
+}
+
+function AuctionSummary({ auction, locale, receipt }: { auction: Auction; locale: string; receipt: boolean }) {
+  const { status } = auction;
+  const { label, amount } = auctionTerms(auction, locale, receipt);
   return (
     <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
@@ -53,7 +78,7 @@ function AuctionSummary({ auction, locale, receipt }: { auction: Auction; locale
       </p>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
         <span>{label}</span>
-        <strong className="text-base font-semibold tabular-nums">{assetAmount(locale, auction, amount)}</strong>
+        <strong className="text-base font-semibold tabular-nums">{amount}</strong>
       </p>
       {status !== 'cancelled' && (
         <p className="text-sm text-muted-foreground">
@@ -65,7 +90,7 @@ function AuctionSummary({ auction, locale, receipt }: { auction: Auction; locale
   );
 }
 
-function AuctionReceipt({ auction, locale }: { auction: Auction; locale: string }) {
+function AuctionReceipt({ auction, locale, showFullId }: { auction: Auction; locale: string; showFullId: boolean }) {
   const amount = (units: string) => assetAmount(locale, auction, units);
   const { ownBid, isSeller } = auction;
   const settlement = isSeller || ownBid?.status === 'won' ? auction.settlement : null;
@@ -107,7 +132,15 @@ function AuctionReceipt({ auction, locale }: { auction: Auction; locale: string 
         <EconomyFacts
           entries={[
             [m.economy_auction_generation(), auction.generation],
-            [m.economy_auction_id(), <ResourceIdentifier value={auction.auctionId} />],
+            [
+              m.economy_auction_id(),
+              <ResourceIdentifier
+                value={auction.auctionId}
+                full={showFullId}
+                label={m.economy_auction_id()}
+                locale={locale}
+              />,
+            ],
             [m.economy_auction_fee_rate(), `${formatEconomyAmount(locale, auction.feeBps, 2)}%`],
             [m.economy_spot_policy_version(), auction.feePolicyVersion],
           ]}
@@ -133,6 +166,7 @@ function AuctionReceipt({ auction, locale }: { auction: Auction; locale: string 
 
 function AuctionList({
   page,
+  references,
   search,
   cursor,
   title,
@@ -141,6 +175,7 @@ function AuctionList({
   canReadDetails,
 }: {
   page: AuctionViewData['open'];
+  references: ReturnType<typeof auctionReferences>;
   search: MarketSearch;
   cursor: 'auctionOffers' | 'auctionReceipts';
   title: string;
@@ -158,7 +193,8 @@ function AuctionList({
               {auction.isSeller && <p className="text-sm text-muted-foreground">{m.economy_auction_yours()}</p>}
               <ItemIdentity
                 item={auction}
-                peers={page.auctions.filter((row) => row.itemName === auction.itemName).map((row) => row.itemId)}
+                peers={references.copies.get(auction.itemId) ?? [auction.itemId]}
+                reference={references.reference(auction.auctionId, m.economy_auction_id())}
                 locale={locale}
                 current={search.auction === auction.auctionId}
                 href={
@@ -266,6 +302,12 @@ export function AuctionView({
   }
 
   const selected = canReadDetails && data.selected?.auctionId === search.auction ? data.selected : null;
+  const offers = auctionReferences(data.open.auctions, locale, false);
+  const receipts = auctionReferences(data.own?.auctions ?? [], locale, true);
+  const selectedPeers = selected && (receipts.visits.get(selected.auctionId) ?? offers.visits.get(selected.auctionId));
+  const selectedCopies = selected
+    ? (offers.copies.get(selected.itemId) ?? receipts.copies.get(selected.itemId))
+    : undefined;
   const known = [selected, ...data.open.auctions, ...(data.own?.auctions ?? [])];
   const retryAuction =
     pending && pending.kind !== 'list-auction' ? known.find((row) => row?.auctionId === pending.auction) : null;
@@ -369,10 +411,19 @@ export function AuctionView({
           <div className={showBid || showCancel ? 'grid gap-4 @4xl:grid-cols-2' : 'max-w-2xl'}>
             <div className="min-w-0 space-y-3">
               <h3 className="text-xl tracking-tight">
-                <ItemIdentity item={selected} locale={locale} />
+                <ItemIdentity
+                  item={selected}
+                  locale={locale}
+                  peers={selectedCopies ?? (selectedPeers ? [selected.itemId] : undefined)}
+                  reference={
+                    selectedPeers
+                      ? { value: selected.auctionId, peers: selectedPeers, label: m.economy_auction_id() }
+                      : undefined
+                  }
+                />
               </h3>
               <AuctionSummary auction={selected} locale={locale} receipt={false} />
-              <AuctionReceipt auction={selected} locale={locale} />
+              <AuctionReceipt auction={selected} locale={locale} showFullId={!!selectedPeers} />
             </div>
             {bidForm && selected.ownBid ? (
               <NativeDisclosure className="min-w-0 space-y-3" label={m.economy_auction_raise()}>
@@ -414,6 +465,7 @@ export function AuctionView({
       <div className={hasTools ? 'grid items-start gap-8 @4xl:grid-cols-2' : 'max-w-2xl'}>
         <AuctionList
           page={data.open}
+          references={offers}
           search={search}
           cursor="auctionOffers"
           title={m.economy_open_listings()}
@@ -427,6 +479,7 @@ export function AuctionView({
             {data.own && (
               <AuctionList
                 page={data.own}
+                references={receipts}
                 search={search}
                 cursor="auctionReceipts"
                 title={m.economy_auction_mine()}

@@ -1,16 +1,16 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isNativeEconomyId, marketPages, type MarketSearch } from './address';
-import { EconomyNotice, PageMoves } from './frame';
+import { type EconomyPreview, EconomyNotice, PageMoves } from './frame';
 import { InventoryCopy, inventoryName, inventoryPeers } from './inventory';
 import { ItemIdentity } from './item-identity';
 import type { SellerViewData } from './native';
 
-export type ChooseCopy = (item?: string) => void;
+export type ChooseCopy = (item?: string, preview?: EconomyPreview) => void;
 
 export function SellerChoice({
   data,
@@ -87,7 +87,7 @@ export function SellerChoice({
                         size="sm"
                         variant="outline"
                         disabled={disabled}
-                        onClick={() => findItem(item.itemId)}
+                        onClick={() => findItem(item.itemId, identifierPreview(item.itemId, peers))}
                       >
                         {manageable ? m.economy_inventory_listing() : m.economy_choose_copy()}
                         <span className="sr-only">

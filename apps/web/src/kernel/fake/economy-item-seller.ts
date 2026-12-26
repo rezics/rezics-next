@@ -5,14 +5,19 @@ import { storyViewerId } from './identities';
 
 type Listing = ItemViewData['listings']['listings'][number];
 type Trade = ItemViewData['trades']['trades'][number];
-type SellerState = 'market-only' | 'available' | 'sold' | 'denied';
+type SellerState = 'resold' | 'market-only' | 'available' | 'sold' | 'denied';
 
 export const sellerItemId = 'fixture-private-release-with-a-long-identifier';
 export const sellerItemName = 'Northwind · 2.3.1';
-export const otherSellerItemId = 'item-1002';
+export const otherSellerItemId = 'fixture-private-release-with-b-long-identifier';
 export const missingSellerItemId = 'fixture-unowned-item';
 export const sellerListingId = 'a'.repeat(64);
 export const sellerTradeId = 'b'.repeat(64);
+export const repeatedTrades = [
+  sellerTradeId,
+  'b'.repeat(20) + '2' + 'b'.repeat(43),
+  'b'.repeat(20) + '3' + 'b'.repeat(43),
+];
 export const sellerAssetId = 'TEST-CREDIT';
 export const sellerPrice = '500';
 export const sellerProceeds = '475';
@@ -103,7 +108,17 @@ function prepareItemMarketFixture(state: MarketFixture['state']) {
       listingKey: null,
       custodyReserved: false,
       purchase: state === 'purchase' ? purchaseFixture(Date.now()) : null,
-      trades: state === 'sold' ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }] : [],
+      trades:
+        state === 'resold'
+          ? repeatedTrades.map((tradeId, index) => ({
+              ...completedTrade,
+              tradeId,
+              listingId: String(index + 1).repeat(64),
+              startedAt: String(Date.UTC(2026, 11, 1, 0, index === 2 ? 0 : 1, 45 - index * 15)),
+            }))
+          : state === 'sold'
+            ? [{ ...completedTrade, startedAt: String(Date.UTC(2026, 11, 1)) }]
+            : [],
     };
     active = fixture;
     return () => {
@@ -353,16 +368,14 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `/v1/economy/market/trades/${sellerTradeId}`,
-    story: ({ request }) => {
+    path: /^\/v1\/economy\/market\/trades\/([a-f0-9]{64})$/,
+    story: ({ request, match }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      return fixture.state === 'sold' || fixture.purchase?.accepted
-        ? {
-            status: 200,
-            __responseBody: { ...completedTrade, itemId: fixture.purchase ? currentPurchaseItemId : sellerItemId },
-          }
-        : { status: 404, code: 'not_found' };
+      const receipt = fixture.trades.find((entry) => entry.tradeId === match?.[1]);
+      if (!receipt) return { status: 404, code: 'not_found' };
+      const { startedAt: _time, ...details } = receipt;
+      return { status: 200, __responseBody: details };
     },
   },
 ];

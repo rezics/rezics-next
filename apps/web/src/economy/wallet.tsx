@@ -1,3 +1,5 @@
+import { identityPeers, identifierPreview } from '@rezics/ui/short-identifier';
+import { useContext } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -5,7 +7,7 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { economyHref, walletStatementEntryHref, type WalletSearch } from './address';
 import { formatEconomyAmount } from './amount';
-import { EconomyDirectory, EconomyLink, EconomyTime, PageMoves } from './frame';
+import { EconomyDirectory, EconomyLink, EconomyPreviewContext, EconomyTime, economyTimeText, PageMoves } from './frame';
 import type { WalletViewData } from './native';
 import { WalletStatementDownload, type ReadStatementForExport } from './wallet-statement-download';
 
@@ -74,6 +76,21 @@ export function WalletView({
   const statementTitle = balance ? m.economy_statement_asset({ asset: balance.asset.id }) : '';
   const balancesTitle = m.economy_balances();
   const statementOperations = new Set(statement?.entries.map((entry) => entry.operationId));
+  const selectedPreview = useContext(EconomyPreviewContext);
+  const signed = (value: string) =>
+    (BigInt(value) > 0n ? '+' : '') + formatEconomyAmount(locale, value, balance?.asset.scale ?? 0);
+  const tied = identityPeers(
+    statement?.entries ?? [],
+    (entry) => entry.operationId,
+    (entry) => [
+      statementKinds[entry.kind](),
+      entry.postedDelta !== '0' || entry.heldDelta === '0' ? signed(entry.postedDelta) : null,
+      entry.heldDelta !== '0' ? signed(entry.heldDelta) : null,
+      economyTimeText(entry.recordedAt, locale),
+      !!entry.transactionId,
+      !!entry.relatedOperationId,
+    ],
+  );
   const balances = (
     <EconomyDirectory
       id={balancesId}
@@ -222,20 +239,18 @@ export function WalletView({
             const held = entry.heldDelta !== '0';
             const explain = statementExplanations[entry.kind];
             const time = <EconomyTime time={entry.recordedAt} locale={locale} />;
+            const matches = tied.get(entry.operationId);
+            const cue = matches && identifierPreview(entry.operationId, matches);
             const reference = (
               <ResourceIdentifier
                 value={entry.operationId}
+                preview={cue ?? (selected ? selectedPreview : undefined)}
                 peers={[...statementOperations]}
                 locale={locale}
                 label={m.economy_statement_operation()}
               />
             );
-            const delta = (value: string) => (
-              <bdi className="font-semibold tabular-nums">
-                {BigInt(value) > 0n ? '+' : ''}
-                {formatEconomyAmount(locale, value, balance.asset.scale)}
-              </bdi>
-            );
+            const delta = (value: string) => <bdi className="font-semibold tabular-nums">{signed(value)}</bdi>;
             return (
               <li
                 key={entry.position}
@@ -260,19 +275,19 @@ export function WalletView({
                   </dl>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                  {selected ? (
+                  {selected || entry.transactionId || cue ? (
                     <>
                       {time}
-                      {reference}
-                    </>
-                  ) : entry.transactionId ? (
-                    <>
-                      {time}
-                      <EconomyLink
-                        href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
-                      >
-                        {m.economy_wallet_view_receipt()}
-                      </EconomyLink>
+                      {(selected || cue) && reference}
+                      {!selected && entry.transactionId && (
+                        <EconomyLink
+                          href={walletStatementEntryHref(locale, balance.asset.id, entry.transactionId, after)}
+                          preview={cue}
+                        >
+                          {m.economy_wallet_view_receipt()}
+                          {cue && <span className="sr-only"> · {cue.text}</span>}
+                        </EconomyLink>
+                      )}
                     </>
                   ) : (
                     <details>
@@ -290,10 +305,11 @@ export function WalletView({
                   {related && (
                     <EconomyLink href={walletStatementEntryHref(locale, balance.asset.id, related, after)}>
                       {m.economy_related_operation()}
+                      {cue && <span className="sr-only"> · {cue.text}</span>}
                     </EconomyLink>
                   )}
                 </div>
-                {(selected || entry.transactionId) && explain && (
+                {(selected || entry.transactionId || cue) && explain && (
                   <p className="text-sm text-muted-foreground">{explain()}</p>
                 )}
               </li>

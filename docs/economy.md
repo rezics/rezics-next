@@ -111,7 +111,9 @@ Transfer, Spot settlement and related funding links open one exact Wallet receip
 the transaction's entry for that book, asset and wallet owner. The link carries the journal transaction UUID. The
 receipt retains the operation ID, including any distinct wallet command ID. Statement rows lead with the
 movement and signed change. A timestamp opens occasional reference details. A transfer links directly
-to its receipt. Keep exact values in selected receipts, copy actions and exports.
+to its receipt. If the movement, signed changes, displayed time and available links match on the same
+page, a short operation reference distinguishes each row and its links. Keep exact values in selected
+receipts, copy actions and exports.
 
 Wallet CSV exports the displayed statement page after a fresh read for the same viewer, asset and statement cursor.
 The file contains UTC time, asset ID, scale, signed posted and held minor-unit deltas, and operation ID in statement
@@ -269,6 +271,11 @@ Under `market:read`, `GET /v1/economy/market/trades` lists receipts for the curr
 the configured book and item home. Return the same private receipt fields as the individual trade view, with the
 purchase start time for ordering. Include preparing, committing, aborting, completed and aborted trades. Order newest
 first with a stable trade-ID tie break. Bind the bounded continuation to the requesting account and market.
+
+The same copy can change hands repeatedly or return to auction. If the displayed item, status, amounts,
+times and other visible terms match, distinguish the rows and their links with a short trade, listing
+or auction reference. A canceled auction has no displayed close time. Hidden timestamps, generations
+and revisions cannot distinguish those receipts for the reader.
 
 ### Read one owned market item
 

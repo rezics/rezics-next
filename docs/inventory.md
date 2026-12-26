@@ -72,7 +72,8 @@ loading its details.
 The Web visit starts at `/{locale}/economy/inventory`. Rows lead with the release or definition
 and current status. When those match another copy on the same page, a short reference distinguishes
 the instances and copies the full code. Choose a copy to open the
-[Market seller](economy.md#read-one-owned-market-item) with its exact ID. A link can never
+[Market seller](economy.md#read-one-owned-market-item) with its exact ID. The same short reference
+follows the choice through price entry and review for a listing or auction. A link can never
 reserve or sell a copy. Market reads current ownership and checks the expected generation and
 reservation on the command. Uncertain writes reuse the original operation and operands.
 Refresh Inventory after changing a listing or completing a trade. Quantity links open only

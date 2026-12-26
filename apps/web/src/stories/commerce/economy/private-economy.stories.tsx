@@ -25,6 +25,7 @@ import {
 } from '../../../kernel/fake/economy-item-seller';
 import {
   prepareWalletFixture,
+  repeatedOperations,
   walletFixtureLongAsset,
   walletFixtureLongOperation,
 } from '../../../kernel/fake/economy-wallet';
@@ -118,6 +119,24 @@ const spot = {
     },
   },
 } satisfies SpotViewData;
+
+const repeated = prepareWalletFixture('repeated');
+export const RepeatedTransfers: Story = {
+  render: () => <PageStory visitor="Signed In" path={walletPath} prepareFixture={repeated} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const name = m.economy_statement_asset({ asset: 'TEST-CREDIT' });
+    const transfers = within(await canvas.findByRole('region', { name }));
+    const cue = shortenIdentifier(repeatedOperations[1]!, repeatedOperations.slice(0, 2));
+    const link = transfers.getByRole('link', { name: new RegExp(cue) });
+    await expect(transfers.getByText(cue)).toBeVisible();
+    await expect(transfers.getByRole('link', { name: m.economy_wallet_view_receipt() })).toBeVisible();
+    await userEvent.click(link);
+    await canvas.findByRole('link', { name: m.economy_first_page() });
+    const receipt = within(canvas.getByRole('region', { name }));
+    await expect(receipt.getByText(cue)).toBeVisible();
+  },
+};
 
 export const Wallet: Story = {
   name: 'Wallet with a large history',

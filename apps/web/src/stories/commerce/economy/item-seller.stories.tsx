@@ -7,6 +7,7 @@ import {
   missingSellerItemId,
   prepareItemSellerFixture,
   releaseSellerFixtureCustody,
+  repeatedTrades,
   sellerAssetId,
   sellerItemId,
   sellerItemName,
@@ -59,8 +60,9 @@ export const SellerLifecycle: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const seller = () => canvas.getByRole('region', { name: m.economy_sell_item() });
+    const copies = [sellerItemId, otherSellerItemId];
     const choose = async (id: string) => {
-      const copy = await canvas.findByText(shortenIdentifier(id));
+      const copy = await canvas.findByText(shortenIdentifier(id, copies));
       await userEvent.click(
         within(copy.closest('li')!).getByRole('button', { name: new RegExp(m.economy_choose_copy()) }),
       );
@@ -76,11 +78,14 @@ export const SellerLifecycle: Story = {
     await userEvent.click(review);
     const reviewed = within(await canvas.findByRole('region', { name: m.economy_review_listing() }));
     await expect(reviewed.getByText(sellerItemName)).toBeVisible();
+    const chosen = shortenIdentifier(sellerItemId, copies);
+    await expect(reviewed.getByText(chosen)).toBeVisible();
     await expect(
       reviewed.getByText(`${formatEconomyAmount(getLocale(), sellerPrice, 2)} ${sellerAssetId}`),
     ).toBeVisible();
     await userEvent.click(reviewed.getByRole('button', { name: m.economy_list_item() }));
     await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
+    await expect(within(seller()).getByText(chosen)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.economy_retry_listing() }));
     const cancel = await canvas.findByRole('button', { name: m.economy_cancel_listing() });
     await expect(within(seller()).getByText(shortenIdentifier(sellerListingId))).toBeVisible();
@@ -101,6 +106,23 @@ export const SellerLifecycle: Story = {
     await expect(within(seller()).getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
     await expect(within(seller()).getByText(shortenIdentifier(sellerListingId))).toBeVisible();
     await expect(within(seller()).queryByText(m.economy_releasing_item())).toBeNull();
+  },
+};
+
+const resold = prepareItemSellerFixture('resold');
+export const RepeatedTrades: Story = {
+  render: () => <PageStory visitor="Signed In" path={marketPath} prepareFixture={resold} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const trades = within(await canvas.findByRole('region', { name: m.economy_your_item_trades() }));
+    const cue = shortenIdentifier(repeatedTrades[1]!, repeatedTrades.slice(0, 2));
+    const link = trades.getByRole('link', { name: new RegExp(cue) });
+    await expect(trades.getByText(cue)).toBeVisible();
+    await expect(link).toHaveAttribute('href', expect.stringContaining('receipt=' + repeatedTrades[1]));
+    await expect(trades.getByRole('link', { name: sellerItemName })).toBeVisible();
+    await userEvent.click(link);
+    const receipt = within(await canvas.findByRole('region', { name: m.economy_selected_trade() }));
+    await expect(receipt.getByText(cue)).toBeVisible();
   },
 };
 
