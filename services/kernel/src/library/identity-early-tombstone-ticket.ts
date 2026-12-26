@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { currentCommand, noEffect, registerCommandCallback } from '../command/command.ts';
@@ -78,19 +79,26 @@ type Stored = {
 };
 const lock = `SELECT 1 FROM semantic.identity_epoch_job
   WHERE (partition_no,job_id,epoch)=($1,$2,$3) AND state='pending' AND prearm_phase='claiming' FOR UPDATE`;
-const costs = new Map<string, readonly [number, number]>([
-  [lock, [1, 128]],
-  [copy.sql, [4, 256]],
-  [source.sql, [17, 3072]],
-  [withdrawBeforeDispatch.sql, [11, 128]],
-  [readWithdrawal.sql, [5, 256]],
-  [readAdoption.sql, [3, 256]],
-  [insertAdoption.sql, [12, 256]],
-  [find.sql, [3, 4608]],
-  [insert.sql, [9, 256]],
-]);
+function costs() {
+  return memoizedValue(
+    costs,
+    () =>
+      new Map<string, readonly [number, number]>([
+        [lock, [1, 128]],
+        [copy.sql, [4, 256]],
+        [source.sql, [17, 3072]],
+        [withdrawBeforeDispatch.sql, [11, 128]],
+        [readWithdrawal.sql, [5, 256]],
+        [readAdoption.sql, [3, 256]],
+        [insertAdoption.sql, [12, 256]],
+        [find.sql, [3, 4608]],
+        [insert.sql, [9, 256]],
+      ]),
+  );
+}
+
 export function libraryEarlyTombstoneFootprint(sql: string, values: readonly unknown[]): WorkDimensions | undefined {
-  const cost = costs.get(sql);
+  const cost = costs().get(sql);
   if (!cost) return undefined;
   const [points, output] = cost;
   return {

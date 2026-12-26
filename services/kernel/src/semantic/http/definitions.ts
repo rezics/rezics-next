@@ -205,33 +205,6 @@ function definitionProblem(error: unknown): never {
   throw error;
 }
 
-const cataloguePinSchema = t.Object(
-  {
-    format: t.Literal(CATALOGUE_FORMAT),
-    rootDigest: t.String(),
-    kindSpec: t.Literal(KIND_FORMAT),
-    reduction: t.Literal(KIND_REDUCTION),
-  },
-  { additionalProperties: false },
-);
-const pinnedKindSchema = t.Object({
-  catalogue: cataloguePinSchema,
-  declarationDigest: t.String(),
-  declaration: t.Unsafe<KindDeclarationV1>(t.Record(t.String(), t.Any())),
-});
-const catalogueStatusSchema = t.Object({
-  pin: cataloguePinSchema,
-  state: t.Union([t.Literal('building'), t.Literal('incomplete'), t.Literal('refused'), t.Literal('ready')]),
-  phase: t.Union([t.Literal('node'), t.Literal('release'), t.Literal('declaration')]),
-  steps: t.String(),
-  nodes: t.String(),
-  releases: t.String(),
-  declarations: t.String(),
-  indexed_rows: t.String(),
-  examined_bytes: t.String(),
-  missing_digest: t.Union([t.String(), t.Null()]),
-  error: t.Union([t.String(), t.Null()]),
-});
 function catalogueWriteResponses() {
   return memoizedValue(catalogueWriteResponses, () => ({
     400: problemSchema('invalid_request'),
@@ -304,6 +277,33 @@ export function definitionRoutes(
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';
   const types = createTypeDirectory({ pool, tokens, clock });
+  const cataloguePinSchema = t.Object(
+    {
+      format: t.Literal(CATALOGUE_FORMAT),
+      rootDigest: t.String(),
+      kindSpec: t.Literal(KIND_FORMAT),
+      reduction: t.Literal(KIND_REDUCTION),
+    },
+    { additionalProperties: false },
+  );
+  const pinnedKindSchema = t.Object({
+    catalogue: cataloguePinSchema,
+    declarationDigest: t.String(),
+    declaration: t.Unsafe<KindDeclarationV1>(t.Record(t.String(), t.Any())),
+  });
+  const catalogueStatusSchema = t.Object({
+    pin: cataloguePinSchema,
+    state: t.Union([t.Literal('building'), t.Literal('incomplete'), t.Literal('refused'), t.Literal('ready')]),
+    phase: t.Union([t.Literal('node'), t.Literal('release'), t.Literal('declaration')]),
+    steps: t.String(),
+    nodes: t.String(),
+    releases: t.String(),
+    declarations: t.String(),
+    indexed_rows: t.String(),
+    examined_bytes: t.String(),
+    missing_digest: t.Union([t.String(), t.Null()]),
+    error: t.Union([t.String(), t.Null()]),
+  });
   const typeLocale = t.Optional(t.Union(TYPE_DIRECTORY_LOCALES.map((locale) => t.Literal(locale))));
   const typeReadResponses = {
     401: unauthorized(),

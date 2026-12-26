@@ -40,36 +40,6 @@ import {
 const files = '/v1/accounts/:accountId/private-files';
 const file = `${files}/:snapshotId`;
 const chunks = `${file}/chunks/:chunkIndex`;
-const ownerParams = t.Object({ accountId: id }, closed);
-const params = t.Object({ accountId: id, snapshotId: id }, closed);
-const chunkParams = t.Object(
-  { ...params.properties, chunkIndex: t.String({ pattern: '^(0|[1-9][0-9]{0,3})$' }) },
-  closed,
-);
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const empty = t.Object({}, closed);
-const acknowledgement = t.Object({ done: t.Boolean() }, closed);
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
-  404: problemSchema('not_found'),
-  422: problemSchema('private_file_integrity'),
-  503: problemSchema(
-    'dependency_unavailable',
-    'deadline_exceeded',
-    'overloaded',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
-const writeFailures = {
-  ...failures,
-  409: problemSchema('conflict'),
-  410: problemSchema('command_result_erased'),
-  413: problemSchema('content_too_large'),
-  422: problemSchema('private_file_integrity', 'idempotency_conflict'),
-};
 
 type Config = { pool: Pool; clock: () => Date; routeKey: Uint8Array };
 type ReadContext = {
@@ -185,6 +155,36 @@ async function current(config: Config, ctx: WriteContext, snapshotId: string) {
 }
 
 export function privateFileRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const ownerParams = t.Object({ accountId: id }, closed);
+  const params = t.Object({ accountId: id, snapshotId: id }, closed);
+  const chunkParams = t.Object(
+    { ...params.properties, chunkIndex: t.String({ pattern: '^(0|[1-9][0-9]{0,3})$' }) },
+    closed,
+  );
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const empty = t.Object({}, closed);
+  const acknowledgement = t.Object({ done: t.Boolean() }, closed);
+  const failures = {
+    400: problemSchema('invalid_request'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+    404: problemSchema('not_found'),
+    422: problemSchema('private_file_integrity'),
+    503: problemSchema(
+      'dependency_unavailable',
+      'deadline_exceeded',
+      'overloaded',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
+  const writeFailures = {
+    ...failures,
+    409: problemSchema('conflict'),
+    410: problemSchema('command_result_erased'),
+    413: problemSchema('content_too_large'),
+    422: problemSchema('private_file_integrity', 'idempotency_conflict'),
+  };
   return app
     .get(
       files,

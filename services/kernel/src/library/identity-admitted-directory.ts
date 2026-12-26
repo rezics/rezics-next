@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import { ProblemError } from '../http/problem-error.ts';
@@ -611,15 +612,21 @@ async function readReleasedDirectoryPage(
   ).rows[0];
 }
 
-const ticketCosts = new Map<string, readonly [number, number]>([
-  [positivePrefix.sql, [5, 256]],
-  [ticketOperands.sql, [1, 4416]],
-  [findPositive.sql, [5, 4608]],
-  [insertPositive.sql, [7, 256]],
-]);
+function ticketCosts() {
+  return memoizedValue(
+    ticketCosts,
+    () =>
+      new Map<string, readonly [number, number]>([
+        [positivePrefix.sql, [5, 256]],
+        [ticketOperands.sql, [1, 4416]],
+        [findPositive.sql, [5, 4608]],
+        [insertPositive.sql, [7, 256]],
+      ]),
+  );
+}
 
 function ticketDirectoryFootprint(sql: string, values: readonly unknown[]) {
-  const cost = ticketCosts.get(sql);
+  const cost = ticketCosts().get(sql);
   if (!cost) return librarySealedFirstApplyFootprint(sql, values);
   const [points, resultBytes] = cost;
   return {
