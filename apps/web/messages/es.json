@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "Descargar el XML original",
   "library_vndb_effect_applying": "Aplicando este cambio.",
   "library_vndb_effect_count": "Cambios seleccionados · {count}",
-  "library_vndb_effect_progress": "Se han aplicado {applied} cambios. {total} cambios tienen un resultado conocido o esperan una acción.",
+  "library_vndb_effect_progress": "Cambios confirmados como aplicados ({applied} de {total})",
   "library_vndb_effect_review_id": "ID de revisión original: {id}",
   "library_vndb_effect_target": "Abrir ficha {id}",
   "library_vndb_entry_state_effect": "Estado de Biblioteca",

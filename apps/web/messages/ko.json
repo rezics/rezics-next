@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "원본 XML 다운로드",
   "library_vndb_effect_applying": "이 변경을 적용하는 중입니다.",
   "library_vndb_effect_count": "선택한 변경 사항 {count}개",
-  "library_vndb_effect_progress": "변경 {applied}개를 적용했습니다. 변경 {total}개는 결과가 확인되었거나 작업을 기다리는 중입니다.",
+  "library_vndb_effect_progress": "전체 {total}개 중 {applied}개가 적용된 것으로 확인되었습니다.",
   "library_vndb_effect_review_id": "원래 검토 ID: {id}",
   "library_vndb_effect_target": "주제 {id} 열기",
   "library_vndb_entry_state_effect": "라이브러리 상태",

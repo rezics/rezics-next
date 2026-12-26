@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "元の XML をダウンロード",
   "library_vndb_effect_applying": "この変更を適用しています。",
   "library_vndb_effect_count": "選択した変更は{count}件です",
-  "library_vndb_effect_progress": "{applied} 件の変更を適用しました。{total} 件は、結果が分かっているか、操作を待っています。",
+  "library_vndb_effect_progress": "{total} 件のうち {applied} 件の反映を確認しました。",
   "library_vndb_effect_review_id": "元のレビューID：{id}",
   "library_vndb_effect_target": "対象 {id} を開く",
   "library_vndb_entry_state_effect": "ライブラリ状態",

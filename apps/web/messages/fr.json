@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "Télécharger le XML d’origine",
   "library_vndb_effect_applying": "Cette modification est en cours d’application.",
   "library_vndb_effect_count": "Modifications sélectionnées · {count}",
-  "library_vndb_effect_progress": "{applied} modifications appliquées. {total} modifications ont un résultat connu ou attendent une action.",
+  "library_vndb_effect_progress": "Modifications dont l’application est confirmée ({applied} sur {total})",
   "library_vndb_effect_review_id": "Identifiant d’examen d’origine : {id}",
   "library_vndb_effect_target": "Ouvrir le sujet {id}",
   "library_vndb_entry_state_effect": "État de bibliothèque",

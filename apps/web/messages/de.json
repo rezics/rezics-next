@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "Original-XML herunterladen",
   "library_vndb_effect_applying": "Diese Änderung wird angewendet.",
   "library_vndb_effect_count": "Ausgewählte Änderungen · {count}",
-  "library_vndb_effect_progress": "{applied} Änderungen angewendet. {total} Änderungen haben ein bekanntes Ergebnis oder warten auf eine Aktion.",
+  "library_vndb_effect_progress": "Bei {applied} von {total} ist die Übernahme bestätigt.",
   "library_vndb_effect_review_id": "Ursprüngliche Prüfungs-ID: {id}",
   "library_vndb_effect_target": "Eintrag {id} öffnen",
   "library_vndb_entry_state_effect": "Bibliotheksstatus",

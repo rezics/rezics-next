@@ -279,7 +279,10 @@ const meta = {
   title: 'Library/Imports/VNDB Import',
   id: 'pages-library-vndb-import',
   component: VndbImportStory,
-  parameters: { layout: 'fullscreen' },
+  parameters: {
+    layout: 'fullscreen',
+    admitted: ['personal_library', 'library_portability', 'library_vndb.preview', 'reading_progress', 'collections'],
+  },
 } satisfies Meta<typeof VndbImportStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -287,14 +290,11 @@ function prepareCatalogue() {
   return cataloguePreviews({ [VNDB_LIFECYCLE_TARGET]: reviewMedia[0]!, [reviewMedia[1]!.id]: reviewMedia[1]! });
 }
 export const CatalogueReview: Story = {
-  parameters: {
-    admitted: ['personal_library', 'library_portability', 'library_vndb.preview', 'reading_progress', 'collections'],
-  },
   args: { scenario: 'catalogue' },
 };
 export const Upload: Story = { args: { scenario: 'upload' } };
 export const Review: Story = { args: { scenario: 'review' } };
-export const LargeLibrary: Story = { parameters: CatalogueReview.parameters, args: { scenario: 'large-library' } };
+export const LargeLibrary: Story = { args: { scenario: 'large-library' } };
 export const JumpToUnrecordedChoice: Story = {
   args: { scenario: 'jump' },
   play: async ({ canvasElement }) => {

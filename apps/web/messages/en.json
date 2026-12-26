@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "Download original XML",
   "library_vndb_effect_applying": "Applying this change.",
   "library_vndb_effect_count": "Selected changes · {count}",
-  "library_vndb_effect_progress": "{applied} changes applied. {total} changes have a known result or are waiting for action.",
+  "library_vndb_effect_progress": "{applied} of {total} confirmed as applied.",
   "library_vndb_effect_review_id": "Original review ID: {id}",
   "library_vndb_effect_target": "Open subject {id}",
   "library_vndb_entry_state_effect": "Library state",

@@ -10069,7 +10069,7 @@
   "library_vndb_download_source": "下載原始 XML",
   "library_vndb_effect_applying": "正在套用此變更。",
   "library_vndb_effect_count": "已選取 {count} 項變更",
-  "library_vndb_effect_progress": "已套用 {applied} 項變更。{total} 項變更已有已知結果，或正在等待操作。",
+  "library_vndb_effect_progress": "共 {total} 項，已確認生效 {applied} 項。",
   "library_vndb_effect_review_id": "原始審核 ID：{id}",
   "library_vndb_effect_target": "開啟條目 {id}",
   "library_vndb_entry_state_effect": "書架狀態",
