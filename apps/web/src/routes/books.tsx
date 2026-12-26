@@ -1,5 +1,6 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
-import { BookCataloguePage, loadBookCatalogue, normalizeBookIsbn, readBookIsbn } from '../books/catalogue/route';
+import { BookCataloguePage, loadBookCatalogue, readBookIsbn } from '../books/catalogue/route';
+import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
 import { loadBooksZone } from '../zones/directory/server';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';

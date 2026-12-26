@@ -1,4 +1,4 @@
-import { loadRoutePage } from './route';
+import { loadRoutePage } from './route-page-load';
 import { queryOptions } from '@tanstack/react-query';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';

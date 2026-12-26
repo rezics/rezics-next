@@ -199,6 +199,8 @@ test('installed serve composition bounds client dependency optimization without 
           });
           const generated = await server.environments.ssr.transformRequest('/src/paraglide/messages/en.js');
           assert.equal(generated.map.mappings, '', 'SSR must not recreate generated catalogue maps');
+          const clientLabel = await server.environments.client.transformRequest('/src/paraglide/messages/en.js');
+          assert.equal(clientLabel.map.mappings, '', 'Vite must not send an inline duplicate of each live group');
           assert.ok(generated.code.includes('__vite_ssr_exportName__'), 'real SSR transform still runs');
           const visit = await server.ssrLoadModule('/src/visit.js');
           assert.equal(visit.hello(), 'Hellode', 'explicit locale and inputs survive direct imports');
@@ -227,6 +229,7 @@ const routeSplitOptions = {
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['index', '/routes/-home'],
+  ['books', '/books/catalogue/route.tsx'],
   ['drafts', '/threads/index.ts'],
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],
@@ -314,6 +317,8 @@ test('Settings, Collection and Offer keep blocking reads while views and the Stu
               !subjectReference.code.includes('/features/catalogue/page-render-binding.tsx'),
             'route loaders do not import the Subject React binding',
           );
+          const sitemap = await ssr('/src/sitemap/subject-canonical.ts');
+          assert.ok(!sitemap.code.includes('/features/pages/subject.tsx'), 'the sitemap must not initialize all Subject views');
           const subjectHead = await ssr('/src/features/pages/subject-head.ts');
           assert.ok(subjectHead.code.includes('/subject-summary-reading/model.ts'), 'metadata retains localized summary selection');
           assert.ok(!subjectHead.code.includes('/overview.tsx'), 'metadata does not load the Subject reading components');

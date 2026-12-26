@@ -449,19 +449,29 @@ Each walk registers frontend and browser cleanup immediately after acquisition. 
 on provisioning, seed, locale, persona and browser failures. Independent cleanup failures retain the original cause
 and do not prevent other resources from settling.
 
-Decision: focused preparation, `storybook-dev --app` and Vite's serve hook use the same app-local Paraglide lock and
-recheck catalogue freshness after acquiring it. Startup completes every generated catalogue leaf, including
-`messages/access_account.js`, before routes or Vite import them; a completed compile is reused. The preparation and
-compiler report their stage and child evidence. Message preparation owns the full `bun run generate` process group;
-cancellation forwards its signal, escalates to SIGKILL after one second, and waits up to five seconds for the group to
-settle before releasing the shared lock. Dev-server readiness still waits for useful `/en` HTML and reports the
-observed probe, fetch or child-exit cause. Only an actual ECONNREFUSED is hydration startup; a closed-listener
-probe does not invent that code. The generator parent stays lightweight and only its isolated worker imports the
-Paraglide compiler. A barrel without `messages/access_account.js` is not current. Original native walks remain open.
+### Web development startup
 
-Decision: `storybook-dev --app` logs entry before loading check custody, uses lightweight physical Web admission for
-finite Vite commands, and imports operator policy only when `--operator` is present. Regular app startup does not load
-the Web placement graph.
+`storybook-dev --app` prepares Paraglide in a short-lived process under the app-local generation lock. The live
+compiler and both Vite environments use `apps/web/.temp/live-paraglide` with 16 labels per module. A page imports
+the groups its labels need. The app watches the source catalogues and project configuration. After a translation
+edit, Vite refreshes changed groups in the Worker and browser. Adding or removing a key can move labels between
+groups, so that also refreshes consumers' imports. Generated translations and Storybook-only inputs stay outside
+the app watch set. App and Storybook launches inside `.temp/`, including linked worktrees, default to
+one-second polling because parallel stacks share the host's inotify quota. Explicit Chokidar settings take
+precedence. Other checkouts keep native watches. If a primary checkout reports `ENOSPC` from its file watcher,
+launch Web with `CHOKIDAR_USEPOLLING=true CHOKIDAR_INTERVAL=1000 bun run dev` in `apps/web` to keep edits live.
+
+Focused preparation and release builds retain the per-message output in `src/paraglide`. Preparation checks
+every leaf including `messages/access_account.js` after acquiring the same lock. It owns the full `bun run generate`
+process group, forwards cancellation, escalates to SIGKILL after one second and waits up to five seconds for the
+group to settle before releasing the lock.
+
+The launcher records entry before checking finite Vite commands and loads operator policy only for `--operator`.
+A cold install starts the Worker dependency optimizer in a disposable child. Only that newly prepared Worker
+cache crosses from the middleware plugin list to the live plugin list. Later app starts leave Vite to validate
+the live configuration and reuse unchanged dependencies. The copied caches for finite checks retain their own
+path and plugin alignment. Readiness requires useful `/en` HTML and reports the actual probe, fetch or child
+failure. Only an observed ECONNREFUSED counts as hydration startup.
 
 Decision: website sign-in and `/token` POST the issuer Origin with that Origin header, the same form as Home and
 VN-realm walks. Seed and account-key calls use native Auth as transport and keep CSRF Origin plus assertion audience

@@ -129,6 +129,7 @@ export const webViteWorkerSsrOptimizeDeps = {
 };
 
 export const webViteWarmSsrEnvName = 'WEB_VITE_WARM_SSR';
+export const webVitePreparedSsrHash = 'WEB_VITE_PREPARED_SSR_HASH';
 
 const webViteWorkerSsrConditionNames = ['workerd', 'worker', 'module', 'browser'] as const;
 
@@ -219,6 +220,7 @@ export type ViteEnvironmentForDepHash = {
     root: string;
     keepProcessEnv?: boolean;
     mode?: string;
+    tsconfig?: unknown;
     resolve?: unknown;
     assetsInclude?: unknown;
     plugins?: Array<{ name: string }>;
@@ -324,7 +326,7 @@ export function hashViteDepCacheIdentity(input: {
   );
 }
 
-/** Same 8-character lockfile hash Vite uses, including bun `patches/` mtime. */
+/** Same 8-character lockfile hash Vite uses, including the names and mtimes of installed patches. */
 export function viteLockfileHash(root: string, env: NodeJS.ProcessEnv = process.env): string {
   const formats = [...lockfileFormats].sort((_, { manager }) =>
     env.npm_config_user_agent?.startsWith(manager) ? 1 : -1,
@@ -342,11 +344,28 @@ export function viteLockfileHash(root: string, env: NodeJS.ProcessEnv = process.
     );
     if (format?.checkPatchesDir) {
       const baseDir = lockfilePath.slice(0, -format.path.length);
-      const stat = tryStatSync(join(baseDir, format.checkPatchesDir));
-      if (stat?.isDirectory()) content += stat.mtimeMs.toString();
+      const patches = join(baseDir, format.checkPatchesDir);
+      if (tryStatSync(patches)?.isDirectory()) {
+        for (const name of readdirSync(patches)) {
+          if (!name.endsWith('.patch')) continue;
+          const file = tryStatSync(join(patches, name));
+          if (file?.isFile()) content += name + file.mtimeMs.toString();
+        }
+      }
     }
   }
   return viteHash(content);
+}
+
+/** The live server owns config invalidation. Only a cold or changed installation needs the warm child. */
+export function preparedWorkerHash(directory: string, appRoot: string): string | undefined {
+  const path = join(directory, viteDepCacheSsrMetadataName);
+  try {
+    const metadata = JSON.parse(readFileSync(path, 'utf8')) as Partial<ViteDepCacheOptimizerHashes> | null;
+    if (typeof metadata?.hash === 'string' && metadata.lockfileHash === viteLockfileHash(appRoot)) return metadata.hash;
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 }
 
 /** Same config hash Vite compares at optimizer init, including root, plugins and resolve. */
@@ -359,6 +378,7 @@ export function viteEnvironmentConfigHash(environment: ViteEnvironmentForDepHash
       {
         define: !config.keepProcessEnv ? process.env.NODE_ENV || config.mode : null,
         root: config.root,
+        tsconfig: config.tsconfig,
         resolve: config.resolve,
         assetsInclude: config.assetsInclude,
         plugins: (config.plugins ?? []).map((plugin) => plugin.name),

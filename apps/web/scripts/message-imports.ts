@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -25,13 +26,15 @@ function visit(node: Syntax, callback: (node: Syntax, parent?: Syntax) => void, 
 }
 
 /** Public Paraglide IDs are declared by leaf exports; generated filenames may be normalized or disambiguated. */
-function generatedMessageExports(directory: string): Map<string, string> {
+function generatedMessageExports(directory: string, hashes?: Map<string, string>): Map<string, string> {
   const index = readFileSync(resolve(directory, '_index.js'), 'utf8');
   const exports = new Map<string, string>();
   MESSAGE_INDEX_EXPORT.lastIndex = 0;
   for (const match of index.matchAll(MESSAGE_INDEX_EXPORT)) {
     const module = match[1]!.endsWith('.js') ? match[1]! : `${match[1]}.js`;
-    const source = readFileSync(resolve(directory, module), 'utf8');
+    const file = resolve(directory, module);
+    const source = readFileSync(file, 'utf8');
+    hashes?.set(file.replaceAll('\\', '/'), hash('sha256', source));
     MESSAGE_EXPORT_ALIAS.lastIndex = 0;
     for (const alias of source.matchAll(MESSAGE_EXPORT_ALIAS)) {
       const name: unknown = JSON.parse(alias[1]!);
@@ -45,16 +48,48 @@ function generatedMessageExports(directory: string): Map<string, string> {
 }
 
 /** Keep each consumer's messages in its own module graph. */
-export function messageImports(appRoot: string, apply: 'serve' | 'build' = 'serve'): Plugin {
+export function messageImports(appRoot: string, apply: 'serve' | 'build' = 'serve', outdir = 'src/paraglide'): Plugin {
   const entry = resolve(appRoot, 'src/paraglide/messages.js').replaceAll('\\', '/');
-  const directory = resolve(appRoot, 'src/paraglide/messages');
+  const directory = resolve(appRoot, outdir, 'messages');
+  const runtime = resolve(appRoot, outdir).replaceAll('\\', '/') + '/';
+  const catalogue = resolve(appRoot, 'messages').replaceAll('\\', '/') + '/';
+  const project = resolve(appRoot, 'project.inlang').replaceAll('\\', '/') + '/';
+  let hashes = outdir === 'src/paraglide' ? undefined : new Map<string, string>();
   let messageExports: Map<string, string> | undefined;
-  const getMessageExports = () => (messageExports ??= generatedMessageExports(directory));
+  const getMessageExports = () => (messageExports ??= generatedMessageExports(directory, hashes));
+  let update: { timestamp: number; files: Set<string>; remapped: boolean } | undefined;
 
   return {
     name: 'paraglide-message-imports',
     apply,
     enforce: 'post',
+    hotUpdate({ file, timestamp, modules }) {
+      if (!hashes || !messageExports || (!file.startsWith(catalogue) && !file.startsWith(project))) return;
+      if (file.startsWith(project + 'cache/')) return;
+      // watchChange has already recompiled the catalogue. Share one diff across the client
+      // and Worker so a single edit does not invalidate every translation and route.
+      if (update?.timestamp !== timestamp) {
+        const next = new Map<string, string>();
+        const exports = generatedMessageExports(directory, next);
+        const files = new Set<string>();
+        for (const [id, digest] of hashes) if (digest !== next.get(id)) files.add(id);
+        const remapped =
+          exports.size !== messageExports.size || [...messageExports].some(([key, id]) => exports.get(key) !== id);
+        update = { timestamp, files, remapped };
+        hashes = next;
+        messageExports = exports;
+      }
+      const affected = new Set(modules);
+      for (const [id, module] of this.environment.moduleGraph.idToModuleMap) {
+        if (!id.startsWith(runtime)) continue;
+        if (file.startsWith(project) || update.files.has(id)) affected.add(module);
+        // New identifiers can move neighbours between groups, including template lookups.
+        if (update.remapped && id.startsWith(runtime + 'messages/')) {
+          for (const importer of module.importers) affected.add(importer);
+        }
+      }
+      return [...affected];
+    },
     transform(code, id) {
       if (!code.includes('paraglide/messages')) return;
       const imports: { node: Syntax; local: string; source: string }[] = [];

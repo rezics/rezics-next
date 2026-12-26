@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
-import { basename, resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { childCatalogues } from '../.storybook/catalogues.ts';
 import {
   bundledWebStage,
@@ -209,9 +209,9 @@ if (import.meta.main) {
       operator = entry.operator;
     }
     const plan = storybookLaunchPlan(args, startupEnv);
-    // Linked review checkouts share the host's inotify quota. Both the story index
-    // and Vite need a working watcher for live review, even when that quota is full.
-    if (plan.kind === 'storybook' && basename(resolve(repoRoot, '..')) === '.temp') {
+    // Parallel checkouts share the host's inotify quota, including nested .temp/worktrees.
+    // Set this before either Vite or the router creates its watcher. Keep explicit overrides.
+    if ((plan.kind === 'app' || plan.kind === 'storybook') && repoRoot.split(sep).includes('.temp')) {
       startupEnv.CHOKIDAR_USEPOLLING ??= 'true';
       startupEnv.CHOKIDAR_INTERVAL ??= '1000';
     }
@@ -259,15 +259,25 @@ if (import.meta.main) {
 
     if (generated === 0 && plan.kind === 'app' && !interruptions.signal.aborted) {
       const startedAt = performance.now();
-      webStartupLog('dependencies-preparation-start', {}, startupEnv);
-      // The same Worker optimizer used by finite cache construction runs without Cloudflare or application
-      // imports. Its native allocations end here, before the long-lived Worker module graph is retained.
-      generated = await runWebStartupChild('node', ['scripts/warm-vite-deps.ts'], plan.cwd, {
-        ownChild: ownStartupChild,
-        env: startupEnv,
-        signal: interruptions.signal,
-        traceId,
-      });
+      const { preparedWorkerHash, webVitePreparedSsrHash } = await import('../tests/support/vite-dep-cache.ts');
+      const cache = startupEnv.WEB_VITE_CACHE_DIR!;
+      delete startupEnv[webVitePreparedSsrHash];
+      const ready = preparedWorkerHash(cache, webRoot);
+      webStartupLog('dependencies-preparation-start', { worker: ready ? 'reused' : 'cold' }, startupEnv);
+      if (!ready) {
+        // Finish native allocations outside the long-lived Worker graph. Only the cache this
+        // child prepared can cross from the middleware optimizer to the live plugin list.
+        generated = await runWebStartupChild('node', ['scripts/warm-vite-deps.ts'], plan.cwd, {
+          ownChild: ownStartupChild,
+          env: startupEnv,
+          signal: interruptions.signal,
+          traceId,
+        });
+        if (generated === 0) {
+          const prepared = preparedWorkerHash(cache, webRoot);
+          if (prepared) startupEnv[webVitePreparedSsrHash] = prepared;
+        }
+      }
       webStartupLog(
         'dependencies-preparation-complete',
         { exit: generated, elapsedMs: Math.round(performance.now() - startedAt) },
