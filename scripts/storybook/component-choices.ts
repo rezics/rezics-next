@@ -4,18 +4,18 @@ export type Choice = {
   name: string;
   use: string;
   example: string;
-  webSource?: string;
-  /** A product call site for a reusable control, relative to the repository. */
-  caller?: string;
-  /** A UI behavior demonstrated by an actual Web consumer. */
-  webExample?: true;
   label?: string;
-};
+} & (
+  | { webSource: string; caller?: never; webExample?: never }
+  | { webSource?: never; caller: string; webExample?: true }
+  // A package example without a product caller must say so explicitly.
+  | { webSource?: never; caller: null; webExample?: never }
+);
 
 export type Decision = {
   task: string;
   terms?: string[];
-  rule?: string;
+  rule: `${string}.md#${string}`;
   related: string;
   example: string;
   ui?: boolean;
@@ -161,7 +161,7 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Choose a pager',
-    terms: ['pagination', 'cursor', 'page jump', 'page navigation'],
+    terms: ['pagination', 'cursor', 'page jump', 'page navigation', 'next page', 'load more'],
     rule: 'docs/development/feature-design.md#moving-through-a-list',
     related: 'Pagination markup',
     ui: true,
@@ -170,14 +170,14 @@ export const decisions: Decision[] = [
       {
         name: 'CataloguePageNavigation',
         label: 'Jump to a page in Games',
-        use: 'Use numbered pagination within the range a source can read directly.',
+        use: 'Compare results by page. Offer a direct jump only within the range a source can read independently.',
         example: 'zones-game--catalogue',
         webSource: 'search/catalogue-page-navigation.tsx',
       },
       {
         name: 'VisitedPageNavigation',
         label: 'Revisit Accounts with cursors',
-        use: 'Use cursor pagination to reach visited positions and the next page.',
+        use: 'Revisit known positions and reach the next page when the source only supplies a cursor.',
         example: 'pages-account-management-accounts--return-to-second-page',
         webSource: 'search/visited-page-navigation.tsx',
       },
@@ -275,6 +275,7 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'RatingSummary',
+        caller: null,
         use: 'Show a group’s score, scale and vote count.',
         example: 'forms-rating--headline-shows-population-and-count',
       },
@@ -286,6 +287,7 @@ export const decisions: Decision[] = [
       },
       {
         name: 'RatingInput',
+        caller: null,
         use: 'Set or clear a vote immediately with a slider.',
         example: 'forms-rating--rate-with-one-control',
       },
@@ -317,7 +319,7 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Offer actions',
-    terms: ['more', 'more actions', 'ellipsis', 'overflow menu', 'copy link', 'secondary actions'],
+    terms: ['more', 'menu', 'more actions', 'ellipsis', 'overflow menu', 'copy link', 'secondary actions'],
     rule: 'packages/ui/README.md#menu',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
@@ -344,7 +346,7 @@ export const decisions: Decision[] = [
   },
   {
     task: 'Read a feed',
-    terms: ['infinite scroll', 'continuous list', 'feed browsing'],
+    terms: ['infinite scroll', 'continuous list', 'feed browsing', 'load more', 'next page', 'cursor'],
     rule: 'docs/development/feature-design.md#moving-through-a-list',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',
@@ -353,7 +355,7 @@ export const decisions: Decision[] = [
         name: 'useContinuousList',
         caller: 'apps/web/src/features/pages/home-feed.tsx',
         label: 'Keep reading while scrolling',
-        use: 'Use continuous scrolling (infinite scroll) with a stable reading position and a keyboard action at the end.',
+        use: 'Keep reading as the next items load automatically. Preserve the current position and a keyboard action to continue.',
         example: 'pages-discovery-home--continuous',
         webExample: true,
       },

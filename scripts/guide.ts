@@ -29,9 +29,17 @@ function ownerContext(path: string, all: boolean) {
     include(join(folder, 'AGENTS.md'));
     include(join(folder, 'README.md'));
   }
+  // Start a new file with the examples its neighbours already demonstrate.
+  const nearbyExamples = decisions.flatMap(({ task, rule, choices }) =>
+    choices.flatMap(({ name, caller, webSource }) => {
+      const source = webSource ? 'apps/web/src/' + webSource : caller;
+      return source && dirname(source) === parent ? [{ task, rule, name, source }] : [];
+    }),
+  );
   return {
     path: file,
     documents: [...documents],
+    nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
     manifest: MANIFEST_PATH,
     modules: modules.map(({ id, owner, publicEntries, allowedDependencies }) => {
       if (all || publicEntries.length <= 12) return { id, owner, publicEntries, allowedDependencies };
@@ -58,7 +66,7 @@ async function guide(query: string, path?: string, all = false) {
   const tasks = findDecisions(words, ({ choices }) => choices.map(({ name }) => byName.get(name)?.entry ?? '')).map(
     ({ task, rule, choices, related, example, ui }) => ({
       task,
-      rule: rule ?? 'docs/development/feature-design.md#shared-interface-components',
+      rule,
       choices: choices.map(({ name, use, example, caller, webSource, webExample }) => {
         const item = byName.get(name);
         return {
@@ -93,7 +101,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log(
-      'List tasks without arguments. Use --path alone for module owners, public entries and local documents.',
+      'List tasks without arguments. Use --path for owners, public entries, local documents and nearby examples.',
     );
     console.log('Use --all for the full entry and dependency lists of large modules.');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');

@@ -259,8 +259,10 @@ for its owner. In Web, filter **Shared components** by the same task to see the 
 For example, search for “pager” and compare Games with the account directory.
 
 Maintain the [task comparisons](../../../scripts/storybook/component-choices.ts) once for both guides and
-`bun run guide`. Use `terms` for common task wording, `rule` for the owner's repository path and
-`caller` for an example source relative to the repository root. Keep the criteria in the linked rule.
+`bun run guide`. Use `terms` for common task wording and `rule` for the owning Markdown section.
+For package controls give `caller` as a repository path. Use `caller: null` for a library example with
+no product caller. A matching directory makes the example discoverable through `guide --path` even
+for a new file. Keep the criteria in the linked rule.
 Use visible example IDs from each native index and the Web source for app-level components.
 For a UI hook whose example lives in Web, use `webExample` to keep its package source and open the
 real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best

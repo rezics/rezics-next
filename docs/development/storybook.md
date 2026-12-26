@@ -266,13 +266,15 @@ or search the same choices from the repository root. Start with the task before 
 
 ```sh
 bun run guide
+bun run guide --path apps/web/src/feeds/new-filter.tsx
 bun run guide select --path apps/web/src/feeds/editor.tsx
 bun run guide pager
 bun run guide LayoutSelect
 ```
 
 A comparison links to the rule, alternatives, public entries and example IDs. A caller shows the
-decision in context. A query that only finds an import identifies a place to investigate. To inspect
+decision in context. A null caller identifies a package example without a product use. A path alone
+finds recorded examples in the same directory. A query that only finds an import identifies a place to investigate. To inspect
 all exports, use `bun scripts/storybook/ui-inventory.ts` for the [full inventory](../../packages/ui/README.md#inventory-and-local-review).
 A package entry gives the source and a companion file when available. A task gives example IDs, usage and
 the source of Web compositions. Check the target catalogue’s `index.json` for visible IDs, including stories

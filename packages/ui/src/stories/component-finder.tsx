@@ -166,11 +166,9 @@ export function ComponentFinder() {
                 <a href={(ui ? './' : web) + '?path=/story/' + example} target="_blank" rel="noopener">
                   {related}
                 </a>
-                {rule && (
-                  <a href={repo + rule} target="_blank" rel="noopener">
-                    When to use each
-                  </a>
-                )}
+                <a href={repo + rule} target="_blank" rel="noopener">
+                  When to use each
+                </a>
               </div>
               {choices.map((choice) => (
                 <Decision choice={choice} key={choice.name} />
