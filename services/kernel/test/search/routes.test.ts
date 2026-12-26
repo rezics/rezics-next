@@ -402,6 +402,17 @@ test('grouped release and child POST requests retain viewer binding and return c
   ]);
 
   calls.length = 0;
+  for (const [body, status, pointer] of [
+    [{ childCursor: 'opaque-child' }, 422, '/childCursor'],
+    [{ representation: 'discovery-v1', work: result.id }, 422, '/work'],
+    [{ ...request, collectionDirectory: { order: 'recent' } }, 422, '/collectionDirectory'],
+    [{ ...request, childCursor: 'opaque-child' }, 400, '/work'],
+    [{ ...childRequest, cursor: 'opaque-group' }, 400, '/cursor'],
+  ] as const) {
+    const rejected = await call(kernel, 'POST', '/v1/subjects:search', { token: 'reader', body });
+    expect(rejected.response.status).toBe(status);
+    expect(rejected.body.errors[0].pointer).toBe(pointer);
+  }
   expect((await call(kernel, 'POST', '/v1/subjects:search', { token: 'denied', body: request })).response.status).toBe(
     403,
   );
