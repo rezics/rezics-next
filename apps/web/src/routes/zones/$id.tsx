@@ -82,10 +82,11 @@ function ZoneHomeRoute() {
       {({ page, directory, cursorRestarted }) => {
         const location = zoneVisitSearch(search, cursorRestarted);
         const { cursor } = location;
-        if (!directory)
+        if (!directory || directory.kind === 'books')
           return (
             <ZoneComposedPage
               page={page}
+              booksHome={directory?.kind === 'books' && !location.cursor && !location.selection?.filters?.length}
               visit={{
                 locale,
                 zoneId: id,

@@ -237,7 +237,7 @@ export function DiscoveryResults({
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <li key={discoveryKey(hit)} className="min-w-0">
+              <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
                 <AccountResultRow
                   account={hit.summary.value}
                   kind={kind}
@@ -261,7 +261,7 @@ export function DiscoveryResults({
                 ? state.page.realmEntries.rows.find((row) => row.id === hit.key.id)
                 : undefined;
             return (
-              <li key={discoveryKey(hit)} className="min-w-0">
+              <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
@@ -305,7 +305,7 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <li key={discoveryKey(hit)} className="min-w-0">
+            <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
                 repeatedTitles={repeatedTitles}

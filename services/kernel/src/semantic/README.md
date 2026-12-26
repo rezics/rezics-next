@@ -3859,7 +3859,7 @@ Correction entry comes from the mounted `subject.propose` operation and is evalu
 `readListPresentationFacts(..., {workContext: true})` supplies Search. The default supplies generic facts to Commerce.
 Home requests `prepareListPresentationFacts(..., {recommendation: true})` for the selected works. This limits the
 plan to released author credits, the Global About selection and the name and language facts needed for fallback.
-The provisional pin is internal to the [Home composition](../../../../docs/feeds.md#work-recommendations).
+The provisional pin is internal to the [Home composition](../content/feed-delivery.md#work-recommendations).
 Content can publish the body only after this observation closes on the same work and its own exact revision
 checks succeed.
 

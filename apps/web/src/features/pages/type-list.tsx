@@ -28,6 +28,9 @@ function typeListLabel(hit: NativeTypeListPage['subjects'][number], locale: stri
   return pageText(hit.labels, locale, fallback);
 }
 
+// Only the owner of a mounted route can supply actions for its admitted lists.
+export const TypeListActionContext = createContext<((node: string) => ReactNode) | undefined>(undefined);
+
 export const TypeListContext = createContext<{
   target?: TypeListTarget;
   full?: string;
@@ -52,6 +55,7 @@ export function TypeList({
   const value = useContext(OverviewContext);
   const { target, full, cursor, listHref, memberHref, wrapPreview, editionRows } = useContext(TypeListContext);
   const zoneGeoCluster = useContext(ZoneGeoClusterContext);
+  const action = useContext(TypeListActionContext);
   const homeLibraryEnabled = useHomeWorkLibraryEnabled();
   const id = String(props.id);
   const isFull = full === id;
@@ -144,6 +148,7 @@ export function TypeList({
             )}
           </ListHeading>
         </div>
+        {page && action?.(id)}
         {isFull && page && (
           <p className="text-sm text-muted-foreground wrap-anywhere">
             {m.search_input_field_order({}, options)} ·{' '}

@@ -89,9 +89,17 @@ export const readPublicHomePage = createServerFn({ method: 'GET' })
   );
 
 /** Private feed data lives in the mounted viewer's component, outside shared query/hydration caches. */
-export const readPrivateHomePage = createServerFn({ method: 'GET' })
-  .validator((input: FeedInput & { locale: string; viewer: string }) => {
+export const readPrivateHomePage = createServerFn({ method: 'POST' })
+  .validator((input: FeedInput & { locale: string; viewer: string; focus?: string }) => {
     feedInput(input);
+    if (
+      input.focus !== undefined &&
+      (input.stream !== 'home' ||
+        typeof input.focus !== 'string' ||
+        !input.focus ||
+        new TextEncoder().encode(input.focus).length > 512)
+    )
+      throw new Error('Invalid Home direction');
     if (typeof input.viewer !== 'string' || !input.viewer || input.viewer.length > 256)
       throw new Error('Invalid viewer');
     return input;
@@ -117,6 +125,7 @@ export const readPrivateHomePage = createServerFn({ method: 'GET' })
         },
         authorization,
         request.signal,
+        data.focus,
       );
       if (
         result.state === 'ready' &&

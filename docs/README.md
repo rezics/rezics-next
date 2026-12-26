@@ -153,6 +153,11 @@ and [manual publication](../apps/handbook/README.md#publish-manually).
 
 ## Where things belong
 
+- **What do I want to keep seeing?** [Feeds](feeds.md) lets people choose sources, read their
+  updates, save searches and organize the sidebar. A novelist can appear in several feeds from one
+  follow. A Zone is a destination with its own pages. Books, the Zone directory and the Realm
+  directory are examples. A feed can bring a reader back to a list inside one of these Zones.
+
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
   or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
   with a different note each time. Each reader still needs permission to see the source.
@@ -216,9 +221,9 @@ can enable it in Settings. Discussions can also take place outside a Realm in th
 Their own confirmed choice and the public total answer different questions. A retry must preserve
 the reader's latest choice even while the count catches up.
 
-[Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](feeds.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
+[Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](../services/kernel/src/content/feed-delivery.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
 [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
-[Moderation](goals/content.md#done-when) · [Reactions](feeds.md#content-reaction-summaries)
+[Moderation](goals/content.md#done-when) · [Reactions](../services/kernel/src/content/feed-delivery.md#content-reaction-summaries)
 
 ## Encyclopedia
 

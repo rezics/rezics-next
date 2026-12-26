@@ -1,3 +1,4 @@
+import { EmptyBookShelf } from '../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
 import { ShelfTitleSearch } from './shelf-title-search';
@@ -351,6 +352,15 @@ export function PersonalLibraryPage({
     presentation?.sources.columns !== 'saved'
       ? { ...display, layout: 'list' }
       : display;
+  const offerBooks =
+    entriesAdmitted &&
+    emptyPage &&
+    page.type === 'schema:Book' &&
+    !page.state &&
+    !titleTerm &&
+    !cursor &&
+    !page.cursorReset &&
+    !windowEmpty;
   const offerDiscovery = entriesAdmitted && emptyPage && unfilteredStart;
   const showFilterRecovery = emptyPage && !windowEmpty && !unfilteredStart;
   const heading = page.state
@@ -736,6 +746,12 @@ export function PersonalLibraryPage({
                     )
                   }
                 />
+              ) : offerBooks ? (
+                <EmptyBookShelf locale={locale} typeLabel={typeLabel}>
+                  <a href={clearTypeHref} className={shelfRecoveryAction}>
+                    {m.library_type_clear()}
+                  </a>
+                </EmptyBookShelf>
               ) : firstUse ? (
                 <EmptyState
                   headingLevel={3}

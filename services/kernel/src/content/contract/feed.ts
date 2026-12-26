@@ -13,6 +13,7 @@ import type {
 
 export const FEED_PAGE_LIMIT = 20;
 export const FEED_CANDIDATE_LIMIT = 160;
+export const FEED_RECENT_PRIVATE_LIMIT = 64;
 export const FEED_CONTINUE_WIDTH = 6;
 export const FEED_CONTINUE_CANDIDATES = 39;
 export const FEED_DISCOVERY_CANDIDATES_PER_RESULT = 6;
@@ -37,7 +38,13 @@ export type FeedAccountActor = Readonly<{
 export type FeedAnonymousActor = Readonly<{ kind: 'anonymous' }>;
 export type FeedActor = FeedAccountActor | FeedAnonymousActor;
 
-export type FeedSelection = Readonly<{ realmId?: string; ratingQuestionId?: string }>;
+export type FeedSelection = Readonly<{
+  realmId?: string;
+  ratingQuestionId?: string;
+  mix?: 'explore';
+  focus?: string;
+  global?: true;
+}>;
 export type FeedReadQuery = Readonly<{
   stream?: FeedStream;
   limit?: number;
@@ -45,6 +52,8 @@ export type FeedReadQuery = Readonly<{
   kind?: string;
   realmId?: string;
   ratingQuestionId?: string;
+  mix?: 'explore';
+  focus?: string;
 }>;
 
 export type FeedPosition = Readonly<{
@@ -54,6 +63,8 @@ export type FeedPosition = Readonly<{
   following: string | null | false;
   continue: string | null | false;
   resume: Readonly<{ fingerprint: string; after: string }> | null;
+  /** Recent private objects can suppress rediscovery, never grant disclosure. */
+  recentPrivate?: readonly string[];
   /** Native Rating question revision admitted by this cursor, when selected. */
   ratingQuestionRevision?: number;
 }>;
@@ -346,6 +357,7 @@ export type FeedPage = Readonly<{
   viewerPersonalActions?: ViewerPersonalActionsPage;
   viewerFollows?: FeedViewerFollows;
   next: string | null;
+  replay?: string;
   asOf: string;
   reactionsAsOf?: FeedReactionFreshness | null;
   sources: Readonly<{ discovery: FeedSourceState; following: FeedSourceState; continue: FeedSourceState }>;
@@ -385,6 +397,7 @@ export class FeedBoundExceededError extends RangeError {
 export type FeedLaneLoad = Readonly<{
   candidates: readonly FeedLaneCandidate[];
   next: string | null | false;
+  replay?: string;
   asOf?: string;
   fingerprint?: string;
   retainedDiscovery?: Readonly<{
@@ -431,6 +444,13 @@ export type FeedDiscoveryPort = Readonly<{
     cursor?: string;
     deadline: number;
     publishedHomeOrder?: true;
+    /** Maximum raw keys in this native window, including every refill. */
+    candidateLimit: number;
+    recentPrivate?: readonly string[];
+    /** The complement of the same positive focus, inside the admitted population. */
+    outsideFocus?: string;
+    global?: true;
+    focus?: string;
   }): Promise<FeedLaneLoad>;
 }>;
 
@@ -452,21 +472,21 @@ export type FeedAdmissionPort = Readonly<{
   following(actor: FeedAccountActor, deadline: number): Promise<void>;
   personalLibrary(actor: FeedAccountActor, deadline: number): Promise<void>;
   readingProgress(actor: FeedAccountActor, deadline: number): Promise<void>;
-  discovery(actor: FeedActor, kind: string | undefined, deadline: number): Promise<void>;
+  discovery(actor: FeedActor, kind: string | undefined, deadline: number, explore?: boolean): Promise<'global' | void>;
 }>;
 
 export type FeedCursorPort = Readonly<{
   fingerprint(value: unknown): string;
   encode(
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     position: FeedPosition,
     now: Date,
   ): Promise<string>;
   decode(
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     cursor: string,
     now: Date,
@@ -539,7 +559,7 @@ export type FeedFinishPort = Readonly<{
   reopenSelected(
     items: FeedItem[],
     actor: FeedActor,
-    query: FeedReadQuery,
+    query: FeedReadQuery & { global?: true },
     languages: readonly string[],
     deadline: number,
   ): Promise<FeedItem[]>;

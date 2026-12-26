@@ -86,7 +86,7 @@ export const CompareEditions: Story = {
   name: 'Choose a printing for my library',
   render: () => (
     <PageStory
-      path="/books"
+      path="/books?view=catalogue"
       visitor="Signed In"
       credentialMode="session"
       prepareFixture={prepareComparison}

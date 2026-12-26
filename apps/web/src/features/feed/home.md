@@ -1,62 +1,33 @@
 # Mixed Home consumer
 
-Home is one bounded mixed stream of public discovery, Following and Continue with one renderer. Exact kind, Realm
-and rating-question Context select candidates conjunctively on the same primary item; they do not create separate
-sections. [Home and Following feeds](../../../../../docs/feeds.md) owns the wire, producer semantics, disclosure,
-lifecycle, candidate/frontier bounds and native membership witnesses. The existing Web Home consumer owns its
-launch-locale, phone and keyboard states. Search owns retained Source coverage, scoped Search and the Realm journey;
-Content owns feed admission, current review witnesses and question-choice admission. Home does not duplicate the
-Source, producer, directory or renderer, or derive another membership rule from choice metadata.
+[Feeds](../../../../../docs/feeds.md) owns the product. This guide covers the browser reading
+window, its controls and the evidence needed for each card. [Native delivery](../../../../../services/kernel/src/content/feed-delivery.md)
+owns membership, current disclosure and the work limits for every response.
 
-## Default-path acceptance
+The anonymous page starts with public discovery. Signed-in **For You** uses Explore.
+**Following** reads the follow inbox. The same renderer supports Continue cards from the
+native mixed stream. Book discovery and My Library also have direct resume actions.
+A selected kind, Realm and rating question apply together to the same primary item.
 
-Signed-in Home acceptance follows a real seeded card to its Subject's Entry and vote controls, reads back each
-write, and returns through credential renewal, member A → B → A replacement and sign-out. Focused Home composition,
-Realm and Auth configuration checks supplement that journey; they do not establish its completion. Preserve kind
-and actual Realm delivery independently of question Context delivery.
+## Reader and selection
 
-Before a dependent consumer promises completion, preflight the complete positive DEFAULT call graph:
+A private Home request posts its input and CSRF binding to the Web server. The server
+checks the viewer and sends the native request with the current credential. For You can
+send up to eight explicit positive phrases. Keep these out of browser history, route keys
+and stored reading positions. A direction fingerprint separates readings. Review each
+candidate again under the original owner and current permission on return.
 
-- The retained native Source, all three default public-filter readers and privacy reduction, current candidate
-  coverage, current eligibility and lifecycle/refusal behavior, including carried Realm and Zone authority. A
-  factory, point read, declared dependency or safe unavailable response alone does not establish positive membership.
-- The installed native request literal and current feed/review-witness/question-choice admission, retaining native
-  candidate and examined-frontier bounds. Browser filtering of a downloaded page cannot supply admission.
-- Bounded real choices under current definitions authority: `definitions:read` before question enumeration, current
-  metadata and signed choice keysets. A downloaded-first-page directory or selectable placeholder supplies no choice
-  or membership capability.
-- Cursor binding to the exact selection, revision and current viewer/credential authority, plus real default
-  composition and normally generated client wiring through the existing Home consumer. An injected adapter or helper
-  alone does not complete that path.
+Changing a native selection cancels the preceding request. A late response cannot replace
+a newer selection. Locale and viewer, session or CSRF changes remount the consumer.
+Keep current rows outside shared caches and SSR hydration. Preserve usable independent
+sources when another source is preparing. A missing grant, refusal or expired position
+has its own recovery. Restart retains the explicitly chosen filters.
 
-Consumer implementation against settled owner interfaces may proceed independently of producer installation and
-positive proof. Source presence, generated receiving, integration, authored regression, native/default proof, visual
-review, public delivery and promoted-source acceptance remain separate facts. The mounted generated question
-directory and point methods establish those receiving surfaces, not a successful selected feed. Actual native
-refusal/unavailable responses remain visible until the owning producer supplies the required positive path.
-
-The [integrated quality review](../../../../../docs/research/terra-period-quality-review.md) supports retaining useful
-mixed-feed work, safe refusals and corrected UI, including edition admission, optional naming, qualified credits,
-phone controls and typography. It is limited source evidence, not a causal model benchmark. This guide establishes
-neither native/browser proof nor the contents of a current deployment; original Goal acceptance and promotion
-obligations remain intact. The [core-page audit](../../../../../docs/research/page-needs-api-render-audit.md) likewise
-supports the adopted requirements without establishing native, rendered, accessibility or publication success.
-
-## Selection and request lifetime
-
-The consumer sends optional singular `realmId` and `ratingQuestionId` beside kind through the existing public and
-prepared private server functions, preserving each through continuation, retry and restart. It sends no Realm or
-address lookup receipt. A new selection, observed metadata revision, kind, Realm or stream retires the previous
-rows and feed cursor. Selection changes synchronously abort and fence old work; late responses cannot restore a
-previous selection or viewer's content. Locale and viewer/session/CSRF replacement remount the route consumer.
-Selected metadata and private rows stay outside shared caches, SSR hydration, URLs and persistent storage. The
-initial anonymous preload remains unselected.
-
-Preserve usable independent ready sources, current disclosure, private no-store reads and honest preparation or
-unavailable states. Missing authority stays fail closed; it never becomes known empty, an all-candidate fallback or
-browser qualification. Whole-request denial, unavailability, expired-page recovery, sparse continuation, unknown
-progress and genuine empty results retain their truthful distinctions. Restart keeps current filters; an
-unavailable selection stays selected until explicitly refreshed or cleared.
+[Personal rules](../../../../../docs/feeds.md#give-a-direction) filter and rank after
+deduplication. Apply the same hard limits to manual ordering, model ordering and the
+new-items check. [Limit checkpoints](../../feeds/cap-history.ts) retain up to 19 prior
+membership masks per address in this tab, keyed by a digest of the reader, selection,
+order and caps. Keep at most 192 addresses. No checkpoint contains an item or a phrase.
 
 ## Feed browsing
 
@@ -72,8 +43,9 @@ extra read. A short page can limit how far the viewport can scroll.
 Use [VisitedPageNavigation](../../search/visited-page-navigation.tsx) near the first result and again
 after a long page. Read the chosen position into one page. Keep the last successful page visible on
 a transient failure and retry the requested page. Count from the first page only when the position is
-known. Remember up to eight earlier addresses in memory. A fresh return with an opaque cursor offers a
-restart and any supplied next position. Never infer totals or walk the whole feed to satisfy a jump.
+known. Offer recent addresses from the same visited trail as continuous reading. A fresh return with
+an opaque cursor and no trail offers a restart and any supplied next position. Never infer totals or
+walk the whole feed to satisfy a jump.
 
 ### Continuous scrolling
 
@@ -83,23 +55,49 @@ keyboard and touch. A failed continuation leaves the original rows and offers re
 An expired or repeated frontier offers Start again with the same filters. An authority refusal retires
 the reading. Selection and reader changes cancel outstanding work and reject late responses.
 
-Use the shared `useContinuousList` hook. Require fresh downward movement after each read. Stop on a sparse or
-duplicate-only response, partial sources, an open filter panel, active interactions or a failed read.
-The explicit control stays available, including for readers who pause to reach the footer.
+Use the shared `useContinuousList` hook. After each read require fresh movement toward the next
+edge. Scrolling up to an evicted batch reads only its known input address. Stop automatic movement on
+a sparse or duplicate-only response, partial sources, an open filter panel, active interactions or a
+failed read. Leave the controls available for keyboard and touch at both edges. Offer a restart if
+the earlier address is unknown or expired.
 
-Keep at most four responses of twenty cards each. Release the oldest response only when continuing.
-Before automatic release, check again that the outgoing cards are above the viewport and have no
-focus. Preserve the position of the first visible surviving card. Never move focus on automatic
-continuation. Offer Start again above the remaining list. Explicit continuation focuses the first
-new row and Tab reaches its primary link without first covering its neighbors with a preview.
+Keep at most four responses of twenty cards each. Before automatically releasing the opposite
+response, check again that all outgoing cards are outside the viewport and have no focus. Hold the
+first visible surviving card at the same offset. Automatic continuation leaves focus alone.
+Explicit continuation focuses the first new row and Tab reaches its primary link without first
+covering its neighbors with a preview.
 
 [The feed window](../pages/home-feed-read.ts) serializes the reads. Keep the first occurrence of each
 item ID for display. [Each response](../pages/home-feed-batch.tsx) retains its own original Library,
 Follow, reaction and freshness evidence. Refresh the issuing response after an action. Never join viewer
 facts across responses. The native examined-candidate bound remains 160 per request.
 
+### New items and return
+
+[Reading continuity](../../feeds/continuity.tsx) is shared by Home tabs, personal activity and
+saved topic and Search pages. At most once a minute while visible and ready, read the current selection's
+head without a continuation. Compare membership, discard the reply and offer **Show new items**
+without shifting the list. On a deep visit without a known head, the first check establishes the
+comparison. Dismiss acknowledges those items. A transient failure is silent. Refusal retires the
+reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
+available across further checks and reloads.
+
+[Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
+eight recently visited selections. Scope by reader, locale, tab and native selection. Persist
+only opaque request positions, fingerprints, local order, viewport offset and which neighboring
+pages intersected the viewport. Never store content, source names, query text, viewer advice or
+credentials. Limit each trail to 160 earlier addresses and 320,000 characters. The entire store
+is capped at 1 MiB of UTF-8 JSON. Discard older selections first, then shorten the trails under
+quota pressure. If storage is unavailable, the mounted reader still offers a return.
+
+Reload the same history entry at its saved address. On another visit offer an explicit return.
+Revalidate each read under current authority. The first page may supply a replay cursor for its
+original boundary. If that cursor expires, retry once at the live head with the same selection.
+For a displaced anchor in continuous mode, look at most one page further. If the card is gone,
+show the current reading and explain the missing place. Never follow an unbounded cursor chain.
+
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
-[feed return contract](../../../../../docs/feeds.md#selection-and-native-summaries). It retains exact selector IDs and
+[feed return contract](../../../../../services/kernel/src/content/feed-delivery.md#selection-and-native-summaries). It retains exact selector IDs and
 the opaque request frontier, never selected metadata, private rows or credentials. The router history allocates
 each entry's navigation index and key. Saving a reading entry leaves the current route mounted. An untouched
 entry already represents default Home, and filters stay out of the URL. The 32,768-character frontier cap, explicit restart on an oversized or expired frontier, and current Realm and
@@ -142,7 +140,7 @@ Realm by ID. Confirmed metadata binds the Realm ID, title, head and current addr
 A resolved Realm becomes the feed scope after explicit selection. The same `realmId` travels with kind,
 rating question and the opaque frontier. Clear omits the selection. Identity and head changes retire the previous
 display, cursor and pending work. A 404 reports a missing Realm. Other failures preserve the current retry path.
-The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns authorization and cursor validation.
+The [native feed contract](../../../../../services/kernel/src/content/feed-delivery.md#home-dimensions) owns authorization and cursor validation.
 
 ### Cost: selected mixed-feed page
 
@@ -155,7 +153,7 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ## Card and filter composition
 
-Home's Default keeps the [mixed source order](../../../../../docs/feeds.md#page-positions-and-cost).
+Home's Default keeps the [mixed source order](../../../../../services/kernel/src/content/feed-delivery.md#page-positions-and-cost).
 Newest and Oldest compare occurrence times within each response, with undated discoveries last in either direction.
 Omit time choices when all mounted items are undated. The native mix can put older items first.
 

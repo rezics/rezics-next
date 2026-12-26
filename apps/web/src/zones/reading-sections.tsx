@@ -93,11 +93,13 @@ function remember(browser: Window, address: string, id: string) {
 
 export function ZoneReadingSections({
   address,
+  focus,
   sections,
   readableLists,
   children,
 }: {
   address: string;
+  focus?: string | undefined;
   sections: Sections;
   readableLists: ReadonlySet<string>;
   children: ReactNode;
@@ -112,12 +114,15 @@ export function ZoneReadingSections({
     arrived.current = address;
     const document = root.ownerDocument;
     const saved: unknown = document.defaultView?.history.state?.zoneReadingSection;
-    if (!saved || typeof saved !== 'object' || !('address' in saved) || saved.address !== address || !('id' in saved))
-      return;
+    const id =
+      saved && typeof saved === 'object' && 'address' in saved && saved.address === address && 'id' in saved
+        ? saved.id
+        : focus && 'type-list:' + focus;
+    if (!id) return;
     const active = document.activeElement;
     if (active && active !== document.body && active !== document.documentElement && active.id !== 'main-content')
       return;
-    const heading = returnHeading(root, saved.id, sections, readableLists);
+    const heading = returnHeading(root, id, sections, readableLists);
     if (!heading) return;
     reveal(heading);
     // The router can restore scroll after the newly admitted document mounts.
@@ -128,7 +133,7 @@ export function ZoneReadingSections({
         heading.scrollIntoView({ block: 'start', inline: 'nearest' });
     });
     return () => browser.cancelAnimationFrame(frame);
-  }, [address, sections, readableLists]);
+  }, [address, focus, sections, readableLists]);
 
   function leaving(event: MouseEvent<HTMLDivElement>) {
     if (!ordinaryClick(event)) return;

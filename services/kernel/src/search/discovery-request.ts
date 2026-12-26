@@ -202,6 +202,7 @@ export function admitDiscoveryRequest(
   request: MixedDiscoveryRequest,
   registry: DiscoveryRegistry & Partial<DiscoveryOwnerRegistry>,
   release: FilterRelease,
+  outsideFocus = false,
 ) {
   if (request.representation !== 'discovery-v1') invalid('/representation');
   if (request.kindCursor !== undefined) invalid('/kindCursor');
@@ -276,6 +277,13 @@ export function admitDiscoveryRequest(
   if (sort === 'relevance' && !text) unsupported('/sort');
   if ((text || filter) && !(text && positiveText(text)) && !(filter && positiveDiscoveryFilter(filter)))
     unsupported(text ? '/text' : '/filter');
+  // A signed Home position partitions an already admitted population using
+  // the same positive expression on both sides. No caller supplies a negation.
+  if (outsideFocus) {
+    if (!text || !positiveText(text) || sort !== 'id' || request.textField || typeof request.text === 'string')
+      invalid('/text');
+    text = admitText({ kind: 'not', child: text });
+  }
   const limit = validateSearchLimit(request.limit);
   let countFilter = filter;
   if (request.kindCountLeaf !== undefined) {
@@ -290,7 +298,7 @@ export function admitDiscoveryRequest(
   // identity belongs in the authenticated payload so changes restart instead of becoming a static MAC error.
   const bindingRequest = {
     representation: 'discovery-v1',
-    text: request.text === undefined ? null : bindTextOperand(request.text),
+    text: outsideFocus ? text : request.text === undefined ? null : bindTextOperand(request.text),
     filter: filter ?? null,
     sort,
     limit,

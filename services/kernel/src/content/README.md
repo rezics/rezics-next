@@ -934,12 +934,12 @@ Accounts summary batch supplies at most 20 current identities with its own final
 omits `author`; withheld or empty text omits `excerpt`. No author IDs, ratings or per-row enrichment are added.
 Excerpts collapse native document whitespace and count at most 160 Unicode code points, stopping before a
 whole grapheme would exceed the cap. Home uses these fields without a second content or identity request.
-Selected creative works can add [work recommendations](../../../../docs/feeds.md#work-recommendations).
+Selected creative works can add [work recommendations](feed-delivery.md#work-recommendations).
 `prepareFeedRecommendations` combines current author and artwork observations with the exact About revision
 using the shared Post publication reader. Body checks include the selected work in the revision's Subject IDs.
 Only the requested revision can supply a body. An unavailable optional field leaves the work and its actions usable.
 
-The [feed contract](../../../../docs/feeds.md#content-reaction-summaries) defines native reaction targets, viewer slots,
+The [feed contract](feed-delivery.md#content-reaction-summaries) defines native reaction targets, viewer slots,
 source freshness and the bounded cost for disclosed thread/post cards.
 Decision: mounted `feed_item.list` adds optional `summary.reactionAdvice` to Content thread/review/post rows as `{target, state: 'current', allowed: ['upvote', 'downvote']}` or `{target, state: 'sign_in' | 'unavailable'}`; current `allowed: []` is denial, and advice is independent of counts and viewer slots.
 The producer constants derive at most 91 mixed candidates plus 21 author keys (seven identities, each with
@@ -3295,7 +3295,7 @@ found. A merged subject id resolves to its survivor, and the slot is written on 
 participation or board Access step.
 
 The feed-local selected Subject reaction composition and its operation costs are owned by
-[Feeds](../../../../docs/feeds.md#selected-subject-reaction-composition); it uses these native writers and aggregates.
+[Feeds](feed-delivery.md#selected-subject-reaction-composition); it uses these native writers and aggregates.
 
 Decision: already-satisfied reaction set/clear commands retain native no-effect receipts, so retrying their original key after a later choice acknowledges the original outcome without changing the newer selection or emitting an event.
 
@@ -5701,7 +5701,7 @@ activity retries the same page frontier, while incomplete activity stays withhel
   authority history, source repair backlog, other watches and other follows at 256/1024/4096. Keep T, H, page limits
   and admitted bytes fixed. The [consumer fixture](../../test/content/conversation-card-growth.test.ts) measures
   the first complete request to each page and records all subsequent SQL, control, plan and JSON work.
-  [Feed growth](../../../../docs/feeds.md#cost-home-and-subject-conversation-activity-assembly) covers the operation and
+  [Feed growth](feed-delivery.md#cost-home-and-subject-conversation-activity-assembly) covers the operation and
   its selected inputs. Producer repair measurements stay with their original owner.
 
 ## Current Home personal Library composition
@@ -5710,7 +5710,7 @@ Decision: Content composition installs existing Semantic summary/observation rea
 
 Decision: the mounted Feed viewer-actions schema imports Library's public schema adapter directly, keeping the wire schema out of Library's runtime barrel cycle.
 
-[Current Home personal facts](../../../../docs/feeds.md#current-home-personal-facts) owns the
+[Current Home personal facts](feed-delivery.md#current-home-personal-facts) owns the
 response and full per-page cost. `feed-viewer.ts` calls the installed native personal-actions
 reader once per authenticated Home page and retains raw duplicate occurrence keys. Final
 Home source loads use the original cursor operands and repeat actual content/Subject and

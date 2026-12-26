@@ -295,6 +295,10 @@ test('the mounted result region replaces its owner draft, admits correction, and
     expect(fallback.type).toBeUndefined();
     expect(fallback.facets.type).toContain('schema:Book');
     expect(fallback.query).toBe(book.query);
+    const correction = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) =>
+      link.textContent?.includes('Pride and Prejudice'),
+    );
+    expect(stateFromHref(correction!.href)).toEqual({ ...book, query: 'Pride and Prejudice' });
     expect(host.querySelector('[data-query-text-recovery]')).toBeNull();
     await render(emptyRegionProps(first, recovery, firstKey, navigate));
     await edit(input(), 'stale draft from A');

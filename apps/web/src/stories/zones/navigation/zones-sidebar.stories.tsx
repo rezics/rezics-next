@@ -182,8 +182,10 @@ export const GuestSelection: Story = {
     await waitFor(() => {
       const links = sidebar.querySelectorAll<HTMLAnchorElement>('[data-shell-navigation-group="zones"] a');
       expect([...links].map((link) => link.getAttribute('href'))).toEqual([
-        `/${locale}/zones`,
-        ...featured.map(({ id }) => `/${locale}/zones/${id}`),
+        `/${locale}/zones/${zones.id}`,
+        `/${locale}/zones/${realms.id}`,
+        `/${locale}/books`,
+        `/${locale}/zones/${catalogue.id}`,
       ]);
     });
     for (const zone of featured) {
@@ -196,11 +198,9 @@ export const GuestSelection: Story = {
         await waitFor(() => expect(link.querySelector('img')).toHaveAttribute('src', avatar));
       }
     }
-    expect(sidebar.querySelector('[data-shell-navigation-group="realms"] a')).toHaveAttribute(
-      'href',
-      `/${locale}/realms/directory`,
-    );
-    expect(sidebar.querySelector('a[href$="/library/following"]')).toBeNull();
+    expect(sidebar.querySelector('[data-shell-navigation-group="realms"]')).toBeNull();
+    expect(sidebar.querySelector('a[href*="/library/following"]')).toBeNull();
+    expect(within(sidebar).queryByRole('link', { name: m.rw_zones_all() })).toBeNull();
   },
 };
 
@@ -213,11 +213,18 @@ export const FollowedDirectory: Story = {
     const locale = getLocale();
     const sidebar = await openSidebar(canvasElement);
     const rail = within(sidebar);
-    const match = await rail.findByRole('link', { name: pickZoneName(realms, locale).text });
+    const match = await within(
+      await waitFor(() => {
+        const group = sidebar.querySelector<HTMLElement>('[data-shell-navigation-group="zones"]');
+        if (!group) throw new Error('Waiting for Zone sources');
+        return group;
+      }),
+    ).findByRole('link', { name: pickZoneName(realms, locale).text });
     await expect(match).toHaveAttribute('href', `/${locale}/zones/${realms.id}`);
     const links = sidebar.querySelectorAll('[data-shell-navigation-group="zones"] a');
-    await expect(links[0]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
-    await expect(links[1]).toBe(match);
+    await expect(links[0]).toBe(match);
+    await expect(links[1]).toHaveAttribute('href', `/${locale}/library/following?kind=zone`);
+    await expect(rail.queryByRole('link', { name: m.rw_home_books() })).toBeNull();
     await expect(rail.getByRole('link', { name: m.realm_directory_all() })).toHaveAttribute(
       'href',
       `/${locale}/library/following?kind=realm`,
@@ -308,7 +315,10 @@ export const PersonalSections: Story = {
     const preferences = readingPageFixture()!;
     const saved = preferences.current().sidebar!;
     preferences.concurrent({
-      sidebar: { ...saved, feeds: saved.feeds!.map((feed) => ({ ...feed, title: 'Reading club' })) },
+      sidebar: {
+        ...saved,
+        feeds: saved.feeds!.map((feed) => (feed.id === 'books' ? { ...feed, title: 'Reading club' } : feed)),
+      },
     });
     await userEvent.click(draft.getByRole('button', { name: m.library_subject_save() }));
     await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_conflict());

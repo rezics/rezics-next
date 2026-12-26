@@ -9,18 +9,19 @@ import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { validZoneCursor, zoneConfiguredRoute } from '../zones/visit';
-import { interestKey, type TopicPage } from './topics';
+import { interestKey, type TopicPage, type BookFacet } from './topics';
 import type { FeedDefinition, FeedPage } from './model';
 
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const subject = v.pipe(v.string(), v.uuid());
 const locale = v.picklist(locales);
 const step = v.optional(v.nullable(cursor));
+const bookKey = v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/));
 const bookPosition = v.pipe(
   v.strictObject({
-    source: subject,
+    source: bookKey,
     links: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
-    catalogues: v.pipe(v.array(v.strictObject({ subject, cursor })), v.maxLength(3)),
+    catalogues: v.pipe(v.array(v.strictObject({ subject: bookKey, cursor })), v.maxLength(3)),
   }),
   v.check(({ links, catalogues }) => !!links || catalogues.length > 0),
 );
@@ -118,11 +119,23 @@ export const feedCollections = createServerFn({ method: 'POST' })
   });
 
 const nodeId = v.pipe(v.string(), v.regex(/^[A-Za-z0-9_-]{1,64}$/));
-const topicRequest = v.strictObject({
+const listAddress = v.strictObject({
+  id: subject,
+  route: v.pipe(
+    v.string(),
+    v.check((route) => zoneConfiguredRoute(route) === route),
+  ),
+  node: nodeId,
+  group: v.exactOptional(nodeId),
+});
+const selectionRequest = {
   subject,
   locale,
   revision: v.exactOptional(v.pipe(v.string(), v.regex(/^[1-9][0-9]*$/))),
   cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4864))),
+};
+const topicRequest = v.strictObject({
+  ...selectionRequest,
   terms: v.pipe(
     v.array(
       v.strictObject({
@@ -135,27 +148,62 @@ const topicRequest = v.strictObject({
     v.maxLength(2),
     v.check((terms) => new Set(terms.map(interestKey)).size === terms.length),
   ),
-  zone: v.exactOptional(
-    v.strictObject({
-      id: subject,
-      route: v.pipe(
-        v.string(),
-        v.check((route) => zoneConfiguredRoute(route) === route),
-      ),
-      node: nodeId,
-      group: v.exactOptional(nodeId),
-    }),
-  ),
+  zone: v.exactOptional(listAddress),
 });
 
 export const loadTopic = createServerFn({ method: 'POST' })
-  .validator(v.parser(topicRequest))
+  .validator(v.parser(v.union([topicRequest, v.strictObject({ ...selectionRequest, zone: listAddress })])))
   .handler(async ({ data }): Promise<TopicPage> => {
     if ((data.zone && data.cursor && !validZoneCursor(data.cursor)) || (!data.zone && data.revision))
       return { state: 'unavailable' };
+    const kernelSession = getRequest().headers.get(SESSION_HEADER);
     const reader = await context(data).catch(() => null);
     if (!reader) return { state: 'denied' };
     const { readTopic } = await import('./topic-read');
-    const kernelSession = getRequest().headers.get(SESSION_HEADER);
     return readTopic({ ...reader, ...(kernelSession ? { kernelSession } : {}) }, data, data.cursor, data.revision);
+  });
+
+function anonymousBooks(locale: string) {
+  setResponseHeader('cache-control', 'private, no-store');
+  const signal = AbortSignal.any([getRequest().signal, AbortSignal.timeout(12_000)]);
+  return { client: kernelClient(locale), locale, signal };
+}
+
+export const loadGuestZoneTopic = createServerFn({ method: 'GET' })
+  .validator(v.parser(v.omit(topicRequest, ['subject'])))
+  .handler(async ({ data }): Promise<TopicPage> => {
+    if (!data.zone || !data.revision || (data.cursor && !validZoneCursor(data.cursor))) return { state: 'unavailable' };
+    const reader = anonymousBooks(data.locale);
+    const { readTopic } = await import('./topic-read');
+    return readTopic(reader, data, data.cursor, data.revision);
+  });
+
+export const loadBookFacets = createServerFn({ method: 'GET' })
+  .validator(v.parser(v.strictObject({ locale })))
+  .handler(async ({ data }): Promise<BookFacet[] | null> => {
+    const reader = anonymousBooks(data.locale);
+    const { readBookFacets } = await import('./topic-read');
+    return readBookFacets(reader);
+  });
+
+export const loadCataloguePreview = createServerFn({ method: 'GET' })
+  .validator(
+    v.parser(
+      v.strictObject({
+        locale,
+        language: v.exactOptional(v.pipe(v.string(), v.minLength(2), v.maxLength(35))),
+        selection: v.union([
+          v.strictObject({ kind: v.picklist(['all', 'rating']) }),
+          v.strictObject({
+            kind: v.literal('facet'),
+            facet: v.strictObject({ property: v.picklist(['schema:keywords', 'schema:genre']), concept: subject }),
+          }),
+        ]),
+      }),
+    ),
+  )
+  .handler(async ({ data }): Promise<TopicPage> => {
+    const reader = anonymousBooks(data.locale);
+    const { readCataloguePreview } = await import('./topic-read');
+    return readCataloguePreview(reader, data.selection, data.language);
   });

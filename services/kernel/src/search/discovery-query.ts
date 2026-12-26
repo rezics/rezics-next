@@ -30,6 +30,7 @@ export type DiscoveryCandidate = {
 };
 export type DiscoveryQueryPlan = {
   sort: DiscoveryOrder;
+  descendingId?: true;
   size: number;
   query?: Record<string, unknown>;
   /** Literal bounded text, as in the existing Subject template; never a parsed term or trimmed handle. */
@@ -45,7 +46,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 function malformed(): never {
   throw new SearchUnavailableError('OpenSearch discovery payload is missing, malformed or out of order');
 }
-function tuple(value: unknown, order: DiscoveryOrder): value is SearchSortValue[] {
+export function discoveryTuple(value: unknown, order: DiscoveryOrder): value is SearchSortValue[] {
   if (!Array.isArray(value) || value.length !== (order === 'id' ? 3 : 4)) return false;
   const id = value.at(-3);
   if (
@@ -80,6 +81,7 @@ export function compareDiscoveryTuple(
   left: readonly SearchSortValue[],
   right: readonly SearchSortValue[],
   order: DiscoveryOrder,
+  descendingId = false,
 ): number {
   for (let index = 0; index < left.length; index++) {
     const a = left[index]!;
@@ -95,7 +97,7 @@ export function compareDiscoveryTuple(
             : a < b
               ? -1
               : 1;
-    return index === 0 && order === 'relevance' ? -compared : compared;
+    return index === 0 && (order === 'relevance' || descendingId) ? -compared : compared;
   }
   return 0;
 }
@@ -133,7 +135,7 @@ export function readDiscoveryCandidates(
     if (
       !record(hit) ||
       hit._index !== physicalTarget ||
-      !tuple(hit.sort, plan.sort) ||
+      !discoveryTuple(hit.sort, plan.sort) ||
       hit.sort.at(-3) !== key.id ||
       hit.sort.at(-2) !== key.kind ||
       hit.sort.at(-1) !== hit._id ||
@@ -153,7 +155,7 @@ export function readDiscoveryCandidates(
       (!Array.isArray(hit.matched_queries) || !hit.matched_queries.every((value: unknown) => typeof value === 'string'))
     )
       malformed();
-    if (previous && compareDiscoveryTuple(previous, hit.sort, plan.sort) >= 0) malformed();
+    if (previous && compareDiscoveryTuple(previous, hit.sort, plan.sort, plan.descendingId) >= 0) malformed();
     previous = hit.sort;
     seen.add(`${key.kind}:${key.id}`);
     return {
@@ -186,13 +188,15 @@ export async function queryDiscoveryCandidates(
 ): Promise<{ candidates: DiscoveryCandidate[]; pit: string }> {
   if (!Number.isInteger(plan.size) || plan.size < 1 || plan.size > 200 || !pit || !physicalTarget)
     throw new RangeError('Invalid bounded discovery query');
-  if (plan.after && !tuple(plan.after, plan.sort)) throw new RangeError('Invalid discovery frontier');
+  if (plan.after && !discoveryTuple(plan.after, plan.sort)) throw new RangeError('Invalid discovery frontier');
   const sort =
     plan.sort === 'relevance'
       ? [{ _score: 'desc' }, ...discoverySortTies]
       : plan.sort === 'name'
         ? discoveryNameSort
-        : discoverySortTies;
+        : plan.descendingId
+          ? [{ id: 'desc' }, { kind: 'asc' }, { identity: 'asc' }]
+          : discoverySortTies;
   const response = await search.request(
     'POST',
     '/_search',
@@ -248,7 +252,7 @@ export function readProjectedDiscoveryHits(
   body: unknown,
   registry: DiscoveryRegistry,
   index: string,
-  plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence'> & {
+  plan: Pick<DiscoveryQueryPlan, 'size' | 'sort' | 'after' | 'matchEvidence' | 'creditEvidence' | 'descendingId'> & {
     includeMatched?: false;
   },
 ): DiscoveryEngineHit[] {
@@ -264,12 +268,12 @@ export function readProjectedDiscoveryHits(
     if (
       !record(hit) ||
       hit._index !== index ||
-      !tuple(hit.sort, order) ||
+      !discoveryTuple(hit.sort, order) ||
       hit.sort.at(-3) !== key.id ||
       hit.sort.at(-2) !== key.kind ||
       hit.sort.at(-1) !== hit._id ||
       seen.has(`${key.kind}:${key.id}`) ||
-      (previous && compareDiscoveryTuple(previous, hit.sort, order) >= 0)
+      (previous && compareDiscoveryTuple(previous, hit.sort, order, plan.descendingId) >= 0)
     )
       malformed();
     const score = hit._score;
