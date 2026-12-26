@@ -15,7 +15,7 @@ import {
   type LibraryBulkRecoveryRead,
 } from '../../../library/bulk-operation-recovery';
 import { LibraryBulkOperationRecoveryView } from '../../../library/bulk-operation-recovery-view';
-import { usePrivateReportOrigin } from '../../../library/private-report-current-origin';
+import { bulkOperationRead, usePrivateReportOrigin } from '../../../library/private-report-current-origin';
 import { prepareExposure } from '../../../kernel/exposure';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -54,10 +54,7 @@ function RecoveryReader({
   const ownerKey = JSON.stringify([
     pathname,
     operationId,
-    value.owner,
-    value.mount,
-    value.observation?.id,
-    value.versions[0],
+    origin.version(...bulkOperationRead),
     value.csrfToken,
     getLocale(),
   ]);
@@ -80,8 +77,9 @@ function RecoveryReader({
   const firstReadStarted = useRef('');
   const windows = useRef(new BulkOutcomeWindows());
   const [readFailed, setReadFailed] = useState(false);
-  const uncertainIntent = useRef<LibraryBulkCancelIntent | null>(null);
-  const currentLease = origin.capture('personal_library');
+  const cancelWork = useRef<'capturing' | 'pending' | null>(null);
+  const currentLease = origin.capture(...bulkOperationRead);
+  const cancelLease = origin.capture(...bulkOperationRead, 'library_operation.cancel');
   const authorized = hydrated && currentLease();
   const visibleRead = readOwner === ownerKey ? read : { state: 'unavailable' as const, operationId };
   const visibleCancelState = cancelOwner === ownerKey ? cancelState : 'idle';
@@ -94,12 +92,26 @@ function RecoveryReader({
   }, []);
 
   useEffect(() => {
-    const version = () => JSON.stringify([origin.version('personal_library'), origin.read().csrfToken]);
+    const version = () => JSON.stringify([origin.version(...bulkOperationRead), origin.read().csrfToken]);
     let admitted = version();
+    let cancellation = origin.version('library_operation.cancel');
     return origin.watch(() => {
       const next = version();
-      if (next === admitted) return;
+      const nextCancellation = origin.version('library_operation.cancel');
+      const changed = cancellation !== nextCancellation;
+      cancellation = nextCancellation;
+      if (next === admitted) {
+        // Losing write access leaves the current results readable. Once sent, a
+        // cancellation can only be retried from its original sealed command.
+        if (changed && cancelWork.current) {
+          busy.current = false;
+          setCancelState(cancelWork.current === 'pending' ? 'uncertain' : 'idle');
+          cancelWork.current = null;
+        }
+        return;
+      }
       admitted = next;
+      cancelWork.current = null;
       windows.current = new BulkOutcomeWindows();
       busy.current = false;
       readSequence.current++;
@@ -107,7 +119,6 @@ function RecoveryReader({
       readRef.current = { state: 'unavailable', operationId };
       readOwnerRef.current = '';
       firstReadStarted.current = '';
-      uncertainIntent.current = null;
       setReadOwner('');
       setCancelIntent(null);
       setCancelCsrf(null);
@@ -148,7 +159,7 @@ function RecoveryReader({
     cursor?: string,
   ) {
     const owner = ownerKey;
-    const lease = origin.capture('personal_library');
+    const lease = origin.capture(...bulkOperationRead);
     if (!addressCurrent(pathname, owner, lease) || id !== operationId || busy.current) return;
     const sequence = ++readSequence.current;
     const path = windows.current;
@@ -201,7 +212,6 @@ function RecoveryReader({
         windows.current = new BulkOutcomeWindows();
         updateRead({ state: result.state, operationId: id }, owner);
         if (result.state === 'forbidden') {
-          uncertainIntent.current = null;
           setCancelIntent(null);
           setCancelCsrf(null);
           setCancelOwner('');
@@ -221,6 +231,7 @@ function RecoveryReader({
   async function sendCancel(intent: LibraryBulkCancelIntent, csrfToken: string, owner: string, lease: () => boolean) {
     if (!current(pathname, owner, lease) || intent.operationId !== operationId || busy.current) return;
     busy.current = true;
+    cancelWork.current = 'pending';
     setCancelState('pending');
     setCancelOwner(owner);
     try {
@@ -230,7 +241,6 @@ function RecoveryReader({
       }).catch(() => null);
       if (!result) {
         if (current(pathname, owner, lease)) {
-          uncertainIntent.current = intent;
           setCancelIntent(intent);
           setCancelCsrf(csrfToken);
           setCancelState('uncertain');
@@ -243,40 +253,34 @@ function RecoveryReader({
         if (result.operation.id !== operationId) {
           updateRead({ state: 'unavailable', operationId }, owner);
           setCancelState('refused');
-          uncertainIntent.current = null;
           setCancelIntent(null);
           setCancelCsrf(null);
           return;
         }
         const existing = readRef.current;
         if (existing.state === 'available') updateRead({ ...existing, operation: result.operation }, owner);
-        uncertainIntent.current = null;
         setCancelIntent(null);
         setCancelCsrf(null);
         setCancelState('accepted');
         setCancelOwner(owner);
       } else if (result.state === 'uncertain') {
-        uncertainIntent.current = intent;
         setCancelIntent(intent);
         setCancelCsrf(csrfToken);
         setCancelState('uncertain');
         setCancelOwner(owner);
       } else if (result.state === 'forbidden') {
         updateRead({ state: 'forbidden', operationId }, owner);
-        uncertainIntent.current = null;
         setCancelIntent(null);
         setCancelCsrf(null);
         setCancelOwner('');
         setCancelState('idle');
       } else if (result.state === 'unavailable') {
         updateRead({ state: 'unavailable', operationId }, owner);
-        uncertainIntent.current = null;
         setCancelIntent(null);
         setCancelCsrf(null);
         setCancelOwner('');
         setCancelState('idle');
       } else {
-        uncertainIntent.current = null;
         setCancelIntent(null);
         setCancelCsrf(null);
         setCancelState('refused');
@@ -284,6 +288,7 @@ function RecoveryReader({
       }
     } finally {
       if (addressCurrent(pathname, owner, lease)) {
+        cancelWork.current = null;
         busy.current = false;
         setReadBusy(false);
       }
@@ -292,7 +297,7 @@ function RecoveryReader({
 
   async function cancel() {
     const owner = ownerKey;
-    const lease = origin.capture('personal_library');
+    const lease = cancelLease;
     const csrfToken = value.csrfToken;
     const currentRead = readRef.current;
     if (
@@ -304,6 +309,7 @@ function RecoveryReader({
     )
       return;
     busy.current = true;
+    cancelWork.current = 'capturing';
     setCancelState('capturing');
     setCancelOwner(owner);
     try {
@@ -339,6 +345,7 @@ function RecoveryReader({
       }
     } finally {
       if (addressCurrent(pathname, owner, lease)) {
+        cancelWork.current = null;
         busy.current = false;
         setReadBusy(false);
       }
@@ -347,7 +354,7 @@ function RecoveryReader({
 
   function retryCancel() {
     const owner = ownerKey;
-    const lease = origin.capture('personal_library');
+    const lease = cancelLease;
     if (cancelOwner !== owner || !cancelIntent || !cancelCsrf) return;
     void sendCancel(cancelIntent, cancelCsrf, owner, lease);
   }
@@ -382,7 +389,7 @@ function RecoveryReader({
       cancel={() => void cancel()}
       retryCancel={retryCancel}
       cancelState={visibleCancelState}
-      cancelAvailable={authorized && value.csrfToken !== ''}
+      cancelAvailable={authorized && value.csrfToken !== '' && cancelLease()}
       busy={readBusy || visibleCancelState === 'capturing' || visibleCancelState === 'pending'}
     />
   );

@@ -339,41 +339,16 @@ function unavailable() {
 // Literal discriminants and private locator fields are published for the purchase UI.
 function acquisitionPendingProblem() {
   return memoizedValue(acquisitionPendingProblem, () =>
-    t.Object(
-      {
-        ...problemSchema('acquisition_pending').properties,
-        code: t.Literal('acquisition_pending'),
-        effect_status: t.Literal('not_applied'),
-        orderId: t.Optional(id),
-      },
-      object,
-    ),
+    problemSchema('acquisition_pending', { orderId: t.Optional(id) }),
   );
 }
 function benefitAlreadyOwnedProblem() {
   return memoizedValue(benefitAlreadyOwnedProblem, () =>
-    t.Object(
-      {
-        ...problemSchema('benefit_already_owned').properties,
-        code: t.Literal('benefit_already_owned'),
-        effect_status: t.Literal('not_applied'),
-        orderId: t.Optional(id),
-        entitlementId: t.Optional(id),
-      },
-      object,
-    ),
+    problemSchema('benefit_already_owned', { orderId: t.Optional(id), entitlementId: t.Optional(id) }),
   );
 }
 function offerConflictProblem() {
-  return memoizedValue(offerConflictProblem, () =>
-    t.Object(
-      {
-        ...problemSchema('offer_unavailable', 'offer_revision_conflict').properties,
-        code: t.Union([t.Literal('offer_unavailable'), t.Literal('offer_revision_conflict')]),
-      },
-      object,
-    ),
-  );
+  return memoizedValue(offerConflictProblem, () => problemSchema('offer_unavailable', 'offer_revision_conflict'));
 }
 const bearer = [{ bearerAuth: [] }];
 function detail(operationId: string, action: string, exposure: 'gate:purchases' | 'gate:selling', anonymous = false) {

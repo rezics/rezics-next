@@ -16,7 +16,10 @@ export function insightsHref(year: number, locale: string) {
   return `/${locale}/library/insights?year=${year}`;
 }
 
+type Actions = ReadingInsightsOverview['actions'];
+type DiaryAction = Actions['diary'] | Actions['months'][number] | Actions['unallocatedMonth'];
+
 /** Diary owns the address. Keep navigation context separate from the native action's query. */
-export function insightsDiaryHref(action: ReadingInsightsOverview['actions']['diary'], locale: string) {
+export function insightsDiaryHref(action: DiaryAction, locale: string) {
   return `/${locale}${diaryReturnContext({ ...action.query, returnTo: insightsHref(action.query.year, locale) })}`;
 }

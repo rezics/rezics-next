@@ -533,8 +533,10 @@ test('the kernel contract documents merges and redirects', () => {
     '403',
     '404',
     '409',
+    '413',
     '422',
     '429',
+    '500',
     '503',
   ]);
   expect(paths['/v1/subjectIdentityOperations/{id}']!.get!.operationId).toBe('subject_identity_operation.get');

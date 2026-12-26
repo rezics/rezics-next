@@ -432,7 +432,9 @@ record visibility destinations for the current state to that menu. On an empty u
 links appear beside Browse instead. Use the same registered preview operations for both placements.
 The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
 the prefix starts at the first window through the directory GET form. Without that header the form shows
-its own field. Label drafts keep their navigation guard. The shelf supports title ordering only.
+its own field. Label drafts keep their navigation guard. Tracked entries use the
+[private title lookup](../../../../docs/library-and-collections.md#personal-shelf-ordering) in the
+same header. The expanded field shows the matching rule and the all-pages scope.
 After deleting a label, focus the single Undo form above the directory rows. While focused it stays below
 the shell header, keeping the current rows in place. Moving focus releases it. Keep the form available through
 scrolling, closing another dialog and paging. Only a newer confirmed deletion with a receipt replaces it.

@@ -2323,15 +2323,13 @@ or repeated subjects until refresh. Use the accounts-owned `src/tokens/list-curs
 Bind route, viewer and the entire effective query, including page size, as associated data, and retain partition
 epoch validation. Library owns no cursor cryptography.
 
-Title-order key policy: use Semantic's existing `languageRanges` and `chooseLabel` selection, then the versioned
-`sortName` key (`semantic-sort-name-v1`) as UTF-8 bytes of its first 256 normalized codepoints. This is deterministic
-for the installed Unicode implementation, not a universal human collation. Missing labels remain explicitly
-uncovered; when installed, they sort last in either direction, with directional Subject-ID ties. The native derivative uses `shelf_title_owner`, `shelf_title_head` and `shelf_title_key`; preparation and reads are
-implemented in `shelf-title-maintenance.ts` and `shelf-title-reader.ts`. Entry mutations atomically advance a private
-population version. Preparation uses the existing guarded owner command runner, reads at most 101 Entries, batches
-at most 100 disclosed title inputs before taking Library locks, and writes at most 100 normalized keys. Replacing a
-generation removes at most 100 old keys per command before building. Account maintenance retires its keys in bounded
-pages. The derivative stores normalized bytes and native selection/source/version references, never display labels.
+The [native title contract](shelf-contract.md#native-title-order) owns title ordering and private
+fragment and prefix lookup. The derivative uses `shelf_title_owner`, `shelf_title_head` and
+`shelf_title_key`. Preparation and reads live in `shelf-title-maintenance.ts` and `shelf-title-reader.ts`.
+Entry mutations atomically advance a private population version. The guarded preparation command reads
+at most 101 Entries, batches at most 100 disclosed title inputs and builds their normalized text,
+ordering keys and fragment sets before taking Library locks. Each step writes or removes at most 100
+keys. Replacement and account maintenance retire the derived title data with those same rows.
 
 Decision: retain one selected-language title generation per account; selecting another language policy replaces it
 through bounded cleanup and preparation.

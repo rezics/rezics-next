@@ -67,7 +67,7 @@ export type VndbJourneySnapshot = {
 };
 
 function outcomeReviewId(outcome: VndbOutcome): string {
-  return typeof outcome.reviewId === 'string' ? outcome.reviewId : outcome.scoreReviewId!;
+  return 'reviewId' in outcome ? outcome.reviewId : outcome.scoreReviewId;
 }
 
 function effectKey(ordinal: number, reviewId: string, kind: VndbEffect['kind']): string {
@@ -283,11 +283,11 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
 
   function restoreRowOutcome(row: VndbRow): void {
     const score = scoreDecision(row);
-    if (score && ['applied', 'stale', 'failed'].includes(score.status)) {
+    if (score && (score.status === 'applied' || score.status === 'stale' || score.status === 'failed')) {
       const outcome: VndbOutcome = {
         ordinal: row.ordinal,
         scoreReviewId: score.reviewId,
-        status: score.status as 'applied' | 'stale' | 'failed',
+        status: score.status,
       };
       outcomes.set(outcomeKey(outcome), outcome);
       effectReferences.set(outcomeKey(outcome), {
@@ -306,7 +306,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         decision.status === 'failed' ||
         (decision.action === 'state' && (decision.status === 'skipped' || decision.status === 'unsupported')))
     ) {
-      const outcome = {
+      const outcome: VndbOutcome = {
         ordinal: row.ordinal,
         reviewId: decision.reviewId,
         status: decision.status,
@@ -759,7 +759,12 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
       stage = 'results';
       return false;
     }
-    for (const receipt of response.value.outcomes) {
+    for (const result of response.value.outcomes) {
+      const { ordinal } = result;
+      const receipt: VndbOutcome =
+        'scoreReviewId' in result
+          ? { ordinal, scoreReviewId: result.scoreReviewId, status: result.status }
+          : { ordinal, reviewId: result.reviewId, status: result.status };
       outcomes.set(outcomeKey(receipt), receipt);
     }
     stopped = response.value.stopped;

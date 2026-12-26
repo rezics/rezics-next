@@ -54,7 +54,10 @@ export type VndbScoreDecision = Extract<NonNullable<VndbRow['scoreDecision']>, {
 export type VndbReviewResult = GeneratedVndbDecision;
 /** Keep both independent review identities exactly as published by the native importer. */
 export type VndbApplyRow = GeneratedVndbApply['rows'][number];
-export type VndbOutcome = GeneratedVndbApplyResult['outcomes'][number];
+// Receipts can outlive the private preview. Retain neither progress readbacks nor votes.
+export type VndbOutcome =
+  | Pick<Extract<GeneratedVndbApplyResult['outcomes'][number], { reviewId: string }>, 'ordinal' | 'reviewId' | 'status'>
+  | Pick<GeneratedVndbScoreApplyOutcome, 'ordinal' | 'scoreReviewId' | 'status'>;
 export type VndbApplyResult = GeneratedVndbApplyResult;
 
 /** The native route publishes state, score, skip and retain choices; never add local wire fields here. */

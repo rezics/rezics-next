@@ -42,8 +42,9 @@ export type ShelfQuery = {
   direction: ShelfDirection;
   limit: number;
   cursor?: string;
-  /** Internal native binding, resolved only after currentness admission. */
+  titleContains?: string;
   titlePrefix?: string;
+  /** Internal native binding, resolved only after currentness admission. */
   titleGeneration?: string;
 };
 
@@ -57,6 +58,7 @@ export function normalizeShelfQuery(
   query: Pick<ShelfQuery, 'orderBy'> & Partial<Omit<ShelfQuery, 'orderBy'>>,
 ): ShelfQuery {
   return {
+    ...(query.titleContains === undefined ? {} : { titleContains: query.titleContains }),
     ...(query.titlePrefix === undefined ? {} : { titlePrefix: query.titlePrefix }),
     state: query.state ?? null,
     typeId: query.typeId ?? null,

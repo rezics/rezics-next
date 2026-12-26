@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { LIBRARY_OPERATION_MARKERS } from '@rezics/operations/protocol';
 import type { RegisteredPerson as Person } from '../support/registration-host.ts';
 
 await import('reylo/register');
@@ -19,7 +20,17 @@ const group = 'fixture_group';
 const groupAction = `gate:${group}`;
 const fixtureAction = 'fixture:read';
 const siblingAction = 'fixture:inspect';
-const libraryScopes = ['follow:list', 'library_entry:list', 'library_entry:update', 'progress_session:list'];
+const libraryScopes = [
+  'follow:list',
+  'library_entry:list',
+  'library_entry:read',
+  'library_entry:update',
+  'library_entry:delete',
+  'copy:list',
+  'progress_session:list',
+  'progress_session:read',
+  'collection:read',
+];
 const clientScopes = [
   'access:grant',
   'exposure:open',
@@ -68,8 +79,8 @@ function operationIds(document: Contract): string[] {
   return ids.sort();
 }
 
-function mountedOperations(): { operationId: string; exposure: string; action: string }[] {
-  const operations: { operationId: string; exposure: string; action: string }[] = [];
+function mountedOperations() {
+  const operations = [];
   for (const route of kernel.routes) {
     const detail = route.hooks?.detail as Record<string, unknown> | undefined;
     if (!detail || detail.hide === true) continue;
@@ -78,6 +89,8 @@ function mountedOperations(): { operationId: string; exposure: string; action: s
       operationId: detail.operationId,
       exposure: detail['x-exposure'],
       action: actionLabelOfMountedRoute(route),
+      requiredActions: detail['x-required-actions'] as readonly string[] | undefined,
+      requiredExposures: detail['x-required-exposures'] as readonly string[] | undefined,
     });
   }
   return operations;
@@ -233,13 +246,60 @@ test('platform staff see public operations and in-scope ordinary gates through g
     .filter(
       (operation) =>
         operation.exposure === 'public' ||
-        (clientScopes.includes(operation.action) && !requiresExplicitExposureGrant(operation.exposure.slice(5))),
+        ((operation.requiredActions ?? [operation.action]).every((action) => clientScopes.includes(action)) &&
+          (operation.requiredExposures ?? [operation.exposure]).every(
+            (exposure) => !requiresExplicitExposureGrant(exposure.slice(5)),
+          )),
     )
     .map((operation) => operation.operationId)
     .sort();
   expect(ids).toEqual(mounted);
+  expect(served.document.paths['/v1/libraryExports']?.post).toMatchObject({
+    'x-required-actions': [
+      'library_entry:list',
+      'library_entry:read',
+      'copy:list',
+      'progress_session:list',
+      'progress_session:read',
+      'collection:read',
+    ],
+    'x-required-exposures': [
+      'gate:library_portability',
+      'gate:personal_library',
+      'gate:reading_progress',
+      'gate:collections',
+    ],
+  });
+  const { body } = await get('/v1/platform/exposure', staff.bearer);
+  for (const operation of LIBRARY_OPERATION_MARKERS) {
+    expect(ids).toContain(operation);
+    expect(body.admitted).toContain(operation);
+  }
   expect(ids).toEqual(visible.map((operation) => operation.operationId).sort());
   expect(served.response.headers.get('cache-control')).toBe('no-store');
+});
+
+test('a closed Library operation needs the complete scope set even for a wildcard gate holder', async () => {
+  const partial = await issue(staff.email, ['follow:list', 'library_entry:list', 'library_entry:update', 'copy:list']);
+  const { document } = await documentFor(partial, '?view=index');
+  const ids = operationIds(document);
+  for (const id of ['library_entry.list', 'follow.list', 'library_bangumi.preview', 'library_copy_archive.page'])
+    expect(ids).toContain(id);
+  const { body } = await get('/v1/platform/exposure', partial);
+  for (const id of [
+    'library_continue.list',
+    'library_record.followed',
+    'library_export.create',
+    'library_copy_archive.progress_page',
+    'library_import_anilist.preview',
+  ]) {
+    expect(ids).not.toContain(id);
+    expect(body.admitted).not.toContain(id);
+  }
+  const updateOnly = await issue(staff.email, ['library_entry:update']);
+  const limited = operationIds((await documentFor(updateOnly, '?view=index')).document);
+  expect(limited).toContain('library_bangumi.preview');
+  expect(limited).not.toContain('library_bangumi.review');
 });
 
 test('Geo exposes only the exact group held directly by the actor and any delegated principal', async () => {
@@ -410,9 +470,32 @@ test('ordinary Library opening leaves the mounted personal portability routes cl
       const result = await post(`/v1/platform/exposure/${group}:open`, staff.bearer);
       expect(result.response.status, JSON.stringify(result.body)).toBe(200);
       opened.push(group);
+      if (group === 'personal_library') {
+        const partial = await documentFor(bearer, '?view=index');
+        expect(operationIds(partial.document)).toContain('library_entry.list');
+        expect(operationIds(partial.document)).not.toContain('library_continue.list');
+        expect(operationIds(partial.document)).not.toContain('library_record.followed');
+        expect((await get('/v1/libraryContinue', bearer)).body).toMatchObject({ code: 'platform_closed' });
+      }
     }
 
     const { body } = await get('/v1/platform/exposure', bearer);
+    expect(body.admitted).toContain('library_continue.list');
+    expect(body.admitted).not.toContain('library_record.followed');
+    // Opening both groups publishes the contract. The credential still needs both list scopes.
+    const partial = await issue(ordinary.email, ['library_entry:list']);
+    const index = await documentFor(partial, '?view=index&operationId=library_continue.list');
+    expect(index.document.paths['/v1/libraryContinue']?.get).toEqual({
+      operationId: 'library_continue.list',
+      'x-action': 'library_entry:list',
+      'x-exposure': 'gate:personal_library',
+      'x-required-actions': ['library_entry:list', 'progress_session:list'],
+      'x-required-exposures': ['gate:personal_library', 'gate:reading_progress'],
+    });
+    const missing = await get('/v1/libraryContinue', partial);
+    expect(missing.body).toMatchObject({ code: 'forbidden' });
+    expect(missing.response.headers.get('www-authenticate')).toContain('insufficient_scope');
+    expect((await get('/v1/platform/exposure', partial)).body.admitted).not.toContain('library_continue.list');
     expect(body.admitted).toContain('personal_library');
     expect(body.admitted).not.toContain('library_portability');
 
@@ -421,7 +504,7 @@ test('ordinary Library opening leaves the mounted personal portability routes cl
     for (const operation of ['library_entry.list', 'follow.list', 'library_continue.list'])
       expect(visible).toContain(operation);
     const portability = mountedOperations().filter(({ operationId }) =>
-      /^library_(export|import_anilist|bangumi|mal|vndb|vndb_labels)\./.test(operationId),
+      /^library_(export|import_anilist|import_goodreads|bangumi|mal|vndb|vndb_labels)\./.test(operationId),
     );
     expect(portability.length).toBeGreaterThan(6);
     for (const { operationId, exposure } of portability) {

@@ -297,7 +297,7 @@ export const ManagePrivateNote: Story = {
     await expect(list.queryByRole('link')).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, 'unmatched');
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none());
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none({ total: entries.length }));
     await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
     await expect(search).toHaveFocus();
     const rows = canvas.getAllByRole('listitem');

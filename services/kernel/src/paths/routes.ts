@@ -108,6 +108,7 @@ export function pathRoutes(app: ReturnType<typeof createApp>, config: Destinatio
         detail: {
           ...detail('change'),
           'x-action': 'path:write',
+          'x-required-actions': ['path:write', 'path:read'],
           'x-authority-anchor': 'own-account',
           'x-authority-resource-types': ['access.account'],
           'x-body-limit': 8192,

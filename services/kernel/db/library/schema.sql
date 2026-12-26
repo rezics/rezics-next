@@ -7520,6 +7520,8 @@ CREATE TABLE library.shelf_title_key (
     source_basis text NOT NULL,
     missing boolean NOT NULL,
     key bytea NOT NULL,
+    normalized_title text NOT NULL,
+    fragments text[] NOT NULL,
     CONSTRAINT shelf_title_key_check CHECK (((NOT missing) OR (octet_length(key) = 0))),
     CONSTRAINT shelf_title_key_key_check CHECK ((octet_length(key) <= 1024)),
     CONSTRAINT shelf_title_key_source_basis_check CHECK (((octet_length(source_basis) >= 1) AND (octet_length(source_basis) <= 1024)))
@@ -11799,6 +11801,13 @@ CREATE INDEX shelf_title_all_asc ON library.shelf_title_key USING btree (route, 
 --
 
 CREATE INDEX shelf_title_all_desc ON library.shelf_title_key USING btree (route, account_id, generation, missing, key DESC, subject_id DESC);
+
+
+--
+-- Name: shelf_title_fragments; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX shelf_title_fragments ON library.shelf_title_key USING gin (fragments) WHERE (NOT missing);
 
 
 --

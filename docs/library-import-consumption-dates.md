@@ -81,8 +81,9 @@ An exact year, year/month or full date stays at that precision. No day, time or 
 the current provider review, retained-row fingerprint, current match and canonical Subject, the supplied occurrence's
 creation and profile identity, and the journal's independent revision. It reads only that session ID.
 
-The provider page returns `consumptionDateReview` and `consumptionDateOutcome` on the selected row. Confirm exactly the
-review version and selected fields:
+The provider page returns the same `consumptionDateReview` as the review command and a separate
+`consumptionDateOutcome` on the selected row. Native request keys, journal patches and comparison bindings stay in
+the importer. Confirm exactly the review version and selected fields.
 
 ```ts
 POST /v1/libraryImports/anilist/{importId}/dates/apply

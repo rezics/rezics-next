@@ -3,8 +3,19 @@ import { rezicsAgent } from '../src/agent/index.ts';
 
 test('exact contract reads use the current viewer and cannot retain a permission after it closes', async () => {
   const requests: Request[] = [];
-  const operationId = 'conversation.publish';
-  const path = '/v1/accounts/{accountId}/conversations/{id}/publish';
+  const operationId = 'library_copy_archive.progress_review';
+  const path = '/v1/libraryCopyArchives/{id}/progressReviews';
+  const action = 'progress_session:read';
+  const exposure = 'gate:reading_progress';
+  const requiredActions = ['copy:list', action];
+  const requiredExposures = ['gate:personal_library', exposure];
+  const entry = {
+    operationId,
+    'x-action': action,
+    'x-exposure': exposure,
+    'x-required-actions': requiredActions,
+    'x-required-exposures': requiredExposures,
+  };
   let visible = true;
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
@@ -17,26 +28,27 @@ test('exact contract reads use the current viewer and cannot retain a permission
       const url = new URL(request.url);
       const post =
         url.searchParams.get('view') === 'index'
-          ? { operationId }
-          : { operationId, requestBody: { schema: { $ref: '#/components/schemas/Input' } } };
+          ? entry
+          : { ...entry, requestBody: { schema: { $ref: '#/components/schemas/Input' } } };
       return Response.json({
         paths: visible ? { [path]: { post } } : {},
-        components: { schemas: { Input: { required: ['permissionConfirmed'] } } },
+        components: { schemas: { Input: { required: ['sessionId'] } } },
       });
     }) as typeof fetch,
   });
-  expect(await agent.call('rezics_operations', { query: 'publish conversation' })).toEqual({
-    items: [{ method: 'POST', operationId, path }],
+  const summary = { method: 'POST', operationId, path, action, exposure, requiredActions, requiredExposures };
+  expect(await agent.call('rezics_operations', { query: 'archive progress' })).toEqual({
+    items: [summary],
     nextOffset: null,
   });
+  expect(await agent.call('rezics_operation', { operationId })).toMatchObject(summary);
   const request = { operationId, section: ['requestBody', 'schema', '@schema', 'required'] };
-  expect(await agent.call('rezics_operation', request)).toMatchObject({ value: ['permissionConfirmed'] });
+  expect(await agent.call('rezics_operation', request)).toMatchObject({ value: ['sessionId'] });
   visible = false;
   await expect(agent.call('rezics_operation', request)).rejects.toThrow('unavailable');
   expect(requests.map((req) => req.url)).toEqual([
     'https://kernel.test/v1/openapi.json?view=index',
-    'https://kernel.test/v1/openapi.json?operationId=conversation.publish',
-    'https://kernel.test/v1/openapi.json?operationId=conversation.publish',
+    ...Array(3).fill(`https://kernel.test/v1/openapi.json?operationId=${operationId}`),
   ]);
   for (const req of requests) {
     expect(req.method).toBe('GET');

@@ -34,10 +34,12 @@ export function FilteredOccurrenceRemovalReview({
   journey,
   canPreview,
   canConfirm,
+  canRead,
 }: {
   journey: FilteredOccurrenceRemoval;
   canPreview: boolean;
   canConfirm: boolean;
+  canRead: boolean;
 }) {
   const id = useId();
   const { state, source, busy } = journey;
@@ -97,7 +99,7 @@ export function FilteredOccurrenceRemovalReview({
   };
   if (!source || state.phase === 'retired') return null;
   const operation = state.operation;
-  const read = state.read;
+  const read = canRead ? state.read : undefined;
   const result = read?.state === 'ready' ? read : null;
   const retryPreview = ['preparing', 'unavailable', 'preview_uncertain'].includes(state.phase);
   return (
@@ -190,7 +192,7 @@ export function FilteredOccurrenceRemovalReview({
           </Button>
         </>
       ) : null}
-      {operation ? (
+      {canRead && operation ? (
         <Button
           className="ui-control-sm"
           type="button"
@@ -205,7 +207,7 @@ export function FilteredOccurrenceRemovalReview({
           {m.library_filtered_occurrence_remove_read()}
         </Button>
       ) : null}
-      {state.reading ? <p role="status">{m.library_filtered_occurrence_remove_reading()}</p> : null}
+      {canRead && state.reading ? <p role="status">{m.library_filtered_occurrence_remove_reading()}</p> : null}
       {read && read.state !== 'ready' ? (
         <p role="status">{m.library_filtered_occurrence_remove_read_failed()}</p>
       ) : null}

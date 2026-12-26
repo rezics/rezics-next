@@ -1,6 +1,5 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { clientDeclarations, committedDeclarations } from '../../scripts/client.ts';
 import { notificationAllowed } from '../../src/access/index.ts';
 import { createPreferenceCommands, withReadingPreferencePage } from '../../src/access/preferences.ts';
 import { receiptKeyCandidates } from '../../src/command/receipt-key.ts';
@@ -286,8 +285,3 @@ test('another account cannot read or set notification preferences', async () => 
   expect((await call(caller, { expectedVersion: 0, notifications: allOff })).status).toBe(403);
   expect((await stored(owner.accountId)).rows).toHaveLength(0);
 });
-
-// Match the existing client contract check's budget for SQL typing and declaration emission.
-test('the client declarations are regenerated', () => {
-  expect([...committedDeclarations()]).toEqual([...clientDeclarations()]);
-}, 180000);

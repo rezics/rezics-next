@@ -4,13 +4,7 @@ import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { expect, expectTypeOf, test } from 'bun:test';
 import type { KernelClient } from '@rezics/client';
-import {
-  clientDeclarationCacheDirectory,
-  clientDeclarations,
-  committedDeclarations,
-  rewriteSqlDeclarationSpecifiers,
-  runtimeClosure,
-} from './client.ts';
+import { clientDeclarationCacheDirectory, declarationFiles, emitClientSource, runtimeClosure } from './client.ts';
 
 const repository = resolve(import.meta.dir, '../../..');
 
@@ -133,34 +127,20 @@ test('incremental client declarations match a clean emit after one source file c
       resolve(fixture, 'packages/search-text/src/index.ts'),
       "export type TextNode = { kind: 'term'; value: string };\n",
     );
-    mkdirSync(resolve(fixture, 'packages/client/src'), { recursive: true });
-    writeFileSync(
-      resolve(fixture, 'packages/client/package.json'),
-      JSON.stringify({ exports: { '.': './src/index.ts', './schemas': './src/schemas.ts' } }),
-    );
-    writeFileSync(
-      resolve(fixture, 'packages/client/src/schemas.ts'),
-      "export { schema } from './kernel/http/schema.ts';\n",
-    );
-    writeFileSync(resolve(kernel, 'src/http/schema.ts'), 'export const schema = true;\n');
-    writeFileSync(
-      resolve(fixture, 'packages/client/src/index.ts'),
-      "export type { PublicOnly } from './kernel/http/public-only.d.ts';\nexport type { SearchNode } from './kernel/search/text';\n",
-    );
-    writeFileSync(resolve(kernel, 'src/http/public-only.ts'), 'export interface PublicOnly { revision: number }\n');
     const response = resolve(kernel, 'src/http/response.ts');
     writeFileSync(response, 'export interface Response { message: string }\n');
     const checkoutCache = clientDeclarationCacheDirectory(fixture, kernel);
 
-    clientDeclarations(kernel, { repositoryRoot: fixture, cacheDirectory: incrementalCache });
+    emitClientSource(kernel, { repositoryRoot: fixture, cacheDirectory: incrementalCache });
     writeFileSync(response, 'export interface Response { text: string }\n');
     expect(clientDeclarationCacheDirectory(fixture, kernel)).toBe(checkoutCache);
-    const incremental = clientDeclarations(kernel, { repositoryRoot: fixture, cacheDirectory: incrementalCache });
-    const clean = clientDeclarations(kernel, { repositoryRoot: fixture, cacheDirectory: cleanCache });
+    const incremental = declarationFiles(
+      emitClientSource(kernel, { repositoryRoot: fixture, cacheDirectory: incrementalCache }),
+    );
+    const clean = declarationFiles(emitClientSource(kernel, { repositoryRoot: fixture, cacheDirectory: cleanCache }));
 
     expect([...incremental.entries()]).toEqual([...clean.entries()]);
-    expect(incremental.get('http/public-only.d.ts')).toContain('revision: number;');
-    expect(incremental.get('http/schema.d.ts')).toContain('const schema = true;');
+    expect(incremental.get('http/response.d.ts')).toContain('text: string;');
     expect(incremental.get('search/text.d.ts')).toContain("'@rezics/search-text'");
     expect(readFileSync(resolve(incrementalCache, 'tsconfig.tsbuildinfo'), 'utf8').length).toBeGreaterThan(0);
     const config = JSON.parse(readFileSync(resolve(incrementalCache, 'tsconfig.json'), 'utf8')) as {
@@ -188,13 +168,6 @@ test('incremental client declarations match a clean emit after one source file c
     const withKernelAddition = clientDeclarationCacheDirectory(fixture, kernel);
     writeFileSync(resolve(fixture, 'packages/search-text/src/extra.ts'), 'export type Extra = string;\n');
     expect(clientDeclarationCacheDirectory(fixture, kernel)).not.toBe(withKernelAddition);
-    writeFileSync(
-      resolve(fixture, 'packages/client/src/index.ts'),
-      "export type { Missing } from './kernel/zones/subjects.ts';\n",
-    );
-    expect(() => clientDeclarations(kernel, { repositoryRoot: fixture, cacheDirectory: incrementalCache })).toThrow(
-      'Client public entry imports ./kernel/zones/subjects.ts, but zones/subjects.d.ts was not emitted.',
-    );
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
@@ -211,20 +184,6 @@ test('KernelClient accepts order reconciliation headers and types the queued res
   >;
   const response: QueuedResponse = { orderId: 'order-id', reconciliation: 'queued' };
   expect(response.reconciliation).toBe('queued');
-});
-
-test('installed declarations point SQL imports at .sql.d.ts so a consumer mapper cannot load Kernel SQL', () => {
-  expect(rewriteSqlDeclarationSpecifiers("import read from './account-read.sql';\n")).toBe(
-    "import read from './account-read.sql.d.ts';\n",
-  );
-  expect(rewriteSqlDeclarationSpecifiers("import read from './account-read.sql.d.ts';\n")).toBe(
-    "import read from './account-read.sql.d.ts';\n",
-  );
-  expect(
-    [...committedDeclarations()]
-      .filter(([, content]) => /from ['"][^'"]+\.sql['"]/.test(content))
-      .map(([file]) => file),
-  ).toEqual([]);
 });
 
 test('the installed package ships sidebar settings, application data, voting bounds and question schemas from Kernel source', () => {

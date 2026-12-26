@@ -132,6 +132,7 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
           key: selection.key,
           value: 'Private favourites',
           origin: 'customLists',
+          member: true,
           createKey: `create-${index}`,
           assignKey: `assign-${index}`,
           target:
@@ -426,7 +427,15 @@ async function previewSample(canvasElement: HTMLElement) {
 }
 
 export const CatalogueReview: Story = {
-  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  parameters: {
+    admitted: [
+      'personal_library',
+      'library_portability',
+      'library_import_anilist.preview',
+      'reading_progress',
+      'collections',
+    ],
+  },
   args: { catalogue: true },
   play: async ({ canvasElement }) => {
     await previewSample(canvasElement);

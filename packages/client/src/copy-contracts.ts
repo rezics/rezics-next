@@ -1,7 +1,5 @@
 import type { ClientKernel } from './kernel/http/kernel.ts';
-import type { CopyConditionValue } from './kernel/library/contract/index.ts';
-
-export type { CopyConditionDisplay, CopyConditionPatch, CopyConditionValue } from './kernel/library/contract/index.ts';
+import type { CopyConditionValue } from './models.ts';
 
 export const COPY_CONDITION_VALUES = [
   'unknown',

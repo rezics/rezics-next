@@ -31,7 +31,7 @@ import {
   type ThreadView,
 } from './reads.ts';
 import { withBoardReadSnapshot } from './board-read-connection.ts';
-import { readBoardQuestionStatus, type BoardQuestionStatus } from './board-question-status.ts';
+import { readBoardQuestionStatus, type BoardAnswer, type BoardQuestionStatus } from './board-question-status.ts';
 import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
 import type { ContentRuntime } from './runtime.ts';
 
@@ -57,7 +57,7 @@ export type BoardPageInput = {
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
 type PublicationPageInput = BoardPageInput & { includePublicReplies?: '1' };
-export type BoardQuestion = Readonly<{ threadId: string; status: BoardQuestionStatus }>;
+export type BoardQuestion = Readonly<{ threadId: string; status: BoardQuestionStatus; answer?: BoardAnswer }>;
 export type BoardThreadPage = Page<ThreadView> & {
   pinnedThreads: readonly ThreadView[];
   questions?: readonly BoardQuestion[];
@@ -361,9 +361,9 @@ async function listBoardThreadsFromSource(
     { partition: boardAnchor.partition, epoch: selected.epoch, position: selected.position },
   ];
   const observeQuestion = async (threadId: string) => {
-    const { status, anchor } = await readBoardQuestionStatus(dependencies, boardId, threadId, context.deadline);
+    const { status, answer, anchor } = await readBoardQuestionStatus(dependencies, boardId, threadId, context.deadline);
     if (anchor) anchors.push(anchor);
-    return status;
+    return { status, answer };
   };
   const entries: string[] = [];
   const entryPositions: BoardPageAfter[] = [];
@@ -393,7 +393,7 @@ async function listBoardThreadsFromSource(
       if (!survivors.has(candidate.id) || pinnedIdSet.has(candidate.id)) continue;
       const revision = round.revisions.get(candidate.id);
       if (!revision) continue;
-      if (questionStatus !== undefined && (await observeQuestion(candidate.id)) !== questionStatus) continue;
+      if (questionStatus !== undefined && (await observeQuestion(candidate.id)).status !== questionStatus) continue;
       entries.push(candidate.id);
       expectedRevisions.set(candidate.id, revision);
       entryPositions.push(lastScanned);
@@ -443,7 +443,8 @@ async function listBoardThreadsFromSource(
   anchors.push(...pinnedSelection.anchors);
   const pinnedCandidates: string[] = [];
   for (const id of pinnedSelection.survivors) {
-    if (questionStatus === undefined || (await observeQuestion(id)) === questionStatus) pinnedCandidates.push(id);
+    if (questionStatus === undefined || (await observeQuestion(id)).status === questionStatus)
+      pinnedCandidates.push(id);
   }
   let pinnedThreads: ThreadView[] = [];
   if (pinnedCandidates.length) {
@@ -476,13 +477,14 @@ async function listBoardThreadsFromSource(
   const questions: BoardQuestion[] = [];
   if (questionsEnabled) {
     for (const thread of [...pinnedThreads, ...pageEntries]) {
-      const status =
+      const { status, answer } =
         thread.availability === 'available' && thread.firstPost.availability === 'available'
           ? await observeQuestion(thread.id)
-          : undefined;
+          : { status: undefined, answer: undefined };
       if (questionStatus !== undefined && status !== questionStatus)
         throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
-      if (status !== undefined) questions.push({ threadId: thread.id, status });
+      if (status !== undefined)
+        questions.push({ threadId: thread.id, status, ...(questionStatus === 'answered' && answer ? { answer } : {}) });
     }
   }
   const replies = replySelection ? await replySelection.confirm() : undefined;

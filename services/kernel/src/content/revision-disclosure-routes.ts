@@ -7,10 +7,9 @@ import { ApprovalIdentityDeniedError, GrantDeniedError } from '../access/contrac
 import type { Actor } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
-import type { knowledgeRoutes } from './knowledge-routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import {
   ContentNotFoundError as CommandNotFoundError,
@@ -156,7 +155,7 @@ async function boundRevoke(
 
 /** Recover, issue and revoke on the source Post under its own authority. */
 export function revisionDisclosureRoutes(
-  app: ReturnType<typeof knowledgeRoutes>,
+  app: ReturnType<typeof createApp>,
   dependencies: RevisionDisclosureDependencies & ContentReadDependencies,
 ) {
   return app

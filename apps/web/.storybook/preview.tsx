@@ -71,6 +71,8 @@ const preview: Preview = {
           'personal_library',
           'library_entry.restore',
           'reading_progress',
+          'library_continue.list',
+          'library_record.followed',
           'collections',
         ],
       );

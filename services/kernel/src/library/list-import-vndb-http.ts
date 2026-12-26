@@ -1,63 +1,30 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { VNDB_LIMITS } from './list-import-vndb-parser.ts';
+import {
+  responseSchemas,
+  count,
+  limits,
+  nullable,
+  nullableText,
+  object,
+  strings,
+  text,
+  uuid,
+} from './portability-schemas.ts';
+import { disposition, labelIdentity, labelTarget, stopped } from './list-import-http.ts';
+import { consumptionDateReview, consumptionDateOutcome, dateApplication } from './list-import-dates-http.ts';
+import { progressResult as adoptionResult } from './list-import-progress-http.ts';
+import { VNDB_LABEL_LIMITS } from './list-import-vndb-label-model.ts';
 
-const object = <P extends Parameters<typeof t.Object>[0]>(properties: P) =>
-  t.Object(properties, { additionalProperties: false });
-const strings = <const Values extends string[]>(...values: Values) => t.Enum(values);
-const nullable = <T extends Parameters<typeof t.Union>[0][number]>(schema: T) => t.Union([schema, t.Null()]);
-const uuid = t.String({ format: 'uuid' });
-const nullableText = nullable(t.String());
-const count = t.Integer({ minimum: 0 });
-const disposition = strings('applied', 'skipped', 'stale', 'unsupported', 'failed');
 const reviewStatus = strings('reviewed', 'applying', 'applied', 'skipped', 'stale', 'unsupported', 'failed');
-const scoreStatus = strings(
-  'reviewed',
-  'applying',
-  'applied',
-  'skipped',
-  'stale',
-  'unsupported',
-  'failed',
-  'unavailable',
-);
+const scoreStatus = strings('reviewed', 'applying', 'applied', 'skipped', 'stale', 'failed', 'unavailable');
 const baseline = t.Union([
   t.Null(),
   object({ state: t.String(), revision: t.Integer({ minimum: 1 }), incarnationId: nullableText }),
 ]);
 const progressResult = object({
-  occurrence: nullable(
-    object({
-      sessionId: uuid,
-      startedAt: t.String(),
-      transactionId: t.String(),
-      revision: t.Integer({ minimum: 1 }),
-    }),
-  ),
-  complete: t.Boolean(),
-  measures: t.Array(
-    object({
-      field: t.String(),
-      unit: nullableText,
-      action: strings('adopt', 'clear'),
-      status: strings(
-        'applied',
-        'cleared',
-        'preserved',
-        'missing',
-        'unknown',
-        'invalid',
-        'unsupported',
-        'stale',
-        'failed',
-        'unattempted',
-      ),
-      sourceAmount: nullableText,
-      currentAmount: nullableText,
-      reason: nullableText,
-    }),
-    { maxItems: 8 },
-  ),
+  ...adoptionResult.properties,
   readback: nullable(
     object({
       sessionId: uuid,
@@ -166,8 +133,8 @@ const row = object({
   decision: t.Union([t.Null(), vndbDecisionSchema]),
   scoreDecision: t.Union([t.Null(), scoreDecision]),
   nativeScore,
-  consumptionDateReview: nullable(t.Unknown()),
-  consumptionDateOutcome: nullable(t.Unknown()),
+  consumptionDateReview: nullable(consumptionDateReview),
+  consumptionDateOutcome: nullable(consumptionDateOutcome),
   fieldsTreatment: object({ state: t.String(), score: t.String(), other: t.String() }),
 });
 export function vndbPreviewSchema() {
@@ -175,7 +142,7 @@ export function vndbPreviewSchema() {
     object({
       uploadId: uuid,
       rows: count,
-      limits: object(Object.fromEntries(Object.entries(VNDB_LIMITS).map(([key, value]) => [key, t.Literal(value)]))),
+      limits: limits(VNDB_LIMITS),
     }),
   );
 }
@@ -201,7 +168,7 @@ export function vndbApplySchema() {
           object({
             ordinal: count,
             scoreReviewId: uuid,
-            status: strings('applied', 'skipped', 'stale', 'unsupported', 'failed', 'unavailable'),
+            status: strings('applied', 'skipped', 'stale', 'failed', 'unavailable'),
             currentVote: t.Optional(nativeVoteObservation),
           }),
         ]),
@@ -209,7 +176,7 @@ export function vndbApplySchema() {
           maxItems: VNDB_LIMITS.page,
         },
       ),
-      stopped: nullable(strings('deadline', 'cancelled')),
+      stopped,
     }),
   );
 }
@@ -217,3 +184,53 @@ export function vndbSourceSchema() {
   return memoizedValue(vndbSourceSchema, () => object({ xml: t.String({ maxLength: VNDB_LIMITS.bytes }) }));
 }
 export const vndbRemovalSchema = object({ uploadId: uuid, state: strings('cancelled', 'deleted') });
+
+export const vndbDateApplication = object({ uploadId: uuid, ...dateApplication, stopped });
+const labelOperand = {
+  ordinal: count,
+  reviewId: uuid,
+  sourceDigest: text,
+  matchDigest: t.Optional(text),
+  subjectId: nullable(uuid),
+  source: nullableText,
+  mapping: count,
+  assignment: nullable(object({ ...labelIdentity.properties, effective: t.Boolean() })),
+};
+const labelItem = object({
+  item: count,
+  ...labelOperand,
+  status: strings('ready', 'applied', 'already_present', 'stale', 'unsupported', 'refused'),
+  result: nullable(
+    object({
+      reason: nullableText,
+      retryable: t.Boolean(),
+      label: nullable(labelIdentity),
+      assignment: nullable(labelIdentity),
+    }),
+  ),
+});
+const labelItems = t.Array(labelItem, { maxItems: VNDB_LABEL_LIMITS.page });
+const labelPreview = { previewId: uuid, total: count, expiresAt: text };
+export const vndbLabelResponses = responseSchemas({
+  review: object(labelPreview),
+  page: object({
+    uploadId: uuid,
+    ...labelPreview,
+    state: strings('reviewed', 'applying', 'cancelled'),
+    mappings: t.Array(
+      object({
+        source: text,
+        target: labelTarget,
+        label: nullable(labelIdentity),
+        creator: t.Optional(object(labelOperand)),
+        admission: strings('ready', 'unsupported', 'refused'),
+        reason: nullable(strings('state-label', 'name-occupied', 'label-unavailable')),
+      }),
+    ),
+    items: labelItems,
+    next: nullable(count),
+    limits: limits(VNDB_LABEL_LIMITS),
+  }),
+  apply: object({ uploadId: uuid, previewId: uuid, outcomes: labelItems, stopped }),
+  cancel: object({ previewId: uuid, state: t.Literal('cancelled') }),
+});

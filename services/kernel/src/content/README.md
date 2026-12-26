@@ -2288,7 +2288,10 @@ the operand. Questions and replies must pass current anonymous disclosure. `answ
 reply revision remains publicly readable. Otherwise a current public reply yields `unaccepted`, and an exhausted
 native reply range with no such reply yields `no-public-replies`. Protected replies and inaccessible revisions
 contribute no public witness. Clearing or losing public access to a selection reclassifies the thread on the next
-read. The status payload carries the thread ID and status.
+read. Mixed lists carry the thread ID and status. Only an explicit `questionStatus=answered` window
+also carries `answer` with the selected Post and revision IDs from the final anonymous confirmation.
+No answer body, spoiler text, writer advice or selection token travels with that link. The exact revision
+reader checks current access again on arrival.
 
 The predicate runs inside native Board candidate selection, before an admitted row uses a page slot. It uses the
 same candidate order, text predicate, pin cohort, and raw frontier as the existing lists. A filtered search

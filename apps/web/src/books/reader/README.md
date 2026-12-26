@@ -738,8 +738,14 @@ confirms Save only when the receipt matches the requested address and position a
 both that address and the receipt's checkpoint revision. A later write of the same position still requires
 changed-reading recovery. Clear reads back native none. Replay, failed checkpoint read
 retry and explicit current-reading recovery are distinct actions. Original action context and supplied saved chapter
-context remain visible beside uncertainty. New writes stay unavailable until the original outcome is resolved, and
-conflict/changed recovery requires a fresh visit. These choices add no read, polling, persistence or private snapshot.
+context remain visible beside uncertainty while access permits. A refused replay cannot settle a lost reply.
+Denial hides the previous private observation. Platform closure has its own explanation. Rate limits and retryable
+refusals keep the same action and honor Retry-After before enabling it, without submitting automatically.
+
+A validated applied effect or a valid receipt followed by unavailable readback offers only current-reading
+recovery. A changed revision also requires that fresh visit, even when the saved position looks identical.
+New writes stay unavailable until the original outcome is resolved. Recovery adds no polling, persistence or
+private snapshot.
 Reading retirement aborts private requests and fences completion and controls. Ordinary Library
 Progress, page units and Continue remain independent, as owned by [Library](../../../../../services/kernel/src/library/README.md).
 

@@ -26,6 +26,7 @@ export type HostedBookCheckpointControlsProps = {
   navigate?: ((href: string, keyboard: boolean) => void) | undefined;
   publicContentsHref?: string | undefined;
   busy: boolean;
+  waiting?: boolean;
   blocked: boolean;
   isCurrent: () => boolean;
   originalAction?: string | null;
@@ -55,6 +56,7 @@ export function HostedBookCheckpointControls({
   navigate,
   publicContentsHref,
   busy,
+  waiting,
   blocked,
   isCurrent,
   originalAction,
@@ -68,7 +70,10 @@ export function HostedBookCheckpointControls({
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
   const confirmed = chapter && passageSaved && !withheld;
-  const quiet = chapter && (message === m.book_reader_checkpoint_none({}, options) || Boolean(retry));
+  const quiet =
+    chapter &&
+    (message === m.book_reader_checkpoint_none({}, options) ||
+      (retry && message === m.book_reader_checkpoint_unavailable({}, options)));
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
   const saveTrigger = useRef<HTMLButtonElement>(null);
@@ -311,7 +316,7 @@ export function HostedBookCheckpointControls({
             size="sm"
             variant="outline"
             className={control}
-            disabled={busy}
+            disabled={busy || waiting}
             aria-describedby={resultId}
             onClick={activate(replay.run)}
           >
@@ -327,7 +332,7 @@ export function HostedBookCheckpointControls({
             className={`${control} min-w-11 gap-1 px-2`}
             title={message ?? undefined}
             aria-describedby={resultId}
-            disabled={busy}
+            disabled={busy || waiting}
             data-slot="checkpoint-read-retry"
             onClick={activate(retry)}
           >
@@ -336,7 +341,13 @@ export function HostedBookCheckpointControls({
           </Button>
         ) : null}
         {recoverCurrent ? (
-          <Button size="sm" variant="outline" className={control} disabled={busy} onClick={activate(recoverCurrent)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className={control}
+            disabled={busy || waiting}
+            onClick={activate(recoverCurrent)}
+          >
             {m.book_reader_checkpoint_recover_current({}, options)}
           </Button>
         ) : null}

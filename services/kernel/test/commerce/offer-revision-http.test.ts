@@ -41,13 +41,13 @@ afterAll(async () => {
   await reader.end();
 });
 
-async function problem(response: Response, status: number, code: ProblemCode | 'platform_closed') {
+async function problem(response: Response, status: number, code: ProblemCode) {
   expect(response.status).toBe(status);
   expect(response.headers.get('content-type')).toBe('application/problem+json');
   const body = await response.json();
   expect(body).toEqual({
     type: `https://rezics.com/problems/${code}`,
-    title: code === 'platform_closed' ? 'Platform Closed' : PROBLEMS[code].title,
+    title: PROBLEMS[code].title,
     status,
     code,
     retryable: false,

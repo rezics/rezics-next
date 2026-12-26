@@ -31,10 +31,11 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   // document formats already own so every published reference resolves, including nested nodes.
   app.model({ ...TextSnapshotSchema.$defs, ...BlocksSnapshotSchema.$defs, ...CoreSnapshotSchema.$defs });
   communityPollDirectoryRoutes(app, dependencies.content);
-  const chapters = hostedChapterRoutes(contentRoutes(app, dependencies.content), dependencies.content);
-  const knowledge = knowledgeRoutes(chapters, dependencies.content);
-  revisionDisclosureRoutes(knowledge, dependencies.content);
-  knowledgeCollaborationRoutes(knowledge, dependencies.content);
+  contentRoutes(app, dependencies.content);
+  hostedChapterRoutes(app, dependencies.content);
+  knowledgeRoutes(app, dependencies.content);
+  revisionDisclosureRoutes(app, dependencies.content);
+  knowledgeCollaborationRoutes(app, dependencies.content);
   benchmarkRoutes(app, dependencies.content);
   conversationRoutes(app, dependencies.content);
   favoriteRoutes(app, dependencies.content);
@@ -44,7 +45,8 @@ export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], depen
   mediaRoutes(app, dependencies.media);
 }
 
-/** The route surface Content contributes to the kernel's composed type. */
+/** Each branch extends the same request host. Chaining and intersecting those
+ * return types would repeat every parent route in the installed client. */
 export type ContentHttpRoutes = ReturnType<typeof contentRoutes> &
   ReturnType<typeof communityPollDirectoryRoutes> &
   ReturnType<typeof hostedChapterRoutes> &
