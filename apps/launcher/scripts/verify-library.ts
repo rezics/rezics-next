@@ -35,7 +35,7 @@ async function fixtures(folder: string) {
     const id = String(500 + index);
     await put(
       join(steam, 'appmanifest_' + id + '.acf'),
-      '"AppState" { "appid" "' + id + '" "name" "' + name + '" "installdir" "' + name + '" }',
+      '"AppState" { "StateFlags" "4" "appid" "' + id + '" "name" "' + name + '" "installdir" "' + name + '" }',
     );
     const executable = name.replaceAll(' ', '') + (process.platform === 'win32' ? '.exe' : '.x86_64');
     await put(join(steam, 'common', name, executable), 'inert test file');
@@ -46,7 +46,7 @@ async function fixtures(folder: string) {
   ] as const) {
     await put(
       join(extra, 'appmanifest_' + id + '.acf'),
-      '"AppState" { "appid" "' + id + '" "name" "' + name + '" "installdir" "' + name + '" }',
+      '"AppState" { "StateFlags" "4" "appid" "' + id + '" "name" "' + name + '" "installdir" "' + name + '" }',
     );
     await put(
       join(extra, 'common', name, name + (process.platform === 'win32' ? '.exe' : '.x86_64')),

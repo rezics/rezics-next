@@ -9,7 +9,13 @@ import type { Instances } from './instances.ts';
 import { readSteamCovers } from './library-import-covers.ts';
 import { dirname } from 'node:path';
 import { humanText } from './storage.ts';
-import { libraryExecutableKey, recheckExecutable, scanLibrary, validLibraryName } from './library-import-scan.ts';
+import {
+  libraryExecutableKey,
+  recheckExecutable,
+  scanLibrary,
+  validLibraryName,
+  type CandidateRevision,
+} from './library-import-scan.ts';
 
 export { libraryExecutableKey } from './library-import-scan.ts';
 
@@ -35,7 +41,10 @@ export function createLibraryImport(host: LibraryImportHost) {
       const { boundary, games, revisions, warnings } = await scanLibrary(root, source, host.dataDir, signal);
       const known = knownGames(await host.installations());
       signal.throwIfAborted();
-      const choices = new Map<number, { path: string; group: number; revision: string; steamAppId?: string }>();
+      const choices = new Map<
+        number,
+        { path: string; group: number; revision: CandidateRevision; steamAppId?: string }
+      >();
       const completed = new Map<number, LibraryImportResult>();
       games.forEach((game, group) => {
         for (const candidate of game.candidates) {

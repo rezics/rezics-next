@@ -28,7 +28,7 @@ export function parseSteamManifest(contents: string, appId: string) {
     while (skip() !== '}') {
       const key = value().toLowerCase();
       const nested = skip() === '{';
-      if (depth === 0 && ['appid', 'name', 'installdir'].includes(key)) {
+      if (depth === 0 && ['appid', 'name', 'installdir', 'stateflags'].includes(key)) {
         if (nested || fields.has(key)) throw new Error('Invalid Steam manifest.');
         fields.set(key, value());
       } else if (nested) object(depth + 1);
@@ -44,5 +44,9 @@ export function parseSteamManifest(contents: string, appId: string) {
   if (skip() !== undefined || fields.get('appid') !== appId || !name || !directory) {
     throw new Error('Missing or inconsistent Steam game details.');
   }
-  return { name, directory };
+  // FullyInstalled may coexist with other state bits, for example a pending update.
+  const flags = fields.get('stateflags');
+  if (!flags || !/^\d{1,10}$/u.test(flags) || Number(flags) > 0xffffffff)
+    throw new Error('Invalid Steam installation state.');
+  return { name, directory, installed: (Number(flags) & 4) !== 0 };
 }
