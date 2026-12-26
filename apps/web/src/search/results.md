@@ -10,7 +10,12 @@ accessible page heading and show it visibly if the header holds a different draf
 [filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
 including on an empty page. Elsewhere show the first two filters and one more if both a Subject
 family and an exact kind would hide the next facet. Expand the rest in place.
-Number duplicate labels to match the operands in details. Show the current order above the rows.
+Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
+by its current public label and stable reference. Keep the reference visible if the name disappears.
+Label a whole expression by its outer operator. Its details show exactly what that action removes,
+apart from separately controlled resource scopes, ranges and Book tags.
+
+Show the current order above the rows.
 Expanding it reveals the order and rating controls, help and Apply. Keep this group open for
 a selected Realm population so readiness and recovery stay visible.
 

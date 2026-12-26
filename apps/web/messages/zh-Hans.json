@@ -14263,6 +14263,7 @@
   "search_book_words": "词数",
   "search_choose_kinds": "选择结果类型",
   "search_close_filters": "关闭筛选",
+  "search_constraint_expression": "整个筛选表达式",
   "search_constraint_identity_details": "筛选条件技术详情",
   "search_constraint_identity_filter": "筛选条件 {number}：{label}",
   "search_constraint_identity_kind_unavailable": "类型名称暂不可用",

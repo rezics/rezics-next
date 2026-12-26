@@ -14263,6 +14263,7 @@
   "search_book_words": "Word count",
   "search_choose_kinds": "Choose result types",
   "search_close_filters": "Close filters",
+  "search_constraint_expression": "Entire filter expression",
   "search_constraint_identity_details": "Technical filter details",
   "search_constraint_identity_filter": "Filter {number}: {label}",
   "search_constraint_identity_kind_unavailable": "Type name unavailable",

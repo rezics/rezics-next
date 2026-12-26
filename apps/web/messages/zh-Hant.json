@@ -14263,6 +14263,7 @@
   "search_book_words": "詞數",
   "search_choose_kinds": "選擇結果類型",
   "search_close_filters": "關閉篩選",
+  "search_constraint_expression": "整個篩選運算式",
   "search_constraint_identity_details": "篩選條件技術詳情",
   "search_constraint_identity_filter": "篩選條件 {number}：{label}",
   "search_constraint_identity_kind_unavailable": "類型名稱暫時無法取得",

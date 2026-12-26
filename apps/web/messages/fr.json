@@ -14263,6 +14263,7 @@
   "search_book_words": "Mots",
   "search_choose_kinds": "Choisir les types de résultats",
   "search_close_filters": "Fermer les filtres",
+  "search_constraint_expression": "Expression de filtre entière",
   "search_constraint_identity_details": "Détails techniques des filtres",
   "search_constraint_identity_filter": "Filtre {number} : {label}",
   "search_constraint_identity_kind_unavailable": "Nom du type indisponible",

@@ -14263,6 +14263,7 @@
   "search_book_words": "단어 수",
   "search_choose_kinds": "결과 유형 선택",
   "search_close_filters": "필터 닫기",
+  "search_constraint_expression": "필터 표현식 전체",
   "search_constraint_identity_details": "필터의 기술 세부 정보",
   "search_constraint_identity_filter": "필터 {number}: {label}",
   "search_constraint_identity_kind_unavailable": "유형 이름을 확인할 수 없음",
