@@ -1,0 +1,45 @@
+---
+title: Inventory
+description: Find the exact assets you hold, check reservations and choose a copy to sell.
+---
+
+You can keep a mod in your Library for years without ever receiving a tradable copy.
+You can also receive three individually issued copies without saving the mod.
+**Inventory** answers which assets REZICS can account for and deliver on your behalf.
+
+Inventory is private and in development. It requires individual access to the test economy.
+Market and Wallet have their own permissions.
+
+## Choose a copy
+
+Open **Inventory** from your account menu. Look under **Items** for the exact copy.
+Two items can refer to the same release. Compare the item IDs before choosing one.
+
+| What you see | What it means |
+| --- | --- |
+| Available to list | This copy permits a sale and has no current reservation. Market checks eligibility again when you list it. |
+| Listed | A fixed-price offer holds this copy. Review the offer in [Market](market.md) to change your plans. |
+| Reserved | A pending operation already holds the copy. Wait for it to finish or release the reservation. |
+| Cannot be sold | You still hold the item. Its rules prevent a sale. |
+
+For a sale, open the selected copy in Market, review the payment asset and price, then confirm the listing.
+Opening the form leaves the copy available. A listing reserves it. Cancellation releases an unsold copy.
+After delivery, the buyer holds that same item ID. The seller keeps the trade receipt.
+
+## Check quantities
+
+Look under **Quantities** for units that can be combined, such as crafting materials.
+If you hold 500 units and 120 are reserved, at most 380 remain available.
+Other restrictions may lower that number. A pending credit does not count toward your holdings.
+Open [Wallet](wallet.md) for the underlying statement when you have access.
+
+## Why a purchase might not appear
+
+A purchase can grant permission to read a book or download software directly.
+A seat assigned by a team can also grant use while the team keeps the asset.
+Check the order, subscription or team assignment for those rights.
+
+A file on your device, a store receipt or a verified report from another platform can help
+you identify a release. Only a recognized issuance or delivery under REZICS control can
+put that copy in Inventory. You can always record a personal copy in [Library](../personal/library.md).
+Deleting that record leaves your assets, trades and account rights intact.
