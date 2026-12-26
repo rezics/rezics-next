@@ -67,6 +67,7 @@ import {
   followingEntryForReader,
   previousFeedPage,
   homeReplay,
+  incompleteHomeSource,
   type FeedBatch,
   type FeedPosition,
   HOME_FEED_BATCHES,
@@ -81,6 +82,10 @@ import {
   type FeedWindow,
   type HomeFeedResult,
 } from './home-feed-read';
+
+function idleHome() {
+  return !document.hidden && !globalThis.window.scrollY && document.activeElement === document.body;
+}
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
@@ -352,6 +357,8 @@ export function HomeFeed({
       returnReading.delete(router);
     }
     restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) => {
+      if (id === 'book-catalogue')
+        return region.querySelector<HTMLAnchorElement>('a[data-history-return-key="book-catalogue"]') ?? undefined;
       const row = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
         (row) => row.dataset.feedId === id,
       );
@@ -462,9 +469,7 @@ export function HomeFeed({
   );
   const replay =
     bindings?.snapshot.replay ?? (batches[0] && !batches[0].input.cursor ? homeReplay(batches[0].result) : undefined);
-  const incomplete = batches.find((batch) =>
-    Object.values(batch.result.page.sources).some((state) => state === 'preparing' || state === 'unavailable'),
-  );
+  const incomplete = batches.find((batch) => incompleteHomeSource(batch.result.page));
   const sources = incomplete?.result.page.sources ?? page?.sources;
 
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
@@ -573,9 +578,11 @@ export function HomeFeed({
   });
   const readingSession = useFeedContinuity({
     scope:
-      mounted && displayed && bindings && (signedIn ? reader : signedOut)
+      mounted && displayed && bindings && (signedIn ? reader : signedOut || incomplete)
         ? readingScope(locale, reader, tabId, displayed)
         : undefined,
+    // The public route can recover even when session discovery is down. Do not touch a reader's saved places.
+    persist: signedIn || signedOut,
     root: boundary,
     position: { cursor: displayed?.cursor, trail },
     rowAttribute: 'data-feed-id',
@@ -594,15 +601,15 @@ export function HomeFeed({
     })),
     order: selection,
     onOrder: setOrder,
-    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (signedIn ? readerReady : signedOut),
-    paused: filtersOpen || !!incomplete,
+    ready: mounted && !!page && !!onVisit && !applied && !refreshFailure && (!signedIn || readerReady),
+    paused: filtersOpen,
     returning: !!router && returnReading.get(router)?.key === router.history.location.state.__TSR_key,
     busy: busy || appending || !!refreshing || !!retryBatch,
     denied: result.state === 'denied' || result.state === 'auth' || result.state === 'closed',
-    readHead: async (signal) => {
+    readHead: async (signal, unseen) => {
       if (!bindings || !input) return;
       const head = await bindings.read(atPosition(input), signal);
-      if (signal.aborted || bindings.window.snapshot() !== bindings.snapshot) return;
+      if (signal.aborted || document.hidden || bindings.window.snapshot() !== bindings.snapshot) return;
       if (head.state !== 'ready') {
         if (head.state === 'auth' || head.state === 'denied' || head.state === 'closed' || head.code === 'not_found') {
           bindings.window.retire(head, input);
@@ -610,7 +617,9 @@ export function HomeFeed({
         }
         return;
       }
-      if (Object.values(head.page.sources).some((state) => state === 'preparing' || state === 'unavailable')) return;
+      const pending = incompleteHomeSource(head.page);
+      if (pending) return pending === 'preparing' ? 'unchanged' : undefined;
+      if (unseen && idleHome() && bindings.window.recoverHead(bindings.snapshot, head)) return 'unchanged';
       return tuning.visibleIds(head.page.feedItems);
     },
     move: (place, latest) => onVisit?.(place, latest),
@@ -697,15 +706,13 @@ export function HomeFeed({
         : stream === 'following'
           ? 'following'
           : 'discovery';
-  // The ready personal lanes distinguish this result from the anonymous Home seed.
+  const emptyDiscovery =
+    !items.length && emptyContext === 'discovery' && page?.next === null && page.sources.discovery === 'ready';
+  // A signed-in reader may briefly have the public seed before the personal lanes arrive.
   const canStartBookDiscovery =
-    signedIn &&
-    emptyContext === 'discovery' &&
-    page?.next === null &&
-    !items.length &&
-    page.sources.discovery === 'ready' &&
-    page.sources.following === 'ready' &&
-    page.sources.continue === 'ready';
+    emptyDiscovery && signedIn && page.sources.following === 'ready' && page.sources.continue === 'ready';
+  const guestCatalogue =
+    emptyDiscovery && signedOut && !signedIn && !stale && !incomplete ? `/${locale}/books?view=catalogue` : undefined;
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
   if (tuning.hidden && !items.length) {
     resultMessages.empty = m.feeds_tune_filtered();
@@ -1012,9 +1019,25 @@ export function HomeFeed({
                   </a>
                 </>
               ) : null}
-              <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
-                {m.search_heading({}, options)}
-              </a>
+              {guestCatalogue ? (
+                <a
+                  href={guestCatalogue}
+                  data-history-return-key="book-catalogue"
+                  className={buttonVariants({ className: 'ui-control' })}
+                  onClick={(event) => {
+                    if (!router || !returnOwner || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner))
+                      return;
+                    event.preventDefault();
+                    void router.navigate({ href: guestCatalogue });
+                  }}
+                >
+                  {m.books_catalogue_title({}, options)}
+                </a>
+              ) : (
+                <a href={`/${locale}/search`} className={buttonVariants({ variant: 'link', className: 'ui-control' })}>
+                  {m.search_heading({}, options)}
+                </a>
+              )}
               {stream === 'following' && onSelect ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
                   {m.home_switch_to_home({}, options)}
@@ -1507,7 +1530,7 @@ export function HomeFeedConsumer({
   useEffect(() => {
     if (seed.current === initial) return;
     seed.current = initial;
-    if (!signedIn) window.adoptSeed(initial);
+    if (!signedIn) window.adoptSeed(initial, idleHome());
   }, [initial, signedIn, window]);
   useEffect(() => {
     if (tabs.waiting) return;
@@ -1606,7 +1629,12 @@ export function HomeFeedConsumer({
           return;
         }
         if (stream === snapshot.input.stream && !changedTab && !snapshot.input.cursor) {
-          if (snapshot.refreshFailure || result.state !== 'ready') retry();
+          if (
+            snapshot.refreshFailure ||
+            result.state !== 'ready' ||
+            (!result.page.feedItems.length && incompleteHomeSource(result.page))
+          )
+            retry();
           return;
         }
         const { cursor: _cursor, ...selection } = snapshot.input;

@@ -30,6 +30,8 @@ const entries = [realm, littlePrinceRealm].map(({ realmId, address, title, summa
   description: summary,
   avatar: null,
 }));
+const quietLinkName = `${realm.title} r/${realm.address}`;
+const activeLinkName = `${littlePrinceRealm.title} r/${littlePrinceRealm.address}`;
 let current: PageStoryContext | undefined;
 
 function capture(context: PageStoryContext) {
@@ -145,7 +147,7 @@ export const PublicHome: Story = {
       `/${getLocale()}${path}?view=all`,
     );
     for (const entry of entries) {
-      const link = await canvas.findByRole('link', { name: entry.name });
+      const link = await canvas.findByRole('link', { name: `${entry.name} r/${entry.address}` });
       await expect(link).toHaveAttribute('href', `/${getLocale()}/realms/${entry.realmId}`);
       const row = link.closest('li')!;
       await expect(row).toHaveAttribute('data-discovery-card', 'row');
@@ -193,13 +195,13 @@ export const SortAndEnter: Story = {
   play: async (context) => {
     const { canvas, sort } = await trending(context);
     await userEvent.click(sort.getByRole('button', { name: m.realm_directory_all() }));
-    await expect(await canvas.findByRole('link', { name: littlePrinceRealm.title })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: activeLinkName })).toBeVisible();
     await waitFor(() => expect(current?.router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`));
     const popular = { name: m.realm_discovery_popular() };
     await userEvent.click(canvas.getByRole('button', popular));
     await expect(await canvas.findByText(m.realm_discovery_page_empty())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_continue() }));
-    const link = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    const link = await canvas.findByRole('link', { name: activeLinkName });
     const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
     await expect(link).toHaveAttribute('href', href);
     if (!current) throw new Error('The configured Realm directory router did not mount.');
@@ -216,17 +218,17 @@ export const SortAndEnter: Story = {
 
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
-    const restored = await canvas.findByRole('link', { name: littlePrinceRealm.title });
+    const restored = await canvas.findByRole('link', { name: activeLinkName });
     await waitFor(() => expect(restored).toHaveFocus());
     await expect(restored).toHaveAttribute('href', href);
     await expect(canvas.getByRole('button', popular)).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas.getByRole('link', { name: realm.title })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: quietLinkName })).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
     const main = within(canvas.getByRole('main'));
     await userEvent.click(main.getByRole('link', { name: m.rw_shell_discover() }));
     await userEvent.click(await main.findByRole('link', { name: m.realm_directory_all() }));
     await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${path}?view=all`));
-    await expect(await main.findByRole('link', { name: realm.title })).toBeVisible();
+    await expect(await main.findByRole('link', { name: quietLinkName })).toBeVisible();
   },
 };
 
@@ -432,7 +434,7 @@ export const GuestCreation: Story = {
     const view = within(main);
     const trigger = await view.findByRole('button', { name: m.realm_setup_create_realm() });
     await expect(view.queryByRole('link', { name: m.realms_heading() })).toBeNull();
-    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await view.findByRole('link', { name: quietLinkName })).toBeVisible();
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const dialog = within(
@@ -463,7 +465,7 @@ export const SignedInDirectory: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const view = within(canvas.getByRole('main'));
-    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await view.findByRole('link', { name: quietLinkName })).toBeVisible();
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
@@ -501,7 +503,7 @@ export const DirectoryMembership: Story = {
     const canvas = within(context.canvasElement);
     const directory = within(canvas.getByRole('main'));
     const label = m.realms_heading({}, { locale: 'zh-Hant' });
-    await expect(await directory.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await directory.findByRole('link', { name: quietLinkName })).toBeVisible();
     const memberships = directory.getByRole('link', { name: label });
     await expect(memberships).toHaveAttribute('href', '/zh-Hant/realms');
     await userEvent.click(memberships);
@@ -523,7 +525,7 @@ export const DirectoryMembership: Story = {
     await expect(router.state.location.publicHref).toBe('/zh-Hant/realms');
     await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name: m.realm_directory_heading() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
-    await expect(await within(canvas.getByRole('main')).findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await within(canvas.getByRole('main')).findByRole('link', { name: quietLinkName })).toBeVisible();
   },
 };
 
@@ -531,7 +533,7 @@ async function enterQuietRealm(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
   const directory = within(canvas.getByRole('main'));
-  const link = await directory.findByRole('link', { name: quietRealm.name });
+  const link = await directory.findByRole('link', { name: quietLinkName });
   await expect(context.canvasElement).not.toHaveTextContent(icon.credit.rightsHolder);
   await userEvent.click(link);
   const feed = within(await canvas.findByRole('region', { name: m.realm_board_recent() }));
@@ -640,7 +642,7 @@ export const BrowseAndEnter: Story = {
     const canvas = within(context.canvasElement);
     const view = within(await canvas.findByRole('main'));
     await expect(await view.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
-    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await view.findByRole('link', { name: quietLinkName })).toBeVisible();
     const sort = within(view.getByRole('group', { name: m.realm_directory_heading() }));
     await expect(sort.getByRole('button', { name: m.realm_directory_all() })).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(sort.getByRole('button', { name: m.realm_discovery_trending() }));
@@ -657,9 +659,9 @@ export const BrowseAndEnter: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.realm_discovery_popular() }));
     await expect(await view.findByText(m.realm_discovery_page_empty())).toBeVisible();
     await userEvent.click(await view.findByRole('button', { name: m.realm_discovery_continue() }));
-    const rankedLink = await view.findByRole('link', { name: activeRealm.name });
+    const rankedLink = await view.findByRole('link', { name: activeLinkName });
     await expect(rankedLink).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
-    await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
+    await expect(view.queryByRole('link', { name: quietLinkName })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
 
     if (!browsePage) throw new Error('The Realm directory router did not mount.');
@@ -678,7 +680,7 @@ export const BrowseAndEnter: Story = {
     const readsBeforeBack = browseRead.mock.calls.length;
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
-    const restored = await canvas.findByRole('link', { name: activeRealm.name });
+    const restored = await canvas.findByRole('link', { name: activeLinkName });
     await waitFor(() => expect(restored).toHaveFocus());
     await expect(restored).toHaveAttribute('href', `/${getLocale()}/realms/${activeRealm.realmId}`);
     await expect(canvas.getByRole('button', { name: m.realm_discovery_popular() })).toHaveAttribute(
@@ -693,7 +695,7 @@ export const BrowseAndEnter: Story = {
     router.history.forward();
     await canvas.findByRole('heading', { level: 1, name: littlePrinceRealm.title });
     router.history.back();
-    const revisited = await canvas.findByRole('link', { name: activeRealm.name });
+    const revisited = await canvas.findByRole('link', { name: activeLinkName });
     await waitFor(() => expect(revisited).toHaveFocus());
     await expect(router.state.location.publicHref).toBe(origin);
   },
@@ -723,10 +725,10 @@ export const ContinuationCloses: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(await within(context.canvasElement).findByRole('main'));
-    await expect(await view.findByRole('link', { name: quietRealm.name })).toBeVisible();
+    await expect(await view.findByRole('link', { name: quietLinkName })).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.realm_discovery_continue() }));
     await expect(await view.findByText(m.realm_discovery_closed())).toBeVisible();
-    await expect(view.queryByRole('link', { name: quietRealm.name })).toBeNull();
+    await expect(view.queryByRole('link', { name: quietLinkName })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_discovery_continue() })).toBeNull();
   },
 };

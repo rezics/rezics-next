@@ -1,5 +1,6 @@
 import type { Kernel } from '@rezics/client';
 import { isCanonicalPublicHandle } from '../../accounts/public-profile/handle';
+import { reportRuleFields } from '../report-rule';
 import { isManuscriptHistoryHref, sameManuscriptRoute } from './manuscript';
 
 type ReporterHistoryRoute = Kernel['~Routes']['v1']['reports']['me']['get'];
@@ -50,6 +51,7 @@ function entry(value: unknown): ReporterHistoryEntry {
     'target',
     'revisionId',
     'reason',
+    ...(value && typeof value === 'object' && 'ruleRef' in value ? ['ruleRef'] : []),
     'evidence',
     'createdAt',
     'outcome',
@@ -101,11 +103,13 @@ function entry(value: unknown): ReporterHistoryEntry {
     return invalid();
   const resolvedAt = row.resolvedAt === null ? null : timestamp(row.resolvedAt);
   if ((row.outcome === null) !== (resolvedAt === null)) return invalid();
+  const reason = text(row.reason);
   return {
     id,
     target: { kind, id: targetId },
     revisionId,
-    reason: text(row.reason),
+    reason,
+    ...reportRuleFields(row, kind, reason),
     evidence: nullable(row.evidence),
     createdAt: timestamp(row.createdAt),
     outcome: row.outcome,

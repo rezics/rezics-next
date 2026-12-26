@@ -1,5 +1,6 @@
 import { libraryEntryStateWrite, type LibraryChangeInput, type PersonalLibraryEntry } from './entries-read';
 import type { LibraryStateChoice } from './profiles';
+import type { ShelfWorkContext } from './shelf-work-context/context';
 import type { SubjectLabelMutationInput } from './subject-labels.ts';
 
 export const shelfSelectionLimit = 100;
@@ -11,9 +12,7 @@ export type ShelfRemovalIdentity = Pick<PersonalLibraryEntry, 'subjectId' | 'rev
 
 /** A label command retains its original input and the entry identity, independently of entry-state keys. */
 export type ShelfLabelIntent = {
-  input: Extract<SubjectLabelMutationInput, { intent: 'assign' | 'unassign' | 'restore' }> & {
-    intent: 'assign' | 'unassign';
-  };
+  input: Extract<SubjectLabelMutationInput, { intent: 'assign' | 'unassign' | 'restore' }>;
   operationId: string;
   labelName: string;
   entry: Pick<PersonalLibraryEntry, 'subjectId' | 'revision' | 'incarnationId' | 'changeKey' | 'removeKey'>;
@@ -21,8 +20,28 @@ export type ShelfLabelIntent = {
 export type ShelfLabelOutcome = {
   subjectId: string;
   title: string;
-  status: 'assigned' | 'removed' | 'unchanged' | 'invalid' | 'conflicted' | 'failed' | 'unknown' | 'not-attempted';
-  reason?: 'capacity' | 'closed' | 'signed-out' | 'unavailable';
+  context?: ShelfWorkContext | null | undefined;
+  undo?: ShelfLabelIntent;
+  status:
+    | 'restored'
+    | 'present'
+    | 'assigned'
+    | 'removed'
+    | 'unchanged'
+    | 'invalid'
+    | 'conflicted'
+    | 'failed'
+    | 'unknown'
+    | 'not-attempted';
+  reason?:
+    | 'capacity'
+    | 'closed'
+    | 'signed-out'
+    | 'unavailable'
+    | 'restore-stale'
+    | 'restore-occupied'
+    | 'restore-expired'
+    | 'restore-capacity';
 };
 
 export function matchesShelfLabelIntent(

@@ -21,12 +21,11 @@ const descriptor = {
     [propertyId]: { datatype: 'wikibase-item', labels: { en: 'Release of' }, targets: ['rezics:AIModel'] },
   },
 };
-function tools(access: 'read' | 'draft' | 'publish', replies: Response[]) {
+function tools(access: 'read' | 'draft' | 'publish', replies: Response[], anonymous = false) {
   const sent: Request[] = [];
   const agent = rezicsAgent({
     origin: 'https://kernel.test',
-    accountId: crypto.randomUUID(),
-    token: 'test-only',
+    ...(anonymous ? {} : { accountId: crypto.randomUUID(), token: 'test-only' }),
     access,
     fetch: (async (input, init) => {
       sent.push(new Request(input, init));
@@ -147,4 +146,159 @@ test('an exact Subject inspection never takes the next ten statements from a cha
     agent.call('subject_inspect', { ...input, offset: page.nextOffset, revision: page.revision }),
   ).rejects.toThrow();
   await expect(agent.call('subject_inspect', input)).rejects.toThrow();
+});
+
+const context = '00000000-0000-8000-8000-000000000000';
+const edition = crypto.randomUUID();
+const translator = crypto.randomUUID();
+const candidate = crypto.randomUUID();
+const receipt = { subjectId: edition, candidate, revision: 7, state: 'proposed' };
+const decision = { head: 1, revision: 8, verdict: 'accept' };
+const property = 'schema:translator';
+const reference = (url: string) => ({
+  parts: [{ property: { id: 'schema:url', data_type: 'url' }, value: { type: 'value', content: url } }],
+});
+const credit = {
+  id: candidate,
+  property: { id: property, data_type: 'wikibase-item' },
+  value: { type: 'value', content: translator },
+  rank: 'normal',
+  qualifiers: [],
+  references: [reference('https://publisher.test/editions/42')],
+  rezics: { revision: receipt.revision, release: 'original' },
+};
+const otherCredit = { ...credit, id: crypto.randomUUID(), references: [reference('https://publisher.test/other')] };
+function proposal(reading: unknown, overrides = {}) {
+  return {
+    subject: edition,
+    revision: { revision: receipt.revision, kind: 'propose', release: 'original' },
+    change: { kind: 'candidate', context, candidate, property, reading, ...overrides },
+  };
+}
+function current(rows: unknown[], overrides = {}) {
+  return {
+    subject: {
+      id: edition,
+      type: 'bf:Instance',
+      labels: { en: 'Night Train' },
+      context,
+      revision: 12,
+      release: 'latest',
+      statements: { [property]: rows },
+      ...overrides,
+    },
+    related: { [translator]: { labels: { en: 'M. Lee' } } },
+  };
+}
+const selected = { decision, selected: true, rank: 'normal' };
+const unselected = { decision, selected: false, rank: null };
+
+test('a saved receipt follows the same edition across acceptance, selection and a later loss of selection', async () => {
+  const replies = [
+    Response.json({ candidate, revision: receipt.revision }, { status: 201 }),
+    Response.json(proposal(unselected)),
+    Response.json(proposal(selected)),
+    Response.json(current([otherCredit, credit])),
+    Response.json(proposal(unselected)),
+  ];
+  const { sent, agent } = tools('publish', replies);
+  const saved = await agent.call('subject_propose', {
+    key: crypto.randomUUID(),
+    permissionConfirmed: true,
+    subjectId: edition,
+    propertyId: property,
+    value: translator,
+    sourceUrl: 'https://publisher.test/editions/42',
+  });
+  const read = () => agent.call('subject_proposal_status', saved);
+  expect(await read()).toMatchObject({ ...unselected, evidence: { kind: 'not-selected' } });
+  const observed = await read();
+  expect(observed).toMatchObject({
+    kind: 'proposal-status',
+    ...selected,
+    evidence: { kind: 'current', subjectRevision: 12, statement: { id: candidate, references: credit.references } },
+  });
+  expect(JSON.stringify(observed)).not.toContain('publisher.test/other');
+  expect(await read()).toMatchObject({ ...unselected, evidence: { kind: 'not-selected' } });
+  const detail = '/v1/subjects/' + edition + '/revisions/7';
+  expect(sent.slice(1).map((request) => new URL(request.url).pathname)).toEqual([
+    detail,
+    detail,
+    '/v1/subjects/' + edition,
+    detail,
+  ]);
+  for (const request of sent.slice(1)) {
+    expect(request.method).toBe('GET');
+    expect(request.headers.get('authorization')).toBe('Bearer test-only');
+    expect(request.headers.has('idempotency-key')).toBe(false);
+  }
+});
+
+test('another reader uses their own visibility and gets one bounded citation preview without private alternatives', async () => {
+  const replies = [
+    Response.json(proposal(selected)),
+    Response.json(current([{ ...credit, references: [...Array(4).fill(credit.references[0]), reference('omitted')] }])),
+    Response.json({ detail: 'private' }, { status: 404 }),
+  ];
+  const { sent, agent } = tools('read', replies, true);
+  const read = (input: unknown) => agent.call('subject_proposal_status', input);
+  for (const invalid of [
+    { ...receipt, context },
+    { ...receipt, authorization: 'another reader' },
+    { ...receipt, revision: 2147483648 },
+    { ...receipt, state: 'accepted' },
+  ])
+    await expect(read(invalid)).rejects.toThrow();
+  expect(sent).toHaveLength(0);
+  const result = await read(receipt);
+  expect(result).toMatchObject({ evidence: { kind: 'current', statement: { id: candidate, referenceCount: 5 } } });
+  expect(JSON.stringify(result)).not.toContain('omitted');
+  expect(await read(receipt)).toEqual({ kind: 'unavailable' });
+  expect(sent).toHaveLength(3);
+  expect(sent.every((request) => request.method === 'GET' && !request.headers.has('authorization'))).toBe(true);
+});
+
+test('a different or incomplete revision supplies no verdict and cannot start a current evidence read', async () => {
+  const detail = proposal(selected);
+  for (const body of [
+    { ...detail, subject: crypto.randomUUID() },
+    { ...detail, revision: { ...detail.revision, kind: 'accept' } },
+    { ...detail, revision: { ...detail.revision, revision: 8 } },
+    { ...detail, change: { kind: 'record' } },
+    proposal(selected, { context: crypto.randomUUID() }),
+    proposal({ ...selected, rank: null }),
+    proposal({ ...selected, decision: { ...decision, head: 0 } }),
+  ]) {
+    const { sent, agent } = tools('read', [Response.json(body)]);
+    expect(await agent.call('subject_proposal_status', receipt)).toEqual({ kind: 'unavailable' });
+    expect(sent).toHaveLength(1);
+  }
+});
+
+test('native selection alone never promotes a different edition, an omitted row, a lower rank or a spoiler', async () => {
+  const spoiler = {
+    property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },
+    value: { type: 'value', content: { amount: '+1', unit: '1' } },
+  };
+  const hidden = { ...credit, qualifiers: [spoiler] };
+  const deprecated = { ...selected, rank: 'deprecated' };
+  for (const [reading, response] of [
+    [selected, Response.json(current([credit], { id: crypto.randomUUID() }))],
+    [selected, Response.json(current([credit], { context: crypto.randomUUID() }))],
+    [selected, Response.json(current([otherCredit]))],
+    [selected, Response.json(current([], { relationCounts: { [property]: 14 } }))],
+    [selected, Response.json(current([{ ...credit, rezics: { ...credit.rezics, revision: 6 } }]))],
+    [selected, Response.json(current([{ ...credit, rezics: { ...credit.rezics, release: 'other' } }]))],
+    [selected, Response.json(current([credit, { ...otherCredit, rank: 'preferred' }]))],
+    [deprecated, Response.json(current([{ ...credit, rank: 'deprecated' }]))],
+    [selected, Response.json(current([hidden]))],
+    [selected, Response.json({ ...current([credit]), related: {} })],
+    [selected, Response.json({ private: 'withheld' }, { status: 503 })],
+  ] as const) {
+    const { agent, sent } = tools('read', [Response.json(proposal(reading)), response]);
+    const result = await agent.call('subject_proposal_status', receipt);
+    expect(result).toMatchObject({ ...reading, evidence: { kind: 'unavailable' } });
+    expect(JSON.stringify(result)).not.toContain(translator);
+    expect(sent).toHaveLength(2);
+  }
 });

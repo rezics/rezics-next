@@ -38,6 +38,7 @@ import {
   bookAuthor,
   bookContext,
   bookEditions,
+  atlasEditions,
   bookId,
   bookLong,
   bookRealm,
@@ -82,6 +83,7 @@ import {
   ownReviewRoute,
 } from './book-review-fixtures';
 import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
+import { votePairKey } from '../../ratings/own-votes/inventory';
 import { recordedBookState } from './library-entry-states';
 import { prepareLinkedDiscussion } from './thread-reading-page';
 import { storyAccountId } from './identities';
@@ -93,6 +95,7 @@ const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
+  | 'edition-reading'
   | 'isbn-comparison'
   | 'rich'
   | 'entry-history'
@@ -107,6 +110,8 @@ export type BookScenario =
   | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
+  | 'narration'
+  | 'narration-uncertain'
   | 'limited'
   | 'long'
   | 'short'
@@ -152,13 +157,24 @@ function bookHistory() {
   };
 }
 
+export const narrationQuestion = {
+  id: bookId(9701),
+  realmId: bookRealm,
+  label: 'How distinct are the two narrators in this work?',
+  meaning: 'Consider how each narrator tells the story across the work as a whole.',
+  revision: 1,
+  lifecycle: { state: 'active', revision: 1 },
+  grain: 'work',
+  scale: { min: 0, max: 4, displayStep: 1 },
+} as const;
+
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
   const libraryEntries = new Map<string, { state: string; revision: number; audience?: 'private' | 'public' }>();
   const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
-      votes.set(id, { units: 17, audience: 'private', revision: 1 });
+      votes.set(votePairKey({ targetId: id, questionId: QUESTION }), { units: 17, audience: 'private', revision: 1 });
       const latest = id === book.id ? history?.changes[0] : undefined;
       libraryEntries.set(id, { state: latest?.afterState ?? recordedBookState(1)!, revision: latest?.revision ?? 1 });
     }
@@ -169,6 +185,8 @@ function createBookVisit(scenario: BookScenario) {
     failed: false,
     follows: new Set<string>(),
     votes,
+    narration: scenario === 'narration' || scenario === 'narration-uncertain',
+    interrupted: null as { key: string; body: string } | null,
     libraryEntries,
     history,
   };
@@ -448,6 +466,7 @@ export function bookShowcasePage(
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    readingEditions?: boolean;
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
@@ -479,6 +498,16 @@ export function bookShowcasePage(
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
+      const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
+      if (listing) {
+        body.subject.labels = { en: book.label };
+        body.subject.descriptions = { en: listing.description };
+        body.summary = {
+          ...bookSummary(id, locale),
+          label: { value: book.label, language: 'en' },
+          description: { value: listing.description, language: 'en' },
+        };
+      }
       if (options.withdrawEditionWork)
         body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
       if (options.withholdFirstAuthor && id === book.id) {
@@ -565,6 +594,18 @@ export function bookShowcasePage(
     }
     if (read.kind === 'links' || read.kind === 'relations') {
       const rows = relationRows(id, read.property, read.kind === 'links', locale);
+      if (options.readingEditions && id === book.id && read.kind === 'links' && read.property === editionProperty) {
+        // Keep the three equal titles together beyond the first native page.
+        for (const listing of atlasEditions) {
+          const index = rows.findIndex(({ subject }) => subject === listing.id);
+          if (index < 0) continue;
+          const row = rows.splice(index, 1)[0]!;
+          row.label = book.label;
+          row.summary.label = { value: book.label, language: 'en' };
+          row.summary.description = { value: listing.description, language: 'en' };
+          rows.push(row);
+        }
+      }
       const page = windowOf(rows, read.limit, node, read.cursor, `${id}:${context.id}:${resolved.key}:${node}`);
       reads[key] = {
         status: 200,
@@ -662,6 +703,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
+      readingEditions: visit.scenario === 'edition-reading',
       failEditions,
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',
@@ -770,22 +812,52 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   const visit = selected;
   const { votes } = visit;
   const id = match?.[1];
-  if (!isBookShowcase(id)) return;
+  const questionId = match?.[2];
+  if (!id || !isBookShowcase(id) || !questionId) return;
+  const pair = votePairKey({ targetId: id, questionId });
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
   if (visit.scenario === 'limited' && request.method !== 'GET') return { status: 403, code: 'forbidden' };
   if (request.method === 'PUT') {
-    const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
-    votes.set(id!, {
+    const body = await request.text();
+    const { units, audience, expectedRevision } = JSON.parse(body) as {
+      units: number;
+      audience?: 'private' | 'public';
+      expectedRevision?: number | null;
+    };
+    const previous = votes.get(pair);
+    const key = request.headers.get('idempotency-key');
+    if (questionId === narrationQuestion.id) {
+      if (
+        !visit.narration ||
+        id !== book.id ||
+        request.headers.has('x-rating-observation') ||
+        !key ||
+        !Number.isInteger(units) ||
+        units < 0 ||
+        units > 4
+      )
+        return { status: 400, code: 'invalid_request' };
+      if (visit.interrupted?.key === key)
+        return visit.interrupted.body === body
+          ? { status: 200, ...previous, at: '2026-11-10T12:00:00.000Z' }
+          : { status: 422, code: 'invalid_request' };
+      if (expectedRevision !== (previous?.revision ?? null)) return { status: 409, code: 'vote_review_stale' };
+    }
+    votes.set(pair, {
       units,
-      audience: audience ?? votes.get(id!)?.audience ?? 'private',
-      revision: (votes.get(id!)?.revision ?? 0) + 1,
+      audience: audience ?? previous?.audience ?? 'private',
+      revision: (previous?.revision ?? 0) + 1,
     });
+    if (questionId === narrationQuestion.id && visit.scenario === 'narration-uncertain' && !visit.interrupted && key) {
+      visit.interrupted = { key, body };
+      return { status: 503, code: 'dependency_unavailable' };
+    }
   }
   if (request.method === 'DELETE') {
-    votes.delete(id!);
+    votes.delete(pair);
     return { status: 204 };
   }
-  const vote = votes.get(id!);
+  const vote = votes.get(pair);
   return vote ? { status: 200, ...vote, at: '2026-11-10T12:00:00.000Z' } : { status: 404, code: 'not_found' };
 };
 
@@ -885,6 +957,31 @@ function summaryManager(request: Request) {
 
 const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/follows',
+    story: ({ request }) =>
+      selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
+        ? {
+            status: 200,
+            follows: [
+              {
+                state: 'following',
+                targetId: bookRealm,
+                targetType: 'realm',
+                destination: { kind: 'realm', realmId: bookRealm },
+                target: { id: bookRealm },
+              },
+            ],
+            next: null,
+          }
+        : undefined,
+  },
+  {
+    method: 'GET',
+    path: '/v1/rating-questions/' + narrationQuestion.id,
+    story: () => (selected.narration ? { status: 200, ...narrationQuestion } : undefined),
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',
@@ -1197,6 +1294,20 @@ export const routes: FakeRoute[] = [
       const figure =
         ratingsFixtures[emptyCommunity(match![1]!) ? 'subject-ratings-empty' : 'book-showcase-ratings'].aggregate;
       const populations = new URL(request.url).searchParams.getAll('population');
+      if (selected.narration && match?.[1] === book.id && populations.length === 1 && populations[0] === bookRealm) {
+        const question = new URL(request.url).searchParams.get('question');
+        const members = ratingsFixtures['subject-ratings-realms'].aggregate.figures[2]!;
+        return {
+          status: 200,
+          subject: book.id,
+          question,
+          figures: [
+            question === narrationQuestion.id
+              ? { population: bookRealm, count: 0, freshness: { asOf: null, updating: false } }
+              : { ...members, population: bookRealm },
+          ],
+        };
+      }
       return {
         status: 200,
         ...figure,

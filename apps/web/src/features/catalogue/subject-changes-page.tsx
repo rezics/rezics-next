@@ -384,6 +384,7 @@ export function SubjectChangesPage({
             revision={detail.revision}
             locale={locale}
             pageHref={page?.href}
+            onReload={busy ? undefined : onDetailRetry}
             decisionHref={
               page && reading?.decision && reading.decision.revision !== selected
                 ? subjectRevisionHref(page, locale, { id: page.id, revision: reading.decision.revision })

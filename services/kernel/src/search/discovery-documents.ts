@@ -47,10 +47,10 @@ export function hasDiscoveryDocumentFormat(mappings: unknown): boolean {
   );
 }
 const COMMON_FIELDS = ['identity', 'document_format', 'owner', 'kind', 'id', 'route', 'partition', 'source_position'];
-const SUBJECT_PROOF_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision'];
+export const SUBJECT_PROOF_FIELDS = [...COMMON_FIELDS, 'type', 'security_revision'];
 const ACCOUNT_PROOF_FIELDS = [...COMMON_FIELDS, 'revision'];
 const SECOND_SCOPE_PROOF_FIELDS = [...ACCOUNT_PROOF_FIELDS, 'source_version'];
-export const HOME_ORDER_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'name_sort'];
+const SUBJECT_NAME_PROOF_FIELDS = [...SUBJECT_PROOF_FIELDS, 'name_sort'];
 export const DISCOVERY_ROW_SOURCE_FIELDS = [...SUBJECT_PROOF_FIELDS, 'revision', 'source_version'];
 export const DISCOVERY_NAME_ROW_SOURCE_FIELDS = [...DISCOVERY_ROW_SOURCE_FIELDS, 'name_sort'];
 const ACCOUNT_NAME_PROOF_FIELDS = [...ACCOUNT_PROOF_FIELDS, 'name_sort'];
@@ -658,7 +658,7 @@ export function parseDiscoveryHitProjection(
     const row = { key, sourcePosition: source.source_position, ...(order === 'name' && { name }) };
     if (key.owner === 'semantic') {
       if (
-        !exactFields(source, order === 'name' ? HOME_ORDER_SOURCE_FIELDS : SUBJECT_PROOF_FIELDS) ||
+        !exactFields(source, order === 'name' ? SUBJECT_NAME_PROOF_FIELDS : SUBJECT_PROOF_FIELDS) ||
         source.type !== key.kind ||
         !safeInteger(source.security_revision)
       )

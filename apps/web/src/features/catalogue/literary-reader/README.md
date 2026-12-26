@@ -39,6 +39,30 @@ stream's cursor. An unavailable or unsupported descriptor remains explicit. Cano
 native assertion, never a guessed lookup. Missing mapping differs from withholding and currentness failure. Public
 facts and shared value/source rendering are independent of correction admission.
 
+## Read a particular edition
+
+**Choose an edition** opens the Work’s existing Editions window. A repeated title can show the first
+sentence of the Edition’s own description and its publication facts. A local number distinguishes
+otherwise identical entries. Only a current inverse `schema:exampleOfWork` row with a disclosed
+Edition target offers **Reading options**.
+
+Expand one row to resolve its [reading action](../../../books/reader/contents.md). The Edition ID
+scopes both discovery and the reader’s checkpoint. The Work's own action and other editions keep their
+own addresses. A saved release can remain readable after its outline changes. **Contents** opens the
+chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
+link available without promising text. Opening a row never saves a position.
+
+**Change editions** returns to the Work's original window and statement. Lost access or a missing
+statement uses the ordinary literary return recovery. Browser history retains the actual route through
+the chooser, outline or chapter. Try [the Atlas](../../../stories/book/works/the-atlas-of-borrowed-days.stories.tsx)
+under *Choose a Japanese edition*. Page two has a Web serial and a bunko edition with different
+chapter order, a supplement and an independent checkpoint in each. A third listing has no online text.
+
+Opening **Read** or **Continue reading** on an Edition, or its reading link in a meeting, carries
+`#edition-reading` on that Edition's overview. **Back to edition** focuses its visible reading action
+or the book title if the action is still loading or unavailable. The action arriving later leaves focus
+alone. Ordinary literary links and chapter lists retain their own destinations.
+
 ## Finding and comparing editions
 
 The Editions page shows a cover and the exact edition title with disclosed languages, distribution formats,

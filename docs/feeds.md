@@ -79,6 +79,11 @@ up to 16 interests, hide suggestions, restore them, or try another selection. Ge
 remain distinct. [Books discovery](book-discovery.md#visiting-the-books-zone) owns the
 selection of up to three live shelves.
 
+On the built-in Books page, a reader can try one or two topics for this visit. Each phrase
+opens a separate Book search with its own results and controls. Readers can also choose a
+saved text search or reuse a positive Home preference. A phrase reserved for another feed
+stays out of those suggestions. Trying a topic leaves saved settings alone.
+
 Save a topic or exact catalogue search to return to it. A sidebar link, a Home tab and a
 **pin on Books** are three independent choices. Two Books pins leave space for exploration.
 An unavailable pin can still be removed from the interest editor. Unpinning preserves the
@@ -214,8 +219,9 @@ topic feeds and saved searches. The account also holds placement and rules. A pr
 a preset name or feed ID. It grants no access to someone else's configuration.
 
 New arrivals show a notice. Keep the current list and scroll position until the reader
-asks to refresh. **Back to my place** returns to the previous reading, including after
-a reload in the same tab when local storage and the native addresses remain available.
+asks to refresh. **Back to my place** returns to earlier readings one at a time, most recent
+first. Dismissing one place leaves the others available. These returns survive a reload in
+the same tab when local storage and the native addresses remain available.
 Continuous scrolling keeps a bounded window. Scrolling back rereads older pages. Pagination
 and keyboard controls offer the same return path. A revoked item cannot reappear from a
 cached copy. Expired positions offer a fresh start.

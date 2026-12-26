@@ -67,6 +67,10 @@ and four qualifiers per statement. Reject excess work before candidate enumerati
   A Subject-only statement under NOT cannot select an Account. An independent true branch can.
 - Missing or withheld evidence cannot establish a negative. Do not drop a branch, widen the
   request or reveal the existence of a concealed source.
+- For admitted word, chapter and character counts, test the current value on the selected holder.
+  A missing or withdrawn count satisfies neither a range nor its negation. An explicit zero is a
+  value. A current count outside the range satisfies its negation. A complete current tag set
+  can independently prove that a particular tag is absent.
 - Keep original typed values, units and qualifiers on the same statement. Follow
   [source rules](sources.md) for private membership, saved filters and geographic windows.
 
@@ -140,6 +144,19 @@ with text and rating only for the designated tagged-work shape. Catalogue, dista
 and Realm orders have separate admission. Each participating source must seek in the same total
 order with deterministic identity ties. Independently normalized engine scores, per-kind quotas
 or the intersection of private IDs with a public top page cannot establish that order.
+
+### Book title results
+
+For literal text in relevance order, group matching Editions under an independently matching
+Book in ordinary mixed Search and in the literary Type family that includes both Books and
+Editions. Keep each Book at its own rank. A current name or alias on the Book must contain
+the title phrase. A description alone cannot stand in for a title. Unrelated Works keep
+their own results even when their names coincide.
+
+Keep a visible Edition at its own destination if only its title matches, the current
+`schema:exampleOfWork` target is uncertain or the Book does not independently qualify on
+the same observation. Keep ISBN, explicit Edition, Work-only and additional criteria
+unchanged. Apply numeric conditions to the record that owns them.
 
 ## Global consumed frontier
 

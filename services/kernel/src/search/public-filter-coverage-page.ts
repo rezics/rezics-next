@@ -2,7 +2,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { AccessClient } from '../request/access.ts';
 import type { BookRankCopyCuts, BookRankStableSeal } from '../semantic/source-binding-port.ts';
 import { encode } from './public-filter-codec.ts';
-import type { DiscoveryConsumerQuery } from './discovery.ts';
+import type { DiscoveryConsumerQuery, DiscoveryEngineHit } from './discovery.ts';
+import type { SearchHit } from './query.ts';
 import type { BookKeywordIdentityClose, ReleaseActivation, SubjectSnapshot } from './source.ts';
 import type { SourceBindingFailureReason } from '../semantic/index.ts';
 import type { StockBookPageFinal } from './stock-book-rank-window.ts';
@@ -16,6 +17,8 @@ import type {
   PublicFilterConsumerUnavailable,
   PublicFilterQueriedObservation,
 } from './public-filter-consumer-contract.ts';
+
+export type TitleWorkCandidates = (ids: readonly string[]) => Promise<readonly (SearchHit | DiscoveryEngineHit)[]>;
 
 /** Fixed labels from the original capture. No consumer, key, observation or source payload is retained. */
 export type PublicFilterCaptureWitness =
@@ -98,6 +101,8 @@ export type PublicFilterCoveragePage = Readonly<{
     sealStockRank?: () => Promise<readonly import('./stock-book-rank-window.ts').StockBookRankMember[]>,
   ): Promise<PublicFilterConsumerCapture>;
   captureWitness?(): PublicFilterCaptureWitness | undefined;
+  /** One keyed nomination per window on its original observation. Does not consume the ranked stream. */
+  titleWorkCandidates?: TitleWorkCandidates;
   query(
     queried: PublicFilterQueriedObservation,
     refill?: PublicFilterConsumerRefill,

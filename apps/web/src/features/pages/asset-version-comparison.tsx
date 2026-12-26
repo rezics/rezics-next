@@ -1,18 +1,20 @@
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowLeftRight, ChevronDown, GitCompareArrows, ListFilter } from 'lucide-react';
+import { ArrowLeftRight, GitCompareArrows, ListFilter } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { subjectViewHref } from '../../subject/subject-href';
 import { loadVersionComparison } from './asset-version-comparison-actions';
 import type { ComparisonAddress, VersionComparison } from './asset-version-comparison-read';
-import { linkClass, linkColor, type PageLink, type Subject } from './shared';
+import { pageText, type PageLink, type Subject } from './shared';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import type { PublicationDefinitions } from './subject-metadata';
 
 type Props = {
   subject: Subject;
+  kind: string | undefined;
   definitions: PublicationDefinitions | undefined;
   locale: string;
   reader?: Reader | undefined;
@@ -23,6 +25,7 @@ type Props = {
 
 export function AssetVersionComparison({
   subject,
+  kind,
   definitions,
   locale,
   realm,
@@ -54,21 +57,37 @@ export function AssetVersionComparison({
     !definitions.properties['rezics:versionOfAsset']?.relation
   )
     return null;
-  return <Comparison key={lifetime.key} address={address} link={link} current={lifetime.isCurrent} />;
+  const label =
+    kind === 'art' ? m.asset_versions_art : kind === 'model' ? m.asset_versions_model : m.asset_versions_compare;
+  return (
+    <Comparison
+      key={lifetime.key}
+      address={address}
+      link={link}
+      current={lifetime.isCurrent}
+      title={label({}, { locale: locale as never })}
+      source={pageText(subject.labels, locale)}
+    />
+  );
 }
 
 const button = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere';
 
 function Comparison({
+  title,
+  source,
   address,
   link: Link,
   current,
 }: {
+  title: string;
+  source: ReturnType<typeof pageText>;
   address: ComparisonAddress;
   link: PageLink;
   current: () => boolean;
 }) {
   const panel = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   const [result, setResult] = useState<VersionComparison>();
   const [loading, setLoading] = useState(false);
@@ -78,7 +97,6 @@ function Comparison({
   useEffect(() => () => request.current?.abort(), []);
   const { locale, realm } = address;
   const o = { locale: locale as never };
-  const title = m.asset_versions_compare({}, o);
   const open = loading || failed || !!result;
   const ids = result?.selection.map((item) => item.id);
 
@@ -123,208 +141,230 @@ function Comparison({
   const rows = result?.rows.filter((row) => !differences || row.different) ?? [];
   const paired = result?.selection.length === 2;
   const side = [m.asset_versions_a({}, o), m.asset_versions_b({}, o)];
-  const visit = (item: VersionComparison['selection'][number]) => (
-    <Link
-      href={subjectViewHref(item, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
-      lang={item.lang}
-      className={linkColor + ' ' + linkClass + ' hover:underline wrap-anywhere'}
-    >
-      <bdi>{item.label}</bdi>
-    </Link>
-  );
+  const visit = (item: VersionComparison['selection'][number]) =>
+    item.id === address.id ? (
+      <bdi lang={item.lang} aria-current="page" className="inline-block min-h-11 content-center">
+        {item.label}
+      </bdi>
+    ) : (
+      <Link
+        href={subjectViewHref(item, locale, 'overview', realm ? 'realm=' + encodeURIComponent(realm) : '')}
+        lang={item.lang}
+        className="inline-block min-h-11 content-center text-destination underline underline-offset-4 wrap-anywhere"
+      >
+        <bdi>{item.label}</bdi>
+      </Link>
+    );
   return (
-    <section aria-label={title} className="min-w-0 space-y-3">
+    <>
       <Button
+        ref={trigger}
         type="button"
-        size="sm"
         variant="outline"
-        className={button}
-        aria-controls={panel}
-        aria-expanded={open}
-        onClick={() => (open ? close() : void read())}
+        className="h-auto min-h-11 min-w-0 max-w-full flex-auto whitespace-normal wrap-anywhere sm:flex-none"
+        aria-haspopup="dialog"
+        aria-controls={open ? panel : undefined}
+        onClick={() => void read()}
       >
         <GitCompareArrows aria-hidden />
         {title}
-        <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} />
       </Button>
-      <div id={panel} hidden={!open} className="min-w-0 space-y-3">
-        {loading && (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.asset_versions_loading({}, o)}
-          </p>
-        )}
-        {failed && (
-          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-            {m.subject_section_failed({}, o)}
-            <Button type="button" size="sm" variant="outline" className={button} onClick={() => void read()}>
-              {m.subject_context_retry({}, o)}
-            </Button>
-          </div>
-        )}
-        {result && (
-          <>
-            {result.partial && (
-              <p role="status" className="text-sm">
-                {m.asset_versions_partial({}, o)}
-              </p>
-            )}
-            {!paired && (
-              <div className="space-y-2 text-sm">
-                <p role="status">{m.asset_versions_empty({}, o)}</p>
-                {result.selection.map((item) => (
-                  <div key={item.id}>{visit(item)}</div>
-                ))}
+      <ResponsiveDialog
+        id={panel}
+        title={title}
+        description={paired ? m.asset_versions_scope({}, o) : <bdi lang={source.lang}>{source.text}</bdi>}
+        closeLabel={m.catalogue_file_inspection_close({}, o)}
+        finalFocus={() => trigger.current ?? false}
+        className="sm:max-w-3xl"
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) close();
+        }}
+      >
+        <div className="min-w-0 space-y-3">
+          {loading && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.asset_versions_loading({}, o)}
+            </p>
+          )}
+          {failed && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+              {m.subject_section_failed({}, o)}
+              <Button type="button" size="sm" variant="outline" className={button} onClick={() => void read()}>
+                {m.subject_context_retry({}, o)}
+              </Button>
+            </div>
+          )}
+          {result && (
+            <>
+              {result.partial && (
+                <p role="status" className="text-sm">
+                  {m.asset_versions_partial({}, o)}
+                </p>
+              )}
+              {!paired && (
+                <div className="space-y-2 text-sm">
+                  <p role="status">
+                    {!result.selection.length && !result.partial && !cursor && !result.next
+                      ? m.asset_versions_unlisted({}, o)
+                      : m.asset_versions_empty({}, o)}
+                  </p>
+                  {result.selection
+                    .filter((item) => item.id !== address.id)
+                    .map((item) => (
+                      <div key={item.id}>{visit(item)}</div>
+                    ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {paired && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={differences ? 'default' : 'outline'}
+                      className={button}
+                      disabled={loading}
+                      aria-pressed={differences}
+                      onClick={() => setDifferences(!differences)}
+                    >
+                      <ListFilter aria-hidden />
+                      {m.asset_versions_differences({}, o)}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className={button}
+                      disabled={loading}
+                      onClick={() => void read(ids?.toReversed(), cursor)}
+                    >
+                      <ArrowLeftRight aria-hidden />
+                      {m.asset_versions_swap({}, o)}
+                    </Button>
+                  </>
+                )}
+                {cursor && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className={button}
+                    disabled={loading}
+                    onClick={() => void read(ids)}
+                  >
+                    {m.asset_versions_first({}, o)}
+                  </Button>
+                )}
+                {result.next && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className={button}
+                    disabled={loading}
+                    onClick={() => void read(ids, result.next)}
+                  >
+                    {m.subject_connections_next({}, o)}
+                  </Button>
+                )}
               </div>
-            )}
-            <div className="flex flex-wrap items-center gap-2">
               {paired && (
                 <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={differences ? 'default' : 'outline'}
-                    className={button}
-                    disabled={loading}
-                    aria-pressed={differences}
-                    onClick={() => setDifferences(!differences)}
+                  <table
+                    className="w-full table-fixed text-start text-sm wrap-anywhere"
+                    aria-label={title}
+                    aria-busy={loading}
                   >
-                    <ListFilter aria-hidden />
-                    {m.asset_versions_differences({}, o)}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className={button}
-                    disabled={loading}
-                    onClick={() => void read(ids?.toReversed(), cursor)}
-                  >
-                    <ArrowLeftRight aria-hidden />
-                    {m.asset_versions_swap({}, o)}
-                  </Button>
-                </>
-              )}
-              {cursor && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className={button}
-                  disabled={loading}
-                  onClick={() => void read(ids)}
-                >
-                  {m.asset_versions_first({}, o)}
-                </Button>
-              )}
-              {result.next && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className={button}
-                  disabled={loading}
-                  onClick={() => void read(ids, result.next)}
-                >
-                  {m.subject_connections_next({}, o)}
-                </Button>
-              )}
-            </div>
-            {paired && (
-              <>
-                <table
-                  className="w-full table-fixed text-start text-sm wrap-anywhere"
-                  aria-label={title}
-                  aria-busy={loading}
-                >
-                  <thead>
-                    <tr>
-                      {result.selection.map((item, index) => (
-                        <th key={index} scope="col" className="w-1/2 p-2 text-start align-top font-medium">
-                          <div className="space-y-2">
-                            <p className="text-xs text-muted-foreground">{side[index]}</p>
-                            {result.choices.length > 2 && (
-                              <ChoiceField
-                                aria-label={side[index]!}
-                                value={item.id}
-                                disabled={loading}
-                                onValueChange={(value) =>
-                                  void read(
-                                    ids?.map((id, i) => (index === i ? value : id)),
-                                    cursor,
-                                  )
-                                }
-                                items={result.choices.map((option) => ({
-                                  value: option.id,
-                                  lang: option.lang,
-                                  label: option.label,
-                                  disabled: option.id === ids?.[1 - index],
-                                }))}
-                              />
-                            )}
-                            <div>{visit(item)}</div>
-                          </div>
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  {rows.map((row) => (
-                    <tbody key={row.property} data-property={row.property} className="border-t">
+                    <thead>
                       <tr>
-                        <th scope="rowgroup" colSpan={2} className="p-2 pb-1 text-start font-medium">
-                          <span className="flex flex-wrap items-center justify-between gap-1">
-                            <span lang={row.label.lang}>{row.label.text}</span>
-                            <span
-                              className={
-                                row.different
-                                  ? 'rounded bg-accent px-2 py-0.5 text-xs text-accent-foreground'
-                                  : 'text-xs text-muted-foreground'
-                              }
-                            >
-                              {row.different ? m.asset_versions_changed({}, o) : m.asset_versions_same({}, o)}
-                            </span>
-                          </span>
-                        </th>
-                      </tr>
-                      <tr>
-                        {[row.left, row.right].map((values, index) => (
-                          <td key={index} className="p-2 pt-1 align-top tabular-nums">
-                            {values.length ? (
-                              values.map(({ text, unit, href }, n) => (
-                                <div key={n}>
-                                  {href ? (
-                                    <a
-                                      href={href}
-                                      className={linkColor + ' ' + linkClass + ' hover:underline'}
-                                      rel="noopener noreferrer external nofollow"
-                                      target="_blank"
-                                    >
-                                      <bdi dir="ltr">{text}</bdi>
-                                    </a>
-                                  ) : (
-                                    <bdi title={unit}>{text}</bdi>
-                                  )}
-                                </div>
-                              ))
-                            ) : (
-                              <span className="text-muted-foreground">{m.asset_versions_missing({}, o)}</span>
-                            )}
-                          </td>
+                        {result.selection.map((item, index) => (
+                          <th key={index} scope="col" className="w-1/2 p-2 text-start align-top font-medium">
+                            <div className="space-y-2">
+                              <p className="text-xs text-muted-foreground">{side[index]}</p>
+                              {result.choices.length > 2 && (
+                                <ChoiceField
+                                  aria-label={side[index]!}
+                                  value={item.id}
+                                  disabled={loading}
+                                  onValueChange={(value) =>
+                                    void read(
+                                      ids?.map((id, i) => (index === i ? value : id)),
+                                      cursor,
+                                    )
+                                  }
+                                  items={result.choices.map((option) => ({
+                                    value: option.id,
+                                    lang: option.lang,
+                                    label: option.label,
+                                    disabled: option.id === ids?.[1 - index],
+                                  }))}
+                                />
+                              )}
+                              <div>{visit(item)}</div>
+                            </div>
+                          </th>
                         ))}
                       </tr>
-                    </tbody>
-                  ))}
-                </table>
-                {!rows.length && (
-                  <p role="status" className="text-sm">
-                    {differences ? m.asset_versions_none({}, o) : m.subject_relation_empty_page({}, o)}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">{m.asset_versions_scope({}, o)}</p>
-              </>
-            )}
-          </>
-        )}
-      </div>
-    </section>
+                    </thead>
+                    {rows.map((row) => (
+                      <tbody key={row.property} data-property={row.property} className="border-t">
+                        <tr>
+                          <th scope="rowgroup" colSpan={2} className="p-2 pb-1 text-start font-medium">
+                            <span className="flex flex-wrap items-center justify-between gap-1">
+                              <span lang={row.label.lang}>{row.label.text}</span>
+                              <span
+                                className={
+                                  row.different
+                                    ? 'rounded bg-accent px-2 py-0.5 text-xs text-accent-foreground'
+                                    : 'text-xs text-muted-foreground'
+                                }
+                              >
+                                {row.different ? m.asset_versions_changed({}, o) : m.asset_versions_same({}, o)}
+                              </span>
+                            </span>
+                          </th>
+                        </tr>
+                        <tr>
+                          {[row.left, row.right].map((values, index) => (
+                            <td key={index} className="p-2 pt-1 align-top tabular-nums">
+                              {values.length ? (
+                                values.map(({ text, unit, href }, n) => (
+                                  <div key={n}>
+                                    {href ? (
+                                      <a
+                                        href={href}
+                                        className="inline-block min-h-11 content-center text-destination underline underline-offset-4"
+                                        rel="noopener noreferrer external nofollow"
+                                        target="_blank"
+                                      >
+                                        <bdi dir="ltr">{text}</bdi>
+                                      </a>
+                                    ) : (
+                                      <bdi title={unit}>{text}</bdi>
+                                    )}
+                                  </div>
+                                ))
+                              ) : (
+                                <span className="text-muted-foreground">{m.asset_versions_missing({}, o)}</span>
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      </tbody>
+                    ))}
+                  </table>
+                  {!rows.length && (
+                    <p role="status" className="text-sm">
+                      {differences ? m.asset_versions_none({}, o) : m.subject_relation_empty_page({}, o)}
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </ResponsiveDialog>
+    </>
   );
 }

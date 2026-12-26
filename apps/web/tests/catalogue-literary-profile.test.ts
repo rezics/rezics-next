@@ -30,6 +30,7 @@ const terms = (type = 'schema:Book') =>
 test('Book and book-series work editor uses actual released metadata native writes and current reader without fabricated grain or authority', async () => {
   const book = literaryFields(literaryRelease, 'schema:Book', 'en');
   expect(book.scalars).toContain('schema:wordCount');
+  expect(book.scalars).toContain('rezics:chapterCount');
   expect(book.scalars).not.toContain('schema:numberOfPages');
   expect(book.scalars).not.toContain('schema:isbn');
   expect(book.scalars).not.toContain('schema:name');
@@ -37,6 +38,7 @@ test('Book and book-series work editor uses actual released metadata native writ
   const series = literaryFields(literaryRelease, 'schema:BookSeries', 'en');
   expect(series.scalars).toContain('wdt:P2635');
   expect(series.scalars).not.toContain('schema:wordCount');
+  expect(series.scalars).not.toContain('rezics:chapterCount');
   expect(series.relations).toEqual(expect.arrayContaining(['schema:publisher', 'wdt:P1433']));
   expect(series.relations).not.toContain('schema:author');
   expect(literaryFields(literaryRelease, 'bf:Instance', 'en').scalars).toEqual([]);

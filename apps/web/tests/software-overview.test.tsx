@@ -5,6 +5,7 @@ import { softwareOverviewReading } from '../src/features/catalogue/software-over
 import { SoftwareOverview, SoftwareProjectAction } from '../src/features/catalogue/software-overview/view';
 import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery/model';
 import {
+  projectSoftwareFacts,
   projectSoftwareReleaseHistory,
   readSoftwareCurrentRelease,
 } from '../src/features/catalogue/software-releases/model';
@@ -15,8 +16,11 @@ import {
   fieldnotesCurrent,
   fieldnotesExcerpt,
   fieldnotesExternalLinks,
+  fieldnotesFile,
   fieldnotesIdentity,
   fieldnotesIllustration,
+  fieldnotesNotes,
+  fieldnotesPlatform,
   fieldnotesWebsite,
   paperClock,
   softwareShowcasePage,
@@ -92,6 +96,28 @@ test('the application projects three screenshots, the exact current edition and 
   expect(html).not.toContain('Fieldnotes desktop walkthrough');
   expect(html.indexOf('About')).toBeLessThan(html.indexOf('Links'));
   expect(html).not.toContain('Install');
+});
+
+test('release destinations require the admitted field, type and disclosed identity on this release', () => {
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const read = subjectBody(page)!;
+  const definitions = page.catalogue!.definitions!;
+  const links = () => projectSoftwareFacts(read, definitions, 'en')!.links;
+  expect(links().map((group) => group.targets.map((target) => target.id))).toEqual([
+    [fieldnotesNotes.id],
+    [fieldnotesPlatform.id],
+    [fieldnotesFile.id],
+  ]);
+  read.related[fieldnotesFile.id] = { ...read.related[fieldnotesFile.id]!, redirect: fieldnotesNotes.id };
+  delete read.related[fieldnotesNotes.id];
+  read.related[fieldnotesPlatform.id] = { ...read.related[fieldnotesPlatform.id]!, type: fieldnotesFile.type };
+  expect(links().every((group) => group.partial && !group.targets.length)).toBe(true);
+  const changed = { ...definitions, properties: { ...definitions.properties } };
+  delete changed.properties['rezics:hasFile'];
+  expect(projectSoftwareFacts(read, changed, 'en')!.links.map((group) => group.property)).toEqual([
+    'rezics:releaseNotes',
+    'rezics:distributedOn',
+  ]);
 });
 
 test('a sparse subject stays eligible without creating empty sections or a website action', () => {

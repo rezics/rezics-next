@@ -260,6 +260,8 @@ const ownerEntry = t.Union([
       ...ownerAddress,
       threadId: t.Null(),
       documentRevisionId: HostedIdSchema,
+      publishedRevisionId: t.Optional(HostedIdSchema),
+      openingChanged: t.Optional(t.Boolean()),
       visibility: t.Union([t.Literal('draft'), t.Literal('published')]),
       title,
     },

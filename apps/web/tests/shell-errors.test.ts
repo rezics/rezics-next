@@ -4,7 +4,7 @@ import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { selectShellErrorStory, shellErrorOfferId, shellErrorReads } from '../src/kernel/fake/shell-errors';
 import { PlatformClosedError } from '../src/kernel/platform-closed';
 import { recoveryOwnerIsCurrent } from '../src/shell/dependency-recovery/retry-owner';
-import { routeFailure, routeRetry } from '../src/shell/error-state';
+import { needsModuleReload, routeFailure, routeRetry } from '../src/shell/error-state';
 import { SessionUnavailableError } from '../src/session/unavailable';
 
 let request: Request;
@@ -80,6 +80,18 @@ test('private dependency failures keep their status and only enable one delibera
   expect(routeRetry(failure)).toMatchObject({ allowed: true, delay: 3, deferred: false });
   expect(routeRetry({ ...failure, retryable: false })).toMatchObject({ allowed: false });
   expect(routeFailure([{ status: 'error', error: new SessionUnavailableError() }])).toMatchObject({ status: 503 });
+});
+
+test('only a rejected browser import needs a fresh document to retry', () => {
+  const message = 'Failed to fetch dynamically imported module: https://site.test/assets/subject.js';
+  expect(needsModuleReload(new TypeError(message))).toBe(true);
+  expect(needsModuleReload(new TypeError('Importing a module script failed.'))).toBe(true);
+  expect(needsModuleReload(new TypeError('error loading dynamically imported module: https://site.test/item.js'))).toBe(
+    true,
+  );
+  expect(needsModuleReload(new TypeError('Failed to fetch'))).toBe(false);
+  expect(needsModuleReload(new Error(message))).toBe(false);
+  expect(needsModuleReload(Object.assign(new TypeError(message), { status: 503 }))).toBe(false);
 });
 
 test('late retries retire when navigation or the shared reader observation changes', () => {

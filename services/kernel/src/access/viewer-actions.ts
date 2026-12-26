@@ -57,7 +57,9 @@ export type ViewerActionBinding = Readonly<{
   action: string;
   operationId: string;
   exposure: Exposure;
-  authority: 'resource' | 'own-account';
+  /** Token-scope advice is installed only by private, operation-specific projections.
+   * The generic resource catalogue cannot declare it. */
+  authority: 'resource' | 'own-account' | 'token-scope';
   accountAuthority?: AccountAuthorityKind;
   fixedResourceId?: string;
 }>;
@@ -241,6 +243,7 @@ export async function readViewerActions(
   for (const type of selected.keys()) {
     admit(type, deps.resources.get(type)!.readAction);
     for (const binding of bindings.get(type) ?? []) {
+      if (binding.authority === 'token-scope') continue;
       for (const action of viewerActionBindingActions(binding))
         admit(binding.authority === 'own-account' ? 'access.account' : type, action);
     }
@@ -419,9 +422,11 @@ export async function readViewerActions(
             if (
               !(binding.accountAuthority
                 ? native?.allowed
-                : binding.authority === 'own-account'
-                  ? ownAllowed.get(binding.action)
-                  : allowed.get(binding.action)?.[id]?.allowed) ||
+                : binding.authority === 'token-scope'
+                  ? binding.exposure.kind === 'gate' && actor.kind === 'account' && actor.scopes.includes(action)
+                  : binding.authority === 'own-account'
+                    ? ownAllowed.get(binding.action)
+                    : allowed.get(binding.action)?.[id]?.allowed) ||
               (binding.exposure.kind === 'gate' &&
                 !open.has(binding.exposure.group) &&
                 (actor.kind !== 'account' ||

@@ -28,11 +28,7 @@ import { PublicRatingFigure } from './public-rating-figure';
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext, viewHref } from './overview-context';
 import { useRatingSourceRetryFocus, type RatingRetryOwner } from './subject-rating-retry-focus';
-import {
-  ClassificationAssessmentHandlerContext,
-  ClassificationAssessmentChromeContext,
-  ClassificationAssessmentSection,
-} from './subject-classification-assessment-view';
+import { ClassificationAssessmentSection, ClassificationReaderContext } from './subject-classification-assessment-view';
 import { subjectHref } from '../../subject/subject-href';
 import { sourceObservationHref } from '../catalogue/source-observation/contract';
 import type { SubjectRatingFormHint } from './rating-actions';
@@ -376,8 +372,7 @@ export function RatingEvidence({
   const recovery = useContext(RatingsRecoveryContext);
   const populations = useContext(RatingPopulationsContext);
   const preview = useContext(RatingsPreviewContext);
-  const assessmentHandlers = useContext(ClassificationAssessmentHandlerContext);
-  const assessmentChrome = useContext(ClassificationAssessmentChromeContext);
+  const assessmentChrome = useContext(ClassificationReaderContext);
   const page = useContext(OverviewContext);
   const title = m.subject_ratings({}, options);
   const statistics = sources.statistics.kind === 'ready' ? sources.statistics.value : [];
@@ -435,18 +430,7 @@ export function RatingEvidence({
           <p>{m.rating_public_ordering({}, options)}</p>
         </div>
       </details>
-      {assessmentHandlers && assessmentChrome && control && (
-        <ClassificationAssessmentSection
-          locale={locale}
-          title={assessmentChrome.title || page?.subjectLabel || title}
-          returnTo={assessmentChrome.returnTo}
-          csrfToken={assessmentChrome.csrfToken}
-          statistics={statistics}
-          sourcesHref={sourcesHref}
-          session={control.session}
-          handlers={assessmentHandlers}
-        />
-      )}
+      {control && <ClassificationAssessmentSection subject={subject} locale={locale} />}
     </>
   );
 }

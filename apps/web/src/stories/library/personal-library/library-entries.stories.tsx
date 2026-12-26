@@ -320,7 +320,7 @@ export const SelectedLabelChoice: Story = {
     await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
     const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
     await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
-    await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
+    await userEvent.click(await dialog.findByRole('radio', { name: 'Reading list' }));
     await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
     await expect(await dialog.findByRole('button', { name: m.library_selected_labels_apply() })).toBeEnabled();
   },

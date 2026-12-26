@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useMemo, type ReactNode } from 'react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { SubjectShopEntry } from '../../economy/account-menu-link';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
@@ -10,6 +11,7 @@ import { assetCodeLabel } from '../catalogue/asset-codes';
 import { galleryCopy } from '../catalogue/subject-gallery/copy';
 import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
 import { galleryItemHref, SubjectGallery } from '../catalogue/subject-gallery/view';
+import { suggestedTool } from '../asset-tools/catalogue';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
 import { AssetVersionComparison } from './asset-version-comparison';
@@ -22,7 +24,6 @@ import { PackageDependencies } from './package-dependencies';
 import { CandidateValue } from './scalar-value';
 import { linkClass, linkColor, pageText, type PageLink, type Related, type Subject } from './shared';
 import type { PublicationDefinitions } from './subject-metadata';
-import { withSubjectVisitReturn } from './subject-visit-navigation';
 import { typeExtends } from '@rezics/definitions/contract';
 
 type Identity = {
@@ -136,26 +137,43 @@ export function AssetDiscovery({
   );
 }
 
-type Reading = Identity & { related: Related; reader: Reader; link: PageLink };
+type Reading = Identity & {
+  related: Related;
+  reader: Reader;
+  link: PageLink;
+  viewer: string | null | undefined;
+  readerPreferencesPending: boolean;
+};
 
-function AssetRows({ fields, subject, definitions, related, locale, realm, link }: Reading & { fields: AssetField[] }) {
+function kindLabel({ subject, definitions, locale, realm }: Reading, property: string, content: string) {
+  const label = assetCodeLabel(content, locale);
+  return definitions?.types[subject.type]?.facets?.includes(property) ? (
+    <a
+      className={linkClass + ' ' + linkColor + ' hover:underline'}
+      href={facetHref(locale, realm, property, content, subject.type)}
+    >
+      {label}
+    </a>
+  ) : (
+    label
+  );
+}
+
+function AssetRows(reading: Reading & { fields: AssetField[] }) {
+  const { fields, related, locale, link } = reading;
   return (
     <FactRows>
-      {fields.map(({ property, rows, kind, label }) => (
+      {fields.map(({ property, rows, kind, label, group }) => (
         <FactRow key={property} data-property={property} label={label.text} labelLang={label.lang}>
           {rows.slice(0, 3).map(({ statement, content, qualifiers }) => (
-            <FactValue key={statement.id}>
+            <FactValue
+              key={statement.id}
+              className={
+                group === 'destination' ? '[&_a]:text-destination [&_a]:underline [&_a]:underline-offset-4' : undefined
+              }
+            >
               {kind ? (
-                definitions?.types[subject.type]?.facets?.includes(property) ? (
-                  <a
-                    className={`${linkClass} ${linkColor} hover:underline`}
-                    href={facetHref(locale, realm, property, content, subject.type)}
-                  >
-                    {assetCodeLabel(content, locale)}
-                  </a>
-                ) : (
-                  assetCodeLabel(content, locale)
-                )
+                kindLabel(reading, property, content)
               ) : (
                 <CandidateValue snak={statement} related={related} locale={locale} link={link} />
               )}
@@ -178,7 +196,7 @@ function TechnicalDetails({
   realm: string | undefined;
 }) {
   return (
-    <OverviewSection headingId="asset-technical" title={m.catalogue_technical_details({}, { locale: locale as never })}>
+    <OverviewSection headingId="asset-technical" title={m.asset_reported_details({}, { locale: locale as never })}>
       <FactRows>
         {fields.map(({ label, property, rows, faceted }) => (
           <FactRow key={property} label={label.text} labelLang={label.lang} data-property={property}>
@@ -214,61 +232,257 @@ function TechnicalDetails({
   );
 }
 
-export function AssetOverview({
-  subject,
-  definitions,
-  locale,
-  reader,
-  related,
-  link: Link,
-  returnTo,
-  galleryHref,
-  community,
-  realm,
-  viewer,
-}: Reading & {
-  returnTo: string;
-  galleryHref: string | undefined;
-  community?: ReactNode;
-  viewer: string | null | undefined;
-}) {
-  const link = useMemo<PageLink>(
-    () =>
-      function AssetLink({ href, ...props }) {
-        return (
-          <Link
-            {...props}
-            href={withSubjectVisitReturn(
-              href,
-              returnTo.includes('#') ? returnTo : `${returnTo}#subject-heading`,
-              locale,
-            )}
-          />
-        );
-      },
-    [Link, returnTo, locale],
-  );
-  if (!definitions?.types[subject.type]) return null;
-  const props = { subject, definitions, locale, reader, related, link, realm };
+type AssetReading = Reading & {
+  definitions: PublicationDefinitions;
+  fields: AssetField[];
+  technical: TechnicalField[];
+  components: AssetField[];
+  reuse: boolean;
+  inspect: 'asset' | 'components' | undefined;
+};
+
+export function projectAsset(props: Reading): AssetReading | undefined {
+  const { subject, definitions, related, locale, reader } = props;
+  if (!definitions?.types[subject.type]) return;
   const fields = assetFields(subject, related, definitions, locale, reader);
-  const technical = assetTechnicalFields(subject, definitions, locale, reader);
-  const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
+  const components = fields.filter(
+    ({ property }) =>
+      property === 'rezics:includesAsset' ||
+      (subject.type === 'rezics:CreativeAsset' && property === 'rezics:usesAsset'),
+  );
+
+  return {
+    ...props,
+    definitions,
+    fields,
+    technical: assetTechnicalFields(subject, definitions, locale, reader),
+    components,
+    reuse: fields.some(({ property }) =>
+      [
+        'rezics:hasFile',
+        'schema:contentUrl',
+        'rezics:licenseName',
+        'schema:license',
+        'schema:acquireLicensePage',
+      ].includes(property),
+    ),
+    inspect:
+      subject.type === 'rezics:CreativeAsset' || subject.type === 'rezics:AssetVersion'
+        ? 'asset'
+        : components.length
+          ? 'components'
+          : undefined,
+  };
+}
+
+function AssetLinks({ field, reading }: { field: AssetField; reading: Reading }) {
+  const { locale, related, link } = reading;
+  const { property, rows } = field;
+  const label =
+    property === 'rezics:hasFile'
+      ? { text: m.asset_linked_files({}, { locale: locale as never }), lang: locale }
+      : field.label;
+  const component = ({ statement, qualifiers }: AssetField['rows'][number]) => (
+    <div
+      key={statement.id}
+      className="relative flex min-w-0 flex-wrap items-center gap-x-1 font-medium [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:inline-block [&_a]:min-h-11 [&_a]:content-center [&_a]:text-destination [&_a]:hover:underline"
+    >
+      <CandidateValue snak={statement} related={related} locale={locale} link={link} />
+      {!!qualifiers.length && <bdi>{qualifiers.join(' · ')}</bdi>}
+      {rows.length === 1 && (
+        <ArrowRight aria-hidden className="pointer-events-none size-4 text-destination rtl:rotate-180" />
+      )}
+    </div>
+  );
+  return (
+    <div
+      data-property={property}
+      className="flex min-w-0 text-sm flex-wrap items-center gap-x-4 border-t pt-2 wrap-anywhere"
+    >
+      <span className="text-muted-foreground" lang={label.lang}>
+        {label.text}
+      </span>
+      {rows.slice(0, 3).map(component)}
+      {rows.length > 3 && (
+        <details className="min-w-0">
+          <NativeDisclosureSummary className="py-3">
+            {m.disclosure_show_more({}, { locale: locale as never })}
+          </NativeDisclosureSummary>
+          {rows.slice(3).map(component)}
+        </details>
+      )}
+    </div>
+  );
+}
+
+export function AssetLead({ reading, showOverview }: { reading: AssetReading; showOverview?: () => void }) {
+  const { subject, locale, fields, technical, viewer, reader, components } = reading;
+  const asset = reading.inspect === 'asset';
+  if (!reading.inspect) return null;
+  const options = { locale: locale as never };
+  const kind = fields.find((field) => field.kind)?.rows[0]?.content;
   const formats =
     fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
+  const tool = asset && suggestedTool(kind, formats);
+  const settings = previewSettings(technical);
+  const facts = fields.filter((field) => field.group === 'fact');
+  const licence = fields.find(
+    (field) => field.property === 'schema:license' || field.property === 'rezics:licenseName',
+  );
+  return (
+    <div data-slot="asset-lead" className="min-w-0 space-y-2 text-sm lg:pb-2">
+      {(facts.length > 0 || asset) && (
+        <div className="min-w-0 font-medium wrap-anywhere">
+          {facts.map(({ property, rows, kind, label }, index) => (
+            <span key={property}>
+              {index > 0 && ' · '}
+              {property === 'rezics:versionLabel' && <span lang={label.lang}>{label.text} </span>}
+              {rows.slice(0, 3).map(({ content, statement }, i) => (
+                <bdi key={statement.id}>
+                  {i > 0 && ', '}
+                  {kind ? kindLabel(reading, property, content) : content}
+                </bdi>
+              ))}
+            </span>
+          ))}
+          {licence?.property === 'schema:license' && (
+            <span lang={licence.label.lang}>
+              {facts.length > 0 && ' · '}
+              {licence.label.text}
+            </span>
+          )}
+          {asset && !licence && (
+            <span className="text-muted-foreground">
+              {facts.length > 0 && ' · '}
+              {m.asset_licence_missing({}, options)}
+            </span>
+          )}
+        </div>
+      )}
+      {(reading.reuse || asset) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {reading.reuse && (
+            <Button
+              type="button"
+              className="h-auto min-h-11 min-w-0 max-w-full flex-auto whitespace-normal wrap-anywhere sm:flex-none"
+              onClick={() => {
+                showOverview?.();
+                requestAnimationFrame(() => {
+                  const target = document.getElementById('asset-overview-title');
+                  target?.focus({ preventScroll: true });
+                  target?.scrollIntoView({ block: 'start' });
+                });
+              }}
+            >
+              {m.subject_asset_reuse({}, options)}
+              <ArrowDown aria-hidden />
+            </Button>
+          )}
+          {asset && !reading.readerPreferencesPending && (
+            <AssetVersionComparison
+              key={JSON.stringify([reader.spoilerLevel, reader.suitability])}
+              kind={kind}
+              {...reading}
+            />
+          )}
+          {tool && (
+            <AssetToolEntry
+              key={JSON.stringify([
+                subject.id,
+                subject.revision,
+                subject.context,
+                subject.release,
+                reading.realm,
+                viewer,
+                locale,
+                tool,
+                settings,
+              ])}
+              locale={locale}
+              tool={tool}
+              settings={settings}
+            />
+          )}
+        </div>
+      )}
+      {components.map((field) => (
+        <AssetLinks key={field.property} field={field} reading={reading} />
+      ))}
+    </div>
+  );
+}
+
+export function AssetOverview({
+  reading,
+  galleryHref,
+  lead,
+}: {
+  reading: AssetReading;
+  galleryHref: string | undefined;
+  lead: boolean;
+}) {
+  const { subject, definitions, locale, reader, related, realm, fields, technical, components } = reading;
+  const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
   const requirements = fields.find((field) => field.property === 'rezics:requires');
   const preview = projectSubjectGallery({ subject, related, definitions, locale, reader });
-  const compact = fields.filter((field) => field.group !== 'connection' && field.property !== 'schema:contentUrl');
-  const connections = fields.filter((field) => field.group === 'connection' && field !== requirements);
-  const rights = fields.some(({ property }) =>
-    ['schema:license', 'rezics:licenseName', 'schema:contentUrl', 'schema:acquireLicensePage'].includes(property),
+  const files = fields.find((field) => field.property === 'rezics:hasFile');
+  // The lead already shows the kind, version and formats. Keep linked Files separate from the version's terms.
+  const compact = fields.filter(
+    (field) =>
+      (field.group === 'destination' && field.property !== 'schema:contentUrl') ||
+      (field.group === 'fact' && (!reading.inspect || field.property === 'rezics:licenseName')),
   );
+  const connections = fields.filter(
+    (field) => field.group === 'connection' && field !== requirements && !components.includes(field) && field !== files,
+  );
+  const identity = pageText(subject.labels, locale);
   const options = { locale: locale as never };
-  const asset = ['rezics:CreativeAsset', 'rezics:AssetVersion'].includes(subject.type);
   const packageSubject = ['rezics:Package', 'rezics:PackageRelease'].includes(subject.type);
-  const facts = rights || compact.length > 0;
+  const facts = reading.reuse || compact.length > 0;
   const relatedDetails = technical.length > 0 || connections.length > 0 || packageSubject;
   return (
     <div data-slot="asset-overview" className="min-w-0 space-y-8">
+      {!lead && <AssetLead reading={reading} />}
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-7',
+          facts && relatedDetails && 'lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-10',
+        )}
+      >
+        {facts && (
+          <div className="min-w-0 space-y-6">
+            <OverviewSection
+              title={!reading.reuse ? m.subject_details({}, options) : m.subject_asset_reuse({}, options)}
+              headingId="asset-overview-title"
+              headingProps={{ tabIndex: -1 }}
+              headingClassName="scroll-mt-32"
+            >
+              {reading.reuse && identity.text && (
+                <p className="font-medium wrap-anywhere" lang={identity.lang}>
+                  <bdi>{identity.text}</bdi>
+                </p>
+              )}
+              {compact.length > 0 && <AssetRows {...reading} fields={compact} />}
+              {reading.reuse && (
+                <p className="max-w-prose text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>
+              )}
+              {files && <AssetLinks field={files} reading={reading} />}
+            </OverviewSection>
+            <CatalogueFileSources {...reading} />
+          </div>
+        )}
+        {relatedDetails && (
+          <div className="min-w-0 space-y-6">
+            {packageSubject && <PackageDependencies {...reading} field={requirements} />}
+            {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
+            {connections.length > 0 && (
+              <OverviewSection headingId="asset-relations" title={m.subject_relations({}, options)}>
+                <AssetRows {...reading} fields={connections} />
+              </OverviewSection>
+            )}
+          </div>
+        )}
+      </div>
       {preview.length > 0 && (
         <SubjectGallery
           subject={subject}
@@ -291,66 +505,8 @@ export function AssetOverview({
           )}
         />
       )}
-      <div
-        className={cn(
-          'grid min-w-0 items-start gap-7',
-          facts && relatedDetails && 'lg:grid-cols-[minmax(0,1.5fr)_minmax(18rem,1fr)] lg:gap-10',
-        )}
-      >
-        {facts && (
-          <div className="min-w-0 space-y-6">
-            <OverviewSection
-              title={
-                subject.type === 'rezics:GameElement'
-                  ? m.subject_details({}, options)
-                  : m.subject_asset_reuse({}, options)
-              }
-              headingId="asset-overview-title"
-            >
-              {compact.length > 0 && <AssetRows {...props} fields={compact} />}
-              {rights && (
-                <p className="max-w-prose text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>
-              )}
-            </OverviewSection>
-            <CatalogueFileSources {...props} viewer={viewer} />
-          </div>
-        )}
-        {relatedDetails && (
-          <div className="min-w-0 space-y-6">
-            {packageSubject && <PackageDependencies {...props} field={requirements} viewer={viewer} />}
-            {technical.length > 0 && <TechnicalDetails fields={technical} locale={locale} realm={realm} />}
-            {connections.length > 0 && (
-              <OverviewSection headingId="asset-relations" title={m.subject_relations({}, options)}>
-                <AssetRows {...props} fields={connections} />
-              </OverviewSection>
-            )}
-          </div>
-        )}
-      </div>
-      {asset && (
-        <>
-          <AssetToolEntry
-            key={JSON.stringify([
-              subject.id,
-              subject.revision,
-              subject.context,
-              subject.release,
-              viewer,
-              reader.spoilerLevel,
-              reader.suitability,
-              locale,
-            ])}
-            locale={locale}
-            kind={kind}
-            formats={formats}
-            settings={previewSettings(technical)}
-          />
-          <AssetVersionComparison {...props} viewer={viewer} />
-        </>
-      )}
-      {packageSubject && <PackagePlan {...props} viewer={viewer} />}
-      <AssetDiscovery {...props} assetKind={kind} viewer={viewer} />
-      {community}
+      {packageSubject && <PackagePlan {...reading} />}
+      <AssetDiscovery {...reading} assetKind={kind} />
     </div>
   );
 }

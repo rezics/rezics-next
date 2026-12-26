@@ -10,10 +10,13 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
+import { editionCues } from '../features/pages/catalogue-list-context/editions';
+import { catalogueText } from '../features/pages/catalogue-list-context/model';
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/contract';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
@@ -143,7 +146,7 @@ function highlight(reason: MatchReason) {
   for (const span of reason.spans) {
     if (offset < span.start) pieces.push(reason.text.slice(offset, span.start));
     pieces.push(
-      <mark key={`${span.start}:${span.end}`} className="rounded-sm bg-primary/20 font-medium text-foreground">
+      <mark key={`${span.start}:${span.end}`} className="bg-transparent font-bold text-foreground">
         {reason.text.slice(span.start, span.end)}
       </mark>,
     );
@@ -199,21 +202,72 @@ function MatchReasons({
   );
 }
 
+function resultDescription(hit: ResultHit, locale: string) {
+  const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
+  return selected ? { text: selected.value, lang: selected.language } : localizedLabel(hit.descriptions ?? {}, locale);
+}
+
 /** Compare only the labels a reader actually sees in this window. Never merge hits by name. */
-export function repeatedResultTitles(titles: readonly string[]) {
+export function resultTitles(
+  hits: readonly ResultHit[],
+  presentation: Pick<ResultPresentation, 'locale' | 'yearProperties' | 'factDefinitions' | 'listPresentationFor'>,
+) {
+  const { locale, yearProperties } = presentation;
   const seen = new Set<string>();
   const repeated = new Set<string>();
-  for (const title of titles) {
-    if (title && seen.has(title)) repeated.add(title);
+  const editions = [];
+  const books = [];
+  for (const hit of hits) {
+    const label = localizedLabel(hit.labels, locale);
+    const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
+    if (seen.has(title)) repeated.add(title);
     seen.add(title);
+    if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
+    const date = resultDateFact(hit.facts, yearProperties)?.date;
+    const description = resultDescription(hit, locale);
+    if (hit.type === 'schema:Book') {
+      const preview = resultPreview(hit, title, presentation);
+      const authors = preview.facts.filter((fact) => fact.property === 'schema:author' && fact.id);
+      const publication = date
+        ? releaseDateText(date, locale)
+        : preview.facts.find((fact) => fact.property === 'schema:datePublished')?.text;
+      const credit = metaText([...authors.map((author) => author.text), publication]);
+      const note = description.text.trim();
+      books.push({ id: hit.id, title, credit, preview, note: note && note !== title ? catalogueText(note) : '' });
+      continue;
+    }
+    editions.push({
+      id: hit.id,
+      title,
+      date: date && releaseDateText(date, locale),
+      description: (description.lang ?? locale) === (label.lang ?? locale) ? description.text : undefined,
+    });
   }
-  return repeated;
+  const peers = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.title, book.credit],
+  );
+  const tied = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.title, book.credit, book.note],
+  );
+  const works = new Map(
+    books.map(({ id, credit, preview, note }) => {
+      const matches = tied.get(id);
+      const short = matches ? shortenIdentifier(id, matches) : undefined;
+      const cue = metaText([credit, !matches && (!credit || peers.has(id)) && note, short]);
+      return [id, { preview, cue, short }] as const;
+    }),
+  );
+  return { repeated, editions: editionCues(editions), works };
 }
 
 /** Supplies localized subject data and destinations to the shared Search result layout. */
 export function ResultRow({
   as = 'li',
-  repeatedTitles,
+  titles,
   librarySignedIn,
   scopeType,
   entry,
@@ -226,7 +280,7 @@ export function ResultRow({
   listPresentationFor,
   subjectHrefFor,
 }: ResultPresentation & {
-  repeatedTitles?: ReadonlySet<string>;
+  titles?: ReturnType<typeof resultTitles>;
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
   hit: ResultHit;
   as?: 'li' | 'div';
@@ -238,15 +292,26 @@ export function ResultRow({
   const subjectLink =
     subjectHrefFor?.({ id: hit.id, label: title }) ?? subjectHref({ id: hit.id, label: title }, locale).href;
   const typeName = localizedLabel(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
-  const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
-  const description = selected
-    ? { text: selected.value, lang: selected.language }
-    : localizedLabel(hit.descriptions ?? {}, locale);
+  const description = resultDescription(hit, locale);
   const dateFact = resultDateFact(hit.facts, yearProperties);
   const date = dateFact?.date;
   const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
-  const distinguish = repeatedTitles?.has(title) && Boolean(typeName.text || date);
-  const rowType = !distinguish && scopeType === hit.type ? { text: '' } : typeName;
+  const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
+  const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
+  const repeated = titles?.repeated.has(title);
+  const rowType = scopeType === hit.type && (!repeated || book) ? { text: '' } : typeName;
+  const short = book?.short ?? edition?.short;
+  const distinguish = repeated && Boolean(rowType.text || (!book && (date || short)));
+  const choice = repeated
+    ? metaText([
+        title,
+        rowType.text,
+        book?.cue,
+        !book && date && releaseDateText(date, locale),
+        edition?.cue,
+        edition?.short,
+      ])
+    : undefined;
   const identity = (
     <SubjectMeta
       className="min-w-0"
@@ -258,12 +323,14 @@ export function ResultRow({
     />
   );
   const cover = coverOf(hit.summary);
-  const { subject, listPresentation, facts } = resultPreview(hit, title, {
-    locale,
-    yearProperties,
-    factDefinitions,
-    listPresentationFor,
-  });
+  const { subject, listPresentation, facts } =
+    book?.preview ??
+    resultPreview(hit, title, {
+      locale,
+      yearProperties,
+      factDefinitions,
+      listPresentationFor,
+    });
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
   const pickedAliases = pickResultAliases(hit.aliases, locale);
   const aliasLanguage = pickedAliases?.language;
@@ -297,15 +364,14 @@ export function ResultRow({
     <SearchResultRow
       as={as}
       title={titleMatch ? highlight(titleMatch) : title}
-      titleLabel={
-        distinguish
-          ? metaText([title, typeName.text, date && releaseDateText(date, locale)])
-          : titleMatch
-            ? title
-            : undefined
-      }
+      titleLabel={choice ?? (titleMatch ? title : undefined)}
       titleContext={
-        distinguish ? <div className="mb-1 text-sm font-medium text-muted-foreground">{identity}</div> : null
+        distinguish ? (
+          <div className="mb-1 text-sm font-medium text-muted-foreground">
+            {identity}
+            {short && <bdi className={rowType.text || date ? 'ms-2' : undefined}>{short}</bdi>}
+          </div>
+        ) : null
       }
       titleLang={label.lang}
       href={subjectLink}
@@ -324,10 +390,14 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        (!distinguish && (rowType.text || date !== undefined)) || details || aliases?.length || facts.length > 0 ? (
+        (!distinguish && (rowType.text || date !== undefined || short)) ||
+        details ||
+        aliases?.length ||
+        facts.length > 0 ? (
           <>
             <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
               {!distinguish && identity}
+              {!distinguish && short && <bdi>{short}</bdi>}
               {details?.(
                 <div className="flex min-w-0 items-center gap-3 border-b pb-3">
                   {cover && <div className="w-16 shrink-0">{artwork}</div>}
@@ -425,7 +495,7 @@ export function ResultRow({
             {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
             {work && librarySignedIn !== undefined ? (
               <WorkLibraryAction
-                title={title}
+                title={choice ?? title}
                 href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
                 locale={locale}
                 signedIn={librarySignedIn}
@@ -444,14 +514,14 @@ export function ResultList({
   analysis,
   ...presentation
 }: ResultPresentation & { hits: readonly ResultHit[]; analysis?: boolean }) {
-  const repeatedTitles = repeatedResultTitles(hits.map((hit) => localizedLabel(hit.labels, presentation.locale).text));
+  const titles = resultTitles(hits, presentation);
   return (
     <>
       {analysis && <ResultAnalysis hits={hits} {...presentation} />}
       <ul role="list" className="space-y-1">
         {hits.map((hit) => (
           <li key={`${hit.type}:${hit.id}`} tabIndex={-1} data-search-hit={hit.id}>
-            <ResultRow hit={hit} {...presentation} as="div" repeatedTitles={repeatedTitles} />
+            <ResultRow hit={hit} {...presentation} as="div" titles={titles} />
           </li>
         ))}
       </ul>

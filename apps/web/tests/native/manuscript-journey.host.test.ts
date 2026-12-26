@@ -81,8 +81,14 @@ async function publishOpening(page: Page, id: string) {
   await button(page, 'Book opening').click();
   await button(editor(page), 'Review visibility').click();
   await button(editor(page), 'Publish opening').click();
-  await editor(page).getByText('The opening is public. Withdraw it before editing.', { exact: true }).waitFor();
-  expect(await read<ManuscriptView>(`${documents(id)}/${id}`)).toMatchObject({ visibility: 'published' });
+  await button(editor(page), 'Hide entire book…').waitFor();
+  const head = await read<ManuscriptView>(`${documents(id)}/${id}`);
+  expect(head).toMatchObject({ visibility: 'published', publishedRevisionId: head.revisionId, openingChanged: false });
+  expect(await read(`${catalogue(id)}/opening`, 'anonymous')).toMatchObject({
+    revisionId: head.revisionId,
+    title: head.title,
+    sha256: head.sha256,
+  });
   expect((await fixture.stack.kernel(catalogue(id))).status, 'The opening alone has no release').toBe(404);
   await openBook(page).click();
   await button(page, 'New chapter').waitFor();
@@ -214,7 +220,6 @@ nativeTest(
       await button(previous, 'Inspect version').click();
       await editor(page).getByRole('article').getByText(paragraph, { exact: true }).waitFor();
 
-      const linked = await linkWork(opening);
       await button(editor(page), 'Return to draft changes').click();
       await page.getByRole('link', { name: 'Open full outline', exact: true }).click();
       await newChapter(page, omitted, [omittedText]);
@@ -278,7 +283,7 @@ nativeTest(
         ['POST', documents(id), null, 201, true],
         ['PUT', path, JSON.stringify(revisionId), 200, true],
         ['POST', documents(id), null, 201, true],
-        ['PUT', `/v1/manuscripts/${id}/visibility`, JSON.stringify(linked.revisionId), 200, true],
+        ['PUT', `/v1/manuscripts/${id}/visibility`, JSON.stringify(opening.revisionId), 200, true],
       ]);
       expect(paths.filter((path) => path === `${catalogue(id)}:publish`)).toHaveLength(1);
       const link = region.getByRole('link', { name: `Read “${title}”` });
@@ -293,6 +298,29 @@ nativeTest(
         privateText: [replacement, workingTitle, omitted, omittedText],
       };
       await checkPublicLink(fixture, href, chapter, newer);
+
+      // Add the first Subject to an already released Book. The body digest alone cannot distinguish the two.
+      const openingPath = `${documents(id)}/${id}`;
+      const publicPath = `${catalogue(id)}/opening`;
+      const publicOpening = await read<ManuscriptView>(openingPath);
+      const linked = await linkWork(publicOpening);
+      expect(linked.sha256).toBe(publicOpening.sha256);
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await hydrate(page);
+      await button(page, 'Book opening').click();
+      await button(editor(page), 'Review opening update').click();
+      expect(await read(publicPath, 'bob')).toMatchObject({ revisionId: publicOpening.revisionId, subjectIds: [] });
+      expect((await stack.kernel(openingPath, {}, 'bob')).status).toBe(404);
+      expect(await read(`${catalogue(id)}/children`, 'bob')).toMatchObject({ revisionId: release, items });
+      await button(editor(page), 'Publish updated opening').click();
+      await editor(page).getByText('The reviewed revision was published.', { exact: true }).waitFor();
+      const switched = await read<ManuscriptView>(openingPath);
+      expect(switched.revisionId).not.toBe(linked.revisionId);
+      expect(await read(publicPath, 'bob')).toMatchObject({
+        revisionId: switched.revisionId,
+        subjectIds: [fixture.book.id],
+      });
+      expect(await read(`${catalogue(id)}/children`, 'bob')).toMatchObject({ revisionId: release, items });
       await resumeChapter(fixture, chapter);
     } finally {
       await author.context.close();

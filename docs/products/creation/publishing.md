@@ -1,6 +1,6 @@
 ---
 title: "Book publishing"
-description: "Release a book opening and selected chapters, correct a published chapter or withdraw access."
+description: "Publish selected chapters, correct an opening privately and choose when readers see the update."
 ---
 
 You can publish an introduction while chapter one is still a private draft. Readers can
@@ -20,15 +20,35 @@ and serialized novels hosted in REZICS.
    to check the result. Keep the review open if confirmation is interrupted so you can retry
    the same operation.
 
-## Correct or withdraw a release
+## Correct the opening
+
+In **Book opening**, edit the title, introduction or Subject references and choose **Save draft**.
+You can add the first Subject after chapters are already public. Readers keep the published opening
+and chapters at the same addresses. The reader link lets you check what they see.
+
+Choose **Review opening update** to compare the published version with your saved draft.
+**Publish updated opening** makes the correction public without releasing any chapters.
+To start again from the published version, choose **Discard changes…** and confirm.
+Your previous draft stays in **Version history**.
+
+If the result is unknown, keep the review open and retry the same operation. If Studio says the saved
+version changed, reopen the book and check the latest draft before making another decision.
+
+## Correct a chapter
 
 Save the correction, choose **Review outline change**, then **Use this version in the
 outline**. This updates the selected placement. To show the correction to readers, review
 and publish the next release. Check **Publication history** to find an earlier release.
 
-To edit a published opening, withdraw the opening first. This suspends public access to
-the opening and chapters while preserving your drafts and releases. Publishing the opening
-again can make earlier releases accessible.
+## Hide the entire book or withdraw a chapter release
+
+- In **Book opening**, choose **Hide entire book…**. Check the published title, which may differ
+  from the one in your draft. **Hide book and all releases** stops access to the opening and
+  every chapter, even from old links. Your draft and releases stay saved. Publishing the
+  opening again can restore access.
+- In **Prepare and publish**, choose **Withdraw current chapter release…** to remove the current
+  contents from discovery. Review the listed chapters and confirm. The opening keeps its
+  visibility. Existing chapter links still depend on current access.
 
 ## Include an existing Post
 

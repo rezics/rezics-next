@@ -5,7 +5,11 @@ import { compileFilter } from '../../src/search/filter.ts';
 import { subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import type { PublicFilterConsumerJob } from '../../src/search/public-filter-consumer-contract.ts';
-import { createReleasedDiscoveryFixture, discoveryStatement } from '../support/released-discovery.ts';
+import {
+  createReleasedDiscoveryFixture,
+  discoveryStatement,
+  type ReleasedDiscoveryFixture,
+} from '../support/released-discovery.ts';
 import { observeComposedWarmup } from './support/composed-page-cost.ts';
 
 const property = 'schema:duration';
@@ -17,11 +21,60 @@ function scaledInteger(amount: string): bigint {
   return BigInt(whole! + fraction.padEnd(1, '0'));
 }
 
+async function reportedChapters(fixture: ReleasedDiscoveryFixture, name: string) {
+  const property = 'rezics:chapterCount';
+  const count = (amount: number) => discoveryStatement(property, { amount: `+${amount}`, unit: '1' });
+  const include = await fixture.createSubject('skos:Concept', 'Ferries');
+  const omit = await fixture.createSubject('skos:Concept', 'Ghosts');
+  const work = (label: string, amount?: number, tags = [include]) =>
+    fixture.createSubject('schema:Book', `${name} ${label}`, {
+      ...(tags.length ? { 'schema:keywords': tags.map(({ id }) => discoveryStatement('schema:keywords', id)) } : {}),
+      ...(amount === undefined ? {} : { [property]: [count(amount)] }),
+    });
+  const lower = await work('Lower', 99);
+  const edge = await work('Edge', 100);
+  const higher = await work('Higher', 101);
+  const zero = await work('Zero', 0);
+  const excluded = await work('Excluded', 101, [include, omit]);
+  const other = await work('Untagged', 101, []);
+  const serial = await work('Serial');
+  const edition = (language: string, chapters: number) =>
+    fixture.createSubject('bf:Instance', `${name} Serial ${language}`, {
+      'schema:exampleOfWork': [discoveryStatement('schema:exampleOfWork', serial.id)],
+      'schema:inLanguage': [discoveryStatement('schema:inLanguage', language)],
+      [property]: [count(chapters)],
+    });
+  const english = await edition('en', 101);
+  const french = await edition('fr', 99);
+  const books = { type: { in: ['schema:Book'] } };
+  const editions = { type: { in: ['bf:Instance'] } };
+  const tag = (id: string) => ({ statement: { property: 'schema:keywords', in: [id] } });
+  const threshold: FilterDocument = { statement: { property, range: { type: 'quantity', unit: '1', gte: '100' } } };
+  const exactZero: FilterDocument = {
+    statement: { property, range: { type: 'quantity', unit: '1', gte: '0', lte: '0' } },
+  };
+  const inFrench = { statement: { property: 'schema:inLanguage', in: ['fr'] } };
+  // Keep a positive French control. A missing work total cannot borrow the English edition's count.
+  const cases: [FilterDocument[], Record<string, string>][] = [
+    [[books, threshold, tag(include.id), { not: tag(omit.id) }], { [edge.id]: '100', [higher.id]: '101' }],
+    [[books, exactZero], { [zero.id]: '0' }],
+    [[editions, threshold], { [english.id]: '101' }],
+    [[editions, inFrench], { [french.id]: '99' }],
+    [[editions, inFrench, threshold], {}],
+  ];
+  return {
+    subjects: [include, omit, lower, edge, higher, zero, excluded, other, serial, english, french],
+    query: { property, unit: '1', text: JSON.stringify(name) },
+    cases,
+  };
+}
+
 test('mounted exact quantities retain candidate recall and lossless response amounts', async () => {
   expect(new Set(points.slice(0, 3).map(Number)).size).toBe(1);
-  const marker = `quantityoracle${randomUUID()
+  const suffix = randomUUID()
     .replaceAll('-', '')
-    .replace(/[0-9]/g, (digit) => 'ghijklmnop'[Number(digit)]!)}`;
+    .replace(/[0-9]/g, (digit) => 'ghijklmnop'[Number(digit)]!);
+  const marker = `quantityoracle${suffix}`;
   const text = JSON.stringify(marker);
   const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native', searchWorker: 'owned-child' });
   try {
@@ -39,10 +92,11 @@ test('mounted exact quantities retain candidate recall and lossless response amo
         }),
       );
     }
+    const chapters = await reportedChapters(fixture, `chaptersoracle${suffix}`);
     const search = createOpenSearch(process.env.OPENSEARCH_URL!);
     const prefix = native.indexPrefix;
     try {
-      await native.converge(created, Date.now() + 240_000);
+      await native.converge([...created, ...chapters.subjects], Date.now() + 240_000);
     } catch (error) {
       const observed = await subjectGenerations(search, prefix);
       console.error('Exact quantity catalogue readiness', observed);
@@ -53,12 +107,12 @@ test('mounted exact quantities retain candidate recall and lossless response amo
     const index = subjectIndexName(prefix, active);
     const ids = created.map(({ id }) => id);
 
-    const ready = async (filter: FilterDocument, discovery: boolean) => {
+    const ready = async (filter: FilterDocument, discovery: boolean, query = { text, property, unit }) => {
       const deadline = Date.now() + 35_000;
       const catalogueStages = new Set<string>();
       let repair: PublicFilterConsumerJob | undefined;
       if (discovery) discoveryStages.clear();
-      const body = { text, filter, properties: [property], sort: 'id', limit: 10 };
+      const body = { text: query.text, filter, properties: [query.property], sort: 'id', limit: 10 };
       async function readDiscovery() {
         const result = await fetch(new URL('/v1/subjects:search', origin), {
           method: 'POST',
@@ -86,12 +140,14 @@ test('mounted exact quantities retain candidate recall and lossless response amo
           const controls = discovery
             ? undefined
             : await Promise.all(
-                [undefined, { statement: { property, range: { unit, gte: 0 } } }].map(async (control) => {
-                  const { value, stages } = await observeComposedWarmup(() =>
-                    fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...body, filter: control }),
-                  );
-                  return { status: value.status, code: value.body.code, stages };
-                }),
+                [undefined, { statement: { property: query.property, range: { unit: query.unit, gte: 0 } } }].map(
+                  async (control) => {
+                    const { value, stages } = await observeComposedWarmup(() =>
+                      fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...body, filter: control }),
+                    );
+                    return { status: value.status, code: value.body.code, stages };
+                  },
+                ),
               );
           throw new Error(
             `Exact quantity ${discovery ? 'Discovery' : 'Catalogue'} read failed: ${JSON.stringify({
@@ -167,6 +223,13 @@ test('mounted exact quantities retain candidate recall and lossless response amo
       }
     }
     if (failures.length) throw new AggregateError(failures, 'Exact quantity wire outcomes');
+    for (const [and, expected] of chapters.cases) {
+      const { body } = await ready({ and }, true, chapters.query);
+      const hits = body.hits as { key: { id: string }; facts?: Record<string, unknown> }[];
+      expect(hits.map(({ key }) => key.id).sort(), JSON.stringify(and)).toEqual(Object.keys(expected).sort());
+      for (const { key, facts } of hits)
+        expect(facts?.[chapters.query.property]).toEqual([{ kind: 'quantity', amount: expected[key.id], unit: '1' }]);
+    }
   } finally {
     await fixture.close();
   }

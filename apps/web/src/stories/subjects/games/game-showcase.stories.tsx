@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -400,9 +401,41 @@ export const ReusableLantern: Story = {
     docs: {
       description: {
         story:
-          'Inspect the exact asset version, its gallery and its declared licence. Follow the model, game element and visual effect links. The publisher and its external destinations are fictional.',
+          'Compare versions 1.2 and 1.1. Files and reuse links to the separate GLB record and lists the published glTF location. Preview local file starts with an empty picker. All external destinations are fictional.',
       },
     },
+  },
+};
+
+export const RecoverLocalModel: Story = {
+  name: 'Recover a second local model and return to the version',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'lantern' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const [lighthouse, sailboat] = localModels();
+    const preview = await page.findByRole('button', { name: m.asset_tool_preview() }, { timeout: 15_000 });
+    await userEvent.click(preview);
+    const dialog = within(await body.findByRole('dialog', { name: m.asset_tool_model() }));
+    await expect(dialog.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), lighthouse);
+    const measurements = await dialog.findByText('192', { selector: 'dd' }, { timeout: 15_000 });
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_compare() }));
+    const first = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' A' }));
+    const second = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' B' }));
+    const picker = second.getByLabelText(m.asset_tool_file());
+    await expect(second.queryByText(m.asset_tool_sample())).toBeNull();
+    await userEvent.upload(picker, incompleteModel());
+    await expect(await second.findByRole('alert')).toHaveTextContent(m.asset_model_invalid());
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.upload(picker, sailboat);
+    await expect(await second.findByText('48', { selector: 'dd' }, { timeout: 15_000 })).toBeVisible();
+    await expect(first.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_single() }));
+    await expect(dialog.getByText('192', { selector: 'dd' })).toBe(measurements);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(preview).toHaveFocus());
   },
 };
 
@@ -475,7 +508,52 @@ export const Releases: Story = {
 };
 export const VideoWork: Story = { args: { entry: 'trailer' } };
 export const VideoWithoutDelivery: Story = { args: { entry: 'opening' } };
-export const IndependentArtwork: Story = { args: { entry: 'artwork' } };
+export const IndependentArtwork: Story = {
+  name: 'Independent illustration and its component model',
+  args: { entry: 'artwork' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check the illustration’s own versions first. It has no reported licence or visible versions. Follow the lantern component to find its two versions and separate terms.',
+      },
+    },
+  },
+};
+export const ComponentVersionScope: Story = {
+  name: 'Follow a component before comparing its versions',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'artwork' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const label = (id: string) => gameSummary(id, getLocale()).label.value;
+    const wait = { timeout: 15_000 };
+    const artwork = await page.findByRole('button', { name: m.asset_versions_art() }, wait);
+    await userEvent.click(artwork);
+    const sheet = within(await body.findByRole('dialog', { name: m.asset_versions_art() }));
+    await expect(await sheet.findByText(m.asset_versions_unlisted(), {}, wait)).toBeVisible();
+    await expect(sheet.getByText(label(gameId(933)))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(artwork).toHaveFocus());
+
+    const lead = within(canvasElement.querySelector<HTMLElement>('[data-slot="asset-lead"]')!);
+    await userEvent.click(lead.getByRole('link', { name: label(lanternVersion.id) }));
+    const model = await page.findByRole('button', { name: m.asset_versions_model() }, wait);
+    await userEvent.click(model);
+    const comparison = within(await body.findByRole('dialog', { name: m.asset_versions_model() }));
+    await expect(await comparison.findByRole('link', { name: label(gameId(414)) }, wait)).toBeVisible();
+    await expect(comparison.getByText(label(lanternVersion.id))).toHaveAttribute('aria-current', 'page');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(model).toHaveFocus());
+
+    await userEvent.click(page.getByRole('button', { name: m.subject_asset_reuse() }));
+    const evidence = within(page.getByRole('region', { name: m.subject_asset_reuse() }));
+    await waitFor(() => expect(evidence.getByRole('heading')).toHaveFocus());
+    await expect(evidence.getByRole('link', { name: label(gameId(415)) })).toBeVisible();
+  },
+};
+
 export const GalleryArtwork: Story = {
   args: { view: 'gallery', media: gameSubjectMap.get(game.id)!.statements['rezics:galleryArtwork']![0]!.id },
 };

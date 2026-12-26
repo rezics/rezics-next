@@ -138,6 +138,16 @@ import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
+import { BookCriteria, MoreFilters, countRangeLabel, tagLabels, useBookTagLabels } from './book-criteria';
+import {
+  bookConditions,
+  bookCriteriaType,
+  bookFields,
+  isBookCount,
+  isBookCountRange,
+  plainBookSearch,
+} from './book-criteria-model';
+import { conditionTreeCanSubmit } from './condition-tree-edit';
 import { useConditionComposition } from './condition-composition';
 function conditionEntityLookupContext(
   data: SearchPageData | undefined,
@@ -589,6 +599,34 @@ export function SearchPage({
     setDraft(createFilterDraft(stateKey, baseline));
   }
   const draftFacets = draft.facets ?? {};
+  const publicCatalogue =
+    (standalone || !!localEditor) && !currentScope && !searchRequiresCurrentReader(committedState);
+  const bookType = publicCatalogue ? bookCriteriaType(committedState) : undefined;
+  const plainBook =
+    standalone && bookType && data?.recovery?.status === 'closed' ? plainBookSearch(committedState) : undefined;
+  const appliedBookTags = bookConditions(bookType === 'schema:Book' ? committedState.condition : undefined);
+  const fields =
+    publicCatalogue &&
+    statementRefinementAvailable &&
+    !presentationPending &&
+    (!data?.recovery || data.recovery.status === 'ready')
+      ? bookFields(
+          bookCriteriaType({ type: draft.type, facets: draftFacets, kinds: draft.kinds }),
+          data?.conditionMetadata,
+        )
+      : undefined;
+  const counts =
+    fields?.counts.filter((key) => {
+      const range = committedState.ranges?.[key];
+      return (
+        data?.refinement?.properties.some((field) => field.property === key && field.mode === 'range') &&
+        (!range || isBookCountRange(range))
+      );
+    }) ?? [];
+  const compact = !!(fields?.tags || counts.length);
+  const [advancedOwner, setAdvancedOwner] = useState<string>();
+  const advancedNeeded =
+    !compact || advancedOwner === conditionDraftOwner || conditionEditorHasRawEdits(conditionDraftState.current);
   const draftRanges = { ...committedState.ranges };
   const invalidRanges: string[] = [];
   for (const [property, rangeDraft] of Object.entries(
@@ -602,7 +640,7 @@ export function SearchPage({
       (entry) => entry.property === property && entry.mode === 'range',
     );
     const range = definition ? rangeFromDraft(rangeDraft, definition) : undefined;
-    if (range) draftRanges[property] = range;
+    if (range && (!counts.some((key) => property === key) || isBookCountRange(range))) draftRanges[property] = range;
     else invalidRanges.push(property);
   }
   const editedState: SearchLoaderDeps = {
@@ -647,6 +685,10 @@ export function SearchPage({
           ? { blocked: 'private' as const }
           : {}),
   };
+  const tagNames = useBookTagLabels(
+    appliedBookTags.tags,
+    conceptLookup.enabled && data?.recovery?.status === 'ready' && statementRefinementAvailable,
+  );
   const number = new Intl.NumberFormat(locale);
   const label = (labels: Record<string, string> | undefined, fallback: string) =>
     localizedLabel(labels ?? {}, locale).text.trim() || fallback;
@@ -680,7 +722,7 @@ export function SearchPage({
   if (type)
     add(
       'type',
-      `${m.search_subject_type({}, options)}: ${label(data?.typeLabels, presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_kind_unavailable({}, options))}`,
+      `${m.search_subject_type({}, options)}: ${label(data?.typeLabels, plainBook ? m.work_franchise_kind_book({}, options) : presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_kind_unavailable({}, options))}`,
       {
         ...committedState,
         type: undefined,
@@ -774,7 +816,20 @@ export function SearchPage({
         facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
       });
 
-  if (simpleConditions.length) {
+  if (appliedBookTags.tags.length) {
+    const tagLabel = tagLabels(appliedBookTags.tags, tagNames, options);
+    for (const tag of appliedBookTags.tags) {
+      add(
+        `book-tag:${tag.index}`,
+        tagLabel(tag),
+        { ...committedState, condition: appliedBookTags.without(tag.index) },
+        tag.clause,
+      );
+    }
+    if (appliedBookTags.other.length) {
+      add('condition', m.condition_heading({}, options), { ...committedState, condition: appliedBookTags.onlyTags });
+    }
+  } else if (simpleConditions.length) {
     simpleConditions.forEach(({ property, value }, index) => {
       const rest = simpleConditions.filter((_, position) => position !== index).map(({ clause }) => clause);
       addFacet(`condition:${index}`, property, value, {
@@ -784,7 +839,15 @@ export function SearchPage({
     });
   } else if (committedState.condition)
     add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
-  for (const [property, range] of Object.entries(data?.ranges ?? {}))
+  for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
+    const remaining = {
+      ...committedState,
+      ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
+    };
+    if (bookType && isBookCount(property) && isBookCountRange(range)) {
+      add(`range:${property}`, countRangeLabel(property, range, options), remaining, { property, range });
+      continue;
+    }
     add(
       `range:${property}`,
       `${label(data?.conditionMetadata?.properties[property]?.labels, presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_property_unavailable({}, options))}: ${
@@ -801,12 +864,10 @@ export function SearchPage({
             ? ` (${range.unit})`
             : ''
       }`,
-      {
-        ...committedState,
-        ranges: Object.fromEntries(Object.entries(data?.ranges ?? {}).filter(([key]) => key !== property)),
-      },
+      remaining,
       { property, range },
     );
+  }
   for (const tag of committedState.languages ?? [])
     add(`language:${tag}`, `${m.condition_language({}, options)}: ${languageDisplayName(tag, locale)}`, {
       ...committedState,
@@ -1168,7 +1229,7 @@ export function SearchPage({
     }
     if (localIssues.length || invalidRanges.length) {
       const form = event.currentTarget;
-      if (advancedDetails.current) advancedDetails.current.open = true;
+      if (advancedDetails.current && localIssues.length) advancedDetails.current.open = true;
       requestAnimationFrame(() =>
         form
           .querySelector<HTMLElement>('[data-condition-errors], [data-search-range-error], [aria-invalid="true"]')
@@ -1235,7 +1296,12 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
-  const visibleFilterCount = standalone || (hasSubjectType && committedState.kinds?.length === 1) ? 3 : 2;
+  const visibleFilterCount =
+    bookType && (appliedBookTags.tags.length || Object.keys(committedState.ranges ?? {}).some(isBookCount))
+      ? 6
+      : standalone || (hasSubjectType && committedState.kinds?.length === 1)
+        ? 3
+        : 2;
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1325,6 +1391,17 @@ export function SearchPage({
             </Button>
           </div>
         </div>
+      )}
+      {plainBook && (
+        <a
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            'ui-touch-target h-auto max-w-full whitespace-normal wrap-anywhere',
+          )}
+          href={hrefFor(plainBook)}
+        >
+          {m.search_book_remove_filters({}, options)}
+        </a>
       )}
       {editing && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -1444,6 +1521,7 @@ export function SearchPage({
   )
     .filter(
       (entry) =>
+        !counts.some((property) => property === entry.property) &&
         (entry.property === 'type' ? typeRefinementAvailable : statementRefinementAvailable) &&
         (entry.mode !== 'types' || (selectedFacets.type?.length && !catalogueAlternatives)) &&
         !(
@@ -1474,32 +1552,8 @@ export function SearchPage({
     });
 
   const refinement = !initialOptionsPending && filterRefinementProperties.length ? data?.refinement : undefined;
-  const filterContents = (surface: 'desktop' | 'mobile') => (
-    <div className="min-w-0 space-y-4 pt-2">
-      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
-        {filterCopy.help}
-      </p>
-      <input type="hidden" name="q" value={editor?.query ?? query} />
-      {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
-      {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
-      {committedState.ratingPopulation && (
-        <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
-      )}
-      {!editor && query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>}
-      {constraints.length > 0 && (
-        <details className="min-w-0 border-t border-border pt-3 lg:hidden">
-          <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-            {filterCopy.current} ({number.format(activeFilterCount)})
-          </NativeDisclosureSummary>
-          <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
-            {constraints.map(({ key, text, lang }) => (
-              <li key={key} lang={lang} className="wrap-anywhere">
-                {text}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+  const moreFields = (surface: 'desktop' | 'mobile') => (
+    <>
       {resourceLanguage?.applicability === 'not-applicable' && (type || resourceLanguage.selected.length > 0) && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_resource_language_not_applicable({}, options)}
@@ -1755,10 +1809,12 @@ export function SearchPage({
       {statementRefinementAvailable && !presentationPending ? (
         <details
           ref={advancedDetails}
+          onToggle={(event) => {
+            if (compact && event.currentTarget.open) setAdvancedOwner(conditionDraftOwner);
+          }}
           open={
             (surface === 'desktop' && !standalone && !editor) ||
-            Boolean(draft.condition) ||
-            Boolean(draft.languages?.length) ||
+            (!compact && Boolean(draft.condition || draft.languages?.length)) ||
             issues.length > 0 ||
             !data?.conditionMetadata
           }
@@ -1768,32 +1824,36 @@ export function SearchPage({
             {m.condition_heading({}, options)}
           </NativeDisclosureSummary>
           <div className="pt-3">
-            <ConditionEditor
-              key={`${stateKey}-${revertVersion}`}
-              draftState={conditionDraftState}
-              onResourceEditing={setEditingResource}
-              onDraftInput={() => setDraft((previous) => ({ ...previous }))}
-              requestIdentity={JSON.stringify([stateKey, session])}
-              requestResources={{ viewer: searchSessionSubject(session) }}
-              value={draft.condition}
-              onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
-              metadata={data?.conditionMetadata}
-              conceptLookup={conceptLookup}
-              preventImplicitSubmit={composition.preventImplicitSubmit}
-              locale={locale}
-              entityLookup={conditionEntityLookupContext(data, locale, session)}
-              issues={issues}
-              values={Object.fromEntries(
-                data?.refinement?.initial?.status === 'ready'
-                  ? data.refinement.initial.page.facets.map(({ property, values }) => [property, values])
-                  : [],
-              )}
-              languages={draft.languages}
-              onLanguages={(languages) => setDraft((previous) => ({ ...previous, languages }))}
-              showApply={false}
-              framed={false}
-              showHeading={false}
-            />
+            {advancedNeeded || issues.length ? (
+              <ConditionEditor
+                key={`${stateKey}-${revertVersion}`}
+                draftState={conditionDraftState}
+                onResourceEditing={setEditingResource}
+                onDraftInput={() => setDraft((previous) => ({ ...previous }))}
+                requestIdentity={JSON.stringify([stateKey, session])}
+                requestResources={{ viewer: searchSessionSubject(session) }}
+                value={draft.condition}
+                onChange={(condition) => setDraft((previous) => ({ ...previous, condition }))}
+                metadata={data?.conditionMetadata}
+                conceptLookup={conceptLookup}
+                preventImplicitSubmit={composition.preventImplicitSubmit}
+                locale={locale}
+                entityLookup={conditionEntityLookupContext(data, locale, session)}
+                issues={issues}
+                values={Object.fromEntries(
+                  data?.refinement?.initial?.status === 'ready'
+                    ? data.refinement.initial.page.facets.map(({ property, values }) => [property, values])
+                    : [],
+                )}
+                languages={draft.languages}
+                onLanguages={(languages) => setDraft((previous) => ({ ...previous, languages }))}
+                showApply={false}
+                framed={false}
+                showHeading={false}
+              />
+            ) : draft.condition ? (
+              <input type="hidden" name="condition" value={JSON.stringify(draft.condition)} />
+            ) : null}
           </div>
         </details>
       ) : draft.condition ? (
@@ -1805,6 +1865,94 @@ export function SearchPage({
         </a>
       )}
       {data?.queryState?.filter && <p className="text-sm text-muted-foreground">{m.condition_retained({}, options)}</p>}
+    </>
+  );
+  const filterContents = (surface: 'desktop' | 'mobile') => (
+    <div className="min-w-0 space-y-4 pt-2">
+      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
+        {filterCopy.help}
+      </p>
+      <input type="hidden" name="q" value={editor?.query ?? query} />
+      {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
+      {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
+      {committedState.ratingPopulation && (
+        <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
+      )}
+      {!editor && compact && composer ? (
+        <Button
+          type="button"
+          variant="link"
+          className={cn(linkClass, 'max-w-full whitespace-normal')}
+          aria-label={m.search_book_switch({}, options)}
+          onClick={() => {
+            filterFocus.retire();
+            setFilterSurface(undefined);
+            composer.current?.editFilters();
+          }}
+        >
+          <PencilIcon aria-hidden="true" />
+          <bdi className="min-w-0 wrap-anywhere">{query || m.search_book_switch({}, options)}</bdi>
+        </Button>
+      ) : (
+        !editor && query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>
+      )}
+      {!compact && constraints.length > 0 && (
+        <details className="min-w-0 border-t border-border pt-3 lg:hidden">
+          <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            {filterCopy.current} ({number.format(activeFilterCount)})
+          </NativeDisclosureSummary>
+          <ul className="space-y-2 pt-2 text-sm text-muted-foreground">
+            {constraints.map(({ key, text, lang }) => (
+              <li key={key} lang={lang} className="wrap-anywhere">
+                {text}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {compact && (
+        <BookCriteria
+          key={`${conditionDraftOwner}-${revertVersion}`}
+          counts={counts}
+          tags={
+            !!fields?.tags &&
+            !editingResource &&
+            conditionTreeCanSubmit(draft.condition) &&
+            !conditionEditorHasRawEdits(conditionDraftState.current)
+          }
+          ranges={committedState.ranges}
+          drafts={rangeDraftState}
+          condition={draft.condition}
+          lookup={conceptLookup}
+          labels={
+            draft.tagNames?.owner === conditionDraftOwner ? new Map([...tagNames, ...draft.tagNames.values]) : tagNames
+          }
+          options={options}
+          accessHint={isBookCatalogueSearch(committedState)}
+          preventImplicitSubmit={composition.preventImplicitSubmit}
+          onRange={(property, value) =>
+            setRangeDraftState((previous) => updateRangeDraft(previous, stateKey, property, value))
+          }
+          onCondition={(condition, names) =>
+            setDraft((previous) => ({
+              ...previous,
+              condition,
+              ...(names && { tagNames: { owner: conditionDraftOwner, values: names } }),
+            }))
+          }
+        />
+      )}
+      <MoreFilters
+        compact={compact}
+        options={options}
+        reveal={
+          !!issues.length ||
+          editingResource ||
+          invalidRanges.some((key) => !counts.some((property) => property === key))
+        }
+      >
+        {moreFields(surface)}
+      </MoreFilters>
       {Object.entries(draftRanges).map(([property, range]) => (
         <input key={property} type="hidden" name={`r.${property}`} value={JSON.stringify(range)} />
       ))}
@@ -1829,7 +1977,7 @@ export function SearchPage({
         aria-label={editor ? m.search_submit({}, options) : filterCopy.apply}
         className={cn(
           'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
-          !standalone && !editor && 'lg:static',
+          !standalone && !editor && !compact && 'lg:static',
         )}
       >
         <Button

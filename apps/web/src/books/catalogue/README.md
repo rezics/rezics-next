@@ -34,7 +34,12 @@ the clear-filter action, the originating shelf and its current permissions.
 ## Discovery and reading
 
 **Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
-saved feed and destination. **Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
+saved feed and destination. [Phrase searches and the catalogue sample](../../../../../docs/book-discovery.md#visiting-the-books-zone)
+work without tags. A sample uses ID order and links to the complete catalogue in title order.
+Refreshing a literal shelf retains its ranked sequence. Back from a work, Search or an opened feed
+rechecks the selected windows and restores the opener.
+
+**Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
 the complete list of types with one Search preview of up to three Books in the supplied order.
 The preview needs the current Book descriptor, an empty field, an admitted work summary and
 a readable title. Its cards use the supplied covers and author facts. Changing type, typing
@@ -145,6 +150,8 @@ literary reading retirement, safe sign-in and the existing shelf entry action/re
 
 The [Books journey stories](../../stories/feeds/home/book-interests.stories.tsx) cover guest discovery,
 signed-in choices, filtered lists, an empty shelf, saved chapter return and a withdrawn Zone source.
+`feeds-book-interests--guest-without-facets` and `--without-facets` use only titles and synopses for
+their selection. `--pin-literal-search` exercises the compact save, pin and unpin controls by keyboard.
 The **Library → Reading → Book Library Visit** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books?view=catalogue` and `--member-shelf-handoff` presents the signed-in shelf handoff.
 The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.

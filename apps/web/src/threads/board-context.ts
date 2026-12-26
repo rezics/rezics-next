@@ -1,9 +1,11 @@
 import type { KernelClient } from '@rezics/client';
+import { confirmedRealmAddress } from '../community/realm-address-read';
 
 /** The Realm a board belongs to, named for the reader. */
 export type BoardRealm = {
   id: string;
   title: string;
+  address?: string | null;
   summary?: string;
   visibility?: 'public' | 'protected';
   state?: string;
@@ -24,6 +26,7 @@ export async function readBoardRealm(
   client: KernelClient,
   realmId: string | null | undefined,
   authorization?: string | null,
+  discussion?: { signal: AbortSignal },
 ): Promise<BoardRealm | undefined> {
   if (!realmId) return undefined;
   try {
@@ -33,6 +36,9 @@ export async function readBoardRealm(
       ? {
           id: realm.realmId,
           title: realm.title,
+          ...(discussion
+            ? { address: await confirmedRealmAddress(client, realm, discussion.signal, authorization) }
+            : {}),
           summary: realm.summary,
           visibility: realm.visibility,
           state: realm.state,

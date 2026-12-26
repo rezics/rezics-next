@@ -1,9 +1,12 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ShelfRow } from '../shelf-rows';
 import { displayLibraryTitle } from '../title';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { ShelfWorkContextView } from '../shelf-work-context/view';
+import { recordEdition } from './edition';
 import { ReceivedEntryRecord } from './entry';
 
 export function ReceivedEntryReader({
@@ -15,6 +18,8 @@ export function ReceivedEntryReader({
   progressAdmitted,
   close,
   openProgress,
+  chapters,
+  peers,
 }: {
   id: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -24,12 +29,15 @@ export function ReceivedEntryReader({
   progressAdmitted: boolean;
   close: () => void;
   openProgress: () => void;
+  chapters?: ReactNode;
+  peers?: readonly string[] | undefined;
 }) {
   const titleId = `${id}-title`;
   const scopeId = `${id}-scope`;
   const options = { locale: locale as Locale };
   const title = row.entry.subject ? displayLibraryTitle(row.entry.subject.label, locale) : null;
   if (!isCurrent()) return null;
+  const edition = recordEdition(row.entry, locale, peers);
   return (
     <section
       id={id}
@@ -54,6 +62,7 @@ export function ReceivedEntryReader({
           className="text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
         >
           {m.library_entry_reading_heading({}, options)}
+          {edition && <span className="sr-only"> · {edition.name}</span>}
         </h2>
         <Button
           type="button"
@@ -67,18 +76,36 @@ export function ReceivedEntryReader({
           {m.library_entry_reading_close({}, options)}
         </Button>
       </header>
-      <p className="mb-3 border-b pb-3 text-xl font-semibold wrap-anywhere" lang={title?.lang} dir="auto">
-        {title?.text ?? m.library_subject_unavailable({}, options)}
-      </p>
+      <div className="mb-3 space-y-1 border-b pb-3 wrap-anywhere">
+        <p className="text-xl font-semibold" lang={title?.lang} dir="auto">
+          {title?.text ?? m.library_subject_unavailable({}, options)}
+        </p>
+        {edition && (
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
+            {row.entry.subject?.typeLabel && (
+              <span className="text-muted-foreground">{row.entry.subject.typeLabel}</span>
+            )}
+            {edition.peers && (
+              <ResourceIdentifier value={edition.id} label={edition.title} peers={edition.peers} locale={locale} />
+            )}
+            {edition.description && <bdi lang={edition.description.language}>{edition.description.value}</bdi>}
+          </div>
+        )}
+        {edition?.context?.facts.length ? (
+          <ShelfWorkContextView entry={row.entry} locale={locale} isCurrent={isCurrent} />
+        ) : null}
+      </div>
       <p id={scopeId} className="sr-only">
         {m.library_entry_reading_scope({}, options)}
       </p>
       <ReceivedEntryRecord
         row={row}
+        edition={edition}
         locale={locale}
         isCurrent={isCurrent}
         progressAdmitted={progressAdmitted}
         openProgress={openProgress}
+        chapters={chapters}
       />
     </section>
   );

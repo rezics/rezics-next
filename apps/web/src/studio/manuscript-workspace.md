@@ -22,6 +22,22 @@ the selected references. Studio keeps a reference in place even when its label i
 published chapter and translation uses the references saved with its own pinned version. Readers
 can open them after the chapter.
 
+## Link a public work to the opening
+
+Open **Book opening** → **Licence and optional references**. Search by name, link or Subject ID.
+For matching titles, compare the short identifiers and open the public entry to check your choice.
+
+If an entry is missing, choose **Add a public work**. The new tab starts with an empty public form.
+Only enter information you want to share on the collaborative Wiki. Return to the original tab,
+check the public name and choose **Link to draft**. You can also copy the Subject ID from the
+creation receipt and paste it in the search box. **Save draft** keeps the reference private
+until you publish the opening. Removing a reference leaves the public entry intact.
+
+If the public name is unavailable, retry the read. If someone saved a newer opening, keep a copy
+of any unsaved text before reloading. In the same Book workspace you can link the created entry
+to the newer draft. After leaving Studio or switching accounts, reopen your Book under its
+author account and use the receipt ID to find the existing entry.
+
 ## Chapter drafts and the outline
 
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
@@ -93,7 +109,7 @@ Confirming removes just that occurrence from the draft. Earlier releases keep th
 
 Open **Version history** and choose **Inspect version**. You can inspect a version while editing. To reuse it,
 finish any uploads and save your current edits first, or discard them when leaving the editor and reopen the
-document. A published opening must be withdrawn before it can be edited.
+document.
 
 Expand the comparison to see changes to the title, blocks, licence and Subject references since the
 selected version. A short excerpt locates the first change in visible text and omits spoilers.
@@ -130,10 +146,27 @@ the opening before releasing a single chapter. In **Works**, open the published 
 the [public reader](../books/reader/contents.md#book-opening) and share that address. Readers can follow
 the references they have permission to see. Private chapter drafts stay in Studio.
 
-To change a published opening, withdraw it first. This suspends public access to the opening and chapters
-while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
-Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
-changing visibility to continue with Studio’s separate chapter release review.
+After publication, choose **Save draft** to correct a title, introduction or Subject reference privately.
+**Private opening update** marks a saved difference. Follow the [reader link](../books/reader/contents.md#book-opening)
+to check the public version. Readers keep the same introduction and chapters at their existing addresses.
+
+- **Review opening update** compares the published opening with the saved draft. Expand the comparison to
+  check the changed fields. Choose **Publish updated opening** to replace the public version.
+- **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
+  The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
+- **Hide entire book…** shows the published title and identifies the current release when available. A
+  different draft title appears separately. **Hide book and all releases** stops public access to the
+  opening and every chapter, including through older links. Your latest draft and releases stay saved.
+  Publishing again can restore access to eligible releases.
+
+If the published title is unavailable, check the opening link and revision. **Retry loading details**
+refreshes the review without submitting it. You can still hide the Book. If the saved opening changed,
+choose **Reload saved draft** and review the new version before deciding.
+
+If confirmation is interrupted, retry the same action to find out whether it succeeded. Once Studio has a
+receipt it can retry reading the result without repeating the write. If another editor changed the saved
+version, keep a copy of unsaved writing and reopen the Book to review its current state. Reopen after a
+publication change to refresh the chapter release controls.
 
 Open the Book by title. For a Book with a release, **Prepare and publish** opens with the working
 table of contents. Its numbered chapters refer to placements, even when two titles match. Choose
@@ -200,8 +233,8 @@ In **Publication history**, open the Book history and inspect the dated release 
 Check reader access from the current release when an available chapter is present. Closing
 inspection returns to the selected row. An empty release records withdrawal.
 
-To take down just the current table of contents, choose the withdrawal review and confirm the
-displayed release. This keeps the opening visible. Existing links to earlier releases still require
+To take down just the current table of contents, choose **Withdraw current chapter release…** and confirm
+the displayed release. This keeps the opening visible. Existing links to earlier releases still require
 current access. You can review withdrawal even if an unavailable chapter prevents editing the whole outline.
 
 ## Permanent erasure

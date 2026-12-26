@@ -1,5 +1,7 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import type { WorkTagAssessment } from '../../pages/semantic-render-port';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { Related } from '../../../subject/read-contract';
 import { catalogueEntries } from '../catalogue-entry';
@@ -19,6 +21,9 @@ function queryHref(path: string, params: URLSearchParams): string {
 function TagDetails({
   row,
   variant,
+  conceptHint,
+  associationHint,
+  controls,
   related,
   definitions,
   locale,
@@ -26,6 +31,9 @@ function TagDetails({
   returnToFor,
 }: {
   row: WorkTagAssertion;
+  conceptHint?: string | undefined;
+  associationHint?: string | undefined;
+  controls?: ReturnType<WorkTagAssessment['row']>;
   variant?: 'preview' | 'classification' | undefined;
   related: Related;
   definitions?: Pick<Release, 'types' | 'properties'> | undefined;
@@ -68,29 +76,46 @@ function TagDetails({
       dir="auto"
       className={
         variant
-          ? 'inline-block max-w-full font-semibold leading-5 wrap-anywhere text-destination'
-          : 'inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+          ? 'ui-touch-target inline-flex max-w-full flex-wrap items-center gap-x-2 font-semibold leading-5 wrap-anywhere text-destination hover:underline focus-visible:outline-2 focus-visible:outline-ring'
+          : 'ui-touch-target inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
-      {label.text}
+      <span className="min-w-0 wrap-anywhere">{label.text}</span>
+      {conceptHint && (
+        <span className="ms-1 inline-flex items-baseline gap-1 text-xs font-normal text-muted-foreground">
+          {m.bd_names_concept({}, o)} <code dir="ltr">{conceptHint}</code>
+        </span>
+      )}
     </a>
   );
   if (variant === 'preview') return link;
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1">
-      {link}
-      <SourceTagWeight statement={row.statement} locale={locale} />
-      {row.hasSpoilerQualifier && (
-        <span className="text-xs text-muted-foreground">
-          {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
-        </span>
-      )}
-    </div>
+    <>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-1">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+          {link}
+          {associationHint && (
+            <span className="inline-flex items-baseline gap-1 text-xs text-muted-foreground">
+              {m.subject_classification_association({}, o)} <code dir="ltr">{associationHint}</code>
+            </span>
+          )}
+          <SourceTagWeight statement={row.statement} locale={locale} />
+          {row.hasSpoilerQualifier && (
+            <span className="text-xs text-muted-foreground">
+              {m.subject_work_tag_spoiler_level({ level: row.spoilerLevel }, o)}
+            </span>
+          )}
+        </div>
+        {controls?.trigger}
+      </div>
+      {controls?.detail}
+    </>
   );
 }
 
 export function WorkTagReadingView({
   model,
+  assessment,
   previewHref,
   classification,
   standalone,
@@ -102,6 +127,7 @@ export function WorkTagReadingView({
   returnIntent,
 }: {
   model: WorkTagProjection;
+  assessment?: WorkTagAssessment | undefined;
   previewHref?: string | undefined;
   classification?: boolean | undefined;
   standalone?: boolean | undefined;
@@ -112,6 +138,7 @@ export function WorkTagReadingView({
   returnToFor: (selection: WorkTagReturn) => string;
   returnIntent?: { selection: WorkTagReturn | undefined; consume: () => void } | undefined;
 }) {
+  const [assessing, setAssessing] = useState(false);
   const heading = useId();
   const Heading = standalone ? 'h1' : 'h2';
   const headingStyle = standalone ? 'text-3xl font-semibold tracking-tight' : 'font-sans text-lg font-semibold';
@@ -135,6 +162,30 @@ export function WorkTagReadingView({
     }
   }, [returnIntent]);
   const o = { locale: locale as never };
+  // Compare only disclosed names. A repeated assertion and a distinct homonymous Concept are different choices.
+  const { conceptPeers, statementPeers } = useMemo(() => {
+    const labelled = definitions
+      ? model.rows.flatMap((row) => {
+          const label = conceptLabel(row.targetId, related, definitions, locale)?.text;
+          return label ? [{ row, label }] : [];
+        })
+      : [];
+    const conceptPeers = identityPeers(
+      labelled,
+      (item) => item.row.targetId,
+      (item) => [item.label],
+    );
+    const statementPeers = identityPeers(
+      labelled,
+      (item) => item.row.statement.id,
+      (item) => [item.row.property, item.row.targetId],
+    );
+    return { conceptPeers, statementPeers };
+  }, [model.rows, definitions, related, locale]);
+  function conceptHint(row: WorkTagAssertion) {
+    const peers = conceptPeers.get(row.targetId);
+    return peers && shortenIdentifier(row.targetId, peers);
+  }
   if (previewHref) {
     if (!definitions || !model.disclosedCount) return null;
     const seen = new Set<string>();
@@ -164,6 +215,7 @@ export function WorkTagReadingView({
         <li key={row.key} data-tag-index={index} className="min-w-0">
           <TagDetails
             variant="preview"
+            conceptHint={conceptHint(row)}
             row={row}
             related={related}
             definitions={definitions}
@@ -228,6 +280,37 @@ export function WorkTagReadingView({
 
   const start = page * WORK_TAG_PAGE_SIZE;
   const visible = model.rows.slice(start, start + WORK_TAG_PAGE_SIZE);
+  const controls = new Map<string, ReturnType<WorkTagAssessment['row']>>();
+  if (assessment && definitions) {
+    for (const row of visible) {
+      const label = conceptLabel(row.targetId, related, definitions, locale)?.text;
+      if (!label) continue;
+      const peers = statementPeers.get(row.statement.id);
+      const concept = conceptHint(row);
+      const name = [
+        label,
+        concept && m.bd_names_concept({}, o) + ' ' + concept,
+        peers && m.subject_classification_association({}, o) + ' ' + shortenIdentifier(row.statement.id, peers),
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      const item = assessment.row(
+        row.statement,
+        name,
+        returnToFor({
+          property: row.property,
+          statement: row.statement.id,
+          spoiler: spoilerThreshold === 1 || spoilerThreshold === 2 ? spoilerThreshold : 0,
+        }),
+      );
+      if (item) {
+        controls.set(row.key, item);
+        if (!assessing) break;
+      }
+    }
+  }
+  const editing = assessing && controls.size > 0;
+  const move = (action: () => void) => (assessment ? assessment.move(action) : action());
   const facets = new Map<string, { label: WorkTagAssertion['facetLabel']; rows: Array<[number, WorkTagAssertion]> }>();
   for (const [offset, row] of visible.entries()) {
     const facet = facets.get(row.property);
@@ -245,11 +328,25 @@ export function WorkTagReadingView({
       data-slot="subject-concept-tags"
       className="min-w-0 scroll-mt-36 space-y-3"
     >
-      <Heading id={heading} tabIndex={-1} className={classification ? 'sr-only' : headingStyle}>
-        {!classification && lastPage > 0 && model.disclosedCount > 1
-          ? m.subject_work_tags_available({ count: model.disclosedCount }, o)
-          : title}
-      </Heading>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <Heading id={heading} tabIndex={-1} className={classification ? 'sr-only' : headingStyle}>
+          {!classification && lastPage > 0 && model.disclosedCount > 1
+            ? m.subject_work_tags_available({ count: model.disclosedCount }, o)
+            : title}
+        </Heading>
+        {controls.size > 0 && (
+          <Button
+            variant={editing ? 'secondary' : 'outline'}
+            size="sm"
+            type="button"
+            className="ui-control-sm"
+            aria-pressed={editing}
+            onClick={() => move(() => setAssessing(!editing))}
+          >
+            {m.subject_classification_assessment({}, o)}
+          </Button>
+        )}
+      </div>
       <dl className={classification ? 'grid min-w-0 gap-6' : 'grid min-w-0 gap-4'}>
         {[...facets.entries()].map(([property, facet]) => (
           <div
@@ -277,7 +374,7 @@ export function WorkTagReadingView({
               <ul
                 aria-label={facet.label.text}
                 className={
-                  classification
+                  classification && !editing
                     ? 'flex min-w-0 flex-wrap gap-x-5 gap-y-1'
                     : 'min-w-0 divide-y divide-border/60 text-sm'
                 }
@@ -286,6 +383,13 @@ export function WorkTagReadingView({
                   <li key={row.key} data-tag-index={index} className="min-w-0">
                     <TagDetails
                       variant={classification ? 'classification' : undefined}
+                      conceptHint={conceptHint(row)}
+                      associationHint={
+                        statementPeers.has(row.statement.id)
+                          ? shortenIdentifier(row.statement.id, statementPeers.get(row.statement.id))
+                          : undefined
+                      }
+                      controls={editing ? controls.get(row.key) : undefined}
                       row={row}
                       related={related}
                       definitions={definitions}
@@ -308,7 +412,7 @@ export function WorkTagReadingView({
             size="sm"
             className={compactWrap}
             disabled={page === 0}
-            onClick={() => setPage((current) => Math.max(0, current - 1))}
+            onClick={() => move(() => setPage((current) => Math.max(0, current - 1)))}
           >
             {m.subject_work_tag_previous({}, o)}
           </Button>
@@ -318,7 +422,7 @@ export function WorkTagReadingView({
             size="sm"
             className={compactWrap}
             disabled={page >= lastPage}
-            onClick={() => setPage((current) => Math.min(lastPage, current + 1))}
+            onClick={() => move(() => setPage((current) => Math.min(lastPage, current + 1)))}
           >
             {m.subject_work_tag_next({}, o)}
           </Button>

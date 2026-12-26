@@ -47,10 +47,10 @@ export async function prepareManuscriptReport(
          AND b.availability='available' AND NOT b.author_erased
          AND d.availability='available' AND NOT d.author_erased
          AND r.revision_id=$4 AND r.availability='available' AND r.body_sha256=decode($5,'hex')
-         AND (d.document_id<>b.document_id OR b.head_revision_id=r.revision_id)
+         AND (d.document_id<>b.document_id OR b.published_revision_id=r.revision_id)
          AND NOT EXISTS (SELECT FROM content.manuscript_revision_restriction x
            WHERE x.route=$1 AND x.lifted_at IS NULL
-             AND x.revision_id IN (b.head_revision_id,d.head_revision_id,r.revision_id))`,
+             AND x.revision_id IN (b.published_revision_id,r.revision_id,CASE WHEN d.document_id<>b.document_id THEN d.head_revision_id END))`,
       [route, catalogueId, documentId, revisionId, sha256],
     );
     return result.rows[0]?.fingerprint;

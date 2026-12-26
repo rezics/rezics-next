@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
+import { initials } from '@rezics/ui/avatar-initials';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -9,7 +11,7 @@ import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { initials } from '@rezics/ui/avatar-initials';
+import { realmReference } from '../realm-place';
 import type { RealmDiscoverySectionProps } from './index';
 
 /** The routed directory already names the active order in its controls. Embedded results need a visible heading. */
@@ -63,42 +65,56 @@ export function RealmDiscoverySection({
     sort === 'popular' ? m.realm_discovery_popular_window({}, options) : m.realm_discovery_trending_window({}, options);
   const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
-  const rows =
-    state.kind === 'ready'
-      ? state.realms.map((realm) => {
-          const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
-          return (
-            <DiscoveryCard
-              key={realm.realmId}
-              layout="row"
-              kindLabel={m.library_following_kind_realm({}, options)}
-              {...(directory && {
-                className:
-                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6',
-              })}
-              title={{ text: realm.name }}
-              titleDataSlot="realm-discovery-title"
-              href={href}
-              actions={renderActions?.(realm, href)}
-              introduction={{ text: realm.description }}
-              avatar={{
-                initials: initials(realm.name),
-                fallbackDataSlot: 'realm-discovery-initials',
-                ...(realm.avatar && {
-                  image: {
-                    media: realm.avatar.id,
-                    width: realm.avatar.width,
-                    height: realm.avatar.height,
-                    variants: realm.avatar.variants,
-                    placeholder: realm.avatar.placeholder,
-                    focalPoint: realm.avatar.focalPoint,
-                  },
-                }),
-              }}
-            />
-          );
-        })
-      : [];
+  const realms = state.kind === 'ready' ? state.realms : [];
+  const matchingNames = identityPeers(
+    realms,
+    (realm) => realm.realmId,
+    (realm) => [realm.name],
+  );
+  // With matching ends a lone differing digit is hard to locate on the destination's full ID.
+  const matchingFragments = identityPeers(
+    realms.filter((realm) => !realm.address && matchingNames.has(realm.realmId)),
+    (realm) => realm.realmId,
+    (realm) => [realm.name, shortenIdentifier(realm.realmId)],
+  );
+  const rows = realms.map((realm) => {
+    const namesake = !realm.address && matchingNames.has(realm.realmId);
+    const id = namesake && !matchingFragments.has(realm.realmId) ? shortenIdentifier(realm.realmId) : realm.realmId;
+    const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
+    return (
+      <DiscoveryCard
+        key={realm.realmId}
+        layout="row"
+        kindLabel={m.library_following_kind_realm({}, options)}
+        {...(directory && {
+          className:
+            'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6',
+        })}
+        title={{ text: realm.name }}
+        {...((realm.address || namesake) && {
+          reference: realmReference(id, realm.address, language),
+        })}
+        titleDataSlot="realm-discovery-title"
+        href={href}
+        actions={renderActions?.(realm, href)}
+        introduction={{ text: realm.description }}
+        avatar={{
+          initials: initials(realm.name),
+          fallbackDataSlot: 'realm-discovery-initials',
+          ...(realm.avatar && {
+            image: {
+              media: realm.avatar.id,
+              width: realm.avatar.width,
+              height: realm.avatar.height,
+              variants: realm.avatar.variants,
+              placeholder: realm.avatar.placeholder,
+              focalPoint: realm.avatar.focalPoint,
+            },
+          }),
+        }}
+      />
+    );
+  });
   return (
     <section
       data-slot="realm-discovery"

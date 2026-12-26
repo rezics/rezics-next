@@ -24,6 +24,7 @@ const failureNames = new Set([
   'DiscoveryProducerCoverageError',
   'CollectionDiscoveryReadinessError',
   'DiscoveryPhysicalTargetChangedError',
+  'DiscoveryCensusError',
 ]);
 
 export function discoveryFailureObservation(error: unknown) {

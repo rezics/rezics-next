@@ -1,4 +1,5 @@
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useNavigate } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
@@ -14,9 +15,12 @@ import {
   type ReceivedEntryReadSource,
   type ReceivedEntryVisit,
 } from './current';
+import type { OpenShelfChapter } from '../shelf-return';
+import { recordEdition, shelfEditionPeers } from './edition';
+import { EntryChapters } from './chapters';
 import { ReceivedEntryReader } from './view';
 
-type Reading = { visit: ReceivedEntryVisit; row: ShelfRow };
+type Reading = { visit: ReceivedEntryVisit; row: ShelfRow; marker: Element | null };
 type TriggerReference = { observation: string; element: HTMLButtonElement };
 
 /** A local, one-row reading state that consumes the shelf's admitted page and original origin. */
@@ -43,6 +47,9 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
   const heading = useRef<HTMLHeadingElement>(null);
   const [focusRequest, setFocusRequest] = useState(0);
   const readerId = useId();
+  const editionPeers = shelfEditionPeers(source.rows, source.locale);
+  const editionOf = (entry: PersonalLibraryEntry) =>
+    recordEdition(entry, source.locale, editionPeers.get(entry.subjectId));
 
   useEffect(() => setHydrated(true), []);
   useEffect(() => origin?.watch(() => setOriginChange((value) => value + 1)), [origin]);
@@ -141,9 +148,15 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     }
     const visit = captureReceivedEntryVisit(latest.current, row);
     if (!visit) return;
+    if (active) active.visit.active = false;
     focusOrigin.current = { visit, entry, element: opener };
-    readingRef.current = { visit, row };
-    setReading({ visit, row });
+    // The list and grid open through menus. Table records already have a dedicated expanded trigger.
+    const marker =
+      opener
+        .closest('[data-slot="list-row"], [data-slot="cover-card"]')
+        ?.querySelector('[data-shelf-entry-identity]') ?? null;
+    readingRef.current = { visit, row, marker };
+    setReading(readingRef.current);
     setFocusRequest((value) => value + 1);
   };
   const menu = (row: ShelfRow, opener: () => HTMLButtonElement | null) => {
@@ -153,9 +166,11 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
       !currentSource.population.some((entry) => entry.subjectId === row.entry.subjectId)
     )
       return null;
+    const clue = editionOf(row.entry)?.actionClue;
+    const heading = m.library_entry_reading_heading({}, { locale: currentSource.locale as Locale });
     return {
       type: 'item' as const,
-      label: m.library_entry_reading_heading({}, { locale: currentSource.locale as Locale }),
+      label: clue ? heading + ' · ' + clue : heading,
       onSelect() {
         const button = opener();
         if (button?.isConnected) open(row, button);
@@ -169,7 +184,8 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
     const position = currentSource.population.findIndex((received) => received.subjectId === entry.subjectId) + 1;
     if (!hydrated || position < 1 || !currentSource.isCurrent()) return null;
     const title = entry.subject ? displayLibraryTitle(entry.subject.label, currentSource.locale).text : null;
-    const titleText = title ?? m.library_subject_unavailable({}, { locale: currentSource.locale as Locale });
+    const titleText =
+      editionOf(entry)?.name ?? title ?? m.library_subject_unavailable({}, { locale: currentSource.locale as Locale });
     const selected =
       !!reading &&
       reading.visit.subjectId === entry.subjectId &&
@@ -211,20 +227,41 @@ export function useReceivedEntryReading(source: Omit<ReceivedEntryReadSource, 'o
 
   return {
     shelf,
+    editionPeers,
     trigger,
     menu,
-    surface:
+    surface: (openChapter: OpenShelfChapter) =>
       active && activeRow ? (
-        <ReceivedEntryReader
-          id={readerId}
-          headingRef={heading}
-          row={activeRow}
-          locale={currentSource.locale}
-          isCurrent={() => visitCurrent(active.visit)}
-          progressAdmitted={currentSource.progressAdmitted()}
-          close={close}
-          openProgress={() => openProgress(active.visit, active.row.entry)}
-        />
+        <>
+          {active.marker && editionOf(activeRow.entry)
+            ? createPortal(
+                <span className="font-medium text-destination" data-entry-reading-origin="">
+                  {m.library_entry_reading_selected({}, { locale: currentSource.locale as Locale })}
+                </span>,
+                active.marker,
+              )
+            : null}
+          <ReceivedEntryReader
+            key={focusRequest}
+            peers={editionPeers.get(activeRow.entry.subjectId)}
+            chapters={
+              <EntryChapters
+                row={activeRow}
+                locale={currentSource.locale as Locale}
+                isCurrent={() => visitCurrent(active.visit)}
+                openChapter={openChapter}
+              />
+            }
+            id={readerId}
+            headingRef={heading}
+            row={activeRow}
+            locale={currentSource.locale}
+            isCurrent={() => visitCurrent(active.visit)}
+            progressAdmitted={currentSource.progressAdmitted()}
+            close={close}
+            openProgress={() => openProgress(active.visit, active.row.entry)}
+          />
+        </>
       ) : null,
   };
 }

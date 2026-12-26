@@ -22,15 +22,19 @@ export type BookCandidateCoverage =
       proof: NonNullable<Awaited<ReturnType<typeof readDiscoveryCandidateCoverage>>>;
     };
 
-export function defaultHomeDiscoveryPlan(registry: DiscoveryRegistry): DiscoveryConsumerCaptureInput | undefined {
+export function defaultHomeDiscoveryPlan(
+  registry: DiscoveryRegistry,
+  feedIntroductions: NonNullable<DiscoveryConsumerCaptureInput['feedIntroductions']> = 'subjects',
+): DiscoveryConsumerCaptureInput | undefined {
   if (!registry.entries.some((entry) => entry.owner === 'semantic')) return;
   return {
     representation: 'discovery-v1',
     comparator: 'mixed-public-v1',
-    feedIntroductions: 'subjects',
+    feedIntroductions,
     filterDocument: undefined,
     text: undefined,
-    sort: 'name',
+    sort: 'id',
+    descendingId: true,
     size: Math.min(200, 2 * FEED_PAGE_LIMIT + 1),
     pageSize: FEED_PAGE_LIMIT,
   };

@@ -72,7 +72,7 @@ export function conceptLabel(
   const entry = Object.hasOwn(related, targetId) ? related[targetId] : undefined;
   if (!entry?.type || !typeExtends(definitions, entry.type, 'skos:Concept')) return undefined;
   const label = pageText(entry.labels, locale);
-  return label.text ? label : undefined;
+  return label.text.trim() ? label : undefined;
 }
 
 export function projectWorkTags(input: {

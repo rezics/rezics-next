@@ -8,7 +8,7 @@ import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { displayRating } from '../ratings/question-contract';
 import { PersonalRating, readerStateText } from '../shell/reader-facts';
 import { ResultAnalysis } from './result-analysis';
-import { MatchEvidenceView, ResultRow, localizedLabel, repeatedResultTitles, type ResultHit } from './results';
+import { MatchEvidenceView, ResultRow, localizedLabel, resultTitles, type ResultHit } from './results';
 import {
   discoveryKey,
   isAccountHit,
@@ -231,7 +231,7 @@ export function DiscoveryResults({
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
   const subjects = state.page.hits.filter(isCatalogueHit).map(subjectRow);
-  const repeatedTitles = repeatedResultTitles(subjects.map((hit) => localizedLabel(hit.labels, locale).text));
+  const titles = resultTitles(subjects, { locale, yearProperties, factDefinitions });
   const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
@@ -328,7 +328,7 @@ export function DiscoveryResults({
             <li key={discoveryKey(hit)} tabIndex={-1} data-search-hit={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
-                repeatedTitles={repeatedTitles}
+                titles={titles}
                 librarySignedIn={librarySignedIn}
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
