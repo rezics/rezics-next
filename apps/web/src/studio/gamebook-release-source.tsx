@@ -10,6 +10,7 @@ import type { HostedOwnerViewer } from './hosted-contract';
 import { createDraftSource, DraftIssue, type DraftChapter } from './narrata-draft';
 import { sourceHash, sourceMarker } from './narrata-source-address';
 import { choiceCopy } from './narrata-choice-copy';
+import { authorCopy } from './narrata-author-copy';
 import { trialCopy } from './narrata-trial-copy';
 
 export type ReleaseSource = {
@@ -47,7 +48,7 @@ function ruleDifference(locale: Locale, a?: ChoiceOption, b?: ChoiceOption) {
       if (x && y && x.key === y.key && x.op === y.op && x.value === y.value) continue;
       const format = (rule: typeof x) => (rule ? rule.key + ' ' + comparisons[rule.op] + ' ' + rule.value : '—');
       return {
-        title: choiceCopy[locale][name],
+        title: name === 'effects' ? authorCopy[locale].effect : choiceCopy[locale][name],
         before: format(x),
         after: format(y),
         ruleGroup: name,

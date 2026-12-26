@@ -9,6 +9,7 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import {
+  exactChapter,
   hostedBookAddressHref,
   hostedBookSearch,
   parseHostedBookSearch,
@@ -121,12 +122,13 @@ export function StormLedgerPreview({
         const search = read.useSearch();
         const contents = reader.contents;
         const playHref = narrataPlayHref(catalogueId, release, locale, search);
-        const selection = pinnedBookSelection(search);
+        const chapter = exactChapter(search);
+        const selection = chapter?.selection ?? pinnedBookSelection(search);
         return (
           <HostedBookReader
             address={
-              selection && search.view === 'chapter'
-                ? { kind: 'chapter', publication: contents.publication, selection }
+              chapter
+                ? { kind: 'chapter', publication: contents.publication, selection: chapter.selection }
                 : { ...contents, selection: selection ?? null }
             }
             source={reader.book}

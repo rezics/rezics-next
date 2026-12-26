@@ -171,7 +171,8 @@ export function variantBlock(markerId: string, variant: Variant, fallback: strin
   };
 }
 
-export function readVariant(block: DocumentNode): Variant | null {
+/** The editor passes an untrusted extension payload. Validate it before treating it as a variant. */
+export function readVariant(block: { type: string; attrs?: Readonly<Record<string, unknown>> }): Variant | null {
   const { definition, version, payload, id, fallback } = block.attrs ?? {};
   return block.type === 'extensionBlock' &&
     definition === variantDefinition &&

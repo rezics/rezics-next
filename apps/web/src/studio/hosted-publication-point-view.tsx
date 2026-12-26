@@ -269,13 +269,12 @@ export function HostedPublicationPointView({
                   className="ui-control"
                   type="button"
                   variant="outline"
-                  disabled={phase === 'submitting' || phase === 'uncertain'}
                   onClick={() => requestNavigation(onBack)}
                 >
                   {m.studio_point_back_draft({}, options)}
                 </Button>
               ) : null}
-              {preparationHref && phase !== 'submitting' && phase !== 'uncertain' ? (
+              {preparationHref ? (
                 <a className="studio-toc-open" href={localizeHref(preparationHref, options)}>
                   {m.studio_book_prepare_release({}, options)}
                 </a>

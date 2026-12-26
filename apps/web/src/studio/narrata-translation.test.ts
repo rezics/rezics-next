@@ -53,8 +53,8 @@ test('new rules and reordered options follow identities across languages without
   expect(ending).toBe(target.doc.content[2]);
   expect(block!.attrs?.id).toBe('original');
   expect(readChoice(block!)?.options).toEqual([
-    { ...revised.options[0], label: 'Garder', disabledReason: 'La lampe est cassée.' },
-    { ...revised.options[1], label: 'Prêter', reply: 'Le passeur remercie.' },
+    { ...revised.options[0]!, label: 'Garder', disabledReason: 'La lampe est cassée.' },
+    { ...revised.options[1]!, label: 'Prêter', reply: 'Le passeur remercie.' },
   ]);
 });
 
