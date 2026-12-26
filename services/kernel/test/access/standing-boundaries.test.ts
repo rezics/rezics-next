@@ -62,8 +62,8 @@ async function creation(evidenceMs?: number) {
   const options = {
     partition: partitionOf(child.route),
     deadline: context.deadline,
+    principal: { kind: 'account' as const, id: context.actor.accountId },
     basis: {
-      actorAccountId: context.actor.accountId,
       clientId: context.actor.clientId,
       requestedBy: context.actor.requestedBy,
     },

@@ -778,6 +778,7 @@ export async function purgeExpiredEntryAnnotationReviews(
         const outcome = await runCommand(
           pool,
           {
+            maintenance: true,
             partition,
             deadline,
             clock,

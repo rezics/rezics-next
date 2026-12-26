@@ -231,7 +231,7 @@ export async function expireFeedPage(
     (await nextFeedRetentionHome.run(pool, { after, retention_ms: BigInt(FEED_RETENTION_MS) }))?.partition_no;
   if (partition == null) return null;
   const removed = (
-    await runCommand(pool, { partition, deadline: deadlineFor(30_000) }, async (tx, attempt) => {
+    await runCommand(pool, { maintenance: true, partition, deadline: deadlineFor(30_000) }, async (tx, attempt) => {
       const cutoff = new Date(Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS).toISOString();
       const inventory = await tx.query(
         `DELETE FROM content.feed_activity WHERE (route,target_type,target_id,activity_id) IN

@@ -56,8 +56,11 @@ async function create(actor?: Actor, access: Access = f.access, parentExists = t
       partition: partitionOf(child.route),
       deadline: context.deadline,
       ...(caller.kind === 'account'
-        ? { basis: { actorAccountId: caller.accountId, clientId: caller.clientId, requestedBy: caller.requestedBy } }
-        : {}),
+        ? {
+            principal: { kind: 'account' as const, id: caller.accountId },
+            basis: { clientId: caller.clientId, requestedBy: caller.requestedBy },
+          }
+        : { maintenance: true as const }),
       authorization,
     },
     async (tx) => {
@@ -123,8 +126,7 @@ test('the principal operand is required independently and explicit bans still wi
   await f.grant(f.actor, 'subject:create');
   await commands().create(await f.context(), {
     resource: f.resource,
-    subjectId: f.recipient,
-    subjectRole: '',
+    subject: { kind: 'account', id: f.recipient },
     actions: ['subject:create'],
     valid: '(,)',
     key: Bun.randomUUIDv7(),

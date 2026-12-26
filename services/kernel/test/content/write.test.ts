@@ -376,7 +376,8 @@ test('shared parent capability initializes thread and first-post roles in one tr
       partition: partitionOf(thread.route),
       deadline: ctx.deadline,
       authorization,
-      basis: { actorAccountId: owner.accountId, clientId: owner.clientId, requestedBy: owner.requestedBy },
+      principal: { kind: 'account', id: owner.accountId },
+      basis: { clientId: owner.clientId, requestedBy: owner.requestedBy },
     },
     async (tx) => {
       // Privileged fixture INSERTs prove unique creation in this live transaction;

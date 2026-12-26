@@ -76,7 +76,8 @@ export async function ordinaryAdmission(f: EpochFixture, store: IdentityEpochSto
   async function authority() {
     const current = await f.actor();
     return {
-      basis: { actorAccountId: current.accountId, clientId: current.clientId, requestedBy: current.requestedBy },
+      principal: { kind: 'account' as const, id: current.accountId },
+      basis: { clientId: current.clientId, requestedBy: current.requestedBy },
       authorization: await f.authorization('subject:merge'),
     };
   }

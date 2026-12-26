@@ -48,12 +48,16 @@ test('reviewed identity admission returns the native owner and published head an
     let admitted!: (held: Awaited<ReturnType<typeof participant.admit>>) => void;
     const commandBarrier = new Promise<void>((resolve) => (releaseCommand = resolve));
     const admission = new Promise<Awaited<ReturnType<typeof participant.admit>>>((resolve) => (admitted = resolve));
-    const command = runCommand(f.pool, { partition: selected.home, deadline: Date.now() + 10_000 }, async (tx) => {
-      const held = await participant.admit(tx, prepared);
-      admitted(held);
-      await commandBarrier;
-      return noEffect(held);
-    });
+    const command = runCommand(
+      f.pool,
+      { maintenance: true, partition: selected.home, deadline: Date.now() + 10_000 },
+      async (tx) => {
+        const held = await participant.admit(tx, prepared);
+        admitted(held);
+        await commandBarrier;
+        return noEffect(held);
+      },
+    );
     const held = await admission;
     const expectedOwner = (
       await f.admin.query('SELECT node,epoch FROM core.partition WHERE partition_no=$1', [selected.home])
@@ -140,11 +144,8 @@ async function admitSameHomeMerge(
   const job = await identityEpochStore().prepareAdmission(
     f.pool,
     {
-      basis: {
-        actorAccountId: f.steward.actor.accountId,
-        clientId: f.steward.actor.clientId,
-        requestedBy: f.steward.actor.requestedBy,
-      },
+      principal: { kind: 'account' as const, id: f.steward.actor.accountId },
+      basis: { clientId: f.steward.actor.clientId, requestedBy: f.steward.actor.requestedBy },
       authorization: await accessCommandAuthorization(
         f.access,
         f.steward.actor,
@@ -355,7 +356,7 @@ test('four provider review/apply paths commit local votes and preserve foreign-h
         const commandHome = partitionOf(routeOf(caller.actor.accountId)!);
         const participant = createIdentityRatingCommitParticipant();
         const admission = () =>
-          runCommand(f.pool, { partition: commandHome }, async (tx) =>
+          runCommand(f.pool, { maintenance: true, partition: commandHome }, async (tx) =>
             noEffect(await participant.admit(tx, participant.prepare(review.operand))),
           );
         if (commandHome === sourceHome) {
@@ -436,7 +437,7 @@ test('persisted control replacement invalidates the exact review without changin
       await injectControlReplacement(f.admin, table, column, where, keys, replacement);
       try {
         await expect(
-          runCommand(f.pool, { partition: selected.home }, async (tx) =>
+          runCommand(f.pool, { maintenance: true, partition: selected.home }, async (tx) =>
             noEffect(await participant.admit(tx, prepared)),
           ),
         ).rejects.toMatchObject({ name: 'VoteReviewStaleError', reason: 'identity_epoch_changed' });
@@ -492,13 +493,17 @@ test('real admission, mapping, dirty capture and terminal closure cannot commit 
       let admitted!: () => void;
       const barrier = new Promise<void>((resolve) => (release = resolve));
       const ready = new Promise<void>((resolve) => (admitted = resolve));
-      const command = runCommand(f.pool, { partition: selected.home, deadline: Date.now() + 10_000 }, async (tx) => {
-        await participant.admit(tx, prepared);
-        admitted();
-        await barrier;
-        if (rollback) throw new Error('reviewed command rollback');
-        return noEffect(null);
-      });
+      const command = runCommand(
+        f.pool,
+        { maintenance: true, partition: selected.home, deadline: Date.now() + 10_000 },
+        async (tx) => {
+          await participant.admit(tx, prepared);
+          admitted();
+          await barrier;
+          if (rollback) throw new Error('reviewed command rollback');
+          return noEffect(null);
+        },
+      );
       try {
         await Promise.race([ready, command]);
         await contendedWriter(f, write);
@@ -518,7 +523,9 @@ test('real admission, mapping, dirty capture and terminal closure cannot commit 
     const claim = randomUUID();
     await held(() => drainIdentityTerminalClosure(f.pool, selected.subjectId, claim), false);
     await expect(
-      runCommand(f.pool, { partition: selected.home }, async (tx) => noEffect(await participant.admit(tx, prepared))),
+      runCommand(f.pool, { maintenance: true, partition: selected.home }, async (tx) =>
+        noEffect(await participant.admit(tx, prepared)),
+      ),
     ).rejects.toMatchObject({ name: 'VoteReviewStaleError', reason: 'identity_epoch_changed' });
   } finally {
     await f.close();
@@ -540,7 +547,7 @@ test('identity mutation after review refuses admission, and rollback releases th
     const participant = createIdentityRatingCommitParticipant();
     const prepared = participant.prepare(review.operand);
     await expect(
-      runCommand(f.pool, { partition: partitionOf(routeOf(original)!) }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(original)!) }, async (tx) => {
         await participant.admit(tx, prepared);
         throw new Error('rollback after identity admission');
       }),
@@ -549,7 +556,7 @@ test('identity mutation after review refuses admission, and rollback releases th
     await f.admit({ kind: 'merge', redirected: original, survivor, release: release.digest });
 
     await expect(
-      runCommand(f.pool, { partition: partitionOf(routeOf(original)!) }, async (tx) =>
+      runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(original)!) }, async (tx) =>
         noEffect(await participant.admit(tx, prepared)),
       ),
     ).rejects.toMatchObject({
@@ -602,7 +609,7 @@ test('fresh and JSONB-reviewed published evidence continues the original native 
     };
     for (const operand of [selected.operand, JSON.parse(JSON.stringify(selected.operand)), fromJsonb]) {
       const prepared = participant.prepare(operand as typeof selected.operand);
-      const held = await runCommand(f.pool, { partition: selected.home }, async (tx) =>
+      const held = await runCommand(f.pool, { maintenance: true, partition: selected.home }, async (tx) =>
         noEffect(await participant.admit(tx, prepared)),
       );
       expect(held.value.subjectId).toBe(selected.subjectId);

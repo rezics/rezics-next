@@ -636,7 +636,7 @@ export async function libraryIdentityCommand<T>(
       // its disjoint controls. Only Library body SQL belongs to this partition.
       const result = await withIdentitySourceNoEffectCommand(pool, deadlineOf(ledger), () =>
         withSingleCommandAttempt(() =>
-          runCommand(pool, { partition, deadline: deadlineOf(ledger) }, (tx) =>
+          runCommand(pool, { maintenance: true, partition, deadline: deadlineOf(ledger) }, (tx) =>
             libraryIdentityWorkFor(tx, ledger, () =>
               instrumentNativeCollectionWork(
                 pool,
@@ -658,7 +658,7 @@ export async function libraryIdentityCommand<T>(
       () =>
         withCompiledCommandControls(pool, () =>
           withSingleCommandAttempt(() =>
-            ordinaryRun(pool, { partition, deadline: deadlineOf(ledger) }, async (tx) => {
+            ordinaryRun(pool, { maintenance: true, partition, deadline: deadlineOf(ledger) }, async (tx) => {
               return libraryIdentityWorkFor(tx, ledger, () => operation(tx));
             }),
           ),

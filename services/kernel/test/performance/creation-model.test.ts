@@ -118,8 +118,9 @@ async function write({ pool, access, routeKey, keyword }: Host, writer: Writer, 
       partition: partitionOf(subject.route),
       deadline,
       authorization,
-      receipt: { actorAccountId: actor.accountId, kind: CREATE_SUBJECT, key, digest },
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      receipt: { kind: CREATE_SUBJECT, key, digest },
+      principal: { kind: 'account', id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     },
     async (tx, context) => {
       const target = (await readWriteItemDetails(tx, [keyword])).get(keyword);

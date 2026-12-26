@@ -137,9 +137,9 @@ async function fixture(action = 'account:leave', delegated = false) {
       pool,
       {
         partition: partitionOf(route),
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        principal: { kind: 'account', id: actor.accountId },
+        basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         receipt: {
-          actorAccountId: actor.accountId,
           kind: action.replace(':', '.'),
           key,
           digest: requestDigest(action.replace(':', '.'), actor, target),

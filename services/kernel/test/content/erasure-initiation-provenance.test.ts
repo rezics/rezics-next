@@ -121,6 +121,7 @@ async function restore(operationId: string) {
   const outcome = await runCommand(
     db.pool,
     {
+      maintenance: true,
       partition: partitionOf(route),
       authorization: {
         action: 'post:erase',

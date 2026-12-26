@@ -212,13 +212,12 @@ for (const axis of ['combined', 'grants', 'unrelated groups', 'history'] as cons
                 partition: context.partition,
                 deadline,
                 authorization,
+                principal: { kind: 'account', id: f.actorId },
                 basis: {
-                  actorAccountId: f.actorId,
                   clientId: f.delegated.clientId,
                   requestedBy: f.delegated.requestedBy,
                 },
                 receipt: {
-                  actorAccountId: f.actorId,
                   kind: `growth.resource.${mode}`,
                   key: `${scale}-${repetition}`,
                   digest: Buffer.alloc(32),

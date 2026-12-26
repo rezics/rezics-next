@@ -186,7 +186,7 @@ test('source references survive edits and erasure and old creation replay cannot
   await effect.run(event);
   const original = (await readBoardCandidates(db.pool, targetBoard, null, 2)).candidates[0]!;
   const revisionId = newId(sourceRoute);
-  await runCommand(db.pool, { partition: partitionOf(sourceRoute) }, async (tx, context) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(sourceRoute) }, async (tx, context) => {
     await tx.query(
       `INSERT INTO content.revision
        (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence,

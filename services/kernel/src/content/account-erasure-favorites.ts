@@ -10,7 +10,7 @@ export async function eraseAccountFavoritesPage(pool: Pool, accountId: string) {
   const route = routeOf(accountId);
   if (route === null) throw new TypeError('Invalid Content favorite account');
 
-  const { value } = await runCommand(pool, { partition: partitionOf(route) }, async (tx) => {
+  const { value } = await runCommand(pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     if (!(await lockErasureFence(tx, accountId))) throw new Error('Favorite erasure requires a closed fence');
 
     // Once the fence closes, the owner prefix shrinks with each committed page.

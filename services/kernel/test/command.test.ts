@@ -40,7 +40,7 @@ async function position(partition: number): Promise<number> {
 }
 
 test('a command runs serializable with its timeouts, takes the next position and appends one envelope', async () => {
-  const first = await runCommand(pool, { partition: 7 }, async (tx, { time }) => {
+  const first = await runCommand(pool, { maintenance: true, partition: 7 }, async (tx, { time }) => {
     const { rows } =
       await tx.query(`SELECT transaction_timestamp()::text AS at, current_setting('transaction_isolation') AS isolation,
       (SELECT setting::int FROM pg_settings WHERE name = 'lock_timeout') AS lock,
@@ -54,10 +54,14 @@ test('a command runs serializable with its timeouts, takes the next position and
   expect(first.value.statement).toBeGreaterThan(1500);
   expect(first.value.statement).toBeLessThanOrEqual(2000);
   const fixed = new Date('2026-01-31T11:12:13.456Z');
-  const second = await runCommand(pool, { partition: 7, clock: () => fixed }, async (_tx, { time }) => {
-    expect(new Date(authoritativeTimeValue(time))).toEqual(fixed);
-    return { value: null, events: [event(3)] };
-  });
+  const second = await runCommand(
+    pool,
+    { maintenance: true, partition: 7, clock: () => fixed },
+    async (_tx, { time }) => {
+      expect(new Date(authoritativeTimeValue(time))).toEqual(fixed);
+      return { value: null, events: [event(3)] };
+    },
+  );
   expect(second).toEqual({
     value: null,
     partition: 7,
@@ -83,17 +87,17 @@ test('a command runs serializable with its timeouts, takes the next position and
 test('a failed command leaves no position and no events', async () => {
   const thrown = new Error('domain rule');
   await expect(
-    runCommand(pool, { partition: 8 }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: 8 }, async (tx) => {
       await tx.query('SELECT 1');
       throw thrown;
     }),
   ).rejects.toBe(thrown);
-  await expect(runCommand(pool, { partition: 8 }, async () => ({ value: null, events: [] }))).rejects.toThrow(
-    TypeError,
-  );
+  await expect(
+    runCommand(pool, { maintenance: true, partition: 8 }, async () => ({ value: null, events: [] })),
+  ).rejects.toThrow(TypeError);
   let called = false;
   await expect(
-    runCommand(pool, { partition: 4096 }, async () => {
+    runCommand(pool, { maintenance: true, partition: 4096 }, async () => {
       called = true;
       return { value: null, events: [event(1)] };
     }),
@@ -110,7 +114,7 @@ test('commands in one partition from one pool run one at a time and never collid
   let peak = 0;
   let bodyCalls = 0;
   const commands = Array.from({ length: 16 }, (_, n) =>
-    runCommand(pool, { partition: 9, deadline: Date.now() + 60_000 }, async () => {
+    runCommand(pool, { maintenance: true, partition: 9, deadline: Date.now() + 60_000 }, async () => {
       bodyCalls++;
       peak = Math.max(peak, ++active);
       await new Promise((resolve) => setTimeout(resolve, 2));
@@ -133,7 +137,7 @@ test('commands that collide at the fence from two pools retry and both commit', 
   let release!: () => void;
   const bothStarted = new Promise<void>((resolve) => (release = resolve));
   const command = (commandPool: typeof pool, n: number) =>
-    runCommand(commandPool, { partition: 13 }, async (tx) => {
+    runCommand(commandPool, { maintenance: true, partition: 13 }, async (tx) => {
       await tx.query('SELECT position FROM core.partition WHERE partition_no = 13');
       if (++started === 2) release();
       await bothStarted;
@@ -148,7 +152,7 @@ test('commands that collide at the fence from two pools retry and both commit', 
 test('contention is retried with backoff until the deadline and other failures are not retried', async () => {
   let calls = 0;
   const deadline = Date.now() + 300;
-  const error = await runCommand(pool, { partition: 10, deadline }, async () => {
+  const error = await runCommand(pool, { maintenance: true, partition: 10, deadline }, async () => {
     calls++;
     throw failure('40001');
   }).catch((caught: unknown) => caught);
@@ -156,7 +160,7 @@ test('contention is retried with backoff until the deadline and other failures a
   expect(error).toMatchObject({ reason: 'contention', partition: 10 });
   expect(calls).toBeGreaterThan(3);
   calls = 0;
-  const recovered = await runCommand(pool, { partition: 10 }, async () => {
+  const recovered = await runCommand(pool, { maintenance: true, partition: 10 }, async () => {
     const codes = ['40001', '40P01', '55P03', '40001', '40P01'];
     if (++calls <= codes.length) throw failure(codes[calls - 1]!);
     return { value: calls, events: [event(1)] };
@@ -165,7 +169,7 @@ test('contention is retried with backoff until the deadline and other failures a
   calls = 0;
   const unique = failure('23505');
   await expect(
-    runCommand(pool, { partition: 10 }, async () => {
+    runCommand(pool, { maintenance: true, partition: 10 }, async () => {
       calls++;
       throw unique;
     }),
@@ -178,23 +182,27 @@ test('a partition refuses the sixty-fifth waiter and commits every admitted wait
   let release!: () => void;
   const holding = new Promise<void>((resolve) => (entered = resolve));
   const held = new Promise<void>((resolve) => (release = resolve));
-  const first = runCommand(pool, { partition: 12, deadline: Date.now() + 60_000 }, async () => {
+  const first = runCommand(pool, { maintenance: true, partition: 12, deadline: Date.now() + 60_000 }, async () => {
     entered();
     await held;
     return { value: -1, events: [event(-1)] };
   });
   await holding;
   const waiters = Array.from({ length: 64 }, (_, n) =>
-    runCommand(pool, { partition: 12, deadline: Date.now() + 60_000 }, async () => ({
+    runCommand(pool, { maintenance: true, partition: 12, deadline: Date.now() + 60_000 }, async () => ({
       value: n,
       events: [event(n)],
     })),
   );
   const refusedAt = Date.now();
-  const refused = await runCommand(pool, { partition: 12, deadline: Date.now() + 60_000 }, async () => ({
-    value: 65,
-    events: [event(65)],
-  })).catch((caught: unknown) => caught);
+  const refused = await runCommand(
+    pool,
+    { maintenance: true, partition: 12, deadline: Date.now() + 60_000 },
+    async () => ({
+      value: 65,
+      events: [event(65)],
+    }),
+  ).catch((caught: unknown) => caught);
   expect(refused).toBeInstanceOf(CommandUnavailableError);
   expect(refused).toMatchObject({ reason: 'overloaded', partition: 12 });
   expect(Date.now() - refusedAt).toBeLessThan(150);
@@ -208,7 +216,7 @@ test('a partition refuses the sixty-fifth waiter and commits every admitted wait
 test('a fenced partition is retried until it opens or the deadline passes', async () => {
   await admin.query("UPDATE core.partition SET write_state = 'fenced' WHERE partition_no = 11");
   const started = Date.now();
-  const error = await runCommand(pool, { partition: 11, deadline: started + 300 }, async () => ({
+  const error = await runCommand(pool, { maintenance: true, partition: 11, deadline: started + 300 }, async () => ({
     value: null,
     events: [event(1)],
   })).catch((caught: unknown) => caught);
@@ -216,14 +224,17 @@ test('a fenced partition is retried until it opens or the deadline passes', asyn
   expect(error).toMatchObject({ reason: 'fenced', partition: 11, movedTo: null });
   expect(Date.now() - started).toBeLessThan(1000);
   setTimeout(() => void admin.query("UPDATE core.partition SET write_state = 'active' WHERE partition_no = 11"), 150);
-  const opened = await runCommand(pool, { partition: 11 }, async () => ({ value: 'done', events: [event(2)] }));
+  const opened = await runCommand(pool, { maintenance: true, partition: 11 }, async () => ({
+    value: 'done',
+    events: [event(2)],
+  }));
   expect(opened).toMatchObject({ value: 'done', position: 1n });
 });
 
 test('a moved partition fails at once and names its new node', async () => {
   await admin.query("UPDATE core.partition SET write_state = 'moved', moved_to = 'a' WHERE partition_no = 14");
   let calls = 0;
-  const error = await runCommand(pool, { partition: 14 }, async () => {
+  const error = await runCommand(pool, { maintenance: true, partition: 14 }, async () => {
     calls++;
     return { value: null, events: [event(1)] };
   }).catch((caught: unknown) => caught);
@@ -234,7 +245,7 @@ test('a moved partition fails at once and names its new node', async () => {
 
 test('a statement still running at the deadline is cancelled', async () => {
   const started = Date.now();
-  const error = await runCommand(pool, { partition: 8, deadline: started + 300 }, async (tx) => {
+  const error = await runCommand(pool, { maintenance: true, partition: 8, deadline: started + 300 }, async (tx) => {
     await tx.query('SELECT pg_sleep(2)');
     return { value: null, events: [event(1)] };
   }).catch((caught: unknown) => caught);
@@ -260,7 +271,7 @@ test('a prepared command reads once on its first writer checkout and retains the
       () =>
         runCommandWithPreparation(
           pool,
-          { partition: 61 },
+          { maintenance: true, partition: 61 },
           async (client) => {
             const { rows } = await client.query<{ pid: number; isolation: string }>(preparationSql);
             return rows[0]!;
@@ -303,7 +314,7 @@ test('a failed or expired preparation leaves the command unopened and releases t
     await expect(
       runCommandWithPreparation(
         pool,
-        { partition },
+        { maintenance: true, partition },
         async () => {
           preparationCalls++;
           throw refusal;
@@ -315,7 +326,7 @@ test('a failed or expired preparation leaves the command unopened and releases t
 
     const pending = runCommandWithPreparation(
       pool,
-      { partition, deadline: Date.now() + 300 },
+      { maintenance: true, partition, deadline: Date.now() + 300 },
       async (client) => {
         await client.query('SELECT pg_sleep(1)');
       },
@@ -324,9 +335,10 @@ test('a failed or expired preparation leaves the command unopened and releases t
     await expect(pending).rejects.toMatchObject({ reason: 'deadline', partition });
     expect(observer.records.map(({ statement }) => statement)).toEqual(['SELECT pg_sleep(1)']);
     expect(await position(partition)).toBe(0);
-    expect((await runCommand(pool, { partition }, async () => ({ value: null, events: [event(1)] }))).position).toBe(
-      1n,
-    );
+    expect(
+      (await runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events: [event(1)] })))
+        .position,
+    ).toBe(1n);
   } finally {
     await observer.close();
   }
@@ -334,14 +346,14 @@ test('a failed or expired preparation leaves the command unopened and releases t
 
 test('a command cannot take a second connection from its pool', async () => {
   await expect(
-    runCommand(pool, { partition: 8 }, async () => {
+    runCommand(pool, { maintenance: true, partition: 8 }, async () => {
       await pool.query('SELECT 1');
       return { value: null, events: [event(1)] };
     }),
   ).rejects.toBeInstanceOf(NestedPoolCheckoutError);
   await expect(
-    runCommand(pool, { partition: 8 }, async () => {
-      await runCommand(pool, { partition: 15 }, async () => ({ value: null, events: [event(1)] }));
+    runCommand(pool, { maintenance: true, partition: 8 }, async () => {
+      await runCommand(pool, { maintenance: true, partition: 15 }, async () => ({ value: null, events: [event(1)] }));
       return { value: null, events: [event(2)] };
     }),
   ).rejects.toBeInstanceOf(NestedPoolCheckoutError);
@@ -357,7 +369,7 @@ test('a command that cannot get a connection in time is refused as overloaded', 
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
   const holders = Array.from({ length: 10 }, (_, n) =>
-    runCommand(pool, { partition: 100 + n }, async () => {
+    runCommand(pool, { maintenance: true, partition: 100 + n }, async () => {
       if (++holding === 10) allHolding();
       await held;
       return { value: n, events: [event(n)] };
@@ -365,9 +377,10 @@ test('a command that cannot get a connection in time is refused as overloaded', 
   );
   await ready;
   const started = Date.now();
-  const error = await runCommand(pool, { partition: 110 }, async () => ({ value: null, events: [event(0)] })).catch(
-    (caught: unknown) => caught,
-  );
+  const error = await runCommand(pool, { maintenance: true, partition: 110 }, async () => ({
+    value: null,
+    events: [event(0)],
+  })).catch((caught: unknown) => caught);
   expect(error).toBeInstanceOf(CommandUnavailableError);
   expect(error).toMatchObject({ reason: 'overloaded', partition: 110 });
   expect(Date.now() - started).toBeLessThan(1000);

@@ -116,19 +116,21 @@ function execute(
   } = {},
 ) {
   const actor = input.actor as AccountActor;
+  const basis = options.basis ?? {
+    actorAccountId: actor.accountId,
+    clientId: actor.clientId,
+    requestedBy: actor.requestedBy,
+  };
   return runCommand(
     pool,
     {
       partition: options.partition ?? input.context.partition,
       deadline: input.context.deadline,
-      basis:
-        options.basis === undefined
-          ? { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy }
-          : options.basis,
+      principal: { kind: 'account', id: basis.actorAccountId },
+      basis: { clientId: basis.clientId, requestedBy: basis.requestedBy },
       authorization: options.authorization ?? resourceAuthorization(input),
       clock: options.clock,
       receipt: {
-        actorAccountId: options.basis?.actorAccountId ?? actor.accountId,
         kind: 'fixture.resource',
         key: options.key ?? Bun.randomUUIDv7(),
         digest: Buffer.alloc(32),

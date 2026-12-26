@@ -83,8 +83,8 @@ async function command<T>(work: (tx: CommandTransaction) => Promise<T>, target =
       partition: partitionOf(resource.route),
       deadline: Date.now() + 120_000,
       authorization,
+      principal: { kind: 'account', id: freshActor.accountId },
       basis: {
-        actorAccountId: freshActor.accountId,
         clientId: freshActor.clientId,
         requestedBy: freshActor.requestedBy,
       },
@@ -131,7 +131,8 @@ test('new commands reauthenticate after an earlier observation expires and expir
       {
         partition: partitionOf(route),
         authorization,
-        basis: { actorAccountId: earlier.accountId, clientId: earlier.clientId, requestedBy: earlier.requestedBy },
+        principal: { kind: 'account', id: earlier.accountId },
+        basis: { clientId: earlier.clientId, requestedBy: earlier.requestedBy },
       },
       async () => {
         executed = true;
@@ -223,7 +224,7 @@ test('requires a live transaction, a matching authorized subject and the subject
   });
   await expect(appendImportedField(retained!, input())).rejects.toBeInstanceOf(TypeError);
   await expect(
-    runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => ({
+    runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => ({
       value: await appendImportedField(tx, input()),
       events: [],
     })),
@@ -578,7 +579,8 @@ test('an imported field is admitted under statement:propose or subject:create ev
         {
           partition,
           authorization: binding,
-          basis: { actorAccountId: actorId, clientId: importer.clientId, requestedBy: null },
+          principal: { kind: 'account', id: actorId },
+          basis: { clientId: importer.clientId, requestedBy: null },
         },
         async (tx) => {
           expect(currentCommand(tx).authorization).toMatchObject({ action, resource, mode: 'execute' });

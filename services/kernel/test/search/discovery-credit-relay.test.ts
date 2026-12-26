@@ -84,7 +84,7 @@ test('credit invalidations project every dependent in its own home before the so
       },
       () => relay.run(partition),
     );
-  const event = await runCommand(pool, { partition }, async () => ({
+  const event = await runCommand(pool, { maintenance: true, partition }, async () => ({
     value: null,
     events: [
       { type: 'com.rezics.subject.created.v1', subject: creator, data: { id: creator } },
@@ -166,7 +166,7 @@ test('a failed foreign batch keeps the origin pending and replay uses only the n
   } as unknown as DiscoveryProjection;
   const relay = createDiscoveryIndexer(pool, projection, consumer);
   const release = 'sha256:' + 'c'.repeat(64);
-  const event = await runCommand(pool, { partition }, async () => ({
+  const event = await runCommand(pool, { maintenance: true, partition }, async () => ({
     value: null,
     events: [{ type: 'com.rezics.definitions.activated.v1', data: { digest: release, head: 1 } }],
   }));
@@ -230,7 +230,7 @@ test('Discovery checkpoints writer, inverse and Page receipts without reapplying
   } as unknown as DiscoveryProjection;
   const relay = createDiscoveryIndexer(pool, projection, consumer);
   const append = async (events: CommandEvent[]) => {
-    const result = await runCommand(pool, { partition }, async () => ({ value: null, events }));
+    const result = await runCommand(pool, { maintenance: true, partition }, async () => ({ value: null, events }));
     positions.push(result.position);
     return result.position;
   };

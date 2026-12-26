@@ -455,7 +455,7 @@ export async function loadAccountIdentitySource(pool: Pool, receipt: AccountRece
       (
         await agentIdentityMaintenance().runTerminalCommand(
           pool,
-          { partition: partitionOf(accountRoute(receipt)), deadline },
+          { maintenance: true, partition: partitionOf(accountRoute(receipt)), deadline },
           async (tx) => noEffect(await readAccountIdentitySource(tx, receipt)),
         )
       ).value;
@@ -478,15 +478,15 @@ async function deliverAccountIdentityBounded(pool: Pool, receipt: AccountReceipt
   const source = await loadAccountIdentitySource(pool, receipt);
   const maintenance = agentIdentityMaintenance();
   const identityEpochStore = maintenance.store();
-  const job = await identityEpochStore.prepareAdmission(pool, {}, source.input);
+  const job = await identityEpochStore.prepareAdmission(pool, { maintenance: true }, source.input);
   await maintenance.resume(pool, job);
   await maintenance.waitPublished(pool, job);
   // Completion is independently read from actual native custody, never inferred from adapter return.
-  const binding = await identityEpochStore.bindReceipt(pool, {}, source.input);
+  const binding = await identityEpochStore.bindReceipt(pool, { maintenance: true }, source.input);
   const published = (
     await agentIdentityMaintenance().runTerminalCommand(
       pool,
-      { partition: agentIdentityMaintenance().jobPartition(job) },
+      { maintenance: true, partition: agentIdentityMaintenance().jobPartition(job) },
       async (tx) => noEffect(await identityEpochStore.findJob(tx, receipt, binding)),
     )
   ).value;
@@ -519,7 +519,7 @@ export async function publishedAccountIdentityUndo(
   const saved = (
     await agentIdentityMaintenance().runTerminalCommand(
       pool,
-      { partition: agentIdentityMaintenance().jobPartition(existing.job) },
+      { maintenance: true, partition: agentIdentityMaintenance().jobPartition(existing.job) },
       async (tx) => noEffect(await identityEpochStore.readJob(tx, existing.job)),
     )
   ).value;
@@ -603,7 +603,7 @@ async function probeAccountIdentityPublicationBounded(pool: Pool, receipt: Accou
   const saved = (
     await agentIdentityMaintenance().runTerminalCommand(
       pool,
-      { partition: agentIdentityMaintenance().jobPartition(binding.job) },
+      { maintenance: true, partition: agentIdentityMaintenance().jobPartition(binding.job) },
       async (tx) => noEffect(await identityEpochStore.findJob(tx, receipt, binding)),
     )
   ).value;

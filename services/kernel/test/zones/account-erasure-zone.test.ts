@@ -42,7 +42,13 @@ async function minimize(
   return (
     await runCommand(
       f.db.pool,
-      { partition: partitionOf(zone.route), deadline: Date.now() + 30_000, clock: () => new Date(), basis: platform },
+      {
+        partition: partitionOf(zone.route),
+        deadline: Date.now() + 30_000,
+        clock: () => new Date(),
+        principal: { kind: 'account', id: platform.actorAccountId },
+        basis: { clientId: platform.clientId, requestedBy: platform.requestedBy },
+      },
       async (tx) => {
         const command = currentCommand(tx);
         return noEffect(
@@ -139,7 +145,7 @@ test('interrupted grant pages resume the committed non-1 barrier through persist
   expect(interrupted.configuration).not.toBeNull();
   const persisted = await runCommand(
     f.db.pool,
-    { partition: partitionOf(route), deadline: Date.now() + 30_000, clock: () => new Date() },
+    { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 30_000, clock: () => new Date() },
     async (tx) => {
       const head = await lockZoneHead(tx, route, id);
       return noEffect(accountErasureGrantProgress(head!));

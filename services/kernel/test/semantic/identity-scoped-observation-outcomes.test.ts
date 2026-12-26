@@ -162,7 +162,8 @@ async function prepare(f: EpochFixture, original: string, terminal: string, key 
   return identityEpochStore().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
       deadline: Date.now() + 5000,
     },

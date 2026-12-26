@@ -236,8 +236,10 @@ test('Context native issuer binds committed generation and original source enrol
   const proof = cut.cut;
   expect(
     (
-      await runCommand(f.pool, { partition, clock: f.clock, deadline: context.deadline }, async (tx) =>
-        noEffect(await verifyRecordPurgeSourceInventory(tx, authority!, proof)),
+      await runCommand(
+        f.pool,
+        { maintenance: true, partition, clock: f.clock, deadline: context.deadline },
+        async (tx) => noEffect(await verifyRecordPurgeSourceInventory(tx, authority!, proof)),
       )
     ).value,
   ).toBe(true);

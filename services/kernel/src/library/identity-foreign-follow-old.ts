@@ -131,7 +131,7 @@ export async function applyForeignFollowOldTarget(
     frame,
     targetApply,
     () =>
-      run<TargetResult>(pool, { partition: target, deadline }, async (tx, { transactionId }) => {
+      run<TargetResult>(pool, { maintenance: true, partition: target, deadline }, async (tx, { transactionId }) => {
         const [prior] = (
           await tx.query<{
             target_id: string;
@@ -184,7 +184,7 @@ export async function applyForeignFollowOldTarget(
   if (dispatched.value === 'applied') return true;
   const receipt = dispatched.value;
   const copied = await withMappingFollowWork(frame, sourceCopy, () =>
-    run(pool, { partition: source.partition, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: source.partition, deadline }, async (tx, { transactionId }) => {
       const result = await tx.query(settle.sql, [
         source.partition,
         job.jobId,

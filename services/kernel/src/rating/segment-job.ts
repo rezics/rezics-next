@@ -238,9 +238,10 @@ async function changePopulationPending(
   const outcome = await (capabilities?.command ?? runCommand)(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: job.voterId },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: job.voterId,
         kind: action,
         key: `${job.transitionId}:${populationId}`,
         digest,
@@ -308,19 +309,18 @@ export async function processRatingSegmentPage(
     isRatingRekeyJob(input)
       ? { voterId: input.voterId, direction: 'rekey', at: input.at, allowMissing, votes }
       : { voterId: input.voterId, direction: input.direction, votes };
-  const options = {
-    partition: partitionOf(voterRoute),
-    ...(ratingCounter
-      ? {
-          receipt: {
-            actorAccountId: input.voterId,
-            kind: 'rating.segment.page',
-            key: `${input.transitionId}:${input.after?.questionId ?? ''}:${input.after?.targetId ?? ''}`,
-            digest: createHash('sha256').update(canonicalize(input)!).digest(),
-          },
-        }
-      : {}),
-  };
+  const pageCommand = { maintenance: true as const, partition: partitionOf(voterRoute) };
+  const options = ratingCounter
+    ? {
+        ...pageCommand,
+        principal: { kind: 'account' as const, id: input.voterId },
+        receipt: {
+          kind: 'rating.segment.page',
+          key: `${input.transitionId}:${input.after?.questionId ?? ''}:${input.after?.targetId ?? ''}`,
+          digest: createHash('sha256').update(canonicalize(input)!).digest(),
+        },
+      }
+    : pageCommand;
   const producePage = async (
     tx: CommandTransaction,
     command: { transactionId: string; time: AuthoritativeTime },

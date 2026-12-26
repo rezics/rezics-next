@@ -195,7 +195,7 @@ async function applyPartition(
   capabilities?: RatingCapabilities,
 ): Promise<void> {
   try {
-    await (capabilities?.command ?? runCommand)(pool, { partition }, async (tx, command) => {
+    await (capabilities?.command ?? runCommand)(pool, { maintenance: true, partition }, async (tx, command) => {
       const totals = new PopulationTotalCapture();
       let applied = 0;
       let received = 0;

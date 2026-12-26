@@ -212,6 +212,8 @@ export function createWebsiteSessionInvalidation(config: {
     const result = await runCommand(
       config.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: accountId },
         partition: partitionOf(route),
         clock: accessClock(config.access),
         deadline: deadlineFor(AUTH_BARRIER_BUDGET_MS),
@@ -231,7 +233,6 @@ export function createWebsiteSessionInvalidation(config: {
           },
         },
         receipt: {
-          actorAccountId: accountId,
           kind: `access.${operation}`,
           key: `${route}:${digest.toString('hex')}`,
           digest,
@@ -304,6 +305,8 @@ export function createCredentialFloorHook(config: {
     const result = await runCommand(
       config.pool,
       {
+        maintenance: true,
+        principal: { kind: 'account', id: stage.actingHumanId },
         partition: partitionOf(route),
         clock: config.access ? accessClock(config.access) : systemClock,
         deadline,
@@ -327,7 +330,6 @@ export function createCredentialFloorHook(config: {
           },
         },
         receipt: {
-          actorAccountId: stage.actingHumanId,
           kind: 'access.credential-floor',
           key: `${route}:${opening.receiptId}`,
           digest,

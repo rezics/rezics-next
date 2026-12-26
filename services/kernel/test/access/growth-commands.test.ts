@@ -349,7 +349,12 @@ function commandHistoryValue(
     case 'grant.change':
     case 'grant.revoke':
       return {
-        value: { resource, subjectId: relatedAccountId, subjectRole: '', actions: ['subject:read'], valid: '(,)' },
+        value: {
+          resource,
+          subject: { kind: 'account', id: relatedAccountId },
+          actions: ['subject:read'],
+          valid: '(,)',
+        },
         subject: resource.id,
       };
     case 'assignment.create':
@@ -1778,7 +1783,8 @@ test.serial(
           {
             partition: partitionOf(resource.route),
             deadline: Date.now() + 30_000,
-            basis: { actorAccountId: context.actor.accountId, clientId: context.actor.clientId, requestedBy: null },
+            principal: { kind: 'account', id: context.actor.accountId },
+            basis: { clientId: context.actor.clientId, requestedBy: null },
             authorization,
           },
           async (tx, { transactionId }) => {
@@ -1821,8 +1827,7 @@ test.serial(
         const ctx = await contextFor(actor.accountId, actor.account);
         const base = {
           resource,
-          subjectId: recipientId,
-          subjectRole: '' as const,
+          subject: { kind: 'account' as const, id: recipientId },
           valid: '[2000-01-01,2001-01-01)',
         };
         await commands.create(ctx, { ...base, actions: ['subject:read'], key: `growth-create-${repetition}` });

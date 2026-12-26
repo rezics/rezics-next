@@ -380,24 +380,28 @@ export async function minimizeLiveCopyInventory(
         if (!(error instanceof PublicChange)) throw error;
       }
       try {
-        const result = await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx, command) => {
-          await readLiveCopyLineage(tx, partitionOf(route));
-          const done = await body(tx, {
-            time: authoritativeTimeValue(command.time),
-            transactionId: command.transactionId,
-          });
-          if (!changedSubject) throw new MetadataOnly();
-          return {
-            value: done,
-            events: [
-              {
-                type: 'com.rezics.library.subject.listed.v1',
-                subject: changedSubject,
-                data: { subjectId: changedSubject },
-              },
-            ],
-          };
-        });
+        const result = await runCommand(
+          pool,
+          { maintenance: true, partition: partitionOf(route), deadline },
+          async (tx, command) => {
+            await readLiveCopyLineage(tx, partitionOf(route));
+            const done = await body(tx, {
+              time: authoritativeTimeValue(command.time),
+              transactionId: command.transactionId,
+            });
+            if (!changedSubject) throw new MetadataOnly();
+            return {
+              value: done,
+              events: [
+                {
+                  type: 'com.rezics.library.subject.listed.v1',
+                  subject: changedSubject,
+                  data: { subjectId: changedSubject },
+                },
+              ],
+            };
+          },
+        );
         return result.value;
       } catch (error) {
         if (!(error instanceof MetadataOnly)) throw error;

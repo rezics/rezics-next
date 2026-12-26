@@ -92,40 +92,44 @@ async function deliverReportReporter(
   const home = routeOf(reporter);
   if (home === null) throw new TypeError('Invalid reporter identity');
   const locator = `report:${reportRoute}:${reportId}`;
-  const result = await runCommand<{ late: boolean }>(pool, { partition: partitionOf(home) }, async (tx) => {
-    if (await lockErasureFence(tx, reporter)) {
-      await recordLateErasureItem(tx, { accountId: reporter, participant: 'content', locator });
-      await markAccountErasureFound(tx, reporter, 'content');
+  const result = await runCommand<{ late: boolean }>(
+    pool,
+    { maintenance: true, partition: partitionOf(home) },
+    async (tx) => {
+      if (await lockErasureFence(tx, reporter)) {
+        await recordLateErasureItem(tx, { accountId: reporter, participant: 'content', locator });
+        await markAccountErasureFound(tx, reporter, 'content');
+        return {
+          value: { late: true as const },
+          events: [
+            {
+              type: 'com.rezics.access.account-updated.v1',
+              subject: reporter,
+              data: { accountId: reporter },
+            },
+          ],
+        };
+      }
+      const added = await insert.run(tx, {
+        route: home,
+        actor_id: reporter,
+        report_route: reportRoute,
+        report_id: reportId,
+        created_at: createdAt,
+      });
+      if (!added) return noEffect({ late: false as const });
       return {
-        value: { late: true as const },
+        value: { late: false as const },
         events: [
           {
-            type: 'com.rezics.access.account-updated.v1',
-            subject: reporter,
-            data: { accountId: reporter },
+            type: 'com.rezics.content.report-reporter.projected.v1',
+            subject: reportId,
+            data: { reportId },
           },
         ],
       };
-    }
-    const added = await insert.run(tx, {
-      route: home,
-      actor_id: reporter,
-      report_route: reportRoute,
-      report_id: reportId,
-      created_at: createdAt,
-    });
-    if (!added) return noEffect({ late: false as const });
-    return {
-      value: { late: false as const },
-      events: [
-        {
-          type: 'com.rezics.content.report-reporter.projected.v1',
-          subject: reportId,
-          data: { reportId },
-        },
-      ],
-    };
-  });
+    },
+  );
   if (result.value.late) {
     await eraseAccountReportItem({ pool }, reporter, reportRoute, reportId);
     await resolveLateErasureItem({ pool }, { accountId: reporter, participant: 'content', locator });

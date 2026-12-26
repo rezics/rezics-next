@@ -107,7 +107,8 @@ async function hide(hidden: boolean) {
     db.admin,
     {
       partition: partitionOf(route),
-      basis: { actorAccountId: moderator, clientId: 'document-test', requestedBy: null },
+      principal: { kind: 'account', id: moderator },
+      basis: { clientId: 'document-test', requestedBy: null },
     },
     async (tx) => {
       const change = hidden

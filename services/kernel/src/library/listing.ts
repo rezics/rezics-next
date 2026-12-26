@@ -163,19 +163,23 @@ async function cleanupNegativeListing(
       if (!(error instanceof ProjectionChanged)) throw error;
     }
     try {
-      return await runCommand(deps.pool, { partition, clock: deps.clock, deadline }, async (tx, command) => {
-        if (!(await remove(tx, authoritativeTimeValue(command.time), command.transactionId))) throw new Unchanged();
-        return {
-          value: { changed: true },
-          events: [
-            {
-              type: 'com.rezics.library.subject.listed.v1',
-              subject: source.subjectId,
-              data: { subjectId: source.subjectId },
-            },
-          ],
-        };
-      });
+      return await runCommand(
+        deps.pool,
+        { maintenance: true, partition, clock: deps.clock, deadline },
+        async (tx, command) => {
+          if (!(await remove(tx, authoritativeTimeValue(command.time), command.transactionId))) throw new Unchanged();
+          return {
+            value: { changed: true },
+            events: [
+              {
+                type: 'com.rezics.library.subject.listed.v1',
+                subject: source.subjectId,
+                data: { subjectId: source.subjectId },
+              },
+            ],
+          };
+        },
+      );
     } catch (error) {
       if (!(error instanceof Unchanged)) throw error;
     }
@@ -274,7 +278,7 @@ export async function recoverSubjectListing(deps: Dependencies & { client: WorkC
   const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
   while (Date.now() < deadline) {
     try {
-      const result = await runCommand(pool, { partition, clock, deadline }, async (tx, command) => {
+      const result = await runCommand(pool, { maintenance: true, partition, clock, deadline }, async (tx, command) => {
         const terminal = await openLiveCopyGate(tx, copy, proof);
         if (terminal) throw new Unchanged();
         const value = await replace(tx, authoritativeTimeValue(command.time), command.transactionId);

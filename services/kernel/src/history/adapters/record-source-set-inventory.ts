@@ -49,7 +49,7 @@ export async function prepareRecordHistorySourceSetPage(
   }
   const progress = await runCommand(
     deps.pool,
-    { partition, deadline: context.deadline, clock: deps.clock },
+    { maintenance: true, partition, deadline: context.deadline, clock: deps.clock },
     async (tx) => {
       const current = await lockRecordPurgeAuthoritySource(tx, authority);
       if (!current || !sameRecordPurgeSource(current, source)) return noEffect(null);

@@ -14,7 +14,8 @@ test('commandAuthorityAt asks authorizationFor for the named partition', async (
         seen.push(partition);
         return other;
       },
-      basis: { actorAccountId: 'account', clientId: 'client', requestedBy: 'actor' },
+      principal: { kind: 'account' as const, id: 'account' },
+      basis: { clientId: 'client', requestedBy: 'actor' },
       deadline: 9,
     },
     17,
@@ -22,12 +23,17 @@ test('commandAuthorityAt asks authorizationFor for the named partition', async (
   expect(seen).toEqual([17]);
   expect(result).toEqual({
     partition: 17,
-    basis: { actorAccountId: 'account', clientId: 'client', requestedBy: 'actor' },
+    principal: { kind: 'account' as const, id: 'account' },
+    basis: { clientId: 'client', requestedBy: 'actor' },
     deadline: 9,
     authorization: other,
   });
 });
 
 test('commandAuthorityAt keeps a single authorization when authorizationFor is absent', async () => {
-  expect(await commandAuthorityAt({ authorization }, 4)).toEqual({ partition: 4, authorization });
+  expect(await commandAuthorityAt({ maintenance: true, authorization }, 4)).toEqual({
+    partition: 4,
+    maintenance: true,
+    authorization,
+  });
 });

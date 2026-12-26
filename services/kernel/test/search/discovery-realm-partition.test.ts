@@ -38,7 +38,7 @@ test('Realm invalidation uses the native resolver and only the relay partition',
   try {
     positions.push(
       (
-        await runCommand(pool, { partition }, async () => ({
+        await runCommand(pool, { maintenance: true, partition }, async () => ({
           value: null,
           events: [
             { type: 'com.rezics.community.realm.updated.v1', subject: home, data: { realmId: home, revisionId: home } },
@@ -50,7 +50,7 @@ test('Realm invalidation uses the native resolver and only the relay partition',
     expect(realms).toEqual([[home]]);
     positions.push(
       (
-        await runCommand(pool, { partition }, async () => ({
+        await runCommand(pool, { maintenance: true, partition }, async () => ({
           value: null,
           events: [
             {

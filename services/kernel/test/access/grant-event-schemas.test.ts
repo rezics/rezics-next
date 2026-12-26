@@ -18,7 +18,6 @@ const subjects = [
 ];
 const base = { resource: PLATFORM_RESOURCE, actions: ['access:grant'], valid: '(,)' };
 const direct = subjects.map((subject) => ({ ...base, subject }));
-const legacy = ['', 'owner', 'member'].map((subjectRole) => ({ ...base, subjectId: account, subjectRole }));
 const roles = subjects.map((subject) => ({
   resource: PLATFORM_RESOURCE,
   subject,
@@ -29,7 +28,7 @@ const assignment = { requestedBy: `urn:rezics:request:${account}:${request}` };
 const cases = [
   ...['create', 'change', 'revoke'].map((operation) => ({
     type: `com.rezics.access.grant.${operation}.v1`,
-    values: [...direct, ...legacy],
+    values: direct,
   })),
   ...['create', 'change', 'revoke'].map((operation) => ({
     type: `com.rezics.access.role-grant.${operation}.v1`,
@@ -203,9 +202,8 @@ test('grant and role-grant schemas reject invalid or mixed subjects and malforme
     } else {
       for (const actions of [[], [''], ['access.grant'], ['access:grant', 1], 'access:grant'])
         expect(Value.Check(definition, { ...value, actions })).toBe(false);
-      for (const subjectRole of ['admin', null])
+      for (const subjectRole of ['', 'owner', 'member'])
         expect(Value.Check(definition, { ...base, subjectId: account, subjectRole })).toBe(false);
-      expect(Value.Check(definition, { ...base, subjectId: nil, subjectRole: '' })).toBe(false);
     }
   }
 });

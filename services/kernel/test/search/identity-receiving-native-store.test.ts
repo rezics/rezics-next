@@ -89,7 +89,8 @@ async function preparation(
   const job = await store().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
     },
     {
@@ -210,7 +211,7 @@ test('native receiving rejects a facade client, wrong real Pool and wrong receiv
   const other = new Pool({ max: 1 });
   try {
     const foreign = createSearchIdentityReceivingNativeStore({ pool: other, index, consumer });
-    await runCommand(f.pool, { partition }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition }, async (tx) => {
       await expect(foreign.readAndHold(tx, { ...locator, partition }, context())).rejects.toMatchObject({
         status: 'unavailable',
         work: searchNativeReceivingZero,
@@ -218,7 +219,7 @@ test('native receiving rejects a facade client, wrong real Pool and wrong receiv
       return noEffect(null);
     });
     await expect(
-      runCommand(f.pool, { partition }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition }, async (tx) => {
         await receiving.readAndHold(tx, { ...locator, partition: (partition + 1) % 4096 }, context());
         return { value: null, events: searchIdentityWriterChanged() };
       }),
@@ -233,7 +234,7 @@ test('native preparation commits before resolution and immutable replay retains 
   const receiving = native();
   const locator = input.selection.native;
   await expect(
-    runCommand(f.pool, { partition: locator.partition }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => {
       await receiving.preparePlan(tx, input, context());
       await receiving.readAndHold(tx, locator, context());
       return { value: null, events: searchIdentityWriterChanged() };
@@ -247,21 +248,21 @@ test('native preparation commits before resolution and immutable replay retains 
       ])
     ).rowCount,
   ).toBe(0);
-  const committed = await runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+  const committed = await runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
     value: (await receiving.preparePlan(tx, input, context())).value,
     events: searchIdentityWriterChanged(),
   }));
   expect(committed.value.source.plan.transactionId).toBe(committed.transactionId);
   expect(committed.value.source.plan.position).toBe(committed.position);
   expect((await receiving.readPlan(locator, context())).value).toEqual(committed.value);
-  const replay = await runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+  const replay = await runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
     value: (await receiving.preparePlan(tx, input, context())).value,
     events: searchIdentityWriterChanged(),
   }));
   expect(replay.value).toEqual(committed.value);
   expect(replay.transactionId).not.toBe(committed.transactionId);
   await expect(
-    runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+    runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
       value: await receiving.preparePlan(tx, { ...input, actionDigest: '2'.repeat(64) }, context()),
       events: searchIdentityWriterChanged(),
     })),
@@ -269,7 +270,7 @@ test('native preparation commits before resolution and immutable replay retains 
   expect((await receiving.readPlan(locator, context())).value).toEqual(committed.value);
   // No matching canonical Search common record exists: the actual native hold insert must roll back.
   await expect(
-    runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+    runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
       value: await receiving.readAndHold(tx, locator, context()),
       events: searchIdentityWriterChanged(),
     })),
@@ -295,7 +296,7 @@ test('native reconciliation retains actual uncertain original dispatch after ref
   const input = await preparation(0xd310, lost, true);
   const receiving = native();
   const locator = input.selection.native;
-  await runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+  await runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
     value: await receiving.preparePlan(tx, input, context()),
     events: searchIdentityWriterChanged(),
   }));
@@ -319,11 +320,11 @@ test('native drain counts committed preparations and distinguishes an unprepared
   const receiving = native();
   const input = await preparation(0xd410);
   const locator = input.selection.native;
-  await runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+  await runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
     value: await receiving.preparePlan(tx, input, context()),
     events: searchIdentityWriterChanged(),
   }));
-  const pending = await runCommand(f.pool, { partition: locator.partition }, async (tx) =>
+  const pending = await runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) =>
     noEffect(await receiving.readDrain(tx, context())),
   );
   expect(pending.value.value).toEqual({ state: 'draining', locator });
@@ -331,10 +332,12 @@ test('native drain counts committed preparations and distinguishes an unprepared
   const original = (await f.create('Unprepared native drain home', 0xd510)).id;
   const partition = subjectPartition(original);
   await expect(
-    runCommand(f.pool, { partition }, async (tx) => noEffect(await receiving.readDrain(tx, context()))),
+    runCommand(f.pool, { maintenance: true, partition }, async (tx) =>
+      noEffect(await receiving.readDrain(tx, context())),
+    ),
   ).rejects.toMatchObject({ status: 'unavailable' });
   await writer().closeGeneration(partition);
-  const empty = await runCommand(f.pool, { partition }, async (tx) =>
+  const empty = await runCommand(f.pool, { maintenance: true, partition }, async (tx) =>
     noEffect(await receiving.readDrain(tx, context())),
   );
   expect(empty.value.value).toEqual({ state: 'empty' });
@@ -397,7 +400,7 @@ test('native preparation refuses malformed immutable original and copy receipts 
   ];
   for (const candidate of malformed) {
     await expect(
-      runCommand(f.pool, { partition: locator.partition }, async (tx) => ({
+      runCommand(f.pool, { maintenance: true, partition: locator.partition }, async (tx) => ({
         value: await receiving.preparePlan(tx, candidate, context()),
         events: searchIdentityWriterChanged(),
       })),
@@ -444,7 +447,7 @@ test('the genuine six-method factory retains same-T acceptance rollback and refu
   const input = await preparation(0xd710);
   const receiving = native();
   const plan = (
-    await runCommand(f.pool, { partition: input.selection.native.partition }, async (tx) => ({
+    await runCommand(f.pool, { maintenance: true, partition: input.selection.native.partition }, async (tx) => ({
       value: (await receiving.preparePlan(tx, input, context())).value,
       events: searchIdentityWriterChanged(),
     }))
@@ -473,7 +476,7 @@ test('the genuine six-method factory retains same-T acceptance rollback and refu
     source: plan.source,
   };
   await expect(
-    runCommand(f.pool, { partition: plan.source.receivingHome }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: plan.source.receivingHome }, async (tx) => {
       const result = await adapter.readAndHold(tx, binding, context());
       expect(result.status).toBe('ready');
       return { value: null, events: searchIdentityWriterChanged() };
@@ -499,7 +502,7 @@ test('the genuine six-method factory retains same-T acceptance rollback and refu
       consumer,
       identitySourceSupportReaderFactory: createIdentitySourceSupportReader,
     });
-    await runCommand(f.pool, { partition: plan.source.receivingHome }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: plan.source.receivingHome }, async (tx) => {
       expect(await foreign.readAndHold(tx, binding, context())).toMatchObject({
         status: 'unavailable',
         work: searchNativeReceivingZero,
@@ -514,7 +517,7 @@ test('the genuine six-method factory retains same-T acceptance rollback and refu
 test('factory release cannot use a terminal cursor or another invocation as private observation authority', async () => {
   const input = await preparation(0xd810);
   const plan = (
-    await runCommand(f.pool, { partition: input.selection.native.partition }, async (tx) => ({
+    await runCommand(f.pool, { maintenance: true, partition: input.selection.native.partition }, async (tx) => ({
       value: (await native().preparePlan(tx, input, context())).value,
       events: searchIdentityWriterChanged(),
     }))
@@ -546,7 +549,7 @@ test('factory release cannot use a terminal cursor or another invocation as priv
   };
   for (let attempt = 0; attempt < 2; attempt++) {
     await withSearchIdentityReceivingNativeInvocation(adapter, () =>
-      runCommand(f.pool, { partition: plan.source.receivingHome }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: plan.source.receivingHome }, async (tx) => {
         const result = await adapter.releaseHold(tx, record, context());
         expect(result).toMatchObject({ status: 'changed', work: searchNativeReceivingZero });
         return noEffect(null);

@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import {
+  principalCommandIdentity,
   authoritativeTimeValue,
   noEffect,
   runCommand,
@@ -62,8 +63,8 @@ function options(input: PlaceCommand, subjectId: string, action: string, kind: s
   const { actor, authorization, deadline, idempotencyKey, digest } = input;
   return {
     partition: partitionOf(route),
-    receipt: { actorAccountId: actor.accountId, kind, key: idempotencyKey, digest },
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    receipt: { kind, key: idempotencyKey, digest },
+    ...principalCommandIdentity(actor),
     authorization,
     ...(deadline === undefined ? {} : { deadline }),
   };

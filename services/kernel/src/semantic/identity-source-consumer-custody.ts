@@ -713,7 +713,7 @@ function sourceNoEffectCommand<T>(
 ) {
   if (isPrepaidIdentitySourceConsumerMaintenance(pool)) claimIdentitySourceScheduledCall(pool, operation);
   return withIdentitySourceNoEffectCommand(pool, deadline, () =>
-    runCommand(pool, { partition, deadline }, async (tx) => noEffect(await body(tx))),
+    runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => noEffect(await body(tx))),
   );
 }
 
@@ -997,7 +997,7 @@ async function original(pool: Pool, reference: IdentitySourceConsumerReference, 
   if (prepaid) {
     const source = (
       await withIdentitySourceNoEffectCommand(pool, deadline, () =>
-        runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) =>
+        runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) =>
           noEffect(await accounts.readAccountIdentitySource(tx, reference.receipt, undefined, true)),
         ),
       )
@@ -1011,7 +1011,7 @@ async function original(pool: Pool, reference: IdentitySourceConsumerReference, 
     source = undo.source;
   } else {
     source = (
-      await runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) =>
+      await runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) =>
         noEffect(await accounts.readAccountIdentitySource(tx, reference.receipt)),
       )
     ).value;
@@ -1097,7 +1097,7 @@ async function published(
             ? saved
             : null;
         })
-      : runCommand(pool, { partition: home, deadline }, async (tx) => {
+      : runCommand(pool, { maintenance: true, partition: home, deadline }, async (tx) => {
           const saved = await identitySourceConsumerRuntime().identityEpochStore().readJob(tx, reference.job);
           const native = (
             await tx.query<{ scope_digest: string }>(job.sql, [
@@ -1255,48 +1255,52 @@ export async function readIdentitySourceConsumerCustody(
         reference.barrier.accountId,
         'prepare',
         () =>
-          runCommand(pool, { partition: reference.source.partition, deadline: context.deadline }, async (tx) => {
-            const current = await acceptedClaim(tx, reference);
-            if (
-              !current ||
-              current.generation !== binding.generation ||
-              current.binding_transaction_id !== binding.binding_transaction_id ||
-              current.scope_digest !== binding.scope_digest ||
-              json(current.sources) !== json(binding.sources)
-            )
-              return noEffect(null);
-            const live = await identitySourceConsumerRuntime().readAccountIdentitySource(
-              tx,
-              reference.receipt,
-              undefined,
-              true,
-            );
-            const owner = await readPartition(tx, reference.source.partition);
-            if (!sameSource(reference, live) || !owner || owner.writeState !== 'active') return noEffect(null);
-            const values = referenceValues(reference);
-            const existing = (await sourceQuery<Retained>(tx, select.sql, values)).rows[0];
-            if (existing) return noEffect(existing);
-            bindSourceAssociation(tx, live.roles, owner.epoch, 'custodyInsert', async (transactionId) => {
-              await tx.query(insert.sql, [
-                ...values,
-                current.generation,
-                current.binding_transaction_id,
-                current.scope_digest,
-                owner.epoch,
-                transactionId,
-              ]);
-            });
-            return {
-              value: null,
-              events: [
-                {
-                  type: SEMANTIC_ERASURE_PROGRESS,
-                  subject: reference.barrier.accountId,
-                  data: { accountId: reference.barrier.accountId },
-                },
-              ],
-            };
-          }),
+          runCommand(
+            pool,
+            { maintenance: true, partition: reference.source.partition, deadline: context.deadline },
+            async (tx) => {
+              const current = await acceptedClaim(tx, reference);
+              if (
+                !current ||
+                current.generation !== binding.generation ||
+                current.binding_transaction_id !== binding.binding_transaction_id ||
+                current.scope_digest !== binding.scope_digest ||
+                json(current.sources) !== json(binding.sources)
+              )
+                return noEffect(null);
+              const live = await identitySourceConsumerRuntime().readAccountIdentitySource(
+                tx,
+                reference.receipt,
+                undefined,
+                true,
+              );
+              const owner = await readPartition(tx, reference.source.partition);
+              if (!sameSource(reference, live) || !owner || owner.writeState !== 'active') return noEffect(null);
+              const values = referenceValues(reference);
+              const existing = (await sourceQuery<Retained>(tx, select.sql, values)).rows[0];
+              if (existing) return noEffect(existing);
+              bindSourceAssociation(tx, live.roles, owner.epoch, 'custodyInsert', async (transactionId) => {
+                await tx.query(insert.sql, [
+                  ...values,
+                  current.generation,
+                  current.binding_transaction_id,
+                  current.scope_digest,
+                  owner.epoch,
+                  transactionId,
+                ]);
+              });
+              return {
+                value: null,
+                events: [
+                  {
+                    type: SEMANTIC_ERASURE_PROGRESS,
+                    subject: reference.barrier.accountId,
+                    data: { accountId: reference.barrier.accountId },
+                  },
+                ],
+              };
+            },
+          ),
       );
       // A newly inserted retained receipt is deliberately not used before its native commit.
       // No foreign home is held while the bounded consumer continuation runs.
@@ -1435,7 +1439,7 @@ async function verifiedTerminal(
   const proof = nativeProof(reference, row, reversal);
   return (
     await withIdentitySourceNoEffectCommand(pool, deadline, () =>
-      runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) =>
         noEffect((await verifyIdentitySourceConsumerCustody(tx, reference, proof)) ? proof : null),
       ),
     )
@@ -1538,7 +1542,7 @@ async function checkpoint(
     return false;
   return (
     await withWiderSourceCommand(pool, deadline, reference.barrier.accountId, 'checkpoint', () =>
-      runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) => {
+      runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) => {
         const claim = await acceptedClaim(tx, reference);
         if (!claim || claim.generation !== retained.binding_generation) return noEffect(false);
         const current = await latest(tx, retained);
@@ -1783,7 +1787,7 @@ async function advanceConsumers(
             const receive = () =>
               runCommand<{ fence: IdentityNativeReceipt | null } | null>(
                 pool,
-                { partition: identityScopeAddress(ticket.scope).partition, deadline },
+                { maintenance: true, partition: identityScopeAddress(ticket.scope).partition, deadline },
                 async (tx) => {
                   claimIdentitySourceLibraryCall(pool, 'currentVerifications');
                   const verify = () =>
@@ -1957,7 +1961,7 @@ async function finishConsumers(
   // Last foreign probe is released. The local binding lock also belongs to every later
   // original-source admission/replay/undo/restore consumer, as required of the owner hook.
   const result = await withWiderSourceCommand(pool, deadline, reference.barrier.accountId, 'finish', () =>
-    runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) => {
+    runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) => {
       const claim = await acceptedClaim(tx, reference);
       const saved = await latest(tx, retained);
       if (
@@ -2069,7 +2073,7 @@ async function finishConsumers(
   // Re-enter only this home after commit. The brand cannot replace durable live revalidation.
   return (
     await withIdentitySourceNoEffectCommand(pool, deadline, () =>
-      runCommand(pool, { partition: reference.source.partition, deadline }, async (tx) =>
+      runCommand(pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) =>
         noEffect(await verifyIdentitySourceConsumerCustody(tx, reference, proof)),
       ),
     )

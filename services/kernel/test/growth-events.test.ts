@@ -158,7 +158,7 @@ beforeAll(async () => {
   fixture = await openIsolatedGrowthDatabase();
   db = fixture.database;
   // Create the anchor event and consumer through the command and relay production paths before any scale is added.
-  await runCommand(db.pool, { partition: anchorPartition }, async () => ({
+  await runCommand(db.pool, { maintenance: true, partition: anchorPartition }, async () => ({
     value: null,
     events: [{ type: 'com.rezics.subject.created.v1', data: payload }],
   }));

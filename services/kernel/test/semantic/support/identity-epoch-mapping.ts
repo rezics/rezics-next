@@ -49,7 +49,8 @@ export async function createIdentityMappingFixture(options: { poolMax: number; p
       return identityEpochStore().prepareAdmission(
         f.pool,
         {
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          principal: { kind: 'account' as const, id: actor.accountId },
+          basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
           authorization: await f.authorization('subject:merge'),
         },
         {
@@ -120,7 +121,7 @@ export async function createIdentityMappingFixture(options: { poolMax: number; p
         const source = await loadAccountIdentitySource(f.pool, receipt);
         if (source.input.intent.kind !== 'merge' || source.input.intent.redirected !== redirected)
           throw new Error('Accounts mapping original must be the native account agent');
-        const job = await identityEpochStore().prepareAdmission(f.pool, {}, source.input);
+        const job = await identityEpochStore().prepareAdmission(f.pool, { maintenance: true }, source.input);
         for (let attempt = 0; attempt < 16; attempt++) {
           const progress = await stepIdentityEpochAdmission(f.pool, job);
           if (progress.state === 'pending')
@@ -223,7 +224,9 @@ export async function createIdentityMappingFixture(options: { poolMax: number; p
       },
       readJob: (job: IdentityJobRef) => withConnection(f.pool, (tx) => identityEpochStore().readJob(tx, job)),
       publish: (job: IdentityJobRef) =>
-        runCommand(f.pool, { partition: identityJobPartition(job) }, (tx) => identityEpochStore().publish(tx, job)),
+        runCommand(f.pool, { maintenance: true, partition: identityJobPartition(job) }, (tx) =>
+          identityEpochStore().publish(tx, job),
+        ),
       operationBackendIds: () => new Set(backends),
       /** Subject/revision/redirect/member facts plus non-progress outbox. Mapping emits identity-epoch.progress wakes. */
       async sourceFactSnapshot(ids: string[]) {

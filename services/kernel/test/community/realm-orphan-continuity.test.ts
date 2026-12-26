@@ -25,7 +25,7 @@ import {
   eraseAccountRealmOwnership,
 } from '../../src/community/account-erasure-memberships.ts';
 import { createRealmOwnershipCommands } from '../../src/access/realm-ownership.ts';
-import { COMMUNITY_PLATFORM_BASIS } from '../../src/community/contract/index.ts';
+import { COMMUNITY_PLATFORM_IDENTITY } from '../../src/community/contract/index.ts';
 
 let system: NativeContentSystem;
 let at: string;
@@ -320,7 +320,7 @@ test('native claim source refuses clones and another command, and approval state
   const pending = await requestRealmClaim(deps(), owner().actor, realm.realmId, context());
   const options = {
     partition: partitionOf(routeOf(realm.realmId)!),
-    basis: COMMUNITY_PLATFORM_BASIS,
+    ...COMMUNITY_PLATFORM_IDENTITY,
     clock: () => new Date(at),
     deadline: Date.now() + 30_000,
   };
@@ -554,6 +554,7 @@ test('native erasure segment rolls grants and continuity back together and repla
     runCommand(
       system.database.pool,
       {
+        maintenance: true,
         partition: partitionOf(route),
         deadline: Date.now() + 30_000,
         authorization: commands.erasureSuccessionAuthorization({

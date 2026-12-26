@@ -137,7 +137,7 @@ export async function advanceForeignLibraryMappingFollows(
   const home = identityJobPartition(job);
   const key = [home, job.jobId, job.epoch.toString()];
   const dispatch = await turn(source, selectionWork, () =>
-    run(pool, { partition: home, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: home, deadline }, async (tx, { transactionId }) => {
       const rows = await tx.query<Picked>(pick.sql, key);
       const [next] = rows.rows;
       if (rows.rows.length !== 1 || !next) return noEffect(null);
@@ -159,7 +159,7 @@ export async function advanceForeignLibraryMappingFollows(
     // Enrollment has reached EOF and no delivery remains. Verify one original
     // in unit order, then persist the exact prefix in the same native cursor.
     const proof = await turn(source, selectionWork, () =>
-      run(pool, { partition: home, deadline }, async (tx, { transactionId }) => {
+      run(pool, { maintenance: true, partition: home, deadline }, async (tx, { transactionId }) => {
         const updated = await tx.query(verifyPage.sql, [...key, transactionId]);
         if (updated.rowCount !== 1) return noEffect(false);
         recordIdentityEpochNativeCommit(tx, 'library-private-follow-counts');
@@ -198,7 +198,7 @@ export async function advanceForeignLibraryMappingFollows(
     source,
     ownerWork,
     () =>
-      run<OwnerTurn>(pool, { partition: owner, deadline }, async (tx, { transactionId }) => {
+      run<OwnerTurn>(pool, { maintenance: true, partition: owner, deadline }, async (tx, { transactionId }) => {
         const { rows } = await tx.query<{
           terminal: string;
           ownerEpoch: number;
@@ -341,7 +341,7 @@ export async function advanceForeignLibraryMappingFollows(
   // The exact owner EOF and later terminal disposition were independently committed.
   const { eof, terminal } = applied.value;
   const observed = await turn(source, eofWork, () =>
-    run(pool, { partition: home, deadline }, async (tx, { transactionId }) => {
+    run(pool, { maintenance: true, partition: home, deadline }, async (tx, { transactionId }) => {
       const saved = await tx.query(copyEof.sql, [
         ...key,
         selected.unit,

@@ -17,7 +17,7 @@ export async function registerRecordRetentionWork({ pool, client, clock }: WorkC
   const homes = DBOS.registerStep(
     async () =>
       (
-        await runCommand(pool, { partition: 0, clock }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition: 0, clock }, async (tx) => {
           const cursor = (
             await tx.query<{ after_home: number }>(`SELECT after_home FROM semantic.record_retention_schedule
       WHERE partition_no=0 FOR UPDATE`)

@@ -150,21 +150,25 @@ export function createFeedActivityStore(deps: { pool: Pool; clock: KernelClock; 
     async recordTargetActivity(activity: ActivityRef, deadline: number): Promise<void> {
       validateActivity(activity);
       const route = feedRoute(activity.target.id);
-      await runCommand(deps.pool, { partition: partitionOf(route), deadline }, async (tx, attempt) => {
-        if (Date.parse(activity.occurredAt) <= Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS)
-          return noEffect(null);
-        const inserted = await tx.query(
-          `INSERT INTO content.feed_activity(route,target_type,target_id,activity_id,occurred_at,activity)
+      await runCommand(
+        deps.pool,
+        { maintenance: true, partition: partitionOf(route), deadline },
+        async (tx, attempt) => {
+          if (Date.parse(activity.occurredAt) <= Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS)
+            return noEffect(null);
+          const inserted = await tx.query(
+            `INSERT INTO content.feed_activity(route,target_type,target_id,activity_id,occurred_at,activity)
           VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING activity_id`,
-          [route, activity.target.type, activity.target.id, activity.id, activity.occurredAt, activity],
-        );
-        return inserted.rowCount
-          ? {
-              value: null,
-              events: [{ type: 'com.rezics.content.feed.indexed.v1', subject: activity.target.id, data: {} }],
-            }
-          : noEffect(null);
-      });
+            [route, activity.target.type, activity.target.id, activity.id, activity.occurredAt, activity],
+          );
+          return inserted.rowCount
+            ? {
+                value: null,
+                events: [{ type: 'com.rezics.content.feed.indexed.v1', subject: activity.target.id, data: {} }],
+              }
+            : noEffect(null);
+        },
+      );
     },
     async applyFollowingActivity(
       input: { accountId: string; reasonTarget: FeedActivityTarget; activity: ActivityRef },
@@ -174,34 +178,38 @@ export function createFeedActivityStore(deps: { pool: Pool; clock: KernelClock; 
       if (input.reasonTarget.id !== input.activity.target.id || input.reasonTarget.type !== input.activity.target.type)
         throw new TypeError('Feed reason differs from activity target');
       const route = feedRoute(input.accountId);
-      await runCommand(deps.pool, { partition: partitionOf(route), deadline }, async (tx, attempt) => {
-        // Serialize lifecycle and all deliveries to this home. No foreign read occurs in this transaction.
-        const account = await tx.query(
-          `SELECT state,authn_fenced FROM access.account
+      await runCommand(
+        deps.pool,
+        { maintenance: true, partition: partitionOf(route), deadline },
+        async (tx, attempt) => {
+          // Serialize lifecycle and all deliveries to this home. No foreign read occurs in this transaction.
+          const account = await tx.query(
+            `SELECT state,authn_fenced FROM access.account
           WHERE route=$1 AND account_id=$2 FOR SHARE`,
-          [route, input.accountId],
-        );
-        if (account.rows[0]?.state !== 'active' || account.rows[0]?.authn_fenced) return noEffect(null);
-        await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`content.feed:${input.accountId}`]);
-        const cutoff = new Date(Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS).toISOString();
-        if (Date.parse(input.activity.occurredAt) <= Date.parse(cutoff)) return noEffect(null);
-        const inserted = await tx.query(
-          `INSERT INTO content.feed_inbox(route,account_id,activity_id,occurred_at,activity)
+            [route, input.accountId],
+          );
+          if (account.rows[0]?.state !== 'active' || account.rows[0]?.authn_fenced) return noEffect(null);
+          await tx.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`content.feed:${input.accountId}`]);
+          const cutoff = new Date(Date.parse(authoritativeTimeValue(attempt.time)) - FEED_RETENTION_MS).toISOString();
+          if (Date.parse(input.activity.occurredAt) <= Date.parse(cutoff)) return noEffect(null);
+          const inserted = await tx.query(
+            `INSERT INTO content.feed_inbox(route,account_id,activity_id,occurred_at,activity)
           VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING activity_id`,
-          [route, input.accountId, input.activity.id, input.activity.occurredAt, input.activity],
-        );
-        if (!inserted.rowCount) return noEffect(null);
-        await tx.query(
-          `DELETE FROM content.feed_inbox WHERE route=$1 AND account_id=$2 AND activity_id IN (
+            [route, input.accountId, input.activity.id, input.activity.occurredAt, input.activity],
+          );
+          if (!inserted.rowCount) return noEffect(null);
+          await tx.query(
+            `DELETE FROM content.feed_inbox WHERE route=$1 AND account_id=$2 AND activity_id IN (
           SELECT activity_id FROM content.feed_inbox WHERE route=$1 AND account_id=$2
           ORDER BY occurred_at DESC,activity_id DESC OFFSET 2000 LIMIT 1)`,
-          [route, input.accountId],
-        );
-        return {
-          value: null,
-          events: [{ type: 'com.rezics.content.feed.delivered.v1', subject: input.accountId, data: {} }],
-        };
-      });
+            [route, input.accountId],
+          );
+          return {
+            value: null,
+            events: [{ type: 'com.rezics.content.feed.delivered.v1', subject: input.accountId, data: {} }],
+          };
+        },
+      );
     },
   };
 }
@@ -211,7 +219,7 @@ export type FeedActivityStore = ReturnType<typeof createFeedActivityStore>;
 export async function eraseFeedInboxPage(pool: Pool, accountId: string, deadline: number): Promise<number> {
   const route = feedRoute(accountId);
   return (
-    await runCommand(pool, { partition: partitionOf(route), deadline }, async (tx, attempt) => {
+    await runCommand(pool, { maintenance: true, partition: partitionOf(route), deadline }, async (tx, attempt) => {
       const owner = await readAccount(tx, route, accountId);
       if (owner?.state !== 'deleted') throw new Error('Feed erasure requires terminal account');
       const deleted = await tx.query(

@@ -24,11 +24,10 @@ import movePage from './subject-offers-move-page.sql';
 import moveTerminalPage from './subject-offers-move-terminal-page.sql';
 import reference from './subject-offers-reference.sql';
 
-const basis = {
-  actorAccountId: '00000000-0000-8000-8000-000000000001',
-  clientId: 'internal-commerce-discovery',
-  requestedBy: null,
-};
+const serviceIdentity = {
+  principal: { kind: 'account', id: '00000000-0000-8000-8000-000000000001' },
+  basis: { clientId: 'internal-commerce-discovery', requestedBy: null },
+} as const;
 async function available(client: CommandTransaction, home: number) {
   const owner = await readPartition(client, home);
   if (!owner || owner.writeState !== 'active')
@@ -92,11 +91,15 @@ export function projectSubjectOffer(
       currentIdentity.epoch !== mapping.epoch
     )
       throw new CommandUnavailableError('fenced', partitionOf(key.route));
-    const written = await runCommand(pool, { partition: partitionOf(key.route), basis, deadline }, async (tx) => {
-      if ((await available(tx, partitionOf(key.route))).epoch !== observed.ownerEpoch)
-        throw new CommandUnavailableError('fenced', partitionOf(key.route));
-      return noEffect(await upsert.run(tx, { ...key, version: observed.version }));
-    });
+    const written = await runCommand(
+      pool,
+      { partition: partitionOf(key.route), ...serviceIdentity, deadline },
+      async (tx) => {
+        if ((await available(tx, partitionOf(key.route))).epoch !== observed.ownerEpoch)
+          throw new CommandUnavailableError('fenced', partitionOf(key.route));
+        return noEffect(await upsert.run(tx, { ...key, version: observed.version }));
+      },
+    );
     const installed = written.value;
     if (!installed) throw new CommandUnavailableError('fenced', partitionOf(key.route));
     // No directory client is held across either native source or identity collection.
@@ -109,7 +112,7 @@ export function projectSubjectOffer(
       identity.terminal !== mapping.terminal ||
       identity.epoch !== mapping.epoch
     ) {
-      await runCommand(pool, { partition: partitionOf(key.route), basis, deadline }, async (tx) => {
+      await runCommand(pool, { partition: partitionOf(key.route), ...serviceIdentity, deadline }, async (tx) => {
         if ((await available(tx, partitionOf(key.route))).epoch !== observed.ownerEpoch)
           throw new CommandUnavailableError('fenced', partitionOf(key.route));
         await remove.run(tx, { ...key, version: installed.version });
@@ -118,7 +121,7 @@ export function projectSubjectOffer(
       throw new CommandUnavailableError('fenced', partitionOf(key.route));
     }
     if (old && previous && previous.version !== '0') {
-      await runCommand(pool, { partition: partitionOf(old.route), basis, deadline }, async (tx) => {
+      await runCommand(pool, { partition: partitionOf(old.route), ...serviceIdentity, deadline }, async (tx) => {
         if ((await available(tx, partitionOf(old.route))).epoch !== previous.ownerEpoch)
           throw new CommandUnavailableError('fenced', partitionOf(old.route));
         await remove.run(tx, { ...old, version: previous.version });
@@ -158,7 +161,7 @@ export function advanceSubjectOfferBootstrap(pool: Pool, deadline: number): Prom
     const exhausted = raw.rows.length < 100;
     const complete = exhausted && home === PARTITIONS - 1;
     const frontier = exhausted ? `${complete ? 0 : home + 1}/${SUBJECT_OFFER_START}` : `${home}/${raw.rows.at(-1)!.id}`;
-    await runCommand(pool, { partition: 0, basis, deadline }, async (tx) => {
+    await runCommand(pool, { partition: 0, ...serviceIdentity, deadline }, async (tx) => {
       await advance.run(tx, { frontier, version: state.version, previous: state.frontier, ready: complete });
       return noEffect(null);
     });

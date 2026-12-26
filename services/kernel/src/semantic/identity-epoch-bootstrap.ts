@@ -292,7 +292,7 @@ async function stepBootstrapHome(
     const exported = await bootstrapOperation(
       { partition, frontier, phase: () => reportedPhase, operation: 'commit-source-export-page' },
       () =>
-        singleBootstrapCommand()<Omit<Page, 'native'> | null>(pool, { partition }, async (tx) => {
+        singleBootstrapCommand()<Omit<Page, 'native'> | null>(pool, { maintenance: true, partition }, async (tx) => {
           await query(tx, bootstrapInsertBootstrapHome.sql, [partition, partition * 16 - 1, NIL]);
           const saved = (await query(tx, bootstrapSelectBootstrapHome.sql, [partition])).rows[0];
           const owner = await readPartition(tx, partition);
@@ -435,7 +435,7 @@ async function stepBootstrapHome(
         operation: 'commit-withdrawal-custody',
       },
       () =>
-        singleBootstrapCommand()(pool, { partition: destination }, async (tx) => {
+        singleBootstrapCommand()(pool, { maintenance: true, partition: destination }, async (tx) => {
           await query(tx, bootstrapSelectControl.sql, [destination]);
           const duplicate = (
             await query(tx, bootstrapSelectBootstrapCustody.sql, [
@@ -489,7 +489,7 @@ async function stepBootstrapHome(
         operation: 'commit-receiving-custody-and-basis',
       },
       () =>
-        singleBootstrapCommand()(pool, { partition: destination }, async (tx, { transactionId }) => {
+        singleBootstrapCommand()(pool, { maintenance: true, partition: destination }, async (tx, { transactionId }) => {
           const duplicate = (
             await query(tx, bootstrapSelectBootstrapCustody.sql, [
               destination,
@@ -615,7 +615,7 @@ async function stepBootstrapHome(
   const acknowledged = await bootstrapOperation(
     { partition, frontier, phase: retained.phase, operation: 'commit-captured-source-ack' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         await tx.query("SELECT set_config('semantic.erasure_native_transaction',$1,true)", [transactionId]);
         const saved = (await query(tx, bootstrapSelectBootstrapPage3.sql, [partition, retained.native.transactionId]))
           .rows[0];
@@ -736,7 +736,7 @@ export async function stepIdentityEpochBootstrapWork(
       operation: 'reserve-next-native-home',
     },
     () =>
-      singleBootstrapCommand()<number | null>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<number | null>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         await tx.query(bootstrapSelectBootstrapTopology3.sql);
         const next = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
         if (!next) return noEffect(null);
@@ -779,7 +779,7 @@ export async function stepIdentityEpochBootstrapWork(
   await bootstrapOperation(
     { partition: 0, frontier, phase: 'topology-custody', operation: 'commit-native-home-closure' },
     () =>
-      singleBootstrapCommand()(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
         const state = (await tx.query(bootstrapSelectBootstrapTopology3.sql)).rows[0];
         if (state.remaining === 0)
           return {
@@ -845,7 +845,7 @@ async function scheduleBootstrapContinuation(pool: Pool): Promise<BootstrapConti
       operation: 'read-pending-frontier-and-schedule',
     },
     () =>
-      singleBootstrapCommand()<BootstrapContinuation>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<BootstrapContinuation>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         await tx.query(bootstrapSelectBootstrapTopology3.sql);
         const state = (await tx.query(bootstrapSelectBootstrapTopology2.sql)).rows[0];
         if (!state) throw fail();
@@ -903,7 +903,7 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
       operation: 'select-and-reserve-bounded-batch',
     },
     () =>
-      singleBootstrapCommand()<number[]>(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()<number[]>(pool, { maintenance: true, partition: 0 }, async (tx) => {
         const state = (await tx.query(bootstrapSelectBootstrapTopology3.sql)).rows[0];
         if (!state || state.remaining === 0) return noEffect([]);
         const homes = (await tx.query(selectFrontier.sql, [state.next_partition])).rows.map(
@@ -1040,7 +1040,7 @@ export async function runIdentityEpochBootstrapBatch(pool: Pool): Promise<void> 
       operation: 'commit-closed-source-frontier',
     },
     () =>
-      singleBootstrapCommand()(pool, { partition: 0 }, async (tx) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition: 0 }, async (tx) => {
         await tx.query(bootstrapSelectBootstrapTopology3.sql);
         await tx.query(takeClosures.sql, [JSON.stringify(closures)]);
         return {
@@ -1076,7 +1076,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const exported = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-export', operation: 'commit-native-empty-export' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const applied = (await tx.query(exportEmpty.sql, [partition, transactionId])).rows[0]?.applied;
         if (!applied) return noEffect(false);
         return { value: true, events: [{ ...identityBootstrapWake(partition, 1n), type: IDENTITY_EPOCH_PROGRESS }] };
@@ -1087,7 +1087,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const received = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-receiving', operation: 'commit-native-empty-receipt' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const applied = (
           await tx.query(receiveEmpty.sql, [
             partition,
@@ -1105,7 +1105,7 @@ async function closeInitialEmptyHome(pool: Pool, partition: number, schedule: bo
   const acknowledged = await bootstrapOperation(
     { partition, frontier, phase: 'empty-home-acknowledgement', operation: 'commit-native-empty-source-ack' },
     () =>
-      singleBootstrapCommand()(pool, { partition }, async (tx, { transactionId }) => {
+      singleBootstrapCommand()(pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         const result = (
           await tx.query(ackEmpty.sql, [
             partition,

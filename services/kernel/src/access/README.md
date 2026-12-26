@@ -505,6 +505,10 @@ Missing or changed coverage fails the read. No secondary copy survives source mi
 
 ## Grant rule
 
+Direct and role grant commands, results, receipts and events use the same `subject`. It selects
+`{ kind: 'account', id }`, `{ kind: 'organization', id, role: 'owner' | 'member' }` or
+`{ kind: 'active_accounts' }`. Realm membership grants use the dedicated group writer.
+
 A grantor needs `access:grant` and never grants an action they do not hold. Grant, change and ordinary revoke use that same check for every new and previous action. The first Global holder is the `platform.governance` role installed by operator bootstrap; the bootstrap CLI installs native History and binds `KERNEL_RECEIPT_KEYS` before `runCommand`, matching server and worker, because standing-parent installation writes receipts. Ordinary grant commands then create further Global grants, including unique-type definition actions, because that role already holds them on Global. Role revocation of that holder uses the mounted client scopes that cover the conferred actions. Composed Auth/Access fixtures call these native grant commands rather than a separate HTTP Access app. Ordinary import CLI identities also serialize process-wide Auth workflow setup and isolated media-worker launches, then relaunch Auth for a later identity in the same process. An account may renounce its own direct grant without `access:grant` when its acting client's consented scopes cover every action being revoked; organization-role, `active_accounts`, and another account's grants still require `access:grant`.
 
 `gate:<group>` and `gate:any` are direct actions on the Global Context (route 0, id
@@ -3104,21 +3108,12 @@ other accounts automatically, or open public exposure.
 - Growth check: `growth-bootstrap-governance.test.ts` with `checkGrowth` at [1, 8, 64], growing unrelated accounts,
   Global grants and receipts with the bootstrapped actor fixed.
 
-Local showcase setup calls `bootstrapLocalShowcaseBoardCreation` after normal governance bootstrap. It installs
-exactly one direct identity `board:create` grant on Global for the marker's recorded operator. The real Global row
-and matching bootstrap marker are required before receipt lookup on every attempt. One native Global command owns
-the account-keyed `access.local-showcase.board-create` receipt, grant and existing grant-create event atomically;
-validity begins at the command's authoritative time with no upper bound. Exact replay adds no effects and does not
-restore a grant revoked through ordinary native grant commands. Governance and standing-parent markers stay separate.
-This local-only helper has no mounted HTTP/OpenAPI authority and retains the ten-second bootstrap deadline.
-
-Decision: exercise installation and refusal in the Accounts native fixture and reuse the existing Global Board HTTP
-fixture with this helper replacing its direct Board-creation seed grant. Ordinary issued scope, active actor/current
-floor, resource/action isolation and exposure rules still apply. Native cost is one Global attempt, one fixed Global
-and marker lookup, one receipt lookup, one grant insertion and one receipt/event fence on first installation; replay
-omits mutation, while refusal ends before receipt lookup. Work is constant at fixed anchors with logarithmic index
-seeks as grants and receipts grow. The local helper has no separate growth qualification; broader integrated,
-browser and deployment acceptance remain with their existing owners.
+The local catalogue fixture calls `bootstrapLocalReviewedPersonMerge` after governance bootstrap.
+One Global command installs `subject:merge` and `gate:subject_identity` for the recorded operator.
+The command checks the Global row and bootstrap marker before each receipt lookup. The account-keyed
+`access.local-catalogue.reviewed-person-merge` receipt and grant-create event record the same account
+subject, actions and interval starting at the command's authoritative time. Replay adds no effects and
+leaves a revoked grant revoked. This local helper has no HTTP route and uses the ten-second bootstrap deadline.
 
 ### Workflow approvals
 

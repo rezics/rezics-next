@@ -54,6 +54,7 @@ async function observe(id: string, options: { access?: Access; actor?: Actor; de
     await runCommand(
       db.pool,
       {
+        maintenance: true,
         partition: partitionOf(routeOf(native.owner.actor.accountId)!),
         deadline,
         authorization: {

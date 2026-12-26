@@ -72,7 +72,7 @@ test('the effects relay completes each original only after the shared hot target
   const publish = (targetId: string) =>
     Promise.all(
       actors.map((actorId) =>
-        runCommand(pool, { partition: home(actorId) }, async () => ({
+        runCommand(pool, { maintenance: true, partition: home(actorId) }, async () => ({
           value: null,
           events: [
             {

@@ -122,12 +122,16 @@ test('Original native binding and scoped writers serialize terminal Source consu
     undoGeneration: '9223372036854775807',
     restoreGeneration: '9223372036854775807',
   };
-  const rejected = await runCommand(f.pool, { partition: reference.source.partition }, async (tx) => {
-    expect(await lock(tx, reference, forged)).toBeNull();
-    expect(await verify(tx, reference, forged, 'discharged')).toBeFalse();
-    expect(await verify(tx, reference, forged, 'transferred')).toBeFalse();
-    return noEffect(null);
-  });
+  const rejected = await runCommand(
+    f.pool,
+    { maintenance: true, partition: reference.source.partition },
+    async (tx) => {
+      expect(await lock(tx, reference, forged)).toBeNull();
+      expect(await verify(tx, reference, forged, 'discharged')).toBeFalse();
+      expect(await verify(tx, reference, forged, 'transferred')).toBeFalse();
+      return noEffect(null);
+    },
+  );
   expect(rejected.replayed).toBeFalse();
   expect(await originalBytes()).toBe(before);
 });
@@ -136,7 +140,7 @@ test('unsupported public scope custody cannot manufacture a native consumer fenc
   const ticket = { scope: { source: { kind: 'public' } } } as unknown as IdentityPrearmTicketData;
   const seal = Object.freeze({}) as LibraryScopeEffectSeal;
   const before = await originalBytes();
-  const result = await runCommand(f.pool, { partition: reference.source.partition }, async (tx) =>
+  const result = await runCommand(f.pool, { maintenance: true, partition: reference.source.partition }, async (tx) =>
     noEffect(await retainIdentityScopeConsumerFence(tx, ticket, seal)),
   );
   expect(result.value).toBeNull();
@@ -341,8 +345,10 @@ test('a retained locator or copied brand cannot authorize cleanup for any barrie
     { ...reference, source: { ...reference.source, epoch: reference.source.epoch + 1 } },
   ];
   for (const other of variants) {
-    const verified = await runCommand(f.pool, { partition: reference.source.partition }, async (tx) =>
-      noEffect(await verifyIdentitySourceConsumerCustody(tx, other, fake)),
+    const verified = await runCommand(
+      f.pool,
+      { maintenance: true, partition: reference.source.partition },
+      async (tx) => noEffect(await verifyIdentitySourceConsumerCustody(tx, other, fake)),
     );
     expect(verified.value).toBe(false);
   }
@@ -429,7 +435,7 @@ test('accepted Account binding lookup preserves native input and job without min
     receipt: reference.receipt.receipt,
   });
   const before = await originalBytes();
-  await runCommand(f.pool, { partition: reference.source.partition }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: reference.source.partition }, async (tx) => {
     const binding = await bindingConsumer.readAcceptedAccountIdentityBinding(tx, accepted.source.input);
     expect(binding).not.toBeNull();
     const data = bindingConsumer.identityBindingData(binding!);
@@ -453,11 +459,11 @@ test('accepted Account binding lookup rejects another home receipt or immutable 
   });
   const input = accepted.source.input;
   const before = await originalBytes();
-  await runCommand(f.pool, { partition: (reference.source.partition + 1) % 4096 }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: (reference.source.partition + 1) % 4096 }, async (tx) => {
     expect(await bindingConsumer.readAcceptedAccountIdentityBinding(tx, input)).toBeNull();
     return noEffect(null);
   });
-  await runCommand(f.pool, { partition: reference.source.partition }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: reference.source.partition }, async (tx) => {
     expect(
       await bindingConsumer.readAcceptedAccountIdentityBinding(tx, {
         ...input,
@@ -516,7 +522,7 @@ test('native consumer generations use retained original provenance and debit the
       expect(observed!.replayGeneration).toBe(native.replay);
       expect(observed!.undoGeneration).toBe(native.undo);
       expect(observed!.restoreGeneration).toBe(native.restore);
-      await runCommand(f.pool, { partition: reference.source.partition }, async (tx) => {
+      await runCommand(f.pool, { maintenance: true, partition: reference.source.partition }, async (tx) => {
         // Publication and retained directory inventory cannot discharge the live undo input.
         expect(await bindingConsumer.lockIdentitySourceConsumerCut(tx, reference, observed!)).toBe('transferred');
         expect(
@@ -637,7 +643,7 @@ test('The original Source owner durably guards exact History readiness and closu
   const deadline = Date.now() + 20_000;
   let attempts = 0;
   const native = (ref = original, expected = null) =>
-    runCommand(f.pool, { partition: 0, deadline }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: 0, deadline }, async (tx) => {
       attempts++;
       return noEffect(await lockIdentitySourceHistoryAuthority(tx, ref, expected));
     }).then((result) => result.value);
@@ -694,7 +700,7 @@ test('The original Source owner durably guards exact History readiness and closu
     const stage = await readAgentIdentityRetirementStage(f.pool, original, { deadline });
     if (!stage) throw new Error('Expected genuine original source association');
     const receiving = (
-      await runCommand(f.pool, { partition: 0, deadline }, async (tx) =>
+      await runCommand(f.pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
         noEffect(
           await readAgentIdentitySDKReceivingBinding(
             tx,
@@ -717,7 +723,7 @@ test('The original Source owner durably guards exact History readiness and closu
         expectedWriter = writer,
         phase: 'readiness' | 'closure' = 'readiness',
       ) =>
-        runCommand(f.pool, { partition: 0, deadline }, async (tx) =>
+        runCommand(f.pool, { maintenance: true, partition: 0, deadline }, async (tx) =>
           noEffect(await lockIdentitySourceHistoryHandoff(tx, stage, binding, expectedWriter, phase, client)),
         ).then((result) => result.value);
       expect(await call()).toEqual({ state: 'pending', gap: 'identity-source-consumer-custody-pending' });
@@ -756,7 +762,7 @@ test('independent Source verification prepays its complete nested body on every 
   const deadline = Date.now() + 10_000;
   await withIdentitySourceConsumerMaintenance({ pool: f.pool, env: {} }, { deadline }, async (funded) => {
     const balance = () => identitySourceConsumerNativeWork(f.pool, funded.identityConsumerWork, deadline)!;
-    await runCommand(f.pool, { partition: reference.source.partition, deadline }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) => {
       const queries = spyOn(tx, 'query');
       try {
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -790,7 +796,7 @@ test('independent Source verification prepays its complete nested body on every 
       { deadline },
       async (funded) => {
         const before = identitySourceConsumerNativeWork(f.pool, funded.identityConsumerWork, deadline);
-        await runCommand(f.pool, { partition: reference.source.partition, deadline }, async (tx) => {
+        await runCommand(f.pool, { maintenance: true, partition: reference.source.partition, deadline }, async (tx) => {
           const queries = spyOn(tx, 'query');
           try {
             expect(await verifyIdentitySourceConsumerCustody(tx, reference, copied)).toBe(false);
@@ -973,10 +979,14 @@ test('Complete original-frame History accounting refuses implicit wrong-Pool exp
     },
     accounts: [],
   };
-  const independent = await runCommand(f.pool, { partition: reference.source.partition }, async (tx) => {
-    expect(activeIdentitySourceConsumerMaintenance(f.pool)).toBeNull();
-    return noEffect(await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, undefined, f.pool));
-  });
+  const independent = await runCommand(
+    f.pool,
+    { maintenance: true, partition: reference.source.partition },
+    async (tx) => {
+      expect(activeIdentitySourceConsumerMaintenance(f.pool)).toBeNull();
+      return noEffect(await verifyAgentIdentityRecoveryArtifactReadiness(tx, artifact, undefined, f.pool));
+    },
+  );
   expect(independent.value).toEqual({ state: 'not-recovery' });
 });
 
@@ -1544,8 +1554,10 @@ test('The actual Library scope seal verifier and receiving and durable fence com
         funded.deadline,
         { reservationId: ledger.receipt().reservationId, remaining: ledger.receipt().used },
         async () => {
-          const result = await runCommand(f.pool, { partition: reference.source.partition }, async (tx) =>
-            noEffect(await retainIdentityScopeConsumerFence(tx, ticket, noSeal)),
+          const result = await runCommand(
+            f.pool,
+            { maintenance: true, partition: reference.source.partition },
+            async (tx) => noEffect(await retainIdentityScopeConsumerFence(tx, ticket, noSeal)),
           );
           expect(result.value).toBeNull();
         },
@@ -1587,7 +1599,9 @@ async function authenticSourceOriginal<T>(
       [registry.digest()],
     )
   ).rows[0]!.generation;
-  await runCommand(f.pool, { partition: home }, async (tx) => noEffect(await admitSharedHistory(tx, account, job)));
+  await runCommand(f.pool, { maintenance: true, partition: home }, async (tx) =>
+    noEffect(await admitSharedHistory(tx, account, job)),
+  );
   await f.admin.query(
     `UPDATE core.preference_history_job SET registry_digest=$2,registry_generation=$3,
     next_run='-infinity' WHERE job_id=$1`,
@@ -2117,7 +2131,9 @@ test('genuine selected original adapts Core no-effect controls atomically on Sou
       const library = parent.library.receipt();
       call(deps.pool, 'retainedDiscovery');
       const result = await command(deps.pool, funded.deadline, () =>
-        runCommand(deps.pool, { partition: p.partition_no, deadline: funded.deadline }, async () => noEffect(true)),
+        runCommand(deps.pool, { maintenance: true, partition: p.partition_no, deadline: funded.deadline }, async () =>
+          noEffect(true),
+        ),
       );
       expect(result.value).toBeTrue();
       const after = identitySourceConsumerNativeWork(deps.pool, funded.identityConsumerWork, funded.deadline)!;
@@ -2327,9 +2343,13 @@ test('a failed real no-effect command keeps prepaid Core rollback charged and ca
       const library = parent.library.receipt();
       await expect(
         command(deps.pool, funded.deadline, () =>
-          runCommand(deps.pool, { partition: p.partition_no, deadline: funded.deadline }, async () => {
-            throw new Error('failed genuine receiving command');
-          }),
+          runCommand(
+            deps.pool,
+            { maintenance: true, partition: p.partition_no, deadline: funded.deadline },
+            async () => {
+              throw new Error('failed genuine receiving command');
+            },
+          ),
         ),
       ).rejects.toThrow('failed genuine receiving command');
       const after = identitySourceConsumerNativeWork(deps.pool, funded.identityConsumerWork, funded.deadline)!;
@@ -2367,10 +2387,14 @@ test('genuine Source original uses the delivered progress-event executor and cha
       const before = identitySourceConsumerNativeWork(deps.pool, funded.identityConsumerWork, funded.deadline)!;
       const library = parent.library.receipt();
       const result = await command(deps.pool, funded.deadline, p.account_id, () =>
-        runCommand(deps.pool, { partition: p.partition_no, deadline: funded.deadline }, async () => ({
-          value: 'native progress',
-          events: [{ type: SEMANTIC_ERASURE_PROGRESS, subject: p.account_id, data: { accountId: p.account_id } }],
-        })),
+        runCommand(
+          deps.pool,
+          { maintenance: true, partition: p.partition_no, deadline: funded.deadline },
+          async () => ({
+            value: 'native progress',
+            events: [{ type: SEMANTIC_ERASURE_PROGRESS, subject: p.account_id, data: { accountId: p.account_id } }],
+          }),
+        ),
       );
       expect(result.value).toBe('native progress');
       expect(result.replayed).toBeFalse();

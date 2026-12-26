@@ -1,10 +1,10 @@
 import { VAULT_GATE_ACTION } from '@rezics/access';
 import { ACCOUNT_AUTHENTICATOR_GATE } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
-import { authoritativeTimeValue, currentCommand, type CommandOutcome } from '../command/command.ts';
+import { authoritativeTimeValue, currentCommand } from '../command/command.ts';
 import type { Access, Resource } from '../request/access.ts';
 import { accessRoot } from './derived-access.ts';
-import { grantSubject, type PublicGrantSubject } from './grant-subject.ts';
+import { grantSubject, type GrantSubject, type PublicGrantSubject } from './grant-subject.ts';
 import { DEVICE_AUTHORIZATION_GATE_ACTION, isGeoExposureGroup } from './gates/catalogue.ts';
 import { isPlatformResource } from './governance-reach.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
@@ -27,22 +27,13 @@ import { ResourceAccessWriteDeniedError } from './resource-denials.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
 export { GrantDeniedError } from './resource-access-errors.ts';
 
-export type GrantRecipient =
-  | { subject: PublicGrantSubject; subjectId?: never; subjectRole?: never }
-  | { subject?: never; subjectId: string; subjectRole: '' | 'owner' | 'member' };
-export type GrantInput = GrantRecipient & {
+export type GrantInput = {
   resource: Resource;
+  subject: PublicGrantSubject;
   actions: readonly string[];
   valid: string;
   key: string;
 };
-type GrantValue<Input extends GrantInput> = {
-  resource: Resource;
-  actions: string[];
-  valid: string;
-} & (Input extends { subject: infer Subject extends PublicGrantSubject }
-  ? { subject: Subject }
-  : { subjectId: string; subjectRole: '' | 'owner' | 'member' });
 export type GrantChangeInput = GrantInput & { previous: { actions: readonly string[]; valid: string } };
 export type RoleGrantInput = {
   resource: Resource;
@@ -59,16 +50,10 @@ export type RealmOwnerTransferInput = {
   previousValid: string;
   key: string;
 };
-function recipient(input: GrantRecipient) {
-  if (input.subject !== undefined) {
-    if (input.subjectId !== undefined || input.subjectRole !== undefined) return null;
-    return grantSubject(input.subject);
-  }
-  return grantSubject(
-    input.subjectRole === ''
-      ? { kind: 'account', id: input.subjectId }
-      : { kind: 'organization', id: input.subjectId, role: input.subjectRole },
-  );
+
+function recipient(input: { subject: GrantSubject }) {
+  if ('subjectId' in input || 'subjectRole' in input || input.subject?.kind === 'realm') return null;
+  return grantSubject(input.subject);
 }
 
 function isDirectPlatformGateAction(action: string): boolean {
@@ -188,22 +173,7 @@ export function createGrantCommands(config: {
                 })
               : await revokeStatement.run(tx, parameters);
         if (rows.length !== actions.length) throw new GrantDeniedError();
-        const value: {
-          resource: Resource;
-          subject?: PublicGrantSubject;
-          subjectId?: string;
-          subjectRole?: '' | 'owner' | 'member';
-          actions: string[];
-          valid: string;
-        } = {
-          resource: input.resource,
-          ...(input.subject === undefined
-            ? { subjectId: input.subjectId, subjectRole: input.subjectRole }
-            : { subject: input.subject }),
-          actions,
-          valid: input.valid,
-        };
-        return value;
+        return { resource: input.resource, subject: input.subject, actions, valid: input.valid };
       },
     );
   }
@@ -213,7 +183,7 @@ export function createGrantCommands(config: {
     body: RoleGrantInput | RoleGrantChangeInput,
   ) {
     const input = structuredClone(body);
-    const subject = grantSubject(input.subject);
+    const subject = recipient(input);
     const catalogue = resourceRoleCatalogue(config.access);
     const actions = catalogue?.roles.get(input.role);
     const previous = 'previous' in input ? input.previous : null;
@@ -396,12 +366,9 @@ export function createGrantCommands(config: {
     createRole: (context: GrantCommandContext, input: RoleGrantInput) => executeRole(context, 'create', input),
     changeRole: (context: GrantCommandContext, input: RoleGrantChangeInput) => executeRole(context, 'change', input),
     revokeRole: (context: GrantCommandContext, input: RoleGrantInput) => executeRole(context, 'revoke', input),
-    create: <Input extends GrantInput>(context: GrantCommandContext, input: Input) =>
-      execute(context, 'create', input) as Promise<CommandOutcome<GrantValue<Input>>>,
-    change: <Input extends GrantChangeInput>(context: GrantCommandContext, input: Input) =>
-      execute(context, 'change', input) as Promise<CommandOutcome<GrantValue<Input>>>,
-    revoke: <Input extends GrantInput>(context: GrantCommandContext, input: Input) =>
-      execute(context, 'revoke', input) as Promise<CommandOutcome<GrantValue<Input>>>,
+    create: (context: GrantCommandContext, input: GrantInput) => execute(context, 'create', input),
+    change: (context: GrantCommandContext, input: GrantChangeInput) => execute(context, 'change', input),
+    revoke: (context: GrantCommandContext, input: GrantInput) => execute(context, 'revoke', input),
   };
   if (config.managementAction === 'access:grant')
     nativeRealmCommands.set(commands, { pool: config.pool, access: accessRoot(config.access) });

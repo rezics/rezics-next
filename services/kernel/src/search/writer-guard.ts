@@ -766,7 +766,7 @@ export function createDiscoveryRepairWriter(options: {
         throw unavailable(detail);
     }
     const partition = subjectPartition(subject);
-    const commandOptions = { partition, deadline: context.deadline };
+    const commandOptions = { maintenance: true as const, partition, deadline: context.deadline };
     const physical = await readDiscoveryWriterPhysicalTarget(pool, search, index);
     if (physical.incarnation !== projection.target.uuid || physical.allocation !== projection.target.incarnation)
       throw unavailable('Mixed projection allocation changed');
@@ -1503,7 +1503,7 @@ export function createSearchWriterGuard(options: {
     if (!proof) return pendingPublication();
     const verified = await runCommand(
       options.pool,
-      { partition: job.barrier.accountRoute >> 4, deadline: context.deadline },
+      { maintenance: true, partition: job.barrier.accountRoute >> 4, deadline: context.deadline },
       async (tx) => {
         publicationDeadline(context);
         const valid = await verifySubjectErasureSourceProof(tx, job.barrier, proof);
@@ -1614,7 +1614,7 @@ export function createSearchWriterGuard(options: {
     // Core retains checkout, commit and rollback custody for the home command.
     const result = await runCommand(
       options.pool,
-      { partition: home, deadline: context.deadline },
+      { maintenance: true, partition: home, deadline: context.deadline },
       async (tx, command) => {
         publicationDeadline(context);
         const receipt = await native(tx, command.transactionId);
@@ -1742,7 +1742,7 @@ export function createSearchWriterGuard(options: {
         const target = await publicationPhysical(input, context);
         const result = await runCommand(
           options.pool,
-          { partition: 0, deadline: context.deadline },
+          { maintenance: true, partition: 0, deadline: context.deadline },
           async (tx, command) => {
             publicationDeadline(context);
             // Charge attempted native work even if a later wait expires or the command retries.
@@ -1858,24 +1858,28 @@ export function createSearchWriterGuard(options: {
         }
         const moved = nextHome !== before.publication_home || after !== before.publication_after;
         if (moved) {
-          await runCommand(options.pool, { partition: 0, deadline: context.deadline }, async (tx, command) => {
-            publicationDeadline(context);
-            const receipt = await native(tx, command.transactionId);
-            publicationDeadline(context);
-            await tx.query(lockPublicationFence, [options.index]);
-            publicationDeadline(context);
-            const row = await publicationRetained(tx, input, context);
-            if (row.publication_revision !== before.publication_revision) return pendingPublication();
-            cost.frontierWrites++;
-            await tx.query(
-              `UPDATE search.identity_writer_gate SET publication_home=$3,publication_after=$4,
+          await runCommand(
+            options.pool,
+            { maintenance: true, partition: 0, deadline: context.deadline },
+            async (tx, command) => {
+              publicationDeadline(context);
+              const receipt = await native(tx, command.transactionId);
+              publicationDeadline(context);
+              await tx.query(lockPublicationFence, [options.index]);
+              publicationDeadline(context);
+              const row = await publicationRetained(tx, input, context);
+              if (row.publication_revision !== before.publication_revision) return pendingPublication();
+              cost.frontierWrites++;
+              await tx.query(
+                `UPDATE search.identity_writer_gate SET publication_home=$3,publication_after=$4,
               publication_revision=publication_revision+1,${publicationPositions(5)}
               WHERE partition_no=0 AND physical_target=$1 AND publication_fence=$2`,
-              [options.index, input.fence, nextHome, after, row.subjectPublication ? String(receipt.position) : null],
-            );
-            publicationDeadline(context);
-            return { value: null, events: changed() };
-          });
+                [options.index, input.fence, nextHome, after, row.subjectPublication ? String(receipt.position) : null],
+              );
+              publicationDeadline(context);
+              return { value: null, events: changed() };
+            },
+          );
         }
         await publicationPhysical(input, context);
         return {
@@ -1900,48 +1904,52 @@ export function createSearchWriterGuard(options: {
       const input = structuredClone(value);
       return publicationCall(context, async (cost, context) => {
         await publicationPhysical(input, context);
-        await runCommand(options.pool, { partition: 0, deadline: context.deadline }, async (tx, command) => {
-          publicationDeadline(context);
-          cost.frontierWrites++;
-          const receipt = await native(tx, command.transactionId);
-          publicationDeadline(context);
-          await tx.query(lockPublicationFence, [options.index]);
-          publicationDeadline(context);
-          const job = await publicationJob(tx, input, context);
-          const row = (
-            await tx.query<PublicationRow>(
-              'SELECT * FROM search.identity_writer_gate WHERE partition_no=0 AND physical_target=$1 FOR UPDATE',
-              [options.index],
+        await runCommand(
+          options.pool,
+          { maintenance: true, partition: 0, deadline: context.deadline },
+          async (tx, command) => {
+            publicationDeadline(context);
+            cost.frontierWrites++;
+            const receipt = await native(tx, command.transactionId);
+            publicationDeadline(context);
+            await tx.query(lockPublicationFence, [options.index]);
+            publicationDeadline(context);
+            const job = await publicationJob(tx, input, context);
+            const row = (
+              await tx.query<PublicationRow>(
+                'SELECT * FROM search.identity_writer_gate WHERE partition_no=0 AND physical_target=$1 FOR UPDATE',
+                [options.index],
+              )
+            ).rows[0];
+            publicationDeadline(context);
+            // A released locator remains retained for idempotent replay; another job cannot release it.
+            const owner = await readPartition(tx, 0);
+            publicationDeadline(context);
+            if (
+              owner?.writeState === 'active' &&
+              row?.owner_epoch === owner.epoch &&
+              row.consumer === options.consumer &&
+              row.incarnation === input.consumer.incarnation &&
+              row.publication_job === input.job &&
+              row.publication_fence === null &&
+              row.publication_released_fence === input.fence &&
+              isDeepStrictEqual(row.publication_consumer, input.consumer)
             )
-          ).rows[0];
-          publicationDeadline(context);
-          // A released locator remains retained for idempotent replay; another job cannot release it.
-          const owner = await readPartition(tx, 0);
-          publicationDeadline(context);
-          if (
-            owner?.writeState === 'active' &&
-            row?.owner_epoch === owner.epoch &&
-            row.consumer === options.consumer &&
-            row.incarnation === input.consumer.incarnation &&
-            row.publication_job === input.job &&
-            row.publication_fence === null &&
-            row.publication_released_fence === input.fence &&
-            isDeepStrictEqual(row.publication_consumer, input.consumer)
-          )
-            return noEffect(null);
-          await publicationRetained(tx, input, context);
-          // Erasure never switches an alias. A fully drained gate can also be safely aborted
-          // when a current Source page changes, before repairing the replacement page.
-          if (job.barrier ? row!.publication_home !== 4096 : job.phase === 'intent') return pendingPublication();
-          await advanceWriterPublicationAdmission(tx, options.index);
-          await tx.query(
-            `UPDATE search.identity_writer_gate SET publication_released_fence=publication_fence,publication_fence=NULL,
+              return noEffect(null);
+            await publicationRetained(tx, input, context);
+            // Erasure never switches an alias. A fully drained gate can also be safely aborted
+            // when a current Source page changes, before repairing the replacement page.
+            if (job.barrier ? row!.publication_home !== 4096 : job.phase === 'intent') return pendingPublication();
+            await advanceWriterPublicationAdmission(tx, options.index);
+            await tx.query(
+              `UPDATE search.identity_writer_gate SET publication_released_fence=publication_fence,publication_fence=NULL,
             publication_revision=publication_revision+1,${publicationPositions(2)} WHERE partition_no=0 AND physical_target=$1`,
-            [options.index, job.family === 'subjects' ? String(receipt.position) : null],
-          );
-          publicationDeadline(context);
-          return { value: null, events: changed() };
-        });
+              [options.index, job.family === 'subjects' ? String(receipt.position) : null],
+            );
+            publicationDeadline(context);
+            return { value: null, events: changed() };
+          },
+        );
         return { status: 'released' as const, cost };
       });
     },
@@ -2026,7 +2034,7 @@ export function createSearchWriterGuard(options: {
   };
 
   function relayCustody(
-    commandOptions: { partition: number; deadline?: number },
+    commandOptions: { maintenance: true; partition: number; deadline?: number },
     ids: readonly string[],
     { incarnation, writeAlias }: { incarnation: string; writeAlias: string },
   ) {
@@ -2833,7 +2841,11 @@ export function createSearchWriterGuard(options: {
       );
       if (!original) return false;
       const target = await readSearchWriterPhysicalTarget(options.search, options.index);
-      const custody = relayCustody({ partition, deadline: context.deadline }, [original.original_id], target);
+      const custody = relayCustody(
+        { maintenance: true, partition, deadline: context.deadline },
+        [original.original_id],
+        target,
+      );
       if (original.ready && (await custody.recoverReady(0n)) === 'cancelled') return true;
       if (original.rejected) await custody.retryRejected();
       try {
@@ -3057,7 +3069,7 @@ export function createSearchWriterGuard(options: {
     async closeGeneration(partition) {
       const { incarnation, writeAlias } = await readSearchWriterPhysicalTarget(options.search, options.index);
       const token = crypto.randomUUID();
-      const closed = await runCommand(options.pool, { partition }, async (tx, context) => {
+      const closed = await runCommand(options.pool, { maintenance: true, partition }, async (tx, context) => {
         const receipt = await native(tx, context.transactionId);
         await lockWriterPublicationAdmission(tx, options.index);
         const row = await gate(tx, receipt, incarnation, writeAlias);
@@ -3114,38 +3126,43 @@ export function createSearchWriterGuard(options: {
     },
     async recoverInterrupted(value, after) {
       locator(value, after);
-      const result = await runCommand(options.pool, { partition: value.partition }, async (tx, context) => {
-        const receipt = await native(tx, context.transactionId);
-        const target = await retained(tx, value);
-        await gate(tx, receipt, target.incarnation, target.write_alias);
-        const frontier = after === null ? '' : 'AND original_id>$3::uuid';
-        const parameters = after === null ? [value.partition, options.index] : [value.partition, options.index, after];
-        const rows = (
-          await tx.query<CopyRow>(
-            `SELECT original_id::text,dispatch_state,owner_epoch,incarnation FROM search.identity_writer
+      const result = await runCommand(
+        options.pool,
+        { maintenance: true, partition: value.partition },
+        async (tx, context) => {
+          const receipt = await native(tx, context.transactionId);
+          const target = await retained(tx, value);
+          await gate(tx, receipt, target.incarnation, target.write_alias);
+          const frontier = after === null ? '' : 'AND original_id>$3::uuid';
+          const parameters =
+            after === null ? [value.partition, options.index] : [value.partition, options.index, after];
+          const rows = (
+            await tx.query<CopyRow>(
+              `SELECT original_id::text,dispatch_state,owner_epoch,incarnation FROM search.identity_writer
           WHERE partition_no=$1 AND physical_target=$2 AND writer_token IS NOT NULL
           ${frontier} ORDER BY original_id LIMIT 100 FOR UPDATE`,
-            parameters,
-          )
-        ).rows;
-        if (rows.some((row) => row.owner_epoch !== target.owner_epoch || row.incarnation !== target.incarnation))
-          throw unavailable('Interrupted Search writer requires native handoff custody');
-        const revocable = rows.filter((row) => row.dispatch_state === 'enrolled').map((row) => row.original_id);
-        if (revocable.length)
-          await tx.query(
-            `UPDATE search.identity_writer SET writer_token=NULL,dispatch_state='cancelled',
+              parameters,
+            )
+          ).rows;
+          if (rows.some((row) => row.owner_epoch !== target.owner_epoch || row.incarnation !== target.incarnation))
+            throw unavailable('Interrupted Search writer requires native handoff custody');
+          const revocable = rows.filter((row) => row.dispatch_state === 'enrolled').map((row) => row.original_id);
+          if (revocable.length)
+            await tx.query(
+              `UPDATE search.identity_writer SET writer_token=NULL,dispatch_state='cancelled',
           settled_transaction_id=$4,settled_position=$5 WHERE partition_no=$1 AND physical_target=$2
           AND original_id=ANY($3::uuid[]) AND dispatch_state='enrolled'`,
-            [value.partition, options.index, revocable, receipt.transactionId, receipt.position.toString()],
-          );
-        const progress = {
-          examined: rows.length,
-          revoked: revocable.length,
-          uncertain: rows.length - revocable.length,
-          next: rows.length === 100 ? rows.at(-1)!.original_id : null,
-        };
-        return revocable.length ? { value: progress, events: changed() } : noEffect(progress);
-      });
+              [value.partition, options.index, revocable, receipt.transactionId, receipt.position.toString()],
+            );
+          const progress = {
+            examined: rows.length,
+            revoked: revocable.length,
+            uncertain: rows.length - revocable.length,
+            next: rows.length === 100 ? rows.at(-1)!.original_id : null,
+          };
+          return revocable.length ? { value: progress, events: changed() } : noEffect(progress);
+        },
+      );
       return result.value;
     },
     async repair(subject, obligation, repairLocator, context) {
@@ -3153,7 +3170,7 @@ export function createSearchWriterGuard(options: {
         throw new TypeError('Repair requires its retained native step and own-home Source obligation');
       const partition = subjectPartition(subject);
       keys(partition, [subject]);
-      const commandOptions = { partition, deadline: context.deadline };
+      const commandOptions = { maintenance: true as const, partition, deadline: context.deadline };
       const physical = await readSearchWriterPhysicalTarget(options.search, options.index);
       type RepairRow = {
         repair_locator: string | null;
@@ -3411,7 +3428,11 @@ export function createSearchWriterGuard(options: {
         ? awaitRelayTransport(options.pool, born ? readBirthAllocation : readAllocation)
         : readAllocation());
       const token = crypto.randomUUID();
-      const commandOptions = { partition, ...(renewal && { deadline: renewal.context.deadline }) };
+      const commandOptions = {
+        maintenance: true as const,
+        partition,
+        ...(renewal && { deadline: renewal.context.deadline }),
+      };
       const publicationFenced = unavailable('Search generation is fenced for native publication');
       const generationClosed = unavailable('Search generation is closed to writer enrollment');
       const enrollWriter = () =>
@@ -3759,7 +3780,7 @@ export async function fenceSearchIdentityWriter(
 ): Promise<SearchIdentityWriterFence> {
   const partition = subjectPartition(options.original);
   const { incarnation } = await readSearchWriterPhysicalTarget(options.search, options.index);
-  const result = await runCommand(pool, { partition }, async (tx, context) => {
+  const result = await runCommand(pool, { maintenance: true, partition }, async (tx, context) => {
     await identityEpochStore().admitHomeEffect(tx, {
       kind: 'structural',
       job: options.job,

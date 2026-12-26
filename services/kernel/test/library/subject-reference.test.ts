@@ -141,7 +141,7 @@ test('Library reference resolution stays source-authorized and bounded without d
   expect(await resolve(id)).toBeNull();
   await runCommand(
     db.admin,
-    { partition: partitionOf(route), deadline: Date.now() + 5_000, clock: () => ahead },
+    { maintenance: true, partition: partitionOf(route), deadline: Date.now() + 5_000, clock: () => ahead },
     async (_, command) => {
       const actual = await observed(() => resolveSubject(deps(), actor, id, command.time));
       expect(actual.value).toEqual({ subjectId: id, requestedSubjectId: null });

@@ -26,7 +26,7 @@ test('real native receiving-home admission permits the fixed participant owned e
   expect((await store().readJob(f.pool, input.job))?.participants['library-private-follow-counts']).toEqual(accepted);
   // Library completion cannot fabricate the separate mapping and Search acknowledgements.
   await expect(
-    runCommand(f.pool, { partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
+    runCommand(f.pool, { maintenance: true, partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   for (const receipt of [
     { ...progress.receipt, job: { ...input.job, jobId: newId(0x8b10) } },
@@ -42,13 +42,13 @@ test('a real admitted job and a platform command alone do not admit an unregiste
   const input = await admittedReceivingJob(f);
   const before = await input.members();
   await expect(
-    runCommand(f.pool, { partition: home(input.library.collection.id) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(input.library.collection.id) }, async (tx) => {
       await store().admitHomeEffect(tx, { kind: 'structural', original: input.original, job: input.job });
       throw new Error('unregistered receiving effect was admitted');
     }),
   ).rejects.toMatchObject({ code: 'identity_effect_stale' });
   await expect(
-    runCommand(f.pool, { partition: home(input.library.collection.id) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(input.library.collection.id) }, async (tx) => {
       await store().admitHomeEffect(tx, {
         kind: 'follow-count',
         original: input.original,
@@ -65,7 +65,9 @@ test('an authentic native transaction cannot become receiving proof through the 
   const input = await admittedReceivingJob(f);
   const before = await input.members();
   // A real command locator is deliberately NOT a receiving record. No fixture proof is inserted.
-  const native = await runCommand(f.pool, { partition: home(input.original) }, async () => noEffect(null));
+  const native = await runCommand(f.pool, { maintenance: true, partition: home(input.original) }, async () =>
+    noEffect(null),
+  );
   const receiving = {
     kind: 'receiving' as const,
     original: input.original,
@@ -87,7 +89,7 @@ test('an authentic native transaction cannot become receiving proof through the 
       { ...receiving, receipt: { ...receiving.receipt, transactionId: randomUUID() } },
     ]) {
       await expect(
-        runCommand(f.pool, { partition }, async (tx) => {
+        runCommand(f.pool, { maintenance: true, partition }, async (tx) => {
           await store().admitHomeEffect(tx, effect);
           return noEffect(null);
         }),
@@ -97,7 +99,7 @@ test('an authentic native transaction cannot become receiving proof through the 
   expect(await input.members()).toEqual(before);
   expect((await store().readJob(f.pool, input.job))?.participants['library-private-follow-counts']).toBeNull();
   await expect(
-    runCommand(f.pool, { partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
+    runCommand(f.pool, { maintenance: true, partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
@@ -118,7 +120,7 @@ test('a committed source-specific receiving record admits only its exact home jo
   const before = await input.members();
   const rollback = new Error('roll back after genuine receiving admission');
   await expect(
-    runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
       const record = await lookupIdentityReceivingEffect(tx, effect);
       expect(record?.owner).toBe(input.library.collection.id);
       expect(record?.source.id).toBe(input.library.collection.id);
@@ -135,13 +137,13 @@ test('a committed source-specific receiving record admits only its exact home jo
     { ...effect, receipt: { ...effect.receipt, transactionId: randomUUID() } },
   ])
     await expect(
-      runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
         await store().admitHomeEffect(tx, invalid);
         return noEffect(null);
       }),
     ).rejects.toMatchObject({ code: 'identity_effect_stale' });
   await expect(
-    runCommand(f.pool, { partition: home(input.original) }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home(input.original) }, async (tx) => {
       await store().admitHomeEffect(tx, effect);
       return noEffect(null);
     }),
@@ -251,7 +253,9 @@ test('an uncommitted receiving record cannot be observed and an interrupted deli
         ).rows,
       ).toEqual([]);
       await expect(
-        runCommand(f.pool, { partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
+        runCommand(f.pool, { maintenance: true, partition: home(input.job.jobId) }, (tx) =>
+          store().publish(tx, input.job),
+        ),
       ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
     },
   );
@@ -273,7 +277,7 @@ test('a moved receiving owner and a different admitted job cannot reuse the same
     disposition: 'NEW',
   });
   await expect(
-    runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
       await store().admitHomeEffect(tx, { ...effect, job: other.job });
       return noEffect(null);
     }),
@@ -283,7 +287,7 @@ test('a moved receiving owner and a different admitted job cannot reuse the same
   ]);
   try {
     await expect(
-      runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) => {
+      runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
         await store().admitHomeEffect(tx, effect);
         return noEffect(null);
       }),
@@ -314,7 +318,7 @@ test('a crash after the physical receiving effect and before control custody nev
   ).toHaveLength(1);
   expect((await store().readJob(f.pool, input.job))?.participants['library-private-follow-counts']).toBeNull();
   await expect(
-    runCommand(f.pool, { partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
+    runCommand(f.pool, { maintenance: true, partition: home(input.job.jobId) }, (tx) => store().publish(tx, input.job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
   const progress = await completeReceivingParticipant(f, input.job);
   expect(await store().reconcileStepReceipt(f.pool, progress.receipt)).toEqual(progress);
@@ -494,7 +498,7 @@ test('receiving admission revalidates a retained native hold after live Source g
     ...selection,
     capture: { identity: capture.capture.identity, frontier },
   });
-  const accepted = await runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) =>
+  const accepted = await runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) =>
     noEffect(await lookupIdentityReceivingEffect(tx, effect)),
   );
   const record = accepted.value!;
@@ -503,7 +507,7 @@ test('receiving admission revalidates a retained native hold after live Source g
     'UPDATE library.collection SET source_generation=source_generation+1 WHERE route=$1 AND collection_id=$2',
     [route, input.library.collection.id],
   );
-  const fresh = await runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) =>
+  const fresh = await runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) =>
     noEffect(
       await createNativeLibrarySourceCustody({ pool: f.pool }).readAndHold({
         client: tx,
@@ -516,7 +520,7 @@ test('receiving admission revalidates a retained native hold after live Source g
   expect(fresh.value).toMatchObject({ status: 'unavailable', reason: 'binding' });
   const rollback = new Error('retained receiving admission reached; roll back before any effect');
   await expect(
-    runCommand(f.pool, { partition: effect.receipt.partition }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: effect.receipt.partition }, async (tx) => {
       await store().admitHomeEffect(tx, effect);
       throw rollback;
     }),

@@ -83,7 +83,7 @@ async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'sp
   if (!release) throw new Error('Missing original publication meaning');
   const sourceKeys = createSubjectSourceKeyPages(pool, f.config.routeKey, f.config.access);
   const quietCommand = (partition: number) =>
-    runCommand(pool, { partition }, async () => ({
+    runCommand(pool, { maintenance: true, partition }, async () => ({
       value: null,
       events: [{ type: 'com.rezics.fixture.created.v1', data: null }],
     }));
@@ -318,7 +318,7 @@ async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'sp
             { count: original.count, commandEnds: original.ends },
           );
         const sealed = await reopen();
-        await runCommand(pool, { partition: 70 }, async () => ({
+        await runCommand(pool, { maintenance: true, partition: 70 }, async () => ({
           value: null,
           events: Array.from({ length: 2 }, () => ({ type: 'com.rezics.fixture.created.v1', data: null })),
         }));
@@ -465,7 +465,7 @@ async function verifyPublication(url: string, mode: 'ordinary' | 'compact' | 'sp
     ).toEqual([{ end_home: 34 }]);
     expect(await frontier()).toEqual({ next_home: 2, next_ordinal: 1 });
     for (const partition of [2, 3])
-      await runCommand(pool, { partition }, async () => ({
+      await runCommand(pool, { maintenance: true, partition }, async () => ({
         value: null,
         events: [{ type: 'com.rezics.fixture.created.v1', data: null }],
       }));

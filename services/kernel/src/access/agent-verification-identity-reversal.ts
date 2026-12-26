@@ -145,48 +145,52 @@ export function prepareAccountIdentityReversalSettlement(
       receipt: input.verificationReceiptId,
     });
     const pair = (
-      await runCommand(pool, { partition: partitionOf(routeOf(input.accountId)!), deadline }, async (tx) => {
-        // Read the actual original reversal, including its independently accepted own job.
-        const reversed = await readAccountIdentitySource(tx, {
-          kind: 'account-agent.unverify',
-          account: input.accountId,
-          receipt: input.receiptId,
-        });
-        const original = (
-          await tx.query(
-            `SELECT requested_by,disposition,reason,catalogue_id,verification_receipt_id
+      await runCommand(
+        pool,
+        { maintenance: true, partition: partitionOf(routeOf(input.accountId)!), deadline },
+        async (tx) => {
+          // Read the actual original reversal, including its independently accepted own job.
+          const reversed = await readAccountIdentitySource(tx, {
+            kind: 'account-agent.unverify',
+            account: input.accountId,
+            receipt: input.receiptId,
+          });
+          const original = (
+            await tx.query(
+              `SELECT requested_by,disposition,reason,catalogue_id,verification_receipt_id
          FROM access.agent_identity_intent WHERE route=$1 AND account_id=$2
          AND direction='account-agent.unverify' AND receipt_id=$3 FOR SHARE`,
-            [routeOf(input.accountId), input.accountId, input.receiptId],
+              [routeOf(input.accountId), input.accountId, input.receiptId],
+            )
+          ).rows[0];
+          const intent = reversed.input.intent;
+          if (
+            !original ||
+            original.requested_by !== input.requestedBy ||
+            original.disposition !== input.kind ||
+            original.reason !== input.reason ||
+            original.catalogue_id !== input.catalogueSubjectId ||
+            original.verification_receipt_id !== input.verificationReceiptId ||
+            intent.kind !== 'unmerge' ||
+            intent.undoJob.jobId !== prior.job.jobId ||
+            intent.undoJob.epoch !== prior.job.epoch ||
+            prior.source.input.intent.kind !== 'merge' ||
+            prior.source.input.intent.survivor !== input.catalogueSubjectId ||
+            prior.source.input.intent.release !== intent.release
           )
-        ).rows[0];
-        const intent = reversed.input.intent;
-        if (
-          !original ||
-          original.requested_by !== input.requestedBy ||
-          original.disposition !== input.kind ||
-          original.reason !== input.reason ||
-          original.catalogue_id !== input.catalogueSubjectId ||
-          original.verification_receipt_id !== input.verificationReceiptId ||
-          intent.kind !== 'unmerge' ||
-          intent.undoJob.jobId !== prior.job.jobId ||
-          intent.undoJob.epoch !== prior.job.epoch ||
-          prior.source.input.intent.kind !== 'merge' ||
-          prior.source.input.intent.survivor !== input.catalogueSubjectId ||
-          prior.source.input.intent.release !== intent.release
-        )
-          throw accountIdentityUnavailable('reversal input mismatch');
-        const verified = await bound(tx, prior.source);
-        const reversal = await bound(tx, reversed);
-        if (
-          !verified ||
-          !reversal ||
-          normalized(verified.binding.job) !== normalized(prior.job) ||
-          normalized(reversal.binding.job) === normalized(prior.job)
-        )
-          throw accountIdentityUnavailable('missing independent accepted reversal/verification binding');
-        return noEffect({ verified, reversed: reversal });
-      })
+            throw accountIdentityUnavailable('reversal input mismatch');
+          const verified = await bound(tx, prior.source);
+          const reversal = await bound(tx, reversed);
+          if (
+            !verified ||
+            !reversal ||
+            normalized(verified.binding.job) !== normalized(prior.job) ||
+            normalized(reversal.binding.job) === normalized(prior.job)
+          )
+            throw accountIdentityUnavailable('missing independent accepted reversal/verification binding');
+          return noEffect({ verified, reversed: reversal });
+        },
+      )
     ).value;
     for (const entry of [pair.verified, pair.reversed]) await published(pool, entry, deadline);
     const result = Object.freeze({ input: Object.freeze(input), deadline, ...pair });
@@ -199,7 +203,7 @@ async function published(pool: Pool, entry: Bound, deadline: number): Promise<vo
   const job = entry.binding.job;
   const read = async () =>
     (
-      await runCommand(pool, { partition: entry.binding.home, deadline }, async (tx) => {
+      await runCommand(pool, { maintenance: true, partition: entry.binding.home, deadline }, async (tx) => {
         // Native job/control ownership is checked at its own home, released before Source.
         const { saved, scope } = await agentIdentityMaintenance().readPublishedScope(tx, entry.binding);
         return noEffect(
@@ -468,15 +472,21 @@ export async function readAccountIdentityReversalSettlement(
   return withRequestDeadline(context.deadline, async () => {
     try {
       return (
-        await runCommand(pool, { partition: reference.source.partition, deadline: context.deadline }, async (tx) => {
-          if (!live(tx, reference)) return noEffect(null);
-          const result = await settlementFor(tx, reference);
-          return noEffect(
-            result
-              ? (Object.freeze({ [locator]: Object.freeze({ reference: normalized(reference), ...result }) }) as Proof)
-              : null,
-          );
-        })
+        await runCommand(
+          pool,
+          { maintenance: true, partition: reference.source.partition, deadline: context.deadline },
+          async (tx) => {
+            if (!live(tx, reference)) return noEffect(null);
+            const result = await settlementFor(tx, reference);
+            return noEffect(
+              result
+                ? (Object.freeze({
+                    [locator]: Object.freeze({ reference: normalized(reference), ...result }),
+                  }) as Proof)
+                : null,
+            );
+          },
+        )
       ).value;
     } catch (error) {
       if (classifyUnavailability(error)) return null;

@@ -64,7 +64,7 @@ test('Exact retained original account identity admission input and native accept
   await recordPendingAgentVerification(f.pool, { ...decision.value, receiptId: receipt }, () => new Date());
   const identityReceipt = { kind: 'account-agent.verify' as const, account: accounts.owner, receipt };
   const input = (await loadAccountIdentitySource(f.pool, identityReceipt)).input;
-  const admitted = await runCommand(f.pool, { partition: home }, (tx) => store().admit(tx, input));
+  const admitted = await runCommand(f.pool, { maintenance: true, partition: home }, (tx) => store().admit(tx, input));
   const selection = { account: accounts.owner, direction: identityReceipt.kind, receipt };
 
   // Change the real active release AFTER admission; recovery must retain the original release.
@@ -135,7 +135,7 @@ test('Exact retained original account identity admission input and native accept
     expect(
       await readOriginalAccountAgentIdentity(f.pool, { ...selection, direction: 'account-agent.unverify' }),
     ).toBeNull();
-    const verified = await runCommand(f.pool, { partition: home }, async (tx) => {
+    const verified = await runCommand(f.pool, { maintenance: true, partition: home }, async (tx) => {
       expect(await verifyOriginalAccountAgentIdentity(tx, selection, { ...recovered! })).toBe(false);
       expect(await verifyOriginalAccountAgentIdentity(tx, { ...selection, receipt: randomUUID() }, recovered!)).toBe(
         false,
@@ -149,7 +149,7 @@ test('Exact retained original account identity admission input and native accept
     expect(verified.transactionId).not.toBe(recovered!.native.transactionId);
     expect(
       (
-        await runCommand(f.pool, { partition: home + 1 }, async (tx) =>
+        await runCommand(f.pool, { maintenance: true, partition: home + 1 }, async (tx) =>
           noEffect(await verifyOriginalAccountAgentIdentity(tx, selection, recovered!)),
         )
       ).value,
@@ -164,7 +164,7 @@ test('Exact retained original account identity admission input and native accept
   const fresh = (await readOriginalAccountAgentIdentity(f.pool, selection))!;
   const rollback = new Error('Rollback the negative owner probe');
   await expect(
-    runCommand(f.pool, { partition: home }, async (tx) => {
+    runCommand(f.pool, { maintenance: true, partition: home }, async (tx) => {
       await tx.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [home]);
       expect(await verifyOriginalAccountAgentIdentity(tx, selection, fresh)).toBe(false);
       throw rollback;

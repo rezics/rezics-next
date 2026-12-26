@@ -152,7 +152,7 @@ test('empty Discovery and filtered Subject prefixes require one current frontier
             expect(before.behind).toBeGreaterThan(0);
             expect(at).toBe(pendingAt);
           } else expect(before.behind).toBe(0);
-          await runCommand(pool, { partition: 0 }, async () => ({
+          await runCommand(pool, { maintenance: true, partition: 0 }, async () => ({
             value: null,
             events: searchIdentityWriterChanged(),
           }));

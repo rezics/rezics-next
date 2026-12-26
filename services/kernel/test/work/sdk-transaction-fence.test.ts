@@ -37,7 +37,7 @@ test('Actual SDK writer fence has a supported current source-home transaction gu
   expect(live.closureID).toBeNull();
   const contender = await pool.connect();
   try {
-    await runCommand(pool, { partition: 0 }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
       expect(await lockSdkWorkflowWriterState(tx, live, client)).toEqual(live);
       // After the supported call RETURNS, an original SDK enqueue cannot commit past its native guard.
       await contender.query('BEGIN');
@@ -55,7 +55,7 @@ test('Actual SDK writer fence has a supported current source-home transaction gu
     if (!closed) throw new Error('Actual SDK closure disappeared');
     expect(closed).toEqual({ ...fence, restoreGeneration: live.restoreGeneration });
     await client.deleteWorkflows([workflowID], false);
-    await runCommand(pool, { partition: 0 }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: 0 }, async (tx) => {
       expect(await lockSdkWorkflowWriterState(tx, closed, client)).toEqual(closed);
       await contender.query('BEGIN');
       await expect(
@@ -73,7 +73,9 @@ test('Actual SDK writer fence has a supported current source-home transaction gu
     await contender.query('ROLLBACK');
     await expect(client.enqueue(options(workflowID), workflowID)).rejects.toThrow('permanently retired');
     await expect(
-      runCommand(pool, { partition: 0 }, (tx) => lockSdkWorkflowWriterState(tx, live, client).then(noEffect)),
+      runCommand(pool, { maintenance: true, partition: 0 }, (tx) =>
+        lockSdkWorkflowWriterState(tx, live, client).then(noEffect),
+      ),
     ).rejects.toThrow('writer state changed');
   } finally {
     await contender.query('ROLLBACK');
@@ -92,7 +94,9 @@ test('SDK transaction guard refuses independent pools, wrong native identity, re
   const independent = await DBOSClient.create({ systemDatabaseUrl: databaseUrl });
   try {
     await expect(
-      runCommand(pool, { partition: 0 }, (tx) => lockSdkWorkflowWriterState(tx, closed, independent).then(noEffect)),
+      runCommand(pool, { maintenance: true, partition: 0 }, (tx) =>
+        lockSdkWorkflowWriterState(tx, closed, independent).then(noEffect),
+      ),
     ).rejects.toThrow('same native transaction pool');
   } finally {
     await independent.destroy();
@@ -105,7 +109,9 @@ test('SDK transaction guard refuses independent pools, wrong native identity, re
     { ...closed, restoreGeneration: crypto.randomUUID() },
   ]) {
     await expect(
-      runCommand(pool, { partition: 0 }, (tx) => lockSdkWorkflowWriterState(tx, changed, client).then(noEffect)),
+      runCommand(pool, { maintenance: true, partition: 0 }, (tx) =>
+        lockSdkWorkflowWriterState(tx, changed, client).then(noEffect),
+      ),
     ).rejects.toThrow(/writer (state|restore generation) changed/);
   }
   // Exercise a native restore-domain advance inside a transaction that is rolled back.

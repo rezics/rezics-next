@@ -13,7 +13,7 @@ import { agentIdentityMaintenance } from './adapters/bind.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { CommandOutcome } from '../command/command.ts';
-import { runCommand, noEffect } from '../command/command.ts';
+import { principalCommandIdentity, runCommand, noEffect } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { requestDigest } from '../http/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -602,12 +602,11 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
           config.pool,
           {
             partition: 0,
-            basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+            ...principalCommandIdentity(actor),
             deadline: context.deadline,
             clock: config.clock,
             authorization,
             receipt: {
-              actorAccountId: actor.accountId,
               kind: 'access.agent-verification.request',
               key: input.key,
               digest,
@@ -680,12 +679,11 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
         config.pool,
         {
           partition: 0,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          ...principalCommandIdentity(actor),
           deadline: context.deadline,
           clock: config.clock,
           authorization,
           receipt: {
-            actorAccountId: actor.accountId,
             kind: 'access.agent-verification.withdraw',
             key: input.key,
             digest: requestDigest('account.withdraw_agent_verification', actor, { accountId: input.accountId }),
@@ -760,12 +758,11 @@ async function decide(
     config.pool,
     {
       partition: 0,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       deadline: context.deadline,
       clock: config.clock,
       authorization,
       receipt: {
-        actorAccountId: actor.accountId,
         kind: isApproval ? 'access.agent-verification.approve' : 'access.agent-verification.reject',
         key: input.key,
         digest,
@@ -861,9 +858,10 @@ export async function recordPendingAgentVerification(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.pending',
         key: `${input.id}:pending`,
         digest,
@@ -984,9 +982,10 @@ export async function completeAgentVerification(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.complete',
         key: `${input.id}:complete`,
         digest,
@@ -1033,9 +1032,10 @@ export async function clearPendingAgentVerification(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.clear',
         key: `${input.id}:clear`,
         digest,
@@ -1080,9 +1080,10 @@ export async function finishAgentVerification(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: 0,
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.finish',
         key: `${input.id}:finish`,
         digest,
@@ -1128,9 +1129,10 @@ export async function failAgentVerification(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: 0,
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.fail',
         key: `${input.id}:fail`,
         digest,
@@ -1220,7 +1222,7 @@ async function reverse(
         authorization,
         deadline: context.deadline,
         clock: config.clock,
-        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+        ...principalCommandIdentity(actor),
       },
       async (tx) => noEffect(await accountRead.run(tx as PoolClient, { route, account_id: input.accountId })),
     )
@@ -1236,9 +1238,8 @@ async function reverse(
       clock: config.clock,
       deadline: context.deadline,
       authorization,
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      ...principalCommandIdentity(actor),
       receipt: {
-        actorAccountId: actor.accountId,
         kind: `access.agent-verification.${kind}`,
         key: input.key,
         digest: requestDigest('account.reverse_agent_verification', actor, {
@@ -1341,9 +1342,10 @@ export async function reverseDeletedAccountAgent(pool: Pool, accountId: string):
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: accountId },
       partition: partitionOf(route),
       receipt: {
-        actorAccountId: accountId,
         kind: 'access.agent-verification.deleted',
         key: `delete:${account.agentVerificationReceiptId}`,
         digest: createHash('sha256').update(accountId).digest(),
@@ -1391,11 +1393,12 @@ export async function finishAgentVerificationReversal(
   await runCommand(
     pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: verificationRequester(input) },
       partition: partitionOf(routeOf(input.accountId)!),
       clock,
       deadline: settlement.deadline,
       receipt: {
-        actorAccountId: verificationRequester(input),
         kind: 'access.agent-verification.reversed',
         key: input.receiptId,
         digest: createHash('sha256').update(JSON.stringify(input)).digest(),

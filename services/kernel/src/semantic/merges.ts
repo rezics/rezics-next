@@ -6,7 +6,12 @@ import { identityEpochStore } from './identity-adapters/index.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
 import selectJobById from './identity-epoch-store-select-job-by-id.sql';
 import type { Pool } from 'pg';
-import { noEffect, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
+import {
+  principalCommandIdentity,
+  noEffect,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -71,16 +76,11 @@ export async function mergeSubjects(
       partition: partitionOf(route),
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       receipt: {
-        actorAccountId: options.actor.accountId,
         kind: 'subject.merge',
         key: options.idempotencyKey,
         digest: options.digest,
       },
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       clock: options.clock,
     },
@@ -135,23 +135,15 @@ export async function admitMergeSubjects(
   if (survivor === redirected) throw new EditorialConflictError();
   const route = routeOf(redirected);
   if (route === null) throw new SubjectNotFoundError();
+  const commandReceipt = { kind: 'subject.merge', key: options.idempotencyKey, digest: options.digest };
   const receipt = {
     kind: 'subject.merge' as const,
-    command: {
-      actorAccountId: options.actor.accountId,
-      kind: 'subject.merge',
-      key: options.idempotencyKey,
-      digest: options.digest,
-    },
+    command: { actorAccountId: options.actor.accountId, ...commandReceipt },
   };
   const job = await identityEpochStore().prepareAdmission(
     pool,
     {
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      ...principalCommandIdentity(options.actor),
       authorizationFor: options.authorizationFor,
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
       ...(options.clock === undefined ? {} : { clock: options.clock }),
@@ -181,12 +173,8 @@ export async function admitMergeSubjects(
     {
       partition: partitionOf(route),
       ...(options.deadline === undefined ? {} : { deadline: options.deadline }),
-      receipt: receipt.command,
-      basis: {
-        actorAccountId: options.actor.accountId,
-        clientId: options.actor.clientId,
-        requestedBy: options.actor.requestedBy,
-      },
+      receipt: commandReceipt,
+      ...principalCommandIdentity(options.actor),
       authorization: options.authorization,
       ...(options.clock === undefined ? {} : { clock: options.clock }),
     },

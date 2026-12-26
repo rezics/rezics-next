@@ -773,13 +773,13 @@ export async function continueIdentityRatingRepair(
 ): Promise<void> {
   const producer = createIdentityRatingRepairProducer();
   if (data.kind === 'drain') {
-    await runCommand(pool, { partition: data.partition }, async (tx) => {
+    await runCommand(pool, { maintenance: true, partition: data.partition }, async (tx) => {
       const drained = await producer.drain(tx);
       return { value: drained, events: drained.events };
     });
     return;
   }
-  const prepared = await runCommand(pool, { partition: data.partition }, async (tx) => {
+  const prepared = await runCommand(pool, { maintenance: true, partition: data.partition }, async (tx) => {
     const authority = await producer.prepare(tx, {
       obligationId: data.obligationId,
       voterPartition: data.voterPartition,
@@ -795,7 +795,7 @@ export async function continueIdentityRatingRepair(
   });
   const current = prepared.value;
   if (current.status !== 'current') return;
-  await runCommand(pool, { partition: data.voterPartition }, async (tx) => {
+  await runCommand(pool, { maintenance: true, partition: data.voterPartition }, async (tx) => {
     const handed = await producer.handoff(tx, {
       obligationId: data.obligationId,
       home: data.partition,

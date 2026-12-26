@@ -261,17 +261,20 @@ test('native Book card anchors ignore only complete standalone publication notif
         id,
       ]);
     }
-    await runCommand(f.db.pool, { partition: home }, async (tx) => ({
+    await runCommand(f.db.pool, { maintenance: true, partition: home }, async (tx) => ({
       value: null,
       events: await canonicalGenerationAnnouncement(tx, home, false),
     }));
     const continuation = { type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } };
-    await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [continuation] }));
+    await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
+      value: null,
+      events: [continuation],
+    }));
     const continued = (await read()).get(home)!;
     expect(continued).toEqual({ ...stable, position: first.position + 2n, bookUnchangedSince: first.position });
     expect(suffixReads).toBe(1);
     const notifyDelivery = (partition: number, generation: string) =>
-      runCommand(f.db.pool, { partition: home }, async () => ({
+      runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
         value: null,
         events: [{ type: CANONICAL_GENERATION_DELIVERED, data: { partition, generation } }],
       }));
@@ -320,7 +323,10 @@ test('native Book card anchors ignore only complete standalone publication notif
     expect(declared.map((role) => role.const).sort()).toEqual([...roles].sort());
     const pageWork = (kind: string) => ({ type: SUBJECT_PAGE_WORK_COMMITTED, data: { partition: home, kind } });
     for (const kind of roles)
-      await runCommand(f.db.pool, { partition: home }, async () => ({ value: null, events: [pageWork(kind)] }));
+      await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
+        value: null,
+        events: [pageWork(kind)],
+      }));
     const published = (await read()).get(home)!;
     expect(published).toEqual({ ...afterReview, position: afterReview.position + BigInt(roles.length) });
     expect(await close()).toEqual(published);
@@ -359,7 +365,7 @@ test('native Book card anchors ignore only complete standalone publication notif
     const invalid = (await read(afterForeign)).get(home)!;
     expect(invalid.bookUnchangedSince).toBeUndefined();
     const afterInvalid = new Map([[home, { epoch: invalid.epoch!, position: invalid.position }]]);
-    await runCommand(f.db.pool, { partition: home }, async () => ({
+    await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
       value: null,
       events: [pageWork('subject'), continuation],
     }));
@@ -506,7 +512,7 @@ test('native Book anchors stay current across completed locator delivery for an 
     );
     expect(start.rows).toEqual([{ pending: true, complete: false }]);
     const effect = createSemanticLocatorEffect(f.db.pool);
-    await runCommand(f.db.pool, { partition: home }, async () => ({
+    await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
       value: null,
       events: [{ type: CANONICAL_GENERATION_CONTINUATION, data: { after: home, limit: 200 } }],
     }));

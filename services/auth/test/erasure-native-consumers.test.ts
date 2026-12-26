@@ -70,8 +70,7 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
     { ...f.context(), actor },
     {
       resource: { route: f.routeOf(operatorId)!, id: operatorId },
-      subjectId: creator.accountId,
-      subjectRole: '',
+      subject: { kind: 'account', id: creator.accountId },
       actions: ['account:manage'],
       valid: '(,)',
       key: randomUUID(),
@@ -219,8 +218,7 @@ test('erase-auth-owner starts from an incomplete registration stage without Auth
     { ...f.context(), actor },
     {
       resource: { route: f.routeOf(operatorId)!, id: operatorId },
-      subjectId: registrant.accountId,
-      subjectRole: '',
+      subject: { kind: 'account', id: registrant.accountId },
       actions: ['account:manage'],
       valid: '(,)',
       key: randomUUID(),

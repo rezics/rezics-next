@@ -299,12 +299,12 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const homes = new Set(ranges.map((range) => partitionOf(range.route))).size;
   const progress = { type: RELATION_PUBLICATION_PROGRESS, data: { partition, publication_id: origin.id } };
   const sourceWrite = (body: (tx: CommandTransaction) => Promise<boolean>) =>
-    runCommand(f.pool, { partition }, async (tx) =>
+    runCommand(f.pool, { maintenance: true, partition }, async (tx) =>
       (await body(tx)) ? { value: true, events: [progress] } : noEffect(false),
     ).then(({ value }) => value);
   const firstAttempt: RelationPublicationAttempt = { ...origin, generation: 1 };
   // A receiver that has already retired this exact generation refuses the provisional plan.
-  await runCommand(f.pool, { partition: partitionOf(inward.route) }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: partitionOf(inward.route) }, async (tx) => {
     expect(await settleRelationReceiver(tx, firstAttempt, [inward])).toBe(true);
     return { value: null, events: [progress] };
   });
@@ -381,13 +381,19 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     const query = new URLSearchParams({ property, context: overridden.id });
     const forward = await request('GET', `/v1/subjects/${subject}/relations?${query}`);
     const inverse = await request('GET', `/v1/subjects/${target}/links?${query}`);
-    expect(forward.relations.map((row: { statement: { id: string } }) => row.statement.id))
-      .toEqual(visible ? [original] : []);
-    expect(inverse.links.filter((row: { subject: string }) => row.subject === subject)
-      .map((row: { statement: string }) => row.statement)).toEqual(visible ? [original] : []);
+    expect(forward.relations.map((row: { statement: { id: string } }) => row.statement.id)).toEqual(
+      visible ? [original] : [],
+    );
+    expect(
+      inverse.links
+        .filter((row: { subject: string }) => row.subject === subject)
+        .map((row: { statement: string }) => row.statement),
+    ).toEqual(visible ? [original] : []);
   };
   scopes.length = 0;
-  const deleted = await withQueryAccounting(accounting, () => f.call('DELETE', localPath, 'owner', undefined, localKey));
+  const deleted = await withQueryAccounting(accounting, () =>
+    f.call('DELETE', localPath, 'owner', undefined, localKey),
+  );
   expect(deleted.status).toBe(200);
   expect(selector()).toHaveLength(1);
   expect(selector()[0]).toContain('semantic.adoption');
@@ -399,9 +405,14 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   await request('POST', `${localPath}:restoreDeleted`, {});
   expect((await currentLocal())?.disclosed).toBe(true);
   await localOnly(true);
-  await request('POST', `${localPath}:takedown`, {
-    notice: { complaint: 'Local contribution review', received_at: f.clock().toISOString(), scope: '/' },
-  }, 'platform');
+  await request(
+    'POST',
+    `${localPath}:takedown`,
+    {
+      notice: { complaint: 'Local contribution review', received_at: f.clock().toISOString(), scope: '/' },
+    },
+    'platform',
+  );
   expect((await currentLocal())?.disclosed).toBe(false);
   await localOnly(false);
   await request('POST', `${localPath}:restore`, { reason: 'Local review completed' }, 'platform');
@@ -601,7 +612,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(await globalMembership()).toEqual([replacement]);
   const survivor = await f.person('Relation publication merge destination');
   const redirect = () =>
-    runCommand(f.pool, { partition: partitionOf(routeOf(target)!) }, (tx, { transactionId }) =>
+    runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(target)!) }, (tx, { transactionId }) =>
       mergeSubjectsInCommand(tx, transactionId, {
         survivor,
         redirected: target,
@@ -771,7 +782,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const unrelated = await subjectAtHome('Unrelated receiver on the same home', 'schema:Person', receiverHome);
   const ordinarySurvivor = await f.person('Ordinary receiving survivor');
   const mergeReceiver = (redirected: string, survivor: string) =>
-    runCommand(f.pool, { partition: partitionOf(routeOf(redirected)!) }, (tx, { transactionId }) =>
+    runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(redirected)!) }, (tx, { transactionId }) =>
       mergeSubjectsInCommand(tx, transactionId, {
         survivor,
         redirected,
@@ -868,7 +879,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     ],
   };
   await applyRelationProjection(f.pool, [historicalCopy]);
-  await runCommand(f.pool, { partition: partitionOf(routeOf(former)!) }, (tx, { transactionId }) =>
+  await runCommand(f.pool, { maintenance: true, partition: partitionOf(routeOf(former)!) }, (tx, { transactionId }) =>
     mergeSubjectsInCommand(tx, transactionId, {
       survivor,
       redirected: former,
@@ -899,7 +910,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   // This ordinary removal overlaps the hole's receiver. Its holder is also the source of the next marked origin.
   await request('DELETE', `/v1/subjects/${dependent}/candidates/${earlierSlot.first}`);
   for (let position = 0; position < 70; position++)
-    await runCommand(f.pool, { partition }, async () => ({
+    await runCommand(f.pool, { maintenance: true, partition }, async () => ({
       value: null,
       events: [{ type: RELATION_PUBLICATION_PROGRESS, data: { partition, publication_id: withdrawalOrigin.id } }],
     }));
@@ -1532,7 +1543,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(sourceSet).not.toBeNull();
   const encoded = Buffer.from(encodeLocator(laterLocator));
   const minimizeLaterLink = () =>
-    runCommand(f.pool, { partition, clock: f.clock }, async (tx) =>
+    runCommand(f.pool, { maintenance: true, partition, clock: f.clock }, async (tx) =>
       noEffect(
         await minimizeHistoryOutbox(
           tx,

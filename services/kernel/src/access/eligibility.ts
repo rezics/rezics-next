@@ -192,10 +192,7 @@ export async function prepareAnonymousEligibility(
   context: AccessContext,
 ): Promise<Verify | undefined> {
   requireAccessDeadline(context.deadline);
-  const { eligibility, anonymousEligibility } = binding.resource;
-  if (eligibility !== undefined && anonymousEligibility !== undefined && eligibility !== anonymousEligibility)
-    throw new Error('Conflicting resource eligibility capabilities');
-  const token = eligibility ?? anonymousEligibility;
+  const token = binding.resource.eligibility;
   if (token === undefined) return undefined;
   const capability = capabilities.get(token);
   if (

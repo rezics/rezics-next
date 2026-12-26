@@ -52,16 +52,20 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
     async (accountId: string) => {
       const route = requireRoute(accountId);
       const observed = (
-        await runCommand(pool, { partition: partitionOf(route), deadline: workStepDeadline() }, async (tx) => {
-          const current = await scope.run(tx, { route, account_id: accountId });
-          if (!current) throw new Error('Library erasure requires the committed current account tombstone');
-          if (current.version !== 1 || !ERASURE_PARTICIPANTS[1].includes('library'))
-            throw new Error('Unsupported Library erasure participant version');
-          if (current.outcome !== null && current.outcome !== 'none' && current.outcome !== 'erased')
-            throw new Error('Invalid immutable Library erasure acknowledgement');
-          const remaining = current.outcome === null ? await probe.run(tx, { route, account_id: accountId }) : [];
-          return noEffect({ outcome: current.outcome, remainingStores: remaining.map((row) => row.store) });
-        })
+        await runCommand(
+          pool,
+          { maintenance: true, partition: partitionOf(route), deadline: workStepDeadline() },
+          async (tx) => {
+            const current = await scope.run(tx, { route, account_id: accountId });
+            if (!current) throw new Error('Library erasure requires the committed current account tombstone');
+            if (current.version !== 1 || !ERASURE_PARTICIPANTS[1].includes('library'))
+              throw new Error('Unsupported Library erasure participant version');
+            if (current.outcome !== null && current.outcome !== 'none' && current.outcome !== 'erased')
+              throw new Error('Invalid immutable Library erasure acknowledgement');
+            const remaining = current.outcome === null ? await probe.run(tx, { route, account_id: accountId }) : [];
+            return noEffect({ outcome: current.outcome, remainingStores: remaining.map((row) => row.store) });
+          },
+        )
       ).value;
       return {
         ...observed,
@@ -91,20 +95,24 @@ export function registerLibraryErasure(context: WorkContext, maintenance?: Shelf
     async (accountId: string) => {
       const route = requireRoute(accountId);
       return (
-        await runCommand(pool, { partition: partitionOf(route), deadline: workStepDeadline() }, async (tx) => {
-          const page = await purgeCollectionPublicationEpisodes(tx, { accountId, limit: 100 });
-          if (!page.removed) return noEffect(page);
-          return {
-            value: page,
-            events: [
-              {
-                type: 'com.rezics.library.account-graph.purged.v1',
-                subject: accountId,
-                data: { accountId, kind: 'collection_publication_operation', removed: page.removed },
-              },
-            ],
-          };
-        })
+        await runCommand(
+          pool,
+          { maintenance: true, partition: partitionOf(route), deadline: workStepDeadline() },
+          async (tx) => {
+            const page = await purgeCollectionPublicationEpisodes(tx, { accountId, limit: 100 });
+            if (!page.removed) return noEffect(page);
+            return {
+              value: page,
+              events: [
+                {
+                  type: 'com.rezics.library.account-graph.purged.v1',
+                  subject: accountId,
+                  data: { accountId, kind: 'collection_publication_operation', removed: page.removed },
+                },
+              ],
+            };
+          },
+        )
       ).value;
     },
     { name: 'library.purgeErasurePublicationPage', ...COMMAND_STEP_RETRIES },

@@ -185,7 +185,7 @@ async function command<T>(
 ) {
   return runCommand(
     native.pool,
-    { partition: partitionOf(identity.route), deadline: Date.now() + 30000 },
+    { maintenance: true, partition: partitionOf(identity.route), deadline: Date.now() + 30000 },
     async (client, context) => {
       const value = await action(client, context.time);
       return {
@@ -356,17 +356,20 @@ test('altered source incarnation generation scope owner receiving epoch and effe
     { ...identity, effectKey: entryKey() },
   ];
   for (const changed of altered) {
-    const result = await runCommand(native.pool, { partition: partitionOf(identity.route) }, async (client, { time }) =>
-      noEffect(
-        await custody.readAndHold({
-          ...work(),
-          client,
-          at: time,
-          identity: changed,
-          captureId: complete.capture.captureId,
-          holdId: entryKey(),
-        }),
-      ),
+    const result = await runCommand(
+      native.pool,
+      { maintenance: true, partition: partitionOf(identity.route) },
+      async (client, { time }) =>
+        noEffect(
+          await custody.readAndHold({
+            ...work(),
+            client,
+            at: time,
+            identity: changed,
+            captureId: complete.capture.captureId,
+            holdId: entryKey(),
+          }),
+        ),
     );
     expect(result.value.status).toBe('unavailable');
   }

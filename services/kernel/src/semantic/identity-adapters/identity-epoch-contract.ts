@@ -36,9 +36,9 @@ export type IdentityReceiptBinding = Readonly<{
   job: IdentityJobRef;
 }>;
 import type {
-  CommandBasis,
+  PrincipalCommandIdentity,
   CommandAuthorization,
-  CommandReceipt,
+  PrincipalCommandReceipt,
   CommandResult,
   CommandTransaction,
 } from '../../command/command.ts';
@@ -76,7 +76,7 @@ export type UnverifyAccountAgent = typeof unverifyAccountAgent;
 export type AccountAgentSuccess = Awaited<ReturnType<VerifyAccountAgent>>;
 
 export type IdentityReceipt =
-  | Readonly<{ kind: 'subject.merge'; command: Readonly<CommandReceipt> }>
+  | Readonly<{ kind: 'subject.merge'; command: Readonly<PrincipalCommandReceipt & { actorAccountId: string }> }>
   | Readonly<{ kind: 'account-agent.verify'; account: string; receipt: string }>
   | Readonly<{ kind: 'account-agent.unverify'; account: string; receipt: string }>;
 
@@ -111,13 +111,17 @@ export type IdentityAdmissionInput = Readonly<{
 /** The caller's authority. Every store command runs on one native partition.
  * Colocated callers keep a single `authorization`. HTTP merge supplies `authorizationFor`
  * because admission home and the redirected Subject partition can differ. */
-export type IdentityAdmissionAuthority = Readonly<{
-  basis?: CommandBasis;
-  authorization?: CommandAuthorization;
-  authorizationFor?: (partition: number) => Promise<CommandAuthorization>;
-  deadline?: number;
-  clock?: () => Date;
-}>;
+export type IdentityAdmissionAuthority = Readonly<
+  (
+    | { maintenance: true; principal?: never; basis?: never }
+    | (Extract<PrincipalCommandIdentity, { basis: { clientId: string } }> & { maintenance?: never })
+  ) & {
+    authorization?: CommandAuthorization;
+    authorizationFor?: (partition: number) => Promise<CommandAuthorization>;
+    deadline?: number;
+    clock?: () => Date;
+  }
+>;
 
 /** Command options for one store command on `partition`, with the caller's authorization prepared for it. */
 export async function commandAuthorityAt(authority: IdentityAdmissionAuthority, partition: number) {
@@ -125,7 +129,9 @@ export async function commandAuthorityAt(authority: IdentityAdmissionAuthority, 
     authority.authorizationFor === undefined ? authority.authorization : await authority.authorizationFor(partition);
   return {
     partition,
-    ...(authority.basis === undefined ? {} : { basis: authority.basis }),
+    ...(authority.maintenance
+      ? { maintenance: true as const }
+      : { principal: authority.principal, basis: authority.basis }),
     ...(authority.deadline === undefined ? {} : { deadline: authority.deadline }),
     ...(authority.clock === undefined ? {} : { clock: authority.clock }),
     ...(authorization === undefined ? {} : { authorization }),

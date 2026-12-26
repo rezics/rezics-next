@@ -163,9 +163,10 @@ function run(
     {
       partition: partitionOf(f.resource.route),
       deadline: f.context.deadline,
-      basis: { actorAccountId: f.id, clientId: f.actor.clientId, requestedBy: null },
+      principal: { kind: 'account', id: f.id },
+      basis: { clientId: f.actor.clientId, requestedBy: null },
       authorization,
-      receipt: { actorAccountId: f.id, kind: 'admission', key, digest: Buffer.alloc(32) },
+      receipt: { kind: 'admission', key, digest: Buffer.alloc(32) },
     },
     body ??
       (async (tx) => {
@@ -632,7 +633,8 @@ test('the principal grant remains independently required after a successful acto
       {
         partition: partitionOf(f.resource.route),
         deadline: f.context.deadline,
-        basis: { actorAccountId: f.id, clientId: delegated.clientId, requestedBy: delegated.requestedBy },
+        principal: { kind: 'account', id: f.id },
+        basis: { clientId: delegated.clientId, requestedBy: delegated.requestedBy },
         authorization,
       },
       async () => ({ value: 'delegated', events: [{ type: 'com.rezics.test.admission-delegated.v1', data: {} }] }),

@@ -6,7 +6,7 @@ import { throwAccessUnavailable } from './unavailable.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool, PoolClient } from 'pg';
-import type { CommandReceipt } from '../command/command.ts';
+import type { PrincipalCommandReceipt } from '../command/command.ts';
 import readReceipt from '../command/read-receipt.sql';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -94,7 +94,7 @@ function decode(value: unknown): Reference | null {
  * native reader gains principal namespaces; this is lifecycleExecutor's current
  * fixed internal basis, kind, canonical input and route-prefixed key, not caller SQL.
  */
-function nativeReceipt(reference: Reference): CommandReceipt & { partition: number } {
+function nativeReceipt(reference: Reference): PrincipalCommandReceipt & { partition: number; principalId: string } {
   const route = routeOf(reference.accountId)!;
   const basis = {
     actorAccountId: '00000000-0000-8000-8000-000000000001',
@@ -103,7 +103,7 @@ function nativeReceipt(reference: Reference): CommandReceipt & { partition: numb
   };
   return {
     partition: partitionOf(route),
-    actorAccountId: basis.actorAccountId,
+    principalId: basis.actorAccountId,
     kind: 'access.actor-pending',
     key: `${route}:${reference.key}`,
     digest: createHash('sha256')
@@ -147,9 +147,9 @@ async function verifySnapshot(
   const receipt = await readReceipt.run(client, {
     partition_no: native.partition,
     principal_kind: 'account',
-    principal_id: native.actorAccountId,
+    principal_id: native.principalId,
     command_kind: native.kind,
-    idempotency_keys: nativeReceiptKeyCandidates(client, native.kind, native.actorAccountId, native.key),
+    idempotency_keys: nativeReceiptKeyCandidates(client, native.kind, native.principalId, native.key),
   });
   if (
     !receipt ||

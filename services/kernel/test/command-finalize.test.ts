@@ -65,9 +65,10 @@ function fixture() {
   };
   const options = {
     partition: 213,
-    basis: { actorAccountId: actor, clientId: 'web', requestedBy: null },
+    principal: { kind: 'account' as const, id: actor },
+    basis: { clientId: 'web', requestedBy: null },
     authorization,
-    receipt: { actorAccountId: actor, kind: 'fixture.finalize', key: Bun.randomUUIDv7(), digest: Buffer.alloc(32) },
+    receipt: { kind: 'fixture.finalize', key: Bun.randomUUIDv7(), digest: Buffer.alloc(32) },
   };
   return {
     order,
@@ -153,9 +154,10 @@ function callbackFixture(mode: CommandAuthorizationMode = 'execute') {
   };
   const options = {
     partition: 213,
-    basis: { actorAccountId: actor, clientId: 'web', requestedBy: null },
+    principal: { kind: 'account' as const, id: actor },
+    basis: { clientId: 'web', requestedBy: null },
     authorization,
-    receipt: { actorAccountId: actor, kind: 'fixture.callback', key: Bun.randomUUIDv7(), digest: Buffer.alloc(32) },
+    receipt: { kind: 'fixture.callback', key: Bun.randomUUIDv7(), digest: Buffer.alloc(32) },
   };
   return { order, callbackIds, options };
 }

@@ -484,11 +484,12 @@ export function createLibraryCommandRunner(config: {
           executeCommand(
             pool,
             {
+              maintenance: true,
+              principal: { kind: 'account', id: accountId },
               partition: partitionOf(route),
               deadline,
               clock,
               receipt: {
-                actorAccountId: accountId,
                 kind: request.kind,
                 key: request.stepKey,
                 digest: digest(identity, request.kind, followPlan?.original.input ?? request.input),

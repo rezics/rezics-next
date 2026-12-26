@@ -60,7 +60,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
     generation: number,
     admitted = true,
   ) {
-    await runCommand(f.admin, { partition: partitionOf(range.route) }, async (tx) => {
+    await runCommand(f.admin, { maintenance: true, partition: partitionOf(range.route) }, async (tx) => {
       const result = await action(tx, { id: rangeId, generation }, [range]);
       if (action === armRelationReceiver) expect(result).toBe(admitted);
       return { value: null, events: [{ type: LINKS_PROJECTED, data: { subjects: [range.subject] } }] };
@@ -68,7 +68,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
   }
   async function current(range: typeof inbound, generation: number) {
     return (
-      await runCommand(f.admin, { partition: partitionOf(range.route) }, async (tx) => ({
+      await runCommand(f.admin, { maintenance: true, partition: partitionOf(range.route) }, async (tx) => ({
         value: await relationReceiverCurrent(tx, { id: rangeId, generation }, [range]),
         events: [{ type: LINKS_PROJECTED, data: { subjects: [range.subject] } }],
       }))
@@ -245,7 +245,7 @@ test('community ordered reads withhold armed ranges until the current receiver s
   expect((await read(forward)).relations).toHaveLength(1);
 
   async function refreshKeys(subject: string, direction: 'holder' | 'target', revision: number) {
-    await runCommand(f.admin, { partition: partitionOf(routeOf(subject)!) }, async () => ({
+    await runCommand(f.admin, { maintenance: true, partition: partitionOf(routeOf(subject)!) }, async () => ({
       value: null,
       events: [
         {

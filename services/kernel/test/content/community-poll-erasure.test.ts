@@ -50,7 +50,7 @@ async function poll(authorId: string) {
   const postId = newId(pollRoute);
   const revisionId = newId(pollRoute);
   const body = Buffer.from(serializeDocument(fromPlainText('Choose your favourite character.')));
-  await runCommand(db.pool, { partition: partitionOf(pollRoute) }, async (tx, command) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(pollRoute) }, async (tx, command) => {
     await tx.query(
       `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,
                                   recorded_transaction_id,first_post_id, publication_place_id)
@@ -83,7 +83,7 @@ async function poll(authorId: string) {
 
 const read = async (threadId: string, accountId: string | null) =>
   (
-    await runCommand(db.pool, { partition: partitionOf(pollRoute) }, async (tx) =>
+    await runCommand(db.pool, { maintenance: true, partition: partitionOf(pollRoute) }, async (tx) =>
       noEffect(await readCommunityPoll(tx, pollRoute, threadId, accountId)),
     )
   ).value;
@@ -96,11 +96,15 @@ async function cast(
   deadline: number,
 ): Promise<CloudEvent> {
   const data = { accountId, threadId };
-  const outcome = await runCommand(db.pool, { partition: partitionOf(pollRoute), deadline }, async (tx) => {
-    const result = await setCommunityPollBallot(tx, pollRoute, threadId, accountId, revision, optionId, new Date());
-    if (result.state !== 'changed') throw new Error(`Ballot mutation was ${result.state}`);
-    return { value: result, events: [{ type: COMMUNITY_POLL_BALLOT_CHANGED, subject: threadId, data }] };
-  });
+  const outcome = await runCommand(
+    db.pool,
+    { maintenance: true, partition: partitionOf(pollRoute), deadline },
+    async (tx) => {
+      const result = await setCommunityPollBallot(tx, pollRoute, threadId, accountId, revision, optionId, new Date());
+      if (result.state !== 'changed') throw new Error(`Ballot mutation was ${result.state}`);
+      return { value: result, events: [{ type: COMMUNITY_POLL_BALLOT_CHANGED, subject: threadId, data }] };
+    },
+  );
   const {
     rows: [event],
   } = await db.admin.query<{ id: string; epoch: number; position: string; recorded_at: Date }>(
@@ -128,7 +132,7 @@ async function fence(accountId: string) {
     route,
     accountId,
   ]);
-  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
+  await runCommand(db.pool, { maintenance: true, partition: partitionOf(route) }, async (tx) => {
     await closeErasureFence(tx, accountId);
     return noEffect(null);
   });
@@ -206,10 +210,11 @@ test('a scoped ballot receipt and event minimize independently of the surviving 
   const result = await runCommand(
     db.pool,
     {
+      maintenance: true,
+      principal: { kind: 'account', id: voter },
       deadline,
       partition,
       receipt: {
-        actorAccountId: voter,
         kind: COMMUNITY_POLL_BALLOT_COMMAND,
         key: crypto.randomUUID(),
         digest: new Uint8Array(32),
@@ -249,12 +254,12 @@ test('a scoped ballot receipt and event minimize independently of the surviving 
   const job = { partition_no: partition, account_route: accountRoute, account_id: voter };
   const minimizeEvent = async () =>
     (
-      await runCommand(db.pool, { partition }, async (tx) =>
+      await runCommand(db.pool, { maintenance: true, partition }, async (tx) =>
         noEffect(await minimizeHistoryOutbox(tx, job, event.locator, registry, barrier)),
       )
     ).value;
   expect(await minimizeEvent()).toBe('outbox-effects-not-dispatched');
-  const disposition = await runCommand(db.pool, { partition }, async (tx) =>
+  const disposition = await runCommand(db.pool, { maintenance: true, partition }, async (tx) =>
     noEffect(await minimizeHistoryReceipt(tx, job, receipt.locator, registry, barrier)),
   );
   expect(disposition.value).toBeNull();

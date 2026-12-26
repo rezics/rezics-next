@@ -113,7 +113,7 @@ async function pruneLocators(pool: Pool, cutoff: string, deadline: number): Prom
         return rowCount === 0;
       });
       if (!empty.value) continue;
-      await runCommand(pool, { partition: partitionOf(locator.route), deadline }, async (client) => {
+      await runCommand(pool, { maintenance: true, partition: partitionOf(locator.route), deadline }, async (client) => {
         if (await lockErasureFence(client, locator.account_id)) return noEffect(null);
         await client.query(
           `DELETE FROM content.publication_frequency_shadow_locator l

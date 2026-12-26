@@ -52,7 +52,7 @@ async function append(
 ) {
   const actorRoute = routeOf(actorId);
   if (actorRoute === null) throw new TypeError('Invalid fixture actor');
-  return runCommand(db.pool, { partition: partitionOf(actorRoute) }, async () => ({
+  return runCommand(db.pool, { maintenance: true, partition: partitionOf(actorRoute) }, async () => ({
     value: null,
     events: [
       { type: changed, subject: targetId, data: { actorId, targetKind: 'thread', targetId, previousKind, kind } },

@@ -209,7 +209,7 @@ test('the nil marker cannot become an account or carry anonymous client attribut
   expect(trap.calls()).toBe(0);
 });
 
-test('the account overload shares legacy basis, receipt, digest, authorization and command context semantics', async () => {
+test('account commands preserve attribution, authorize replay and reject changed digests', async () => {
   const identity = principalCommandIdentity(actor);
   const basis = { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy };
   const receipt: PrincipalCommandReceipt = { kind: 'test.principal', key: randomUUID(), digest: digest('one') };
@@ -251,20 +251,12 @@ test('the account overload shares legacy basis, receipt, digest, authorization a
   expect(rows).toEqual([
     { actor_account_id: actor.accountId, client_id: actor.clientId, requested_by: actor.requestedBy },
   ]);
-  const legacy = {
-    partition: 24,
-    basis: { ...basis, clientId: actor.clientId },
-    receipt: { ...receipt, actorAccountId: actor.accountId },
-    authorization,
-    clock: () => at,
-  };
-  expect(await runCommand(pool, legacy, execute)).toEqual({ ...first, replayed: true });
   expect(await runCommand(pool, options, execute)).toEqual({ ...first, replayed: true });
   await expect(
     runCommand(pool, { ...options, receipt: { ...receipt, digest: digest('changed') } }, execute),
   ).rejects.toBeInstanceOf(IdempotencyConflictError);
   allowed = false;
   await expect(runCommand(pool, options, execute)).rejects.toBe(denied);
-  expect(checks).toBe(5);
+  expect(checks).toBe(4);
   expect(bodies).toBe(1);
 });

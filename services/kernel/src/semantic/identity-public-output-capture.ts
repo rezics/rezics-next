@@ -387,7 +387,7 @@ export function createPublicIdentityOutputCapture(
   ): Promise<R> {
     return (
       await withSingleCommandAttempt(() =>
-        runCommand(pool, { partition: home, deadline }, async (tx) => ({
+        runCommand(pool, { maintenance: true, partition: home, deadline }, async (tx) => ({
           value: await body(tx),
           events: [{ type: EVENT, data: { captureId } }],
         })),
@@ -1525,7 +1525,7 @@ export async function readPublicIdentityOutputCaptureCurrent(
       (sql, values) => outputCaptureFootprint(work, sql, values),
       () =>
         withSingleCommandAttempt(() =>
-          runCommand(pool, { partition: home, deadline: options.deadline }, async (tx) => {
+          runCommand(pool, { maintenance: true, partition: home, deadline: options.deadline }, async (tx) => {
             const result = await work.compose((allowance) =>
               lockPublicIdentityOutputCaptureCurrent(
                 tx,
@@ -1640,7 +1640,7 @@ export async function readSelectedPublicIdentityOutput(
           ? withReadTransaction(pool, readPage, options.deadline)
           : (
               await withSingleCommandAttempt(() =>
-                runCommand(pool, { partition: home, deadline: options.deadline }, async (tx) =>
+                runCommand(pool, { maintenance: true, partition: home, deadline: options.deadline }, async (tx) =>
                   noEffect(await readPage(tx)),
                 ),
               )
@@ -1712,7 +1712,7 @@ async function receiveOutputPrearm(
         const disposition = cancellation ? 'cancelled' : 'unsafe';
         const purpose = cancellation ? 'identity-scope-cancellation' : 'identity-scope-preparation';
         await withSingleCommandAttempt(() =>
-          runCommand(pool, { partition: home, deadline: options.deadline }, async (tx) => {
+          runCommand(pool, { maintenance: true, partition: home, deadline: options.deadline }, async (tx) => {
             const row = await one<{
               capture: { kind: string; capture: T.PublicIdentityOutputCapture };
               source: object;

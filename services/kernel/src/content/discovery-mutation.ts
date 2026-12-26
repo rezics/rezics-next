@@ -168,20 +168,24 @@ export async function prepareDiscoveryMutation(
 
 export async function readyDiscoveryMutation(pool: Pool, ref: DiscoveryOperationReference): Promise<void> {
   const fenceGeneration = await commitDiscoveryFence(pool, ref, Date.now() + 30_000);
-  await runCommand(pool, { partition: partitionOf(ref.route), deadline: Date.now() + 30_000 }, async (tx) => {
-    const row = await read.run(tx, ref);
-    if (!row) throw new Error('Discovery preparation unavailable');
-    if (row.phase !== 'prepared') return noEffect(null);
-    await phase.run(tx, {
-      ...ref,
-      expected: 'prepared',
-      phase: 'ready',
-      fence_generation: fenceGeneration,
-      transaction_id: null,
-      projected: false,
-    });
-    return { value: null, events: [event(DISCOVERY_PREPARED, ref)] };
-  });
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const row = await read.run(tx, ref);
+      if (!row) throw new Error('Discovery preparation unavailable');
+      if (row.phase !== 'prepared') return noEffect(null);
+      await phase.run(tx, {
+        ...ref,
+        expected: 'prepared',
+        phase: 'ready',
+        fence_generation: fenceGeneration,
+        transaction_id: null,
+        projected: false,
+      });
+      return { value: null, events: [event(DISCOVERY_PREPARED, ref)] };
+    },
+  );
 }
 
 /** Fresh native Access preparation remains outside the source transaction. Only
@@ -327,7 +331,7 @@ export async function abortDiscoveryMutation(pool: Pool, ref: DiscoveryOperation
   if (!ref) return;
   await runCommand(
     pool,
-    { partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
+    { maintenance: true, partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
     async (tx, { transactionId }) => {
       const row = await read.run(tx, ref);
       if (!row || row.phase === 'applied' || row.phase === 'aborted') return noEffect(null);
@@ -346,20 +350,24 @@ export async function abortDiscoveryMutation(pool: Pool, ref: DiscoveryOperation
 
 export async function projectDiscoveryMutation(pool: Pool, ref: DiscoveryOperationReference): Promise<void> {
   await projectDiscoveryOutcome(pool, ref, Date.now() + 30_000);
-  await runCommand(pool, { partition: partitionOf(ref.route), deadline: Date.now() + 30_000 }, async (tx) => {
-    const row = await read.run(tx, ref);
-    if (!row || row.projected) return noEffect(null);
-    if (row.phase !== 'applied' && row.phase !== 'aborted') throw new Error('Discovery outcome remains live');
-    await phase.run(tx, {
-      ...ref,
-      expected: row.phase,
-      phase: row.phase,
-      fence_generation: null,
-      transaction_id: null,
-      projected: true,
-    });
-    return { value: null, events: [event(DISCOVERY_OUTCOME, ref)] };
-  });
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(ref.route), deadline: Date.now() + 30_000 },
+    async (tx) => {
+      const row = await read.run(tx, ref);
+      if (!row || row.projected) return noEffect(null);
+      if (row.phase !== 'applied' && row.phase !== 'aborted') throw new Error('Discovery outcome remains live');
+      await phase.run(tx, {
+        ...ref,
+        expected: row.phase,
+        phase: row.phase,
+        fence_generation: null,
+        transaction_id: null,
+        projected: true,
+      });
+      return { value: null, events: [event(DISCOVERY_OUTCOME, ref)] };
+    },
+  );
 }
 
 /** Fixed fifty terminal keys per recovery step, across the partition's sixteen

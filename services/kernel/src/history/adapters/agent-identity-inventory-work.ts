@@ -392,7 +392,7 @@ export async function identityHistoryCommand<T>(
         withSingleCommandAttempt(
           async () =>
             (
-              await runCommand(pool, { partition, deadline }, async (tx) => {
+              await runCommand(pool, { maintenance: true, partition, deadline }, async (tx) => {
                 validate();
                 const answer = await body(tx);
                 validate();
@@ -406,7 +406,7 @@ export async function identityHistoryCommand<T>(
   const answer = await withSingleCommandAttempt(
     async () =>
       (
-        await runCommand(pool, { partition, deadline: context.deadline }, async (tx) => {
+        await runCommand(pool, { maintenance: true, partition, deadline: context.deadline }, async (tx) => {
           const close = await guardIdentityHistoryTransaction(pool, context, tx);
           try {
             const answer = await body(tx);

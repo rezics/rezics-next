@@ -62,7 +62,7 @@ beforeAll(async () => {
 test('empty legacy homes retain three distinct native commits and reject source ACK before receiving custody under nested RLS', async () => {
   const partition = 0x6f7;
   const exported = await isolated(/export_identity_epoch_empty_bootstrap/, partition, () =>
-    runCommand(f.pool, { partition }, async (tx, { transactionId }) => {
+    runCommand(f.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
       expect((await tx.query(exportEmpty.sql, [partition, transactionId])).rows).toEqual([{ applied: true }]);
       expect(
         (await tx.query('SELECT * FROM semantic.identity_epoch_native_commit WHERE partition_no<>$1', [partition]))
@@ -73,7 +73,7 @@ test('empty legacy homes retain three distinct native commits and reject source 
   );
   await expect(
     isolated(/ack_identity_epoch_empty_bootstrap/, partition, () =>
-      runCommand(f.pool, { partition }, async (tx, { transactionId }) => {
+      runCommand(f.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
         await tx.query(ackEmpty.sql, [
           partition,
           exported.transactionId,
@@ -94,7 +94,7 @@ test('empty legacy homes retain three distinct native commits and reject source 
     ).rows,
   ).toEqual([{ acknowledged: false }]);
   const received = await isolated(/receive_identity_epoch_empty_bootstrap/, partition, () =>
-    runCommand(f.pool, { partition }, async (tx, { transactionId }) => {
+    runCommand(f.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
       expect(
         (
           await tx.query(receiveEmpty.sql, [
@@ -110,7 +110,7 @@ test('empty legacy homes retain three distinct native commits and reject source 
     }),
   );
   const acknowledged = await isolated(/ack_identity_epoch_empty_bootstrap/, partition, () =>
-    runCommand(f.pool, { partition }, async (tx, { transactionId }) => {
+    runCommand(f.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
       expect(
         (
           await tx.query(ackEmpty.sql, [
@@ -185,7 +185,7 @@ test('empty legacy homes retain three distinct native commits and reject source 
 test('an interrupted empty export recovers its same retained page through the original native receiving and ACK path', async () => {
   const partition = 0x6f8;
   const exported = await isolated(/export_identity_epoch_empty_bootstrap/, partition, () =>
-    runCommand(f.pool, { partition }, async (tx, { transactionId }) => {
+    runCommand(f.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
       expect((await tx.query(exportEmpty.sql, [partition, transactionId])).rows).toEqual([{ applied: true }]);
       return { value: null, events: [{ type: IDENTITY_EPOCH_PROGRESS, data: { partition, generation: '1' } }] };
     }),
@@ -255,7 +255,8 @@ async function isolated<T>(matches: RegExp, partition: number, operation: () => 
 async function authority() {
   const actor = await f.actor();
   return {
-    basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+    principal: { kind: 'account' as const, id: actor.accountId },
+    basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
     authorization: await f.authorization('subject:merge'),
   };
 }
@@ -331,7 +332,7 @@ test('released job input reaches actual receiving custody before distinct-home a
   expect(receipts.map((r) => r.partition_no)).toEqual([home(redirected), home(survivor)]);
   await expect(cancelIdentityEpochAdmission(f.pool, job)).rejects.toMatchObject({ code: 'identity_effect_stale' });
   await expect(
-    runCommand(f.pool, { partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
+    runCommand(f.pool, { maintenance: true, partition: home(job.jobId) }, (tx) => store().publish(tx, job)),
   ).rejects.toMatchObject({ code: 'identity_participants_incomplete' });
 });
 
@@ -420,7 +421,7 @@ test('first-absence close and delayed acquire serialize at every distinct planne
   for (const partition of [home(redirected), home(survivor)]) {
     await expect(
       isolated(receivingSQL, partition, () =>
-        runCommand(f.pool, { partition }, async (tx) => {
+        runCommand(f.pool, { maintenance: true, partition }, async (tx) => {
           await tx.query(acquire.sql, [partition, job.jobId, job.epoch.toString(), saved.scope_digest]);
           return noEffect(null);
         }),
@@ -703,7 +704,7 @@ test('a failed provisional basis closes every planned home before a same-intent 
   for (const q of [home(original), home(peer)])
     await expect(
       isolated(receivingSQL, q, () =>
-        runCommand(f.pool, { partition: q }, async (tx) => {
+        runCommand(f.pool, { maintenance: true, partition: q }, async (tx) => {
           await tx.query(acquire.sql, [q, before.job_id, before.job_epoch, before.scope_digest]);
           return noEffect(null);
         }),

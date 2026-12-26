@@ -592,15 +592,8 @@ const actions = t.Array(t.String({ pattern: '^(?:[a-z][a-z_]*:[a-z][a-z_]*|gate:
   maxItems: 1000,
 });
 const valid = t.String();
-const direct = { resource, actions, valid };
-const canonical = { subject };
-const legacy = { subjectId: id, subjectRole: t.Union([t.Literal(''), t.Literal('owner'), t.Literal('member')]) };
-const previous = t.Object({ actions, valid }, closed);
-const grant = t.Union([t.Object({ ...direct, ...canonical }, closed), t.Object({ ...direct, ...legacy }, closed)]);
-const grantChange = t.Union([
-  t.Object({ ...direct, ...canonical, previous }, closed),
-  t.Object({ ...direct, ...legacy, previous }, closed),
-]);
+const grant = t.Object({ resource, subject, actions, valid }, closed);
+const grantChange = t.Object({ ...grant.properties, previous: t.Object({ actions, valid }, closed) }, closed);
 const role = t.String();
 const roleGrant = t.Object({ resource, subject, role, valid }, closed);
 const roleChange = t.Object({ resource, subject, role, valid, previous: t.Object({ role, valid }, closed) }, closed);
@@ -645,9 +638,7 @@ const grantReadPage = t.Unsafe<GrantReadPage>(
 function publicGrant(value: Static<typeof grant>): Static<typeof grant> {
   return {
     resource: { route: value.resource.route, id: value.resource.id },
-    ...('subject' in value
-      ? { subject: value.subject }
-      : { subjectId: value.subjectId, subjectRole: value.subjectRole }),
+    subject: value.subject,
     actions: value.actions,
     valid: value.valid,
   };

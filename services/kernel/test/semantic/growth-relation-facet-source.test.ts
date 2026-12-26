@@ -154,7 +154,7 @@ async function grow(subject: string, from: number, to: number) {
       release,
     ).filter((fact) => fact.kind === 'statement');
     const revision = end + 1;
-    await runCommand(db.pool, { partition }, async (tx, { transactionId }) => {
+    await runCommand(db.pool, { maintenance: true, partition }, async (tx, { transactionId }) => {
       await tx.query(
         `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
         VALUES ($1,$2,$3,'adopt',$4,$5)`,

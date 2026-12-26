@@ -171,7 +171,8 @@ test('A committed scope receipt resolves an ordinary completed repair and its ex
   const job = await identityEpochStore().prepareAdmission(
     f.pool,
     {
-      basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+      principal: { kind: 'account' as const, id: actor.accountId },
+      basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
       authorization: await f.authorization('subject:merge'),
     },
     {
@@ -244,7 +245,7 @@ async function retainedFixture(finished = true) {
   const directoryTransactionId = randomUUID();
   const pageId = randomUUID();
   const events = [{ type: 'com.rezics.fixture.created.v1', data: {} }];
-  await runCommand(f.pool, { partition: a.partition, deadline: deadline() }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: deadline() }, async (tx) => {
     const held = await s.owner.readAndHold({
       client: tx,
       at: currentCommand(tx).time,
@@ -285,7 +286,7 @@ async function retainedFixture(finished = true) {
     position: BigInt(initial.position),
     transactionId: initial.transaction_id,
   };
-  await runCommand(f.pool, { partition: a.partition, deadline: deadline() }, async (tx) => {
+  await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: deadline() }, async (tx) => {
     await tx.query(
       `INSERT INTO semantic.identity_scope_attempt
       (partition_no,source_key,scope_id,registration,job_id,job_epoch,attempt,state,transaction_id,revision)
@@ -352,7 +353,7 @@ async function retainedFixture(finished = true) {
   let native: IdentityNativeReceipt | null = null;
   if (finished)
     native = (
-      await runCommand(f.pool, { partition: a.partition, deadline: deadline() }, async (tx) => ({
+      await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: deadline() }, async (tx) => ({
         value: await finish(tx),
         events,
       }))
@@ -396,12 +397,16 @@ test('pending, uncommitted and rolled back completion cannot resolve a native re
     const reached = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const rollback = new Error('Fixture rolls back its own uncommitted completion');
-    const attempt = runCommand(f.pool, { partition: s.address.partition, deadline: deadline() }, async (tx) => {
-      await s.finish(tx);
-      reached.resolve();
-      await release.promise;
-      throw rollback;
-    });
+    const attempt = runCommand(
+      f.pool,
+      { maintenance: true, partition: s.address.partition, deadline: deadline() },
+      async (tx) => {
+        await s.finish(tx);
+        reached.resolve();
+        await release.promise;
+        throw rollback;
+      },
+    );
     try {
       await Promise.race([reached.promise, attempt]);
       expect((await resolveCommittedIdentityScopeReceipt(f.pool, { locator: s.locator, context })).status).toBe(
@@ -446,18 +451,22 @@ test('locked verification rejects a substituted actual native transaction and re
   const foreign = await retainedFixture();
   await frame(async (context) => {
     const result = await observed(s.locator, context);
-    await runCommand(f.pool, { partition: s.address.partition, deadline: context.deadline }, async (tx) => {
-      expect(isHeldCommittedIdentityScopeReceipt(tx, result)).toBe(false);
-      const substituted = { ...result.evidence, native: foreign.native! };
-      expect((await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: substituted, context })).status).toBe(
-        'unavailable',
-      );
-      const held = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context });
-      expect(held.status).toBe('held');
-      expect(isHeldCommittedIdentityScopeReceipt(tx, held)).toBe(true);
-      expect(isHeldCommittedIdentityScopeReceipt(tx, { ...held })).toBe(false);
-      return noEffect(null);
-    });
+    await runCommand(
+      f.pool,
+      { maintenance: true, partition: s.address.partition, deadline: context.deadline },
+      async (tx) => {
+        expect(isHeldCommittedIdentityScopeReceipt(tx, result)).toBe(false);
+        const substituted = { ...result.evidence, native: foreign.native! };
+        expect((await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: substituted, context })).status).toBe(
+          'unavailable',
+        );
+        const held = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context });
+        expect(held.status).toBe('held');
+        expect(isHeldCommittedIdentityScopeReceipt(tx, held)).toBe(true);
+        expect(isHeldCommittedIdentityScopeReceipt(tx, { ...held })).toBe(false);
+        return noEffect(null);
+      },
+    );
   });
 });
 
@@ -467,37 +476,41 @@ test('same-transaction locks exclude capture/source and repair mutations and die
   let heldResult: unknown;
   await frame(async (context) => {
     const result = await observed(s.locator, context);
-    await runCommand(f.pool, { partition: s.address.partition, deadline: context.deadline }, async (tx) => {
-      heldResult = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context });
-      expect(isHeldCommittedIdentityScopeReceipt(tx, heldResult)).toBe(true);
-      endedTx = tx;
-      const competing = await f.admin.connect();
-      try {
-        for (const [sql, values] of [
-          [
-            `UPDATE semantic.identity_scope_summary SET active=active+1 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-            s.keys,
-          ],
-          [
-            `UPDATE library.native_source_capture SET version=version+1 WHERE route=$1 AND capture_id=$2`,
-            [s.identity.route, s.capture.captureId],
-          ],
-          [
-            `UPDATE library.collection SET source_generation=source_generation+1 WHERE route=$1 AND collection_id=$2`,
-            [s.identity.route, s.identity.collectionId],
-          ],
-        ] as const) {
-          await competing.query('BEGIN');
-          await competing.query("SET LOCAL lock_timeout='100ms'");
-          await expect(competing.query(sql, [...values])).rejects.toMatchObject({ code: '55P03' });
+    await runCommand(
+      f.pool,
+      { maintenance: true, partition: s.address.partition, deadline: context.deadline },
+      async (tx) => {
+        heldResult = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context });
+        expect(isHeldCommittedIdentityScopeReceipt(tx, heldResult)).toBe(true);
+        endedTx = tx;
+        const competing = await f.admin.connect();
+        try {
+          for (const [sql, values] of [
+            [
+              `UPDATE semantic.identity_scope_summary SET active=active+1 WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
+              s.keys,
+            ],
+            [
+              `UPDATE library.native_source_capture SET version=version+1 WHERE route=$1 AND capture_id=$2`,
+              [s.identity.route, s.capture.captureId],
+            ],
+            [
+              `UPDATE library.collection SET source_generation=source_generation+1 WHERE route=$1 AND collection_id=$2`,
+              [s.identity.route, s.identity.collectionId],
+            ],
+          ] as const) {
+            await competing.query('BEGIN');
+            await competing.query("SET LOCAL lock_timeout='100ms'");
+            await expect(competing.query(sql, [...values])).rejects.toMatchObject({ code: '55P03' });
+            await competing.query('ROLLBACK');
+          }
+        } finally {
           await competing.query('ROLLBACK');
+          competing.release();
         }
-      } finally {
-        await competing.query('ROLLBACK');
-        competing.release();
-      }
-      return noEffect(null);
-    });
+        return noEffect(null);
+      },
+    );
     expect(isHeldCommittedIdentityScopeReceipt(endedTx!, heldResult)).toBe(false);
   });
 });
@@ -508,15 +521,20 @@ test('owner movement and source ABA refuse under native locks without changing a
     const result = await observed(s.locator, context);
     const rollback = new Error('Roll back this fixture movement');
     await expect(
-      runCommand(f.pool, { partition: s.address.partition, deadline: context.deadline }, async (tx) => {
-        await tx.query("UPDATE core.partition SET write_state='moved',moved_to='fixture-home' WHERE partition_no=$1", [
-          s.address.partition,
-        ]);
-        expect(
-          (await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context })).status,
-        ).toBe('unavailable');
-        throw rollback;
-      }),
+      runCommand(
+        f.pool,
+        { maintenance: true, partition: s.address.partition, deadline: context.deadline },
+        async (tx) => {
+          await tx.query(
+            "UPDATE core.partition SET write_state='moved',moved_to='fixture-home' WHERE partition_no=$1",
+            [s.address.partition],
+          );
+          expect(
+            (await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: result.evidence, context })).status,
+          ).toBe('unavailable');
+          throw rollback;
+        },
+      ),
     ).rejects.toBe(rollback);
   });
   // Restore the business generation to its old value. Native mutation fences still
@@ -711,7 +729,7 @@ test('initial association rejects committed native substitution and cannot autho
   const s = await fundedInitial();
   const address = identityScopeAddress(s.key);
   const unrelated = (
-    await runCommand(f.pool, { partition: address.partition, deadline: deadline() }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: address.partition, deadline: deadline() }, async (tx) => {
       recordIdentityEpochNativeCommit(tx, 'identity-scope-registration');
       return { value: currentCommand(tx).transactionId, events: [{ type: 'com.rezics.fixture.created.v1', data: {} }] };
     })
@@ -746,10 +764,14 @@ test('initial association rejects committed native substitution and cannot autho
     expect((await resolveCommittedIdentityScopeReceipt(f.pool, { locator: s.locator, context })).status).toBe(
       'unavailable',
     );
-    await runCommand(f.pool, { partition: address.partition, deadline: context.deadline }, async (tx) => {
-      expect(isHeldCommittedIdentityScopeReceipt(tx, { status: 'observed', evidence: s.evidence })).toBe(false);
-      return noEffect(null);
-    });
+    await runCommand(
+      f.pool,
+      { maintenance: true, partition: address.partition, deadline: context.deadline },
+      async (tx) => {
+        expect(isHeldCommittedIdentityScopeReceipt(tx, { status: 'observed', evidence: s.evidence })).toBe(false);
+        return noEffect(null);
+      },
+    );
   });
 }, 120000);
 
@@ -773,25 +795,37 @@ test('association admission belongs to the original Pool, episode, deadline and 
     expect(charged.reservationId).toBe(before.reservationId);
     const expectedRows = Object.values(identityScopeNativeAssociationPrices()).reduce((n, p) => n + p.nativeRows, 0);
     expect(charged.used.nativeRows - before.used.nativeRows).toBe(expectedRows);
-    await runCommand(f.pool, { partition: address.partition, deadline: escaped.deadline }, async (tx) => {
-      expect(() => bindIdentityScopeNativeAssociation(tx, { ...escaped! })).toThrow();
-      bindIdentityScopeNativeAssociation(tx, escaped!);
-      return noEffect(null);
-    });
-    await expect(
-      runCommand(f.pool, { partition: address.partition, deadline: escaped.deadline }, async (tx) => {
+    await runCommand(
+      f.pool,
+      { maintenance: true, partition: address.partition, deadline: escaped.deadline },
+      async (tx) => {
+        expect(() => bindIdentityScopeNativeAssociation(tx, { ...escaped! })).toThrow();
         bindIdentityScopeNativeAssociation(tx, escaped!);
         return noEffect(null);
-      }),
+      },
+    );
+    await expect(
+      runCommand(
+        f.pool,
+        { maintenance: true, partition: address.partition, deadline: escaped.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, escaped!);
+          return noEffect(null);
+        },
+      ),
     ).rejects.toThrow();
     expect(original.receipt()).toEqual(charged); // repeats never reset the balance
   });
   await frame(async (context) => {
     await expect(
-      runCommand(f.pool, { partition: address.partition, deadline: context.deadline }, async (tx) => {
-        bindIdentityScopeNativeAssociation(tx, escaped!);
-        return noEffect(null);
-      }),
+      runCommand(
+        f.pool,
+        { maintenance: true, partition: address.partition, deadline: context.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, escaped!);
+          return noEffect(null);
+        },
+      ),
     ).rejects.toThrow();
   });
 });
@@ -804,31 +838,39 @@ test('rolled-back native association and expired callback cannot produce committ
     const admission = prepayIdentityScopeNativeAssociation(f.pool, context.deadline);
     const rollback = new Error('Association transaction intentionally rolled back');
     await expect(
-      runCommand(f.pool, { partition: address.partition, deadline: admission.deadline }, async (tx) => {
-        bindIdentityScopeNativeAssociation(tx, admission);
-        await tx.query(
-          `UPDATE semantic.identity_scope_summary SET state='enrolling',revision=revision+1
+      runCommand(
+        f.pool,
+        { maintenance: true, partition: address.partition, deadline: admission.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, admission);
+          await tx.query(
+            `UPDATE semantic.identity_scope_summary SET state='enrolling',revision=revision+1
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-          [address.partition, address.source, address.scope],
-        );
-        recordIdentityScopeNativeAssociation(tx, admission, s.key, 'capture');
-        throw rollback;
-      }),
+            [address.partition, address.source, address.scope],
+          );
+          recordIdentityScopeNativeAssociation(tx, admission, s.key, 'capture');
+          throw rollback;
+        },
+      ),
     ).rejects.toBe(rollback);
     expect((await observed(s.locator, context)).evidence).toEqual(s.evidence);
     const expiring = prepayIdentityScopeNativeAssociation(f.pool, Date.now() + 100);
     await expect(
-      runCommand(f.pool, { partition: address.partition, deadline: expiring.deadline }, async (tx) => {
-        bindIdentityScopeNativeAssociation(tx, expiring);
-        await tx.query(
-          `UPDATE semantic.identity_scope_summary SET state='enrolling',revision=revision+1
+      runCommand(
+        f.pool,
+        { maintenance: true, partition: address.partition, deadline: expiring.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, expiring);
+          await tx.query(
+            `UPDATE semantic.identity_scope_summary SET state='enrolling',revision=revision+1
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-          [address.partition, address.source, address.scope],
-        );
-        const event = recordIdentityScopeNativeAssociation(tx, expiring, s.key, 'capture');
-        await new Promise((resolve) => setTimeout(resolve, 110));
-        return { value: null, events: [event] };
-      }),
+            [address.partition, address.source, address.scope],
+          );
+          const event = recordIdentityScopeNativeAssociation(tx, expiring, s.key, 'capture');
+          await new Promise((resolve) => setTimeout(resolve, 110));
+          return { value: null, events: [event] };
+        },
+      ),
     ).rejects.toThrow();
   });
   expect(await associationsFor(s.locator)).toEqual(before);
@@ -870,45 +912,49 @@ test('finish association binds the exact completion and ready advancement materi
   await frame(async (context) => {
     const admission = prepayIdentityScopeNativeAssociation(f.pool, context.deadline);
     const finished = (
-      await runCommand(f.pool, { partition: s.address.partition, deadline: admission.deadline }, async (tx) => {
-        bindIdentityScopeNativeAssociation(tx, admission);
-        const transactionId = currentCommand(tx).transactionId;
-        await tx.query(
-          `INSERT INTO semantic.identity_scope_completion
+      await runCommand(
+        f.pool,
+        { maintenance: true, partition: s.address.partition, deadline: admission.deadline },
+        async (tx) => {
+          bindIdentityScopeNativeAssociation(tx, admission);
+          const transactionId = currentCommand(tx).transactionId;
+          await tx.query(
+            `INSERT INTO semantic.identity_scope_completion
         (partition_no,source_key,scope_id,registration,job_id,job_epoch,source_generation,capture_id,attempt,seal,complete)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true)`,
-          [
-            ...s.keys,
-            s.locator.registration,
-            receiving.job.jobId,
-            receiving.job.epoch.toString(),
-            s.identity.generation,
-            s.capture.captureId,
-            json(attempt),
-            json({
-              key: { job: receiving.job, sourceIdentity: s.identity, scope: s.key.scopeId },
-              generation: s.identity.generation,
-              version: '1',
-              frontier: { after: [], segment: 0 },
-              receipt: attempt,
-            }),
-          ],
-        );
-        await tx.query(
-          `UPDATE semantic.identity_scope_attempt SET state='finished',revision=4,transaction_id=$7
+            [
+              ...s.keys,
+              s.locator.registration,
+              receiving.job.jobId,
+              receiving.job.epoch.toString(),
+              s.identity.generation,
+              s.capture.captureId,
+              json(attempt),
+              json({
+                key: { job: receiving.job, sourceIdentity: s.identity, scope: s.key.scopeId },
+                generation: s.identity.generation,
+                version: '1',
+                frontier: { after: [], segment: 0 },
+                receipt: attempt,
+              }),
+            ],
+          );
+          await tx.query(
+            `UPDATE semantic.identity_scope_attempt SET state='finished',revision=4,transaction_id=$7
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3 AND registration=$4 AND job_id=$5 AND job_epoch=$6`,
-          [...s.keys, s.locator.registration, receiving.job.jobId, receiving.job.epoch.toString(), transactionId],
-        );
-        await tx.query(
-          `UPDATE semantic.identity_scope_summary SET active=0,revision=4
+            [...s.keys, s.locator.registration, receiving.job.jobId, receiving.job.epoch.toString(), transactionId],
+          );
+          await tx.query(
+            `UPDATE semantic.identity_scope_summary SET active=0,revision=4
         WHERE partition_no=$1 AND source_key=$2 AND scope_id=$3`,
-          s.keys,
-        );
-        return {
-          value: transactionId,
-          events: [recordIdentityScopeNativeAssociation(tx, admission, s.key, 'finish', { job: receiving.job })],
-        };
-      })
+            s.keys,
+          );
+          return {
+            value: transactionId,
+            events: [recordIdentityScopeNativeAssociation(tx, admission, s.key, 'finish', { job: receiving.job })],
+          };
+        },
+      )
     ).value;
     const resolved = await observed(s.locator, context);
     expect(resolved.evidence.native.transactionId).toBe(finished);
@@ -944,7 +990,7 @@ test('initial held verification locks the ready association through commit and l
   const a = identityScopeAddress(s.key);
   let released: unknown;
   await frame(async (context) => {
-    await runCommand(f.pool, { partition: a.partition, deadline: context.deadline }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: context.deadline }, async (tx) => {
       const result = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: s.evidence, context });
       expect(result.status).toBe('held');
       expect(isHeldCommittedIdentityScopeReceipt(tx, result)).toBe(true);
@@ -974,7 +1020,7 @@ test('initial held verification locks the ready association through commit and l
       }
       return noEffect(null);
     });
-    await runCommand(f.pool, { partition: a.partition, deadline: context.deadline }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: context.deadline }, async (tx) => {
       expect(isHeldCommittedIdentityScopeReceipt(tx, released)).toBe(false);
       return noEffect(null);
     });
@@ -987,7 +1033,7 @@ test('initial held verification retains both capture association and its native 
   const capture = (await associationsFor(s.locator)).find((row) => row.phase === 'capture' && row.scan_complete);
   if (!capture) throw new Error('Completed capture association absent');
   await frame(async (context) => {
-    await runCommand(f.pool, { partition: a.partition, deadline: context.deadline }, async (tx) => {
+    await runCommand(f.pool, { maintenance: true, partition: a.partition, deadline: context.deadline }, async (tx) => {
       const held = await holdCommittedIdentityScopeReceipt(tx, f.pool, { evidence: s.evidence, context });
       expect(held.status).toBe('held');
       for (const statement of [
@@ -1033,7 +1079,8 @@ test('native association package refuses an attributed command before an unprice
         {
           partition: address.partition,
           deadline: token.deadline,
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: actor.requestedBy },
+          principal: { kind: 'account', id: actor.accountId },
+          basis: { clientId: actor.clientId, requestedBy: actor.requestedBy },
         },
         async (tx) => {
           transactionId = currentCommand(tx).transactionId;

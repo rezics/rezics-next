@@ -147,7 +147,7 @@ test('wrong-home, invalid, copied, dead and unauthorized transactions reject bef
   await expect(allocateOwnerWriteSeq(saved, accounts.owner)).rejects.toThrow('No authorized live');
   await expect(allocateOwnerWriteSeq(db.pool, accounts.owner)).rejects.toThrow('No authorized live');
   await expect(
-    runCommand(db.pool, { partition: 0x6d1 }, async (tx) => {
+    runCommand(db.pool, { maintenance: true, partition: 0x6d1 }, async (tx) => {
       await allocateOwnerWriteSeq(tx, accounts.owner);
       return { value: '', events: [event] };
     }),
