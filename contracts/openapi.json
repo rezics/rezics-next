@@ -81305,6 +81305,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -81333,6 +81334,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -265194,6 +265219,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -265222,6 +265248,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -283894,6 +283944,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -283922,6 +283973,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -306764,6 +306839,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -306792,6 +306868,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -312579,6 +312679,39 @@
                     "else": {
                       "not": {
                         "required": [
+                          "ruleRef"
+                        ]
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "reason": {
+                          "const": "realm_rule"
+                        }
+                      }
+                    },
+                    "then": {
+                      "properties": {
+                        "target": {
+                          "properties": {
+                            "kind": {
+                              "enum": [
+                                "post",
+                                "thread"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "required": [
+                        "ruleRef"
+                      ]
+                    }
+                  },
+                  {
+                    "else": {
+                      "not": {
+                        "required": [
                           "manuscript"
                         ]
                       }
@@ -312705,6 +312838,7 @@
                   },
                   "reason": {
                     "enum": [
+                      "realm_rule",
                       "off_topic",
                       "inappropriate",
                       "spam",
@@ -312716,6 +312850,30 @@
                   "revisionId": {
                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                     "type": "string"
+                  },
+                  "ruleRef": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "blockId": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "postId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "revisionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "postId",
+                      "revisionId",
+                      "blockId"
+                    ],
+                    "type": "object"
                   },
                   "target": {
                     "additionalProperties": false,
@@ -312986,6 +313144,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -313468,6 +313650,7 @@
                             },
                             "reason": {
                               "enum": [
+                                "realm_rule",
                                 "off_topic",
                                 "inappropriate",
                                 "spam",
@@ -313493,6 +313676,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ruleRef": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "blockId": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "revisionId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "revisionId",
+                                "blockId"
+                              ],
+                              "type": "object"
                             },
                             "target": {
                               "additionalProperties": false,
@@ -313586,6 +313793,7 @@
                             },
                             "reason": {
                               "enum": [
+                                "realm_rule",
                                 "off_topic",
                                 "inappropriate",
                                 "spam",
@@ -313614,6 +313822,30 @@
                                 "string",
                                 "null"
                               ]
+                            },
+                            "ruleRef": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "blockId": {
+                                  "maxLength": 256,
+                                  "minLength": 1,
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "revisionId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "revisionId",
+                                "blockId"
+                              ],
+                              "type": "object"
                             },
                             "target": {
                               "additionalProperties": false,
@@ -344138,6 +344370,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -344166,6 +344399,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
@@ -385651,6 +385908,7 @@
                           },
                           "reason": {
                             "enum": [
+                              "realm_rule",
                               "off_topic",
                               "inappropriate",
                               "spam",
@@ -385679,6 +385937,30 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "ruleRef": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "blockId": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "postId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId",
+                              "blockId"
+                            ],
+                            "type": "object"
                           },
                           "target": {
                             "additionalProperties": false,
