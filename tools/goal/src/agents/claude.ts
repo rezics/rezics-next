@@ -1,7 +1,7 @@
 import type { AgentAdapter, AgentLaunchOptions, AgentEvent } from '../agents.ts';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { tokens, textSignals, parseExitObject } from './shared.ts';
+import { isEffort, tokens, textSignals, parseExitObject } from './shared.ts';
 import type { Profile } from '../types.ts';
 import { parseClaudeUsage, readClaudeUsage, recordClaudeRateLimit } from './claude-usage.ts';
 
@@ -63,6 +63,7 @@ export const claudeAdapter: AgentAdapter = {
 };
 function command(options: AgentLaunchOptions): [string, string[]] {
   const { profile, pool, prompt } = options;
+  if (profile.effort === undefined) throw new Error('Claude requires an effort');
   return [
     pool.command,
     [
@@ -89,8 +90,9 @@ function command(options: AgentLaunchOptions): [string, string[]] {
 
 function pinnedClaudeProfile(model: string, requestedEffort: string | undefined, route: Profile): Profile {
   if (!/^claude-[a-z0-9.-]+$/.test(model)) throw new Error(`brief model must be a Claude model: ${model}`);
-  const effort = (requestedEffort ?? route.effort) as Profile['effort'];
-  if (!['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) throw new Error(`invalid brief effort: ${effort}`);
+  // Keep the Claude research profile independent of an unset Codex route.
+  const effort = requestedEffort ?? route.effort ?? 'high';
+  if (!isEffort(effort)) throw new Error(`invalid brief effort: ${effort}`);
   return {
     cli: 'claude' as const,
     model,

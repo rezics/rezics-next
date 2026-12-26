@@ -150,7 +150,7 @@ test('a landed session continues the next overlapping brief as a new task in a f
     cli: profile.cli,
     pool: 'fixture',
     model: profile.model,
-    effort: profile.effort,
+    effort: profile.effort ?? null,
     depth: 2,
   });
   expect(readFileSync(join(h.store.task(first.id).worktree, '.temp/goal/launches.jsonl'), 'utf8')).toBe('false\n');

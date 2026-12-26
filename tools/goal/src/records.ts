@@ -400,7 +400,7 @@ export function makeRecord(
     ...(attempt.prompt ? { prompt: attempt.prompt } : {}),
     usage: {
       model: measurement.usage?.model ?? attempt.profile.model,
-      effort: measurement.usage?.effort ?? attempt.profile.effort,
+      effort: measurement.usage?.effort ?? attempt.profile.effort ?? null,
       serviceTier: measurement.usage?.serviceTier ?? attempt.profile.serviceTier ?? null,
       input: measurement.tokens.input,
       cachedInput: measurement.tokens.cached,

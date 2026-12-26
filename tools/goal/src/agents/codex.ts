@@ -23,7 +23,7 @@ export const codexAdapter: AgentAdapter = {
   },
   pinProfile: pinnedCodexProfile,
   supportsConsultation(profile) {
-    return profile.effort === 'medium' && (profile.model === DEFAULT_CODEX_MODEL || profile.model.includes('sol'));
+    return profile.model === DEFAULT_CODEX_MODEL || profile.model.includes('sol');
   },
   signals: textSignals,
   canImport: true,

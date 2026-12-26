@@ -856,28 +856,32 @@ export async function runInnerSmoke(
 
 function assertCodexArgv(
   launches: string[][],
-  options: { model: string; effort: string; serviceTier: string; session: string; worktree: string; schema: string },
+  options: {
+    model: string;
+    effort: string | undefined;
+    serviceTier: string;
+    session: string;
+    worktree: string;
+    schema: string;
+  },
 ): void {
   if (launches.length !== 2) throw new Error(`expected two actual Codex CLI invocations, observed ${launches.length}`);
   const [start, resume] = launches;
   if (!start || !resume) throw new Error('actual Codex CLI argv log is missing a start or resume call');
   const has = (args: string[], ...values: string[]) => values.every((value) => args.includes(value));
+  const hasExpectedEffort = (args: string[]) => {
+    const overrides = args.filter((arg) => arg.startsWith('model_reasoning_effort='));
+    return options.effort === undefined
+      ? overrides.length === 0
+      : overrides.length === 1 && overrides[0] === `model_reasoning_effort=${options.effort}`;
+  };
   const schemaIndex = start.indexOf('--output-schema');
   const resumeSchemaIndex = resume.indexOf('--output-schema');
   const tier = `service_tier=${JSON.stringify(options.serviceTier)}`;
   if (
     start[0] !== 'exec' ||
-    !has(
-      start,
-      '--json',
-      '-m',
-      options.model,
-      '-c',
-      `model_reasoning_effort=${options.effort}`,
-      '-C',
-      options.worktree,
-    ) ||
-    !has(start, '-c', tier) ||
+    !has(start, '--json', '-m', options.model, '-C', options.worktree, '-c', tier) ||
+    !hasExpectedEffort(start) ||
     schemaIndex < 0 ||
     start[schemaIndex + 1] !== options.schema ||
     start.includes('resume')
@@ -895,7 +899,8 @@ function assertCodexArgv(
     resume[resumeIndex + 1] !== options.session ||
     resumeSchemaIndex < 0 ||
     resume[resumeSchemaIndex + 1] !== options.schema ||
-    !has(resume, '--json', '-m', options.model, '-c', `model_reasoning_effort=${options.effort}`, '-c', tier) ||
+    !has(resume, '--json', '-m', options.model, '-c', tier) ||
+    !hasExpectedEffort(resume) ||
     !existsSync(options.schema)
   )
     throw new Error(

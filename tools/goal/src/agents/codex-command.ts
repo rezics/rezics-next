@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import defaults from '../../defaults.json';
 import type { AgentLaunchOptions } from '../agents.ts';
 import type { Profile } from '../types.ts';
+import { isEffort } from './shared.ts';
 
 export function codexCommand(options: AgentLaunchOptions): [string, string[]] {
   const resolver = options.resolver === true;
@@ -38,8 +39,7 @@ export function codexCommand(options: AgentLaunchOptions): [string, string[]] {
       '--json',
       '-m',
       profile.model,
-      '-c',
-      `model_reasoning_effort=${profile.effort}`,
+      ...(profile.effort === undefined ? [] : ['-c', `model_reasoning_effort=${profile.effort}`]),
       '-c',
       `model_auto_compact_token_limit=${profile.model.includes('luna') ? codex.compactTokens.luna : codex.compactTokens.sol}`,
       '-c',
@@ -73,15 +73,13 @@ export function codexCommand(options: AgentLaunchOptions): [string, string[]] {
   ];
 }
 
-/** Preserve the legacy brief's explicit model pin independently of the selected route. */
-export function pinnedCodexProfile(model: string, requestedEffort: string | undefined, route: Profile): Profile {
+export function pinnedCodexProfile(model: string, effort: string | undefined, route: Profile): Profile {
   if (!/^gpt-[a-z0-9.-]+$/.test(model)) throw new Error(`brief model must be a Codex model: ${model}`);
-  const effort = (requestedEffort ?? 'high') as Profile['effort'];
-  if (!['low', 'medium', 'high', 'xhigh', 'max'].includes(effort)) throw new Error(`invalid brief effort: ${effort}`);
+  if (effort !== undefined && !isEffort(effort)) throw new Error(`invalid brief effort: ${effort}`);
   return {
     cli: 'codex',
     model,
-    effort,
+    ...(effort === undefined ? {} : { effort }),
     poolClass: route.cli === 'codex' ? route.poolClass : 'codex',
     ...(route.serviceTier ? { serviceTier: route.serviceTier } : {}),
   };

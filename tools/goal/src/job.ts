@@ -107,7 +107,7 @@ import { pageDataRepairEvidence, type PageDataRepair } from './page-data.ts';
 import type { RunningWorker } from './launch.ts';
 import { applyRenderedPrompt, checkWaitMs, launch, renderWorkerPrompt, workerActivityBaseline } from './launch.ts';
 import { awaitHostCapacity, capacityWaiters, startsFirst } from './launch-capacity.ts';
-import { agentAdapter, agentCommands } from './agents.ts';
+import { agentAdapter, agentCommands, profileLabel } from './agents.ts';
 import { removeFinishedWorktree, type LifetimeRuntime } from './worktree-lifetime.ts';
 import { captureLaunchContext } from './launch-context.ts';
 import {
@@ -2596,7 +2596,7 @@ export class WorkerJob implements GateOutcomeSink {
           a.failureOnBase = outcome.failsOnMain ?? null;
           a.failureLogPath = outcome.logPath;
           a.approaches.push({
-            approach: `Attempt ${a.attempt}: ${a.profile.model}/${a.profile.effort}`,
+            approach: `Attempt ${a.attempt}: ${profileLabel(a.profile)}`,
             result: failure ? `${failure.assertion}: ${failure.excerpt}` : 'Failed at rebase',
           });
         });
@@ -2760,7 +2760,7 @@ export class WorkerJob implements GateOutcomeSink {
         a.failureLogPath = outcome.logPath;
         a.escalation = failureClass;
         a.approaches.push({
-          approach: `Attempt ${a.attempt}: ${a.profile.model}/${a.profile.effort}`,
+          approach: `Attempt ${a.attempt}: ${profileLabel(a.profile)}`,
           result: outcome.firstFailure
             ? `${outcome.firstFailure.assertion}: ${outcome.firstFailure.excerpt}`
             : `Failed at ${outcome.stage}`,

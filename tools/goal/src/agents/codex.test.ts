@@ -108,12 +108,13 @@ test('Codex session usage array and incremental consumers agree at interval boun
   });
 });
 
-test('Astra start and resume use the assigned effort and leave the model context window to Codex', () => {
+test('Astra start and resume leave unassigned effort and context window to Codex', () => {
   const input = options();
+  delete input.profile.effort;
   const adapter = agentAdapter('codex');
   for (const [, args] of [adapter.start(input), adapter.resume({ ...input, session: 'existing-session' })]) {
     expect(args[args.indexOf('-m') + 1]).toBe('gpt-6.3-astra');
-    expect(args).toContain('model_reasoning_effort=high');
+    expect(args.some((arg) => arg.startsWith('model_reasoning_effort='))).toBe(false);
     expect(args).toContain('model_auto_compact_token_limit=160000');
     expect(args.some((arg) => arg.startsWith('model_context_window='))).toBe(false);
     expect(args).toContain('features.multi_agent=false');

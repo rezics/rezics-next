@@ -85,6 +85,7 @@ export function passthroughAdapter(cli: 'grok' | 'cursor'): AgentAdapter {
 }
 function command(cli: Cli, options: AgentLaunchOptions): [string, string[]] {
   const { profile, pool, worktree, prompt } = options;
+  if (profile.effort === undefined) throw new Error(`${cli} requires an effort`);
   if (cli === 'grok')
     return [
       pool.command,

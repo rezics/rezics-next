@@ -1,5 +1,5 @@
 import { recoverWorkerTyping } from './typing-recovery.ts';
-import { agentAdapter } from './agents.ts';
+import { agentAdapter, profileLabel } from './agents.ts';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSettings, createRuntime, type Runtime } from './config.ts';
@@ -409,7 +409,7 @@ export async function runWorkerCommand(
           const page = store.attemptsPage(args.taskId, { afterAttempt: args.afterAttempt, limit: args.limit });
           const lines = page.items.map(
             (attempt) =>
-              `${attempt.taskId} ${attempt.attempt} ${attempt.state} ${attempt.profile.model}/${attempt.profile.effort} ${attempt.pool}`,
+              `${attempt.taskId} ${attempt.attempt} ${attempt.state} ${profileLabel(attempt.profile)} ${attempt.pool}`,
           );
           if (!lines.length) lines.push('No attempts in this page.');
           lines.push(
@@ -426,7 +426,7 @@ export async function runWorkerCommand(
                 .attempts()
                 .map(
                   (attempt) =>
-                    `${attempt.taskId} ${attempt.attempt} ${attempt.state} ${attempt.profile.model}/${attempt.profile.effort} ${attempt.pool}`,
+                    `${attempt.taskId} ${attempt.attempt} ${attempt.state} ${profileLabel(attempt.profile)} ${attempt.pool}`,
                 )
                 .join('\n'),
         );

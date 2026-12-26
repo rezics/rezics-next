@@ -1642,7 +1642,8 @@ test('A main cohort uses the delivered bounded train resolver for real code conf
       ...agentAdapter('codex'),
       start(options: Parameters<ReturnType<typeof agentAdapter>['start']>[0]): [string, string[]] {
         calls++;
-        expect(options.profile).toMatchObject({ model: 'gpt-6.3-astra', effort: 'high' });
+        expect(options.profile.model).toBe('gpt-6.3-astra');
+        expect(options.profile.effort).toBeUndefined();
         expect(options.consultation).toBe(true);
         const data = JSON.parse(options.prompt.split('\nDATA:\n')[1]!);
         expect(data.targetContracts).toContainEqual(

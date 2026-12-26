@@ -1731,19 +1731,14 @@ the same Goal with those requires is ready, running, held or landing. The error 
 control-plane briefs are exempt; reshaping the occupying walk itself is allowed. Two tests pin occupancy states and
 controller admission.
 
-Use native Codex App chats for parallel assignments. Tracked [routing version 8](routing.json) uses
+Use native Codex App chats for parallel assignments. Tracked [routing version 9](routing.json) uses
 `gpt-6.3-astra` for every automatic model selection. Mechanical work stays model-free.
-
-| Effort | Work |
-| --- | --- |
-| `low` | Read-only manager smoke |
-| `medium` | Bulk text, specification and read-only consultation |
-| `high` | Implementation, interface, claims, research, original proof, train resolution and [code-only source assignments](src/code-only-launch.md) |
-| `xhigh` | Bounded, inseparable critical-path work with waiting tasks |
+Goal leaves reasoning effort to Codex unless the route or brief explicitly sets it. This also applies to
+consultations, conflict resolution and [code-only source assignments](src/code-only-launch.md).
 
 There are no open experiments or alternate models in the tracked routes. Pacing and quota retries can select
 another eligible Codex pool. Without capacity, ordinary work waits. Each attempt records its routing version.
-Unpinned retries retain their profile while the class still offers its model. A dropped model routes afresh and
+Unpinned retries keep a Codex profile while its class offers the same model and effort. A dropped model
 cannot resume the old session. Explicit pins, historical records and imported usage retain their original identities.
 Astra uses the existing `codex.compactTokens.sol` threshold and the provider's context window.
 
@@ -1794,17 +1789,18 @@ first heading or backlog filename in that order. When all tasks end, one `resear
 reports and failures. A single `model:` pin keeps single-task routing.
 
 For a costly architectural or contract decision, or a domain without repository evidence, dispatch the same
-question twice to the strongest model with separate report paths and one deep effort pin. Compare the reports and
+question twice to the strongest model with separate report paths. Compare the reports and
 check the sources where they disagree.
 
 ### Pinning a model
 
-A brief normally runs on its class route. Its front matter may instead pin a Codex model and effort, for example
-`model: gpt-6.3-astra` and `effort: xhigh`. The pin sets the model and effort for every attempt, including retries, and
-bypasses the class experiment, fallbacks, pacing and three-failure model switch. Pool selection still chooses among
-available pools that serve that Codex profile. If all such pools are exhausted or unavailable, the task waits in the
-ready state rather than switching models. A reshaped brief's pin replaces the prior attempt's profile. Pin only where
-the route cannot express the need, such as the deep researcher above. Keep ordinary work on the class route.
+A brief normally runs on its class route. Set `model` in front matter to pin a Codex model. Set `effort` only
+when an explicit override is needed. A model pin alone leaves effort to Codex. An effort pin alone uses the
+first model on the class route. Verification always uses the ordinary implementation model.
+
+A pin applies on retries and bypasses class experiments, fallbacks, pacing and the three-failure model switch.
+Pool selection still chooses among available pools that serve that profile. If all such pools are exhausted
+or unavailable, the task waits in the ready state. A reshaped brief replaces the prior pin.
 
 ## Watchdog
 
@@ -2094,8 +2090,8 @@ The smoke builds a disposable worktree with the candidate merged on top of curre
 the real worker launch and settle path, starts a real `scripts/worker-check.ts` command, and waits for its result before
 recovering the same attempt. It verifies the worker result schema, saved check id, resumed session, successful exit, and
 both systemd-scoped launches. This catches provider schema refusals, start-form mismatches, and resume defects that
-fake-agent tests cannot expose. It uses the cheapest configured Codex model at low effort, with the configured service
-tier (Fast is refused), a five-minute deadline, and a prompt budget of 2000 generated tokens. Fake-agent protocol tests
+fake-agent tests cannot expose. It uses the configured specification route, the Standard service tier,
+a five-minute deadline and a prompt budget of 2000 generated tokens. Fake-agent protocol tests
 use actual detached checks without provider calls. A failed step is returned to the task with its step output.
 Before disposable cleanup, the real smoke retains a bounded, sanitized per-run record under
 `.temp/launch-smoke-evidence/`: candidate, actual attempt/session/profile/pool, adapter argv and configured feature
@@ -2192,11 +2188,8 @@ bun tools/goal/scripts/check-compatibility.ts --scripts-root <dev-script-worktre
 bun tools/goal/scripts/launch-smoke.ts --expected-dev-script-tree <dev-commit>
 ```
 
-The lifecycle smoke uses the cheapest configured Codex model at low effort, with the configured service tier (Fast is
-refused), a five-minute deadline, and a prompt budget of 2000 generated tokens. Fake-agent protocol tests use actual
-detached checks without provider calls. A failed step is returned to the task with its step output. Control-plane tasks
-that change a file outside `tools/goal/` are not routed to `main`; historical tasks that declared such paths continue to
-use their recorded target. Tasks from other Goals continue to integrate into the integration branch as before.
+Control-plane tasks that change a file outside `tools/goal/` stay on the integration branch. Historical tasks
+that declared such paths keep their recorded target. Tasks from other Goals continue to use the integration branch.
 
 New tasks and retries branch from the integration branch, except control-plane briefs with `target: main` or
 `target: stabilize`, which branch from `main`. The landing train routes such releases under `tools/goal/` to `main` and
@@ -2263,7 +2256,7 @@ integration head.
 
 Dev landing conflicts that rerere and the mechanical resolvers do not settle go to the bounded `TrainResolver` in its own worktree with the task brief, base and both sides. The train releases the dev lease while it runs; a resolved commit returns to the front of the dev queue. `policy.trainResolver.devAttempts` bounds repeated resolution (default `3`). If resolution fails, times out or reaches that bound, the same attempt returns to its worker. The landing outcome and log record the method (`rerere`, `mechanical`, `resolver` or `worker`) and resolver token totals.
 
-The resolver uses Codex `gpt-6.3-astra` at `high` effort. A pool's burn ceiling never refuses its pass.
+The resolver uses Codex `gpt-6.3-astra`. A pool's burn ceiling never refuses its pass.
 Reserve, exhaustion and concurrency limits still apply. The tracked implementation route has no alternate CLI.
 A CLI that cannot start (exit 126 or 127) remains an infrastructure failure and is not routed around. A resolver pass whose controller stopped before it recorded an exit is stopped and run again without spending the pass's bounded budget; a pass that recorded its exit stays spent. A landing left at `resolving = 1` is released at each train start and lease sweep once the attempt's newest resolver process is gone without an exit record, using the same process identity check as the train's other sweeps. A resolution the releasing queue began is never released, since its resolver may not have started yet.
 
@@ -2332,7 +2325,7 @@ event recording the probe, failure sequence, run sequence and observed byte rang
 
 Integration does not run gates or classify assertion text. A specification conflict reaches the manager inbox directly.
 Quota exhaustion chooses another allowed pool. Outside product work on dev, repeating the same first assertion after a
-fix round triggers one read-only Astra `medium` consultation; the original profile receives its answer in a fresh session.
+fix round triggers one read-only Astra consultation. The original profile receives its answer in a fresh session.
 Scope growth, stalls, failure after consultation and the two-fix-round limit reach the owning manager. An early success
 claim followed by a failed gate is recorded and continued.
 Generated files marked `linguist-generated=true` are excluded from estimate totals, while every changed file remains subject to declared-path checks.
@@ -3090,7 +3083,7 @@ directories. The run's one-line JSON results are appended to `<state>/backlog-ru
 #### Chained briefs
 
 A landed attempt offers its provider session to the next brief of its Goal, so the next brief starts in the warm
-session instead of orienting again. Landing records the offer with the session, pool, model, effort, landed paths and
+session instead of orienting again. Landing records the session, pool, model, any effort pin, landed paths and
 chain depth. Each minute the backlog run answers every offer from the last `policy.chain.offerWindowMs`, before ordinary
 dispatch, and answers each offer exactly once:
 
@@ -3548,7 +3541,7 @@ its `tools/goal` with dev's (`git checkout --no-overlay`, so dev's deletions app
 `bun tools/goal/scripts/cp-config-smoke.ts` with `GOAL_MAIN_CHECKOUT` and `GOAL_LOCAL_CONFIG` naming the live checkout
 and its settings, and invokes the candidate's `checkSettings` and `readRouting` against those live files (the local
 settings and the routing table they name). The config and provider smokes check each first profile, fallback,
-open experiment arm and consultation for Codex `gpt-6.3-astra`. Consultation also requires `medium` effort.
+open experiment arm and consultation for Codex `gpt-6.3-astra`.
 If a local `routingFile` overrides the tracked routes, reconcile its active profiles before release. Closed
 experiments remain readable. `checkSettings` is strict and writes nothing, so the gate cannot create
 last-valid snapshots, launch workers, signal processes or touch live controller state. Numbered routing versions
@@ -4224,7 +4217,7 @@ can be supplied through the manifest. `receiveControlPlaneBatch` authenticates t
 native requests before calling `MergeTrain.releaseControlPlaneBatch`.
 
 The train preserves source commits by merging them in an isolated tree with the delivered `TrainResolver`: actual
-rerere and proven additive unions precede one bounded fresh `gpt-6.3-astra` high session. It applies
+rerere and proven additive unions precede one bounded fresh `gpt-6.3-astra` session. It applies
 scope and frozen-file guards, formats the combined candidate, and runs the mandatory Goal installs, typing,
 impact-selected tests, main/dev script compatibility and the required launch boundary coverage on that final
 head once. The test plan uses the captured main base and final formatted or repaired candidate. Compatibility

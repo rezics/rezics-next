@@ -26,7 +26,7 @@ try {
     model: DEFAULT_CODEX_MODEL,
     approvalPolicy: 'never',
     sandbox: 'read-only',
-    config: { model_reasoning_effort: 'low', model_auto_compact_token_limit: policy.managerSmoke.compactTokens },
+    config: { model_auto_compact_token_limit: policy.managerSmoke.compactTokens },
   });
   threadId = thread.thread.id;
   console.log(JSON.stringify({ step: 'viewer', command: `codex resume ${threadId} --remote ${client.endpoint}` }));
@@ -40,7 +40,6 @@ try {
   console.log(JSON.stringify({ step: 'goal-set', threadId, goal: set.goal }));
   const turn = await client.request('turn/start', {
     threadId,
-    effort: 'low',
     input: textInput(
       'This is a control-plane smoke test. Use clock.sleep to wait for a steer. Do not edit files or start other agents.',
     ),

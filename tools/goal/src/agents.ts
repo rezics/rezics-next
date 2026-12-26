@@ -8,6 +8,10 @@ import { passthroughAdapter } from './agents/passthrough.ts';
 
 export { DEFAULT_CODEX_MODEL } from './agents/codex.ts';
 
+export function profileLabel(profile: Profile): string {
+  return profile.effort === undefined ? profile.model : `${profile.model}/${profile.effort}`;
+}
+
 export type AgentLaunchOptions = {
   profile: Profile;
   pool: Pool;

@@ -126,8 +126,8 @@ test('a retry keeps a pin and a reshaped brief replaces the old attempt profile'
   const launches: Launch[] = [];
   try {
     const sol = profile('codex', 'gpt-6.1-sol', 'codex', 'high');
-    const terra = profile('codex', 'gpt-6.1-terra', 'codex', 'high');
-    setRoutes(h, sol, [terra], false);
+    const terra: Profile = { cli: 'codex', model: 'gpt-6.1-terra', poolClass: 'codex' };
+    setRoutes(h, terra, [sol], false);
     const tasks = workerTasks(h, {}, launches);
     const task = tasks.dispatch(pinnedBrief(h, sol.model, 'xhigh'));
 
@@ -136,17 +136,16 @@ test('a retry keeps a pin and a reshaped brief replaces the old attempt profile'
     const reshaped = join(h.settings.stateDirectory, 'reshaped.md');
     writeFileSync(reshaped, markdown.replace('waiting: []', `waiting: []\nmodel: ${terra.model}\neffort: max`));
     await tasks.retry(task.id, { brief: reshaped });
+    await tasks.retry(task.id, { brief: unpinnedBrief(h) });
 
-    expect(h.store.attempts(task.id).map((attempt) => [attempt.profile.model, attempt.profile.effort])).toEqual([
-      [sol.model, 'xhigh'],
-      [sol.model, 'xhigh'],
-      [terra.model, 'max'],
-    ]);
-    expect(launches.map((started) => [started.profile.model, started.profile.effort])).toEqual([
-      [sol.model, 'xhigh'],
-      [sol.model, 'xhigh'],
-      [terra.model, 'max'],
-    ]);
+    const expected = [
+      { ...sol, effort: 'xhigh' },
+      { ...sol, effort: 'xhigh' },
+      { ...terra, effort: 'max' },
+      terra,
+    ];
+    expect(h.store.attempts(task.id).map((attempt) => attempt.profile)).toEqual(expected);
+    expect(launches.map((started) => started.profile)).toEqual(expected);
   } finally {
     h.dispose();
   }

@@ -142,8 +142,7 @@ def publish(state, rec):
     if rec["state"] == "running" and same_process(rec["identity"]):
         row = {key: rec[key] for key in ("id", "manager", "goal", "identity", "worktree")}
         row.update(phase="writing", ownedPaths=rec["ownedPaths"], unit=rec["unit"],
-                   profile={"cli": rec["cli"], "pool": rec["pool"], "model": rec["model"],
-                            "effort": rec["effort"], "serviceTier": "default"},
+                   profile={key: rec[key] for key in ("cli", "pool", "model", "effort", "serviceTier") if key in rec},
                    source=rec.get("source"))
         rows.append(row)
     atomic_json(state / "code-only-writers.json", {"version": 1, "writers": rows})
@@ -436,7 +435,7 @@ def launch(args):
     path = record_path(state, name)
     rec = {"schema": 1, "id": name, "mode": "code-only", "manager": args.manager, "goal": args.goal,
            "cli": pool["cli"], "pool": args.pool, "poolLimit": pool_limit,
-           "model": args.model, "effort": "high",
+           "model": args.model,
            "serviceTier": "default", "state": "preparing", "createdAt": now(),
            "worktree": str(tree_root / name), "branch": "code-only/" + name, "ownedPaths": claims,
            "sourceCheckout": str(base), "mainCheckout": str(main),
@@ -448,6 +447,8 @@ def launch(args):
            "controllerTaskId": None, "deferUntil": until,
            "deferredAcceptance": "Source only; all checks deferred until " + until +
                                  ". Source is not integration or verified admission."}
+    if args.effort is not None:
+        rec["effort"] = args.effort
     with locked(state):
         if path.exists():
             raise RuntimeError("launch ID already exists")
@@ -546,8 +547,9 @@ def writer(value):
             environment = dict(os.environ, HOME=rec["home"], CODEX_HOME=rec["configDirectory"],
                                REZICS_CODE_ONLY_RECORD=str(path))
             environment.pop("NOTIFY_SOCKET", None)
+            effort = ["-c", "model_reasoning_effort=" + json.dumps(rec["effort"])] if "effort" in rec else []
             command = [rec["command"], "exec", "--json", "--ignore-user-config", "-m", rec["model"],
-                       "-c", 'model_reasoning_effort=' + json.dumps(rec["effort"]), "-c", 'service_tier="default"',
+                       *effort, "-c", 'service_tier="default"',
                        "-c", "features.multi_agent=false", "-c", "features.multi_agent_v2=false",
                        "-c", "project_doc_max_bytes=0", "-c", 'web_search="disabled"',
                        "--dangerously-bypass-approvals-and-sandbox", "-C", rec["worktree"], "--", "-"]
@@ -649,6 +651,7 @@ def main():
     start.add_argument("--pool", required=True)
     start.add_argument("--path", action="append", required=True)
     start.add_argument("--model", default="gpt-6.3-astra")
+    start.add_argument("--effort", choices=("low", "medium", "high", "xhigh", "max"))
     start.add_argument("--worktree-root")
     for name in ("run", "finish", "checkpoint"):
         action = actions.add_parser(name)

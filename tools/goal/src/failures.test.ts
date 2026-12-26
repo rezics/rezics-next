@@ -360,12 +360,13 @@ console.log(JSON.stringify({type:'turn.completed',usage:{input_tokens:10,output_
     const args: string[] = JSON.parse(readFileSync(join(h.settings.stateDirectory, 'consult-args.json'), 'utf8'));
     expect(args).toContain('read-only');
     expect(args).toContain('gpt-6.3-astra');
-    expect(args).toContain('model_reasoning_effort=medium');
+    expect(args.some((arg) => arg.startsWith('model_reasoning_effort='))).toBe(false);
     expect(args.at(-1)).toContain('guard rejects input');
     expect(args.at(-1)).not.toContain('BLOCKER: fixing the assertion');
     const next = h.store.attempt({ taskId: task.id, attempt: 2 });
     expect(next.consulted).toBe(true);
-    expect(next.profile).toMatchObject({ model: 'gpt-6.3-astra', effort: 'high' });
+    expect(next.profile.model).toBe('gpt-6.3-astra');
+    expect(next.profile.effort).toBeUndefined();
     expect(next.session).toBe('worker-2');
     expect(h.store.events(task.id).filter((e) => e.kind === 'consultation-completed')).toHaveLength(1);
     expect(readdirSync(h.store.attempt(ref).evidencePath).some((f) => f.endsWith('.jsonl'))).toBe(false);

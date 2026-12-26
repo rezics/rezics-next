@@ -1,28 +1,28 @@
 {
-  "version": "8",
+  "version": "9",
   "classes": {
     "implementation": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "interface": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "bulk-text": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "claim": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "specification": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "critical-path": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "xhigh", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     },
     "research": {
-      "first": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "high", "poolClass": "codex" }
+      "first": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
     }
   },
   "experiments": [],
-  "consultation": { "cli": "codex", "model": "gpt-6.3-astra", "effort": "medium", "poolClass": "codex" }
+  "consultation": { "cli": "codex", "model": "gpt-6.3-astra", "poolClass": "codex" }
 }

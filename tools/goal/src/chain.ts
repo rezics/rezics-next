@@ -36,7 +36,7 @@ export type ChainOffer = {
   cli: Cli;
   pool: string;
   model: string;
-  effort: string;
+  effort: string | null;
   depth: number;
 };
 
@@ -59,7 +59,7 @@ export function recordChainOffer(
     cli: attempt.profile.cli,
     pool: attempt.pool,
     model: attempt.profile.model,
-    effort: attempt.profile.effort,
+    effort: attempt.profile.effort ?? null,
     depth: task.chain?.depth ?? 1,
   };
   recordFlow(db, {

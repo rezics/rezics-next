@@ -32,7 +32,7 @@ import {
 } from './briefs.ts';
 import { StaleAttemptError } from './contracts.ts';
 import { acquireDirectoryLease, acquireDirectoryLeaseWaiting, LeaseHeldError } from './lease.ts';
-import { classifyTask, readRouting, retryFallbacks, routeTask } from './routing.ts';
+import { classifyTask, hasProfilePin, readRouting, retryFallbacks, routeTask } from './routing.ts';
 import { managerWakePoolAllowed, poolAllowed } from './allowance.ts';
 import { choosePoolWithFallback, PoolPolicyReloader, withRetainedHistory } from './pools.ts';
 import { pace, readCodexSchedule, readRetainedPoolReadings, retainPoolReadings } from './pacing.ts';
@@ -2116,15 +2116,19 @@ export class WorkerTasks {
         ? pools.find((candidate) => candidate.name === old.pool)?.configDirectory
         : undefined;
       const table = readRouting(this.settings.routingFile, this.settings.policy?.routing);
-      const pinned = nextBrief.model !== undefined;
-      // A retry keeps its engine while the routing table still offers it for the class; an engine the table dropped
-      // (a failing or disallowed pool) is routed afresh, so table changes reach retries at once.
+      const pinned = hasProfilePin(nextBrief);
+      // A retry or chained task must not inherit an effort pin that its current route no longer offers.
       const routable = (candidate: Profile) =>
         nextTaskClass === 'mechanical' ||
         [
           ...retryFallbacks(table, nextTaskClass),
           ...table.experiments.filter((e) => e.open && e.class === nextTaskClass).flatMap((e) => e.profiles),
-        ].some((offered) => offered.cli === candidate.cli && offered.model === candidate.model);
+        ].some(
+          (offered) =>
+            offered.cli === candidate.cli &&
+            offered.model === candidate.model &&
+            (candidate.cli !== 'codex' || offered.effort === candidate.effort),
+        );
       const route =
         nextBrief.kind !== 'verification' && !pinned && predecessor && routable(predecessor.profile)
           ? {

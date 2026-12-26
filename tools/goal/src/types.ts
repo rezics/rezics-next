@@ -57,12 +57,12 @@ export type ChainLink = {
   cli: Cli;
   pool: string;
   model: string;
-  effort: string;
+  effort: string | null;
   /** Tasks in the chain including this one; the first task of a chain has depth 1. */
   depth: number;
 };
 /** serviceTier is ignored at launch (the Codex tier is the codex.serviceTier setting); kept so older attempts still parse. */
-export type Profile = { cli: Cli; model: string; effort: Effort; poolClass: string; serviceTier?: 'default' | 'fast' };
+export type Profile = { cli: Cli; model: string; effort?: Effort; poolClass: string; serviceTier?: 'default' | 'fast' };
 export type Pool = {
   name: string;
   cli: Cli | 'claude';
@@ -227,7 +227,7 @@ export type Brief = {
    * with `main` or `stabilize` is released through the main proof lane; without a target it lands on dev.
    */
   target?: 'stabilize' | 'main';
-  /** A provider model (and effort) this task runs on instead of its class route. */
+  /** Optional model and effort overrides for this task. */
   model?: string;
   effort?: string;
   /** Models fanned out as independent tasks by the backlog; only valid on research briefs. */
@@ -572,7 +572,7 @@ export type StepClass = 'decision' | 'read' | 'edit' | 'wait' | 'check' | 'commi
 export type Tokens = { input: number; cached: number; output: number };
 export type AttemptUsage = {
   model: string;
-  effort: Effort | string;
+  effort: string | null;
   serviceTier: string | null;
   input: number;
   cachedInput: number;

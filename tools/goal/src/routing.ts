@@ -1,6 +1,7 @@
 import { DEFAULT_CODEX_MODEL, isAgentCli, pinnedModelProfile, requireOriginalProofProfile } from './agents.ts';
 import { readFileSync } from 'node:fs';
-import type { Brief, Effort, Profile, TaskClass } from './types.ts';
+import { isEffort } from './agents/shared.ts';
+import type { Brief, Profile, TaskClass } from './types.ts';
 import { defaultPolicy, type ControlPolicy } from './policy.ts';
 
 // fallbacks are tried in order when no pool of the first profile's CLI has quota. A new task of a paced class goes to
@@ -22,7 +23,6 @@ const ROUTED_CLASSES = [
   'critical-path',
   'research',
 ] as const satisfies readonly Exclude<TaskClass, 'mechanical'>[];
-const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 function object(value: unknown, label: string): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value))
     throw new Error(`${label} must be an object`);
@@ -39,14 +39,15 @@ function finitePositive(value: unknown, label: string): number {
 function parseProfile(value: unknown, label: string): Profile {
   const profile = object(value, label);
   if (!isAgentCli(profile.cli)) throw new Error(`invalid ${label}.cli`);
-  if (typeof profile.effort !== 'string' || !EFFORTS.includes(profile.effort as Effort))
-    throw new Error(`invalid ${label}.effort`);
+  const { effort } = profile;
+  if (effort === undefined && profile.cli !== 'codex') throw new Error(`missing ${label}.effort`);
+  if (effort !== undefined && !isEffort(effort)) throw new Error(`invalid ${label}.effort`);
   if (profile.serviceTier !== undefined && profile.serviceTier !== 'default')
     throw new Error('routing profiles cannot choose a service tier other than default; the tier is a setting');
   return {
     cli: profile.cli,
     model: text(profile.model, `${label}.model`),
-    effort: profile.effort as Effort,
+    ...(effort === undefined ? {} : { effort }),
     poolClass: text(profile.poolClass, `${label}.poolClass`),
     ...(profile.serviceTier === undefined ? {} : { serviceTier: 'default' as const }),
   };
@@ -124,7 +125,6 @@ export function checkAutomaticRouting(table: RoutingTable): void {
       experiment.profiles.forEach((profile, slot) => check(profile, `experiments[${index}].profiles[${slot}]`));
   });
   check(table.consultation, 'consultation');
-  if (table.consultation.effort !== 'medium') throw new Error('consultation.effort must be medium');
 }
 
 /** A retry keeps its attempt's profile while that has quota; otherwise it reroutes as a new task of its class would. */
@@ -147,6 +147,16 @@ export function classifyTask(brief: Brief): TaskClass {
     throw new Error('implementation needs failing acceptance tests; return it to its manager');
   return 'implementation';
 }
+export function hasProfilePin(brief: Brief): boolean {
+  return brief.model !== undefined || brief.effort !== undefined;
+}
+
+function withBriefEffort(profile: Profile, effort: string | undefined): Profile {
+  if (effort === undefined) return profile;
+  if (!isEffort(effort)) throw new Error(`invalid brief effort: ${effort}`);
+  return { ...profile, effort };
+}
+
 export function routeTask(
   brief: Brief,
   sequence: number,
@@ -160,13 +170,17 @@ export function routeTask(
   if (brief.kind === 'verification') {
     const profile = table.classes.implementation.first;
     requireOriginalProofProfile(profile);
-    return { taskClass, profile, tableVersion: table.version, experiment: null };
+    return { taskClass, profile: withBriefEffort(profile, brief.effort), tableVersion: table.version, experiment: null };
   }
   if (brief.researchers?.length)
     throw new Error('researchers must be dispatched by the backlog as an independent research group');
   // Explicit model and effort pins bypass experiments and retain their original provider.
-  if (brief.model !== undefined) {
-    const profile = pinnedModelProfile(brief.model, brief.effort, table.classes[taskClass].first);
+  if (hasProfilePin(brief)) {
+    const first = table.classes[taskClass].first;
+    const profile =
+      brief.model === undefined
+        ? withBriefEffort(first, brief.effort)
+        : pinnedModelProfile(brief.model, brief.effort, first);
     return { taskClass, profile, tableVersion: table.version, experiment: null };
   }
   const experiment = table.experiments.find((e) => e.open && e.class === taskClass);
@@ -191,7 +205,7 @@ export function admissionProfiles(
   sequence = 1,
 ): { first: Profile; fallbacks: Profile[] } {
   const routed = routeTask(brief, sequence, table);
-  if (brief.model !== undefined || brief.kind === 'verification') return { first: routed.profile, fallbacks: [] };
+  if (hasProfilePin(brief) || brief.kind === 'verification') return { first: routed.profile, fallbacks: [] };
   const seen = new Set([profileKey(routed.profile)]);
   const fallbacks: Profile[] = [];
   for (const profile of [

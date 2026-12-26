@@ -1,4 +1,10 @@
-import type { Pool, PoolReading, Tokens } from '../types.ts';
+import type { Effort, Pool, PoolReading, Tokens } from '../types.ts';
+
+const EFFORTS: ReadonlySet<string> = new Set<Effort>(['low', 'medium', 'high', 'xhigh', 'max']);
+
+export function isEffort(value: unknown): value is Effort {
+  return typeof value === 'string' && EFFORTS.has(value);
+}
 
 export function unknownReading(pool: Pool, now: number, error: string | null = 'no quota observation'): PoolReading {
   return {

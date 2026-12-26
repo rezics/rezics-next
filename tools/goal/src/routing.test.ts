@@ -31,35 +31,24 @@ test('risk ownership intersects declared globs, including a broad claim and zero
   expect(classifyTask(risk)).toBe('claim');
 });
 
-test('tracked routes keep every automatic class, retry, proof and consultation on Astra', () => {
-  const high = { cli: 'codex', model: 'gpt-6.3-astra', poolClass: 'codex', effort: 'high' };
-  const medium = { ...high, effort: 'medium' };
-  expect(table.version).toBe('8');
+test('tracked routes leave reasoning effort to Codex for all automatic Astra work', () => {
+  const astra = { cli: 'codex', model: 'gpt-6.3-astra', poolClass: 'codex' };
+  expect(table.version).toBe('9');
   expect(() => checkAutomaticRouting(table)).not.toThrow();
   expect(table.experiments).toEqual([]);
-  expect(table.consultation).toEqual(medium);
+  expect(table.consultation).toEqual(astra);
   expect(agentAdapter('codex').supportsConsultation!(table.consultation)).toBe(true);
-  expect(agentAdapter('codex').supportsConsultation!({ ...table.consultation, effort: 'high' })).toBe(false);
-  expect(resolverProfile).toEqual(high);
+  expect(resolverProfile).toEqual(astra);
   expect(resolverFallbacks(table)).toEqual([]);
-  const expected = {
-    implementation: high,
-    interface: high,
-    'bulk-text': medium,
-    claim: high,
-    specification: medium,
-    'critical-path': { ...high, effort: 'xhigh' },
-    research: high,
-  };
-  for (const kind of Object.keys(expected) as (keyof typeof expected)[]) {
+  for (const kind of Object.keys(table.classes) as (keyof typeof table.classes)[]) {
     const contract =
       kind === 'critical-path'
         ? { ...brief(), criticalPath: true, inseparable: true, waiting: ['dependent'] }
         : { ...brief(), kind };
-    expect(admissionProfiles(contract, table)).toEqual({ first: expected[kind], fallbacks: [] });
+    expect(admissionProfiles(contract, table)).toEqual({ first: astra, fallbacks: [] });
     expect(table.classes[kind].fallbacks ?? []).toEqual([]);
   }
-  expect(admissionProfiles({ ...brief(), kind: 'verification' }, table)).toEqual({ first: high, fallbacks: [] });
+  expect(admissionProfiles({ ...brief(), kind: 'verification' }, table)).toEqual({ first: astra, fallbacks: [] });
   expect(() => routeTask({ ...brief(), kind: 'mechanical' }, 1, table)).toThrow('without a model');
 });
 
@@ -80,7 +69,9 @@ test('live policy detects stale overrides while versioned tables retain experime
   prior.classes.claim.fallbacks = [{ ...current, cli: 'cursor' }];
   expect(() => checkAutomaticRouting(prior)).toThrow('classes.claim.fallbacks[0]');
   expect(() => checkAutomaticRouting({ ...table, consultation: legacy })).toThrow('consultation');
-  expect(() => checkAutomaticRouting({ ...table, consultation: current })).toThrow('consultation.effort');
+  const pinned = parseRouting({ ...table, consultation: { ...current, effort: 'high' } });
+  expect(() => checkAutomaticRouting(pinned)).not.toThrow();
+  expect(agentAdapter('codex').supportsConsultation!(pinned.consultation)).toBe(true);
 });
 
 test('config smoke checks the effective local routing override without rewriting it', () => {
@@ -116,13 +107,18 @@ test('routing uses observable features', () => {
   expect(() => classifyTask({ ...brief(), acceptance: { ...brief().acceptance, failing: false } })).toThrow('manager');
 });
 
-test('a brief that pins a Codex model and effort runs on it, outside any experiment', () => {
+test('a brief can pin the Codex model and effort independently', () => {
   const pinned = routeTask({ ...brief(), model: 'gpt-6.1-sol', effort: 'max' }, 1, table);
   expect(pinned.profile.cli).toBe('codex');
   expect(pinned.profile.model).toBe('gpt-6.1-sol');
   expect(pinned.profile.effort).toBe('max');
   expect(pinned.experiment).toBeNull();
-  expect(routeTask({ ...brief(), model: 'gpt-6.1-terra' }, 1, table).profile.effort).toBe('high');
+  expect(routeTask({ ...brief(), model: 'gpt-6.1-terra' }, 1, table).profile.effort).toBeUndefined();
+  expect(admissionProfiles({ ...brief(), effort: 'low' }, table)).toEqual({
+    first: { ...table.classes.implementation.first, effort: 'low' },
+    fallbacks: [],
+  });
+  expect(() => routeTask({ ...brief(), effort: 'unknown' }, 1, table)).toThrow('invalid brief effort');
   expect(() => routeTask({ ...brief(), model: 'grok-4.7' }, 1, table)).toThrow('Codex model');
 });
 
@@ -150,6 +146,7 @@ test('malformed routing fails with the responsible field named', () => {
     ['classes.research', (table) => delete table.classes.research],
     ['classes.implementation.fallbacks', (table) => (table.classes.implementation.fallbacks = {})],
     ['classes.implementation.first.effort', (table) => (table.classes.implementation.first.effort = 'extreme')],
+    ['classes.implementation.first.effort', (table) => (table.classes.implementation.first.cli = 'cursor')],
     ['classes.implementation.fallbacks[0].model', (table) => (table.classes.implementation.fallbacks[0].model = 1)],
     ['experiments[0].profiles', (table) => (table.experiments[0].profiles = [])],
     ['experiments[0].open', (table) => (table.experiments[0].open = 'yes')],
