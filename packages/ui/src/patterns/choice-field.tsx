@@ -76,17 +76,12 @@ export function ChoiceField<Value extends string>({
         {...aria}
         className={cn('w-full min-w-0 max-w-full', className)}
       >
-        <SelectValue className="min-w-0 truncate" />
+        <SelectValue className="block! min-w-0 truncate" />
       </SelectTrigger>
       <SelectContent align="start" alignItemWithTrigger={false} className="max-w-(--available-width)">
         <SelectGroup>
           {options.map((item) => (
-            <SelectItem
-              key={item.value ?? ''}
-              value={item.value}
-              disabled={item.disabled}
-              className="[&>span:first-child]:min-w-0 [&>span:first-child]:shrink [&>span:first-child]:wrap-anywhere [&>span:first-child]:whitespace-normal"
-            >
+            <SelectItem key={item.value ?? ''} value={item.value} disabled={item.disabled}>
               {item.label}
             </SelectItem>
           ))}
