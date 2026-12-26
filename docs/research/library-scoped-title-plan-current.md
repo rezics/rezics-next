@@ -8,9 +8,9 @@ The Collection-condition wire is still being agreed with Semantic and is **not f
 
 ## Authorities and actual source inventory
 
-Read in full: [owner queries](../library-owner-queries.md), [dynamic Collections](../dynamic-collections.md),
-[Collection source](../collection-source.md), [filtered lists](../filtered-lists.md),
-[Library and Collections](../library-and-collections.md) and [deletion](../deletion.md).
+Read in full: [owner queries](../library/owner-queries.md), [dynamic Collections](../library/dynamic-collections.md),
+[Collection source](../library/collection-source.md), [filtered lists](../filtered-lists.md),
+[Library and Collections](../library/README.md) and [deletion](../deletion.md).
 The owner-index [current](library-owner-index-observation-current.md#physical-minimum-directory-plus-native-truth-indexes)
 and [deep](library-owner-index-observation-deep.md) investigations were consulted only for structural-directory constraints.
 Their historical source inventories do not establish title capability. No sibling title report was consulted.

@@ -1,7 +1,7 @@
 # Hosted Book reader
 
 Web owns `HostedBookReader` and the shared Book and Column Studio. Content owns hosted structures, manuscript and
-Post revisions, publication and disclosure. See the [Web scope](../../../../../docs/goals/web.md#scope).
+Post revisions, publication and disclosure. See the [Web scope](../../../../../docs/areas/web.md#scope).
 
 The production route mounts the retained native adapter and `PostReadingBody`, which owns readable measure, outline,
 spoilers, references and admitted media.

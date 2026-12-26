@@ -685,7 +685,7 @@ Titles are 17–18 px on phones and 18–20 px on desktop; metadata is 13–14 p
 
 ### List presentation
 
-The joint authority is [Collection presentation](../../docs/collection-presentation.md). Import `MemberListRow`
+The joint authority is [Collection presentation](../../docs/library/collection-presentation.md). Import `MemberListRow`
 from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezics/ui/cover`. Both member rows and
 `CoverCard` accept optional effective `listPresentation` input: `imageAspect` chooses portrait 5:7, landscape 16:9
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
@@ -758,7 +758,7 @@ Home uses this port now. Board can optionally adopt it while retaining its page-
 
 The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
 Library and Collection routes. Their owner document covers membership, route state, permissions and persistence.
-[Library and Collections](../../docs/library-and-collections.md)
+[Library and Collections](../../docs/library/README.md)
 
 - `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
   progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)

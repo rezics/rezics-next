@@ -26,7 +26,7 @@ host and watchers stopped. Keep publisher, pool and check-host authority separat
 ## Writing briefs
 
 Send the [remaining outcome and relevant changes](delivery.md#visible-dispatch-and-continuity). Use the
-[Goal contract](../goals/README.md#outcome) and [brief preflight](delivery.md#brief-preflight).
+[Goal contract](../areas/README.md#outcome) and [brief preflight](delivery.md#brief-preflight).
 Keep runtime identifiers and private evidence in local state.
 
 ## Scheduling and progress

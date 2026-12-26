@@ -17,22 +17,32 @@
       "bytes": 120000
     },
     {
-      "path": "docs/goals/*.md",
+      "path": "docs/areas/*.md",
       "kind": "file",
       "bytes": 12000
     },
     {
-      "path": "docs/goals/*.capabilities.*",
+      "path": "docs/areas/*.capabilities.*",
       "kind": "file",
       "bytes": 40000
     },
     {
-      "path": "docs/goals/**/*.capabilities.*",
+      "path": "docs/areas/**/*.capabilities.*",
       "kind": "directory",
       "bytes": 300000
     },
     {
       "path": "docs/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/library/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
+      "path": "docs/search/**/*.md",
       "kind": "file",
       "bytes": 40000
     },

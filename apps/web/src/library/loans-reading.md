@@ -1,6 +1,6 @@
 # Private loan review
 
-The native [loan contract](../../../../docs/library-loans.md) owns permissions, dates, receipts, cursor order and
+The native [loan contract](../../../../docs/library/loans.md) owns permissions, dates, receipts, cursor order and
 copy/person disclosure. Web projects the supplied page once, in its native order, with one selected operation and
 one retained command intent. It neither resolves identities nor invents a return permission for an unavailable copy.
 

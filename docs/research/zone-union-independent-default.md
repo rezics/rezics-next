@@ -30,8 +30,8 @@ It fixes ordinary Access, one Collection identity, a deduplicated subjects envel
 freshness, and the scope/mount limits. It does not fix an algorithm or require full pages or a name order.
 The interpretation below therefore chooses subject-ID order and permits underfill; adoption belongs to the owner.
 
-The other local authorities read were [scope](../scope.md), [Library and Collections](../library-and-collections.md),
-and [Dynamic Collections](../dynamic-collections.md). Dynamic Collections explicitly remains specification-only.
+The other local authorities read were [scope](../scope.md), [Library and Collections](../library/README.md),
+and [Dynamic Collections](../library/dynamic-collections.md). Dynamic Collections explicitly remains specification-only.
 Its public output exposes membership, never predicates/personal facts; current membership does not grant subject
 access; unknown or stale public projection rows must be withheld. Deletion's activated public/unlisted output
 freezes as a unique-subject contribution under that same Collection identity.

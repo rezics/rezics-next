@@ -5,8 +5,8 @@ Decision: Zone membership constructs its request work ledger through the Zone co
 [Filtered lists](filtered-lists.md) is the shared authority for complete indexed observations, current disclosure,
 admitted direct/prepared plans, freshness, useful pages, canonical identity and cost. This document owns Zone
 composition obligations. [Zones](zones.md) owns resources, transport and lifecycle; Collections remain owned by
-[Library and Collections](library-and-collections.md), [Dynamic Collections](dynamic-collections.md) and their
-[source contract](collection-source.md). A Zone grants no rights in its sources and is no second personal library.
+[Library and Collections](library/README.md), [Dynamic Collections](library/dynamic-collections.md) and their
+[source contract](library/collection-source.md). A Zone grants no rights in its sources and is no second personal library.
 
 ## Observable membership
 

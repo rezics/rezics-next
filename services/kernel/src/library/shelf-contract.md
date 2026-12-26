@@ -438,7 +438,7 @@ extension and same-prefix siblings; a near-release-sized identifier must finish 
 required future checks, not measured passing results. Production acceptance also runs the complete real-driver outcome
 suite after all workers land. A green no-driver red-suite verifier proves only executable specification integrity.
 
-Title/release/progress sorting and bulk execution remain separate owning contracts; personal-score ordering is specified in [the score contract](../../../../docs/library-personal-score-order.md). No semantic assertion or
+Title/release/progress sorting and bulk execution remain separate owning contracts; personal-score ordering is specified in [the score contract](../../../../docs/library/personal-score-order.md). No semantic assertion or
 existing shelf/sitemap/bulk research adoption is removed by this specification.
 
 ## Cost
@@ -538,7 +538,7 @@ tabs still contribute to both all-entry rollups; their stored state and profile 
 
 ## Personal score extension
 
-[Personal-score ordering](../../../../docs/library-personal-score-order.md) owns the added native question,
+[Personal-score ordering](../../../../docs/library/personal-score-order.md) owns the added native question,
 indexed access path, explicit installation, identity-currentness port and cursor rules. Existing date semantics
 and defaults remain unchanged. An unbound Content identity-currentness producer returns preparing/unavailable;
 installing the score index alone does not enable a successful personal-score page.

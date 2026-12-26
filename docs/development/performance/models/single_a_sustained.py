@@ -15,7 +15,7 @@ import sys
 from types import FunctionType, GeneratorType
 
 HERE = Path(__file__).resolve().parent
-ROOT = next(p for p in HERE.parents if (p / "docs/goals/performance.md").is_file())
+ROOT = next(p for p in HERE.parents if (p / "docs/areas/performance.md").is_file())
 MODELS = ROOT / "docs/development/performance/models"
 sys.path.insert(0, str(MODELS))
 import single_a_capacity as source

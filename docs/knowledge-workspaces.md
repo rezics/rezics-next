@@ -2,7 +2,7 @@
 
 Owner: Content coordinates this capability across Semantic, Accounts, Web, Search and Performance. This document
 owns its product model and release priorities. [Acceptance](knowledge-workspaces-acceptance.md) owns scenario and
-growth evidence; the [Goal](goals/knowledge-workspaces.md) is the implementation handoff. These are required
+growth evidence; the [Goal](areas/knowledge-workspaces.md) is the implementation handoff. These are required
 outcomes, not a claim of existing implementation. Existing module contracts remain authoritative for their primitives.
 
 ## Product decision
@@ -262,7 +262,7 @@ body or a later private edit adds no association. Each result names the Subject 
 publication can return there. Replacement and withdrawal retire the previous associations at disclosure even
 before the next delivery. All selected Subjects must remain publicly readable. A catalogue classification remains
 a separately adopted Semantic statement, with the range of the specific released property.
-[Subject applications](library-and-collections.md#subject-applications) describes
+[Subject applications](library/README.md#subject-applications) describes
 the corresponding Collection behavior.
 
 ## Reference and mathematical meaning

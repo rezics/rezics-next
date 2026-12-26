@@ -1,6 +1,6 @@
 # Community authority, bans and publication acceptance
 
-This guide binds the third [Content outcome](../goals/content.md#done-when) to native acceptance. The
+This guide binds the third [Content outcome](../areas/content.md#done-when) to native acceptance. The
 [community contract](../../services/kernel/src/community/README.md),
 [Semantic Context lifecycle](../../services/kernel/src/semantic/README.md#community-context-lifecycle) and
 [verification rules](../development/verification.md) own behavior and measurement requirements.

@@ -1,6 +1,6 @@
 # What a reader can afford to spend turning the page
 
-Use the [single-A control](../../goals/performance.md#workloads-and-scoring). One Search
+Use the [single-A control](../../areas/performance.md#workloads-and-scoring). One Search
 original owes two complete, correctly ranked pages and a fresh linked Detail. Keep publisher
 probes outside the numerator and inside the resource totals. The estimates below describe
 one anonymous Book relevance query shape. Private activity, Realm selections and other

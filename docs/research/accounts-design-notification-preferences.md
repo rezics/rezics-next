@@ -12,8 +12,8 @@ The exact [In row](../scope.md) is minimal reply, mention and moderation notices
 send-time Access checks; email is excluded. Accounts owns the private preference authority and lifecycle;
 Web owns `/settings#notifications` and `/inbox`; Auth authenticates the acting account and owns security pages.
 This assignment places actual notification delivery with Commerce, using the existing Content implementation.
-The [Commerce Goal](../goals/commerce.md) does not yet record that responsibility; the scope table and
-[Content Goal](../goals/content.md) still label Content as notification owner. Root/coowners should reconcile
+The [Commerce Goal](../areas/commerce.md) does not yet record that responsibility; the scope table and
+[Content Goal](../areas/content.md) still label Content as notification owner. Root/coowners should reconcile
 that ownership wording without moving storage or creating another sender.
 
 Normative behaviour lives in [Accounts §6](../accounts.md#6-auth-ownership-and-registration),

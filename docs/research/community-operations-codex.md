@@ -128,7 +128,7 @@ offers another option when a community actually has reviewers.
 
 ### Library, Content and Web — bring a reader back for the next chapter
 
-[Updated works](../book-discovery.md), [Continue](../library-continue.md) and [private passage notes](../library-passage-notebook.md)
+[Updated works](../book-discovery.md), [Continue](../library/continue.md) and [private passage notes](../library/passage-notebook.md)
 solve discovery, resumption and annotation. I found no dedicated chapter subscription among the
 [notice kinds](../../services/kernel/src/content/notices.ts) or [watch kinds](../../services/kernel/src/content/schemas.ts).
 Let a reader opt into a particular publication and language, see the first unread release and silence just that series.

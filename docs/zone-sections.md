@@ -24,9 +24,9 @@ first concrete model, its capability inventory and the checks for promotion from
 represents a tag with `schema:keywords` and a genre with `schema:genre`. Both point to
 `skos:Concept`. Keep the property even if two statements point to the same Concept. A Concept
 can have several schemes and languages. Select a scheme explicitly when ambiguous. Apply the
-[existing Concept predicate](search-conditions.md#concept-valued-statements), with exact matches by
+[existing Concept predicate](search/conditions.md#concept-valued-statements), with exact matches by
 default and qualifiers on that same statement. A translated label, source weight, alias or
-`skos:closeMatch` cannot merge groups. A personal [Library label](library-labels.md), a
+`skos:closeMatch` cannot merge groups. A personal [Library label](library/labels.md), a
 [Realm thread tag](../apps/web/src/community/realm-community/tag-transport.ts) and a
 [trending query](../services/kernel/src/search/README.md#trending-searches) have different populations.
 
@@ -41,7 +41,7 @@ Each link opens the same scoped predicate for that tag. The order of works after
 to the destination list. A popular tag can open a title-ordered list. The number of works carrying
 a tag measures catalogue coverage. It cannot establish recent readership or growth.
 
-[Public facets](search-facets.md) stay count-free and use their native value order. Their response
+[Public facets](search/facets.md) stay count-free and use their native value order. Their response
 provides no evidence for a ranked group, representative image or exact total. Keep optional summaries
 and ranked groups in separately admitted reads under [analysis](entity-analysis.md) and the relevant
 source owner. Require the same authorized population and observation for the summary, order and drill-down.

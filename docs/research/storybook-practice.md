@@ -16,7 +16,7 @@ domain at the newest successfully published build. No paid visual testing servic
 The target is a reviewer who can open a deep link, identify the commit, switch phone/desktop, locale and theme,
 and inspect a complete product state without a running backend. Passing that fixture does not prove the backend's
 authorization, disclosure, indexing cost or lifecycle behavior. Those remain native acceptance responsibilities
-under [verification](../development/verification.md) and the [web outcome](../goals/web.md).
+under [verification](../development/verification.md) and the [web outcome](../areas/web.md).
 
 ## What exists and what it proves
 
@@ -182,17 +182,17 @@ visual comparisons. Shared components stay in `packages/ui`; connected domain pa
 The no-surface tile, radius, chip and Sources recommendations follow the supplied personal-space draft as requested.
 Its input path is `.temp/goal/supermanager/decisions/personal-space.md` (2026-10-28), read from the read-only main
 checkout because it is absent in this worktree. Navigation and membership already agree with
-[Library and Collections](../library-and-collections.md). The draft's tile surface and credit placement still differ
+[Library and Collections](../library/README.md). The draft's tile surface and credit placement still differ
 from the older [UI README](../../packages/ui/README.md#cover-cards). Adopt those visual rules in their owning
 documents before an implementation brief changes current tested behavior; this report does not silently settle
 that documentation discrepancy or change frozen assertions.
 
 ## Library and Collections in depth
 
-All following expectations come from [Library and Collections](../library-and-collections.md), with filter grammar
+All following expectations come from [Library and Collections](../library/README.md), with filter grammar
 and readiness owned by [filtered lists](../filtered-lists.md), logical identity by
-[Dynamic Collections](../dynamic-collections.md), labels by [independent labels](../library-labels.md), and historic
-profile behavior by [profile consumers](../library-profile-consumers.md). Where runtime/DTO support is missing,
+[Dynamic Collections](../library/dynamic-collections.md), labels by [independent labels](../library/labels.md), and historic
+profile behavior by [profile consumers](../library/profile-consumers.md). Where runtime/DTO support is missing,
 record a planned row and a dependency; a fabricated success recording cannot move it to implemented coverage.
 
 | Surface/scenario family                   | Named cases the brief must enumerate                                                                                                                                                                                                                                                                                                                                                                                     |
@@ -240,7 +240,7 @@ accounts for all 30 modules; route aliases can share rendering stories but need 
 | Nine Library/Collection/log modules                                                                                                                         | `/library`, `/library/collections`, `/library/copies`, `/library/following`, `/library/progress`, `/library/progress/$id`, `/collections/$id`, `/collections/new`, `/logs/$id`: use the detailed matrix above, not just one successful recording per module.                      |
 
 Auth pages, routed Zones, moderation and notifications belong in the eventual first-public catalogue according to
-[scope](../scope.md) and [web outcomes](../goals/web.md); add their surface rows when their implementation is briefed.
+[scope](../scope.md) and [web outcomes](../areas/web.md); add their surface rows when their implementation is briefed.
 Do not invent existing routes or count a shared dialog as full page coverage. The route inventory above is a measured
 starting point, not a cap on the product surface.
 

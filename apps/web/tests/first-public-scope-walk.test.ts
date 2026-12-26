@@ -7,7 +7,7 @@ import { selectFirstPublicPaths } from '../scripts/first-public-scope-walk.ts';
 import type { KernelCall } from '../scripts/semantic-first-public-native.ts';
 import { FIRST_PUBLIC_SCOPE_PATHS, firstPublicAcceptanceCommand } from '../scripts/first-public-scope-paths.ts';
 
-const capabilities = resolve(import.meta.dir, '../../../docs/goals/web.capabilities.md');
+const capabilities = resolve(import.meta.dir, '../../../docs/areas/web.capabilities.md');
 const stackHost = resolve(import.meta.dir, './native/stack.host.test.ts');
 const authHost = resolve(import.meta.dir, './native/auth-stack.host.test.ts');
 const identityHost = resolve(import.meta.dir, './native/native-agent-identity.host.test.ts');

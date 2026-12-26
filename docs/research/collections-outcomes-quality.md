@@ -17,7 +17,7 @@ measurement, not an infrastructure failure, a passing check, or a reason to star
   their dynamic/shelf driver declarations, the cited Library owner documents, Content's four `liked-*` read files,
   and the two Zone tests below. This establishes source equality for that inventory, not whole-kernel dependency
   equality or execution against dev. The recorded dev hash is immutable; it is not a claim about a later dev head.
-- Earlier evidence: [Library Goal acceptance](../goals/library.md#acceptance) explicitly calls its native binding
+- Earlier evidence: [Library Goal acceptance](../areas/library.md#acceptance) explicitly calls its native binding
   provisional, names unavailable dependencies and leaves native/growth/main proof pending.
   [Design status](design-status-commerce.md), especially “Curated Collections” and “Built-in dynamic membership,”
   is historical inventory, not current native output. Some missing-source descriptions are stale, as detailed below.
@@ -66,10 +66,10 @@ The exact Goal clauses under review are:
 > Filtering and owner-local plans work wherever the common Collection abstraction appears, with next-read owner-write
 > visibility, honest preparation/unavailable responses and bounded native work.
 
-[Library and Collections](../library-and-collections.md), [Dynamic Collections](../dynamic-collections.md),
-[owner queries](../library-owner-queries.md), [Continue](../library-continue.md),
-[filtered lists](../filtered-lists.md), [Collection presentation](../collection-presentation.md), and
-[Collection Source](../collection-source.md) retain sole behavior authority. This report adopts no new runtime,
+[Library and Collections](../library/README.md), [Dynamic Collections](../library/dynamic-collections.md),
+[owner queries](../library/owner-queries.md), [Continue](../library/continue.md),
+[filtered lists](../filtered-lists.md), [Collection presentation](../library/collection-presentation.md), and
+[Collection Source](../library/collection-source.md) retain sole behavior authority. This report adopts no new runtime,
 budget, public DTO or permission rule.
 
 Paths in the table are relative to `services/kernel/test/library/` unless explicitly prefixed.

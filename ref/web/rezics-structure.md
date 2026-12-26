@@ -121,7 +121,7 @@ posting rates need new definitions and reads. Avoid converting categories into p
 
 Start with current state. Show a disclosed member total, publication status or reaction summary where available.
 Unknown, partial, delayed and withheld values have different meanings. Use zero only for a confirmed zero.
-Keep [private follower counts](../../docs/private-follow-counts.md) separate from membership and readership.
+Keep [private follower counts](../../docs/library/private-follow-counts.md) separate from membership and readership.
 
 | Question | Available evidence and next action |
 | --- | --- |

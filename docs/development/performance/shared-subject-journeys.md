@@ -6,8 +6,8 @@ Context. Neither adoption creates a new Character or transfers authority over Gl
 Count a new translation as a language selection where appropriate. Distinct works, adaptations,
 editions and characters keep their own identities. The same checks apply across books, games, film and music.
 
-This record links the [acceptance cases](../../goals/performance.capabilities.md),
-[release gates](../../goals/performance.md#acceptance) and
+This record links the [acceptance cases](../../areas/performance.capabilities.md),
+[release gates](../../areas/performance.md#acceptance) and
 [compared alternatives](neon-proposals.md). Preserve the excluded alternatives and their reasons.
 Engineering trials below use synthetic readers. The mix is provisional. No live delivery deadline is
 assumed for forum posts.
@@ -28,7 +28,7 @@ increasing load. The [Character and adoption observations](character-journeys.md
 | J5, J6 | Draft, preview, publication, later private edit, discovery and compensation | Content, Semantic, Command and Search. Charge writes, retries, indexing, refresh, repair and backlog. Require exact replay and immediate withdrawal. |
 | J7, J8 | Return after authentication, private activity, notifications and selective public citations | Accounts, Content and Web. Keep the existing integrated walk and exposure gates. Preserve private siblings, language and user state. |
 | M1 | Independent, concentrated and unrelated arrivals during publication, editing and replies | Performance and the participating owners. Reject a gain bought by a failure elsewhere. Count background work and all original arrivals. |
-| C1, C2, C3 | Public latency, Book capacity, publication stability, growth, placement and outstanding cost evidence | Keep the independent [workloads](../../goals/performance.md#workloads-and-scoring) and [cost audit](../../research/performance-cost-audit.md). A small working set cannot qualify the deployment. |
+| C1, C2, C3 | Public latency, Book capacity, publication stability, growth, placement and outstanding cost evidence | Keep the independent [workloads](../../areas/performance.md#workloads-and-scoring) and [cost audit](../../research/performance-cost-audit.md). A small working set cannot qualify the deployment. |
 
 Use X and Reddit for post browsing and discussion tasks, Wikipedia and Fandom for source verification
 and connected entries, and Open Library, Libby and Kobo for choosing an edition and returning to the text.

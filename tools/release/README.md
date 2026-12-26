@@ -133,7 +133,7 @@ docker volume create rezics-staging-erasures
    Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
    Platform. Setting it to false suspends hosted admissions without changing grants. For immediate
    isolation stop the private listener. Protected requests fail closed. Do not disable local export.
-7. Run the [hosted Vault journeys](../../docs/goals/vault.capabilities.md#hosted-approval) with synthetic
+7. Run the [hosted Vault journeys](../../docs/areas/vault.capabilities.md#hosted-approval) with synthetic
    accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
    while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
    Complete the independent security review before using real passwords.

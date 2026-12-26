@@ -1,6 +1,6 @@
 # Realm question management navigation
 
-This follows [Web](../../../../../docs/goals/web.md), the current [types](types.ts), [page](page.tsx),
+This follows [Web](../../../../../docs/areas/web.md), the current [types](types.ts), [page](page.tsx),
 [address](address.ts) and [named route](../../routes/realms/$id_.questions.tsx).
 
 ## Managing rating definitions

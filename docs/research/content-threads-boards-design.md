@@ -1,7 +1,7 @@
 # Posts, threads and boards: owner-contract proposal
 
 Desk research, 2026-10-31. Proposed adoption in [Content](../../services/kernel/src/content/README.md) and
-[Web](../goals/web.md): finish targeted replies and revision provenance, and make bounded board traversal
+[Web](../areas/web.md): finish targeted replies and revision provenance, and make bounded board traversal
 understandable. Reuse the existing editor, API and projections. This evidence does not establish In-row completion.
 The [earlier review](content-done-when-review.md) is context; its implementation/test repairs are not redispatched here.
 

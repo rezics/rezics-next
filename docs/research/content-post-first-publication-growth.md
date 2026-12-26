@@ -1,7 +1,7 @@
 # Native draft-to-first-publication growth
 
-This private acceptance binds [Content Done-when 1](../goals/content.md#done-when) and its
-[three-scale native acceptance](../goals/content.md#acceptance) to the existing revision API.
+This private acceptance binds [Content Done-when 1](../areas/content.md#done-when) and its
+[three-scale native acceptance](../areas/content.md#acceptance) to the existing revision API.
 The source inspected is `7611eb8d97eafcc58b5bcbf410b8fa626386f105`, which contains the native producer and
 functional scenarios named by the contract. Its integration reference
 `da495f8652249175e14b29192011b208c38cfdf9` is not an ancestor of this retained base; the operation binding below
@@ -16,7 +16,7 @@ seed expired native grants on an unrelated real post for command-history pressur
 
 Read source:
 
-- [Content Goal](../goals/content.md), Done-when 1 and Acceptance.
+- [Content Goal](../areas/content.md), Done-when 1 and Acceptance.
 - [Content owner](../../services/kernel/src/content/README.md#notifications), Notifications,
   Atomic content commands, Post revision provenance and Cost.
 - [Native functional acceptance](../../services/kernel/test/content/post-publication-http.test.ts) and its

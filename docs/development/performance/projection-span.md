@@ -479,7 +479,7 @@ and full drain to decide whether this saves the limiting resource.
 ## Can one confirmation replace another commit?
 
 Keep the [three Subject transitions](../../../services/kernel/src/search/subject-birth-custody.ts).
-The [late-write rule](../../search-index-erasure-plan.md#late-write-rule)
+The [late-write rule](../../search/proposals/index-erasure.md#late-write-rule)
 requires a durable owner even for the first Source or sort-key read.
 A conditional launch at enrollment would leave the same durable state
 for a process that died before reading and one delayed after sending.

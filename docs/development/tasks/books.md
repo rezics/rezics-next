@@ -18,13 +18,13 @@ destination. These synthetic reads leave the independent live Editions visit ope
 
 | Owner and write boundary | Prerequisite and smallest decisive observation |
 | --- | --- |
-| [Semantic](../../goals/semantic.md) and Web fixtures | Reverse a shared tag to four classics after a localized rename. Exclude a namesake in another scheme. Confirm the Editions page opens actual editions. |
-| [Search](../../goals/search.md) and Zones | Use the same admitted works for the shortcut, selected list and optional summaries. Withhold a keyword during indexing lag. Check both the current response and an old continuation. |
-| Composition and [Web](../../goals/web.md) | Plan only active lists within the page budget. Check an independent visitor's filtered return, language and focus after withdrawal, including a sparse continuation. |
-| Zones, [Library](../../goals/library.md) and Web editor | Save a reordered selection and read it as a visitor across UTC midnight. Retain repeated Collection occurrences and their notes. Remove a target and recheck its text and links. |
+| [Semantic](../../areas/semantic.md) and Web fixtures | Reverse a shared tag to four classics after a localized rename. Exclude a namesake in another scheme. Confirm the Editions page opens actual editions. |
+| [Search](../../areas/search.md) and Zones | Use the same admitted works for the shortcut, selected list and optional summaries. Withhold a keyword during indexing lag. Check both the current response and an old continuation. |
+| Composition and [Web](../../areas/web.md) | Plan only active lists within the page budget. Check an independent visitor's filtered return, language and focus after withdrawal, including a sparse continuation. |
+| Zones, [Library](../../areas/library.md) and Web editor | Save a reordered selection and read it as a visitor across UTC midnight. Retain repeated Collection occurrences and their notes. Remove a target and recheck its text and links. |
 | Semantic and Search | Establish first listing and explicit serialization evidence. Verify paused and reopened works, prior rating epoch and a valid zero score before limiting completed results. |
-| [Content](../../goals/content.md) and Web reader | Two releases of distinct chapters produce two chapter rows and one updated work. Revoke the exact chapter before opening it. Remove a review between pages and check its excerpt and destinations. |
-| Content and [Accounts](../../goals/accounts.md) | Synthetic window, correction and erasure cases passed. Keep live collection and public readership rankings off pending participation and disclosure decisions. |
+| [Content](../../areas/content.md) and Web reader | Two releases of distinct chapters produce two chapter rows and one updated work. Revoke the exact chapter before opening it. Remove a review between pages and check its excerpt and destinations. |
+| Content and [Accounts](../../areas/accounts.md) | Synthetic window, correction and erasure cases passed. Keep live collection and public readership rankings off pending participation and disclosure decisions. |
 
 Use the [Books evidence record](../continuous-improvement.md#bd--browse-and-return-in-books--p1)
 for integrated revisions and the first unproved transitions. An independently passing

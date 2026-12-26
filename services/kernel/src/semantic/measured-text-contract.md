@@ -254,7 +254,7 @@ builder's measurement prerequisite with these actual native receipts. Its curren
 that builder, release producer, converter or runtime is included here.
 
 The required six execution cells, as named in the
-[capability manifest](../../../../docs/goals/semantic.capabilities.md), are
+[capability manifest](../../../../docs/areas/semantic.capabilities.md), are
 catalogue, curated Collection, Everything **without state**, own state, mounted
 Zone and configured TypeList. Run all six for each of the three predicates:
 source-scoped harem light novel; words strictly greater than 1000000; and their

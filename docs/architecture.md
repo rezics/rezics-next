@@ -107,7 +107,7 @@ catalogue entry or a copy in a private Library cannot stand in for either target
   the conversation. Discovery through another page preserves the [original moderation and access rules](../services/kernel/src/content/README.md#subject-community-feed).
 
 When extending a capability, trace the supported paths from a contribution through an independent read,
-[discovery](search-conditions.md#one-request-and-configured-kinds), correction and withdrawal.
+[discovery](search/conditions.md#one-request-and-configured-kinds), correction and withdrawal.
 Check each supported kind alone and then together. A mixed query can succeed when only
 one kind supports a condition. Check [current disclosure](filtered-lists.md#meaning-and-indexed-observations)
 for results, counts and ordering, including private state. The [cross-kind audit](research/shared-index-capabilities-codex.md)
@@ -169,7 +169,7 @@ An encyclopedia page, a search card and a forum reference use different fields. 
 all adopting communities to edit one shared value. When copies are necessary, bound publication and withdrawal
 work separately and prevent disclosure while the affected copy cannot be verified.
 
-The [product consistency windows](goals/performance.md#product-experience-and-freshness) guide new projections.
+The [product consistency windows](areas/performance.md#product-experience-and-freshness) guide new projections.
 The [serving decision](development/performance/product-serving.md) identifies which paths can rely on them today.
 
 ### Providing content at scale
@@ -251,7 +251,7 @@ source, identity, version and editorial selection across publication and rebuild
 cannot be interpreted as a poor rating.
 
 For launch, prove that ordinary reading, discovery and contribution work together on the
-[specified host and workload](goals/performance.md#acceptance). Price the full life of a contribution,
+[specified host and workload](areas/performance.md#acceptance). Price the full life of a contribution,
 including indexing, corrections, withdrawal, storage, replication and recovery. Count unsuccessful
 attempts and the time spent repairing failures. A faster acknowledgement that leaves an ever older
 queue of unpublished work cannot support a growing catalogue.

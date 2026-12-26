@@ -113,4 +113,4 @@ after a page with no visible entries.
 A native record is limited to 2 MiB, 2,000 messages, 128 participants and 64 distinct Subjects.
 The indexed private list examines at most 33 entries and the Subject list at most 13 candidates per
 page. The publication stores role edges for the selected excerpt. The command receipt and change
-event carry no transcript. See [Content acceptance](goals/content.md#native-conversation-publication).
+event carry no transcript. See [Content acceptance](areas/content.md#native-conversation-publication).

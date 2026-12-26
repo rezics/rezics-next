@@ -100,5 +100,5 @@ on the shared Storybook and approved Web runner.
   field changes and submission stay with the editor. The import queue owns comparison, accept and reject.
 
 The [provider review contract](../../features/import-review/README.md) records official queue custody. The
-[Library Goal](../../../../../docs/goals/library.md) and [Imports Goal](../../../../../docs/goals/imports.md)
+[Library Goal](../../../../../docs/areas/library.md) and [Imports Goal](../../../../../docs/areas/imports.md)
 record native and release acceptance.

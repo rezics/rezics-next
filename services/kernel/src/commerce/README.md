@@ -3,9 +3,9 @@
 Commerce owns offers, orders, payment evidence, benefit entitlements and creator royalty statements. The
 [system boundary and release status](../../../../docs/commerce.md#system-boundary-and-release-status) governs all
 APIs and journeys: Commerce is closed and inactive by default. This contract retains purchase behavior for work
-explicitly requested by the maintainer. The [Commerce Goal](../../../../docs/goals/commerce.md)
-owns delivery, native acceptance and promotion requirements. [Library and Collections](../../../../docs/library-and-collections.md)
-owns personal facts; the separate [Library Goal](../../../../docs/goals/library.md) retains those obligations under
+explicitly requested by the maintainer. The [Commerce Goal](../../../../docs/areas/commerce.md)
+owns delivery, native acceptance and promotion requirements. [Library and Collections](../../../../docs/library/README.md)
+owns personal facts; the separate [Library Goal](../../../../docs/areas/library.md) retains those obligations under
 the same commerce manager. [Future modules](../../../../docs/commerce-modules.md) owns the unimplemented financial
 module map. Specified behavior, source presence, native proof and delivery on main are separate states.
 
@@ -1100,7 +1100,7 @@ admitted stacks start a signed Stripe fixture so purchase settles through `check
 Decision: admitted walk processes bind `KERNEL_ORIGIN`, `AUTH_ORIGIN` and `KERNEL_PORT` to the slot. Seed talks to
 that Kernel; an inherited default-port `KERNEL_ORIGIN` is the observed import-transport setup failure. Bun
 `--env-file` does not override an existing `KERNEL_ORIGIN`, so the walker merges persona `seed.env` after the slot
-origins. [First-public acceptance](../../../../docs/goals/commerce.capabilities.md#first-public-journeys-on-dev).
+origins. [First-public acceptance](../../../../docs/areas/commerce.capabilities.md#first-public-journeys-on-dev).
 Decision: walk stacks always retire leftover seed journals because a new database reuses the slot's PostgreSQL
 identity string. The walker then waits for identity-epoch topology remaining to reach zero, then an importer fence
 and a subject write before seed, and seed bun uses `--no-env-file` so slot `KERNEL_ORIGIN` stays. Fewest

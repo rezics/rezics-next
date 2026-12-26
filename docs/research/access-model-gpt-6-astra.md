@@ -450,7 +450,7 @@ as ad hoc checks with no abstraction. It is **modular in some service integratio
 logical package**. Moving the existing interface under `packages/` would just export Kernel's runtime.
 
 Acceptance source is evidence of intent and coverage, not evidence of a test run here. In particular,
-[accounts.capabilities.md](../goals/accounts.capabilities.md) records both the independent-operand scenarios and a
+[accounts.capabilities.md](../areas/accounts.capabilities.md) records both the independent-operand scenarios and a
 missing ban-versus-independent-read-grant scenario. The one-second preparation lifetime in the Access README also
 requires a scheduled revocation-race test before claiming immediate protection across preparation/final disclosure.
 The source inspected does not settle that schedule or every foreign-owner implementation.

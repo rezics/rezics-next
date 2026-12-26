@@ -92,7 +92,7 @@ Web paths below are relative to `apps/web/src/`; kernel paths to `services/kerne
   source/facts fences. Preserve identities, source scale/count/date/licence/attribution; never infer native votes.
 
 Each slice primarily changes runtime product code with small outcome coverage. Reuse already owned
-`review-from-vote` and `subject-rating-context` in [Content's capability contract](../goals/content.capabilities.md#ratings-and-reviews);
+`review-from-vote` and `subject-rating-context` in [Content's capability contract](../areas/content.capabilities.md#ratings-and-reviews);
 discard duplicate producer, epoch, moderation and acceptance-driver proposals. Search owns ordering, Accounts owns
 eligibility/authority, Semantic owns identity/Context; Realm rating sorts remain deferred. Wire details stay in the
 linked module contracts. This research changes only this report.

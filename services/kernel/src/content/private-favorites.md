@@ -7,7 +7,7 @@ Favorites. Name Favorites in the receipt. A new link starts private, but another
 shared the link. Show its audience only after the current reader’s refreshed state for this target confirms
 the same save ID as the write. Keep the bookmark for this action and its pressed state.
 
-**Add to collection** places the target in a separate [curated list](../../../../docs/library-and-collections.md#one-collection-abstraction).
+**Add to collection** places the target in a separate [curated list](../../../../docs/library/README.md#one-collection-abstraction).
 For example, an editor can introduce a reply near the beginning of the list and return to it with a different
 caption at the end. Review the selected title and audience before confirming, and repeat both in the
 receipt. Distinguish same-named destinations. For Subjects, reuse up to three disclosed previews per

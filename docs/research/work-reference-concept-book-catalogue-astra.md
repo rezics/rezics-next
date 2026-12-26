@@ -83,7 +83,7 @@ This investigation does not repeat its old missing-provider conclusions as if th
 
 Exact repository evidence:
 
-- [Semantic Goal](../goals/semantic.md) and [capability inventory](../goals/semantic.capabilities.md):
+- [Semantic Goal](../areas/semantic.md) and [capability inventory](../areas/semantic.capabilities.md):
   meanings, ownership, cross-surface requirements and the distinction between declaration and native proof.
 - [Book](../../packages/definitions/catalogue/book.yaml),
   [series](../../packages/definitions/catalogue/series.yaml),

@@ -1,7 +1,7 @@
 # December audit: reducing the cost of required side effects
 
 This decision record reviews the shortcuts in the December audit against `a3e74024cf766`. The owner contracts
-and the [Performance Goal](../../goals/performance.md) govern acceptance. The mechanisms below are candidates.
+and the [Performance Goal](../../areas/performance.md) govern acceptance. The mechanisms below are candidates.
 
 The first implementation pass grouped the extra Subject signals for multi-label edits, joined the Follow
 account and home point reads, admitted mixed Discovery pages once before signing, and dispatched prepared
@@ -274,7 +274,7 @@ and oldest backlog under sustained mixed arrivals. Include generation rebuild be
 physical request count is insufficient if per-home occupancy or recovery costs increase.
 [Existing parking and settlement](indexing-and-relays.md#close-ordinary-book-copies-under-the-current-index-allocation) ·
 [Producer and retirement contract](../../../services/kernel/src/search/discovery-index.md#retirement) ·
-[Delayed-write custody](../../search-index-erasure-plan.md#L213) ·
+[Delayed-write custody](../../search/proposals/index-erasure.md#L213) ·
 [Subject mapping](../../../services/kernel/db/search/indices/subjects.json) ·
 [Discovery mapping](../../../services/kernel/db/search/indices/discovery.json)
 
@@ -1094,4 +1094,4 @@ page latency after completion before switching off synchronous sparse deltas.
   fixture isolates the cost. Share the matched mixed run only after a probe retains the relevant guarantee and
   removes actual work. Count correct outcomes, original-offer latency, failed attempts, maintenance and backlog
   separately. The first-public 750/150/100 stress workload is the immediate qualification. A 100× claim needs its
-  own measured scale and resource envelope. [Workload scoring](../../goals/performance.md#workloads-and-scoring)
+  own measured scale and resource envelope. [Workload scoring](../../areas/performance.md#workloads-and-scoring)

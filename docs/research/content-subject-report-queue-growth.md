@@ -1,6 +1,6 @@
 # Native Subject report queue read growth
 
-This operation binding adds the missing native measurements for [Content Done-when 5](../goals/content.md#done-when)
+This operation binding adds the missing native measurements for [Content Done-when 5](../areas/content.md#done-when)
 and the [moderation quality map](content-quality-moderation.md). The owning bounds are
 [Subject report snapshots](../../services/kernel/src/content/README.md#notifications) and
 [selected report pages](../../services/kernel/src/content/README.md#selected-report-pages).

@@ -288,7 +288,7 @@ filter change, keep them associated with the applied filter until the replacemen
 refresh can leave the last successful read in place with local recovery. Waiting for a response leaves the
 current authorization decision in effect. When a response confirms denial or withdrawal, remove the affected
 content, metadata and actions together. An observed account change, sign-out or change of resource, locale or
-disclosure scope takes effect as soon as it is known. [Web page states](../goals/web.capabilities.md#page-states)
+disclosure scope takes effect as soon as it is known. [Web page states](../areas/web.capabilities.md#page-states)
 
 In TanStack Query, render an accepted result through a same-key refetch. Reserve the initial loading
 surface for an empty read. Choose freshness by resource and limit retention to the reader's disclosure

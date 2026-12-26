@@ -97,7 +97,7 @@ Share of briefs that declare paths in a module, by Goal (`brief_paths.py`):
 
 No Goal definition owns `http`, `command`, `events`, `history`, `request`, `route`, `tokens`, `partition` or
 `database`. The accounts definition says "Kernel owns partition and request machinery", but the
-[Goal index](../goals/README.md) records the kernel foundation as completed with no active Goal. The
+[Goal index](../areas/README.md) records the kernel foundation as completed with no active Goal. The
 [scope table](../scope.md) lists only user-facing systems. These unowned modules have the most writers, the highest
 fan-in and the worst layering. Every one of today's four failures happened there.
 

@@ -14,9 +14,9 @@ green. Main promotion remains parked.
 
 ## Authority and evidence levels
 
-The exact clauses below come from [Commerce Done when](../goals/commerce.md#done-when).
+The exact clauses below come from [Commerce Done when](../areas/commerce.md#done-when).
 [Commerce's owner contract](../../services/kernel/src/commerce/README.md) owns behavior;
-[the capability inventory](../goals/commerce.capabilities.md) records stages, not product authority.
+[the capability inventory](../areas/commerce.capabilities.md) records stages, not product authority.
 All repository line anchors describe the bound dev source. Test names and source inspection below
 mean declared coverage, never executed coverage.
 

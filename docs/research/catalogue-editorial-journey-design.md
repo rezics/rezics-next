@@ -19,8 +19,8 @@ Each slice includes its existing native methods, missing seams and user-visible 
 
 Authority remains with [scope](../scope.md), [architecture](../architecture.md),
 [Semantic](../../services/kernel/src/semantic/README.md), [definitions](../../packages/definitions/README.md),
-[subject pages](../subject-pages.md), [Collection presentation](../collection-presentation.md) and their linked
-contracts. [The Semantic Goal](../goals/semantic.md) supplies ownership and outcomes. The accepted
+[subject pages](../subject-pages.md), [Collection presentation](../library/collection-presentation.md) and their linked
+contracts. [The Semantic Goal](../areas/semantic.md) supplies ownership and outcomes. The accepted
 [standard-vocabulary and LinkML ADR](https://github.com/rezics/rezics-next-discussion/blob/7ff5c2aa6034f8fbd9951cf477c040804b125f65/docs/adr/0031-standard-vocabularies-linkml-definitions.md)
 was consulted for unconverted background; this report does not move its authority or reopen its architecture.
 Existing [Schema.org mapping research](catalogue-schema-org-mapping.md),
@@ -175,7 +175,7 @@ uses its own Type's hints even in a mixed Collection; grid/list/table are client
 canonical visible subject once across the complete admitted membership, preserves duplicate curated occurrences,
 and breaks ties by exact TypeId order. `pending` is distinct from proven `empty`.
 
-The [joint contract](../collection-presentation.md) explicitly leaves native auto-kind derivation and FULL member
+The [joint contract](../library/collection-presentation.md) explicitly leaves native auto-kind derivation and FULL member
 fact enrichment to their registered producers. `SubjectSummary` currently has no facts. Selected, not yet callable,
 `semantic/list-presentation.ts:readListPresentationFacts` takes at most 100 original IDs, returns original-keyed
 terminal identities and at most four properties with three values each, using Search's existing Fact union.

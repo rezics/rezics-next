@@ -4,7 +4,7 @@ Count an authorized change once, even when it affects many views. The unit
 a member buys is an acknowledged durable original with its actual relations,
 a recoverable result, and discovery in both physical indexes by the deadline.
 A missed read, a missing receipt, stale disclosure or a growing delivery
-backlog spoils the result. The [mixed gate](../../goals/performance.md) charges
+backlog spoils the result. The [mixed gate](../../areas/performance.md) charges
 all of those resources on the same machine.
 
 ## How much work must a replacement remove?

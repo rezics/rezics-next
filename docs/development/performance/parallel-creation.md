@@ -7,8 +7,8 @@ which objects REZICS accepts, how many users will create them or which features
 are available at launch. A chapter is a Post with relationships. A shared
 chapter has one revision history even when several Books point to it.
 
-Use the [single-host contract](../../goals/performance.md#acceptance) and
-[window rules](../../goals/performance.md#consistency-inside-a-published-window).
+Use the [single-host contract](../../areas/performance.md#acceptance) and
+[window rules](../../areas/performance.md#consistency-inside-a-published-window).
 Keep the response, exact version, stable order, personal state and publication
 of the same original distinguishable. No owner can lend a proof of disclosure.
 Withdrawal still takes effect immediately. Use the

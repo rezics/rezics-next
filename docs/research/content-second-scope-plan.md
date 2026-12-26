@@ -7,9 +7,9 @@ Implementation adopts the detailed behavior in the named owner document in the s
 
 ## Boundaries and existing behavior
 
-The scope change is present on the retained base. [Content's Goal](../goals/content.md#scope) still calls Realm
+The scope change is present on the retained base. [Content's Goal](../areas/content.md#scope) still calls Realm
 rating sorts deferred; public scope now governs their scheduling. The rating slice updates that stale sentence
-and the corresponding [capability boundary](../goals/content.capabilities.md#ratings-and-reviews).
+and the corresponding [capability boundary](../areas/content.capabilities.md#ratings-and-reviews).
 Second scope is permission to build, not permission to open an unpolished platform gate.
 
 Existing content work measures first-scope thread, media, membership, rating, report, appeal and notice outcomes;

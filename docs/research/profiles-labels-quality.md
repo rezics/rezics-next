@@ -38,7 +38,7 @@ artifact paths when execution is authorized. No historical log was supplied by t
 
 ## Existing evidence and native bindings
 
-The [Library Goal](../goals/library.md#done-when) requires:
+The [Library Goal](../areas/library.md#done-when) requires:
 
 > Owners manage exclusive states, independent labels, copies/holdings and every supported progress mode, including
 > rereads and noncontiguous completed units. Clearing one personal fact preserves other facts and their Library
@@ -78,7 +78,7 @@ Earlier evidence is narrower or older:
 - [Terminal implementation review](library-terminal-native-implementation-review.md), at
   `cb7f4b3e9934db49cb817f6f7384ea5ab936cc1f`, identifies cleanup requirements but
   predates the current bindings. Its missing-runtime conclusion is not a current run result.
-- The [Goal's acceptance inventory](../goals/library.md#acceptance) already names historical
+- The [Goal's acceptance inventory](../areas/library.md#acceptance) already names historical
   DATA/receipt restoration, type/privacy fixtures, cleanup observations, migration instrumentation
   and internal-pool attribution as deferred. Its compiler-only stage is not native evidence.
 - [Profile runtime acceptance source](../../services/kernel/test/library/profile-migration-runtime.test.ts)
@@ -91,7 +91,7 @@ Earlier evidence is narrower or older:
   explicitly distinguish their bundled world from the complete custom-profile suite and from
   two genuinely changed/retired bundled releases. Neither closes that missing measurement.
 
-Some implementation-inventory prose in [labels](../library-labels.md#profile-policy-and-implementation-handoff)
+Some implementation-inventory prose in [labels](../library/labels.md#profile-policy-and-implementation-handoff)
 still calls HTTP integration unimplemented, whereas the newer Goal and native adapters name
 actual routes. Treat that prose as stale inventory, not proof that an endpoint currently fails.
 The owner behavior clauses remain authoritative. This review changes neither authority nor API.
@@ -120,12 +120,12 @@ references are to the bound source. Proposals belong to existing owners; none is
 
 ### Historical facts, accepted meaning and Undo
 
-Owner clause, [profile consumers](../library-profile-consumers.md#legacy-pin-migration):
+Owner clause, [profile consumers](../library/profile-consumers.md#legacy-pin-migration):
 
 > The initial migration only pins pre-profile rows. It does
 > not convert a fact from its accepting release to another release.
 
-Owner clause, [profile-aware validation](../library-profile-consumers.md#profile-aware-write-validation):
+Owner clause, [profile-aware validation](../library/profile-consumers.md#profile-aware-write-validation):
 
 > Restore rechecks current
 > `deleted_at`/`purge_after`/CAS and restores the same historic fact and pin, never current-profile reinterpretation or a
@@ -150,7 +150,7 @@ Keep that fixture binding separate from page/fault instrumentation.
 
 ### Migration concurrency, crash recovery and bounded pages
 
-Owner clause, [privacy and scale acceptance](../library-profile-consumers.md#privacy-and-scale-acceptance):
+Owner clause, [privacy and scale acceptance](../library/profile-consumers.md#privacy-and-scale-acceptance):
 
 > The 100 examined-source-key allowance is shared across phases in one transaction;
 > changing phase does not reset it.
@@ -175,12 +175,12 @@ runtime fixture; do not derive pages from expected counts or change the producti
 
 ### Compatible types, progress, releases and independent facts
 
-Owner clause, [profile-aware validation](../library-profile-consumers.md#profile-aware-write-validation):
+Owner clause, [profile-aware validation](../library/profile-consumers.md#profile-aware-write-validation):
 
 > Progress must use one of `scalar_amount`, `cursor_position`, or `completed_units`, and an allowed exact mode/unit
 > pair. Pair metadata is read as data. The algorithms remain those three kernel algorithms.
 
-Owner clause, [label model](../library-labels.md#model):
+Owner clause, [label model](../library/labels.md#model):
 
 > A label assignment does not set or clear
 > the entry state, start a session, create a holding, follow a subject, grant an entitlement, or assert a separate
@@ -205,12 +205,12 @@ cases, replace required fields with empty values, or declare a product repair be
 
 ### Privacy, hidden types and authorization order
 
-Owner clause, [profile authorization](../library-profile-consumers.md#authorization-receipts-and-replay):
+Owner clause, [profile authorization](../library/profile-consumers.md#authorization-receipts-and-replay):
 
 > `other`, anonymous, and suspended personas cannot infer a private fact, value, profile pin, accepting type,
 > or migration state.
 
-Owner clause, [label privacy](../library-labels.md#privacy-and-disclosure):
+Owner clause, [label privacy](../library/labels.md#privacy-and-disclosure):
 
 > Label definitions, names, assignments, revisions, cursors, and receipts are private owner data.
 
@@ -232,11 +232,11 @@ inspection locators. Preserve raw requests and real admission; no policy map or 
 
 ### Ordinary label cleanup and terminal exclusions
 
-Owner clause, [profile lifecycle](../library-profile-consumers.md#profile-aware-write-validation):
+Owner clause, [profile lifecycle](../library/profile-consumers.md#profile-aware-write-validation):
 
 > Account deletion is terminal at fresh authentication plus typed confirmation time `T`.
 
-Owner clause, [labels](../library-labels.md#model):
+Owner clause, [labels](../library/labels.md#model):
 
 > Definition undo within 720 hours restores metadata and ONLY unchanged, independently live reservations.
 
@@ -259,11 +259,11 @@ or create another cleanup implementation to fit a test interface.
 
 ### Growth, bytes and full attribution
 
-Owner clause, [profile scale](../library-profile-consumers.md#privacy-and-scale-acceptance):
+Owner clause, [profile scale](../library/profile-consumers.md#privacy-and-scale-acceptance):
 
 > Record rows and bytes as well as statement counts.
 
-Owner clause, [label cost](../library-labels.md#mutation-and-cleanup-cost):
+Owner clause, [label cost](../library/labels.md#mutation-and-cleanup-cost):
 
 > Charge raw source keys BEFORE filters,
 > including rejected, internal, lookahead and reread work across every Access, source, catalogue and summary pool.

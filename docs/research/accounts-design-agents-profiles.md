@@ -13,7 +13,7 @@ read does not certify the complete native journey or completion on main.
 Accounts/authentication/preferences/deletion row supplies its identity and lifecycle dependencies. The normative
 owners are [accounts.md](../accounts.md), the [Access mechanisms](../../services/kernel/src/access/README.md),
 [Auth](../../services/auth/README.md), [Semantic account agents](../../services/kernel/src/semantic/README.md),
-[deletion](../deletion.md), and Search's [conditions](../search-conditions.md) and [facets](../search-facets.md).
+[deletion](../deletion.md), and Search's [conditions](../search/conditions.md) and [facets](../search/facets.md).
 Web owns the page/settings experience and [SEO](../seo.md); Content owns media and activity, Commerce/Library owns
 Collection reads, and Semantic owns catalogue identity and its publication coordinator. These shared owners
 remain dependencies, not authority transferred to Accounts.

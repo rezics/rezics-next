@@ -17,7 +17,7 @@ visible on arrival.
   `/{locale}/collections/{id}/members/{memberId}`, keeps a valid list/grid layout and derives the fragment from
   `memberId`. The link omits the sender's cursor, filters and other navigation state. Same-Subject occurrences
   keep independent IDs. The detail also offers a separate Subject copy. The one-row landing suppresses an artificial
-  “position 1” and can display the occurrence's own note through Inspect. [Owner contract](../library-and-collections.md#one-collection-abstraction) ·
+  “position 1” and can display the occurrence's own note through Inspect. [Owner contract](../library/README.md#one-collection-abstraction) ·
   [sharing control](../../apps/web/src/library/collection-member-details.tsx#L237) ·
   [address construction](../../apps/web/src/subject/collection-return.ts#L9) ·
   [one-row presentation](../../apps/web/src/library/collection-reading.tsx#L183).

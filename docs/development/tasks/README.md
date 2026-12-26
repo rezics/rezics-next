@@ -1,6 +1,6 @@
 # Tasks for new assignments
 
-Pick one outcome below. Start from current `dev`, the linked [Goal](../../goals/README.md) and the latest
+Pick one outcome below. Start from current `dev`, the linked [Goal](../../areas/README.md) and the latest
 matching evidence. Check [public scope](../../scope.md) before assigning work. If the outcome already passes,
 record the receipt with its owner and remove the entry. Otherwise give the remaining work a new task, owner
 and acceptance check. Use a fresh session and worktree for a new assignment.

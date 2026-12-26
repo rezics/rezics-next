@@ -29,7 +29,7 @@ const AUTH_MANAGEMENT_SCOPES = {
 const WEBSITE_CLIENT_ID = 'rezics-website';
 const WEBSITE_AUDIENCE = 'https://api.rezics.test';
 const GLOBAL_CONTEXT = '00000000-0000-8000-8000-000000000000';
-const CAPABILITIES = 'docs/goals/accounts.capabilities.md';
+const CAPABILITIES = 'docs/areas/accounts.capabilities.md';
 const JOURNEY_HEADING = '## First-public journeys';
 
 // Reuse the original native persona and request path in the focused acceptance probe.

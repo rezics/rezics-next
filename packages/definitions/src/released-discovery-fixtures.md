@@ -1,7 +1,7 @@
 # Released discovery fixture contract
 
 This is a versioned native acceptance fixture contract, not a definition release, source registry or completion
-claim. The [capability inventory](../../../docs/goals/semantic.capabilities.md) tracks consumer outcomes. Product
+claim. The [capability inventory](../../../docs/areas/semantic.capabilities.md) tracks consumer outcomes. Product
 meaning stays with [definitions](../README.md), [filtered lists](../../../docs/filtered-lists.md),
 [library profiles](library-profile-design.md) and their native owners. The reviewed
 [mapping report](../../../docs/research/catalogue-filter-data-mappings.md) supplies evidence, not a second authority.

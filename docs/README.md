@@ -170,7 +170,7 @@ also publishes the engineering reference from this tree.
 ## Where things belong
 
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
-  or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
+  or a book directly. A curator can place either one twice in a [Collection](library/README.md)
   with a different note each time. Each reader still needs permission to see the source.
 - **What name can I use?** A [Path](paths.md) names a Resource in a particular namespace.
   An editor can find a plugin by name using a configured namespace ID. A community can give a
@@ -234,7 +234,7 @@ the reader's latest choice even while the count catches up.
 
 [Tune Home](feeds.md#choosing-a-feed-on-home) · [Personal feeds](feeds.md#personal-feeds) · [Home and Following](feeds.md#home-and-following-streams) · [Thread reading](../services/kernel/src/content/README.md#current-thread-reading-page) ·
 [Membership and following](../services/kernel/src/community/README.md#realm-participation-and-following) ·
-[Moderation](goals/content.md#done-when) · [Reactions](feeds.md#content-reaction-summaries)
+[Moderation](areas/content.md#done-when) · [Reactions](feeds.md#content-reaction-summaries)
 
 ## Encyclopedia
 
@@ -279,7 +279,7 @@ stays with the language they read, even when two translations contain identical 
 
 [Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
 [Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·
-[Library and Collections](library-and-collections.md) · [Continue reading](library-continue.md)
+[Library and Collections](library/README.md) · [Continue reading](library/continue.md)
 
 ## Where they meet
 
@@ -333,7 +333,7 @@ a reader approves for selected sites. [Write a script](../packages/browser-sdk/R
 
 ## For contributors
 
-- [First release scope](scope.md#public-systems) and [Goals](goals/README.md) explain which work is in scope and how it is verified.
+- [First release scope](scope.md#public-systems) and [Goals](areas/README.md) explain which work is in scope and how it is verified.
 - [Architecture](architecture.md) and [module boundaries](architecture/README.md) explain how responsibilities are divided.
 - [Development workflow](development/README.md) covers setup, contributions, and verification.
 - [Page and workspace design](development/feature-design.md#information-placement) guides navigation decisions.

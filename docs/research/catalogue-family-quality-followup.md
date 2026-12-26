@@ -5,7 +5,7 @@ Recommendation: take StoryArc refresh disclosure first, then the Game creation r
 creation-error recovery for Album, Manga and Screen as separate page deliveries. Keep the source-present family
 composition; these findings do not justify another component migration or a new native API.
 
-This report is evidence for the [Web owner](../goals/web.md), [subject-page contract](../subject-pages.md) and
+This report is evidence for the [Web owner](../areas/web.md), [subject-page contract](../subject-pages.md) and
 [shared-family design](home-and-list-items.md). Adoption belongs in those documents. It does not replace the
 [prior research](quality-round3-backlog.md) or establish that any migration passed its original acceptance.
 

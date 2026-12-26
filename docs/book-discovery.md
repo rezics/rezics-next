@@ -66,7 +66,7 @@ Only call it site-wide when the host actually admits that population.
   qualifiers. Retain the actual Context and pinned definition release. Include only currently disclosed
   statements and targets. Exclude spoiler-gated evidence from default shortcuts, totals and ordering.
   Descendants require explicit selection and complete current closure in that scheme.
-- Intersect a click with B using the existing [statement grammar](search-conditions.md#concept-valued-statements).
+- Intersect a click with B using the existing [statement grammar](search/conditions.md#concept-valued-statements).
   Combine different dimensions with AND. Do not silently change a genre to a keyword. For example,
   a reader choosing both filters adds these leaves to the admitted list, with IDs supplied by Semantic.
 
@@ -82,7 +82,7 @@ Only call it site-wide when the host actually admits that population.
 Use one configured works destination with bounded selections. Generating a page per tag would
 exhaust the [16-page configuration](zones.md#configuration-publication-and-access) and lose
 the relationship between a shortcut and the active list. The Zone reader must resolve the selection
-against the declared list. The Search [Zone condition](search-conditions.md#conditions-and-resource-meaning)
+against the declared list. The Search [Zone condition](search/conditions.md#conditions-and-resource-meaning)
 selects configured page predicates and cannot stand in for B. The current
 [facet wire](../services/kernel/src/search/http/facets.ts) has Realm and Collection scope selectors.
 Sending a Global Book facet query cannot prove which tags occur in this Zone.
@@ -145,7 +145,7 @@ cannot substitute for that occurrence. The list receives no chapter body.
 ### Classification, coverage and readership
 
 `POST /v1/subjects:facets` returns property, values with labels, per-property continuation and
-freshness. Keep its [count-free contract](search-facets.md). Do not sort the first facet page by
+freshness. Keep its [count-free contract](search/facets.md). Do not sort the first facet page by
 frequency or issue one Search request per chip. A **Common tags** order, if offered, measures
 the number of distinct eligible works in each group. It answers a different question from Popular.
 
@@ -168,7 +168,7 @@ an intentional, successful reader action. Require explicit participation and an 
 authorized, currently public work and chapter binding. Exclude previews, retries, prefetch,
 automated loads, editor visits, withheld sources and anonymous traffic. Distinguish the measure as
 hosted readership. A catalogue-only work has no such measurement. Never infer a reader from a
-cover click, search term, public Collection count, private Library state, [Footprint](footprint.md),
+cover click, search term, public Collection count, private Library state, [Footprint](library/footprint.md),
 checkpoint, purchase or operational log.
 
 Let T be the latest UTC midnight through which processing is complete. Count current readers C in

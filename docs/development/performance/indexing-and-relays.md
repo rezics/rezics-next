@@ -2,7 +2,7 @@
 
 Historical file names identify the original trial records. Those private captures are outside this checkout and do not establish current capacity.
 
-[Runtime performance index](README.md) · [Search capability acceptance](../../goals/search.capabilities.md)
+[Runtime performance index](README.md) · [Search capability acceptance](../../areas/search.capabilities.md)
 
 ## Duplicate public Book inputs across the two ordinary indexes
 

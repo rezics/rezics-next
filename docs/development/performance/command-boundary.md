@@ -3,7 +3,7 @@
 The [dispatcher comparison](parallel-diagnosis.md#the-dispatcher-separated-writers-most-conflicts-remained)
 and [writer rate decomposition](models/writer_rate.csv) separate occupancy, unretried
 cost, retry excess and other checkouts. This cut follows the unretried command
-to its physical dispatch. Keep the [product test](../../goals/performance.md#acceptance)
+to its physical dispatch. Keep the [product test](../../areas/performance.md#acceptance)
 and [publication clocks](models/window_service.py) for acceptance.
 
 ## Four write sessions

@@ -564,7 +564,7 @@ versions/inspect/restore and their selection callers, `contract.ts`, `post-revis
 
 Sources read before design: this owner document, `revisions.tsx`, `controller.ts`, `contract.ts`, the workspace caller,
 `tests/studio-post-revision-headers.test.tsx`, the existing Studio mounted fixtures and Web's
-[acceptance](../../../../docs/goals/web.md#acceptance).
+[acceptance](../../../../docs/areas/web.md#acceptance).
 The native one-page header continuation and explicitly selected body reader already support this workflow.
 
 An author comparing two exact versions of the same private Post can apply one changed top-level paragraph to
@@ -647,7 +647,7 @@ later focus, pointer or Tab navigation cancels that request. Next-edit success r
 and review editing returns to the title field. The shared draft-command continuation below also applies to append.
 
 Sources read before design: this owner, the [native bounded-root contract](../../../../services/kernel/src/content/hosted-chapters.md#bounded-root-append),
-[Web outcome and acceptance](../../../../docs/goals/web.md#acceptance), installed `hosted-chapters-routes.d.ts`,
+[Web outcome and acceptance](../../../../docs/areas/web.md#acceptance), installed `hosted-chapters-routes.d.ts`,
 `routes/studio.tsx`, `hosted-contract.ts`, `hosted-native.ts`, `hosted-actions.ts`, `hosted-inventory.ts`,
 `hosted-draft-picker.ts` and its view, `hosted-outline-window.ts`, `post-document-port.ts`, `hosted-workspace.ts`,
 workspace/structure callers and existing picker/outline regressions. The base already has the generated append
@@ -741,7 +741,7 @@ Sources read before design: this owner's Stable draft outline anchors and Native
 `hosted-contract.ts` and `hosted-actions.ts`; Content's
 [point-command contract](../../../../services/kernel/src/content/hosted-chapters.md#authoring-and-release);
 the installed `hosted-chapters-routes.d.ts` move declaration; entry/workspace/window/picker callers and existing point
-and update acceptance; [Web acceptance](../../../../docs/goals/web.md#acceptance); and the read-only main checkout
+and update acceptance; [Web acceptance](../../../../docs/areas/web.md#acceptance); and the read-only main checkout
 `.reference/INDEX.md`. The base supplies the native move and bounded readers but lacks the move request/caller/UI.
 
 Deferred acceptance: the verifier runs `bun run --cwd apps/web test tests/studio-hosted-draft-points.test.tsx
@@ -792,7 +792,7 @@ boundaries retire drafts, responses, links and focus effects. Controls retain St
 
 Sources read before design: generated `packages/client/src/kernel/content/hosted-chapters-routes.d.ts` point routes,
 Content's [authoring, publication and consent contract](../../../../services/kernel/src/content/hosted-chapters.md),
-this guide's stable draft anchors and published-Book action, [Web acceptance](../../../../docs/goals/web.md#acceptance),
+this guide's stable draft anchors and published-Book action, [Web acceptance](../../../../docs/areas/web.md#acceptance),
 the point entry/view/lifecycle and tests, picker, Post exact revision port, outline window and reader-link projection.
 The installed generated routes supersede Content's historical “not installed” wording.
 
@@ -942,7 +942,7 @@ and labels use complete messages with arguments; authored titles, occurrence IDs
 unchanged. Reuse existing release, direct-move, part and revision messages where their meanings match. Keep the
 shared Selects, exact selection, focus, nested moves and explicit removal confirmation unchanged.
 
-Sources read before design: this owner document, [Web Goal](../../../../docs/goals/web.md), `book-organizer.tsx`,
+Sources read before design: this owner document, [Web Goal](../../../../docs/areas/web.md), `book-organizer.tsx`,
 the existing related messages in all eight installed catalogues, and `studio-book-placement.test.tsx` /
 `studio-book-selection.test.tsx`. The base localizes release selection and direct Move to fields; the remaining
 outline controls need message-backed labels. No producer or generated-output change is required.
@@ -1115,7 +1115,7 @@ and sibling positions stay intact. Error copy follows the existing safe failure 
 English messages; unavailable reads never become empty outlines or invented chapters. Focus return, exact-cursor
 retry, one-page bounds, withdrawal and session retirement keep the existing read-only lifecycle.
 
-Sources read before design: this owner document, Web's [Goal](../../../../docs/goals/web.md#done-when),
+Sources read before design: this owner document, Web's [Goal](../../../../docs/areas/web.md#done-when),
 `hosted-history-view.tsx`, the existing `hosted-history.test.tsx` fixture, `hosted-history.ts`,
 `hosted-outline-window.ts`, the exported history/failure contracts and native error mapping, and the current-locale
 handling in `revisions.tsx` and its existing saved-version language fixture.
@@ -1214,7 +1214,7 @@ editor work and unresolved commands hold selection. The shared controller opens 
 guard. Admission retains just the selected candidate identity, the Book opening and currently attached document
 identities; picker-enabled Book document summaries drop former unplaced selections and removed attachments.
 
-Sources read before design: this owner document, Web's launch scope and acceptance in `docs/goals/web.md`, mounted
+Sources read before design: this owner document, Web's launch scope and acceptance in `docs/areas/web.md`, mounted
 Book and account visits in `routes/studio.tsx`, `account-port.ts`, `post-document-port.ts`, `hosted-workspace.ts`,
 `threads/own-drafts/model.ts`, `native-reader.ts`, `visit.ts`, and the organizer/controller contracts and existing
 placement, native-draft and hosted-publication fixtures. The installed list/resume and replacement revise contracts
@@ -1284,7 +1284,7 @@ Visible copy and accessible names share the mounted locale. Existing withdrawal 
 review/confirm/withdraw lifecycle, user content, pinned outline, exact versions, current/empty meaning and unavailable
 states retain their contracts. Shared controls and semantic publish/cancel messages remain in use.
 
-Sources read before design: this owner document, Web's [outcome and acceptance](../../../../docs/goals/web.md),
+Sources read before design: this owner document, Web's [outcome and acceptance](../../../../docs/areas/web.md),
 `publication.tsx`, its withdrawal fixture, `revisions.tsx`, exported Studio contracts and controller review/publish
 callers, and the existing hosted publication and mounted saved-version language tests. The base still contains
 English release review copy; no merge or cherry-pick is needed.
@@ -1323,7 +1323,7 @@ Studio draft, working document or chapter selection: it opens a new tab with `no
 The shared link's optional new-tab target retains its default navigation elsewhere and supplies the existing
 localized new-tab hint here.
 
-Sources read before design: this owner document, [Web acceptance](../../../../docs/goals/web.md#acceptance),
+Sources read before design: this owner document, [Web acceptance](../../../../docs/areas/web.md#acceptance),
 `hosted-workspace.ts`, `hosted-adapter.ts` confirmation/readback, `controller.ts`, `contract.ts`, the mounted workspace
 and route callers, `books/reader/link.tsx`, its address/native API contracts, and Content's
 [hosted reading contract](../../../../services/kernel/src/content/hosted-chapters.md#reading).
@@ -1492,7 +1492,7 @@ opening, absent public admission or empty candidate offers no link. Session, cre
 candidate or locale replacement retires the visit, aborts its requests and discards private effects and late replies.
 The private URL and device hint carry a stage locator. The activation command, key and receipt stay in memory.
 
-Sources read before design: [Web Book acceptance](../../../../docs/goals/web.md#acceptance), this guide's
+Sources read before design: [Web Book acceptance](../../../../docs/areas/web.md#acceptance), this guide's
 [private preparation](#private-book-release-preparation), Content's
 [Prepared Book publication](../../../../services/kernel/src/content/hosted-chapters.md#prepared-book-publication),
 `services/kernel/src/content/hosted-publication-activation.ts` and its focused

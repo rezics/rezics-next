@@ -3,7 +3,7 @@
 Economy is a later, private Kernel capability with a PostgreSQL ledger. Marketplace, asset issuance, wallets and
 creator settlement use one ledger contract. Commerce owns offers, orders, provider purchase evidence and purchase
 entitlements. The [Commerce module map](commerce-modules.md) defines the owner seams for checkout, item custody and
-external evidence. The [Economy Goal](goals/economy.md) owns delivery and acceptance.
+external evidence. The [Economy Goal](areas/economy.md) owns delivery and acceptance.
 
 ## Private admission
 
@@ -388,7 +388,7 @@ Existing private Economy admission gates participant receipts.
 Prove two admitted bidders, an unfunded bid, bids racing native cutoff, one item delivery or a no-sale, exact
 release of unused protection, and owner recovery after an interrupted close. Use at least two admitted test
 assets of different scales, zero and nonzero fees, a configuration change before close, and a mismatched bid
-asset. Verify private receipts, exact fees, and conservation by asset. [Auction acceptance](goals/economy.md#timed-item-auction)
+asset. Verify private receipts, exact fees, and conservation by asset. [Auction acceptance](areas/economy.md#timed-item-auction)
 
 ## Private binary test market
 

@@ -54,7 +54,7 @@ No supplied Subject vote/review, Realm appearance/participation or Accounts Sett
 The owner-bar table below continues to govern those comparisons, including revision/disclosure boundaries,
 private vote versus published figures, submitted versus current report target and independent appeal outcome.
 
-This report applies [Content's six completion clauses](../goals/content.md#done-when), the
+This report applies [Content's six completion clauses](../areas/content.md#done-when), the
 [interface review rule](../development/verification.md#review) and
 [Storybook's page/pattern distinction](../development/storybook.md#catalogue-and-ownership).
 The repository workflow and supplied frontend-testing skill inform inspection; launch deferral takes precedence

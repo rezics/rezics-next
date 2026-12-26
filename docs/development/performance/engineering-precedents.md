@@ -1,6 +1,6 @@
 # External engineering precedents for single-A capacity
 
-[Acceptance](../../goals/performance.md#acceptance) · [Resource model](serving-design-derivation.md)
+[Acceptance](../../areas/performance.md#acceptance) · [Resource model](serving-design-derivation.md)
 
 For each structural performance candidate, verify the relevant first-party engineering sources, identify which
 local operation the design removes, price what it adds, and state the cheapest native check that would reject it.

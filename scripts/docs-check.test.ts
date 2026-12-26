@@ -70,14 +70,14 @@ describe('documentation budgets and registry', () => {
   });
 
   test('uses the more specific capability-file budget', async () => {
-    write('docs/goals/feature.capabilities.md', 'x'.repeat(13_000));
+    write('docs/areas/feature.capabilities.md', 'x'.repeat(13_000));
     write(
       'docs/budgets.json',
       JSON.stringify({
         version: 1,
         budgets: [
-          { path: 'docs/goals/*.md', kind: 'file', bytes: 12_000 },
-          { path: 'docs/goals/*.capabilities.*', kind: 'file', bytes: 40_000 },
+          { path: 'docs/areas/*.md', kind: 'file', bytes: 12_000 },
+          { path: 'docs/areas/*.capabilities.*', kind: 'file', bytes: 40_000 },
         ],
       }),
     );

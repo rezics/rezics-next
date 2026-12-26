@@ -22,7 +22,7 @@ The delivered base is `bae843d0b9e438ebba76a96b4b758d537808d64c`. Read in full: 
 [epoch types](../../services/kernel/src/semantic/identity-epoch-contract.ts) and
 [contract](../../services/kernel/src/semantic/identity-epoch-contract.md), current Semantic Identity/Account agents,
 [canonical identity](../filtered-lists.md#canonical-identity-and-personal-references), and
-[private follow counts](../private-follow-counts.md). The type file supplies no runtime registration.
+[private follow counts](../library/private-follow-counts.md). The type file supplies no runtime registration.
 The root bounded-job-step owner ruling was read from its persisted dispatch: the shared limits below remain
 unchanged. Their actual native declarations are `library/shelf-maintenance-ops-contract.ts` and `bulk-contract.ts`;
 the shared README subsection was not delivered at this base. Declarations alone are not runtime enforcement.

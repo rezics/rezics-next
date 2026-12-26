@@ -177,7 +177,7 @@ bun run --cwd apps/web test:host tests/native/hosted-book-journey.host.test.ts
   repair at `1242e499a7d2` separates the 65,536-file prepared limit from the 50,000-file upload limit. Its focused
   tests passed according to the improvement queue. Both launch gates apply and the integrated browser receipt
   is still pending there. [Runner contract](../../scripts/README.md) ·
-  [Native gate](../goals/content.md#acceptance) · [mounted gate](../goals/web.md#acceptance) ·
+  [Native gate](../areas/content.md#acceptance) · [mounted gate](../areas/web.md#acceptance) ·
   [mounted journey](../../apps/web/tests/native/hosted-book-journey.host.test.ts) ·
   [mounted quotation case](../../apps/web/tests/native/hosted-book-passages.host.test.ts#L200) ·
   [retained quotation test](../../apps/web/tests/hosted-book-retained-quotation.test.ts).

@@ -65,7 +65,7 @@ section anchor, and let Search's existing window history identify previously vis
 - **Reader and Library.** The November 30 native Reader run followed a selected published French body, returned
   through history, and resumed that occurrence from Library Continue. A reading checkpoint identifies the exact
   publication and occurrence. Replacing it with a Search query would lose the reader's place.
-  [Reader contract](../../apps/web/src/books/reader/README.md) · [Library Continue](../library-continue.md)
+  [Reader contract](../../apps/web/src/books/reader/README.md) · [Library Continue](../library/continue.md)
 - **Community.** The publications shelf has its own node, cursor and heading. The mounted regression checks the
   host address, parsed Book query, removal of the dialog and the surviving publications heading. It uses the
   production shell and Space page with supplied data. A Search miss or an unavailable read still needs the same

@@ -3,7 +3,7 @@
 The 2026-11-19 research snapshot uses REZICS revision `0556afc8d696` and the relevant files in the current
 checkout. The assumption is a frontend rebuild with freedom to change component APIs, markup and CSS. The scope
 includes the Web, Auth and Editor user journeys and their product and server contracts.
-This report is a proposal for the [Web and Auth Goal](../goals/web.md) and the [Editor Goal](../goals/editor.md).
+This report is a proposal for the [Web and Auth Goal](../areas/web.md) and the [Editor Goal](../areas/editor.md).
 
 ## Recommendation
 

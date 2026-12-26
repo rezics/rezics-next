@@ -3,13 +3,13 @@
 Audit date: 2026-10-30. Source baseline: `5827ec24a05f57299ea50343b540eb81bd849c54`.
 This is a backend design audit, not native acceptance or an adopted replacement contract.
 [Scope](../scope.md) gives Performance no standalone product In row: the
-[Performance Goal](../goals/performance.md) supports every In owner. Search owns discovery,
+[Performance Goal](../areas/performance.md) supports every In owner. Search owns discovery,
 Commerce owns Library, Accounts owns account APIs, Auth-app and authentication/Access authority, Semantic
 owns catalogue/Zone sources, and Content retains notice delivery. Performance owns the website
 account-settings, notices and preferences journeys; Web owns shell, shared patterns, Storybook
 organization and visual review. The three pages below remain cross-cutting capability audits.
 
-[The capability manifest](../goals/performance.capabilities.md) owns stage, fixture and scenario
+[The capability manifest](../areas/performance.capabilities.md) owns stage, fixture and scenario
 obligations; [verification](../development/verification.md) owns proof requirements. Designed,
 implemented, exposed, accepted on dev and promoted are separate claims. Existing owner deliveries
 remain trusted evidence for their stated revision and boundary; this audit neither revalidates
@@ -18,7 +18,7 @@ The optional private controlling request was unavailable in this checkout; the s
 and tracked authorities define this audit. The journey status below reflects the subsequent interface
 handoff; the original Performance Done scope, research and native/promotion debt remain unchanged.
 
-The [Performance ownership](../goals/performance.md#ownership) handoff covers the existing
+The [Performance ownership](../areas/performance.md#ownership) handoff covers the existing
 `/settings` sections `#reading`, `#display`, `#notifications`, `#privacy`, `#verification`, `#profile`,
 `#public-activity` and `#account`, including admission-dependent sections and Auth security entry.
 Settings consumes the existing typed profile `GET /v1/accounts/{id}/profile` and
@@ -111,7 +111,7 @@ including negative predicates and order, rather than only returned-hit checks.
 
 The [public-filter native study](public-filter-native-cut-current.md) explains why ordinary
 checkpoints, refresh completion or current positive-hit checks cannot certify stale exclusion.
-The [Search closure proposal](../search-composed-closure-plan.md) consumes the existing source
+The [Search closure proposal](../search/proposals/composed-closure.md) consumes the existing source
 and consumer protocols; it does not implement them. Keep the existing source, consumer,
 owner-observation and coverage writers and shared summary repair as the sole implementation
 owners. Missing composed proof does not establish that their delivered source is missing.
@@ -134,8 +134,8 @@ background attribution; a compatible/inconclusive result is not complete native 
 ## Cross-cutting audit page: composed-discovery-cost
 
 **Authority and evidence.** [Filtered lists](../filtered-lists.md#cost) owns meaning and numeric
-budgets; [Library and Collections](../library-and-collections.md),
-[owner queries](../library-owner-queries.md), [Dynamic Collections](../dynamic-collections.md),
+budgets; [Library and Collections](../library/README.md),
+[owner queries](../library/owner-queries.md), [Dynamic Collections](../library/dynamic-collections.md),
 [Zones](../zones.md) and the Search README own their runtime boundaries. The
 [gap inventory](api-acceptance-gaps.md#definitions-and-fixtures-the-missing-cases-require) owns
 released fixture names. The Search closure proposal is an integration recommendation pending

@@ -12,8 +12,8 @@ occurrences, inspect verdicts and obtain actionable errors. Gaps remain in indep
 ownership, conservation of nested native work through costing/projection, durable diagnostic export, and the complete
 reserved counters scenario. These are distinct gaps; adding another example query does not close them.
 
-The authorities are [Performance](../goals/performance.md),
-[growth-harness acceptance](../goals/performance.capabilities.md#growth-harness),
+The authorities are [Performance](../areas/performance.md),
+[growth-harness acceptance](../areas/performance.capabilities.md#growth-harness),
 [Kernel Growth checks](../../services/kernel/README.md#growth-checks), and
 [development verification](../development/verification.md). A contributor's module Cost entry owns the operation's
 anchors, admitted expansion and budget. This report recommends additions for those owners to adopt; it changes none.

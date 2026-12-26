@@ -28,7 +28,7 @@ This decision was sent with `bun tools/goal/src/cli.ts inbox send commerce info`
 
 ## Exact outcome authorities
 
-The following are verbatim [Library Goal](../goals/library.md#done-when) clauses. Identifiers below refer to their
+The following are verbatim [Library Goal](../areas/library.md#done-when) clauses. Identifiers below refer to their
 ordinal positions, not new requirements. All remain unmeasured here.
 
 | Clause | Exact text                                                                                                                                                                                                                                                                                                                                  |
@@ -40,12 +40,12 @@ ordinal positions, not new requirements. All remain unmeasured here.
 | G5     | Following, private owner counts and History use their existing owner boundaries. Public discovery contains no private Library facts; publication is explicit, never inferred from payment, import mappings or personal edits.                                                                                                               |
 | G6     | Lifecycle cleanup covers the complete owned graph and shared payload custody, with immediate terminal fencing, real participant completion and no resurrection. Ordinary exact Undo remains governed by shared deletion.                                                                                                                    |
 
-Sole behavior authorities remain [Library and Collections](../library-and-collections.md),
-[native owner queries](../library-owner-queries.md), [Continue](../library-continue.md),
-[filtered lists](../filtered-lists.md), [dynamic Collections](../dynamic-collections.md),
-[labels](../library-labels.md), [profile consumers](../library-profile-consumers.md),
-[private follow counts](../private-follow-counts.md), [deletion](../deletion.md),
-[Collection presentation](../collection-presentation.md) and [Collection source](../collection-source.md).
+Sole behavior authorities remain [Library and Collections](../library/README.md),
+[native owner queries](../library/owner-queries.md), [Continue](../library/continue.md),
+[filtered lists](../filtered-lists.md), [dynamic Collections](../library/dynamic-collections.md),
+[labels](../library/labels.md), [profile consumers](../library/profile-consumers.md),
+[private follow counts](../library/private-follow-counts.md), [deletion](../deletion.md),
+[Collection presentation](../library/collection-presentation.md) and [Collection source](../library/collection-source.md).
 The [module inventory](../../services/kernel/src/library/README.md) describes source implementation;
 the [terminal participant boundary](../../services/kernel/src/library/erasure-participant.md) explicitly
 distinguishes implemented registration from complete cleanup. Neither inventory is execution evidence.
@@ -102,10 +102,10 @@ therefore insufficient to certify the current tighter candidate-derived ceiling 
 execution or impossible spec pair is claimed; retain the frozen assertions and obtain the missing owning
 measurement/derivation instead of treating the looser assertions as authority.
 
-The [follow-count bound](../private-follow-counts.md#cost-bounds-and-operational-limits) requires a constant-row
+The [follow-count bound](../library/private-follow-counts.md#cost-bounds-and-operational-limits) requires a constant-row
 indexed total read, one management evaluation (zero for resolved self), two constant-size health reads and O(log N)
 indexed work independent of followers, identity-group size and history. Reconciliation/cleanup pages are <=100;
-segments <=100 pages. [Library lifecycle](../library-and-collections.md#lifecycle-and-terminal-erasure) requires
+segments <=100 pages. [Library lifecycle](../library/README.md#lifecycle-and-terminal-erasure) requires
 strictly-before-720-hour Undo and immediate terminal fencing; a page's boundedness never proves whole-graph erasure.
 
 ## Owning suite inventory and case coverage

@@ -25,8 +25,8 @@ still contains the rejected tagline.
 The research authority was read completely, including its backend addendum:
 `.temp/goal/web/research-20261031.md`. The governing sources were
 [feature design](../development/feature-design.md), [architecture](../architecture.md),
-[scope](../scope.md), [Goal definitions](../goals/README.md), [subject pages](../subject-pages.md),
-[Library and Collections](../library-and-collections.md), the applicable owner READMEs, the
+[scope](../scope.md), [Goal definitions](../areas/README.md), [subject pages](../subject-pages.md),
+[Library and Collections](../library/README.md), the applicable owner READMEs, the
 [system inventory](system-inventory.md), and the applicable `design-status-*.md` reports. The inventory describes
 an older revision and is a map for investigation, not a current capability receipt. Source at the inspected
 development revision takes precedence over those reports' statements about missing code.

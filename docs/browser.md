@@ -5,7 +5,7 @@ For the Chromium distribution, see [REZICS Browser](../browser/README.md).
 **Connect** brings a conversation, passage or external work into a reader's research.
 **Scripts** lets a reader choose code for individual sites. Install either extension on its own.
 [Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients
-do not share account authority. [Goal and acceptance](goals/browser.md)
+do not share account authority. [Goal and acceptance](areas/browser.md)
 
 Explore the [REZICS Browser Storybook](../apps/browser-extension/README.md#storybook) to try a workspace
 with sample sites, files, servers, notes and agent requests. The **Connect** and **Scripts** groups

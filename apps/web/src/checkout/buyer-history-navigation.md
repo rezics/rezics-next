@@ -106,7 +106,7 @@ Existing receipt/Edition departure custody, current admission, no-store/noindex 
 by their existing readers. Synthetic typed consumer fixtures repair old recording shapes without amending recorded
 money evidence. Native, compiler, installed browser and original paired-journey acceptance remain integration work.
 
-Read before this decision: `docs/goals/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
+Read before this decision: `docs/areas/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
 `buyer-current-origin.tsx`; `orders-current.tsx`; `entitlements-current.tsx`; both list pages and route receivers;
 `order-history-address.tsx`; `entitlement-history-address.ts`; `purchase-return.ts`; `reader-origin.ts`;
 `reader/lifetime/index.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.

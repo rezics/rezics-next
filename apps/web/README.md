@@ -813,7 +813,7 @@ Theme and viewport changes preserve the current visit. Locale, entry, viewer, fi
 start a fresh visit. Publication is independent of this source repair and the verifier's later manual checks.
 
 The composition and domain boundaries follow [Read a literary work](../../docs/subject-pages.md#read-a-literary-work)
-and [Subject pages, relations, editions and credits](../../docs/goals/web.capabilities.md#subject-pages-relations-editions-and-credits).
+and [Subject pages, relations, editions and credits](../../docs/areas/web.capabilities.md#subject-pages-relations-editions-and-credits).
 
 Canonical entries for published Book examples
 
@@ -1181,7 +1181,7 @@ Search `ResultList` and subject/related `CoverList` use the shared member row/ca
 `src/media/type-presentation.ts` as a narrow adapter for effective compiled annotations. This does not claim that
 current generated definitions publish `listPresentation`. Older releases use exact current member-Type fallbacks;
 no label matching or Collection-kind mutation selects a member's Type. The joint field contract remains owned by
-[Collection presentation](../../docs/collection-presentation.md).
+[Collection presentation](../../docs/library/collection-presentation.md).
 
 `CoverList.memberFacts` optionally accepts already supplied current-page facts keyed by member ID, using the
 existing Search Fact union. It makes no reads. The member-fact batch producer remains pending. Missing input stays
@@ -2732,7 +2732,7 @@ pending. A consumer-local source bridge accepts mixed until the controller refre
 shared automatic cover label and native metadata revision/idempotency commands remain independent.
 
 Member images use their own actual Type and the exact fallback in
-[Collection presentation](../../docs/collection-presentation.md), then existing valid release `coverRatio` hints.
+[Collection presentation](../../docs/library/collection-presentation.md), then existing valid release `coverRatio` hints.
 No new release fields are cast into existence. Rows consume supplied member facts through the released Type's
 key-fact configuration; absent or unavailable context remains explicit. Supplied notes have a bounded inline preview
 and a complete independent Inspect view. Public and private disclosure, hidden subject concealment, cursor

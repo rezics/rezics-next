@@ -1,6 +1,6 @@
 # Anonymous report rejected and replay admission growth
 
-This operation binding covers [Content Done-when 5](../goals/content.md#done-when) and the
+This operation binding covers [Content Done-when 5](../areas/content.md#done-when) and the
 [report HTTP admission Cost](../../services/kernel/src/content/README.md#cost).
 It extends the missing rejected/replay measurements beside the unchanged successful submission series in
 `reports-http.test.ts`; it makes no live provider configuration or promotion claim.

@@ -1,6 +1,6 @@
 # Capacity and measurement
 
-[Runtime performance index](README.md) · [Acceptance workload](../../goals/performance.md#acceptance)
+[Runtime performance index](README.md) · [Acceptance workload](../../areas/performance.md#acceptance)
 
 ## Book version closeout, 2026-12-06
 
@@ -140,7 +140,7 @@ A measurement-only adapter now attributes grants to opaque per-process request I
 
 The scorer requires an end timestamp strictly before the end of the same empty-start arrival window. On the prospective 20,000-request uniform plan, the last Detail, Search and Create have only 1, 6 and 4 ms left respectively. A hypothetical service returning every exact response after a fixed 10 ms with no queuing would serve 1,000/s at steady state and score **999.50/s** here. In the later A run, only 69 additional requests succeeded after cutoff. Including them gives 1,708 successes on 19,997 dispatches, still far below the target. The boundary matters for a near-floor result. It cannot explain the present gap. [Actual scorer](../../../scripts/performance/mixed-api.js) · [Deterministic counterexample](../../../.temp/handoffs/serving-acceptance-2026-11-30/mixed-input/joint-grade/window-cut.json) · [Registered route result](/home/edge/projects/rezics/rezics-next/.temp/latency-goal/dev-mixed-general-read/evidence/full-detail-1000/mixed-1000/result.json)
 
-For an industry-comparable **additional** sustained measure, run the fixed-arrival mix through a warm middle interval with arrivals continuing past both boundaries. Count unique correct completions and route rates there. Track every original by arrival cohort through its deadline, with drops, errors, late completions, in-flight count and oldest backlog by route and publisher. Repeat windows to detect persistent growth. Retain the empty-start result as its own product observation. An after-drain count divided by the issuing interval alone would let an unstable queue masquerade as capacity. [k6 constant-arrival scheduling](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/) · [Existing acceptance workload](../../goals/performance.md#acceptance)
+For an industry-comparable **additional** sustained measure, run the fixed-arrival mix through a warm middle interval with arrivals continuing past both boundaries. Count unique correct completions and route rates there. Track every original by arrival cohort through its deadline, with drops, errors, late completions, in-flight count and oldest backlog by route and publisher. Repeat windows to detect persistent growth. Retain the empty-start result as its own product observation. An after-drain count divided by the issuing interval alone would let an unstable queue masquerade as capacity. [k6 constant-arrival scheduling](https://grafana.com/docs/k6/latest/using-k6/scenarios/executors/constant-arrival-rate/) · [Existing acceptance workload](../../areas/performance.md#acceptance)
 
 ## Registered and installed HTTP listeners
 

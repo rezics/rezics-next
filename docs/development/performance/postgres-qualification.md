@@ -1,6 +1,6 @@
 # PostgreSQL version and tuning qualification
 
-[Single-host workload](../../goals/performance.md#acceptance) · [Large-data acceptance](../../goals/performance.md#large-data-acceptance)
+[Single-host workload](../../areas/performance.md#acceptance) · [Large-data acceptance](../../areas/performance.md#large-data-acceptance)
 
 The dev/fixture pins are now 19.0. Release gate for this pin bump is a short disposable startup, core transactional read/write plus restart, and a known rollback; the extended comparisons below are for later performance attribution, not prerequisites. The historical environment below remains recorded. A disposable container at the pinned 19.0 digest kept its
 committed row and excluded its rolled-back row after restart.

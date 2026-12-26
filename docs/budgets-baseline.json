@@ -42,7 +42,7 @@
       "bytes": 44736
     },
     {
-      "path": "docs/dynamic-collections.md",
+      "path": "docs/library/dynamic-collections.md",
       "bytes": 73176
     },
     {
@@ -50,75 +50,75 @@
       "bytes": 50450
     },
     {
-      "path": "docs/goals/**/*.capabilities.*",
+      "path": "docs/areas/**/*.capabilities.*",
       "bytes": 577077
     },
     {
-      "path": "docs/goals/accounts.capabilities.md",
+      "path": "docs/areas/accounts.capabilities.md",
       "bytes": 31042
     },
     {
-      "path": "docs/goals/commerce.capabilities.md",
+      "path": "docs/areas/commerce.capabilities.md",
       "bytes": 173336
     },
     {
-      "path": "docs/goals/commerce.md",
+      "path": "docs/areas/commerce.md",
       "bytes": 5672
     },
     {
-      "path": "docs/goals/content.capabilities.md",
+      "path": "docs/areas/content.capabilities.md",
       "bytes": 31422
     },
     {
-      "path": "docs/goals/imports.capabilities.md",
+      "path": "docs/areas/imports.capabilities.md",
       "bytes": 14951
     },
     {
-      "path": "docs/goals/library.capabilities.md",
+      "path": "docs/areas/library.capabilities.md",
       "bytes": 93503
     },
     {
-      "path": "docs/goals/library.md",
+      "path": "docs/areas/library.md",
       "bytes": 15254
     },
     {
-      "path": "docs/goals/performance.capabilities.md",
+      "path": "docs/areas/performance.capabilities.md",
       "bytes": 84067
     },
     {
-      "path": "docs/goals/search.capabilities.md",
+      "path": "docs/areas/search.capabilities.md",
       "bytes": 72078
     },
     {
-      "path": "docs/goals/semantic.capabilities.md",
+      "path": "docs/areas/semantic.capabilities.md",
       "bytes": 57348
     },
     {
-      "path": "docs/goals/web.capabilities.md",
+      "path": "docs/areas/web.capabilities.md",
       "bytes": 23118
     },
     {
-      "path": "docs/goals/web.md",
+      "path": "docs/areas/web.md",
       "bytes": 18892
     },
     {
-      "path": "docs/library-and-collections.md",
+      "path": "docs/library/README.md",
       "bytes": 89539
     },
     {
-      "path": "docs/library-labels.md",
+      "path": "docs/library/labels.md",
       "bytes": 40726
     },
     {
-      "path": "docs/library-owner-queries.md",
+      "path": "docs/library/owner-queries.md",
       "bytes": 54185
     },
     {
-      "path": "docs/library-profile-consumers.md",
+      "path": "docs/library/profile-consumers.md",
       "bytes": 58724
     },
     {
-      "path": "docs/private-follow-counts.md",
+      "path": "docs/library/private-follow-counts.md",
       "bytes": 41218
     },
     {
@@ -206,27 +206,27 @@
       "bytes": 103516
     },
     {
-      "path": "docs/search-composed-closure-plan.md",
+      "path": "docs/search/proposals/composed-closure.md",
       "bytes": 99785
     },
     {
-      "path": "docs/search-conditions.md",
+      "path": "docs/search/conditions.md",
       "bytes": 42701
     },
     {
-      "path": "docs/search-facet-runtime-plan.md",
+      "path": "docs/search/proposals/facet-runtime.md",
       "bytes": 98958
     },
     {
-      "path": "docs/search-index-erasure-plan.md",
+      "path": "docs/search/proposals/index-erasure.md",
       "bytes": 105310
     },
     {
-      "path": "docs/search-mixed-kind-plan.md",
+      "path": "docs/search/proposals/mixed-kind.md",
       "bytes": 107915
     },
     {
-      "path": "docs/search-native-runtime-plan.md",
+      "path": "docs/search/proposals/native-runtime.md",
       "bytes": 96049
     },
     {

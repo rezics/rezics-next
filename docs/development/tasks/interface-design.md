@@ -1,6 +1,6 @@
 # REZICS interface design renewal
 
-[Web Goal](../../goals/web.md) · [Launch scope](../../scope.md) · [Feature design](../feature-design.md)
+[Web Goal](../../areas/web.md) · [Launch scope](../../scope.md) · [Feature design](../feature-design.md)
 
 A reader can identify what they are looking at, choose an action, understand the effect and return to their
 place across the site. A contributor can publish with the same confidence. Improve whole journeys, including

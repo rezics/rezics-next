@@ -10,8 +10,8 @@ const documents = [
   'AGENTS.md',
   'docs/architecture.md',
   ...workflow.map((name) => `docs/development/${name}.md`),
-  'docs/goals/README.md',
-  ...goals.map((name) => `docs/goals/${name}.md`),
+  'docs/areas/README.md',
+  ...goals.map((name) => `docs/areas/${name}.md`),
 ];
 
 function links(file: string): string[] {

@@ -21,7 +21,7 @@ Start with an admitted set of records and an operation the domain can justify.
   measurement, import and correction times distinct. A current total alone cannot show past growth.
 
 The [Catalogue](subject-pages.md#selected-fact-sources) owns which facts a viewer can inspect.
-[Benchmarks](benchmarks.md) owns measurement conditions and evidence. [Library](library-consumption-statistics.md)
+[Benchmarks](benchmarks.md) owns measurement conditions and evidence. [Library](library/consumption-statistics.md)
 counts a reader’s completed sessions. [Operational insights](../apps/web/src/insights/README.md)
 applies its own activity windows. Each can expose the same interaction pattern without sharing
 a database, event log or aggregate formula.

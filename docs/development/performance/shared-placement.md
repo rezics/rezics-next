@@ -4,7 +4,7 @@ At 3B and 10B objects the measured mix rules out the current PostgreSQL represen
 one nominal TiB. At 1B the result depends on the state of the retained records. Reject the
 all-pending layout below under an 80% disk budget. A separate estimate using a mixture of
 pending and minimized records exceeds even nominal capacity. No run placed any of these
-populations. Keep the [physical acceptance criteria](../../goals/performance.md#large-data-acceptance)
+populations. Keep the [physical acceptance criteria](../../areas/performance.md#large-data-acceptance)
 and [throughput decision](unified-capacity.md#book-control-on-one-a) independent.
 
 ## Count a shared Subject once
@@ -315,7 +315,7 @@ store including pins and merges, with 4 GiB translogs per node. Place one shard 
 each index and generation per node. Concentrating 40% of slots and bytes on one node
 and spreading the rest evenly raises its share from 25% to 55%. At 10B the busiest
 node exceeds one TiB even though the even split fits. This prices no replicas and
-establishes no deployment or [single-A qualification](../../goals/performance.md#large-data-acceptance).
+establishes no deployment or [single-A qualification](../../areas/performance.md#large-data-acceptance).
 
 A fresh [Subject replay](../../../services/kernel/src/search/README.md#rebuild-replay-and-activation)
 starts at zero. Even unrelated votes must pass [envelope validation](../../../services/kernel/src/events/log.ts#L106-L177).

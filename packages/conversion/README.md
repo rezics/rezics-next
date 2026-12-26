@@ -113,4 +113,4 @@ For bounded record M, conversion and output are O(M); projection, hashing, valid
 - Bangumi Game environment examines at most 64 fields, 16 platform occurrences and 8 engine occurrences with at most 16 omissions; proposals use current released bindings.
 - Open Library Work first publication uses one optional scalar of at most 1,500 characters in the 2 MiB projection, one cited proposal, no Edition lookup or extra read, and the 100-command ceiling.
 
-Pure mapping cases establish determinism, provenance and bounds. They do not replace native importer/Kernel acceptance or growth evidence; see [Imports capability acceptance](../../docs/goals/imports.capabilities.md).
+Pure mapping cases establish determinism, provenance and bounds. They do not replace native importer/Kernel acceptance or growth evidence; see [Imports capability acceptance](../../docs/areas/imports.capabilities.md).

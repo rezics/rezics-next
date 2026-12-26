@@ -4,7 +4,7 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 [workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) to find the procedure for your assignment.
 
 - [Discuss open outcomes](delivery.md#before-assigning-work) at assignment and as new questions emerge during a Goal.
-  [Goal definitions](../goals/README.md) · [Direct ownership](ownership.md)
+  [Goal definitions](../areas/README.md) · [Direct ownership](ownership.md)
 - [Design the feature](feature-design.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
   [Qualify and publish a pinned candidate](release.md) separately.
 - [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)

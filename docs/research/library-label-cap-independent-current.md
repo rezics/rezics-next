@@ -25,9 +25,9 @@ specified derivation scheme or retained identifying state. This report adopts ne
 
 ## Repository evidence and precedence
 
-Read the full local [label specification](../library-labels.md), [deletion policy](../deletion.md),
+Read the full local [label specification](../library/labels.md), [deletion policy](../deletion.md),
 [Library deletion section](../../services/kernel/src/library/README.md#deletion-and-restoration-first-public-contract),
-and [Library model](../library-and-collections.md). The base is `49fd7ef7e3860e3951b5648aa10ea18785ae5c07`.
+and [Library model](../library/README.md). The base is `49fd7ef7e3860e3951b5648aa10ea18785ae5c07`.
 Its label prose still contains terminal deletion, stored-32 and an unresolved profile question. Read-only
 reconciled evidence at `b4ebaf8710` (`docs/library-labels.md`, `specs/library-labels-driver.ts`) settles
 30-day undo, terminal account erasure, and labels on readable unprofiled subjects. The current task explicitly

@@ -39,7 +39,7 @@ The most consequential gaps are at **composition and release boundaries**:
 The complete local research authority, including its backend addendum, was read at
 `.temp/goal/web/research-20261031.md`. The controlling local documents inspected were
 [development workflow](../development/README.md), [feature design](../development/feature-design.md),
-[Goal definitions](../goals/README.md), [architecture](../architecture.md),
+[Goal definitions](../areas/README.md), [architecture](../architecture.md),
 [scope](../scope.md), [accounts](../accounts.md), [deletion](../deletion.md),
 [Zones](../zones.md), [subject pages](../subject-pages.md), and the applicable owner README sections.
 The [inventory](system-inventory.md) is a 2026-10-27 snapshot at a different revision, not a live delivery ledger.

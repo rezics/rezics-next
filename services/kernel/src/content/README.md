@@ -3250,7 +3250,7 @@ reaction endpoint never changes a Like. A Like never changes the vote or Subject
 `audience` (`private` by default or `public`). It sets a Like or changes the existing audience, preserving a
 historical Love. `DELETE` clears only Like or Love. Both commands require `reaction:set`, the usual target
 checks and a structured `Idempotency-Key`. Both return 204. A change to the audience alone has zero net
-effect on counts and the [Liked Collection](../../../../docs/library-liked.md).
+effect on counts and the [Liked Collection](../../../../docs/library/liked.md).
 
 `GET /v1/likes` requires current owner account access. Filter by `audience` or check a single `targetId`
 when opening the Like control. Supplying `accountId` instead always requests a public profile, including

@@ -486,7 +486,7 @@ export async function writeWalkInventoryArtifacts(inventory: WalkInventory, repo
     if (!blocked && !mounted) throw new Error(`No blocking prerequisite or incomplete visit for ${row.id}`);
   }
   const output = resolve(repository, '.temp/imports-walk');
-  const capabilitiesPath = resolve(repository, 'docs/goals/imports.capabilities.md');
+  const capabilitiesPath = resolve(repository, 'docs/areas/imports.capabilities.md');
   const markdown = applyWalkInventoryToCapabilities(await readFile(capabilitiesPath, 'utf8'), inventory);
   await mkdir(output, { recursive: true, mode: 0o700 });
   await writeFile(resolve(output, 'imports.capabilities.md'), markdown);
@@ -611,7 +611,7 @@ export async function receiveWalkInventoryArtifacts(repository = root): Promise<
   const inventory: WalkInventory = JSON.parse(await readFile(resolve(output, 'inventory.json'), 'utf8'));
   await writeWalkInventoryArtifacts(inventory, repository);
   await writeFile(
-    resolve(repository, 'docs/goals/imports.capabilities.md'),
+    resolve(repository, 'docs/areas/imports.capabilities.md'),
     await readFile(resolve(output, 'imports.capabilities.md')),
   );
   const { readdir } = await import('node:fs/promises');

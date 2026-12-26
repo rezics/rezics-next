@@ -69,7 +69,7 @@ For scheduled acceptance, run each persona's user jobs on real-shaped released f
 owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture.md) and
 [API acceptance gap inventory](../research/api-acceptance-gaps.md).
 
-For each capability in `docs/goals/<goal>.capabilities.md`, record the user job, personas, released fixtures, native
+For each capability in `docs/areas/<goal>.capabilities.md`, record the user job, personas, released fixtures, native
 acceptance command and every surface cell with frozen scenarios or an explicit reason it does not apply. Completion
 and promotion require complete manifests and passing native bindings.
 

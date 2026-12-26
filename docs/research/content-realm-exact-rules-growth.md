@@ -3,7 +3,7 @@
 This operation binding covers the existing native `readExactPublishedRules` dependency and its composition in
 `readCommunityPresentations`. Authority remains the [Content community presentation contract](../../services/kernel/src/content/README.md#community-presentation)
 and its [Cost bound](../../services/kernel/src/content/README.md#cost-community-presentation-read), under
-[Content Done when and Acceptance](../goals/content.md). It introduces no production behavior or promotion claim.
+[Content Done when and Acceptance](../areas/content.md). It introduces no production behavior or promotion claim.
 
 The retained source inspected for this binding is `c968558f1f20e21ca88ac8e7b26754a3fd642d7a`, initially clean.
 Its functional `community/presentation.test.ts` and `community/home-presentation.test.ts` exercise native settings,

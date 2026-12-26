@@ -1,6 +1,6 @@
 # Search, authorization and read paths
 
-[Runtime performance index](README.md) · [Search capability acceptance](../../goals/search.capabilities.md)
+[Runtime performance index](README.md) · [Search capability acceptance](../../areas/search.capabilities.md)
 
 ## Access cost: evidence against a blanket redesign
 

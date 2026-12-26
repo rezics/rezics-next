@@ -13,9 +13,9 @@ The essential invariant is **complete covered inputs plus current observation**,
 Selective prepared-result reuse needs private dependency change metadata beyond the delivered broad owner head.
 Do not activate canonical absence, prepared Liked, or mixed public/owner queries by interpreting missing producers as empty.
 
-The authorities are [Library](../library-and-collections.md), [owner queries](../library-owner-queries.md),
-[dynamic Collections](../dynamic-collections.md), [source integration](../collection-source.md),
-[Continue](../library-continue.md), [filtered lists](../filtered-lists.md) and [deletion](../deletion.md).
+The authorities are [Library](../library/README.md), [owner queries](../library/owner-queries.md),
+[dynamic Collections](../library/dynamic-collections.md), [source integration](../library/collection-source.md),
+[Continue](../library/continue.md), [filtered lists](../filtered-lists.md) and [deletion](../deletion.md).
 Their fixed meanings require one shared Boolean grammar, viewer-self private facts, immutable original IDs/pins,
 published canonical epochs, useful pages, current disclosure and bounded physical work. This report adds no precedence or budget.
 

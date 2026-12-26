@@ -12,7 +12,7 @@ Accounts owns current account identity, authentication, Access, membership and s
 Web owns the served controls. Content owns Realm/Space visibility and moderation, Semantic owns canonical identity.
 
 The normative sources are [Library's follow contract](../../services/kernel/src/library/README.md#follow),
-[private follow counts](../private-follow-counts.md), [accounts](../accounts.md),
+[private follow counts](../library/private-follow-counts.md), [accounts](../accounts.md),
 [viewer actions](../viewer-actions.md), [Access](../../services/kernel/src/access/README.md),
 [Community](../../services/kernel/src/community/README.md) and [deletion](../deletion.md).
 There is no separate `docs/follows.md`. The count contract owns disclosure and maintenance requirements; the
@@ -32,8 +32,8 @@ this adopted row. Notifications remain the existing replies/mentions/moderation 
 | Private incoming/outgoing counts, canonical reverse support, readiness     | Yes       | Target aggregate, bootstrap, delivery and routes absent            | No count component or endpoint                                     | Seventeen frozen scenarios in `specs/follow-counts-outcomes.test.ts`; `specs/follow-counts-driver.ts` is a contract, not a native driver. Whole outcomes remain unproven. |
 | Identity rekey and terminal count withdrawal with actual receiving custody | Yes       | Local follow purge exists; complete count participant does not     | No follow restore or count lifecycle UI                            | Existing participant delivery does not establish target withdrawal, shared-copy closure or final erasure ACK.                                                             |
 
-The owning [Accounts](../goals/accounts.capabilities.md#follow-owner-counts),
-[Commerce](../goals/commerce.capabilities.md) and [Web](../goals/web.capabilities.md) manifests retain the
+The owning [Accounts](../areas/accounts.capabilities.md#follow-owner-counts),
+[Commerce](../areas/commerce.capabilities.md) and [Web](../areas/web.capabilities.md) manifests retain the
 cross-owner outcome debt. `apps/web/tests/library-following.test.ts` and
 `apps/web/tests/native/native-following.host.test.ts` provide existing Following coverage; reading these tests
 does not establish a new served or native result.

@@ -112,7 +112,7 @@ profile. Completing a later desktop feature never implies release approval or li
 
 ## Capabilities and gaps
 
-This inventory distinguishes source capability from release qualification. The [acceptance matrix](../goals/launcher.capabilities.md)
+This inventory distinguishes source capability from release qualification. The [acceptance matrix](../areas/launcher.capabilities.md)
 records executable coverage. The [sync inventory](cloud-sync.md#coverage-and-remaining-work) owns cloud data
 classes, including saves, conflict handling and retention.
 

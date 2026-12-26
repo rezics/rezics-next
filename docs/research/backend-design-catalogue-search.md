@@ -308,7 +308,7 @@ Native test names describe their intended execution environment; all were read o
   `cross-surface-discovery.test.ts` checks native six-surface agreement and Members/Everything/own-state
   composition; `services/kernel/test/zones/static-page-runtime.test.ts` names the dynamic source composition
   as well as static cases. None was rerun to convert source availability into a completion claim.
-- **E15 — scoped grammar and header.** [Search conditions](../search-conditions.md#conditions-and-resource-meaning)
+- **E15 — scoped grammar and header.** [Search conditions](../search/conditions.md#conditions-and-resource-meaning)
   defines viewer-self Library, Collection UUID, literal credit-roster Agent, configured-page Zone and discussed-
   subjects Realm meanings. `packages/filter/src/filter.ts:20–35` defines the actual catalogue/discovery unions:
   no Collection/Zone/Realm resource leaf. `search/filter.ts` rejects private owner leaves in catalogue compilation.
@@ -346,7 +346,7 @@ Native test names describe their intended execution environment; all were read o
   `readablePresentationCover`/`preparePresentationSelection`, checks real media availability/variants,
   `decideDownload`, current reread and released kind validity. `collectionPresentation:103–115` returns a real
   owner cover or null with `pending`/eligible-empty `none`; no automatic member-cover selection is implemented
-  there or supplied by its detail/list callers. [Collection presentation](../collection-presentation.md)
+  there or supplied by its detail/list callers. [Collection presentation](../library/collection-presentation.md)
   requires the first actually current readable member image, skipping hidden images and proving absence only
   after exhaustive eligible absence. `packages/ui/src/components/cover-model.ts` preserves off-ratio images
   with `contain` when their ratio differs by more than 15%; frame choice remains a separate current defect.

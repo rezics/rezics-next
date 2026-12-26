@@ -16,7 +16,7 @@ Book FINAL peer packet and paid-window settlement.
 [Historical workload differences](#historical-detail-and-mixed-baselines) ·
 [Proposal decisions and progress](neon-proposals.md) ·
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
-[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../goals/performance.md#acceptance) ·
+[Required-side-effect decisions](audit-side-effects.md) · [Capacity contract](../../areas/performance.md#acceptance) ·
 [Earlier Book snapshot decision](#matched-a-decision-on-the-book-snapshot-batch) · [Accepted mixed evidence](#matched-a-result-for-the-book-content-closing-packet) · [Earlier Book card join](#read-published-book-card-closing-inputs-together) ·
 [Earlier late-cut decision](#matched-a-decision-on-late-cut-recovery) ·
 [Earlier mixed timing diagnostic](#a-mixed-diagnostic-on-the-combined-start-and-source-birth)

@@ -129,7 +129,7 @@ contract alignment. Current helper/deduplication alone is not proof of the selec
 **Responsibility and design.** Accounts owns current actor/client/principal, Access and membership/lifecycle
 boundaries; Commerce owns Library edges, replacement/count maintenance and erasure; Web owns controls.
 Normative authorities are [Accounts §5](../accounts.md#5-organizations-and-memberships),
-[Library Follow](../../services/kernel/src/library/README.md#follow), [private counts](../private-follow-counts.md)
+[Library Follow](../../services/kernel/src/library/README.md#follow), [private counts](../library/private-follow-counts.md)
 and [viewer actions](../viewer-actions.md). Content supplies Space/Realm visibility, Semantic canonical identity.
 An Account is followed through its agent Subject. No follow grants membership or access, and no count grants
 follower identities. Counts are private manager aggregates, never a public zero fallback.

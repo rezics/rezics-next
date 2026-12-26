@@ -824,7 +824,7 @@ Vector families:
   - One unavailable-fact vector per fact family: it expects `unavailable` unless another operand is already false on
     facts that were read.
 
-  This family is the executable form of the [accounts Done when](../goals/accounts.md) clause "each operand
+  This family is the executable form of the [accounts Done when](../areas/accounts.md) clause "each operand
   independently denying". `specs/permission-outcomes.test.ts` would then run it through the real kernel driver.
 
 - **Temporal.** Inclusive start and exclusive end, plus future and expired grants and denials, at the boundaries.

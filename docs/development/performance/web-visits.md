@@ -27,7 +27,7 @@ These shared check host B observations used Chromium with 40 ms latency, 10 Mbit
 and no CPU throttling. Phone and desktop runs used separate browser contexts. A repeat opens a new
 page with the same viewer and HTTP cache. The Worker preview uses identity encoding. The separate
 loopback gzip run estimates compression savings. Neither run establishes field percentiles, production
-capacity or compliance with the [acceptance criteria](../../goals/performance.md#acceptance).
+capacity or compliance with the [acceptance criteria](../../areas/performance.md#acceptance).
 
 Keep an original slot for every planned action. Retain timeouts, terminal refusals and actions an earlier
 failure prevented. A missing response cannot satisfy an offered percentile. Successful times below are

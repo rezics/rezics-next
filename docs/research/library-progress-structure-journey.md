@@ -24,10 +24,10 @@ survey. Their separation of independent facts, rereads and publication is reused
 [design-status handoff](design-status-commerce.md) names this unresolved boundary; this report is evidence for
 its owner, not a replacement status page. Three primary comparisons follow: BookWyrm, EPUB specifications and Komga.
 
-Authorities remain [Library and Collections](../library-and-collections.md),
-[profile consumers](../library-profile-consumers.md), the
+Authorities remain [Library and Collections](../library/README.md),
+[profile consumers](../library/profile-consumers.md), the
 [native module](../../services/kernel/src/library/README.md#session-start),
-[Continue](../library-continue.md), [subject identity](../architecture.md) and shared
+[Continue](../library/continue.md), [subject identity](../architecture.md) and shared
 [deletion](../deletion.md). No code, owner document, frozen test or scope is changed here.
 
 ## Primary evidence and provenance
@@ -159,7 +159,7 @@ Local evidence: [Web reads and request types](../../apps/web/src/library/progres
    operations that need no new profile value; absence of a current profile does not by itself bar them. A new
    session or new record still requires current admission. No reread count reconstructs dates or missing sessions.
 
-Sources: [profile consumer lifecycle and replay](../library-profile-consumers.md),
+Sources: [profile consumer lifecycle and replay](../library/profile-consumers.md),
 [pin resolver](../../services/kernel/src/library/profile.ts),
 [native profile source](../../services/kernel/src/library/profile-source.ts),
 [subject anchor](../../services/kernel/src/library/subject-anchor.ts) and

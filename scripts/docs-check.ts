@@ -93,7 +93,7 @@ function json<T>(text: string, file: string): T {
 function ownerDocument(file: string): boolean {
   if (file === 'AGENTS.md' || file === 'docs/architecture.md' || file === 'docs/scope.md') return true;
   if (file.startsWith('docs/development/') && file.endsWith('.md')) return true;
-  if (file.startsWith('docs/goals/') && file.endsWith('.md')) return true;
+  if (file.startsWith('docs/areas/') && file.endsWith('.md')) return true;
   if (file.startsWith('docs/') && file.endsWith('.md') && file.split('/').length === 2) return true;
   if (file === 'tools/goal/README.md' || file.startsWith('tools/goal/prompts/')) return true;
   if (/^(apps|packages|services)\/.+\/README\.md$/.test(file)) return true;

@@ -36,7 +36,7 @@ Let `λ` be original pages/s, `q` the fraction probed, `C` the total CPU-ms acro
 | One quarter probed | 37.5 | <80/3 ms |
 | One tenth probed | 15 | <200/3 ms |
 
-At full uptake the ordinary 10-hit shape can add 9,450 examined candidates and 450 hit windows/s. The 750/150/100 workload would offer 1,150 physical result/operation requests per second before other retries. A hard CPU maximum needs bounds on per-call and scorer work, per-candidate cost, output and cleanup, or an enforced inclusive CPU limit. Raw rows and wall deadlines supply no measured CPU price. For a 100 ms burst, one spare core supplies at most 100 CPU-ms. Fifteen 8 CPU-ms probes demand 120. Suppress or defer speculative work if foreground service cannot accommodate it. Record current-page and click-to-next p95/p99 separately, including contention from background probes. [Single-A workload and tail policy](../../goals/performance.md#acceptance)
+At full uptake the ordinary 10-hit shape can add 9,450 examined candidates and 450 hit windows/s. The 750/150/100 workload would offer 1,150 physical result/operation requests per second before other retries. A hard CPU maximum needs bounds on per-call and scorer work, per-candidate cost, output and cleanup, or an enforced inclusive CPU limit. Raw rows and wall deadlines supply no measured CPU price. For a 100 ms burst, one spare core supplies at most 100 CPU-ms. Fifteen 8 CPU-ms probes demand 120. Suppress or defer speculative work if foreground service cannot accommodate it. Record current-page and click-to-next p95/p99 separately, including contention from background probes. [Single-A workload and tail policy](../../areas/performance.md#acceptance)
 
 ## Fixed published catalogue
 

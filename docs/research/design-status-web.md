@@ -57,8 +57,8 @@ population labels or claim that slice from Global evidence.
 ## 2. Library, Collections, progress and copies
 
 **Owner and authority.** Web owns browsing/editing UI; Commerce owns Library API, native facts and storage.
-[Library and Collections](../library-and-collections.md) and the joint
-[Collection presentation and editor contract](../collection-presentation.md) are authoritative. The
+[Library and Collections](../library/README.md) and the joint
+[Collection presentation and editor contract](../library/collection-presentation.md) are authoritative. The
 [Library module](../../services/kernel/src/library/README.md) inventories implementation; linked dynamic,
 filtering, labels, profile and deletion authorities retain their boundaries. Semantic owns definitions and fact
 enrichment; Content owns media/reaction authority; Accounts owns authentication and terminal coordination.

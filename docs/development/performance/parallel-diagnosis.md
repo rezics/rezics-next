@@ -1,7 +1,7 @@
 # When fewer conflicts do not give more useful work
 
 Use [the service model](parallel-creation.md) and
-[the acceptance contract](../../goals/performance.md#acceptance).
+[the acceptance contract](../../areas/performance.md#acceptance).
 Keep every failure in the original series. Explain a reversal by changing one
 mechanism with a prediction for the intermediate result. A better final rate
 alone cannot show why it improved.

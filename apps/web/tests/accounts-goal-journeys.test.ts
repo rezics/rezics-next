@@ -11,7 +11,7 @@ import {
   replaceWalkCensus,
 } from '../scripts/accounts-goal-walk.ts';
 
-const capabilities = resolve(import.meta.dir, '../../../docs/goals/accounts.capabilities.md');
+const capabilities = resolve(import.meta.dir, '../../../docs/areas/accounts.capabilities.md');
 const published = readFileSync(capabilities, 'utf8');
 
 test('every first-public Accounts journey has a published row with causal repair ownership', () => {

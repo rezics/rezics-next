@@ -418,4 +418,4 @@ the saved wrapper and session in one transaction. Keep unpublished items. This p
 while a local password change is pending. Unlock with the device's password or use recovery first.
 
 [Build the clients](../apps/vault/README.md) · [Run a sync service](../services/vault/README.md) ·
-[Account pairing](../services/vault/identity.md) · [Qualification](goals/vault.md)
+[Account pairing](../services/vault/identity.md) · [Qualification](areas/vault.md)

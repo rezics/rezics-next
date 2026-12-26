@@ -1,6 +1,6 @@
 # Permitted rating aggregates and review citations
 
-This guide binds [Content's aggregate outcome](../goals/content.md#done-when) to native acceptance. The contracts
+This guide binds [Content's aggregate outcome](../areas/content.md#done-when) to native acceptance. The contracts
 remain in [Rating](../../services/kernel/src/rating/README.md) and
 [Content](../../services/kernel/src/content/README.md#reviews). A binding describes executable assertions; it does
 not establish that they passed. Integration must run the selections below on the retained source revision and

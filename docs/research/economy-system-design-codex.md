@@ -4,7 +4,7 @@ Wallets and balances are required for the later Economy track. The implementatio
 issuance, transfers, settlement, a fixed-price item market and an exchange for eligible fungible assets. Develop and
 verify each flow end to end under internal admission. Activate real-money, custody and market capabilities separately
 according to the approved instrument, operating policy and provider evidence. First-public Commerce is defined by its
-[existing Goal](../goals/commerce.md#scope). This proposal uses the [Commerce module map](../commerce-modules.md)
+[existing Goal](../areas/commerce.md#scope). This proposal uses the [Commerce module map](../commerce-modules.md)
 as the owner contract and recommends decisions for the later track.
 
 ## Recommended architecture

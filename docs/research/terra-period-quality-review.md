@@ -63,7 +63,7 @@ Primary sources used:
   [development rules](../development/README.md),
   [feature design](../development/feature-design.md),
   [delivery](../development/delivery.md),
-  [Goal definitions](../goals/README.md), and the applicable owner documents.
+  [Goal definitions](../areas/README.md), and the applicable owner documents.
 
 The source repository is [rezics/rezics-next](https://github.com/rezics/rezics-next);
 its [LICENSE](../../LICENSE) is GNU AGPL version 3. No external repository was

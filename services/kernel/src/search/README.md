@@ -202,7 +202,7 @@ Home's selected-question filter is limited to its already admitted lane windows 
 predicate or claim population coverage. The Home cursor binds the current question revision and full viewer
 selection; no substitute Search Source or observation is introduced.
 
-The approved [public facet discovery contract](../../../../docs/search-facets.md) is the single owner of the
+The approved [public facet discovery contract](../../../../docs/search/facets.md) is the single owner of the
 count-free continuation wire, with types in `facet-discovery-contract.ts`. The public service consumes
 `facet-discovery-runtime.ts`: it admits the entire request, authenticates per-property confidential cursors,
 resolves immutable native captures and requests one atomic native sibling page. It never calls the sampled
@@ -437,7 +437,7 @@ The version-1 `search` account-erasure wakeup is registered in the existing work
 indexing-config return. It validates native envelopes, rereads the exact Access obligation, persists Search's
 account-home progress and enqueues the participant on the effects queue. Missing configuration stays pending even
 when indexing is disabled. This is not final participant closure. The
-[implementation contract](../../../../docs/search-index-erasure-plan.md#brief-actual-account-erasure-participation-and-all-copy-closure)
+[implementation contract](../../../../docs/search/proposals/index-erasure.md#brief-actual-account-erasure-participation-and-all-copy-closure)
 requires owner inventory with source-disposition and receiving receipts, plus the existing identity
 participant's durable writer guard. The delivered native Source page and terminal-proof ports are consumed
 from their canonical module paths. `SubjectSource.read/count`, Semantic local erasure and callback
@@ -1747,7 +1747,7 @@ document types keep the individual transport and visibility checks. See the
   partial implementation, not a privacy-safe aggregate; approximate/as_of and zero/row-length substitutes are not
   permitted. Future safe aggregates require separately admitted complete disclosure dependencies
   and query-level privacy acknowledgement. The adopted count-free discovery wire is owned by
-  [Public facet discovery](../../../../docs/search-facets.md); it does not make this preview complete.
+  [Public facet discovery](../../../../docs/search/facets.md); it does not make this preview complete.
 - Resource-language refinement reuses that wire: the page requests `schema:inLanguage` in its one aggregate facet
   page at size 10, then continues one property at a time within the existing 64-cursor window. Its option predicate
   omits only the selected resource-language facet; Search retains that selection and every authored Boolean

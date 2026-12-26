@@ -18,7 +18,7 @@ GPU selection and restoration of an actual save slot unqualified.
 
 ## Library and automation fixtures
 
-The [workbench checks](../goals/launcher.capabilities.md) cover current startup, offline and extension behavior.
+The [workbench checks](../areas/launcher.capabilities.md) cover current startup, offline and extension behavior.
 The earlier Linux fixture opened the configured Web Library and displayed linked and unlinked local games.
 The headless CLI read an authorized fixture shelf while the local profile was unavailable. The online page
 kept its title and continuation, while the Installed filter reported the unavailable profile. With an empty,
@@ -230,7 +230,7 @@ same session shape and independently exercises window placement and input over a
 that one instance's backup or update cannot alter another, an untrusted artifact cannot become an installed
 package, and an interrupted operation recovers the previous state. Exercise catalog lookup, authorized
 publication, install, update and withdrawal with fixture artifacts. Record real-game qualification, including
-Microsoft sign-in and the Ren'Py journey, against the [desktop Goal](../goals/launcher.md).
+Microsoft sign-in and the Ren'Py journey, against the [desktop Goal](../areas/launcher.md).
 
 Two earlier Linux packages exposed the same 95 named commands and five subscriptions.
 The newer of those packages dispatched all four bundled plugins through their declared main entries. The official Ren'Py

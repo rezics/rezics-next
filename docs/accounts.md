@@ -111,8 +111,8 @@ producer supplies the Account product contract; the existing Search producers co
 There is no further Accounts research prerequisite or `SubjectSource` change in this adoption. This supersedes
 pending-adoption labels in the original handoff and [profiles report](research/accounts-design-agents-profiles.md),
 without asserting that the complete search journey is callable in every checkout. Attribution ID reads, former-handle forwarding
-and sitemap enumeration do not deliver Account search. [Universal search](search-conditions.md) and
-[facet discovery](search-facets.md) remain the sole Search policy; there is no second engine or permission cache.
+and sitemap enumeration do not deliver Account search. [Universal search](search/conditions.md) and
+[facet discovery](search/facets.md) remain the sole Search policy; there is no second engine or permission cache.
 
 The deleted identity contract is exactly `{ id, state, kind }`, with no person/automation label.
 [account-data.ts][account-data] returns that shape for deleted actors and organizations.
@@ -429,7 +429,7 @@ counter across the account, including setup confirmation and management. A previ
 again. Verification also shares the actor's five-attempt, five-minute budget across methods, sessions and peers. Native
 peer limiting uses the trusted transport address. Setup keys and backup codes go only in private no-store replies.
 Completed MFA records the verified primary followed by `otp` and `mfa` with the completion time in the native session.
-[Native authenticator evidence](goals/accounts.capabilities.md#phone-authenticator-and-backup-codes)
+[Native authenticator evidence](areas/accounts.capabilities.md#phone-authenticator-and-backup-codes)
 
 ### Credential freshness and recovery
 
@@ -862,7 +862,7 @@ so unavailable-target removal is allowed.
 
 A follow grants neither membership nor access. Explicit negative intent survives delayed Library/membership
 work; leaving a Realm does not unfollow its Space. Account follows address the agent Subject, not a new Account
-edge type. [Private follow counts](private-follow-counts.md) remain manager-only aggregates with no follower
+edge type. [Private follow counts](library/private-follow-counts.md) remain manager-only aggregates with no follower
 list or public-zero fallback; represented source metadata is not count readiness. Global gate ordering and
 `403 platform_closed` remain unchanged. The exact count-only concealment exception needs Root adoption and
 Library/HTTP coordination; this contract does not silently change it to a global 404.

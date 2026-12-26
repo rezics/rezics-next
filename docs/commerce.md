@@ -188,7 +188,7 @@ On a Subject, use **Relations and credits** to select the distribution platform 
 HTTPS purchase URL, market, language and public store item ID to that same proposal. A listing with no
 URL supports discovery alone. Source citations and game play/download links have their own purposes.
 An external link retains its visible host and leaves REZICS. It cannot charge the customer, issue
-an entitlement or add a private [Copy](library-and-collections.md) on REZICS. When native Commerce is
+an entitlement or add a private [Copy](library/README.md) on REZICS. When native Commerce is
 closed, the page can still offer disclosed external links without querying the native directory.
 
 A healthy signed-in session reads the embedded Subject offer directory without a CSRF token; commands retain their

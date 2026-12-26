@@ -1,6 +1,6 @@
 # Notification driver publication binding
 
-The notification outcome adapter binds [Done-when 6](../goals/content.md#done-when) through native authenticated
+The notification outcome adapter binds [Done-when 6](../areas/content.md#done-when) through native authenticated
 authoring and registered delivery. Its method signatures remain those of
 [the frozen driver contract](../../specs/content-notification-driver.ts).
 

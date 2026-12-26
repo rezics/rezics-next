@@ -19,7 +19,7 @@ Search stays in the shared app header.
 The configuration is valid input to the normal Zone owner create and configure commands with empty mounts.
 The preview uses a development-only ID, the ordinary routed reader and the shared theme. The catalogue and
 Realm links open their platform destinations. Any search scope follows the
-[existing search authority and request-only constraints](../search-conditions.md).
+[existing search authority and request-only constraints](../search/conditions.md).
 
 ## Shared components and optional JavaScript
 

@@ -1,9 +1,9 @@
 # Home and shared list items
 
 Research date: 2026-11-01. The inventory remains historical supporting evidence. The migration and waiting
-contracts below follow the [owning Web requirements](../goals/web.md#adopted-quality-round-three-requirements),
+contracts below follow the [owning Web requirements](../areas/web.md#adopted-quality-round-three-requirements),
 including the adopted [quality round three findings](quality-round3-backlog.md) and [core-page experience
-requirements](../goals/web.md#adopted-core-page-experience-requirements); they do not create another product
+requirements](../areas/web.md#adopted-core-page-experience-requirements); they do not create another product
 authority.
 
 ## Recommendation
@@ -31,7 +31,7 @@ success or turn an unavailable source into an empty list.
 The original source inventory inspected `127964eda28dc51151c2eba7c168db5fb9a7c328` against
 `c0e8f1222f9504762128c4e5e37170b6b72a5646`. At that snapshot the tagline was removed, Home had an accessible
 heading and `nav_home` navigation, but horizon/readiness prose and the bordered `FeedRow` remained. Those are
-historical observations: the [current Home presentation contract](../goals/web.md#home-content-item-presentation)
+historical observations: the [current Home presentation contract](../areas/web.md#home-content-item-presentation)
 now records `ContentItem`, compact controls and removal of successful scaffolding. The capability matrix,
 renderer inventories and copy appendix below describe the inspected snapshot, not a fresh defect queue. Apply
 the source reconciliation and waiting contracts below before treating any entry as missing work.
@@ -66,7 +66,7 @@ The following existing evidence was reconciled with the current owner contracts:
 
 - [Scope](../scope.md), Feeds: one mixed native stream; kinds, Spaces and Contexts select candidates; Following is
   bounded; full source history remains at the source. Personalized recommendation algorithms remain deferred.
-- [Web delivery contract](../goals/web.md), Mixed Home: one feed reader, conjunctive exact selections, bounded
+- [Web delivery contract](../areas/web.md), Mixed Home: one feed reader, conjunctive exact selections, bounded
   directories and pages, generation fencing, native permission and question qualification. Installed interface
   source and positive native producer proof are separate facts.
 - [Current home research](home-feed-current.md), [deep home research](home-feed-deep.md) and
@@ -497,7 +497,7 @@ Conversely, moving an explanation to a popover does not authorize changing permi
 
 ## Ordered, complete implementation slices
 
-These are migration contracts under the [Web owner requirements](../goals/web.md#adopted-quality-round-three-requirements),
+These are migration contracts under the [Web owner requirements](../areas/web.md#adopted-quality-round-three-requirements),
 with [round-three source reconciliation](quality-round3-backlog.md#source-reconciliation-before-assigning-writers)
 and the [complete 91-class crosswalk](quality-round3-backlog.md#disposition-of-every-retained-round-two-review-class)
 as supporting evidence. Every class retains its original owning journey and acceptance; historical overlap is
@@ -573,7 +573,7 @@ native writer. No slice changes product scope, APIs or frozen files.
    Keep page ≤20, candidates ≤160, exact conjunctive kind/Space/question, signed selection/revision/current-viewer
    cursor, one retained page, cancellation/retirement and public-versus-private SSR. No browser filtering, hidden
    refill, history scan or extra per-row reads. Define disclosure, freshness and byte/count bounds before consuming
-   missing summaries; preserve the full [Home/Source contract](../goals/web.md#mixed-home-delivery).
+   missing summaries; preserve the full [Home/Source contract](../areas/web.md#mixed-home-delivery).
 10. **Retire parallel bodies and publish evidence only after consumer proof.** Actual default routes must consume
     the family with real identity, independent actions, native order/budgets, states and recovery before old bodies
     or compatibility paths retire, including `MobileFeedCard`. Connected patterns alone do not prove retirement.

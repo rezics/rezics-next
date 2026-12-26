@@ -2201,7 +2201,7 @@
       "topic": "accounts-post-seed-api-capture",
       "researcher": "codex",
       "state": "adopted",
-      "decision": "docs/goals/accounts.capabilities.md#post-seed-api-capture"
+      "decision": "docs/areas/accounts.capabilities.md#post-seed-api-capture"
     },
     {
       "path": "docs/research/knowledge-workspaces-model-astra.md",

@@ -1,6 +1,6 @@
 # What is bought, owned and used
 
-Research accessed on 2026-10-31. This is evidence and a recommendation for Commerce to adopt, not a shared ABI or an implementation claim. The sole future financial-module map is [Commerce modules](../commerce-modules.md). Existing authority remains the [Commerce contract](../../services/kernel/src/commerce/README.md), [Commerce Goal](../goals/commerce.md), [scope](../scope.md), [Access](../../services/kernel/src/access/README.md) and [Library](../library-and-collections.md).
+Research accessed on 2026-10-31. This is evidence and a recommendation for Commerce to adopt, not a shared ABI or an implementation claim. The sole future financial-module map is [Commerce modules](../commerce-modules.md). Existing authority remains the [Commerce contract](../../services/kernel/src/commerce/README.md), [Commerce Goal](../areas/commerce.md), [scope](../scope.md), [Access](../../services/kernel/src/access/README.md) and [Library](../library/README.md).
 
 **Finding:** a public subject, a sale offer, evidence of payment, a licence or entitlement, an executable benefit and a person's Library facts need distinct identities. “Owned” is useful buyer language but does not establish transferability, perpetual availability or permission to retrieve bytes now. A future transferable item also needs an identity distinct from its holder's access rights.
 
@@ -138,7 +138,7 @@ The [settlement owner contract](../../services/kernel/src/commerce/README.md) re
 
 [Payout recording](../../services/kernel/src/commerce/payouts.ts) accepts named evidence lines, deduplicates them and incrementally updates a creator-period statement. Late adjustments do not rewrite paid historical statements. `markPaid` records an external payment reference; it does not itself send a Stripe transfer. [Royalty calculation](../../services/kernel/src/commerce/royalty.ts) still requires the separate evidence audit for tax/FX/reversal assumptions. Existing account-role grants enabling creator statement access are not content-benefit entitlements.
 
-[Library](../library-and-collections.md) independently owns private states, labels, progress and holdings/copies. A purchase must not create these facts or public activity silently. Library Undo must never undo payment, entitlement or future item ownership. Content delivery remains closed until its own owner contract and grants are ready.
+[Library](../library/README.md) independently owns private states, labels, progress and holdings/copies. A purchase must not create these facts or public activity silently. Library Undo must never undo payment, entitlement or future item ownership. Content delivery remains closed until its own owner contract and grants are ready.
 
 ## Recommended model for adoption
 

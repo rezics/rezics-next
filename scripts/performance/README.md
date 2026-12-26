@@ -2,7 +2,7 @@
 
 ## Product journeys
 
-[product-journeys.mjs](product-journeys.mjs) offers one [100-action block](../../docs/goals/performance.capabilities.md#product-mix)
+[product-journeys.mjs](product-journeys.mjs) offers one [100-action block](../../docs/areas/performance.capabilities.md#product-mix)
 to an isolated local Kernel. **It writes real votes, replies and a Book.** Restore the disposable migrated
 population for each block. Keep normal Auth, publication, rate limits and background workers active. Wait
 for the two serving indexes and public reaction counts to be ready. Never point a local proxy at a shared
@@ -82,7 +82,7 @@ using a five-second diagnostic cutoff per original. This cutoff cannot qualify a
 
 The JSON report keeps per-arrival `rows` relative to block start and verified `stages` in milliseconds
 from each dispatch. Compare `complete` with `milestones` for the
-[provisional API budgets](../../docs/goals/performance.md#product-experience-and-freshness).
+[provisional API budgets](../../docs/areas/performance.md#product-experience-and-freshness).
 A fast first page still earns its own time when Next fails. The complete search then fails. Missing
 observations stay in the denominator of `arrivalMs`, so a percentile can be null. `correctServiceMs`
 covers successful dispatches only. Use vote and creation acknowledgement offsets separately. The driver
@@ -213,7 +213,7 @@ The common synthetic fixture writer consumes the enrolled roster on the designat
 
 For the optional strict mixed latency comparison, set `MIXED_P95_MS=100` on the same unchanged
 workload. This is a shared diagnostic budget for all request classes, not a replacement for the
-[separate capacity, interactive and publication criteria](../../docs/goals/performance.md#acceptance).
+[separate capacity, interactive and publication criteria](../../docs/areas/performance.md#acceptance).
 It requires each operation to return correct results within the budget.
 Under `operations`, `arrivalBudget.withinBudget` counts correct responses below that duration that also
 finished inside the load window. `missedBudget` includes every other offered slot, including requests

@@ -40,7 +40,7 @@ run, message or private record into a public Subject.
    its text without erasing the independent records.
 
 [Book discovery](book-discovery.md) · [Chapter matching](../services/kernel/src/semantic/chapter-discovery.md) ·
-[Publication](../services/kernel/src/content/hosted-chapters.md) · [Library](library-and-collections.md)
+[Publication](../services/kernel/src/content/hosted-chapters.md) · [Library](library/README.md)
 
 ## The same design in other fields
 
@@ -73,7 +73,7 @@ Keep the contract small even while both capabilities run in Kernel.
 
 Begin with a real example and a counterexample. Identify what survives if an outside service disappears.
 Name the record, unit, version, provenance and owner behind each comparison. Choose the existing
-[search and discovery](search-conditions.md), publication, community and personal capabilities that fit.
+[search and discovery](search/conditions.md), publication, community and personal capabilities that fit.
 Explain what a user can do without linking the index. Walk through correction, withdrawal and a second
 use of the same object. Record any new rule once with its owner and link the complete journey from the
-[handbook](products/index.md). Use the [area briefs](goals/README.md) for implementation and acceptance.
+[handbook](products/index.md). Use the [area briefs](areas/README.md) for implementation and acceptance.

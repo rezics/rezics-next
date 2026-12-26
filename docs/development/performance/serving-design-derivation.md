@@ -1,6 +1,6 @@
 # Capacity bounds for equivalent serving designs
 
-[Serving-design summary](feasible-design.md) · [Capacity evidence](capacity.md) · [Performance acceptance](../../goals/performance.md#acceptance)
+[Serving-design summary](feasible-design.md) · [Capacity evidence](capacity.md) · [Performance acceptance](../../areas/performance.md#acceptance)
 
 Prefer a live, set-oriented reader if it fits the combined resource budget. Use a revision-addressed
 projection where the live reader exceeds that budget and the saved read work pays for maintenance,
@@ -45,7 +45,7 @@ still comes from the current owner. [OpenSearch point in time](https://docs.open
   semantics through crash and restart. A client token or old grant requires fresh owner evidence.
   Zanzibar illustrates the use of a causal revision to prevent a newer content change from being
   served with older permissions. Rezics additionally needs proof of ranked-query completeness.
-  [Search owner contract](../../../services/kernel/src/search/README.md) · [Search recovery and keysets](../../goals/search.capabilities.md#freshness-and-recovery) · [Zanzibar](https://www.usenix.org/conference/atc19/presentation/pang)
+  [Search owner contract](../../../services/kernel/src/search/README.md) · [Search recovery and keysets](../../areas/search.capabilities.md#freshness-and-recovery) · [Zanzibar](https://www.usenix.org/conference/atc19/presentation/pang)
 
 A compact proof is admissible only if any committed change that could alter the observed answer
 changes the proof or is covered by an exact repair. Otherwise two inputs can produce identical
@@ -158,8 +158,8 @@ Grade durable Create acknowledgement and acknowledgement-to-public-visibility se
 existing Search freshness requirements. A withdrawal must prevent disclosure immediately. Report time
 until new searches serve the correct surviving page after the changed copy is ready, without waiting for
 a replacement catalogue. [Public reads and concurrency](../../../scripts/performance/README.md#public-read-latency) ·
-[Performance acceptance](../../goals/performance.md#acceptance) ·
-[Search freshness and recovery](../../goals/search.capabilities.md#freshness-and-recovery)
+[Performance acceptance](../../areas/performance.md#acceptance) ·
+[Search freshness and recovery](../../areas/search.capabilities.md#freshness-and-recovery)
 
 Have the ordinary publisher own the ready family view and advance its source and index proof from
 committed changes. Keep the mixed scorer, title match evidence, and indexed tag and word-count candidates.
@@ -1263,7 +1263,7 @@ exact owner and any known locator. Account erasure must fence the affected whole
 before physical teardown, including readers that returned disjoint hits. Price these native
 transitions and the fraction of overlapping admissions before replacing independent opens.
 [Native close receipt](../../../services/kernel/test/search/discovery-book-pit-close.test.ts) ·
-[Exact erasure boundary](../../search-index-erasure-plan.md)
+[Exact erasure boundary](../../search/proposals/index-erasure.md)
 
 A ranked Book PIT must open every shard of its selected index before Search retains the
 observation. Send `allow_partial_pit_creation=false` and check the returned shard counts.
@@ -1422,7 +1422,7 @@ ACK. Reuse both Web request forms, the tied pages and the staged narrow and wide
 controls. Reject a candidate that changes the result or only adds a new proof to the old work.
 The installed comparison remains open while the heavy-run pause is in effect.
 [Book HTTP owner fixture](../../../services/kernel/test/search/book-word-filter-http.test.ts) ·
-[Work and journey acceptance](../../goals/performance.md#acceptance)
+[Work and journey acceptance](../../areas/performance.md#acceptance)
 
 Separately compare the same complete warmed results through the physical engine, retained Kernel page
 and browser. Record non-overlapping intervals for admission and lease hold, PIT open, ranked query,
@@ -2052,7 +2052,7 @@ Budget distinct peak space for shadow generations, pinned readers, transient mer
 capacity. Cross the real memory-residency boundary using the same useful workload with concurrent durable writes,
 index refresh, recovery and maintenance. Record non-resident reads, write and merge bytes, queue age and drain,
 and the ordinary response tails under skew. A 72-Book run can falsify an architecture that already refuses that
-journey. It cannot locate a physical capacity knee. [Physical and logical acceptance](../../goals/performance.md#large-data-acceptance) ·
+journey. It cannot locate a physical capacity knee. [Physical and logical acceptance](../../areas/performance.md#large-data-acceptance) ·
 [Architecture growth model](../../architecture.md#first-release-growth)
 
 ## Historical Search and Performance sources
@@ -2317,7 +2317,7 @@ preparation, batch dwell, bulk/index execution, refresh, verification and any ow
 for public visibility. Run a cold/idle control under the original Search owner criteria
 (15 s for the frozen new-Subject search/suggest outcome, ordinary edits within 60 s healthy and
 readiness beyond 5 minutes of actual source-to-searchable lag). A response acknowledged in time
-can coexist with a growing backlog. [Search freshness and recovery](../../goals/search.capabilities.md#freshness-and-recovery)
+can coexist with a growing backlog. [Search freshness and recovery](../../areas/search.capabilities.md#freshness-and-recovery)
 
 ## A conditional operating region
 
@@ -2401,7 +2401,7 @@ uses the public-read journey's 100 ms default at its own 12 journeys/s, with its
 pagination budget and zero dropped iterations. If applying the optional strict mixed diagnostic,
 each route needs `G_r(100 ms) >= 0.95`. Search and durable Create still report their own tails,
 without inheriting a universal 100 ms mixed SLO. Clock freshness from durable ack and report
-censoring and failed probe Creates separately. [Performance acceptance](../../goals/performance.md#acceptance) · [Public-read workload](../../../scripts/performance/README.md#public-read-latency)
+censoring and failed probe Creates separately. [Performance acceptance](../../areas/performance.md#acceptance) · [Public-read workload](../../../scripts/performance/README.md#public-read-latency)
 
 One sufficient illustrative single-read envelope at the interactive load is at most 15 ms
 before permit acquisition, 60 ms for the admitted critical path through FINAL, and 15 ms for

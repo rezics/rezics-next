@@ -211,7 +211,7 @@ stop and resolve account permissions. Never switch accounts to retry an uncertai
 
 Use the same trusted origin and account token with shop admission, `asset_shop:read`,
 `library_entry:list`, `library_entry:read`, `progress_session:list`, `gate:personal_library`
-and `gate:reading_progress`. Create a [private wish list](../../docs/library-labels.md#private-wish-list)
+and `gate:reading_progress`. Create a [private wish list](../../docs/library/labels.md#private-wish-list)
 and add the exact Catalogue asset or release to it.
 
 ```sh

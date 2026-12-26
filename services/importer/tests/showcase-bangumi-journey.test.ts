@@ -882,8 +882,8 @@ test('current operator acceptance requires the exact adopted value and citation 
 test('walk outputs preserve source documents and sibling drafts and group a shared seed repair', async () => {
   const repository = await mkdtemp(join(tmpdir(), 'imports-walk-output-'));
   try {
-    const document = join(repository, 'docs/goals/imports.capabilities.md');
-    await mkdir(join(repository, 'docs/goals'), { recursive: true });
+    const document = join(repository, 'docs/areas/imports.capabilities.md');
+    await mkdir(join(repository, 'docs/areas'), { recursive: true });
     await mkdir(join(repository, '.temp/continuation'), { recursive: true });
     const original = [
       ...FIRST_PUBLIC_IMPORT_ROWS.map(({ id, path }) => `| ${id} | ${path} | Prior result |`),

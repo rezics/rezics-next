@@ -552,7 +552,7 @@ deduplication, freshness witness and continuation semantics belong to the indepe
 this document does not choose a query algorithm. Its implementation must provide an anchored eligibility
 probe for subject targets and bounded pages for these two routes before those paths can land. Do not
 implement scans or an unreviewed query engine to fill this dependency. Refer also to
-[dynamic Collections](dynamic-collections.md) and [library query research](research/library-query-bulk.md).
+[dynamic Collections](library/dynamic-collections.md) and [library query research](research/library-query-bulk.md).
 
 ## Configuration, publication and Access
 

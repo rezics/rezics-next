@@ -1,6 +1,6 @@
 # Withdraw a profile listing before browser Back
 
-Profile Web owns the anonymous overview and named Collection view. Follow [Accounts](../../goals/accounts.md)
+Profile Web owns the anonymous overview and named Collection view. Follow [Accounts](../../areas/accounts.md)
 and the 18C [cold and persisted return results](../continuous-improvement.md). Cold return passed. Even with a prebuilt
 Web client and no development WebSocket, the browser fetched both documents again. Resume the
 [native case](../../../apps/web/tests/native/README.md#persisted-back-observation) when a supported internal

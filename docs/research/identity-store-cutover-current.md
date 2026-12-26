@@ -25,7 +25,7 @@ The complete [TypeScript boundary](../../services/kernel/src/semantic/identity-e
 [protocol](../../services/kernel/src/semantic/identity-epoch-contract.md), current Semantic
 [Identity and Account agents](../../services/kernel/src/semantic/README.md),
 [canonical identity](../filtered-lists.md#canonical-identity-and-personal-references), and
-[private follow counts](../private-follow-counts.md) supply the constraints, not an implemented runtime.
+[private follow counts](../library/private-follow-counts.md) supply the constraints, not an implemented runtime.
 The actual root bounded-job-step decision was read from its recorded brief: 100 raw rows/page, 100 pages/segment,
 5000 ms native deadline, eight scalar/2048-byte continuations, 4096-byte workflow arguments and results.
 The shared README section named by that decision is not delivered in this baseline; the protocol's Cost section

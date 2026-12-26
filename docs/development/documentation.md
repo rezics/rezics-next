@@ -9,7 +9,7 @@ Give each instruction one owner. Keep session openings small and load the owner 
 | Global      | Repository-wide rules in [AGENTS.md](../../AGENTS.md)                                       | Loaded natively by Codex, Claude Code and Cursor |
 | Role        | Role templates and [direct ownership](ownership.md)                                         | Only the assigned role                           |
 | Condition   | One mode per fragment under `tools/goal/prompts/conditions/`                                | Only when the condition holds                    |
-| Goal        | Outcome, Done when, scope, owner and decisions in `docs/goals/<goal>.md`                    | Goal authoring and native units                  |
+| Goal        | Outcome, Done when, scope, owner and decisions in `docs/areas/<goal>.md`                    | Goal authoring and native units                  |
 | Goal state  | Progress and next actions in the active session, remaining outcomes in the task index       | Active work and handoff                                  |
 | Task        | Outcome, paths, acceptance, task decisions and owner sections in the brief                  | Worker opening                                   |
 | Reference   | Tracked owner documents, module READMEs, runbooks and skills                                | On demand, by section                            |

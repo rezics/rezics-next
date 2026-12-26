@@ -1653,7 +1653,7 @@ Trigger: Content Goal seeded walk on ${revision}, row \`${row.row}\`, duration $
 
 Defect: ${row.defect}
 
-Correct result: the named first-scope journey in docs/goals/content.capabilities.md for ${row.row} succeeds on the current seeded stack for the frozen personas, with native HTTP/API and browser receiving on the same identities.
+Correct result: the named first-scope journey in docs/areas/content.capabilities.md for ${row.row} succeeds on the current seeded stack for the frozen personas, with native HTTP/API and browser receiving on the same identities.
 
 Do not restart the walk until this repair lands. Implementation owners land on typing; this Goal walk rewalks the failing row after the repair.
 `,

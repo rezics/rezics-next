@@ -42,7 +42,7 @@ blocks submission without it. The [creation command](../../services/kernel/src/c
 checks both the platform creation grant and Context access. It writes the choice on the Realm and its
 revision, installs posting policies and [creates a Characters category](../../services/kernel/src/community/realm-category-identity.ts#L14).
 A poetry workshop with zero adopted entries pays all of those obligations. This follows the current
-[Content goal](../goals/content.md#done-when).
+[Content goal](../areas/content.md#done-when).
 
 **Proposed change.** Create the Realm with its name, visibility, governance and discussion policies.
 Let an organizer enable catalogue presentation later. Store an explicit selection with its own versioned

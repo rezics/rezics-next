@@ -1,7 +1,7 @@
 # Content product journey design status
 
-Interface evidence reconciliation, 3 November 2026. [Content's Goal](../goals/content.md#done-when) and
-[capability acceptance](../goals/content.capabilities.md) own the outcomes; the
+Interface evidence reconciliation, 3 November 2026. [Content's Goal](../areas/content.md#done-when) and
+[capability acceptance](../areas/content.capabilities.md) own the outcomes; the
 [interface review rule](../development/verification.md#review) requires measured interface evidence.
 This document adopts the [detailed route, Page/Pattern inventory and owner bars](content-interface-quality-review.md),
 integrated at `1f524dcfc8d1400181614c622e46fb1e90df16e6` with continuation

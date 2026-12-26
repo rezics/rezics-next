@@ -3,10 +3,10 @@
 This is the Commerce extension of the [shared released discovery fixture](../../../../../packages/definitions/src/released-discovery-fixtures.md),
 version 1. It supplies native setup and acceptance specification, not a product implementation, frozen acceptance,
 release promotion, membership oracle or completed parent capability. The owning rules remain
-[Library](../../../../../docs/library-and-collections.md),
-[profiles](../../../../../docs/library-profile-consumers.md),
-[labels](../../../../../docs/library-labels.md),
-[dynamic Collections](../../../../../docs/dynamic-collections.md),
+[Library](../../../../../docs/library/README.md),
+[profiles](../../../../../docs/library/profile-consumers.md),
+[labels](../../../../../docs/library/labels.md),
+[dynamic Collections](../../../../../docs/library/dynamic-collections.md),
 [filtered lists](../../../../../docs/filtered-lists.md) and
 [erasure](../../../../../docs/deletion.md).
 

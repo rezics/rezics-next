@@ -76,7 +76,7 @@ The closed composition format, platform profile and released definitions cover t
 
 Profile commands retain their invocation digest, detached plain-data body and original callback or authorization capability. Validation, hashing and storage use the same captured body. Authority is checked fresh on every attempt and before receipt replay. Bootstrap returns after one active-pointer read without writing when a profile is already active.
 
-The page reader has one bounded descriptor aggregate, separate from routing, definition and control reads; it does not promise one total site HTTP request. A non-agent routing Subject GET is at most one. The shared limits of 16 descriptors and 128 distinct output slots apply at publication and execution, not backend postings, native Access, dependency work, bytes or SQL. See [Semantic acceptance](../../../../docs/goals/semantic.capabilities.md) for revision-bound outcome evidence; examples and typing do not certify native or browser acceptance.
+The page reader has one bounded descriptor aggregate, separate from routing, definition and control reads; it does not promise one total site HTTP request. A non-agent routing Subject GET is at most one. The shared limits of 16 descriptors and 128 distinct output slots apply at publication and execution, not backend postings, native Access, dependency work, bytes or SQL. See [Semantic acceptance](../../../../docs/areas/semantic.capabilities.md) for revision-bound outcome evidence; examples and typing do not certify native or browser acceptance.
 
 ## Aggregate execution admission
 

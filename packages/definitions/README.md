@@ -181,7 +181,7 @@ in a saved Definitions filter. The same property, filter and inverse reader work
 The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software,
 music, television seasons and episodes, and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
 
-All bundled listing types accept [private Copies](../../docs/library-and-collections.md).
+All bundled listing types accept [private Copies](../../docs/library/README.md).
 The eleven types with tracking profiles retain their existing states, units and kinds. For
 anime releases, manga, series, music and software the shared `catalogue.copies` profile provides
 only physical and digital holdings. A Copy points to exactly the recorded Subject. Owning a series
@@ -257,7 +257,7 @@ to RFC 4647, maximizes likely scripts, then tries the original language, English
 `chooseLabel` returns the selected label with its actual stored language tag. It performs no I/O and adds no runtime
 dependency.
 
-The joint contract lives in [Collection presentation and editor](../../docs/collection-presentation.md).
+The joint contract lives in [Collection presentation and editor](../../docs/library/collection-presentation.md).
 This package delivers its optional Type list-presentation data through the compiler, release schema,
 bundled catalogue and both normal definitions recordings. Collection runtime and Web rendering have separate owners.
 

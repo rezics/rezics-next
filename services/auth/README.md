@@ -3157,7 +3157,7 @@ and drain plus three repeated-empty batches. Full/short and independent 256/1024
 remain unchanged. Full captures use the owning folded native capture, retaining complete
 rows, nested statements, buffers, wire bytes and background attribution within its telemetry
 cap. Integrated native/growth execution must record its source revision and remains open in
-[Performance acceptance](../../docs/goals/performance.capabilities.md).
+[Performance acceptance](../../docs/areas/performance.capabilities.md).
 
 ### Erasure cursors
 

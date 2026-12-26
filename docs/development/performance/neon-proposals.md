@@ -9,7 +9,7 @@ Make the remaining decisions in batches. Reuse the pinned evidence for unchanged
 [Original Neon report](/home/edge/projects/rezics/rezics-next/.temp/neon-performance-audit/rezics-100x-performance-plan.md) ·
 [Qualification and receipts](neon-qualification.md) ·
 [Required effects and alternatives](audit-side-effects.md) ·
-[Release capacity gates](../../goals/performance.md#acceptance)
+[Release capacity gates](../../areas/performance.md#acceptance)
 
 ## Phase 0
 

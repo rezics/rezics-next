@@ -58,7 +58,7 @@ Community HTTP/DTO/header authority is
    pending after acceptance without refreshing authoritative standing; no completion-status API is exposed here. It has no follow
    control. Existing [`GET/PUT/DELETE /v1/follows/{targetId}`](../../services/kernel/src/library/personal-routes.ts)
    use `follow:read/create/delete`, mutation keys and follower-partition `library.follow`; explicit unfollow survives
-   implied follows ([follow contract](../private-follow-counts.md)).
+   implied follows ([follow contract](../library/private-follow-counts.md)).
 4. **Author → discussion.** `SpacePage` links boards to `routes/boards/$id.tsx`, then `$id_.new.tsx`/`PostComposer`
    and `routes/threads/$id_.$slug.tsx`. Existing [`Content routes`](../../services/kernel/src/content/routes.ts)
    create a Realm board with `POST /v1/realms/{realmId}/boards` (`board:create`, readable scheme Concept,

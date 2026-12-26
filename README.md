@@ -38,7 +38,7 @@ The index also describes software and its releases, films, games, music, people,
 | --- | --- |
 | Follow a complete user journey | [Books](docs/products/guides/books.md), [Benchmarks](docs/products/knowledge/benchmarks.md) or [all products](docs/products/index.md) |
 | Decide where a new capability belongs | [Product model](docs/product-model.md) and [architecture](docs/architecture.md) |
-| Find the authoritative rule or implementation | [Engineering reference](docs/reference.md) and [area briefs](docs/goals/README.md) |
+| Find the authoritative rule or implementation | [Engineering reference](docs/reference.md) and [area briefs](docs/areas/README.md) |
 | Make a change | [Development setup](docs/development/README.md#commands) and [contributing](CONTRIBUTING.md) |
 | Check evidence for a decision | [Research registry](docs/research/registry.json) and [interface references](ref/README.md) |
 

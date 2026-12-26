@@ -1,6 +1,6 @@
 # Realm presentation settings operation binding
 
-This suite binds [Content Done-when 3 and Acceptance](../goals/content.md) to
+This suite binds [Content Done-when 3 and Acceptance](../areas/content.md) to
 [the community settings Cost contract](../../services/kernel/src/community/README.md#cost-presentation-settings-and-rules-adoption).
 It adds acceptance coverage; it changes no production behavior or budget.
 

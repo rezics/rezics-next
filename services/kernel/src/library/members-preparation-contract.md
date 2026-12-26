@@ -33,8 +33,8 @@ selected native association, bounded repair and independently fenced result read
 Neither source presence nor a compiler result is native product acceptance or a freeze. Existing positive native
 outcomes remain required when the complete producer topology fits the contract.
 
-The authorities are [owner predicates](../../../../docs/library-owner-queries.md), the [Members GET
-exception](../../../../docs/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
+The authorities are [owner predicates](../../../../docs/library/owner-queries.md), the [Members GET
+exception](../../../../docs/library/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
 and [deletion](../../../../docs/deletion.md). Their numeric ceilings are authoritative; the numbers in acceptance
 examples instantiate them rather than introduce tunable constants. Reservation metadata establishes no owner-query
 execution, canonical readiness or partitioned identity.
@@ -53,7 +53,7 @@ APIs and real Access. Fresh deletion forwards once to the actual
 native Auth and real owner Persona. Its registered test client includes mounted-action and actual
 [LIFECYCLE_ACTIONS](../access/lifecycle.ts) scopes, so ordinary fixture people consent legitimately to account
 deletion. No local approval/deletion protocol or second Auth/kernel executor is introduced. Native authentication
-and suspension follow the [viewer admission authority](../../../../docs/library-owner-queries.md#viewer-self-binding-and-admission)
+and suspension follow the [viewer admission authority](../../../../docs/library/owner-queries.md#viewer-self-binding-and-admission)
 and [actual verifier](../access/authenticate.ts).
 
 ## Local API and authority

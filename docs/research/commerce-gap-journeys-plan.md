@@ -2,9 +2,9 @@
 
 This plan assigns the Commerce-owned findings in the [page/API/render audit](page-needs-api-render-audit.md),
 [component comparison](web-component-parity.md) and [platform coverage report](api-first-platform-coverage.md).
-Commerce includes Library: the [Goal index](../goals/README.md) and [Library Goal](../goals/library.md#scope)
+Commerce includes Library: the [Goal index](../areas/README.md) and [Library Goal](../areas/library.md#scope)
 retain one manager, with separate behavior authorities. Payment and entitlement behavior remains in the
-[Commerce Goal](../goals/commerce.md).
+[Commerce Goal](../areas/commerce.md).
 
 Decision: retain the existing running and integrated journey assignments for every Commerce-owned finding below;
 create no duplicate continuation brief.
@@ -35,8 +35,8 @@ Creator-sale destination **I07** is assigned to Web. **I05** progress columns an
 also Web findings; their Library location does not transfer their ownership or justify parallel interfaces.
 Content's rating producer remains Content-owned even where A05 consumes it.
 
-The Library native owners remain [personal facts and Collections](../library-and-collections.md),
-[personal score ordering](../library-personal-score-order.md) and the
+The Library native owners remain [personal facts and Collections](../library/README.md),
+[personal score ordering](../library/personal-score-order.md) and the
 [Library implementation inventory](../../services/kernel/src/library/README.md). This plan does not replace
 their API, disclosure or lifecycle contracts.
 
@@ -74,11 +74,11 @@ Letterboxd sections are manifestations of ranks 1, 2 and 7, not additional indep
 archive/export assignments also retain their own formats and recovery consumers: provider evidence in V4 stays
 inert where recovery is unsupported, while V1/V2/V3 meaning remains unchanged.
 
-The relevant behavior authorities are [entry annotations](../library-entry-annotations.md),
-[entry provenance](../library-entry-provenance.md), [VNDB import](../library-import-vndb.md),
-[Bangumi import](../library-import-bangumi.md), [Episode progress](../library-episode-progress.md),
-[independent measures](../library-progress-measures.md), [private diary](../library-consumption-diary.md)
-and [consumption statistics](../library-consumption-statistics.md).
+The relevant behavior authorities are [entry annotations](../library/entry-annotations.md),
+[entry provenance](../library/entry-provenance.md), [VNDB import](../library/import-vndb.md),
+[Bangumi import](../library/import-bangumi.md), [Episode progress](../library/episode-progress.md),
+[independent measures](../library/progress-measures.md), [private diary](../library/consumption-diary.md)
+and [consumption statistics](../library/consumption-statistics.md).
 
 ### Ownership and scope exclusions in the same report
 

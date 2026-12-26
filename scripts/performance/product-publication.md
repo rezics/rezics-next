@@ -72,7 +72,7 @@ uses digests for input files, Book, receipt, birth evidence and publisher target
   measure observation age from the receipt statement and the client acknowledgement, when available.
   They cannot date settlement or prove the physical alias, engine document version or continuous readiness.
 * **Guests.** Check the original ID, exact title, current Search match evidence and an `as_of` from the attempt
-  through observation. The [15-second window](../../docs/goals/search.capabilities.md#freshness-and-recovery)
+  through observation. The [15-second window](../../docs/areas/search.capabilities.md#freshness-and-recovery)
   starts at original dispatch and includes any time spent waiting for the audit.
   A late positive observation cannot establish when the Book first appeared. Missing results and HTTP failures
   describe that one read. The new Book has no filter facts, so this check
