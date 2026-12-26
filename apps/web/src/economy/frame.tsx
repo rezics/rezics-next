@@ -85,7 +85,6 @@ export function EconomyFrame({
               <a
                 key={page}
                 className="inline-flex ui-control items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
-                aria-current={current === page ? 'page' : undefined}
                 href={economyHref(
                   locale,
                   page === 'wallet' || page === 'inventory'
@@ -94,7 +93,7 @@ export function EconomyFrame({
                 )}
               >
                 {current === page && <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
-                {labels[page]()}
+                {current === page ? m.economy_overview({ page: labels[page]() }) : labels[page]()}
               </a>
             ))}
           </nav>

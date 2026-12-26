@@ -3938,6 +3938,7 @@
   "economy_order_lots_left": "Lots non exécutés",
   "economy_order_remaining": "Lots non exécutés : {remaining} sur {total}",
   "economy_order_title": "{side} · Ordre n° {sequence}",
+  "economy_overview": "{page} · Vue d’ensemble",
   "economy_owned_item_id": "ID de l’objet en votre possession",
   "economy_pair": "{base} / {quote}",
   "economy_partially_filled": "Partiellement exécuté",

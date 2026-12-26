@@ -3938,6 +3938,7 @@
   "economy_order_lots_left": "Offene Lose",
   "economy_order_remaining": "{remaining} von {total} Losen offen",
   "economy_order_title": "Order Nr. {sequence} · {side}",
+  "economy_overview": "{page} – Übersicht",
   "economy_owned_item_id": "ID des eigenen Artikels",
   "economy_pair": "{base} / {quote}",
   "economy_partially_filled": "Teilweise ausgeführt",

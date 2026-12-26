@@ -224,7 +224,7 @@ export const SellerLifecycle: Story = {
     const initial = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
     await expect(initial.getByText(shortenIdentifier(sellerAuctionId))).toBeInTheDocument();
     const navigation = within(canvas.getByRole('navigation', { name: m.economy_navigation() }));
-    await userEvent.click(navigation.getByRole('link', { name: m.economy_auctions() }));
+    await userEvent.click(navigation.getByRole('link', { name: m.economy_overview({ page: m.economy_auctions() }) }));
     await waitFor(() => expect(canvas.queryByRole('region', { name: m.economy_auction_detail() })).toBeNull());
     const receipts = within(await canvas.findByRole('region', { name: m.economy_auction_mine() }));
     const auction = receipts.getByRole('link', { name: /Winter light/ });

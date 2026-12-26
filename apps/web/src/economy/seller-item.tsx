@@ -26,19 +26,21 @@ const listingStatus = {
 function ListingFacts({ listing, locale }: { listing: Listing; locale: string }) {
   return (
     <div className="space-y-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="font-medium">{listingStatus[listing.status]()}</p>
-        <strong className="tabular-nums">{assetAmount(locale, listing, listing.amount)}</strong>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+          <span>{listingStatus[listing.status]()}</span>
+          <ResourceIdentifier value={listing.listingId} label={m.economy_listing_id()} locale={locale} />
+        </p>
+        <strong className="ms-auto min-w-0 text-end tabular-nums">
+          {assetAmount(locale, listing, listing.amount)}
+        </strong>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-        {listing.status === 'open' && (
-          <span>
-            {m.economy_expires_at()} ·{' '}
-            <EconomyTime time={new Date(Number(listing.expiresAt)).toISOString()} locale={locale} />
-          </span>
-        )}
-        <ResourceIdentifier value={listing.listingId} label={m.economy_listing_id()} locale={locale} />
-      </div>
+      {listing.status === 'open' && (
+        <p className="text-sm text-muted-foreground">
+          {m.economy_expires_at()} ·{' '}
+          <EconomyTime time={new Date(Number(listing.expiresAt)).toISOString()} locale={locale} />
+        </p>
+      )}
     </div>
   );
 }

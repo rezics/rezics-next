@@ -3938,6 +3938,7 @@
   "economy_order_lots_left": "未成交手数",
   "economy_order_remaining": "共 {total} 手，剩余 {remaining} 手未成交",
   "economy_order_title": "{side}委托 #{sequence}",
+  "economy_overview": "{page}总览",
   "economy_owned_item_id": "你持有的物品 ID",
   "economy_pair": "{base}／{quote}",
   "economy_partially_filled": "部分成交",

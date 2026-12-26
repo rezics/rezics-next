@@ -3938,6 +3938,7 @@
   "economy_order_lots_left": "Unfilled lots",
   "economy_order_remaining": "{remaining} of {total} lots unfilled",
   "economy_order_title": "{side} order #{sequence}",
+  "economy_overview": "{page} overview",
   "economy_owned_item_id": "Owned item ID",
   "economy_pair": "{base} / {quote}",
   "economy_partially_filled": "Partially filled",

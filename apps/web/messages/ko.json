@@ -3938,6 +3938,7 @@
   "economy_order_lots_left": "미체결 로트 수",
   "economy_order_remaining": "총 {total}로트 중 {remaining}로트 미체결",
   "economy_order_title": "{side} 주문 #{sequence}",
+  "economy_overview": "{page} 전체 보기",
   "economy_owned_item_id": "보유 아이템 ID",
   "economy_pair": "{base}/{quote}",
   "economy_partially_filled": "일부 체결",
