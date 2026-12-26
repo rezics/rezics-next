@@ -307,8 +307,9 @@ extra reads, lookup, refill or enrichment authority.
 
 ## Saved hosted Book chapters
 
-The unfiltered first shelf page previews the three newest saved chapters. Stack them on phones so a reader
-can compare books with the same chapter title. The heading links to Continue for multiple chapters or a
+The unfiltered first shelf page reads up to three recent saves. Below 48rem of section width, show the
+most recent readable one or the original work on a live return. Keep an unavailable notice when none
+can open. Wider shelves show all three together. The heading links to Continue for multiple chapters or a
 continuation, including a sparse first page. Omit an exhausted empty preview unless a deliberate retry needs
 feedback. Continue owns full paging. Neither requires tracked entries or a progress session. Lead with the
 current work title and show the saved chapter and language beneath it. If a work title is missing, show the
