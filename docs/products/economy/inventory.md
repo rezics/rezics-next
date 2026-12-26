@@ -23,7 +23,7 @@ Two items can refer to the same release. Compare the item IDs before choosing on
 | Cannot be sold | You still hold the item. Its rules prevent a sale. |
 
 For a sale, open the selected copy in Market, review the payment asset and price, then confirm the listing.
-Opening the form leaves the copy available. A listing reserves it. Cancellation releases an unsold copy.
+Opening the form leaves the copy available. A listing reserves it. After cancellation, wait for the reservation to clear before listing the copy again.
 After delivery, the buyer holds that same item ID. The seller keeps the trade receipt.
 
 ## Check quantities

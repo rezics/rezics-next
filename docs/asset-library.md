@@ -94,7 +94,7 @@ organizes releases. It never proves use in a build.
 | Role | Visibility and actions |
 | --- | --- |
 | Organization owner | Manages the whole workspace and its members' assignments |
-| Editor | Reads the inventory and its notes and edits organization metadata |
+| Editor | Reads workspace assets and notes and edits organization metadata |
 | Member | Sees only assigned releases, their terms, files, tags, draft graph and their assigned project |
 
 An owner grants editor status to a current member. Assign a seat to one member on one named project,

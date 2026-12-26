@@ -26,5 +26,6 @@ check the proceeds in [Wallet](wallet.md).
 ## Bid at auction
 
 Review the closing time, opening price and payment unit. Bids are private. You can
-raise an accepted bid but cannot withdraw it. Your bid stays reserved through close. The same copy cannot back both an
-auction and a fixed-price offer. Follow the auction result before making a new bid.
+raise an accepted bid but cannot withdraw it. Your bid stays reserved through close.
+The same copy cannot back both an auction and a fixed-price offer. Follow the auction
+result before making a new bid.

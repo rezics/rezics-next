@@ -132,7 +132,8 @@ as an editable statement. The file describes the displayed title, Subject identi
 and localized label. It grants no live access. Consumers cannot infer a profile pin or permission to import,
 rate, follow or change anything. Account identity, notes, progress and history stay out of this file.
 
-Decision: Copy conflict adoption keeps the incoming server Copy as inventory readback and the clean baseline; only the dirty draft merges local edits, and its next save uses the incoming revision.
+On a Copy conflict, the list and the clean baseline take the incoming server record. Only the draft merges
+local edits. Its next save uses the incoming revision.
 
 Personal notes and priority remain owner-local and revisioned; import evidence does not overwrite them without
 explicit review. Copies remain separate holdings with their own status, revision and accepted kind. Optional
@@ -162,7 +163,7 @@ with no personal Library facts. The shop supplies both ownership and active list
 shown alongside a label is an estimate at the displayed time. Review the Wallet quote for promotions, codes,
 membership and final cost. A purchase or refund leaves personal wishes and Copies unchanged.
 
-Use [private workspaces](asset-library.md) for personal drafts, organization inventory, internal
+Use [private workspaces](asset-library.md) for personal drafts, team assets, internal
 files and project seats. Keep the [local index](../packages/distribution/LOCAL.md) on the device
 that holds the files. Neither action publishes a Catalogue Subject.
 
@@ -630,8 +631,8 @@ cannot establish historical admission or replace the private detail's per-field 
 Until whole-Kernel declaration emission publishes Copy list filterOptions, condition write/detail fields and
 `copy-loans`, `@rezics/client` overlays those mounted contracts and yields when the generated envelopes exist.
 Kernel personal-routes already emit `copy-loans`; the client overlay is a no-op for that envelope. Web
-uses only those official types. Independent media and packaging controls, inventory comparison of recorded
-condition, Copy-editor loan commands and `/library/loans` are installed on that overlay. Inventory filter controls
+uses only those official types. Independent media and packaging controls, comparison of recorded
+condition, Copy-editor loan commands and `/library/loans` are installed on that overlay. Copy filters
 appear when native `filterOptions` decode or the address already carries kind or status.
 Native, growth, browser and
 promoted acceptance remain with the controller.
@@ -972,7 +973,7 @@ and visibly announces that it restarted at page one.
 Decision: FULL Copies preserves each native copy row and its existing `subject` summary, and adds per-copy `context` with the current bounded Semantic facts; only a completeness-aware disclosed `schema:exampleOfWork` result may identify a work/edition association, dates retain their native calendar granularity, and context grants no copy action. Until Semantic supplies that result, the association is `unsupported` and the 65,536-byte context budget refuses the rich page as `unavailable` without truncating identities.
 Detail/edit return and page recovery keep that subject. Decision: changed drafts prompt before closure or internal
 navigation; an unresolved command allows only Stay until its exact intent resolves.
-An empty Edition inventory carries its admitted exact Subject summary into the fixed Copy draft. A successful create
+An empty list of Edition copies carries its admitted exact Subject summary into the fixed Copy draft. A successful create
 keeps that summary on the new row when the receipt matches the selected Edition. A receipt for a different
 canonical Edition still confirms the save. A withdrawn Edition supplies neither a title nor create choices.
 Decision: The received private Copies page compares at most four exact IDs and observed revisions, in native page
