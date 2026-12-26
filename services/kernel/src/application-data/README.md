@@ -155,3 +155,49 @@ installed product. There is no per-device history table or unbounded append-only
 independent editions, replay, cursor stability, quota and deletion. [Contract scenarios](../../test/application-data/contract.test.ts)
 cover the portable shapes. [Client scenarios](../../../../packages/client/tests/application-data.test.ts)
 cover transport, retry boundaries and malformed responses.
+
+The Gamebook counts below cover product statements after [admission](routes.ts). Reads check the
+account and read grant before loading progress. A separate grant determines write advice. Commands
+also incur authorization, receipt and event work. The Website reads the saved page after an
+accepted move, including after replaying a receipt.
+
+### List interactive editions
+
+- **Touches** include namespace counters and the reader's [heads in change order](gamebook-list.sql).
+- **Bound** is two statements. Read eight summaries and one lookahead head. A continuation starts
+  strictly below the last returned change. Summaries omit visits, option IDs and names.
+- **Growth check** compares the first and second windows while adding pages to this edition,
+  to another edition and to other accounts. Pages must not displace the requested heads.
+
+### Resume an edition or read an earlier visit
+
+- **Touches** include the head, at most one page of eight visits and the [latest edition](gamebook-latest.sql)
+  of this catalogue. Each [point read](store.ts) also seeks the namespace generation.
+- **Bound** is three statements at the opening and five elsewhere. A step past the end stops
+  after reading the head. No outline or other page is needed to resolve a visit.
+- **Growth check** compares an empty slot, a deep page and a missing catalogue. Adding pages
+  to a sibling edition must not cause a scan through its story.
+
+### Look up confirmed Atlas choices
+
+- **Touches** include the current head and [option matches](gamebook-choice-hints.sql) in this edition.
+  A placement-specific key must match both the option and the chapter on the current path.
+- **Bound** is two statements for an empty route or stale revision and three for a live route.
+  Request at most 24 keys. The head holds at most 32,768 ancestry flags. Only candidate pages
+  need individual option checks. No visit or chapter body leaves Kernel through this operation.
+- **Growth check** separates a missing option, one seen only by other readers or in another
+  edition, a rare occurrence and a repeated choice. Compare rows and buffers as each history grows.
+
+### Change or erase private progress
+
+- **Touches** include the locked namespace, head and any appended pages. Rewinding to an
+  ancestor truncates the active path. Switching to an abandoned visit can read its
+  [parent numbers](gamebook-ancestors.sql). [Erasure](gamebook-erase.sql) frees only this edition.
+- **Bound** is six product statements per changed record, including the generation read, point
+  read, account lock, namespace lock, revision recheck and write. A marker or revisit changes
+  one head. A move also changes one page. Importing 128 visits can touch 17 pages across an
+  unaligned boundary. Restoring another branch adds at most one ancestry query. Erasure takes
+  five statements and removes at most the namespace's 4,096 records, including the head.
+- **Growth check** compares short and deep returns, erasing a small sibling and erasing the
+  growing history. The [transaction scenarios](../../test/application-data/native.test.ts)
+  cover denied writes, interleaving, quota rollback, replay and stale writes after deletion.
