@@ -24,6 +24,15 @@ master password. Every request needs fresh verification.
   password saving. On macOS, save website passwords in Vault. Password requests need
   an explicit HTTPS URL. The extension declines a domain-only password suggestion.
 
+## Save a website password
+
+When Android or iOS offers to save a password, check the website and username. Choose
+**Update password** beside an exact private match or choose **New login** to keep a separate
+account. Compare IDs when names repeat. Updating changes only that password and keeps its
+history. Vault skips an unchanged password. For shared items, conflicting versions or
+emergency access, review the change with its readers in the manager. Open Vault to publish
+pending changes after saving.
+
 ## Register and use a passkey
 
 1. Open account security on the website and choose to create a passkey.

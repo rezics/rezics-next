@@ -38,6 +38,7 @@ function Account({
       <span className="text-xs text-muted-foreground">
         <bdi>{choice.vaultName}</bdi>
         {choice.shared ? ' · Shared' : ''}
+        {choice.update ? ' · Update password' : request.kind === 'save' && !choice.creating ? ' · Add password' : ''}
         {!detail && ambiguous && (
           <>
             {' '}
@@ -79,7 +80,7 @@ export function ProviderReview({ client, request, active, finish, system, verify
   const title = useRef<HTMLHeadingElement>(null);
   const name = requestUser(request);
   const saving = !!name;
-  const action = actions[request.kind];
+  const action = choice?.update ? 'Update password' : actions[request.kind];
   useEffect(() => {
     title.current?.focus();
   }, [selected, state.locked]);
@@ -203,9 +204,11 @@ export function ProviderReview({ client, request, active, finish, system, verify
               ? 'The website receives a signed response. Your private key stays in Vault.'
               : request.kind === 'create'
                 ? 'Vault saves this passkey privately. The website receives its public key.'
-                : request.kind === 'save'
-                  ? 'Save a separate password. Existing passwords stay unchanged.'
-                  : 'The website will receive this username and password.'}
+                : choice.update
+                  ? 'Replace this saved password. Its earlier versions remain in Vault history.'
+                  : request.kind === 'save'
+                    ? 'Save a separate password. Existing passwords stay unchanged.'
+                    : 'The website will receive this username and password.'}
           </p>
           {system && saving && (
             <p className="text-sm text-muted-foreground">Open Vault after saving to sync with your other devices.</p>

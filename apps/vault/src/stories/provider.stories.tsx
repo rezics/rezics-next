@@ -4,8 +4,8 @@ import type { Meta } from '@storybook/react-vite';
 import { ProviderReview } from '../provider-review';
 import { previewClient } from './fixture';
 
-function Request({ save }: { save: boolean }) {
-  const [client] = useState(() => previewClient(save ? 'identicalAccounts' : 'similar'));
+function Request({ save, update }: { save: boolean; update?: boolean }) {
+  const [client] = useState(() => previewClient(save || update ? 'identicalAccounts' : 'similar'));
   const [result, done] = useState('');
   const [registered, setRegistered] = useState(false);
   const origin = 'https://mail.example.invalid';
@@ -27,25 +27,28 @@ function Request({ save }: { save: boolean }) {
     );
   return (
     <ProviderReview
+      system={update}
       request={
-        registered
-          ? {
-              kind: 'get',
-              origin: 'https://accounts.example.invalid',
-              rpId: 'example.invalid',
-              ids: [],
-              data: { challenge: 'AgMEBQYHCAkKCwwNDg8QEQ' },
-            }
-          : save
+        update
+          ? { kind: 'save', origin, username: 'mina@example.invalid', password: 'fictional-replacement' }
+          : registered
             ? {
-                kind: 'create',
-                origin,
+                kind: 'get',
+                origin: 'https://accounts.example.invalid',
                 rpId: 'example.invalid',
-                user: { id: 'AQID', name: 'mina@example.invalid' },
                 ids: [],
-                data: { challenge: 'AQIDBAUGBwgJCgsMDQ4PEA' },
+                data: { challenge: 'AgMEBQYHCAkKCwwNDg8QEQ' },
               }
-            : { kind: 'password', origin }
+            : save
+              ? {
+                  kind: 'create',
+                  origin,
+                  rpId: 'example.invalid',
+                  user: { id: 'AQID', name: 'mina@example.invalid' },
+                  ids: [],
+                  data: { challenge: 'AQIDBAUGBwgJCgsMDQ4PEA' },
+                }
+              : { kind: 'password', origin }
       }
       client={client}
       active={() => true}
@@ -57,3 +60,4 @@ function Request({ save }: { save: boolean }) {
 export default { title: 'Items/Credential provider', component: Request } satisfies Meta<typeof Request>;
 export const RegisterPasskey = { args: { save: true } };
 export const FillPassword = { args: { save: false } };
+export const UpdatePassword = { args: { save: false, update: true } };

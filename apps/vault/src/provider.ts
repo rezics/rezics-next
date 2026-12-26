@@ -2,7 +2,7 @@ import type { Client, Content, Edit, Entry, State, View } from '@rezics/vault';
 import { checkOrigin, registerPasskey, type PasskeyRequest } from '@rezics/vault/passkey';
 import { group, itemAudience, writable } from './model';
 import { blocked } from './site-exceptions';
-import { logins, matchesLogin } from './site-logins';
+import { logins, matchesLogin, type Login } from './site-logins';
 import { origin } from './site-origin';
 
 export type CredentialRequest =
@@ -26,6 +26,7 @@ export type Choice = {
   creating?: boolean;
   shared?: number;
   site?: string;
+  update?: Login;
 };
 
 function readable(view: View, profile: string, row: Entry) {
@@ -79,6 +80,18 @@ export function choices(state: State, request: CredentialRequest): Choice[] {
   }
   if (excluded(state, request)) return [];
   const results: Choice[] = [];
+  const updates = new Map<string, Login[]>();
+  if (request.kind === 'save') {
+    // Reuse the fill matcher. A website password save may replace only an
+    // explicitly chosen, private credential for this exact account and origin.
+    for (const login of logins(state, request.origin)) {
+      if (login.username !== request.username || login.readOnly || login.audience.readers || login.audience.standby)
+        continue;
+      const list = updates.get(login.vaultId) ?? [];
+      list.push(login);
+      updates.set(login.vaultId, list);
+    }
+  }
   for (const view of state.vaults) {
     const d = view.directory;
     const create = request.kind !== 'get';
@@ -89,6 +102,20 @@ export function choices(state: State, request: CredentialRequest): Choice[] {
         [...d.members, ...(d.standby ?? [])].some((m) => m.id !== profile && m.item === null))
     )
       continue;
+    const replacing = new Set<string>();
+    for (const login of updates.get(d.id) ?? []) {
+      if (login.account) replacing.add(login.account);
+      results.push({
+        key: login.id,
+        vault: login.vaultId,
+        vaultName: login.vault,
+        title: login.title,
+        username: login.username,
+        item: login.item,
+        revision: login.revision,
+        update: login,
+      });
+    }
     function option(title: string, username: string, row?: Entry) {
       const audience = row && itemAudience(view, profile!, row.item);
       results.push({
@@ -118,7 +145,7 @@ export function choices(state: State, request: CredentialRequest): Choice[] {
         )
           continue;
         option(title, username, row);
-      } else if (name && kind === 'login' && username === name) {
+      } else if (name && kind === 'login' && username === name && !replacing.has(row.item)) {
         const site = origin(url);
         if (!site || blocked(state, site)) continue;
         if (site !== request.origin) {
@@ -180,11 +207,24 @@ export async function approve(client: Client, request: CredentialRequest, select
   let response: object;
   if (request.kind === 'save') {
     if (!request.password) throw expired();
-    edits.push({
-      item: crypto.randomUUID(),
-      parents: [],
-      value: { ...base, kind: 'password', secret: request.password, account },
-    });
+    if (choice.update) {
+      const login = choice.update;
+      const [entry] = await client.entries(login.vaultId, [login.revision]);
+      if (!matchesLogin(entry, login, request.origin)) throw expired();
+      await current();
+      if (entry.value.secret === request.password) return { saved: true };
+      edits.push({
+        item: entry.item,
+        parents: [entry.id],
+        value: { ...entry.value, secret: request.password },
+      });
+    } else {
+      edits.push({
+        item: crypto.randomUUID(),
+        parents: [],
+        value: { ...base, kind: 'password', secret: request.password, account },
+      });
+    }
     response = { saved: true };
   } else {
     const registration = await registerPasskey(request);
@@ -209,7 +249,8 @@ export async function approve(client: Client, request: CredentialRequest, select
       return (
         rows.length === 1 &&
         e &&
-        !e.parents.length &&
+        e.parents.length === edit.parents.length &&
+        e.parents.every((id, i) => id === edit.parents[i]) &&
         readable(saved, client.snapshot().profileId!, e) &&
         e.value.kind === edit.value.kind &&
         e.value.account === edit.value.account &&
