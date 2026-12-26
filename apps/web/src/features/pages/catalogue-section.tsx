@@ -19,6 +19,7 @@ export type CatalogueListProps = {
   locale: string;
   hostHref: string;
   directory?: boolean;
+  showSearch?: boolean;
 };
 
 /** The public list definitions belong to Home, even when another page hosts them. */
@@ -28,6 +29,7 @@ export function CatalogueSection({
   locale,
   hostHref,
   directory = false,
+  showSearch = !directory,
 }: CatalogueListProps & { Content: ComponentType<CatalogueContentProps> }) {
   const o = { locale: locale as never };
   const page = result?.kind === 'page' ? result.page : undefined;
@@ -38,7 +40,7 @@ export function CatalogueSection({
     ) ?? [];
   const router = useRouter({ warn: false });
   const region = useRef<HTMLElement>(null);
-  const actions = 'a[data-slot="see-all"][href], a[data-slot="next-page"][href]';
+  const actions = 'a[data-slot="see-all"][href], a[data-slot="next-page"][href], a[data-slot="retry"][href]';
   useLayoutEffect(() => {
     const root = region.current;
     if (!router || !root || !page) return;
@@ -82,13 +84,19 @@ export function CatalogueSection({
           className="space-y-2"
         >
           {failure ? (
-            <PageReadState key={JSON.stringify(failure)} failure={failure} locale={locale} href={hostHref} />
+            <PageReadState
+              key={JSON.stringify(failure)}
+              failure={failure}
+              locale={locale}
+              href={hostHref}
+              label={m.home_catalogue_retry_host({}, o)}
+            />
           ) : result?.kind === 'missing' ? (
             <p>{m.not_found_heading({}, o)}</p>
           ) : null}
         </div>
       )}
-      {!directory && (
+      {showSearch && (
         <a
           href={searchPageHref(locale)}
           className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"

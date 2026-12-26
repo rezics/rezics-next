@@ -73,7 +73,7 @@ export function sourceLabel(kind: SourceKind) {
     case 'channels':
       return m.feeds_channels();
     case 'books':
-      return m.rw_home_books();
+      return m.feeds_books();
     case 'authors':
       return m.feeds_authors();
     case 'studios':

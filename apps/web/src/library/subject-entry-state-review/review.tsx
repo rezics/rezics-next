@@ -32,7 +32,7 @@ export function SubjectEntryTrigger({
 }: ComponentProps<typeof SelectTrigger> & {
   bookLayout: boolean;
   withReader?: boolean;
-  guest?: { returnTo: string; target: string };
+  guest?: { returnTo: string; target: string; editionFacts?: string[] | undefined };
 }) {
   const className = bookLayout
     ? cn(
@@ -47,7 +47,16 @@ export function SubjectEntryTrigger({
     return (
       <AccountActionDialog
         returnTo={guest.returnTo}
-        action={{ label: m.library_subject_sign_in(), target: guest.target }}
+        action={{
+          label: guest.editionFacts ? m.library_edition_guest_title() : m.library_subject_sign_in(),
+          target: guest.target,
+          detail: guest.editionFacts && (
+            <>
+              <span className="block text-balance">{guest.editionFacts.join(' · ')}</span>
+              <span className="mt-3 block">{m.library_edition_guest_hint()}</span>
+            </>
+          ),
+        }}
         trigger={
           <Button
             type="button"
@@ -152,6 +161,7 @@ function LibraryStateSelect({
   draft,
   stateOptions,
   manageLabel,
+  placeholder,
   audience,
   onChoose,
   control,
@@ -166,6 +176,7 @@ function LibraryStateSelect({
   draft: ReviewedEntryState | null;
   stateOptions: readonly LibraryStateChoice[];
   manageLabel: string | undefined;
+  placeholder?: string | undefined;
   audience?: RecordAudience | undefined;
   onChoose: (value: string, audience?: RecordAudience) => void;
   control: Ref<HTMLButtonElement>;
@@ -231,7 +242,7 @@ function LibraryStateSelect({
             className={
               bookLayout ? 'min-w-0 flex-initial max-w-[calc(100%-1.5rem)] justify-center text-center' : undefined
             }
-            placeholder={m.library_subject_add()}
+            placeholder={placeholder ?? m.library_subject_add()}
           />
         </SubjectEntryTrigger>
         <SelectContent
@@ -350,6 +361,7 @@ function EntryStateEditor({
   onManage,
   onDismissConflict,
 }: Props) {
+  const firstEdition = mode === 'save' && subject.type === 'bf:Instance' && !entry;
   const preference = useRecordDefault('state');
   const [firstAudience, setFirstAudience] = useState<RecordAudience | null>(null);
   if (entry && firstAudience !== null) setFirstAudience(null);
@@ -404,6 +416,12 @@ function EntryStateEditor({
     focus.current = null;
     setSaving(false);
   }
+
+  // After a successful recheck the retry button is gone. Keep an existing focus, including the arrival heading.
+  useLayoutEffect(() => {
+    if (firstEdition && !locked && document.activeElement === document.body)
+      control.current?.focus({ preventScroll: true });
+  }, [firstEdition, locked]);
 
   useLayoutEffect(() => {
     if (!focus.current || busy || saving) return;
@@ -520,9 +538,11 @@ function EntryStateEditor({
       {busy || saving ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
       {(draft?.audience ?? savedAudience) === 'public'
         ? m.library_subject_entry_save_public()
-        : mode === 'save'
-          ? m.library_entry_review_save()
-          : m.library_entry_management_save()}
+        : firstEdition
+          ? m.library_edition_confirm()
+          : mode === 'save'
+            ? m.library_entry_review_save()
+            : m.library_entry_management_save()}
     </Button>
   );
 
@@ -544,7 +564,11 @@ function EntryStateEditor({
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
               <dt className="text-muted-foreground">{m.library_entry_review_received()}</dt>
               <dd className="m-0 min-w-0">
-                <ReceivedValue entry={draft.basis} label={receivedLabel} />
+                {firstEdition ? (
+                  m.library_edition_absent()
+                ) : (
+                  <ReceivedValue entry={draft.basis} label={receivedLabel} />
+                )}
               </dd>
             </div>
             <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-1">
@@ -572,6 +596,9 @@ function EntryStateEditor({
               <dd className="m-0 min-w-0">{audienceField}</dd>
             </div>
           </dl>
+          {firstEdition && draft.state === 'in_progress' && (
+            <p className="text-sm text-muted-foreground">{m.library_edition_follow_hint()}</p>
+          )}
           <div className="mt-4 flex min-w-0 flex-wrap items-center gap-2">
             {saveButton}
             {discardButton}
@@ -579,7 +606,9 @@ function EntryStateEditor({
         </section>
       ) : (
         <>
+          {firstEdition && !draft && <p className="text-sm text-muted-foreground">{m.library_edition_review_hint()}</p>}
           <LibraryStateSelect
+            placeholder={firstEdition ? m.library_goodreads_choose_state() : undefined}
             bookLayout={bookLayout && mode !== 'manage'}
             withReader={withReader}
             progressAction={progressAction}

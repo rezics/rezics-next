@@ -103,6 +103,7 @@ export function SubjectFrame({
   geographyZone,
   realm,
   returnTo,
+  navigationOwnsReturn,
   context,
   navigation,
   library,
@@ -131,6 +132,8 @@ export function SubjectFrame({
   geographyZone?: string | undefined;
   realm?: string | undefined;
   returnTo?: string | undefined;
+  /** A companion page can already name the issuing shelf while the title still carries that return. */
+  navigationOwnsReturn?: boolean;
   /** A companion review route may select a Context independently of its public overview read. */
   context?: string | undefined;
 }) {
@@ -419,7 +422,7 @@ export function SubjectFrame({
         </div>
       </details>
       {navigation}
-      {returnTo && !collectionVisit ? (
+      {returnTo && !collectionVisit && !navigationOwnsReturn ? (
         <a
           href={returnTo}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}

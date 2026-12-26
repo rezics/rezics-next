@@ -73,6 +73,7 @@ export function assertSamePageContext(first: SubjectPageData, final: SubjectPage
     page.context?.population.kind ?? 'global',
     page.context?.population.kind === 'realm' ? page.context.population.id : null,
     page.context?.population.kind === 'realm' ? page.context.population.title : null,
+    page.context?.population.kind === 'realm' ? page.context.population.address : null,
   ];
   if (first.subject !== final.subject || JSON.stringify(selection(first)) !== JSON.stringify(selection(final)))
     throw new PageReadError('dependency_unavailable', 503);

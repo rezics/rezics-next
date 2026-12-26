@@ -9,6 +9,7 @@ import {
 } from '../command/command.ts';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import realmRows from '../content/community-presentation-realms.sql';
 import { readPartition } from '../partition/partition.ts';
 import type { AccessCheck, AccessClient, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -23,6 +24,7 @@ import {
   subjectReadEligibility,
 } from './domain-ports.ts';
 import { readAdoptedRealm } from './publication.ts';
+import { readActiveRealmAddressClaims } from './realm-address.ts';
 import { allowRealmRead } from './realm-read.ts';
 import type { RealmDependencies } from './realm.ts';
 
@@ -47,7 +49,7 @@ type VisibleConfiguration = Readonly<{
   withheld: boolean;
 }>;
 
-type RealmEntry = Readonly<{ id: string; title: string; official: boolean; includeInFeed: boolean }>;
+type RealmEntry = Readonly<{ id: string; title: string; address?: string; official: boolean; includeInFeed: boolean }>;
 
 const emptyConfiguration: Configuration = { revision: null, sourceRealmIds: [], officialRealmId: null };
 
@@ -201,7 +203,20 @@ export async function listSubjectCommunityRealms(
     );
     const configured = configuredIds(config).filter((id) => id > after);
     const keys = [...new Set([...rows.map(({ realmId }) => realmId), ...configured])].sort().slice(0, scan + 1);
-    return { keys, config, epoch: home.epoch };
+    // Batch the same bounded candidate window. Only a matching, subsequently admitted
+    // Realm head can disclose one of these addresses. The spare cursor key is never hydrated.
+    const candidates = keys.slice(0, scan).map((id) => ({ id, route: routeOf(id) }));
+    const heads = candidates.length ? await realmRows.run(client, { keys: JSON.stringify(candidates) }) : [];
+    const targets = heads.flatMap((row) => (row.address ? [{ realmId: row.realm_id, address: row.address }] : []));
+    const active = await readActiveRealmAddressClaims(client, targets);
+    const addresses = new Map(
+      heads.flatMap((row) =>
+        row.address && active.has(JSON.stringify([row.realm_id, row.address]))
+          ? [[row.realm_id, { address: row.address, head: row.head_revision_id }] as const]
+          : [],
+      ),
+    );
+    return { keys, config, epoch: home.epoch, addresses };
   });
   const realms: RealmEntry[] = [];
   let last = 0;
@@ -212,9 +227,11 @@ export async function listSubjectCommunityRealms(
       async (realmId) => {
         const realm = await adopted(deps, key, context, realmId);
         if (!realm) return null;
+        const claim = selection.addresses.get(realmId);
         return {
           id: realmId,
           title: realm.title,
+          ...(claim?.head === realm.realmHead ? { address: claim.address } : {}),
           official: selection.config.officialRealmId === realmId,
           includeInFeed: selection.config.sourceRealmIds.includes(realmId),
         };

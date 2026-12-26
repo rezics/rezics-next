@@ -20,7 +20,9 @@ import {
 import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
 import { ownVoteReviewComparison, ownVoteScale, ownVoteSubjectLabel, ownVoteValue } from './presentation';
-import { isAdmittedVoteAction, validOwnVoteUnits, type OwnVoteIntent } from './intent';
+import { isAdmittedVoteAction, ownVoteControls, validOwnVoteUnits, type OwnVoteIntent } from './intent';
+import { OwnVoteQuestion } from './question';
+import { meaningExcerpt } from '../question-presentation';
 
 export type OwnVoteFeedback =
   | { kind: 'saving' | 'clearing' | 'reviewing' }
@@ -70,10 +72,9 @@ export function OwnVoteEditor({
   onReview: () => void;
 }) {
   const [confirmingClear, setConfirmingClear] = useState(false);
-  const editable =
-    isAdmittedVoteAction(entry, entry.actions, 'PUT') && isAdmittedVoteAction(entry, entry.actions, 'GET');
-  const canClear =
-    isAdmittedVoteAction(entry, entry.actions, 'DELETE') && isAdmittedVoteAction(entry, entry.actions, 'GET');
+  const cancelClear = useRef<HTMLButtonElement>(null);
+  const { editable, canClear } = ownVoteControls(entry);
+  const meaning = references.questions && entry.question.meaning;
   const id = useId();
   const helpId = `${id}-scale`;
   const field = useRef<HTMLInputElement>(null);
@@ -114,14 +115,19 @@ export function OwnVoteEditor({
       data-slot="own-vote-editor"
       aria-busy={busy}
     >
-      {entry.actions.state === 'retired' ? <p role="status">{m.library_my_ratings_retired()}</p> : null}
+      {meaning && meaningExcerpt(meaning) !== meaning && (
+        <p className="text-sm wrap-anywhere" dir="auto">
+          {meaning}
+        </p>
+      )}
+      {entry.actions.state === 'retired' && canClear ? <p role="status">{m.library_my_ratings_retired()}</p> : null}
       {entry.actions.state === 'unavailable' && entry.actions.reason === 'merged_source' ? (
         <p role="status">{m.library_my_ratings_merged()}</p>
       ) : null}
       {entry.actions.state === 'unavailable' && entry.actions.reason === 'identity_pending' ? (
         <p role="status">{m.library_my_ratings_identity_pending()}</p>
       ) : null}
-      {entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
+      {!editable && !canClear && (entry.actions.state !== 'unavailable' || entry.actions.reason === 'read_only') ? (
         <p role="status">{m.library_my_ratings_read_only()}</p>
       ) : null}
 
@@ -233,7 +239,7 @@ export function OwnVoteEditor({
       </ResourceDetails>
 
       <AlertDialog open={confirmingClear && canClear} onOpenChange={setConfirmingClear}>
-        <AlertDialogContent>
+        <AlertDialogContent initialFocus={cancelClear} className="max-h-[90dvh] overflow-y-auto">
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_my_ratings_confirm_clear_title()}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -242,16 +248,18 @@ export function OwnVoteEditor({
                 <VoteReference references={references} subject={entry.targetId} locale={locale} />
               </span>
               <span className="mb-2 block wrap-anywhere">
-                {entry.question.label}
-                <VoteReference references={references} question={entry.questionId} locale={locale} />
-                {' · '}
-                {ownVoteValue(entry, locale)} · {audienceLabel(entry.own.audience)}
+                <OwnVoteQuestion entry={entry} references={references} locale={locale} />
+                <span className="block">
+                  {ownVoteValue(entry, locale)} · {audienceLabel(entry.own.audience)}
+                </span>
               </span>
               {m.library_my_ratings_confirm_clear_text()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control">{m.action_cancel()}</AlertDialogCancel>
+            <AlertDialogCancel ref={cancelClear} className="ui-control">
+              {m.action_cancel()}
+            </AlertDialogCancel>
             <AlertDialogAction
               className="ui-control"
               onClick={(event) => {

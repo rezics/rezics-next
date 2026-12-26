@@ -94,6 +94,10 @@ characters. Copy and exact inspection preserve the full original value, includin
   in review. Preserve the distinguishing type and year, and use the returned preview when those also
   match. Keep this display context out of commands.
 - Arrow keys move through the results and Enter selects, as in the shadcn `combobox` it builds on. `multiple` keeps the chosen subjects listed below the search box, each with a remove button.
+- Use `inlineResults` when suggestions would cover the selection count or actions in a compact form.
+  The result list scrolls inside the form. Escape dismisses the suggestions before the containing dialog.
+  [Book interests](../../../apps/web/src/feeds/interest-picker.tsx) uses this layout to show a concept's
+  eligible tags and genres before the reader adds an interest. Other pickers open a popup by default.
 - `preserveSelectionOnSearch` keeps the single selection while the search text changes. Callers using it
   keep the committed object visible beside the query and provide a way to replace or remove it. Dismissing
   the search returns to that title. In multiple mode, the remove buttons return to the Tab order when the

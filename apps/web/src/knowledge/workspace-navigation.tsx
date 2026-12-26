@@ -17,6 +17,7 @@ import { ShellContextNavigation, useShellContextNavigationSelection } from '../s
 export function KnowledgeWorkspaceNavigation({
   address,
   title,
+  titleLabel,
   locale,
   binding,
   operations,
@@ -27,6 +28,7 @@ export function KnowledgeWorkspaceNavigation({
 }: {
   address: KnowledgePrivateAddress;
   title: string;
+  titleLabel: string;
   locale: string;
   binding: { viewer: string; csrfToken: string };
   operations: KnowledgePrivateOperations;
@@ -91,8 +93,9 @@ export function KnowledgeWorkspaceNavigation({
           <ArrowLeft aria-hidden className="size-4 shrink-0" />
           {m.knowledge_navigation_heading({}, options)}
         </Link>
-        <p id={titleId} className="line-clamp-3 min-w-0 px-2 text-sm font-semibold [overflow-wrap:anywhere]">
-          {title}
+        <p id={titleId} className="min-w-0 px-2 text-sm [overflow-wrap:anywhere]">
+          <span className="block text-xs text-muted-foreground">{titleLabel}</span>
+          <bdi className="line-clamp-3 font-semibold">{title}</bdi>
         </p>
         <Button
           type="button"

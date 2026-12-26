@@ -1853,6 +1853,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
             audience: t.Optional(recordAudience),
             revision: t.Optional(revision),
             incarnationId: t.Optional(incarnationId),
+            exactSubject: t.Optional(t.Literal(true)),
           },
           closed,
         ),

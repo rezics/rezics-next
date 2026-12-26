@@ -26,7 +26,7 @@ export const Unavailable: Story = {
   render: () => directory('invalid'),
 };
 
-async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }) {
+async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }, kind: string) {
   const canvas = within(canvasElement);
   const next = await canvas.findByRole('link', { name: m.library_next_page() });
   next.focus();
@@ -35,7 +35,8 @@ async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }
   await expect(previous).toBeVisible();
   await expect(canvas.getByText(m.library_following_page_empty())).toBeVisible();
   await expect(canvas.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
-  await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+  await expect(canvas.getByText(m.following_navigation_more({ kind }))).toBeVisible();
+  await expect(canvas.getByRole('link', { name: m.following_navigation_next_kind({ kind }) })).toBeVisible();
   const kinds = canvas.getByRole('navigation', { name: m.following_kind_label() });
   const picker = within(kinds).queryByRole('button', { expanded: false });
   if (picker) {
@@ -50,10 +51,10 @@ async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }
 
 export const PreviousAvailable: Story = {
   render: () => directory('subject'),
-  play: crossSparsePage,
+  play: (context) => crossSparsePage(context, m.following_kind_subject()),
 };
 
 export const SparseZoneContinuation: Story = {
   render: () => directory('zone'),
-  play: crossSparsePage,
+  play: (context) => crossSparsePage(context, m.following_kind_zone()),
 };

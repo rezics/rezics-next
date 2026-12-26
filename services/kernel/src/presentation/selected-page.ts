@@ -61,7 +61,7 @@ async function observeSelection(authority: Authority, realmId: string, subjectId
     subjectId,
     publicationId: binding.publicationId,
   });
-  return { evidence, title: result.title };
+  return { evidence, title: result.title, address: result.address };
 }
 
 /** Only a verified empty slot on a readable Realm can select Global. */
@@ -73,11 +73,14 @@ export async function selectPage(
   return authority.run(async () => {
     const selected = await observeSelection(authority, realmId, subject);
     if (!selected) throw unavailable();
-    const { evidence, title } = selected;
+    const { evidence, title, address } = selected;
     const context: SelectedContext =
       evidence.publicationId === null
         ? { id: GLOBAL_CONTEXT, population: { kind: 'global' } }
-        : { id: evidence.contextId, population: { kind: 'realm', id: realmId, title } };
+        : {
+            id: evidence.contextId,
+            population: { kind: 'realm', id: realmId, title, ...(address ? { address } : {}) },
+          };
     await contextAuthority(authority, context.id);
     return Object.freeze({ context, evidence });
   });
@@ -92,6 +95,7 @@ export async function guardSelectedPage(authority: Authority, selected: Selected
     await contextAuthority(authority, selected.context.id);
     if (
       !current ||
+      (selected.context.population.kind === 'realm' && current.address !== selected.context.population.address) ||
       current.evidence.realmId !== expected.realmId ||
       current.evidence.subjectId !== expected.subjectId ||
       current.evidence.contextId !== expected.contextId ||

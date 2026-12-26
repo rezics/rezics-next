@@ -8,14 +8,14 @@ import { collections, loadConfiguration, mutate, preview } from './api';
 import type { Loaded, Transport, Visibility, ZoneConfigureInput, ZoneConfigurationResponse } from './model';
 
 /** Contract-shaped fake API for isolated UI outcomes; it does not prove native authorization. */
-export function zoneEditorFixture() {
+export function zoneEditorFixture(visibility: Visibility = 'private') {
   const id = staticZoneHomeFake.zone.id;
   const authorization = 'Bearer current-zone-reader';
   let resource: ZoneConfigurationResponse = {
     zone: {
       ...structuredClone(staticZoneHomeFake.zone),
       revision: '900719925474099312345',
-      visibility: 'private',
+      visibility,
       ownerId: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99',
       deletedAt: null,
       restoreUntil: null,
