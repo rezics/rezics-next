@@ -1,4 +1,4 @@
-import { CatalogueLanguageInput } from './catalogue-name-fields';
+import { CatalogueLanguageInput, TermReplacement } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { SubjectTermsNavigationGuard } from './subject-terms-navigation';
@@ -25,9 +25,7 @@ import {
   FieldLegend,
   FieldSet,
 } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { SubjectEditHeading } from './subject-edit-layout';
@@ -970,15 +968,27 @@ function SubjectTermsPageLive({
   }
 
   function values(snapshot: TermsSnapshot, languages: string[]) {
+    const labels = {
+      labels: m.changes_name({}, options),
+      descriptions: m.changes_description({}, options),
+      aliases: m.changes_aliases({}, options),
+    };
     return (
       <dl className="flex min-w-0 flex-col gap-4 [overflow-wrap:anywhere]">
         {languages.map((tag) => (
           <div key={tag} className="flex min-w-0 flex-col gap-1">
-            <dt className="font-medium">{tag}</dt>
+            <dt className="font-medium">
+              {languageName(tag, locale) && <>{languageName(tag, locale)} </>}
+              <bdi className="text-sm text-muted-foreground">{tag}</bdi>
+            </dt>
             {termFields.map((field) => (
               <dd key={field} className="text-sm">
-                <span className="text-muted-foreground">{fieldLabel(field)}: </span>
-                <span lang={Object.hasOwn(snapshot.subject[field], tag) ? tag : locale} className="whitespace-pre-wrap">
+                <span className="text-muted-foreground">{labels[field]}: </span>
+                <span
+                  lang={Object.hasOwn(snapshot.subject[field], tag) ? tag : locale}
+                  dir="auto"
+                  className="whitespace-pre-wrap"
+                >
                   {Object.hasOwn(snapshot.subject[field], tag)
                     ? termValue(snapshot, field, tag)
                     : m.gaplabels_term_unseen({}, options)}
@@ -1379,7 +1389,7 @@ function SubjectTermsPageLive({
                         <dl className="min-w-0 text-sm">
                           <dt className="text-muted-foreground">{m.catalogue_terms_original({}, options)}</dt>
                           <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                            <span lang={Object.hasOwn(base.subject[field], language) ? language : locale}>
+                            <span dir="auto" lang={Object.hasOwn(base.subject[field], language) ? language : locale}>
                               {Object.hasOwn(base.subject[field], language)
                                 ? termValue(base, field, language)
                                 : m.gaplabels_term_unseen({}, options)}
@@ -1421,35 +1431,19 @@ function SubjectTermsPageLive({
                             </Field>
                             {row[field].mode === 'set' && (
                               <Field data-invalid={invalid || undefined} data-disabled={locked || undefined}>
-                                <FieldLabel htmlFor={domId(field)}>{fieldLabel(field)}</FieldLabel>
-                                {field === 'aliases' ? (
-                                  <Textarea
-                                    className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-32 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-                                    id={domId(field)}
-                                    lang={language}
-                                    value={row[field].value}
-                                    rows={3}
-                                    aria-invalid={invalid}
-                                    aria-describedby={[domId('aliases-help'), errorId].filter(Boolean).join(' ')}
-                                    onChange={(event) => update(field, { value: event.target.value })}
-                                  />
-                                ) : (
-                                  <Input
-                                    className="min-w-0 scroll-mt-32"
-                                    id={domId(field)}
-                                    lang={language}
-                                    value={row[field].value}
-                                    maxLength={250}
-                                    aria-invalid={invalid}
-                                    aria-describedby={errorId}
-                                    onChange={(event) => update(field, { value: event.target.value })}
-                                  />
-                                )}
-                                {field === 'aliases' && (
-                                  <FieldDescription id={domId('aliases-help')}>
-                                    {m.catalogue_terms_alias_limits({}, options)}
-                                  </FieldDescription>
-                                )}
+                                <FieldLabel htmlFor={domId(field)} className="sr-only">
+                                  {fieldLabel(field)}
+                                </FieldLabel>
+                                <TermReplacement
+                                  id={domId(field)}
+                                  field={field}
+                                  language={language}
+                                  locale={locale}
+                                  value={row[field].value}
+                                  invalid={invalid}
+                                  errorId={errorId}
+                                  onChange={(value) => update(field, { value })}
+                                />
                               </Field>
                             )}
                             {invalid && <FieldError id={errorId} errors={messages.map((message) => ({ message }))} />}

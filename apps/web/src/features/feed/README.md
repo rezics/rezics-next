@@ -305,8 +305,8 @@ The title and decorative cover or avatar share one stretched link and one keyboa
 Reveal controls and secondary destinations stay above the link. Human kind/source labels describe only disclosed context. Text-only
 discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
 placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
-Subject and supplied Collection covers use 88 px on phone, 112 px at the small breakpoint and 128 px on desktop.
-Account avatars use 64 px on phone and 80 px on desktop. The supplied images keep their proportions.
+Compact Subject and Collection covers use a narrow visual column. Account avatars use 64 px on phone and
+80 px on desktop. Work recommendations can use the full text width for a landscape cover.
 
 `homeFeedItemPresentation` composes `card-presentation` and `card-attribution` into the existing ContentItem slots.
 Put author and creation date above the post title. In mixed Home, show the supplied source beside the kind,
@@ -322,13 +322,22 @@ Decision: Home shows only available review citations and admitted parent data; w
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
 
 Show only a valid creation date on conversations. Omit missing dates, feed occurrence and last activity.
-Work cards prioritize title, cover, available description and reading progress. They show no feed date.
+A [work recommendation](../../../../../docs/feeds.md#work-recommendations) uses the supplied author links,
+work title and selected About Post. Keep the opening paragraph and expanded article in the same text slot,
+with one disclosure before a landscape cover. The native article reader opens only on expansion and renders
+the selected body once. Keep its discussion byline and revision tools on their own destinations. When the
+official body is absent, use the localized Summary once. Continue shows progress in its compact row.
+
+A supplied cover at least 5:4 wide goes below the text. Portraits and square covers sit beside the heading,
+leaving the full width for the body. A recommendation shows up to four title lines and keeps the complete
+title as its link name. Bound extreme art to frames between 1:2 and 3:1. Omit the visual
+column on a recommendation with no usable cover. The page banner stays independent of this choice.
 
 A Subject is labelled Work only when `creativeWork` is supplied. An unreadable destination stays unlinked.
 Keep the supplied title language and localized fallback. A missing author implies no deletion. Preserve
 explicit identity labels, including deleted identities. Never fetch additional details to fill a row.
 
-A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control.
+Other missing covers use the shared placeholder. A suitability-withheld image owns its reveal control.
 Keep [image credits](../../../../../docs/development/feature-design.md#image-credits) on the destination and
 in the image viewer. A card adds no credit text, badges or source links. Previews preserve line breaks and wrap long text.
 
@@ -344,7 +353,8 @@ Decision: signed-in Home Thread/Post reactions require native per-row action adv
 
 - Content supplies author and excerpt on its installed thread/post summary. The current FeedAuthor has no deletion
   discriminator: web cannot distinguish deleted from unknown when no identity is delivered.
-- Semantic summaries supply kind, selected label and cover. The feed adds subject reaction counts when available.
+- Semantic summaries supply kind, selected label, localized description and cover. The feed adds the admitted
+  recommendation fields and subject reaction counts when available.
   Current reader scores come from the personal page projection. A pending page change disables commands and
   retires personal data. Explain a failed read only once the replacement has settled.
 - Search's current Review summary supplies author name/handle, excerpt and optional reviewed Subject. It supplies no

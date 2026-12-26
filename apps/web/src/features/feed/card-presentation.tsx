@@ -1,5 +1,5 @@
 import { RecordedVote } from '../../threads/recorded-vote';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode } from 'react';
 import {
   BookOpenIcon,
   BoxesIcon,
@@ -10,7 +10,7 @@ import {
   MessageSquareQuoteIcon,
   MessagesSquareIcon,
 } from 'lucide-react';
-import { Cover } from '@rezics/ui/cover';
+import { Cover, type CoverRatio } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
@@ -24,6 +24,9 @@ import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { threadLocation } from '../../threads/thread-href';
 import { LanguageTag } from '../pages/values';
 import { TextContentPreview } from './content-preview';
+import { admittedFeedWorkId } from './home-work-library/contract';
+
+const AboutArticle = lazy(() => import('../../threads/about-article'));
 
 export type FeedCardKind =
   | 'work'
@@ -136,13 +139,39 @@ export const feedCardLinkClassName =
   'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
 
 // The stretched row link owns the image hit area. A withheld image keeps its own reveal button.
-export function FeedCardVisual({ item, title }: { item: FeedItem; title: string }): ReactNode {
+export function FeedCardVisual({
+  item,
+  title,
+  wide = false,
+  frame,
+}: {
+  item: FeedItem;
+  title: string;
+  wide?: boolean;
+  frame?: CoverRatio | 'artwork' | undefined;
+}): ReactNode {
   const summary = item.summary;
   if ('label' in summary) {
     const cover = coverOf(summary);
     return (
-      <div className="pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto">
-        <Cover subject={coverSubject(summary.id, title, summary)} cover={cover} size="fill" src={coverSrc} decorative />
+      <div
+        className={
+          wide
+            ? 'pointer-events-none mt-3 w-full [&_button]:pointer-events-auto'
+            : item.source !== 'continue' && summary.creativeWork
+              ? 'pointer-events-none w-20 @min-[22rem]/content-item:w-24 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto'
+              : 'pointer-events-none w-18 @min-[32rem]/content-item:w-26 [&_button]:pointer-events-auto'
+        }
+      >
+        <Cover
+          subject={coverSubject(summary.id, title, summary)}
+          cover={cover}
+          size="fill"
+          src={coverSrc}
+          {...(frame ? { ratio: frame } : {})}
+          {...(wide ? { frameClassName: 'rounded-xl' } : {})}
+          decorative
+        />
       </div>
     );
   } else if ('avatar' in summary) {
@@ -182,26 +211,62 @@ export function FeedCardVisual({ item, title }: { item: FeedItem; title: string 
   }
 }
 
-/** The summary supplies plain text, not a document or permission to fetch one. */
+/** The official Post and the one-line work description are independent of the title. */
 export function feedCardText(item: FeedItem) {
   const summary = item.summary;
-  return 'excerpt' in summary
-    ? summary.excerpt
-    : 'description' in summary
-      ? summary.description
-      : 'address' in summary && 'summary' in summary
-        ? summary.summary
-        : undefined;
+  if ('label' in summary) {
+    if (item.source === 'continue') return;
+    if (admittedFeedWorkId(item) && summary.about?.text) return summary.about.text;
+    const description = summary.description?.value.trim();
+    return description === summary.label?.value.trim() ? undefined : description;
+  }
+  if ('excerpt' in summary) return summary.excerpt;
+  if ('description' in summary) return summary.description;
+  if ('address' in summary) return summary.summary;
 }
 export function FeedCardPreview({ item, locale }: { item: FeedItem; locale: string }) {
   const text = feedCardText(item);
+  const className = 'max-w-prose text-pretty whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
+  const summary = item.summary;
+  const work = item.source !== 'continue' && admittedFeedWorkId(item);
+  if (work && 'label' in summary) {
+    const about = summary.about;
+    const language = about?.text ? about.language : summary.description?.language;
+    const revision = about?.revision;
+    if (!text && !revision) return null;
+    return (
+      <TextContentPreview
+        key={revision ? `${revision.postId}/${revision.revisionId}` : text}
+        className={className}
+        text={text ?? ''}
+        locale={locale}
+        language={language}
+        expanded={
+          revision &&
+          about && (
+            <div className="max-w-prose text-base leading-relaxed" data-feed-work-body>
+              <AboutArticle
+                bodyOnly
+                selection={{ ...revision, language: about.language, owner: { kind: 'subject', id: work } }}
+              >
+                <p role="status">{m.exact_revision_loading({}, { locale: locale as Locale })}</p>
+              </AboutArticle>
+            </div>
+          )
+        }
+      />
+    );
+  }
   if (!text) return null;
-  const className = 'max-w-prose whitespace-pre-line text-base leading-relaxed [overflow-wrap:anywhere]';
   if (item.destination.kind === 'thread' || item.destination.kind === 'post') {
     return <TextContentPreview className={className} text={text} locale={locale} />;
   }
   return (
-    <p className={`line-clamp-4 ${className}`} data-feed-card-preview>
+    <p
+      className={`line-clamp-4 ${className}`}
+      data-feed-card-preview
+      lang={'label' in summary ? summary.description?.language : undefined}
+    >
       <bdi>{text}</bdi>
     </p>
   );

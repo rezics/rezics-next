@@ -1,3 +1,5 @@
+import { Check } from 'typebox/schema';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import { checkMediaImportRequest, type MediaImportRequest } from '@rezics/definitions/media-import';
 import { createImportTransport, ImportTransportError } from '../api/import-client.ts';
 import { OnDemandInputError, publicCitation } from './input.ts';
@@ -6,6 +8,12 @@ import type { SubmitOptions } from './proposal.ts';
 export type ImageProposal = {
   property: 'schema:image' | 'rezics:galleryImage';
   request: MediaImportRequest;
+  /** Frame qualifiers are per statement. File credit and provenance stay on the original request. */
+  role?: string;
+  aspectRatio?: string;
+  focusX?: string;
+  focusY?: string;
+  zoom?: string;
   idempotencyKey: string;
 };
 
@@ -19,6 +27,24 @@ function failure(status?: number): ImageProposalResult {
   return { kind: 'delivery-unknown', ...(status ? { status } : {}) };
 }
 
+function frameQualifiers(input: ImageProposal) {
+  const allowed = bundledRelease.properties[input.property]?.qualifiers;
+  const frame = [
+    ['rezics:imageRole', input.role],
+    ['rezics:imageAspectRatio', input.aspectRatio],
+    ['rezics:imageFocusX', input.focusX],
+    ['rezics:imageFocusY', input.focusY],
+    ['rezics:imageZoom', input.zoom],
+  ] as const;
+  return frame.flatMap(([id, content]) => {
+    if (content === undefined) return [];
+    if (!allowed?.includes(id)) throw new OnDemandInputError(`Use schema:image for ${id}.`);
+    const schema = bundledRelease.properties[id]?.value;
+    if (!schema || !Check(schema, content)) throw new OnDemandInputError(`Invalid ${id}.`);
+    return [{ property: { id }, value: { type: 'value' as const, content } }];
+  });
+}
+
 /** Keep image provenance and the proposed statement bound to one exact Subject through both commands. */
 export async function submitImageProposal(input: ImageProposal, options: SubmitOptions): Promise<ImageProposalResult> {
   const { property, idempotencyKey } = input;
@@ -26,6 +52,7 @@ export async function submitImageProposal(input: ImageProposal, options: SubmitO
     throw new OnDemandInputError('Choose schema:image or rezics:galleryImage.');
   if (typeof idempotencyKey !== 'string' || !/^[\x20-\x7e]{1,255}$/u.test(idempotencyKey) || !idempotencyKey.trim())
     throw new OnDemandInputError('Expected a non-empty idempotency key of at most 255 printable ASCII characters.');
+  const qualifiers = frameQualifiers(input);
   const request = structuredClone(input.request);
   if (checkMediaImportRequest(request).length || Buffer.byteLength(JSON.stringify(request)) > 65536)
     throw new OnDemandInputError('Expected a credited image import request of at most 64 KiB.');
@@ -71,7 +98,12 @@ export async function submitImageProposal(input: ImageProposal, options: SubmitO
             key: idempotencyKey,
             source,
             subject: subjectId,
-            statement: { property: { id: property }, value: { type: 'value', content: mediaId }, references },
+            statement: {
+              property: { id: property },
+              value: { type: 'value', content: mediaId },
+              ...(qualifiers.length ? { qualifiers } : {}),
+              references,
+            },
           },
         ],
       },

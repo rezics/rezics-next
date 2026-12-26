@@ -842,6 +842,9 @@ function historyCover() {
             ),
             { maxItems: 12 },
           ),
+          statement: t.Optional(t.String({ format: 'uuid' })),
+          aspectRatio: t.Optional(t.Number({ minimum: 1 / 64, maximum: 64 })),
+          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
           focalPoint: t.Union([
             t.Object({ x: t.Number({ minimum: 0, maximum: 1 }), y: t.Number({ minimum: 0, maximum: 1 }) }, closed),
             t.Null(),
@@ -865,6 +868,9 @@ function historySubjectSummary() {
           t.Object({ value: t.String({ maxLength: 4096 }), language: t.String({ maxLength: 64 }) }, closed),
           t.Null(),
         ]),
+        description: t.Optional(
+          t.Object({ value: t.String({ maxLength: 250 }), language: t.String({ maxLength: 64 }) }, closed),
+        ),
         creativeWork: t.Boolean(),
         cover: historyCover(),
       },

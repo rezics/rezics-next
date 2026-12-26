@@ -1,3 +1,4 @@
+import { ArtworkProposal, ArtworkStatementPreview, ArtworkCredit } from '../../subject/artwork-editor';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { useCorrectionFieldReturn } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';
@@ -10,6 +11,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
 import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
+import { StatementSummary } from './statement-summary';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
   catalogueEditor,
@@ -160,14 +162,55 @@ function SelectedFacts({
   read,
   locale,
   comparing,
+  editImage,
 }: {
   property: string;
   read: FactsCurrent;
   locale: string;
   comparing?: boolean;
+  editImage?: (statement: string, index: number) => ReactNode;
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
+  if (property === 'schema:image' && selected.length) {
+    return (
+      <section className="col-span-full min-w-0 space-y-2">
+        {comparing && (
+          <ContentItemHeading level={4} className="text-sm font-semibold text-muted-foreground">
+            {m.candidate_current({}, o)}
+          </ContentItemHeading>
+        )}
+        <ol className="grid min-w-0 grid-cols-3 gap-3">
+          {selected.map((statement, index) => (
+            <li key={statement.id} className="min-w-0 space-y-1">
+              <ArtworkStatementPreview statement={statement} locale={locale} compact />
+              {editImage && <div className="flex justify-center">{editImage(statement.id, index)}</div>}
+            </li>
+          ))}
+        </ol>
+        <details className="text-sm">
+          <NativeDisclosureSummary className="min-h-10">{m.subject_sources({}, o)}</NativeDisclosureSummary>
+          <ol className="grid gap-5 sm:grid-cols-3">
+            {selected.map((statement, index) => (
+              <li key={statement.id} className="min-w-0">
+                <StatementSummary
+                  statement={statement}
+                  read={read}
+                  locale={locale}
+                  primary={
+                    <div className="space-y-2">
+                      <p className="font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
+                      <ArtworkCredit statement={statement.id} locale={locale} />
+                    </div>
+                  }
+                />
+              </li>
+            ))}
+          </ol>
+        </details>
+      </section>
+    );
+  }
   return (
     <section className="min-w-0 space-y-3 [overflow-wrap:anywhere] [&_a]:min-h-11 [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:whitespace-normal [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring">
       <ContentItemHeading level={4} className={comparing ? 'text-sm font-semibold text-muted-foreground' : 'sr-only'}>
@@ -536,6 +579,7 @@ function FactField({
     }
   }
   if (!visible) return null;
+  const artwork = property === 'schema:image' && !!selected.length;
   const inlineEdit =
     !draft && !sourceUnavailable && (!selected.length || (choice.automatic && !definition.multivalued));
   const editButton =
@@ -569,9 +613,11 @@ function FactField({
       <ContentItemFrame
         as="div"
         className={
-          fieldId
-            ? 'grid min-w-0 gap-y-2 border-b border-border py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] md:items-start md:gap-x-5'
-            : 'min-w-0 space-y-2 border-b py-3'
+          artwork
+            ? 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 border-b border-border py-3'
+            : fieldId
+              ? 'grid min-w-0 gap-y-2 border-b border-border py-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1.2fr)] md:items-start md:gap-x-5'
+              : 'min-w-0 space-y-2 border-b py-3'
         }
       >
         <div
@@ -588,7 +634,7 @@ function FactField({
             level={3}
             className="scroll-mt-24 py-1 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {label}
+            {artwork ? m.thread_inspection_images_unit({}, o) : label}
           </ContentItemHeading>
           {inlineEdit &&
             (fieldId ? (
@@ -597,13 +643,44 @@ function FactField({
               editButton
             ))}
         </div>
-        <SelectedFacts property={property} read={read} locale={locale} comparing={!!draft} />
+        <SelectedFacts
+          property={property}
+          read={read}
+          locale={locale}
+          comparing={!!draft}
+          {...(artwork &&
+            !draft && {
+              editImage: (statement: string, index: number) =>
+                guestTarget ? (
+                  <CorrectionEntry
+                    returnTo={guestTarget(property, statement)}
+                    label={m.facts_edit_field({}, o)}
+                    className={factActionClassName}
+                  />
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={factActionClassName}
+                    disabled={!canStage || busy}
+                    aria-label={[m.facts_edit_field({}, o), m.facts_selected_value({ number: index + 1 }, o)].join(
+                      ' · ',
+                    )}
+                    onClick={(event) => stage(event, statement)}
+                  >
+                    {m.library_collection_edit({}, o)}
+                  </Button>
+                ),
+            })}
+        />
         {inlineEdit ? null : !draft ? (
           <div
             className={
-              fieldId
-                ? 'flex min-w-0 flex-wrap gap-2 md:col-start-3 md:row-start-1 md:justify-end'
-                : 'flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2'
+              artwork
+                ? 'col-start-2 row-start-1 flex max-w-56 flex-wrap gap-2 justify-end'
+                : fieldId
+                  ? 'flex min-w-0 flex-wrap gap-2 md:col-start-3 md:row-start-1 md:justify-end'
+                  : 'flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2'
             }
           >
             {sourceUnavailable && (
@@ -611,7 +688,7 @@ function FactField({
                 {m.facts_source_unavailable({}, o)}
               </p>
             )}
-            {!!selected.length && !choice.automatic && (
+            {!artwork && !!selected.length && !choice.automatic && (
               <Field className="w-full min-w-0 sm:min-w-48 sm:flex-1">
                 <FieldLabel className="min-w-0 flex-wrap [overflow-wrap:anywhere]" htmlFor={sourceId}>
                   {m.facts_choose_value({}, o)}
@@ -659,7 +736,7 @@ function FactField({
                   : 'flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row'
               }
             >
-              {editButton}
+              {!artwork && editButton}
               {(!!selected.length || sourceUnavailable) &&
                 definition.multivalued &&
                 (guestTarget ? (
@@ -796,6 +873,19 @@ function FactField({
                           ? m.candidate_denied({}, o)
                           : m.candidate_actions_unavailable({}, o)}
                       </p>
+                    )}
+                    {property === 'schema:image' && (
+                      <div className="flex flex-wrap items-baseline gap-2 text-sm">
+                        <a
+                          className="ui-control inline-flex items-center font-medium underline underline-offset-4"
+                          href={href + '/edit?' + new URLSearchParams({ property })}
+                          target="_blank"
+                          rel="noopener"
+                        >
+                          {m.facts_add_value({}, o)}
+                        </a>
+                        <span className="text-muted-foreground">{m.guide_new_tab({}, o)}</span>
+                      </div>
                     )}
                   </>
                 ) : (
@@ -1355,14 +1445,20 @@ function SubjectFactsLive({
       {proposalAvailability === 'denied' && <p role="status">{m.correction_denied({}, o)}</p>}
     </>
   );
-  return (
+  const editor = (
     <article
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere]"
       aria-busy={busy}
     >
       {!embedded && (
         <SubjectEditHeading
-          title={reviewFirst ? m.candidate_review({}, o) : (profile?.title ?? m.facts_title({}, o))}
+          title={
+            reviewFirst
+              ? m.candidate_review({}, o)
+              : onlyProperty === 'schema:image'
+                ? m.editor_media_image_properties({}, o)
+                : (profile?.title ?? m.facts_title({}, o))
+          }
           headingRef={profileHeadingRef}
           identity={
             subject
@@ -1534,7 +1630,7 @@ function SubjectFactsLive({
                     tabIndex={-1}
                     level={2}
                     className={
-                      sections.length === 1 && profile?.path === 'identifiers'
+                      sections.length === 1 && (profile?.path === 'identifiers' || onlyProperty === 'schema:image')
                         ? 'sr-only'
                         : 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] border-b border-border pb-2 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring'
                     }
@@ -1752,5 +1848,17 @@ function SubjectFactsLive({
         {m.correction_reload({}, o)}
       </Button>
     </article>
+  );
+  const images = subject?.statements['schema:image'];
+  const hasArtwork =
+    admitted.has('schema:image') && (images?.length || drafts.some((draft) => draft.property === 'schema:image'));
+  return (
+    <ArtworkProposal
+      subject={hasArtwork ? subject?.id : undefined}
+      locale={locale}
+      selection={JSON.stringify(images?.map((item) => item.id))}
+    >
+      {editor}
+    </ArtworkProposal>
   );
 }

@@ -1,6 +1,10 @@
+import { chooseArtwork } from '@rezics/composition/display';
 import {
+  applyArtworkCrop,
   artworkChoices,
-  coverChoice,
+  coverChoices,
+  imageRatio,
+  type SubjectArtwork,
   previewSubjectsLimit,
   type SubjectPreviewDetails,
   type ArtworkTarget,
@@ -12,12 +16,25 @@ import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/a
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
-import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import type { Pool, PoolClient } from 'pg';
 import type { ContentCoverRef, ContentImportedFieldGroup } from './contract/domain-ports.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
-import type { SubjectSummaryObservation, SummaryMismatch } from './contract/summaries.ts';
-export type { SubjectSummaryObservation } from './contract/summaries.ts';
+import type {
+  CoverSummary,
+  RelatedSubjectSummary,
+  SubjectSummary,
+  SubjectSummaryObservation,
+  SummaryCoverState,
+  SummaryMismatch,
+  SummarySources,
+} from './contract/summaries.ts';
+export type {
+  CoverSummary,
+  RelatedSubjectSummary,
+  SubjectSummary,
+  SubjectSummaryObservation,
+  SummaryCoverState,
+} from './contract/summaries.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import type {
   SubjectReadingAuthorizationPort,
@@ -276,28 +293,12 @@ export type SubjectReadingPageResult =
       private: boolean;
     };
 
-export type CoverSummary = {
-  media: string;
-  width: number;
-  height: number;
-  placeholder: { thumbhash: string; color: string };
-  variants: { format: 'avif' | 'webp'; width: number }[];
-  focalPoint: { x: number; y: number } | null;
-  credit: MediaImportRequest['credit'];
-};
-export type SubjectSummary = {
-  id: string;
-  type: string;
-  types: string[];
-  label: { value: string; language: string } | null;
-  creativeWork: boolean;
-  cover: CoverSummary | null;
-};
 export type DisplaySummary = SubjectSummary & { date?: string };
 export type SummaryReadOptions = {
   /** Explicit opt-in for the bounded preview reader only. Keys are admitted terminal identities. */
   artwork?: Map<string, SubjectPreviewDetails>;
   artworkTarget?: ArtworkTarget;
+  coverAspectRatio?: number;
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
@@ -320,8 +321,6 @@ export type BookPageSummaries = {
   prepareClose?(): Promise<(client: AccessClient) => Promise<boolean>>;
 };
 type BookPageSelection = { limit: number; lookahead?: string };
-/** A merged original keeps its id; its summary is the survivor's and `redirect` names that survivor. */
-export type RelatedSubjectSummary = SubjectSummary & { redirect?: string };
 export type SummaryDependencies = {
   /** Compatibility input; the executor binds the live same-pool snapshot, never a pool.query facade. */
   client: Pick<PoolClient, 'query'>;
@@ -382,9 +381,8 @@ export async function prepareSummaryDecisions(
     return allowed;
   };
 }
-type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
-export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
+  coverAspectRatio?: number;
   languages?: readonly string[];
   displayFallback?: boolean;
   /** Reproject all originals and compare exact native witnesses if their home positions advance. */
@@ -463,9 +461,18 @@ type Row = {
   id: string;
   type: string;
   labels: Record<string, string>;
+  descriptions: Record<string, string>;
+  description_sources: Record<string, ContentCoverRef['source']> | null;
   original: string | null;
   choices: { property: string; statement: StoredStatement; id: string }[];
 };
+
+function disclosedDescriptions(row: Row, withheld: readonly string[] = []) {
+  if (!withheld.length) return row.descriptions;
+  const visible = { ...row.descriptions };
+  for (const language of withheld) delete visible[language];
+  return visible;
+}
 
 function content(statement: StoredStatement | undefined): string | null {
   return statement?.value.type === 'value' && typeof statement.value.content === 'string'
@@ -473,7 +480,14 @@ function content(statement: StoredStatement | undefined): string | null {
     : null;
 }
 function image(row: Row): string | null {
-  return content(coverChoice(row.choices)?.statement);
+  return content(coverChoices(row.choices)[0]?.statement);
+}
+
+// A published Book card carries one media witness. A crop or an alternative needs
+// the full current selection and its source checks, including on representative editions.
+function needsArtworkSelection(row: Row) {
+  const images = coverChoices(row.choices);
+  return images.length > 1 || !!images[0]?.statement.qualifiers?.length;
 }
 
 const PUBLICATION_DATE = 'schema:datePublished';
@@ -571,6 +585,7 @@ export async function sameBookSummarySelections(
     original: string;
     languages: readonly string[];
     label: SubjectSummary['label'];
+    description: SubjectSummary['description'];
     inputs: BookSummaryPublicationInputs;
   }[],
   editions: readonly { id: string; media: string | null }[],
@@ -580,11 +595,14 @@ export async function sameBookSummarySelections(
   const common = books[0]?.languages ?? [];
   const languages = books.every((book) => isDeepStrictEqual(book.languages, common)) ? common : [];
   const rows = await readSummaryInputRows(client, keys, slots, { languages });
-  for (const { original, languages, label, inputs } of books) {
+  for (const { original, languages, label, description, inputs } of books) {
     const row = rows.get(original);
-    if (row?.type !== 'schema:Book') return false;
+    if (row?.type !== 'schema:Book' || needsArtworkSelection(row)) return false;
     const current = chooseLabel(row.labels, languages, row.original);
     if (!isDeepStrictEqual(label, current)) return false;
+    if (!isDeepStrictEqual(row.description_sources, inputs.descriptionSources?.sources ?? null)) return false;
+    const descriptions = disclosedDescriptions(row, inputs.descriptionSources?.withheld);
+    if (!isDeepStrictEqual(description, chooseLabel(descriptions, languages, row.original) ?? undefined)) return false;
     const direct = image(row);
     if (direct ? inputs.representatives !== null || direct !== inputs.media : inputs.representatives === null)
       return false;
@@ -592,7 +610,7 @@ export async function sameBookSummarySelections(
   }
   return editions.every(({ id, media }) => {
     const row = rows.get(id);
-    return row !== undefined && image(row) === media;
+    return row !== undefined && !needsArtworkSelection(row) && image(row) === media;
   });
 }
 
@@ -614,23 +632,9 @@ async function readSubjectSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], publicationDateFor, observeBookSummaries, artwork, artworkTarget }: SummaryReadOptions = {},
+  options: SummaryReadOptions = {},
 ): Promise<Map<string, DisplaySummary | null>> {
-  return readSummaryBatch(
-    ports,
-    deps,
-    ids,
-    languages,
-    undefined,
-    undefined,
-    false,
-    publicationDateFor,
-    observeBookSummaries,
-    undefined,
-    undefined,
-    artwork,
-    artworkTarget,
-  );
+  return readSummaryBatch(ports, deps, ids, options);
 }
 
 async function readBookPageSummaries(
@@ -641,18 +645,11 @@ async function readBookPageSummaries(
 ): Promise<BookPageSummaries> {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Invalid Book summary page size');
   const page: BookPageSelection = { limit };
-  const summaries = await readSummaryBatch(
-    ports,
-    deps,
-    ids,
+  const summaries = await readSummaryBatch(ports, deps, ids, {
     languages,
-    undefined,
-    undefined,
-    false,
-    undefined,
-    observeBookSummaries,
-    page,
-  );
+    ...(observeBookSummaries && { observeBookSummaries }),
+    bookPage: page,
+  });
   const selection = { summaries, ...(page.lookahead !== undefined && { lookahead: page.lookahead }) };
   if (!retainClose || deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps)) return selection;
   const originals = [...ids];
@@ -679,15 +676,7 @@ async function readBookPageSummaries(
             decideBook: decide,
           },
           originals,
-          requested,
-          undefined,
-          false,
-          true,
-          undefined,
-          undefined,
-          false,
-          undefined,
-          currentPage,
+          { languages: requested, releaseHome: true, bookPage: currentPage },
         );
         return currentPage.lookahead === expected.lookahead && isDeepStrictEqual(current, expected.summaries);
       };
@@ -704,24 +693,15 @@ async function readBookSummaryPublications(
   if (deps.actor.kind !== 'anonymous' || !canBatchSummaryDecisions(deps) || deps.maySeeCover || !profiles.length)
     return [];
   let publications: BookSummaryProjection[] = [];
-  await readSummaryBatch(
-    ports,
-    deps,
-    [original],
-    profiles[0]!,
-    undefined,
-    undefined,
-    false,
-    undefined,
-    undefined,
-    undefined,
-    {
+  await readSummaryBatch(ports, deps, [original], {
+    languages: profiles[0]!,
+    observeBookPublication: {
       profiles,
       retain(projections) {
         publications = projections;
       },
     },
-  );
+  });
   return publications;
 }
 
@@ -732,7 +712,12 @@ async function readSubjectSummaryObservation(
   ports: SubjectReadingPorts,
   deps: SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], displayFallback = false, exactSubjectCurrentness = false }: SummaryObservationOptions = {},
+  {
+    languages = [],
+    displayFallback = false,
+    exactSubjectCurrentness = false,
+    coverAspectRatio,
+  }: SummaryObservationOptions = {},
 ): Promise<SubjectSummaryObservation> {
   const originals = [...ids];
   const selectedLanguages = [...languages];
@@ -746,12 +731,12 @@ async function readSubjectSummaryObservation(
       witness: Awaited<ReturnType<typeof readSummaryWitness>>;
       region: Awaited<ReturnType<typeof summaryPositionRegion>>;
     } = { witness: { status: 'dependent-source' }, region: null };
-    const summaries = await readSummaryBatch(
-      ports,
-      deps,
-      originals,
-      selectedLanguages,
-      async (observed, selected, visible, states, client, onlyOriginals) => {
+    const summaries = await readSummaryBatch(ports, deps, originals, {
+      languages: selectedLanguages,
+      labelLanguages: labels,
+      displayFallback,
+      ...(coverAspectRatio !== undefined && { coverAspectRatio }),
+      async observe(observed, selected, visible, states, client, onlyOriginals) {
         sources = observed;
         batches = selected;
         disclosed = visible;
@@ -762,9 +747,7 @@ async function readSubjectSummaryObservation(
           exact.witness = await readSummaryWitness(client, deps, batches[0]!, previous?.at);
         }
       },
-      labels,
-      displayFallback,
-    );
+    });
     return { sources, batches, disclosed, covers, summaries, ...exact };
   }
   const initial = await read();
@@ -868,25 +851,27 @@ async function readSubjectSummaryObservation(
   };
 }
 
+type SummaryBatchOptions = SummaryReadOptions & {
+  observe?: ObserveSummaries;
+  labelLanguages?: readonly string[];
+  displayFallback?: boolean;
+  bookPage?: BookPageSelection | undefined;
+  observeBookPublication?: ObserveBookPublication;
+};
+
 async function readSummaryBatch(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  languages: readonly string[],
-  observe?: ObserveSummaries,
-  labelLanguages?: readonly string[],
-  displayFallback = false,
-  publicationDateFor?: ReadonlySet<string>,
-  observeBookSummaries?: SummaryReadOptions['observeBookSummaries'],
-  bookPage?: BookPageSelection,
-  observeBookPublication?: ObserveBookPublication,
-  artwork?: Map<string, SubjectPreviewDetails>,
-  artworkTarget?: ArtworkTarget,
+  { observeBookSummaries, ...projection }: SummaryBatchOptions,
 ): Promise<Map<string, DisplaySummary | null>> {
+  const { observe, bookPage, coverAspectRatio, artwork } = projection;
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
   if (deps.deadline !== undefined) requireAccessDeadline(deps.deadline);
   if (ids.length > 256) throw new RangeError('Subject summaries accept at most 256 ids');
+  if (coverAspectRatio !== undefined && (!Number.isFinite(coverAspectRatio) || coverAspectRatio <= 0))
+    throw new RangeError('A cover frame requires a positive aspect ratio');
   if (artwork && ids.length > previewSubjectsLimit) throw new RangeError('Too many Subject previews');
   const results = new Map<string, SubjectSummary | null>(ids.map((id) => [id, null]));
   if (!ids.length) return results;
@@ -960,18 +945,13 @@ async function readSummaryBatch(
               deadline,
             },
             [...results.keys()],
-            languages,
-            plan,
-            Boolean(preparePlan),
-            'access' in deps,
-            observe,
-            labelLanguages,
-            displayFallback,
-            publicationDateFor,
-            bookOpening ? bookPage : undefined,
-            observeBookPublication,
-            artwork,
-            artworkTarget,
+            {
+              ...projection,
+              expectedPlan: plan,
+              needsPreparation: Boolean(preparePlan),
+              releaseHome: 'access' in deps,
+              bookPage: bookOpening ? bookPage : undefined,
+            },
           );
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
@@ -999,18 +979,25 @@ async function projectSummaries(
   ports: SubjectReadingPorts,
   storage: SummaryProjectionDependencies,
   ids: readonly string[],
-  languages: readonly string[],
-  expectedPlan: Map<string, string> | undefined,
-  needsPreparation: boolean,
-  releaseHome: boolean,
-  observe?: ObserveSummaries,
-  labelLanguages?: readonly string[],
-  displayFallback = false,
-  publicationDateFor?: ReadonlySet<string>,
-  bookPage?: BookPageSelection,
-  observeBookPublication?: ObserveBookPublication,
-  artwork?: Map<string, SubjectPreviewDetails>,
-  artworkTarget?: ArtworkTarget,
+  {
+    languages = [],
+    expectedPlan,
+    needsPreparation = false,
+    releaseHome = false,
+    observe,
+    labelLanguages,
+    displayFallback = false,
+    publicationDateFor,
+    bookPage,
+    observeBookPublication,
+    artwork,
+    artworkTarget,
+    coverAspectRatio,
+  }: Omit<SummaryBatchOptions, 'observeBookSummaries'> & {
+    expectedPlan?: Map<string, string> | undefined;
+    needsPreparation?: boolean;
+    releaseHome?: boolean;
+  },
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -1138,24 +1125,44 @@ async function projectSummaries(
     const media = row ? image(row) : null;
     if (media) covers.set(id, media);
   }
-  // The target narrows current Global choices. Only values read from those choices
-  // enter the cover lifecycle and candidate-source checks on this same authorised snapshot.
-  const selections = artwork
-    ? displayed.flatMap((row) =>
-        artworkChoices(deps.release, row.type, row.choices, artworkTarget).map((choice) => ({
-          ...choice,
-          route: routeOf(row.id)!,
-          subject_id: row.id,
-          candidate_id: choice.id,
-          slot_id: slotId(row.id, choice.property),
-        })),
-      )
-    : [];
-  const admitted = await withoutFencedEntries(deps.client, deps.routeKey, selections);
+  // The common one-file projection has no comparison to make. A placement request,
+  // a qualified crop or competing covers require their actual authorised dimensions.
+  const compare = new Set<string>();
+  const rows = new Map([...displayed.map((row) => [row.id, row] as const), ...editions]);
+  const selections = [...rows.values()].flatMap((row) => {
+    const preview = artwork && subjects.has(row.id);
+    if (!preview && coverAspectRatio === undefined && !needsArtworkSelection(row)) return [];
+    compare.add(row.id);
+    return artworkChoices(deps.release, row.type, row.choices, preview ? artworkTarget : undefined)
+      .filter((choice) => preview || choice.role === 'cover')
+      .map((choice) => ({
+        ...choice,
+        route: routeOf(row.id)!,
+        subject_id: row.id,
+        candidate_id: choice.id,
+        slot_id: slotId(row.id, choice.property),
+      }));
+  });
+  const admitted: typeof selections = [];
+  for (let offset = 0; offset < selections.length; offset += 256) {
+    requireAccessDeadline(deps.deadline);
+    admitted.push(
+      ...(await withoutFencedEntries(
+        deps.client,
+        deps.routeKey,
+        selections.slice(offset, offset + 256),
+        undefined,
+        partitions,
+      )),
+    );
+  }
   const mediaIds = [
     ...new Set([
       ...[...covers]
-        .filter(([subject, media]) => deps.maySeeCover?.(media, subject) !== false)
+        .filter(
+          ([subject, media]) =>
+            !compare.has(representatives.get(subject) ?? subject) && deps.maySeeCover?.(media, subject) !== false,
+        )
         .map(([, media]) => media),
       ...admitted
         .filter((choice) => deps.maySeeCover?.(choice.media, choice.subject_id) !== false)
@@ -1170,21 +1177,28 @@ async function projectSummaries(
   ))
     partitions.add(partition);
   const lifecycle = ports;
-  const media: ReadonlyMap<string, ContentCoverRef | null> = mediaIds.length
-    ? await lifecycle.checkCovers(deps.client, mediaIds)
-    : new Map<string, ContentCoverRef | null>();
+  const media = new Map<string, ContentCoverRef | null>();
+  for (let offset = 0; offset < mediaIds.length; offset += 256) {
+    requireAccessDeadline(deps.deadline);
+    const batch = await lifecycle.checkCovers(deps.client, mediaIds.slice(offset, offset + 256));
+    for (const [key, value] of batch) media.set(key, value);
+  }
   // Read each exact selected source tuple once, in independently anchored homes.
   // Media custody and source fences are facts, not permission or disclosure caches.
   const tuples = new Map<string, SubjectFenceTuple>();
+  const sourceTuple = (source: ContentCoverRef['source']) => ({
+    ...source,
+    route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
+  });
+  for (const row of displayed) {
+    for (const source of Object.values(row.description_sources ?? {})) {
+      const tuple = sourceTuple(source);
+      tuples.set(fenceKey(tuple), tuple);
+    }
+  }
   for (const reference of media.values()) {
     if (!reference) continue;
-    const { source, external_id, field_group } = reference.source;
-    const tuple = {
-      route: lifecycle.importedTupleRoute(deps.routeKey, source, external_id),
-      source,
-      external_id,
-      field_group,
-    };
+    const tuple = sourceTuple(reference.source);
     tuples.set(fenceKey(tuple), tuple);
   }
   const homes = new Map<number, SubjectFenceTuple[]>();
@@ -1208,6 +1222,23 @@ async function projectSummaries(
     }
   }
   requireAccessDeadline(deadline);
+  let descriptionSources: BookSummaryPublicationInputs['descriptionSources'];
+  for (const row of displayed) {
+    const sources = row.description_sources;
+    const withheld = sources
+      ? Object.keys(sources).filter((language) => !unfenced.has(fenceKey(sourceTuple(sources[language]!))))
+      : [];
+    if (sources && observeBookPublication) descriptionSources = { sources, withheld };
+    const descriptions = disclosedDescriptions(row, withheld);
+    const select = (summary: SubjectSummary, preferences: readonly string[]) => {
+      const description = chooseLabel(descriptions, preferences, row.original);
+      if (description) summary.description = description;
+    };
+    select(results.get(row.id)!, languages);
+    // Alternative profiles exist only for a single Book publication.
+    for (const alternative of alternatives.values())
+      if (alternative.summary.id === row.id) select(alternative.summary, alternative.languages);
+  }
   const coverStates = new Map<string, SummaryCoverState>(
     ids.map((id) => [id, subjects.has(id) ? 'absent' : 'concealed']),
   );
@@ -1217,14 +1248,7 @@ async function projectSummaries(
     const reference = media.get(mediaId);
     if (!reference?.width || !reference.height || !reference.placeholder || !reference.variants || !reference.credit)
       return null;
-    const { source, external_id, field_group } = reference.source;
-    const tuple = {
-      route: lifecycle.importedTupleRoute(deps.routeKey, source, external_id),
-      source,
-      external_id,
-      field_group,
-    };
-    if (!unfenced.has(fenceKey(tuple))) return null;
+    if (!unfenced.has(fenceKey(sourceTuple(reference.source)))) return null;
     return {
       media: mediaId,
       width: reference.width,
@@ -1235,24 +1259,37 @@ async function projectSummaries(
       credit: reference.credit,
     };
   }
+  const variants = new Map<string, SubjectArtwork[]>();
+  for (const choice of admitted) {
+    const owner = choice.subject_id;
+    if (media.get(choice.media)?.containerId !== owner) continue;
+    const cover = disclosedCover(owner, choice.media);
+    if (!cover || !cover.variants.length) continue;
+    const choices = variants.get(owner) ?? [];
+    choices.push(applyArtworkCrop(choice, cover));
+    variants.set(owner, choices);
+  }
   for (const [id, mediaId] of covers) {
     const summary = results.get(id) ?? alternatives.get(id)?.summary;
     if (!summary) continue;
-    summary.cover = disclosedCover(id, mediaId);
+    const owner = representatives.get(id) ?? summary.id;
+    if (compare.has(owner)) {
+      const ratio = coverAspectRatio ?? imageRatio(deps.release.types[summary.type]?.coverRatio) ?? 5 / 7;
+      const choices = variants.get(owner) ?? [];
+      const allowed =
+        owner === id || !deps.maySeeCover
+          ? choices
+          : choices.filter(({ cover }) => deps.maySeeCover!(cover.media, summary.id));
+      summary.cover = chooseArtwork(allowed, 'cover', ratio)?.cover ?? null;
+    } else {
+      summary.cover = disclosedCover(id, mediaId);
+    }
     if (summary.cover) coverStates.set(id, 'available');
   }
   if (artwork) {
     for (const row of displayed) {
       const typeLabel = chooseLabel(deps.release.types[row.type]?.labels ?? {}, languages)?.value ?? '';
-      artwork.set(row.id, { typeLabel, artwork: [] });
-    }
-    for (const { subject_id, role, media: mediaId, x, y, zoom } of admitted) {
-      if (media.get(mediaId)?.containerId !== subject_id) continue;
-      const cover = disclosedCover(subject_id, mediaId);
-      if (!cover) continue;
-      if (x !== undefined || y !== undefined)
-        cover.focalPoint = { x: x ?? cover.focalPoint?.x ?? 0.5, y: y ?? cover.focalPoint?.y ?? 0.5 };
-      artwork.get(subject_id)!.artwork.push({ role, cover, ...(zoom ? { zoom } : {}) });
+      artwork.set(row.id, { typeLabel, artwork: variants.get(row.id) ?? [] });
     }
   }
   for (const id of coverStates.keys())
@@ -1270,19 +1307,20 @@ async function projectSummaries(
         for (const [key, { languages, summary }] of selected) {
           const edition = representatives.get(key) ?? null;
           if (edition && !subjects.has(edition) && !editions.has(edition)) continue;
+          if (compare.has(edition ?? original)) continue;
           const mediaId = covers.get(key) ?? null;
           const reference = mediaId ? (media.get(mediaId) ?? null) : null;
           const source = reference?.source;
-          const tuple = source && {
-            ...source,
-            route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
-          };
+          const tuple = source && sourceTuple(source);
           const usedHomes = new Set(
             summaryKeys([original, ...(edition ? [edition] : []), ...(mediaId ? [mediaId] : [])]).map(
               ({ partition_no }) => partition_no,
             ),
           );
           if (tuple) usedHomes.add(partitionOf(tuple.route));
+          if (descriptionSources)
+            for (const source of Object.values(descriptionSources.sources))
+              usedHomes.add(partitionOf(sourceTuple(source).route));
           projections.push({
             languages,
             summary,
@@ -1297,6 +1335,7 @@ async function projectSummaries(
               media: mediaId,
               reference,
               sourceAllowed: Boolean(tuple && unfenced.has(fenceKey(tuple))),
+              ...(descriptionSources && { descriptionSources }),
             },
           });
         }
@@ -1316,7 +1355,7 @@ async function projectSummaries(
       new Set([...subjects.keys(), ...editions.keys()]),
       coverStates,
       deps.client,
-      representatives.size === 0 && covers.size === 0,
+      representatives.size === 0 && covers.size === 0 && tuples.size === 0,
     );
   }
   if (bookPage && lookahead !== undefined) bookPage.lookahead = lookahead;
@@ -2218,7 +2257,7 @@ async function readSubjectNative(
       : undefined;
   let rootDisplay: Awaited<ReturnType<typeof readBookDisplayPoint>>;
   let referenceDisplay: typeof rootDisplay;
-  async function readRootSummary() {
+  async function readRootSummary(): Promise<SubjectSummary | null> {
     if (active && directDisplay && summaries.prepareSummaryBatch) {
       const access = (await summaries.prepareSummaryBatch()).anonymousSubjectRead;
       const display = access && (await directDisplay(pool, 'summary', id, active, access, deadline));
@@ -2399,8 +2438,12 @@ async function readSubjectNative(
   let summary = rootSummary === undefined ? await readRootSummary() : rootSummary;
   if (directDisplay && !importedSources.length)
     rememberPublicPresentation(subject, rows, rootDisplay, referenceDisplay);
-  if (publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value) {
-    // Summary's independent term-head read cannot reintroduce a label excluded by Detail disclosure.
+  const labelExcluded =
+    publicDetail && summary?.label && subject.labels[summary.label.language] !== summary.label.value;
+  const descriptionExcluded =
+    summary?.description && subject.descriptions[summary.description.language] !== summary.description.value;
+  if (summary && (labelExcluded || descriptionExcluded)) {
+    // Summary's independent term-head read cannot reintroduce text excluded by Detail disclosure.
     const languageValues = subject.statements['schema:inLanguage'] ?? [];
     const original =
       languageValues.find(
@@ -2409,13 +2452,14 @@ async function readSubjectNative(
       languageValues.find(
         ({ value, rank }) => rank === 'normal' && value.type === 'value' && typeof value.content === 'string',
       );
+    const language = original?.value.type === 'value' ? (original.value.content as string) : undefined;
+    const requested = summaries.languages ?? [];
+    const { description: selected, ...rest } = summary;
+    const description = descriptionExcluded ? chooseLabel(subject.descriptions, requested, language) : selected;
     summary = {
-      ...summary,
-      label: chooseLabel(
-        subject.labels,
-        summaries.languages ?? [],
-        original?.value.type === 'value' ? (original.value.content as string) : undefined,
-      ),
+      ...rest,
+      label: labelExcluded ? chooseLabel(subject.labels, requested, language) : summary.label,
+      ...(description && { description }),
     };
   }
   // The display projection is independent of the fenced statement view. Recheck
@@ -2745,10 +2789,7 @@ async function readAdmittedSubjectPage(
               ports,
               { client, pool, routeKey, deadline, release: active.release, decideBook: decideReferences },
               relatedIds,
-              input.languages,
-              undefined,
-              false,
-              false,
+              { languages: input.languages },
             )
           : new Map<string, SubjectSummary | null>();
         return {

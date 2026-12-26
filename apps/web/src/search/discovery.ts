@@ -1,3 +1,4 @@
+import { coverCrop } from '../media/cover-crop';
 import { accountContext } from './account-context/schema';
 import { resultFreshness } from './search-context/observation';
 import { realmEntryPage, realmEntryPresentation } from './realm-entry/contract';
@@ -32,6 +33,7 @@ const cover = v.object({
   height: v.number(),
   placeholder: v.object({ thumbhash: v.string(), color: v.string() }),
   variants: v.array(v.object({ format: v.picklist(['avif', 'webp']), width: v.number() })),
+  ...coverCrop,
   focalPoint: v.nullable(v.object({ x: v.number(), y: v.number() })),
   credit: v.nullable(
     v.object({
@@ -70,6 +72,7 @@ const subjectSummary: v.GenericSchema<NonNullable<NativeHit['summary']>> = v.obj
   type: v.string(),
   types: v.array(v.string()),
   label: v.nullable(label),
+  description: v.exactOptional(label),
   creativeWork: v.boolean(),
   cover: v.nullable(publicCover),
 });

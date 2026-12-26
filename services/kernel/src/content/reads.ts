@@ -4442,19 +4442,24 @@ export async function readExactPublishedRulesForAuthoring(
   return (await readExactPublishedRulesInternal(dependencies, references, context, true)).authoring;
 }
 
-async function readExactPublishedRulesInternal(
+type IntroductionReference = Readonly<{ subjectId: string; postId: string; revisionId: string; realmId?: never }>;
+type PublicationReference =
+  | IntroductionReference
+  | Readonly<{ realmId: string; postId: string; revisionId: string; subjectId?: never }>;
+
+function publicationKey(ref: PublicationReference) {
+  return `${ref.realmId ?? ref.subjectId}/${ref.postId}/${ref.revisionId}`;
+}
+
+/** Rules and official introductions share exact Post, parent, revision and publication disclosure.
+ * An introduction belongs to a Subject on the selected revision, independent of the publishing place.
+ * Body bytes are read only for pins that survive both native observations. */
+async function prepareExactPublishedPosts(
   dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
-  inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  refs: readonly PublicationReference[],
   inputContext: ReadContext,
   includeAuthoring: boolean,
-): Promise<{
-  rules: ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>;
-  authoring: ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>;
-}> {
-  if (inputReferences.length > 100) throw new RangeError('At most 100 rules references');
-  const references = inputReferences.map(({ postId, revisionId, realmId }) => ({ postId, revisionId, realmId }));
-  const refs = [...new Map(references.map((ref) => [`${ref.postId}/${ref.revisionId}/${ref.realmId}`, ref])).values()];
-  if (!refs.length) return { rules: new Map(), authoring: new Map() };
+) {
   const context: ReadContext = { ...inputContext };
   const decisions = await prepareReadDecisions(dependencies.access, {
     actor: context.actor,
@@ -4467,8 +4472,8 @@ async function readExactPublishedRulesInternal(
     ]),
     context: { pool: dependencies.pool, deadline: context.deadline },
   });
-  const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ref.realmId]);
-  const round = () =>
+  const ids = refs.flatMap((ref) => [ref.postId, ref.revisionId, ...(ref.realmId ? [ref.realmId] : [])]);
+  return (initial?: ReadonlyMap<string, string>) =>
     batchSnapshot(dependencies, ids, context, async (client, anchors) => {
       const posts = new Map<string, Row>();
       let pending = [...new Set(refs.map((ref) => ref.postId))];
@@ -4562,7 +4567,7 @@ async function readExactPublishedRulesInternal(
         }>
       >();
       for (const ref of refs) {
-        const key = `${ref.realmId}/${ref.postId}/${ref.revisionId}`;
+        const key = publicationKey(ref);
         const selected = posts.get(ref.postId);
         const revision = byRevision.get(ref.revisionId);
         const thread = selected && byThread.get(selected.thread_id!);
@@ -4598,7 +4603,9 @@ async function readExactPublishedRulesInternal(
           revision.thread_id === thread.id &&
           revision.board_id === thread.board_id &&
           route(ref.revisionId) === route(selected.id) &&
-          publicationRealm(thread) === ref.realmId &&
+          (ref.subjectId !== undefined
+            ? revision.subject_ids.includes(ref.subjectId)
+            : publicationRealm(thread) === ref.realmId) &&
           publication.permits(thread),
         );
         if (includeAuthoring) {
@@ -4687,9 +4694,9 @@ async function readExactPublishedRulesInternal(
           post = posts.get(post.parent_id);
         }
         if (!complete) continue;
-        const realm = realms.find((row) => row.realm_id === ref.realmId)!;
+        const realm = realms.find((row) => row.realm_id === publicationRealm(thread));
         passed.set(
-          `${ref.realmId}/${ref.postId}/${ref.revisionId}`,
+          key,
           JSON.stringify([
             signature(thread),
             ...chainRows.map(signature),
@@ -4699,20 +4706,78 @@ async function readExactPublishedRulesInternal(
           ]),
         );
       }
+      const admitted = refs.filter((ref) => {
+        const key = publicationKey(ref);
+        return passed.has(key) && initial?.get(key) === passed.get(key);
+      });
+      const rules = admitted.filter((ref) => ref.realmId !== undefined);
+      const introductions = new Set(admitted.flatMap((ref) => (ref.subjectId === undefined ? [] : [ref.revisionId])));
       return {
         passed,
         authoring,
-        clientBodies: await presentationRuleBodies.run(client, {
-          keys: JSON.stringify(
-            refs
-              .filter((ref) => passed.has(`${ref.realmId}/${ref.postId}/${ref.revisionId}`))
-              .map((ref) => ({ route: route(ref.revisionId), id: ref.revisionId })),
-          ),
-        }),
+        clientBodies: rules.length
+          ? await presentationRuleBodies.run(client, {
+              keys: JSON.stringify(rules.map((ref) => ({ route: route(ref.revisionId), id: ref.revisionId }))),
+            })
+          : [],
+        introductions: await batchRows(
+          client,
+          'revision',
+          [...introductions].map((id) => batchKey(id)),
+          true,
+        ),
       };
     });
+}
+
+/** At most one selected language per work. Never follow the mutable Post head. */
+export async function prepareWorkIntroductions(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  references: readonly IntroductionReference[],
+  context: ReadContext,
+) {
+  if (references.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many work introductions');
+  const refs = references.flatMap(({ subjectId, postId, revisionId }) =>
+    routeOf(postId) !== null && routeOf(postId) === routeOf(revisionId) ? [{ subjectId, postId, revisionId }] : [],
+  );
+  if (!refs.length) return;
+  const round = await prepareExactPublishedPosts(dependencies, refs, context, false);
+  const { value: initial } = await round();
+  return async () => {
+    const { value: final } = await round(initial.passed);
+    const bodies = new Map<string, AvailablePayload['body']>();
+    const byRevision = Map.groupBy(refs, (ref) => ref.revisionId);
+    for (const row of final.introductions) {
+      if (!row.body || !row.sha256) continue;
+      const body = parseStoredDocument(row.body.toString('utf8'));
+      if (!body || !createHash('sha256').update(serializeDocument(body)).digest().equals(row.sha256)) continue;
+      for (const ref of byRevision.get(row.id) ?? []) {
+        if (row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId)) continue;
+        const key = publicationKey(ref);
+        if (initial.passed.has(key) && initial.passed.get(key) === final.passed.get(key))
+          bodies.set(ref.subjectId, body);
+      }
+    }
+    return bodies;
+  };
+}
+
+async function readExactPublishedRulesInternal(
+  dependencies: Pick<ContentReadDependencies, 'pool' | 'access' | 'clock'>,
+  inputReferences: readonly (import('./community-presentation-rules.ts').RulesReference & { realmId: string })[],
+  inputContext: ReadContext,
+  includeAuthoring: boolean,
+): Promise<{
+  rules: ReadonlyMap<string, import('./community-presentation-rules.ts').PresentedRules>;
+  authoring: ReadonlyMap<string, ExactPublishedRulesAuthoringObservation>;
+}> {
+  if (inputReferences.length > 100) throw new RangeError('At most 100 rules references');
+  const references = inputReferences.map(({ postId, revisionId, realmId }) => ({ postId, revisionId, realmId }));
+  const refs = [...new Map(references.map((ref) => [`${ref.postId}/${ref.revisionId}/${ref.realmId}`, ref])).values()];
+  if (!refs.length) return { rules: new Map(), authoring: new Map() };
+  const round = await prepareExactPublishedPosts(dependencies, refs, inputContext, includeAuthoring);
   const initial = await round();
-  const final = await round();
+  const final = await round(initial.value.passed);
   const output = new Map<string, import('./community-presentation-rules.ts').PresentedRules>();
   for (const row of final.value.clientBodies) {
     if (!row.body || !row.body_sha256) continue;

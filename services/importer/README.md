@@ -34,7 +34,7 @@ and do not retransmit the proposal or contact the external source.
 
 Source update reports are independent of candidate submission. An authorized contributor can use `POST /v1/subjects/:id/source-updates` to report the date displayed at an external evidence URL. A later contributor can read the reports with `GET` and decide whether to propose a change. The [Source contract](../kernel/src/semantic/README.md) owns the report. Scheduled retrieval and synchronization belong to an independent Task Hub when adopted.
 
-### Propose a sourced cover or gallery image
+### Propose a sourced image
 
 For an existing Subject, use `submitImageProposal` from `@rezics/importer/on-demand` or the equivalent CLI.
 Supply a [MediaImportRequest](../../packages/definitions/src/media-import.ts) file with the exact Subject UUID in
@@ -69,15 +69,24 @@ verified values.
 
 ```sh
 bun services/importer/src/on-demand/cli.ts image-submit --api "$API" \
-  --request .temp/lantern-preview.json --property rezics:galleryImage --key lantern-preview-v1
+  --request .temp/lantern-preview.json --property schema:image --key lantern-banner-v1 \
+  --role banner --ratio 3:1 --focus-x 75 --focus-y 40 --zoom 110
 ```
 
-Choose `schema:image` for the cover or `rezics:galleryImage` for a gallery preview. Both use the Content
-cover pipeline and require existing import and proposal permissions. One invocation reserves a source image,
-polls its exact ID up to five times and sends a single candidate command only after Content reports the
-matching image available. Use a fresh key for each distinct intent. On `pending` or `delivery-unknown`, keep
-the same API origin, account, request file, property and key for the retry. A rejected image produces no
-candidate. A successful proposal still needs normal editorial acceptance and selection.
+Use `schema:image` for Subject artwork. Without options it proposes a cover in the original proportions.
+Each optional flag belongs to the proposed statement. Its role, frame, horizontal and vertical focus
+and zoom stay independent from other uses of the file. The API takes these as strings in `role`,
+`aspectRatio`, `focusX`, `focusY` and `zoom`. Each side of the ratio is an integer from 1 to 64.
+Focus ranges from 0 to 100 percent and zoom from 100 to 300 percent. Use the
+[image editor](../../docs/catalogue-editing.md#choose-images-for-different-placements) for additional crops of
+an existing image. For a gallery preview, choose `rezics:galleryImage` and omit frame options.
+
+Both properties use the Content cover pipeline and require existing import and proposal permissions.
+One invocation reserves a source image, polls its exact ID up to five times and sends a single candidate
+command only after Content reports the matching image available. Use a fresh key for each distinct
+intent. On `pending` or `delivery-unknown`, keep the same API origin, account, request file, property,
+frame options and key for the retry. A rejected image produces no candidate. A successful proposal still
+needs normal editorial acceptance and selection.
 [Asset lookup example](../../examples/assets/README.md)
 
 ## File organization

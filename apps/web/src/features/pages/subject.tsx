@@ -21,6 +21,7 @@ import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
 import { subjectIntroduction } from '../../subject/about-selection';
+import { originalLanguage } from '../../subject/language';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import { gameReaderEntry, type GameReaderRead, type GameStatement } from '../catalogue/game-reader/model';
@@ -1406,7 +1407,10 @@ export function SubjectPage({
     detailTop && !readingOverview && !peopleFamily
       ? projectReadingDocument(composition.remaining, (node) => {
           if (node.type === 'Summary' || node.type === 'Sources') return true;
-          if ((recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') && node.type === 'Statements')
+          if (
+            (recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') &&
+            node.type === 'Statements'
+          )
             return true;
           if (viewNavigation && ['ThreadList', 'CollectionList'].includes(node.type)) return true;
           if (software || softwareFacts || music || mangaSubject || isAssetProfile(read.subject.type)) {
@@ -1495,7 +1499,9 @@ export function SubjectPage({
   const directory = view === 'relations' && relatedWorkDirectory(page.document);
   const bookDirectoryAvailable =
     bookWorkOverview && !!viewHref('relations') && page.document.content.some((node) => node.type === 'RelatedWorks');
-  const workRelease = overview ? vocabulary : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
+  const workRelease = overview
+    ? vocabulary
+    : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
   const workConnections = workSubject &&
     workRelease &&
     !page.account &&
@@ -1890,7 +1896,10 @@ export function SubjectPage({
       ) : null}
     </>
   );
-  const gameDescription = readingDomain === 'game' && read ? pageText(read.subject.descriptions, locale) : undefined;
+  const gameDescription =
+    readingDomain === 'game' && read
+      ? pickText(read.subject.descriptions, locale, originalLanguage(read.subject))
+      : undefined;
   const benchmarkEntry = overview && !framed && read && !page.account && !read.account && (
     <SubjectBenchmarkEntry subjectId={read.subject.id} subjectType={read.subject.type} locale={locale} />
   );
@@ -1977,9 +1986,14 @@ export function SubjectPage({
             />
           ),
           summary: gameDescription?.text ? (
-            <DescriptionPassage book text={gameDescription.text} language={gameDescription.lang} locale={locale} />
+            <DescriptionPassage
+              book
+              text={gameDescription.text}
+              language={gameDescription.lang ?? undefined}
+              locale={locale}
+            />
           ) : peopleFamily ? (
-            <PeopleProfileContext descriptions={read.subject.descriptions} locale={locale} detailsHref={profileDetails}>
+            <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (
@@ -2673,7 +2687,12 @@ export function SubjectPage({
         read.subject.type === 'rezics:VideoWork' &&
         read.subject.context === factsContext &&
         vocabulary?.types[read.subject.type]?.properties.includes('rezics:watchUrl') ? (
-          <VideoOverview subject={read.subject} locale={locale} reader={publicationReader} realm={realm ?? factsRealm} />
+          <VideoOverview
+            subject={read.subject}
+            locale={locale}
+            reader={publicationReader}
+            realm={realm ?? factsRealm}
+          />
         ) : null}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>

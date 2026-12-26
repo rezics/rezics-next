@@ -20,6 +20,7 @@ export function CreatedSubjectIdentity({
   typeLabel?: string;
 }) {
   const name = pickText(item?.labels ?? {}, locale);
+  const summary = pickText(item?.descriptions ?? {}, locale);
   return (
     <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 wrap-anywhere">
       {name.text && (
@@ -31,6 +32,11 @@ export function CreatedSubjectIdentity({
               <span className="ms-1 text-sm font-normal text-muted-foreground">{typeLabel}</span>
             </>
           )}
+        </p>
+      )}
+      {summary.text && (
+        <p lang={summary.lang ?? undefined} dir="auto" className="max-w-prose text-pretty">
+          {summary.text}
         </p>
       )}
       <ResourceIdentifier

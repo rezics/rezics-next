@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { fromPlainText } from '@rezics/document';
+import { realmAwareContentAccess } from '../../src/http/kernel.ts';
+import { composeContentFeed } from '../../src/composition/content.ts';
+import { prepareFeedRecommendations } from '../../src/content/adapters/feed-recommendations.ts';
+import type { FeedItem } from '../../src/content/contract/feed.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
 import { nativeOperator } from './support/native-system.ts';
@@ -13,7 +18,10 @@ test('a cited Book introduction needs public disclosure, acceptance and one adop
     const global = { id: GLOBAL_CONTEXT, route: 0 };
     const grantor = nativeOperator(native.system);
     await grantAccountActions(kernel, grantor, global, actors.author.actor.accountId, ['statement:propose']);
-    await grantAccountActions(kernel, grantor, global, actors.other.actor.accountId, ['context:accept', 'context:adopt']);
+    await grantAccountActions(kernel, grantor, global, actors.other.actor.accountId, [
+      'context:accept',
+      'context:adopt',
+    ]);
     const { subject } = await native.command('/v1/subjects', { type: 'schema:Book', labels: { en: 'Harbour' } });
     const path = `/v1/subjects/${subject.id}`;
     const propose = (post: PublicationPost, status = 201) => {
@@ -39,8 +47,7 @@ test('a cited Book introduction needs public disclosure, acceptance and one adop
       expect(answer.status, JSON.stringify(answer.value)).toBe(status);
       return answer.value;
     };
-    const accept = (id: string) =>
-      review(`/candidates/${id}:accept`, { context: GLOBAL_CONTEXT, expected_head: null });
+    const accept = (id: string) => review(`/candidates/${id}:accept`, { context: GLOBAL_CONTEXT, expected_head: null });
     const adopt = (ids: string[], expected_head: number | null, status = 200) =>
       review(
         ':adopt',
@@ -65,14 +72,62 @@ test('a cited Book introduction needs public disclosure, acceptance and one adop
       visibility: 'draft',
     });
     await propose(thread.firstPost, 400);
-    const first = await native.revise(thread.firstPost, { visibility: 'published', subjectIds: [subject.id] });
+    const first = await native.revise(thread.firstPost, {
+      visibility: 'published',
+      subjectIds: [subject.id],
+      body: fromPlainText('A harbour guide'),
+    });
     expect(first.status).toBe(200);
     const old = (await propose(first.value.post)).candidate;
     await accept(old);
     expect(await selected()).toEqual([]);
     await adopt([old], null);
-    const second = await native.revise(first.value.post, { body: fromPlainText('A new route'), subjectIds: [subject.id] });
+    const second = await native.revise(first.value.post, {
+      body: fromPlainText('A new route'),
+      subjectIds: [subject.id],
+    });
     expect(second.status).toBe(200);
+    // A recommended work must still read the exact official text after the thread has moved on.
+    const id = subject.id as string;
+    const type = 'schema:Book';
+    const work: FeedItem = {
+      id: `discovery:semantic:${id}`,
+      source: 'discovery',
+      key: { owner: 'semantic', id, kind: type, route: routeOf(id)! },
+      occurredAt: null,
+      summary: {
+        id,
+        type,
+        types: [type],
+        label: { language: 'en', value: 'Harbour' },
+        creativeWork: true,
+        cover: null,
+      },
+      destination: { kind: 'subject', id, title: 'Harbour' },
+    };
+    const { access, routeKey } = native.system;
+    const prepare = () =>
+      prepareFeedRecommendations(
+        {
+          pool: native.pool,
+          access,
+          routeKey,
+          contentAccess: realmAwareContentAccess(access),
+          clock: () => new Date(),
+        },
+        composeContentFeed(),
+        [work],
+        { kind: 'anonymous' },
+        ['en'],
+        Date.now() + 30_000,
+        (error) => {
+          throw error;
+        },
+      );
+    const finish = await prepare();
+    const [recommendation] = await finish!([work]);
+    expect(recommendation?.summary).toMatchObject({ about: { language: 'en', text: 'A harbour guide' } });
+    expect(recommendation?.destination).toEqual(work.destination);
     const next = (await propose(second.value.post)).candidate;
     await accept(next);
     expect((await adopt([old, next], 1, 400)).errors).toContainEqual({
@@ -80,7 +135,11 @@ test('a cited Book introduction needs public disclosure, acceptance and one adop
       code: 'invalid_format',
     });
     expect(await selected()).toEqual([old]);
+    const inFlight = await prepare();
     await adopt([next], 1);
+    // Both revisions are public, yet the old recommendation lost its placement before publication.
+    const [changed] = await inFlight!([work]);
+    expect(changed?.summary).not.toHaveProperty('about');
     expect(await selected()).toEqual([next]);
     await adopt([], 2);
     expect(await selected()).toEqual([]);

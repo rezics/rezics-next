@@ -508,7 +508,12 @@ shared default applies. The subject page resolves an explicit released `coverRat
 a missing annotation falls back to the shared default. Historical releases and user configuration retain their
 valid alternate ratios. Members keep their actual semantic Type and factual hints regardless of Collection kind.
 
-An image whose own ratio is within 15% of the frame fills it (`object-fit: cover`). A wider or taller image is shown whole (`object-fit: contain`) on a backdrop of its own placeholder colour, so landscape package art or a square album cover in a portrait slot is never cut to a sliver. Portraits of characters and people keep the top of the image when they are cropped (`object-position: top`); other images keep their stored focal point, or the centre.
+Use `ratio="artwork"` when the placement follows the selected artwork. An explicit crop takes precedence
+over its file dimensions. The editor uses `ratio="original"` to frame the physical file before selecting a
+crop. On a fixed frame, a selected image within 15% of the requested proportions fills the frame. For a
+more distant match, the entire selected crop fits inside the frame, preserving its focal point and zoom.
+Plain unframed images use their source dimensions. Portraits of characters and people favor the top edge
+unless the selected crop specifies its own focus.
 
 ### Typographic placeholder
 
@@ -587,6 +592,12 @@ adjacent covers in reading order and reflect the current scroll range when the s
 The default density layout also accepts navigation. Use the existing row without navigation when a feature owns
 its own scrolling controls. A loaded window may still have a separate product continuation action.
 
+For a cover-led choice among works, pass `layout="discovery"` with a linked `heading` and localized
+`navigation`. Put each `CoverCard` in a list item and give the row `role="list"`. Provide a short
+distinguishing cue in `secondary`. The controls sit beside the heading only while the row overflows.
+The arrow keys move between title links in reading order. Home and End focus the first and last
+loaded titles. Focusing a title on return reveals its card. One work fits beside its caption.
+
 `CoverCarousel` presents a finite set of portrait cover cards with page controls. It sets a responsive
 cover width and centers the arrows on the artwork. Pass large-density cards with compact captions.
 The renderer receives the visibility of each slide so it can defer supporting reads.
@@ -606,7 +617,8 @@ full-collection destination.
 | Browse more [Realm or Space publications](../../apps/web/src/community/space-page.tsx)                                                                                    | `RealmShelf` appends to `CoverRow` using the publication continuation. Zones and Realms owns the explicit action, retry, focus on the first added work and exact work return addresses. Keep continuation with that owner.                                                                                                                      |
 | Browse a tab in the [Books Zone preview](../../apps/web/src/zones/previews/books.tsx)                                                                                     | `BookTabCarousel` still composes shadcn directly. First candidate for caller migration when Zones and Realms adopts the shared work shelf. Verify responsive card width, previous and next controls, tab-scoped links and their return target.                                                                                                  |
 | Browse a destination in [Zone discovery](../../apps/web/src/zones/previews/discovery-home.tsx) or open a [post photo](../../apps/web/src/threads/post-photo-carousel.tsx) | The hero rotates a featured destination and the post gallery opens media. Keep these interactions with their feature owners. The renderers need rotation and slide selection or image inspection.                                                                                                                                               |
-| Scan [configured lists and relation previews](../../apps/web/src/features/pages/cover-list.tsx)                                                                           | They already use `CoverCard`, `CoverGrid` and `CoverPreview`. Use the grid and narrow preview geometry for these surfaces. The feature owns the continuation and navigation outside the preview.                                                                                                                                                |
+| Discover [related books and published volumes](../../apps/web/src/features/pages/work-shelf.tsx) | `WorkShelf` supplies discovery navigation for a bounded set. The feature owns title links, descriptions, qualifiers and the full destination. |
+| Scan [configured lists and relation previews](../../apps/web/src/features/pages/cover-list.tsx) | Use `CoverGrid` or `CoverPreview` for general lists and `WorkShelf` for literary discovery. The feature owns the continuation and navigation outside the preview. |
 | Scan linked text results in [Search](../../apps/web/src/search) or [Feeds](../../apps/web/src/features/feed)                                                              | `SearchResultRow` carries match evidence and credits. Use `ContentItem` for summaries with independent controls. Both compose `ListRow`.                                                                                                                                                                                                        |
 | Read settings and adjacent page regions                                                                                                                                   | `ContentSection` groups headings, descriptions and actions in [Settings](../../apps/web/src/settings/settings-page.tsx). Reuse the section at the caller when it replaces duplicate section structure.                                                                                                                                          |
 
@@ -674,8 +686,8 @@ Within `visual`, `context`, `metadata` and `preview`, the row raises each native
 
 `ContentItem` is also the supported composition for feed and post summaries. Put community or author links and age in
 `context`, the supplied title and destination in `title`/`href`, supplied media or text in `visual`/`preview`, and
-independent reactions, comments or sharing controls in `actions` or `trailing`. The same item family reflows on
-phones; the retired `MobileFeedCard` is no longer a package export.
+independent reactions, comments or sharing controls in `actions` or `trailing`. Use `previewPlacement="below"`
+when the body should span the whole row under a compact cover and heading.
 
 Decision: preserve caller-owned cover ratios and presentation, wrap supplied titles/context/metadata/status, and
 place the independent control rail below text until the row itself reaches 40 rem. Wide rows bound that rail to

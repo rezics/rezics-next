@@ -1,3 +1,4 @@
+import { coverCrop } from '../media/cover-crop';
 import * as v from 'valibot';
 import { admitsRecentDestination, recentReplayDestination } from './recent-replay';
 export { recentScopePath } from './recent-replay';
@@ -19,6 +20,7 @@ const cover = v.nullable(
         width: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
       }),
     ),
+    ...coverCrop,
     focalPoint: v.nullable(v.strictObject({ x: v.pipe(v.number(), v.finite()), y: v.pipe(v.number(), v.finite()) })),
     credit: v.strictObject({
       rightsHolder: v.string(),

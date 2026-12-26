@@ -1,3 +1,3 @@
-export type SubjectSummary = { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; creativeWork: boolean; cover: import('./contract/index.ts').CoverSummary | null; };
+export type SubjectSummary = { id: string; type: string; types: string[]; label: { value: string; language: string; } | null; description?: { value: string; language: string; }; creativeWork: boolean; cover: import('./contract/index.ts').CoverSummary | null; };
 export type IdentityRatingReviewOperand = { readonly version: 1; readonly requestedOriginalId: string; readonly canonicalTerminalId: string; readonly sourceIdentities: readonly string[]; readonly sourceHomes: readonly number[]; readonly controlLocators: readonly IdentityRatingControlLocator[]; readonly evidence: string; };
 export type IdentityRatingControlLocator = { readonly partition: number; readonly group: string; };

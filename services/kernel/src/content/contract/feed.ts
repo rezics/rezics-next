@@ -79,8 +79,17 @@ export type FeedSubjectReactions = {
   action: 'sign_in' | 'allowed' | 'denied' | 'unavailable';
 };
 
-/** Semantic owns the disclosed summary; reactions are a Content-only addition. */
-export type FeedPublicSummary = SubjectSummary & { subjectReactions?: FeedSubjectReactions };
+/** The selected Post supplies only the body. The Subject remains the title, byline and action target. */
+export type FeedWorkIntroduction =
+  | Readonly<{ language: string; text: string; revision?: never }>
+  // A rich document can have no visible text before disclosure.
+  | Readonly<{ language: string; text?: string; revision: { postId: string; revisionId: string } }>;
+export type FeedWorkAuthor = Readonly<{ id: string; label: { value: string; language: string } }>;
+export type FeedPublicSummary = SubjectSummary & {
+  subjectReactions?: FeedSubjectReactions;
+  authors?: FeedWorkAuthor[];
+  about?: FeedWorkIntroduction;
+};
 export type FeedContinuationSubject = ContinueSubject<FeedPublicSummary>;
 export type FeedContinuationPage = ContinuePage<FeedPublicSummary>;
 
@@ -466,11 +475,7 @@ export type FeedCursorPort = Readonly<{
 
 export type FeedRealmPort = Readonly<{
   open(actor: FeedActor, realmId: string, deadline: number): Promise<FeedRealmSession>;
-  openPopulation(
-    actor: FeedActor,
-    realm: FeedRealmSession,
-    deadline: number,
-  ): Promise<FeedRealmSession | undefined>;
+  openPopulation(actor: FeedActor, realm: FeedRealmSession, deadline: number): Promise<FeedRealmSession | undefined>;
 }>;
 
 export type FeedQuestionPort = Readonly<{
@@ -513,6 +518,12 @@ export type FeedFinishPort = Readonly<{
     stream: FeedStream,
   ): Promise<{ items: FeedItem[]; finish?(items: FeedItem[]): Promise<FeedItem[]>; hasTargets?: boolean }>;
   subjectReactions(items: FeedItem[], actor: FeedActor, deadline: number): Promise<FeedFinishResult>;
+  prepareRecommendations(
+    items: readonly FeedItem[],
+    actor: FeedActor,
+    languages: readonly string[],
+    deadline: number,
+  ): Promise<((admitted: FeedItem[]) => Promise<FeedItem[]>) | undefined>;
   followSupport(items: FeedItem[], actor: FeedActor, deadline: number): Promise<FeedFinishResult>;
   viewerFollows?(
     items: readonly FeedItem[],

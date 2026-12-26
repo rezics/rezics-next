@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { bookAuthor, bookCoauthor } from '../../../kernel/fixtures/book-showcase';
-import { atlasRelatedBooks } from '../../../kernel/fixtures/book-overview-atlas';
+import { bookAuthor, bookCoauthor, bookSummary, sideStories } from '../../../kernel/fixtures/book-showcase';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { atView, BookStory, tabs, visit } from '../../support/book-showcase-story';
 
@@ -22,6 +22,16 @@ export const Overview: Story = {
     const author = await canvas.findByRole('region', { name: m.subject_about_author() });
     await expect(await canvas.findByRole('region', { name: m.work_franchise_title() })).toBeVisible();
     author.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
+};
+
+export const Realm: Story = {
+  name: 'Related works in a Realm',
+  render: () => <BookStory realm />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    const shelf = await within(context.canvasElement).findByRole('region', { name: m.work_franchise_title() });
+    shelf.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
 };
 
@@ -83,8 +93,10 @@ export const FollowAndBrowse: Story = {
     ).toBeEnabled();
 
     const rows = within(rail).getAllByRole('listitem');
-    await expect(rows).toHaveLength(3);
-    await expect(rows[1]).toHaveTextContent(atlasRelatedBooks[0]!.title);
+    await expect(rows).toHaveLength(12);
+    const first = bookSummary(sideStories[0]!.id, getLocale());
+    await expect(rows[0]).toHaveTextContent(first.label.value);
+    await expect(rows[0]).toHaveTextContent(first.description!.value.split('. ')[0]!);
     const all = within(rail).getByRole('link', { name: m.work_franchise_title() });
     const destination = new URL(all.getAttribute('href')!, window.location.origin);
     await expect(destination.pathname).toContain('/relations');

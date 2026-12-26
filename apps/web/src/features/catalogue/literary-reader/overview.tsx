@@ -12,13 +12,16 @@ import { literaryStyle } from './style';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
 
-export function useRelatedBookOpen(reader: string | null | undefined) {
+export function useRelatedBookOpen(
+  reader: string | null | undefined,
+  scope: 'book-relations' | 'book-directory' | 'series-overview' = 'book-relations',
+) {
   const router = useRouter({ warn: false });
   return (event: MouseEvent<HTMLElement>) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
-    const key = link?.closest('[role="listitem"],li')?.id;
+    const key = link?.closest('[role="listitem"],li,[data-slot="book-related-works"] h2')?.id;
     if (!router || !link || !key) return;
-    rememberHistoryReturnFocus(router, 'book-relations', event, reader ?? undefined, { link, key });
+    rememberHistoryReturnFocus(router, scope, event, reader ?? undefined, { link, key });
   };
 }
 
@@ -45,6 +48,29 @@ export function relatedBookVisit(
     href: literaryDestination(item.id, item.label.text, value.locale, back, realm, value.context),
     rowId: literaryFocusId(focus),
   };
+}
+
+/** The introduction and biography can arrive after the shelf. Hold the return position only until fresh input. */
+function keepOverviewPosition(section: HTMLElement) {
+  const target = document.activeElement;
+  const main = section.closest('main');
+  if (!main || !target || !section.contains(target) || typeof ResizeObserver === 'undefined') return;
+  const top = target.getBoundingClientRect().top;
+  const input = new AbortController();
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target || !target.isConnected) return stop();
+    const delta = target.getBoundingClientRect().top - top;
+    if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+  });
+  function stop() {
+    observer.disconnect();
+    input.abort();
+  }
+  observer.observe(main);
+  for (const type of ['keydown', 'pointerdown', 'wheel'])
+    document.addEventListener(type, stop, { capture: true, passive: true, signal: input.signal });
+  target.addEventListener('blur', stop, { signal: input.signal });
+  return stop;
 }
 
 /** Restore only a current disclosed link from this reading. */
@@ -79,6 +105,7 @@ export function LiteraryOverviewFocus({
   useEffect(() => {
     if (series || requestedFocus?.startsWith('related:') || !requestedFocus) {
       if (preferencesPending) return;
+      let release: (() => void) | undefined;
       const frame = requestAnimationFrame(() => {
         const section = heading.current
           ?.closest('main')
@@ -97,25 +124,26 @@ export function LiteraryOverviewFocus({
         if (
           section &&
           router &&
-          restoreHistoryReturnFocus(
-            router,
-            series ? 'series-overview' : 'book-relations',
-            section,
-            reader,
-            series ? undefined : findLink,
-          )
-        )
+          restoreHistoryReturnFocus(router, series ? 'series-overview' : 'book-relations', section, reader, findLink)
+        ) {
+          release = keepOverviewPosition(section);
           return;
+        }
         if (!requestedFocus) {
           setMissingFocus(false);
           return;
         }
         const link = contextMatches ? findLink(literaryFocusId(requestedFocus)) : undefined;
         setMissingFocus(!link);
-        if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
+        if (document.activeElement === document.body || document.activeElement?.id === 'main-content') {
           (link ?? heading.current)?.focus();
+          if (section && link) release = keepOverviewPosition(section);
+        }
       });
-      return () => cancelAnimationFrame(frame);
+      return () => {
+        cancelAnimationFrame(frame);
+        release?.();
+      };
     }
     const id = literaryFocusId(requestedFocus);
     const row = contextMatches ? document.getElementById(id) : null;

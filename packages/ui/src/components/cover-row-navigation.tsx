@@ -30,7 +30,8 @@ export function CoverRowControls({
   rowId,
   previous,
   next,
-}: CoverRowNavigation & { rowRef: RefObject<HTMLDivElement | null>; rowId: string }) {
+  hideWhenFit,
+}: CoverRowNavigation & { rowRef: RefObject<HTMLDivElement | null>; rowId: string; hideWhenFit?: boolean }) {
   const [available, setAvailable] = useState({ previous: false, next: false });
 
   useEffect(() => {
@@ -64,6 +65,7 @@ export function CoverRowControls({
     };
   }, [rowRef]);
 
+  if (hideWhenFit && !available.previous && !available.next) return null;
   return (
     <div className="flex justify-end gap-2" data-slot="cover-row-controls">
       <Button

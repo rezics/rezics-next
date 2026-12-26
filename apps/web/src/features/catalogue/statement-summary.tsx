@@ -1,3 +1,4 @@
+import { ArtworkStatementPreview } from '../../subject/artwork-editor';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -33,24 +34,22 @@ export function StatementSummary({
   const o = { locale: locale as never };
   const property = statementPartLabel(statement, read.release, locale);
   const reading = useStatementReading();
+  const value =
+    statement.property.id === 'schema:image' ? (
+      <ArtworkStatementPreview statement={statement} locale={locale} />
+    ) : (
+      <PartValue part={statement} read={read} locale={locale} />
+    );
   return (
     <div className={groupedDetails ? 'min-w-0 space-y-1 text-sm' : 'min-w-0 space-y-3 text-sm'}>
-      {labelled ? (
-        <div className="text-base font-medium">
-          <PartValue part={statement} read={read} locale={locale} />
-        </div>
-      ) : (
-        primary
-      )}
+      {labelled ? <div className="text-base font-medium">{value}</div> : primary}
       <dl className="min-w-0 space-y-2 empty:hidden">
         {!primary && !labelled && (
           <div>
             <dt lang={property.language ?? undefined} className="text-muted-foreground">
               {property.text}
             </dt>
-            <dd>
-              <PartValue part={statement} read={read} locale={locale} />
-            </dd>
+            <dd>{value}</dd>
           </div>
         )}
         {(statement.qualifiers ?? []).map((part: SnakInput, index: number) => {

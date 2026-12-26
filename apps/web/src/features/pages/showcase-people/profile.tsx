@@ -40,12 +40,12 @@ export function PeopleProfileContext({
   children,
   detailsHref,
 }: {
-  descriptions: Record<string, string>;
+  descriptions?: Record<string, string>;
   locale: string;
   children?: ReactNode;
   detailsHref?: string | null | undefined;
 }) {
-  const description = pickText(descriptions, locale);
+  const description = pickText(descriptions ?? {}, locale);
   if (!description.text && !children) return null;
   return (
     <div data-slot="people-profile-context" className="min-w-0 space-y-3">

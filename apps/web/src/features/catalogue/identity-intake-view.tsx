@@ -358,6 +358,15 @@ export function IdentityIntakePanel({
                           />
                         )}
                       </div>
+                      {hit.summary?.description && (
+                        <p
+                          lang={hit.summary.description.language}
+                          dir="auto"
+                          className="max-w-prose text-sm wrap-anywhere"
+                        >
+                          {hit.summary.description.value}
+                        </p>
+                      )}
                       {summaryLabel &&
                         (summaryLabel.value !== label.value || summaryLabel.language !== label.language) &&
                         !alternateLabels.some(

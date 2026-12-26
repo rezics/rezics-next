@@ -8,8 +8,8 @@ type Role = SubjectPreviewRecord['artwork'][number]['role'];
 
 export function artworkRoleLabels(): Record<Role, string> {
   return {
-    avatar: m.board_preview_avatar(),
     cover: m.library_column_cover(),
+    avatar: m.board_preview_avatar(),
     icon: m.realm_appearance_icon(),
     logo: m.board_preview_logo(),
     banner: m.realm_appearance_banner(),

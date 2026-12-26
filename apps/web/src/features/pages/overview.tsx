@@ -15,7 +15,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, relatedWorkProperties, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -887,6 +887,8 @@ export function RelationGroups(props: Record<string, unknown>) {
           }),
         );
         const count = sumCounts(groupParts.get(group) ?? []);
+        const discovery =
+          literary && members.every((entry) => relatedWorkProperties.some((id) => id === entry.property));
         const groupHref =
           groups.length > 1 && members.length === 1 && members[0]!.more
             ? viewHref(value, 'relations', members[0]!.property)
@@ -927,7 +929,8 @@ export function RelationGroups(props: Record<string, unknown>) {
               items={items}
               value={value}
               label={groups.length > 1 ? GROUP_TITLES[group](options) : groupTitle}
-              compactRows={literary && items.length <= 3}
+              compactRows={literary && !discovery && items.length <= 3}
+              discovery={discovery ? {} : undefined}
               {...(literary && value.subjectType === 'schema:Book'
                 ? { itemVisit: (item: Item) => relatedBookVisit(value, item) }
                 : {})}
@@ -1475,13 +1478,17 @@ function SummaryContent({
         )));
   const missing = !!selectedChoice && !selectedDocument && !selectedUnavailable && !failed && !legacyUnavailable;
   const selectorUnavailable = choiceSet.kind === 'unavailable';
-  const description = selectedDocument
-    ? undefined
-    : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
+  // Detail headers already show the localized identity term alongside the title.
+  const description =
+    selectedDocument || literary
+      ? undefined
+      : pageText(read.subject.descriptions, value.contentLanguage ?? value.locale, originalLanguage(read.subject));
   const descriptionText = description?.text;
   // A single fallback is the introduction. If versions compete, explain
   // why the particular choice has no text. A retryable document keeps its own recovery.
-  const descriptionOnly = descriptionText && candidateChoices.length === 1;
+  const descriptionOnly =
+    candidateChoices.length === 1 &&
+    (descriptionText || (literary && Object.values(read.subject.descriptions).some(Boolean)));
   const { facts = null, tags = null } = value.about ?? {};
   const documentFallbackHref =
     viewHref(value, 'details') ??
@@ -1727,8 +1734,8 @@ function SummaryContent({
 }
 
 /**
- * About: the summary, or the description when there is no summary, then the key facts and the tags. A summary above
- * the reader's spoiler level waits behind a reveal.
+ * Standalone About sections without a synopsis can use the short description as a fallback.
+ * A synopsis above the reader's spoiler level waits behind a reveal.
  */
 export function Summary(props: Record<string, unknown>) {
   const state = useOverview(props.id);

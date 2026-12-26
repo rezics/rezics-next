@@ -1,4 +1,5 @@
 import { describe, expect } from 'bun:test';
+import type { SubjectRead } from '@rezics/client';
 import { nativeSuite } from './native-suite.ts';
 import { expect as pageExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select';
@@ -15,15 +16,6 @@ const test = nativeSuite(import.meta.filename, { setupMs: 300_000, testMs: 900_0
   fixture = await startCatalogueTermsFixture();
 });
 
-type SubjectRead = {
-  subject: {
-    id: string;
-    revision: number;
-    labels: Record<string, string>;
-    descriptions: Record<string, string>;
-    aliases: Record<string, string[]>;
-  };
-};
 type TermsPatch = {
   labels?: Record<string, string | null>;
   descriptions?: Record<string, string | null>;
@@ -106,7 +98,7 @@ async function openTerms(page: Page, subject: CatalogueTermsSubject): Promise<vo
   const response = await page.goto(`${fixture.stack.web}${subject.termsPath}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await hydrate(page);
-  await page.getByRole('heading', { name: 'Edit names and descriptions', exact: true }).waitFor({ state: 'visible' });
+  await page.getByRole('heading', { name: 'Edit names and summaries', exact: true }).waitFor({ state: 'visible' });
 }
 
 async function submitTerms(page: Page, name: string): Promise<TermsCommand[]> {
@@ -147,11 +139,11 @@ describe('native terms conflict resolution', () => {
     const page = journey.context.pages().at(-1)!;
     page.setDefaultTimeout(30_000);
     await hydrate(page);
-    await page.getByRole('heading', { name: 'Edit names and descriptions', exact: true }).waitFor({ state: 'visible' });
+    await page.getByRole('heading', { name: 'Edit names and summaries', exact: true }).waitFor({ state: 'visible' });
 
     const original = await readSubject(subject.id);
     await replaceField(page, 'Name', 'Resolved native title');
-    await removeField(page, 'Short description (optional)');
+    await removeField(page, 'Summary (optional)');
     await patchTerms(subject.id, original.subject.revision, {
       labels: { en: 'Concurrent native title', ja: '同時の題名' },
     });
@@ -192,6 +184,7 @@ describe('native terms conflict resolution', () => {
       ja: '同時の題名',
     });
     expect(saved.subject.descriptions).toEqual({ ja: subject.descriptions.ja! });
+    expect(saved.summary?.description).toEqual({ language: 'ja', value: subject.descriptions.ja! });
     expect(saved.subject.aliases).toEqual(subject.aliases);
 
     await openTerms(page, second);

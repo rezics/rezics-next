@@ -24,7 +24,13 @@ export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencie
     /** Only compositions that serve the selected logical homes from one physical pool opt in. */
     coLocatedHomes?: true;
   }>;
-export type CopyWorkListPresentationOptions = Readonly<{ languages?: readonly string[]; workContext?: boolean }>;
+export type CopyWorkListPresentationOptions = Readonly<{
+  languages?: readonly string[];
+  workContext?: boolean;
+  /** The Feed needs only the selected author credits and one official introduction. */
+  recommendation?: true;
+}>;
+export type WorkIntroduction = Readonly<{ postId: string; revisionId: string; language: string }>;
 
 export type CopyWorkListFact =
   | Readonly<{ kind: 'item'; id: string; labels: Record<string, string> }>
@@ -106,6 +112,8 @@ export type CopyWorkListNativeClose = Readonly<{
 }>;
 
 export type CopyWorkListPresentationVisit = Readonly<{
+  /** Internal read keys only. The caller must discard bodies if the placement changes at finish. */
+  introductions?: ReadonlyMap<string, WorkIntroduction>;
   finish(): Promise<CopyWorkListPresentationResult | null>;
   nativeClose?(): CopyWorkListNativeClose;
 }>;

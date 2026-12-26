@@ -618,7 +618,7 @@ release defines, in this order: `schema:author`, `schema:illustrator`, `schema:t
 and inverse `rezics:crossMediaCounterpart`.
 
 For a Book with a `RelatedWorks` directory in Relations, `resolveView` replaces the individual
-work groups in Overview with the installed three-title preview. The outgoing side-story parent
+work groups in Overview with the installed twelve-title preview. The outgoing side-story parent
 remains available for the byline. Other types and Books without this directory keep the native
 groups. One `relatedWorks` read names the subject, optional context, preview flag and limit.
 The paged directory defaults to twelve titles. The existing node and opaque cursor select one

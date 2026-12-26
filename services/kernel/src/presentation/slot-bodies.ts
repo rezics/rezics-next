@@ -26,6 +26,10 @@ function nativeCover(value: unknown): boolean {
   if (
     !isRecord(value) ||
     !nativeId(value.media) ||
+    (value.statement !== undefined && !nativeId(value.statement)) ||
+    (value.aspectRatio !== undefined &&
+      !(typeof value.aspectRatio === 'number' && value.aspectRatio >= 1 / 64 && value.aspectRatio <= 64)) ||
+    (value.zoom !== undefined && !(positiveInteger(value.zoom) && value.zoom >= 100 && value.zoom <= 300)) ||
     !positiveInteger(value.width) ||
     !positiveInteger(value.height) ||
     !isRecord(value.placeholder) ||
@@ -69,6 +73,10 @@ function nativeSummary(value: unknown, id: string, type?: string): boolean {
     value.types.includes(value.type) &&
     (value.label === null ||
       (isRecord(value.label) && typeof value.label.value === 'string' && typeof value.label.language === 'string')) &&
+    (value.description === undefined ||
+      (isRecord(value.description) &&
+        typeof value.description.value === 'string' &&
+        typeof value.description.language === 'string')) &&
     typeof value.creativeWork === 'boolean' &&
     (value.cover === null || nativeCover(value.cover))
   );

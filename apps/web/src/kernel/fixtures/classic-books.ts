@@ -16,6 +16,7 @@ export type ClassicBook = {
   id: string;
   title: Labels;
   author: { id: string; label: Labels };
+  descriptions: Labels;
   synopsis: Labels;
   source: string;
   year: number;
@@ -135,7 +136,7 @@ for (const concept of Object.values(classics.concepts)) {
 }
 
 for (const book of classicBooks) {
-  const owner = node(book.id, 'schema:Book', book.title, book.synopsis, book.source);
+  const owner = node(book.id, 'schema:Book', book.title, book.descriptions, book.source);
   node(book.author.id, 'schema:Person', book.author.label);
   for (const character of book.characters) node(character.id, 'wd:Q95074', character.label);
 
@@ -207,12 +208,14 @@ export function classicSummary(id: string, locale = 'en'): Summary & { label: No
   const item = nodes.get(id)!;
   const book = books.get(id);
   const label = pickText(item.labels, locale, book?.language);
+  const description = pickText(item.descriptions, locale, book?.language);
   const cover = book?.cover;
   return {
     id,
     type: item.type,
     types: [item.type, ...(release.types[item.type]?.bases ?? [])],
     label: { value: label.text, language: label.lang ?? locale },
+    ...(description.text && { description: { value: description.text, language: description.lang ?? locale } }),
     creativeWork: item.type === 'schema:Book' || item.type === 'schema:CreativeWork',
     cover: cover
       ? {

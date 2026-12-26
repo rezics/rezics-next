@@ -1,3 +1,4 @@
+import { validCoverCrop } from '../../media/cover-crop';
 import type { SubjectSummary } from '../../media/summary';
 import { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from '@rezics/composition';
 import { isRecord } from './shared';
@@ -37,6 +38,7 @@ function nativeCover(value: unknown): value is NonNullable<Exclude<SubjectSummar
   if (
     !isRecord(value) ||
     !nativeId(value.media) ||
+    !validCoverCrop(value) ||
     !positiveInteger(value.width) ||
     !positiveInteger(value.height) ||
     !isRecord(value.placeholder) ||
@@ -80,6 +82,10 @@ export function nativeSummary(value: unknown, id: string, type: string): value i
     value.types.includes(type) &&
     (value.label === null ||
       (isRecord(value.label) && typeof value.label.value === 'string' && typeof value.label.language === 'string')) &&
+    (value.description === undefined ||
+      (isRecord(value.description) &&
+        typeof value.description.value === 'string' &&
+        typeof value.description.language === 'string')) &&
     typeof value.creativeWork === 'boolean' &&
     (value.cover === null || nativeCover(value.cover))
   );

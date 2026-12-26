@@ -7,7 +7,20 @@ import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-f
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed, newestRealmDiscussions } from './realm-home-interface';
 import { bookStoryEntry } from './book-showcase';
-import { book, bookLong, bookShort, bookCover, bookSubjects, bookSummary } from '../fixtures/book-showcase';
+import {
+  atlasIntroductionFor,
+  ferryman,
+  ferrymanIntroduction,
+  book,
+  bookAuthor,
+  bookCoauthor,
+  bookLong,
+  bookShort,
+  bookCover,
+  bookSubjects,
+  bookSummary,
+} from '../fixtures/book-showcase';
+import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
@@ -29,6 +42,8 @@ export type HomeFeedStory =
   | 'mixed'
   | 'continuous'
   | 'reading'
+  | 'portrait-reading'
+  | 'illustrated-reading'
   | 'long-reading'
   | 'reading-repeated'
   | 'reading-group'
@@ -70,10 +85,17 @@ const votesByReader = new Map<string, Map<string, Vote>>();
 const followsByReader = new Map<string, Set<string>>();
 let revision = 1;
 
+function featuredWork(story: HomeFeedStory) {
+  if (story === 'illustrated-reading') return ferryman.id;
+  return story === 'long-reading' ? bookLong.id : book.id;
+}
+
 function readingFixture(story: HomeFeedStory) {
   return (
     story === 'continuous' ||
     story === 'reading' ||
+    story === 'portrait-reading' ||
+    story === 'illustrated-reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
     story === 'reading-group' ||
@@ -222,7 +244,26 @@ function readingPage(
     };
   };
   function work(id: string): FeedItem {
-    const { cover, ...summary } = bookSummary(id, locale);
+    const { cover, ...summary } = bookSummary(id, locale, state === 'portrait-reading' ? 5 / 7 : 16 / 9);
+    const authors = (id === bookShort.id || id === ferryman.id ? [bookAuthor] : [bookAuthor, bookCoauthor]).map(
+      ({ id }) => ({
+        id,
+        label: bookSummary(id, locale).label,
+      }),
+    );
+    const about =
+      id === book.id
+        ? {
+            language: locale.startsWith('zh') ? 'zh-Hans' : 'en',
+            text: documentText(locale.startsWith('zh') ? atlasAboutChinese : atlasAboutBody)
+              .trim()
+              .split('\n')[0]!
+              .slice(0, 160),
+            revision: atlasIntroductionFor(locale),
+          }
+        : id === ferryman.id
+          ? { language: 'en', revision: ferrymanIntroduction }
+          : undefined;
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
@@ -230,6 +271,8 @@ function readingPage(
       key: { owner: 'semantic', kind: summary.type, route: Number.parseInt(id.slice(24, 28), 16), id },
       summary: {
         ...summary,
+        authors,
+        ...(about ? { about } : {}),
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
       },
@@ -244,7 +287,7 @@ function readingPage(
     ? ({ target: reviewTarget, state: 'current', allowed: ['upvote', 'downvote'] } as const)
     : ({ target: reviewTarget, state: 'sign_in' } as const);
   const realm = littlePrinceRealm;
-  const featured = work(state === 'long-reading' ? bookLong.id : book.id);
+  const featured = work(featuredWork(state));
   const shelf = readingCollection(locale, state === 'reading-group');
   const featuredEntry = state === 'reading-repeated' ? bookStoryEntry(featured.key.id) : undefined;
   const discovery: FeedItem[] = [
@@ -718,7 +761,7 @@ function readingRoutes(): FakeRoute[] {
   const subject = (id: string) =>
     selected !== 'votes-unavailable' &&
     (id === littlePrinceWork.id ||
-      id === (selected === 'long-reading' ? bookLong.id : book.id) ||
+      id === featuredWork(selected) ||
       (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
   const watermark = () => ({ epoch: 1, position: String(revision) });
   return [
