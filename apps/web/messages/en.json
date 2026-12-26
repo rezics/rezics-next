@@ -10273,7 +10273,7 @@
   "lifecycle_confirmation": "Confirm account change",
   "lifecycle_conflict": "This request was not applied because it conflicts with the account’s current state. Check availability and review your choice before trying again.",
   "lifecycle_denied": "Your access does not allow this request.",
-  "lifecycle_identity_details": "Account details (select ID to copy)",
+  "lifecycle_identity_details": "Account details",
   "lifecycle_intro": "Review this account, choose an available action and check its consequences before confirming.",
   "lifecycle_leave_title": "Leave account access?",
   "lifecycle_leave_unsaved": "Your selected action, private reason and reviewed confirmation are kept only on this page. Leaving discards them.",

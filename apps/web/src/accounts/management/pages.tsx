@@ -218,7 +218,7 @@ function ManagementIdentityRow({
         action ? (
           <>
             {organizationId ? (
-              <ResourceIdentifier value={organizationId} peers={peers ?? []} />
+              <ResourceIdentifier value={organizationId} peers={peers} label={m.acctdirectory_organization_id()} />
             ) : (
               <DetailAction label={action} />
             )}
@@ -329,6 +329,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
   const entries = [
     ...organizations.map((item, index) => ({
       row: `organization-${index}`,
+      exactId: item.navigation?.state === 'admitted' ? item.account.id : null,
       organizationId: item.navigation?.state === 'admitted' && !item.account.handle ? item.account.id : null,
       section: m.managed_organizations_title(),
       role: item.role === 'owner' ? m.managed_owner() : m.managed_member(),
@@ -336,6 +337,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
     })),
     ...page.responsibilities.items.map((item, index) => ({
       row: `operator-${index}`,
+      exactId: item.navigation?.state === 'admitted' ? item.account?.id : null,
       organizationId: null,
       section: m.managed_operated_title(),
       role: item.state === 'current' ? m.acctdirectory_operated_by_you() : m.managed_reconciling(),
@@ -360,7 +362,8 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
   const peers = directoryIdentifiers(page);
   const query = fold(find.text.trim());
   const matches = query
-    ? entries.filter(({ account, organizationId }) => {
+    ? entries.filter(({ account, organizationId, exactId }) => {
+        if (exactId && fold(exactId) === query) return true;
         if (
           organizationId &&
           (fold(organizationId).includes(query) || fold(shortenIdentifier(organizationId, peers)).includes(query))
@@ -653,6 +656,7 @@ export function ManagedAccountsPage({
             <IdentityAvatar account={account} personal />
             <a
               href={managementHref(account, cursors)}
+              aria-label={[name(account), personalAction].join(' · ')}
               data-content-item-link="management"
               onClick={(event) => navigation?.follow?.(event, { section: 'personal' })}
               className={cn(
@@ -980,12 +984,6 @@ function OrganizationManagement({
   const { account, role, members, responsibilities } = page.value;
   const projected = page.authNavigation?.accountId === account.id ? page.authNavigation : null;
   const membership = projected?.actions.members;
-  const organizationId = (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-      {m.acctdirectory_organization_id()}
-      <ResourceIdentifier value={account.id} />
-    </p>
-  );
   const apps = role === 'owner' && viewerId && projected?.viewerId === viewerId ? projected.actions.apps : null;
   return (
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
@@ -1005,7 +1003,7 @@ function OrganizationManagement({
                   </Badge>
                 </p>
               )}
-              {(!account.handle || membership?.state === 'available') && organizationId}
+              {!account.handle && <ResourceIdentifier value={account.id} label={m.acctdirectory_organization_id()} />}
             </div>
             <p className="max-w-prose text-sm text-muted-foreground">{m.managed_organization_identity()}</p>
             <AccountStaffLinks accountId={account.id} />
@@ -1105,6 +1103,7 @@ function OrganizationRoster({ items, viewerId }: { items: Detail['members']['ite
   const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(getLocale());
   const query = fold(filter.trim());
   const visible = items.filter(({ account, role }) => {
+    if (account && fold(account.id) === query) return true;
     const identity = account ? name(account) : m.managed_missing_title();
     const label = role === 'owner' ? m.managed_owner() : m.managed_member();
     return [identity, account?.handle && `@${account.handle}`, label].some(

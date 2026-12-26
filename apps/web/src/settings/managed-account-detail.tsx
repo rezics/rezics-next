@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceDetails } from '../resource-details';
 import { useEffect, useMemo, useSyncExternalStore, type MouseEventHandler, type ReactNode } from 'react';
@@ -51,13 +52,16 @@ function IdentityAvatar({
   );
 }
 
-function AccountDetails({ accountId }: { accountId: string }) {
+function AccountDetails({ accountId, account }: { accountId: string; account: ManagementIdentity | null }) {
   return (
     <ResourceDetails label={m.lifecycle_identity_details()}>
-      <dl className="min-w-0 space-y-1">
-        <dt className="text-sm text-muted-foreground">{m.lifecycle_account_id()}</dt>
-        <dd className="select-all break-all font-mono text-sm">{accountId}</dd>
-      </dl>
+      <p className="font-medium">
+        <bdi>{identityName(account)}</bdi>
+        {account?.displayName && account.handle ? (
+          <bdi className="ms-2 text-muted-foreground">@{account.handle}</bdi>
+        ) : null}
+      </p>
+      <ResourceIdentifier value={accountId} full label={m.lifecycle_account_id()} />
     </ResourceDetails>
   );
 }
@@ -79,7 +83,7 @@ function Identity({
         {account.displayName && account.handle ? (
           <p className="min-w-0 text-sm text-muted-foreground wrap-anywhere">@{account.handle}</p>
         ) : null}
-        <AccountDetails accountId={accountId} />
+        <AccountDetails accountId={accountId} account={account} />
       </div>
     </div>
   );
@@ -105,7 +109,7 @@ function IdentityRow({
       metadata={
         account?.displayName && account.handle ? <p className="min-w-0 wrap-anywhere">@{account.handle}</p> : null
       }
-      preview={<AccountDetails accountId={accountId} />}
+      preview={<AccountDetails accountId={accountId} account={account} />}
       state={state}
     />
   );

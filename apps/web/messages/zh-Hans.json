@@ -10273,7 +10273,7 @@
   "lifecycle_confirmation": "确认账户变更",
   "lifecycle_conflict": "此请求与账户当前状态冲突，未予应用。请检查可用性并核对选择后再试。",
   "lifecycle_denied": "你的访问权限不允许此请求。",
-  "lifecycle_identity_details": "账户详情（选择 ID 以复制）",
+  "lifecycle_identity_details": "账户详情",
   "lifecycle_intro": "请核对这个账户，选择可用操作，并在确认前了解操作的影响。",
   "lifecycle_leave_title": "离开账户访问？",
   "lifecycle_leave_unsaved": "所选操作、私密原因和已审阅的确认内容仅保留在此页面中。离开后将丢弃这些内容。",

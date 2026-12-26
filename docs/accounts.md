@@ -204,7 +204,7 @@ lists. Direct links with an unknown position use relative actions. Omit terminal
 Share [visited positions](../apps/web/src/search/visited-pages.ts) and their
 [controls](../apps/web/src/search/visited-page-navigation.tsx) with Editorial Contexts. Management still
 owns each list’s addresses, reader checks, pending movement, permissions and focus.
-Use the shared header to find a visible name, handle or admitted organization ID on the loaded page.
+Use the shared header to find a visible name, handle or exact admitted account ID on the loaded page.
 A single match moves to its row. Preserve separate matches for different roles. Keep an inline finder for
 large directories without a mounted header. Text stays local and clears with the admitted page.
 
@@ -243,15 +243,15 @@ Organization management requires current membership and the exact organization t
 link back to the original directory window and keep roster and operator windows independent. Filter only the
 displayed roster. A denied roster exposes no rows, filter or cursor. Only a separately projected membership
 action for that organization can open Auth, which rechecks every command and protects the last owner.
-Show the exact organization ID beside that handoff so the reader can compare it with Auth. In the directory
-and its finder, show and match the ID of an admitted organization without a handle. Keep it beside the
-organization title even when member management is unavailable. Mark a visible roster identity as the viewer
+Show the organization name and handle on both sides of that handoff. An admitted organization without a
+handle uses a short copyable reference beside its title. Its directory finder accepts that reference and
+the full ID even when member management is unavailable. Mark a visible roster identity as the viewer
 only when its account and membership IDs match the current session subject. Keep missing identities unlinked
 and omit their IDs. Name who operates each current automated account from the enclosing account context.
 [Resource access](../apps/web/src/accounts/resource-access/README.md#review-and-return) checks its own grant authority.
 
 Settings show supplied name/handle and initials avatar, unnamed if neither exists, Identity unavailable if absent.
-Supplied target/operator/member/responsibility IDs stay selectable in closed detail disclosures. Localized
+Supplied target/operator/member/responsibility IDs stay copyable in closed detail disclosures. Localized
 back/recovery labels wrap with phone-sized targets. No authority or action-catalogue change.
 
 ## 2. Operators and automated accounts

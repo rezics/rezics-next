@@ -10273,7 +10273,7 @@
   "lifecycle_confirmation": "確認帳戶變更",
   "lifecycle_conflict": "此請求與帳戶目前狀態衝突，未予套用。請檢查可用性並核對選擇後再試。",
   "lifecycle_denied": "你的存取權限不允許這項請求。",
-  "lifecycle_identity_details": "帳戶詳細資料（選取ID以複製）",
+  "lifecycle_identity_details": "帳戶詳細資料",
   "lifecycle_intro": "請核對這個帳戶，選擇可用操作，並在確認前了解操作的影響。",
   "lifecycle_leave_title": "要離開帳戶存取嗎？",
   "lifecycle_leave_unsaved": "所選操作、私人原因與已檢閱的確認內容只保留在此頁面中。離開後將捨棄這些內容。",

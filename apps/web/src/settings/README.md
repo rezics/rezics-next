@@ -5,8 +5,8 @@
 The guarded route and connected page examples use `SettingsWorkspacePage` to bind one [shell workspace](../shell/README.md#current-workspace-navigation).
 The heading identifies the signed-in reader even when the selected target is an organization. The personal
 Account panel places this identity at its own heading and uses its current profile read. Other panels use the
-route's current viewer. Only show a handle for that exact reader. Otherwise show the end of the account ID.
-The disclosure always makes the full ID selectable. Opening it never requests rename access.
+route's current viewer. Only show a handle for that exact reader. Otherwise show a short reference that copies the full account ID.
+A reader with a handle can copy the full reference under Account details. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. Accept a section link before dismissing the Menu so the drawer cannot unmount the link
 before its router handler runs. The navigation host can close or change size without owning an editor or

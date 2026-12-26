@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
@@ -141,10 +142,8 @@ export const Owner: Story = {
     );
     const roster = within(canvas.getByRole('region', { name: m.acctdirectory_members() }));
     const manage = roster.getByRole('link', { name: m.acctdirectory_manage_members() });
-    await expect(canvas.getByText(organization.id)).not.toBeVisible();
-    await userEvent.click(canvas.getByTitle(m.resource_id_inspect()));
-    await expect(canvas.getByText(organization.id)).toBeVisible();
-    await userEvent.click(canvas.getByTitle(m.resource_id_hide()));
+    await expect(canvas.getByRole('link', { name: '@' + organization.handle })).toBeVisible();
+    await expect(canvas.queryByText(organization.id)).toBeNull();
     await expect(manage).toHaveAttribute('referrerpolicy', 'no-referrer');
     await expect(manage).toHaveAttribute(
       'href',
@@ -238,9 +237,12 @@ export const NoHandle: Story = {
   play: async (context) => {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(main.getByTitle(m.resource_id_inspect()));
-    await expect(main.getByText(handlelessGroup.id)).toBeVisible();
-    await userEvent.click(main.getByTitle(m.resource_id_hide()));
+    await expect(
+      main.getByRole('button', {
+        name: (label) =>
+          label.startsWith(m.resource_id_copy()) && label.endsWith(shortenIdentifier(handlelessGroup.id)),
+      }),
+    ).toBeVisible();
     await expect(main.queryByRole('link', { name: m.acctdirectory_manage_members() })).toBeNull();
   },
 };

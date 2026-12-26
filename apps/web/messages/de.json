@@ -10273,7 +10273,7 @@
   "lifecycle_confirmation": "Kontoänderung bestätigen",
   "lifecycle_conflict": "Diese Anfrage wurde nicht angewendet, da sie dem aktuellen Kontostatus widerspricht. Prüfe die Verfügbarkeit und deine Auswahl, bevor du es erneut versuchst.",
   "lifecycle_denied": "Dein Zugriff erlaubt diese Anfrage nicht.",
-  "lifecycle_identity_details": "Kontodetails (ID zum Kopieren auswählen)",
+  "lifecycle_identity_details": "Kontodetails",
   "lifecycle_intro": "Prüfe dieses Konto, wähle eine verfügbare Aktion und beachte vor dem Bestätigen die Folgen.",
   "lifecycle_leave_title": "Kontozugriff verlassen?",
   "lifecycle_leave_unsaved": "Die ausgewählte Aktion, die private Begründung und die geprüfte Bestätigung bleiben nur auf dieser Seite erhalten. Beim Verlassen werden sie verworfen.",
