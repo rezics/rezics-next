@@ -561,37 +561,38 @@ afterEach(async () => {
   await resetGrowthData();
 });
 
-// prettier-ignore
-function growthTest(name: string, run: () => Promise<{ samples: readonly { scale: number }[] }>) {
-  test(name, async () => expect((await run()).samples.map(({ scale }) => scale)).toEqual([...scales]), 240_000);
+function checkMediaScales(run: () => Promise<{ samples: readonly { scale: number }[] }>) {
+  return async () => {
+    expect((await run()).samples.map(({ scale }) => scale)).toEqual([...scales]);
+  };
 }
 
 // prettier-ignore
-growthTest('Media reserve stays within its bound as u grows', async () => {
+test('Media reserve stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(); return runMediaGrowth(f, 'Media reserve', async () => mediaAnchor(f));
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Media complete stays within its bound as u grows', async () => {
+test('Media complete stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(), targets = await mediaAnchors(f, 'reserved', 3);
   return runMediaGrowth(f, 'Media complete', (_db, _scale, index) => completeReservedMedia(f, targets[Math.floor(index / 2)]!),
     { warmup: async () => completeReservedMedia(f, await mediaAnchor(f)) });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Media reservation and state reads stays within its bound as u grows', async () => {
+test('Media reservation and state reads stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchor(f);
   return runMediaGrowth(f, 'Media reservation and state reads', async () => ({
     reservation: await readReservation(dependencies(f), media.id, { actor: f.actor, deadline: Date.now() + 20_000 }),
     state: await readMediaState(db!.pool, media.id), pending: await readCollectionFence(db!.pool, media.id),
   }));
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Post media claim stays within its bound as r grows', async () => {
+test('Post media claim stays within its bound as r grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchors(f, 'available', 3);
   return runMediaGrowth(f, 'Post media claim', (_db, _scale, i) => claimPostMedia(f, media[Math.floor(i / 2)]!.id, f.postId, f.revisionId),
     { revisionHistory: true, warmup: async () => claimPostMedia(f, (await mediaAnchor(f, 'available')).id, f.postId, f.revisionId) });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Cover reference read and claim stays within its bound as u grows', async () => {
+test('Cover reference read and claim stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchors(f, 'imported', 3), deps = importDependencies(f);
   const job = createImageJob(db!.pool, f.storage);
   for (const item of media) { await processImportedMedia(deps, item.id); await job.process(item.id); }
@@ -604,24 +605,24 @@ growthTest('Cover reference read and claim stays within its bound as u grows', a
       const spare = await mediaAnchor(f, 'imported');
       await processImportedMedia(deps, spare.id); await job.process(spare.id); return claim(spare.id);
     } });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Image publication stays within its bound as u grows', async () => {
+test('Image publication stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchors(f, 'uploaded', 3), job = createImageJob(db!.pool, f.storage);
   return runMediaGrowth(f, 'Image publication', (_db, _scale, i) => job.process(media[Math.floor(i / 2)]!.id),
     { warmup: async () => job.process((await mediaAnchor(f, 'uploaded')).id) });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Collection selection stays within its bound as P grows', async () => {
+test('Collection selection stays within its bound as P grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchors(f, 'available', 2);
   await ageMedia(media);
   return runMediaGrowth(f, 'Collection selection', async db => {
     const selected = await selectCollectable(db.pool, f.partition, 32);
     if (selected.length !== media.length) throw new Error('Collection selection changed its fixed old neighbourhood'); return selected;
   });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Collection per object stays within its bound as u grows', async () => {
+test('Collection per object stays within its bound as u grows', checkMediaScales(async () => {
   const f = await makeAnchor(), media = await mediaAnchors(f, 'available', 3);
   await ageMedia(media);
   const job = createCollectionJob(db!.pool, f.storage);
@@ -634,18 +635,18 @@ growthTest('Collection per object stays within its bound as u grows', async () =
     await db!.admin.query("UPDATE content.media SET created_at='2019-01-01T00:00:00.000Z' WHERE media_id=$1", [spare.id]);
     return collect();
   } });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Imported image processing stays within its bound as u grows', async () => {
+test('Imported image processing stays within its bound as u grows', checkMediaScales(async () => {
   const tag = randomUUID().replaceAll('-', '').slice(0, 12), source = `growth_${tag}`, externalId = `anchor-${tag}`;
   const sourcePartition = partitionOf(tupleRoute(routeKey, source, externalId));
   const f = await makeAnchor({ tag, partition: (sourcePartition + 1) % 4096 });
   const media = await mediaAnchors(f, 'imported', 3), deps = importDependencies(f);
   return runMediaGrowth(f, 'Imported image processing', (_db, _scale, i) => processImportedMedia(deps, media[Math.floor(i / 2)]!.id),
     { includeSourceNeighbours: true, warmup: async () => processImportedMedia(deps, (await mediaAnchor(f, 'imported')).id) });
-});
+}), 240_000);
 // prettier-ignore
-growthTest('Source fence check stays within its bound as P grows', async () => {
+test('Source fence check stays within its bound as P grows', checkMediaScales(async () => {
   const tag = randomUUID().replaceAll('-', '').slice(0, 12), source = `growth_${tag}`, externalId = `anchor-${tag}`;
   const partition = partitionOf(tupleRoute(routeKey, source, externalId)), f = await makeAnchor({ partition, tag });
   await takedownSourceFence({ pool: db!.pool, access: f.access, routeKey, clock: () => new Date() }, f.actor,
@@ -657,7 +658,7 @@ growthTest('Source fence check stays within its bound as P grows', async () => {
       { from: previous * ordinalsPerScale, to: scale * ordinalsPerScale }),
     operation: db => withConnection(db.pool, (client: PoolClient) => readFences(client,
       [{ route: f.sourceRoute, source, external_id: externalId, field_group: 'cover' }])) });
-});
+}), 240_000);
 
 // prettier-ignore
 test("the hot partition's neighbour ids are deterministic and cost at most one partition hash each", async () => {

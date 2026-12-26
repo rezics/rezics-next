@@ -1,0 +1,109 @@
+# Fence a source and erase an account
+
+Use [source fences](erasure-fence.ts) for the exact external source tuple. For account deletion, follow
+[Content’s participant](account-erasure.ts) from the first locator through the last delivery acknowledgement.
+
+## Source fences
+
+The mounted `GET /v1/sourceFences:check` first prepares `source_fence:read` on the sole Global Context, then
+authorizes in an independent root snapshot before reading the exact tuple in its own partition snapshot. Each
+root check obtains a native read time on a released connection, passes that same live time to Access preparation
+and final evaluation, and releases it in `finally`. After tuple checkout is released, the route resolves the current
+actor and repeats root preparation and authorization with a fresh native time. It keeps the original Pool and
+deadline throughout. No Access preparation or time acquisition occurs under a root or tuple checkout.
+Missing tuples produce `fenced: false` and `securityRevision: null` only after the native exact read succeeds;
+dependency failures propagate without facts or a session header. Successful responses are private, no-store and
+record the tuple and final root anchors in the ordinary session header. Commands recheck fences independently.
+To diagnose a 503, correlate the problem code, request, operation and partition with the failed phase.
+Check initial root preparation, the independent root snapshot, the exact tuple snapshot and final actor and
+root authorization in order. The HTTP status alone cannot identify the failed phase.
+
+The HTTP regression requires fresh final native time after tuple commit and checks that unavailable native time,
+root and tuple reads return a correlated 503 without facts or session evidence, then allow a subsequent read.
+
+`content.source_fences` retains one stable `(route, source, external_id, field_group)` tuple independently of
+subject identity. `takedownSourceFence` authorizes platform governance at the command's authoritative time before
+writing only the tuple's partition. The first takedown stores that command time in `taken_down_at` and a new
+route-local UUID in `takedown_id`. Takedown never reverts; repeats increase `security_revision` and preserve both
+original values. While a takedown remains active, the database guard rejects partial pairs and any change to its
+provenance. A reset can end the period only while clearing both provenance fields; no command does this in this scope.
+Importing from a taken-down source answers HTTP 409 `conflict` to a caller holding both `source_fence:read` on the
+Global Context and the creation permission; permission denial comes first.
+
+Every `com.rezics.content.source_fence.taken_down.v1` event reads the original pair back from the row as optional
+`takenDownAt` and `takedownId`. The time uses the kernel's authoritative PostgreSQL timestamp text, preserving
+database precision. Rows already taken down before these fields existed keep both null and their events omit both;
+neither migration nor replay derives them from a revision or delivery time. Existing v1 events remain valid.
+
+The internal `readFences` read returns that same optional pair as `takenDownAt` and `takedownId` in its existing
+partition-local statement. Legacy takedowns, standing fences and missing tuples omit both fields.
+
+`(takedownId, takenDownAt)` identifies one takedown period; repeats within the period keep the same pair. The first
+scope has no fence restore, so a period never ends and its pair never changes. Fences hide imported data and keep
+it, as [Deletion](../../../../docs/deletion.md) requires. A future restore will end the period with its own event
+carrying that period's `takedownId` and clear the current pair. A later takedown starts a new period with a fresh id
+and time. Consumers key on `takedownId` and never assume one period per tuple.
+
+## Account erasure
+
+The content participant closes an account-local locator fence before its first page. Each effect that writes
+`author_item`, `report_reporter`, `party_locator` or `account_upload` locks that fence in the same transaction. A
+locator committed before closure is visible to later pages; an effect arriving after closure writes no locator,
+records an Access late item, applies the same disposition and resolves the late item only after that disposition
+commits. The participant processes at most 50 keys per page and never holds a connection across partitions.
+Locator effects add one locked point read, or one insert for the account's first locator; closing the fence is one
+account-partition statement.
+
+Pending pages enqueue their existing successor with its delay in the governance queue. A retained moderation
+statement schedules its purge the same way using the earliest remaining expiry. This releases the running
+workflow's place while keeping the work durable. Repeated handoffs retain the first scheduled time for the
+same workflow ID. Each purge checks the owner clock again before clearing statements.
+
+The retention inventory is:
+
+| Store | Erasure disposition | Retained data and purpose | Trigger |
+| --- | --- | --- | --- |
+| `content.post` and `content.revision` | Erase every available post not both available and published; clear its title when it opens a thread. Erase every non-head revision body and search text for retained posts. | A published, available post, its current revision and author id remain public; Accounts renders the author as `{ id, state, kind }`. | Authored-items page under the closed fence. |
+| `content.thread` | Clear the title and review-live state when its opening post is erased. | A thread whose opening post remains published and available is retained with that post. | Authored-items page under the closed fence. |
+| `content.media` and stored objects | Erase uploader media not attached to retained public content and delete every stored object before removing its upload locator. | Media on an available, published post stays with that post; a permanent native Realm claim stays with its Realm revisions. | Uploads page; object deletion is the delivery proof. |
+| Authored fields | Clear body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
+| `content.report` | Clear reporter identity and evidence text; keep the report and its decision. | No account attribution or evidence text is retained. | Reporter-locator page. |
+| `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
+| `content.account_erasure_statement` | Delete the expiry key after the statement purge. | Only the decision id, owner route and exact expiry are held to schedule that purge; the row is deleted at expiry. | Retained statement disposition, including late fenced effects. |
+| `content.operation` | Clear every party field naming the account after its workflow is terminal. | No account party attribution remains. | Party-locator page. |
+| `content.reaction` and `content.reaction_liked_version` | Delete the account's reaction rows first; delete its exact source-version row only after the indexed reaction existence probe is empty. | No reaction or source version remains after terminal erasure. | Reactions page under the closed fence. |
+
+One content acknowledgement covers authored items, uploads, reactions, reports and moderation records. `none` means
+every bounded phase found no data; otherwise it is `erased`. A recent moderation statement adds the single
+`content.moderation_decision.statement` exception with the complaint purpose and exact expiry. Retained statements
+move from the party locator to `content.account_erasure_statement`, an account-partition expiry key that also handles
+late effects without recreating an erasure locator. The participant proves its author, report, party, reaction and
+source-version seeks empty, verifies remaining upload entries are retained public media, permanent Realm assets or fields, then acknowledges.
+One phase step adds constant progress reads and writes beyond the phase's own work; retaining a statement adds one
+account-partition expiry-key write.
+
+### Knowledge phase
+
+The Content participant advances `authored → manuscripts → knowledge → uploads`. Knowledge runs one account-home native
+command per participant step, under the original committed Access erasure and the current phase, cursor and step.
+Each call examines at most 100 candidate keys and has a 120-second command deadline. Its native hook commits eligible selected
+publications as de-identified licensed contributions before removing private ancestry, working titles, unselected
+revisions and account links. That disposition belongs to Knowledge; the participant does not duplicate it.
+The same command marks `content_found` when the hook reports real data. The existing global progress CAS persists
+the returned cursor and pending state. A pending page stays in Knowledge, delays, then advances through a new
+participant step and receipt on every retry; pending never proves completion. Only a nonpending exhausted page
+advances to uploads. The existing final proof and single Content acknowledgement follow all these phases.
+Permanent permitted public contributions are not an expiring Access retention exception; the existing finite
+moderation-statement exception and its expiry purge remain separate.
+
+Resume only the current phase and cursor. A pending result cannot authorize a later phase or final acknowledgement.
+
+### Delivery
+
+The `delivery` participant covers media storage and the media service. Media responses are `private, no-cache` and
+make a content decision on every request, so no shared cache holds a platform copy; browser caches are outside the
+platform's custody. `content.account_upload` is the storage-deletion proof: an erased media locator remains until
+`purgeObject` returns, including for already-erased media and late uploads. Delivery acknowledges `none` when no
+media locator was found and `erased` after every erased media object's stored prefix is deleted. Retained public
+media and permanently claimed Realm assets keep their objects. The uploads page touches at most 50 locators; each already-erased media key adds one
+idempotent prefix delete, plus one acknowledgement command per account.

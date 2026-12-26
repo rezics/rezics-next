@@ -346,45 +346,45 @@ test('avatar summaries batch up to 256 ids with one statement per partition and 
   );
 });
 
-for (const name of ['avatar summaries', 'avatar check'] as const)
-  test(
-    name,
-    async () => {
-      const targetRoute = name === 'avatar summaries' ? 0x4710 : 0x4810;
-      const existing = Array.from({ length: 64 }, () => newId(targetRoute));
-      const requested = [...existing, ...Array.from({ length: 192 }, () => newId(targetRoute))];
-      const container = await seedMedia(targetRoute, existing);
-      const report = await checkGrowth(db, {
-        name,
-        scales: [64, 512, 4096],
-        bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
-        async grow(_database, scale, previous) {
-          const added = scale - Math.max(64, previous);
-          if (added > 0)
-            await seedMedia(
-              targetRoute,
-              Array.from({ length: added }, () => newId(targetRoute)),
-              false,
-            );
-        },
-        async operation() {
-          if (name === 'avatar check')
-            expect(await withClient((client) => checkAvatarMedia(client, existing[0]!, container))).toBe(true);
-          else {
-            const summaries = await withClient((client) => readAvatarSummaries(client, requested));
-            expect(summaries.size).toBe(256);
-            expect([...summaries.values()].filter(Boolean)).toHaveLength(64);
-          }
-        },
-      });
-      expect(report.samples.map((sample) => sample.scale)).toEqual([64, 512, 4096]);
-      for (const sample of report.samples) {
-        expect(sample.cost.statements).toBe(1);
-        expect(sample.cost.rows).toBeGreaterThan(0);
-      }
-    },
-    60000,
-  );
+function checkAvatarGrowth(name: 'avatar summaries' | 'avatar check') {
+  return async () => {
+    const targetRoute = name === 'avatar summaries' ? 0x4710 : 0x4810;
+    const existing = Array.from({ length: 64 }, () => newId(targetRoute));
+    const requested = [...existing, ...Array.from({ length: 192 }, () => newId(targetRoute))];
+    const container = await seedMedia(targetRoute, existing);
+    const report = await checkGrowth(db, {
+      name,
+      scales: [64, 512, 4096],
+      bounds: { rows: 'constant', statements: 'constant', blocks: 'logarithmic' },
+      async grow(_database, scale, previous) {
+        const added = scale - Math.max(64, previous);
+        if (added > 0)
+          await seedMedia(
+            targetRoute,
+            Array.from({ length: added }, () => newId(targetRoute)),
+            false,
+          );
+      },
+      async operation() {
+        if (name === 'avatar check')
+          expect(await withClient((client) => checkAvatarMedia(client, existing[0]!, container))).toBe(true);
+        else {
+          const summaries = await withClient((client) => readAvatarSummaries(client, requested));
+          expect(summaries.size).toBe(256);
+          expect([...summaries.values()].filter(Boolean)).toHaveLength(64);
+        }
+      },
+    });
+    expect(report.samples.map((sample) => sample.scale)).toEqual([64, 512, 4096]);
+    for (const sample of report.samples) {
+      expect(sample.cost.statements).toBe(1);
+      expect(sample.cost.rows).toBeGreaterThan(0);
+    }
+  };
+}
+
+test('avatar summaries', checkAvatarGrowth('avatar summaries'), 60_000);
+test('avatar check', checkAvatarGrowth('avatar check'), 60_000);
 
 const expectedAdvice = (actions: ['upload'] | []): AvatarUploadAdvice => ({
   viewerState: 'signed_in',
