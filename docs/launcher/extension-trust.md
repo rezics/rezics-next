@@ -88,6 +88,12 @@ Each entry shows when the action finished, its outcome and the extension or cont
 available. Reviews, installs, settings, activation, safe mode, repair, rollback, removal, commands
 and mod operations share this history. An install includes a replacement or reload.
 
+Search for a target ID, action or outcome. Select **Only problems** and expand an entry for a next step.
+**Invalid JavaScript** and **Invalid WebAssembly** point to a provider that failed validation.
+**Script error**, **Invalid JSON** and **Size limit** distinguish execution, serialization and size issues.
+**Copy diagnostic** copies only the time, action, target ID when known and result code. The host checks
+that the entry still exists. If copying is unavailable, the same fields appear for manual selection.
+
 **Timed out** means the [script deadline](extension-sdk.md#script-contract) expired. If a provider
 keeps timing out, disable it or restore a reviewed version. **Runtime busy** can be retried after other
 actions finish. **Stopped for play** means a game launch interrupted a loader script.

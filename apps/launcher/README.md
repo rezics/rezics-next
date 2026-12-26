@@ -121,7 +121,7 @@ to stderr for the caller to open where needed.
 Use trusted modules with `run`. They have the host process's local access. The
 [Steam shortcut guide](../../docs/launcher/steam-shortcuts.md) covers creating a shortcut with the
 installed Windows host. The [Thunderstore guide](../../docs/launcher/thunderstore.md) covers reviewing
-local packages and preparing a separate BepInEx profile. Both workflows bind confirmation to the preview.
+local packages, preparing a BepInEx profile, and confirming a separate Play selection.
 For a distributed extension, use the [isolated provider API](../../docs/launcher/extension-sdk.md#script-contract).
 
 The desktop opens local games with or without a Subject link. In **REZICS online**, use a
@@ -216,6 +216,14 @@ Close a running game before editing its settings. Each row returns `changed`, `u
 `error`. Conflicts and errors set exit status `2` while other rows keep their results. For a conflict, read
 the current settings and review your changes again. An already applied edit returns `unchanged`. The same
 instance ID and backup history remain available when repairing paths after moving a game.
+
+### Select an installed mod profile
+
+Use [Mod profiles](../../docs/launcher/thunderstore.md#use-the-host) or the same local host commands.
+`list-thunderstore-profiles` and `read-thunderstore-profile` inspect the local store. Review the
+selected pins or original game with `preview-thunderstore-play`, then supply the review revision
+to `select-thunderstore-profile`. After interrupted play, close the game and its children before
+`recover-thunderstore`. The approved selection applies to both `start-game` and `steam-play`.
 
 ### Game sessions without a window
 

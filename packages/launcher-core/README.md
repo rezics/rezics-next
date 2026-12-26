@@ -6,7 +6,8 @@ The [package entry](src/index.ts) lists its public exports. For a local module t
 
 Use `launcher.steamShortcuts` to [review and append one Steam shortcut](../../docs/launcher/steam-shortcuts.md).
 Use `launcher.thunderstore` to [assemble an offline BepInEx profile](../../docs/launcher/thunderstore.md).
-The trusted host owns both APIs. Workbench scripts cannot call them.
+Use `launcher.thunderstorePlay` to [review, apply or recover the setup for one imported game](../../docs/launcher/thunderstore.md#use-the-host).
+The trusted host owns these APIs. Workbench scripts cannot call them.
 
 The [curated add-on planner](src/packages.ts) collects exact release requirements and uses the
 [shared resolver](../distribution/SOLVER.md) to validate all incoming edges and order the preview.

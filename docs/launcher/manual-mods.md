@@ -7,7 +7,7 @@ a file. Matching a checksum verifies only the bytes in the request.
 
 ## Start or resume
 
-- For a [Thunderstore share](thunderstore.md#receive-a-shared-profile), open the imported local
+- For a [Thunderstore share](thunderstore.md#create-or-import), open the imported local
   game, choose **Mod profiles** and inspect the shared `.r2z` file before collecting its ZIPs.
 - For a [linked game profile](game-profiles.md#reconstruct-mods), compare mods and choose
   **Collect missing files**. To use a JSON list offline, choose **Task Hub → Portable mod list**,
@@ -28,9 +28,11 @@ copy. Closing the picker or leaving Task Hub preserves previously verified files
 
 ## Use a verified file
 
-After every file is verified, return to **Mod profiles** and review the same share. For a
-manager that needs a file picker, choose **Export copy**, choose a new name outside Launcher
-data and away from the game, then check the ID, size, checksum and destination. **Create copy**
+After every file is verified, choose **Resume profile** for the game if the draft is still open.
+Otherwise return to **Mod profiles** and select the same share again.
+
+For a manager that needs a file picker, choose **Export copy**. Select a new name outside Launcher data
+and away from the game, then check the ID, size, checksum and destination. **Create copy**
 rechecks the file and writes a separate copy without replacing an existing file. Open your
 game's normal mod import review to install it. A managed release may need its original source.
 Compare installed mods again after installation.

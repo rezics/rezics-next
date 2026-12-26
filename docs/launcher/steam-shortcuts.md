@@ -5,6 +5,10 @@ The installed host can start local games and visual novels with Launcher closed.
 install the instance first and keep Launcher open with a signed-in Minecraft account, or sign in
 on a running [terminal host](../../apps/launcher/README.md#game-sessions-without-a-window).
 
+For a [BepInEx game](thunderstore.md#choose-what-play-loads), the shortcut follows the setup
+currently approved for the installation. It uses direct process tracking. If the executable hands
+off to another program, start from Launcher with [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game).
+
 ## Add a shortcut
 
 1. In **Library**, right-click an installed game or open its **…** menu and select **Add to Steam**.

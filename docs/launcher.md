@@ -16,9 +16,11 @@ Launcher can export completed process periods for [REZICS Footprints](footprint.
 
 Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
 To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
-For a BepInEx game, [prepare a Thunderstore profile](launcher/thunderstore.md) from local archives and
-check the exact dependencies and file destinations. The profile stays separate from the game folder.
-Extension authors can also [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers).
+For a Windows Unity game, [create or import a Thunderstore profile](launcher/thunderstore.md) in
+**Mod profiles**. [Collect missing ZIPs](launcher/manual-mods.md), review the exact dependencies and
+choose the BepInEx setup for Play. Switch to the original game from the same panel.
+Extension authors can [supply a WebAssembly command or loader](launcher/extension-sdk.md#webassembly-providers)
+and [inspect local diagnostics](launcher/extension-trust.md#extension-activity).
 
 ## Desktop ownership
 

@@ -331,6 +331,10 @@ Before sharing, test a fresh profile, missing and malformed state, duplicates, a
 review, and a second offline installation. Share only the packed extension or
 [publish it through GitHub Releases](github-releases.md).
 
+Use **Source and permissions** to inspect the runtime, game target and qualified ID of each provider.
+In [Extension activity](extension-trust.md#extension-activity), find the contribution by ID and expand
+a failed action to check the failure category. Use a local fixture to reproduce it with your own input.
+
 ## WebAssembly providers
 
 Use `"script": { "wasm": "<base64>" }` on a command or a loader with `"strategy": "script"`.
