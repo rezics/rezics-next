@@ -1,12 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { choiceCopy } from '../../../studio/narrata-choice-copy';
+import { workbenchCopy } from '../../../studio/workbench-copy';
 import { sourceHash } from '../../../studio/narrata-source-address';
 import { PageStory } from '../../page';
 import { author, bookPath, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
+const ready = { timeout: 20_000 };
 const meta = {
   title: 'Content/Studio/Play a draft',
   id: 'connected-studio-narrata-trial',
   parameters: { layout: 'fullscreen' },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findAllByRole('button', { name: choiceCopy[getLocale()].edit }, ready);
+  },
 } satisfies Meta;
 export default meta;
 
@@ -28,6 +36,12 @@ export const Draft: StoryObj<typeof meta> = {
 
 export const TranslationJump: StoryObj<typeof meta> = {
   name: 'Open the French stairs rule from a source link',
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const editor = await page.findByRole('dialog', { name: choiceCopy[getLocale()].edit }, ready);
+    const number = await within(editor).findByDisplayValue('2', {}, ready);
+    await waitFor(() => expect(number).toHaveFocus(), ready);
+  },
   render: () => (
     <PageStory
       path={
@@ -53,6 +67,9 @@ export const TranslationJump: StoryObj<typeof meta> = {
 
 export const PublicationIssues: StoryObj<typeof meta> = {
   name: 'An omitted destination and an inconsistent translation',
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('button', { name: workbenchCopy[getLocale()].publication }, ready);
+  },
   render: () => (
     <PageStory
       path={bookPath}
