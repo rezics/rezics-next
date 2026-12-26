@@ -1251,7 +1251,8 @@ function HeaderSearchController({
     ? (!requestScope || scopedPrefix) && admittedSuggestionType(suggestionFields, scopedPrefix) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = (!local || !!local.subjects) && !editorOpen;
+  const localAction = local?.subjects?.localAction?.(requestState.query);
+  const showSuggestions = (!local || !!local.subjects) && !localAction && !editorOpen;
   const currentPages = !local && requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -1922,7 +1923,7 @@ function HeaderSearchController({
   if (list || local) {
     switchScope = {
       label: local
-        ? m.header_search_global({}, options)
+        ? (localAction ?? m.header_search_global({}, options))
         : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
       resume: Boolean(alternate && (alternate.type || alternate.query !== (alternate.global ? '' : list?.query))),
       select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),

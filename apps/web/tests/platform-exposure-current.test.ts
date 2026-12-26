@@ -93,6 +93,10 @@ const markup = (initial: Page) =>
     }),
   );
 
+function actionLabel(action: string, group: string) {
+  return 'aria-label="' + m.exposure_action_group({ action, group }) + '"';
+}
+
 test('delivered configuration shows actual open closed and native at with explicit bounded continuation independent of actions', async () => {
   const native = fixture();
   const first = await loadExposure(native.client, 'Bearer viewer', { limit: 1 });
@@ -108,8 +112,8 @@ test('delivered configuration shows actual open closed and native at with explic
     },
   });
   expect(markup(first)).toContain('Public status: open');
-  expect(markup(first)).toContain('aria-label="Open collections"');
-  expect(markup(first)).not.toContain('aria-label="Close collections"');
+  expect(markup(first)).toContain(actionLabel(m.exposure_open(), m.library_nav_collections()));
+  expect(markup(first)).not.toContain(actionLabel(m.exposure_close(), m.library_nav_collections()));
   expect(markup(first)).toContain(at);
   expect(markup(first)).toContain('Next page');
   expect(markup(first)).not.toContain('Current public exposure data is unavailable');
@@ -120,14 +124,14 @@ test('delivered configuration shows actual open closed and native at with explic
     'signed_next',
   );
   expect(markup(next)).toContain('Public status: closed');
-  expect(markup(next)).toContain('aria-label="Close search"');
-  expect(markup(next)).not.toContain('aria-label="Open search"');
+  expect(markup(next)).toContain(actionLabel(m.exposure_close(), m.nav_search()));
+  expect(markup(next)).not.toContain(actionLabel(m.exposure_open(), m.nav_search()));
   expect(markup(next)).not.toContain('Next page');
   native.setCurrent(managementPage([{ group: 'search', open: false, at }], null, { open: false, close: false }));
   const readOnly = await loadExposure(native.client, 'Bearer viewer', { limit: 1 });
   expect(markup(readOnly)).toContain('Public status: closed');
-  expect(markup(readOnly)).not.toContain('aria-label="Open search"');
-  expect(markup(readOnly)).not.toContain('aria-label="Close search"');
+  expect(markup(readOnly)).not.toContain(actionLabel(m.exposure_open(), m.nav_search()));
+  expect(markup(readOnly)).not.toContain(actionLabel(m.exposure_close(), m.nav_search()));
 
   native.malformedDiscovery();
   const discoveryUnavailable = await loadExposure(native.client, 'Bearer viewer');
@@ -140,7 +144,7 @@ test('delivered configuration shows actual open closed and native at with explic
   const denied = await loadExposure(native.client, 'Bearer viewer');
   expect(denied.status).toBe('denied');
   expect(markup(denied)).not.toContain(at);
-  expect(markup(denied)).not.toContain('search');
+  expect(markup(denied)).not.toContain(m.nav_search());
   expect(markup(denied)).toContain(m.exposure_denied());
 });
 

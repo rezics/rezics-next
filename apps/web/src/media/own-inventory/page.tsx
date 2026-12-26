@@ -11,7 +11,7 @@ import {
   ImageIcon,
   ArrowUpRightIcon,
 } from 'lucide-react';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -111,9 +111,8 @@ type RemovalEpisode = {
 type Selection = { id: string; identity: string; viewKey: string };
 type Feedback = {
   kind: 'acknowledged' | 'uncertain' | 'denied' | 'concealed' | 'stale' | 'signed-out';
-  id: string;
-  purpose: OwnMediaInventoryEntry['purpose'];
-  short: string;
+  file: string;
+  short: string | null;
 };
 const emptyRows = new Map<string, OwnMediaInventoryEntry>();
 
@@ -238,6 +237,16 @@ function sizeText(value: number | null, locale: string): string | null {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(amount)} ${unit}`;
 }
 
+function fileDescription(entry: OwnMediaInventoryEntry, locale: string, brief = false) {
+  return [
+    purposeText(entry.purpose),
+    dateText(entry.createdAt, locale, brief),
+    sizeText(entry.actualByteCount ?? entry.declaredByteCount, locale),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 function containerText(kind: NonNullable<OwnMediaInventoryEntry['container']>['kind']): string {
   switch (kind) {
     case 'thread':
@@ -309,6 +318,12 @@ export function OwnMediaInventoryWorkspace({
   }
   const rows = indexed?.entries ?? emptyRows;
   const ids = [...rows.keys()];
+  // Several uploads can have the same purpose, day and displayed size. Keep those rows distinct.
+  const ambiguous = identityPeers(
+    [...rows.values()],
+    (entry) => entry.id,
+    (entry) => [fileDescription(entry, locale, true)],
+  );
   const selectedEntry = selection ? (rows.get(selection.id) ?? null) : null;
   const selectedCurrent = Boolean(
     selection &&
@@ -419,7 +434,11 @@ export function OwnMediaInventoryWorkspace({
     }
     if (episodeRef.current !== original || original.retired || !original.current() || !isCurrent()) return;
     setBusy(false);
-    setFeedback({ kind: result, id: next.mediaId, purpose: row.purpose, short: shortenIdentifier(row.id, ids) });
+    setFeedback({
+      kind: result,
+      file: result === 'acknowledged' ? fileDescription(row, locale) : (purposeText(row.purpose) ?? ''),
+      short: result !== 'acknowledged' || ambiguous.has(row.id) ? shortenIdentifier(row.id, ids) : null,
+    });
     if (result !== 'uncertain') {
       episodeRef.current = null;
       setEpisode(null);
@@ -501,7 +520,7 @@ export function OwnMediaInventoryWorkspace({
               </h2>
               {episodeAuthority && episodeRow ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  {purposeText(episodeRow.purpose)}
+                  {fileDescription(episodeRow, locale)}
                   <ResourceIdentifier value={episodeRow.id} peers={ids} locale={locale} />
                 </div>
               ) : null}
@@ -533,7 +552,10 @@ export function OwnMediaInventoryWorkspace({
             </>
           ) : feedback && subject && state === 'ready' ? (
             <p>
-              <strong>{purposeText(feedback.purpose)}</strong> <bdi className="font-mono">{feedback.short}</bdi>
+              <strong>{feedback.file}</strong>{' '}
+              {feedback.short && (
+                <bdi className="inline-block font-mono text-xs text-muted-foreground">{feedback.short}</bdi>
+              )}
               {' · '}
               {feedback.kind === 'acknowledged' ? m.own_media_removed() : m.own_media_removal_refused()}
             </p>
@@ -589,7 +611,7 @@ export function OwnMediaInventoryWorkspace({
                 const actualSize = sizeText(entry.actualByteCount, locale);
                 const destinations = advisedMediaDestinations(entry);
                 const Icon = fileIcon(entry.purpose);
-                const short = shortenIdentifier(entry.id, ids);
+                const short = ambiguous.has(entry.id) ? shortenIdentifier(entry.id, ids) : null;
                 const unavailable = entry.collectionPending || entry.takenDown;
                 const linked = !unavailable && entry.container;
                 const usage = linked ? containerText(linked.kind) : null;
@@ -597,7 +619,7 @@ export function OwnMediaInventoryWorkspace({
                   className:
                     'inline-flex min-h-10 items-center gap-1 max-w-full text-sm font-medium text-destination hover:text-foreground aria-disabled:opacity-50',
                   preload: false as const,
-                  'aria-label': usage + ' · ' + short,
+                  'aria-label': usage + ' · ' + (short ?? fileDescription(entry, locale)),
                   'aria-disabled': !!episode,
                   onClick: (event: MouseEvent<HTMLAnchorElement>) => {
                     if (!subject || episodeRef.current || !isCurrent()) {
@@ -632,7 +654,9 @@ export function OwnMediaInventoryWorkspace({
                           <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[42rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
                             <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 @min-[42rem]/media:grid">
                               <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
-                              <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                              {short && (
+                                <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                              )}
                             </span>
                             <span className="flex items-center gap-1.5 text-sm">
                               <span aria-hidden="true" className={stateDot(entry.state)} />
@@ -755,9 +779,15 @@ export function OwnMediaInventoryWorkspace({
                                 setConfirmingId(null);
                               }}
                             >
-                              <strong className="w-full">
-                                {m.own_media_confirm_target({ name: purposeText(entry.purpose) ?? '', id: short })}
-                              </strong>
+                              <div className="w-full">
+                                <strong>{m.own_media_confirm_target()}</strong>
+                                <p>
+                                  {fileDescription(entry, locale)}{' '}
+                                  {short && (
+                                    <bdi className="inline-block font-mono text-xs text-muted-foreground">{short}</bdi>
+                                  )}
+                                </p>
+                              </div>
                               <Button
                                 className="ui-control"
                                 variant="destructive"
