@@ -34,6 +34,7 @@ export function BrowserSession({ scope, children, allowGuest = false }: Props) {
         viewer,
       ])}
       scope={scope}
+      allowGuest={allowGuest}
       viewer={viewer}
     >
       {children}
@@ -42,13 +43,17 @@ export function BrowserSession({ scope, children, allowGuest = false }: Props) {
 }
 
 // A new publication, login or preference always creates an isolated lifetime. No save enters a shared query cache.
-function Mounted({ scope, viewer, children }: Props & { viewer: Viewer | undefined }) {
-  const [initial] = useState(() => ({ scope, viewer }));
+function Mounted({ scope, viewer, allowGuest, children }: Props & { viewer: Viewer | undefined }) {
+  const [initial] = useState(() => ({ scope, viewer, allowGuest }));
   const [controller, setController] = useState<GamebookSession>();
   useEffect(() => {
     const lifetime = new AbortController();
     const source = narrataReaderClient(initial.scope, initial.viewer, lifetime.signal);
-    const session = new GamebookSession(initial.scope, source, !initial.viewer);
+    const session = new GamebookSession(
+      initial.scope,
+      source,
+      !initial.viewer ? 'guest' : initial.allowGuest ? 'contents' : 'play',
+    );
     setController(session);
     void session.open();
     return () => {

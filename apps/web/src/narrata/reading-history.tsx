@@ -1,15 +1,15 @@
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { passage, saveLimits } from '@rezics/narrata';
+import { decision, saveLimits } from '@rezics/narrata';
 import { ArrowLeft, ArrowRight, Check, History, Route } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { narrataReaderCopy } from './reader-copy';
 import { ReadingRoute } from './route-panel';
-import { chapterReader, type GamebookSession, type Reading } from './session';
+import { chapterReader, selectedOptions, type GamebookSession, type Reading } from './session';
 
 type Props = { session: GamebookSession; reading: Reading; disabled: boolean };
-type HistoryRow = { step: number; parent: number; title: string; ending: boolean; available: boolean };
+type HistoryRow = { step: number; parent: number; title: string; choice: string; ending: boolean; available: boolean };
 
 function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revisit: (step: number) => void }) {
   const { timeline } = reading;
@@ -26,20 +26,26 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
     setFailed(false);
     void timeline
       .history(last)
-      .then((stops) =>
-        Promise.all(
+      .then((stops) => {
+        const parents = new Map(stops.map(({ step, visit }) => [step, visit]));
+        return Promise.all(
           stops.map(async ({ step, visit }) => {
             const body = await read(visit.position.occurrenceId).catch(() => null);
+            // A single page can contain eight unrelated branches. Do not open eight earlier pages for captions.
+            const parent = parents.get(visit.parent);
+            const selected =
+              step === reading.step ? reading.selection : parent ? await selectedOptions(read, parent, visit) : [];
             return {
               step,
               parent: visit.parent,
               title: body?.title ?? copy.unavailable,
+              choice: selected.map((o) => o.label).join(' · '),
               available: !!body,
-              ending: body ? passage(body.program, visit).status === 'finished' : false,
+              ending: body ? decision(body.program, visit).status === 'finished' : false,
             };
           }),
-        ),
-      )
+        );
+      })
       .then(
         (rows) => {
           if (active) setPage(rows);
@@ -90,9 +96,17 @@ function Visits({ session, reading, revisit }: Omit<Props, 'disabled'> & { revis
                   <bdi className="font-medium">{row.title}</bdi>
                   {row.step > 0 && (
                     <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-                      {copy.visit} {row.parent + 1}
-                      <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
-                      {row.step + 1}
+                      <span className="inline-flex shrink-0 items-center gap-1">
+                        {copy.visit} {row.parent + 1}
+                        <ArrowRight className="size-3 rtl:rotate-180" aria-hidden />
+                      </span>
+                      {row.choice ? (
+                        <bdi className="line-clamp-2 min-w-0 flex-1" title={row.choice}>
+                          {row.choice}
+                        </bdi>
+                      ) : (
+                        row.step + 1
+                      )}
                       {row.ending && <span className="ms-2 font-medium text-foreground">{copy.ending}</span>}
                     </span>
                   )}

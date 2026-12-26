@@ -1,5 +1,5 @@
 import { parseLanguagePreferences } from '@rezics/definitions/language';
-import { isSavePage, isSaveReceipt, saveLimits } from '@rezics/narrata';
+import { compileChapter, isSavePage, isSaveReceipt, saveLimits, type SaveReceipt } from '@rezics/narrata';
 import * as v from 'valibot';
 import { bookLanguagePreferenceSchema } from '../books/reader/address';
 import { createHostedCatalogueApi, hostedId } from '../books/reader/native-api';
@@ -33,7 +33,7 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
     !v.is(hostedId, release) ||
     !locale ||
     !isLocale(locale) ||
-    !['chapter', 'languages', 'progress'].includes(action)
+    !['chapter', 'program', 'languages', 'progress'].includes(action)
   )
     return refused(404);
   const write = action === 'progress' && request.method === 'PUT';
@@ -72,6 +72,11 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
     if (!accountId) return refused(401);
     const target = client.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId: release });
     const fetch = { signal: request.signal, cache: 'no-store', redirect: 'error' } as const;
+    const value = url.searchParams.get('step');
+    if (value !== null && (write || !/^(0|[1-9]\d{0,4})$/.test(value) || Number(value) > saveLimits.visits))
+      return refused(400);
+    const step = value === null ? undefined : Number(value);
+    let receipt: SaveReceipt | undefined;
     if (write) {
       let raw: unknown;
       try {
@@ -84,14 +89,33 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
       const { input, key } = command.output;
       const result = await target.put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
       if (result.status !== 200) return failure(result.status);
-      return isSaveReceipt(result.data) ? json(result.data) : refused(502);
+      if (
+        !isSaveReceipt(result.data) ||
+        result.data.generation !== input.generation ||
+        result.data.revision !== input.expectedRevision + 1
+      )
+        return refused(502);
+      receipt = result.data;
     }
-    const value = url.searchParams.get('step');
-    if (value !== null && (!/^(0|[1-9]\d{0,4})$/.test(value) || Number(value) > saveLimits.visits)) return refused(400);
-    const step = value === null ? undefined : Number(value);
+    // Retain the Kernel client's session token across this read. A replay receipt alone can be stale.
     const result = await target.get({ query: step === undefined ? {} : { step }, fetch });
-    if (result.status !== 200) return failure(result.status);
-    return isSavePage(result.data, step) ? json(result.data) : refused(502);
+    if (result.status !== 200) return receipt ? refused(502) : failure(result.status);
+    if (!isSavePage(result.data, step)) return refused(502);
+    const page = result.data;
+    if (receipt && (page.generation !== receipt.generation || page.revision !== receipt.revision)) return refused(409);
+    if (step === undefined && page.lastRelease && page.lastRelease !== release) {
+      const previous = await api.catalogue(catalogueId, { kind: 'publication', revisionId: page.lastRelease });
+      if (
+        previous.state !== 'ready' ||
+        previous.value.catalogueId !== catalogueId ||
+        previous.value.kind !== 'publication' ||
+        previous.value.revisionId !== page.lastRelease ||
+        !previous.value.sourceRevisionId ||
+        !previous.value.gamebookEntryId
+      )
+        return json({ ...page, lastRelease: null });
+    }
+    return json(page);
   }
 
   const native = nativeNarrataContent(api, { catalogueId, release }, publication.sourceRevisionId, locale);
@@ -110,5 +134,10 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
   });
   if (!preference.success) return refused(400);
   const chapter = await native.chapter(occurrenceId, preference.output);
-  return chapter ? json(chapter) : refused(404);
+  if (!chapter) return refused(404);
+  if (action === 'program') {
+    const { document, ...header } = chapter;
+    return json({ ...header, choices: compileChapter(document).choices });
+  }
+  return json(chapter);
 }

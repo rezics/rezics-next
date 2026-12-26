@@ -1,6 +1,7 @@
 import {
   advance,
   compileChapter,
+  decision,
   firstOnPage,
   InvalidMove,
   passage,
@@ -16,7 +17,9 @@ import type { BookLanguagePreference } from '../books/reader/languages';
 import { ReaderFailure, type ChapterData, type GamebookSource, type ReaderScope, type SaveRequest } from './contract';
 
 type Preference = BookLanguagePreference | undefined;
-export type ChapterRead = ChapterData & { program: Chapter };
+export type ChapterRead =
+  | (ChapterData & { program: Chapter })
+  | (Omit<ChapterData, 'document'> & { document: null; program: Pick<Chapter, 'choices'> });
 export type Stop = { step: number; visit: Visit };
 export type Reading = Stop & {
   chapter: ChapterRead;
@@ -104,43 +107,54 @@ export class Timeline {
 /** Share chapter reads only within a single presentation, never across account, language or release changes. */
 export function chapterReader(source: GamebookSource, preference: Preference, initial?: ChapterRead) {
   const cache = new Map<string, Promise<ChapterRead>>();
-  if (initial) cache.set(initial.occurrenceId, Promise.resolve(initial));
-  return (id: string) => {
-    const found = cache.get(id);
+  if (initial) cache.set((initial.document ? 'text/' : '') + initial.occurrenceId, Promise.resolve(initial));
+  return (id: string, withText = false) => {
+    const key = withText ? 'text/' + id : id;
+    const found = cache.get('text/' + id) ?? cache.get(key);
     if (found) return found;
-    const pending = source
-      .chapter(id, preference)
-      .then((data) => ({
-        ...data,
-        program: compileChapter(data.document),
-      }))
-      .catch((error) => {
-        cache.delete(id);
-        throw error;
-      });
+    const load = async (): Promise<ChapterRead> => {
+      if (withText) {
+        const data = await source.chapter(id, preference);
+        return { ...data, program: compileChapter(data.document) };
+      }
+      const { choices, ...data } = await source.program(id, preference);
+      return { ...data, document: null, program: { choices } };
+    };
+    const pending = load().catch((error) => {
+      if (cache.get(key) === pending) cache.delete(key);
+      throw error;
+    });
     if (cache.size >= 12) cache.delete(cache.keys().next().value!);
-    cache.set(id, pending);
+    cache.set(key, pending);
     return pending;
   };
+}
+
+/** Replies and labels always come from an admitted parent in the current reading language. */
+export async function selectedOptions(
+  read: ReturnType<typeof chapterReader>,
+  parent: Visit,
+  visit: Visit,
+): Promise<ChoiceOption[]> {
+  if (!visit.selected.length) return [];
+  const previous = await read(parent.position.occurrenceId).catch(() => undefined);
+  const options = previous?.program.choices[parent.position.point]?.options;
+  return options?.filter((option) => visit.selected.includes(option.id)) ?? [];
 }
 
 async function readStop(
   timeline: Timeline,
   read: ReturnType<typeof chapterReader>,
   preference: Preference,
+  play: boolean,
 ): Promise<Reading> {
   const step = timeline.page.cursor;
   const visit = await timeline.at(step);
-  const chapter = await read(visit.position.occurrenceId);
-  const view = passage(chapter.program, visit);
-  let selection: ChoiceOption[] = [];
-  if (step && visit.selected.length) {
-    const parent = await timeline.at(visit.parent);
-    // A withdrawn previous chapter must not disclose its reply or prevent a currently readable visit.
-    const previous = await read(parent.position.occurrenceId).catch(() => undefined);
-    const options = previous?.program.choices[parent.position.point]?.options;
-    if (options) selection = options.filter((option) => visit.selected.includes(option.id));
-  }
+  const chapter = await read(visit.position.occurrenceId, play);
+  const view =
+    chapter.document !== null ? passage(chapter.program, visit) : { ...decision(chapter.program, visit), blocks: [] };
+  const selection =
+    play && step && visit.selected.length ? await selectedOptions(read, await timeline.at(visit.parent), visit) : [];
   return { timeline, step, visit, chapter, passage: view, selection, preference };
 }
 
@@ -155,10 +169,11 @@ export class GamebookSession {
   private listeners = new Set<() => void>();
   private pending: SaveRequest | undefined;
   private disposed = false;
+  private opening = 0;
   constructor(
     readonly scope: ReaderScope,
     readonly source: GamebookSource,
-    private readonly guest = false,
+    private readonly mode: 'play' | 'contents' | 'guest' = 'play',
   ) {}
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
@@ -169,6 +184,7 @@ export class GamebookSession {
   };
   dispose() {
     this.disposed = true;
+    this.opening++;
     this.listeners.clear();
   }
   private show(state: ReaderState) {
@@ -179,19 +195,33 @@ export class GamebookSession {
   async open(preference: Preference = this.state.reading?.preference ?? this.scope.preference) {
     if (this.disposed || this.state.busy === 'saving') return;
     const { reading } = this.state;
+    const opening = ++this.opening;
     this.pending = undefined;
     this.show({ busy: 'loading', ...(reading && { reading }) });
     try {
-      const page = this.guest ? empty : await this.source.read();
+      const page = this.mode === 'guest' ? empty : await this.source.read();
+      if (this.opening !== opening) return;
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
-      this.show({ reading: await readStop(timeline, chapterReader(this.source, preference), preference) });
+      const next = await readStop(timeline, chapterReader(this.source, preference), preference, this.mode === 'play');
+      if (this.opening === opening) this.show({ reading: next });
     } catch (error) {
-      this.show({ problem: problem(error), refresh: true });
+      if (this.opening !== opening) return;
+      const kind = problem(error);
+      this.show({ ...(reading && kind !== 'denied' && { reading }), problem: kind, refresh: true });
     }
   }
   async choose(selection: readonly string[]) {
     const { reading, busy, refresh } = this.state;
-    if (!reading || busy || refresh || this.pending || !reading.timeline.page.writable) return false;
+    if (
+      this.disposed ||
+      this.mode !== 'play' ||
+      !reading ||
+      busy ||
+      refresh ||
+      this.pending ||
+      !reading.timeline.page.writable
+    )
+      return false;
     try {
       const visit = advance(reading.chapter.program, reading.visit, reading.step, selection);
       return await this.commit(reading, { kind: 'visit', visit });
@@ -202,14 +232,14 @@ export class GamebookSession {
   }
   async revisit(step: number) {
     const { reading, busy, refresh } = this.state;
-    if (!reading || busy || refresh || this.pending) return false;
+    if (this.disposed || !reading || busy || refresh || this.pending) return false;
     if (step === reading.step) return true;
     if (!reading.timeline.page.writable) return false;
     return this.commit(reading, { kind: 'revisit', step });
   }
   async retry() {
     const { reading, busy } = this.state;
-    if (!reading || busy || !this.pending) return false;
+    if (this.disposed || !reading || busy || !this.pending) return false;
     return this.commit(reading, this.pending.input.change, this.pending);
   }
 
@@ -222,24 +252,24 @@ export class GamebookSession {
       const read = chapterReader(this.source, reading.preference);
       if (!retry) {
         const visit = change.kind === 'visit' ? change.visit : await reading.timeline.at(change.step);
-        const target = await read(visit.position.occurrenceId);
-        passage(target.program, visit);
+        const target = await read(visit.position.occurrenceId, this.mode === 'play');
+        decision(target.program, visit);
       }
       if (this.disposed) return false;
       this.pending = command;
-      const receipt = await this.source.save(command);
+      const page = await this.source.save(command);
       acknowledged = true;
       this.pending = undefined;
-      // A replay confirms delivery, not freshness. Re-read before exposing choices for the next move.
-      const page = await this.source.read();
+      if (this.disposed) return false;
       if (
-        page.revision !== receipt.revision ||
-        page.generation !== receipt.generation ||
+        page.revision !== revision + 1 ||
+        page.generation !== generation ||
+        page.count !== reading.timeline.page.count + (change.kind === 'visit' ? 1 : 0) ||
         page.cursor !== (change.kind === 'visit' ? reading.timeline.page.count + 1 : change.step)
       )
         throw new ReaderFailure('conflict');
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
-      this.show({ reading: await readStop(timeline, read, reading.preference) });
+      this.show({ reading: await readStop(timeline, read, reading.preference, this.mode === 'play') });
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);

@@ -32,8 +32,8 @@ loads the story, a chapter body or the reader’s interactive save.
 The hosted reader opens fresh interactive Contents on **Story route**. A specific chapter selection,
 part or continuation opens **Chapters**. The reader remembers a root Chapters selection for the same
 publication, session and reading language during navigation. The tab keeps the native outline, nested
-parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. A chapter’s Tools
-menu keeps the interactive entry. An ordinary edition uses its existing Contents without route controls.
+parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. An online chapter
+offers **Interactive reading** by its title. An ordinary edition uses its existing Contents without route controls.
 
 A visit number identifies an exact step, including repeat visits to one passage. The route shows the
 latest three steps on the active path. **Earlier steps** expands this window to six. Returning to an

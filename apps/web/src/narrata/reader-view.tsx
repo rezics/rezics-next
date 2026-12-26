@@ -150,7 +150,7 @@ function StoryPassage({ session, reading, disabled }: Props) {
           )}
         </div>
       )}
-      {passage.blocks.length > 0 && (
+      {chapter.document && passage.blocks.length > 0 && (
         <div className="post-reading-body min-w-0" lang={chapter.language ?? undefined}>
           <DocumentBody
             className="post-reading-document"
@@ -166,7 +166,12 @@ function StoryPassage({ session, reading, disabled }: Props) {
           />
         </div>
       )}
-      <Decision key={reading.step} session={session} reading={reading} disabled={disabled} />
+      <Decision
+        key={timeline.page.generation + '/' + reading.step}
+        session={session}
+        reading={reading}
+        disabled={disabled}
+      />
     </>
   );
 }

@@ -39,7 +39,7 @@ export function ReadingLanguage({
     }
   }
   function languageButton(language: string | null) {
-    const current = language === (preference?.language ?? null);
+    const current = language === preference?.language;
     return (
       <Button
         key={language ?? 'automatic'}

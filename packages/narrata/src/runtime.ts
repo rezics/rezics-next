@@ -35,11 +35,9 @@ function allows(rules: readonly Condition[] | undefined, state: ReadonlyMap<stri
 }
 
 export type Option = ChoiceOption & { disabled: boolean };
-export function passage(chapter: Chapter, visit: Visit) {
+export function decision(chapter: Pick<Chapter, 'choices'>, visit: Visit) {
   const { point } = visit.position;
   if (point > chapter.choices.length) throw new InvalidMove('position');
-  const from = point === 0 ? 0 : chapter.offsets[point - 1]! + 1;
-  const blocks = visit.ended ? [] : chapter.blocks.slice(from, chapter.offsets[point]);
   const choice = visit.ended ? undefined : chapter.choices[point];
   const state = new Map(visit.counters.map(({ key, value }) => [key, value]));
   const options: Option[] = [];
@@ -55,7 +53,14 @@ export function passage(chapter: Chapter, visit: Visit) {
     : visit.returns.length
       ? ('return' as const)
       : ('finished' as const);
-  return { blocks, choice, options, min, max, status };
+  return { choice, options, min, max, status };
+}
+export function passage(chapter: Chapter, visit: Visit) {
+  const view = decision(chapter, visit);
+  const { point } = visit.position;
+  const from = point === 0 ? 0 : chapter.offsets[point - 1]! + 1;
+  const blocks = visit.ended ? [] : chapter.blocks.slice(from, chapter.offsets[point]);
+  return { ...view, blocks };
 }
 export type Passage = ReturnType<typeof passage>;
 
@@ -68,8 +73,13 @@ export function destination(visit: Visit, option?: ChoiceOption): Position | und
 }
 
 /** A decision reads the same pre-choice state for every condition. Effects run once, in author order. */
-export function advance(chapter: Chapter, visit: Visit, parent: number, selection: readonly string[]): Visit {
-  const { status, min, max, options } = passage(chapter, visit);
+export function advance(
+  chapter: Pick<Chapter, 'choices'>,
+  visit: Visit,
+  parent: number,
+  selection: readonly string[],
+): Visit {
+  const { status, min, max, options } = decision(chapter, visit);
   const chosen = new Set(selection);
   const selected = options.filter((o) => !o.disabled && chosen.has(o.id));
   if (status === 'choose') {

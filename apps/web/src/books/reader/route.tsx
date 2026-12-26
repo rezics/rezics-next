@@ -22,7 +22,7 @@ import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, BookOpen, GitBranch, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
@@ -882,12 +882,6 @@ export function HostedBookVisitView({
           {m.arc_reader_book_opening({}, options)}
         </a>
       ) : null}
-      {visit.narrataPlayHref && !gamebook ? (
-        <a className={cn(action, 'bg-secondary text-secondary-foreground')} href={visit.narrataPlayHref}>
-          <GitBranch aria-hidden="true" className="size-4 shrink-0" />
-          {narrataPlayLabel(locale)}
-        </a>
-      ) : null}
       {viewer.kind === 'anonymous' && visit.address.kind === 'chapter' && location && (
         <a className={action} href={websiteSignInHref(hostedBookHref(bookId, locale, location.search))}>
           {m.account_sign_in({}, options)}
@@ -936,6 +930,9 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        interactiveReading={
+          visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined
+        }
         renderContents={
           gamebook
             ? (address, chapters) => (

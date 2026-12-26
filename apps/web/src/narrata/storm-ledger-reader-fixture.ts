@@ -1,5 +1,13 @@
 import { fromPlainText, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
-import { choiceBlock, firstOnPage, saveLimits, type ChoiceOption, type SaveReceipt, type Visit } from '@rezics/narrata';
+import {
+  compileChapter,
+  choiceBlock,
+  firstOnPage,
+  saveLimits,
+  type ChoiceOption,
+  type SaveReceipt,
+  type Visit,
+} from '@rezics/narrata';
 import { hostedBookAddressHref } from '../books/reader/address';
 import {
   createIllustrativeBookBody,
@@ -9,7 +17,6 @@ import {
 import type { BookChapterAddress, BookContentsAddress, HostedBookSource, BookNavigation } from '../books/reader/source';
 import type { Locale } from '../paraglide/runtime';
 import { ReaderFailure, type GamebookSource } from './contract';
-import { GamebookSession } from './session';
 
 type NarrataLanguage = 'zh-Hans' | 'en';
 const scenes = {
@@ -193,6 +200,10 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
       if (!row) throw new ReaderFailure('denied');
       return row;
     },
+    async program(id, preference) {
+      const { occurrenceId, language, title, href, document } = await source.chapter(id, preference);
+      return { occurrenceId, language, title, href, choices: compileChapter(document).choices };
+    },
     async languages() {
       return { items: ['en', 'zh-Hans'], nextCursor: null };
     },
@@ -211,7 +222,10 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
     },
     async save({ key, input }) {
       const duplicate = receipts.get(key);
-      if (duplicate) return duplicate;
+      if (duplicate) {
+        if (duplicate.revision !== revision) throw new ReaderFailure('conflict');
+        return source.read();
+      }
       if (interruption === 'conflict') {
         interruption = undefined;
         revision++;
@@ -225,14 +239,10 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
         interruption = undefined;
         throw new ReaderFailure('uncertain');
       }
-      return receipt;
+      return source.read();
     },
   };
-  const session = new GamebookSession(
-    { catalogueId: ids.catalogue, release: ids.release, gamebookEntryId: occurrence('signal'), locale },
-    source,
-  );
-  await session.open();
+  const scope = { catalogueId: ids.catalogue, release: ids.release, gamebookEntryId: occurrence('signal'), locale };
   const contents: BookContentsAddress = {
     kind: 'contents',
     publication,
@@ -295,5 +305,5 @@ export async function openStormLedger(locale: Locale, interruption?: Interruptio
       };
     },
   };
-  return { session, book, contents, origin: translations[initial][0]!.address };
+  return { scope, source, book, contents, origin: translations[initial][0]!.address };
 }

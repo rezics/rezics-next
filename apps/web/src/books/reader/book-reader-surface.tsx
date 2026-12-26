@@ -12,6 +12,7 @@ import {
   ChevronDown,
   CircleAlert,
   Ellipsis,
+  GitBranch,
   List,
   SlidersHorizontal,
   X,
@@ -94,6 +95,8 @@ export type HostedBookReaderProps = {
   exit?: ReactNode;
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
+  /** An alternate reading mode for this exact release, independent of the chapter checkpoint. */
+  interactiveReading?: { href: string; label: string } | undefined;
   /** Interactive publications can present the native outline and checkpoint as one tab. */
   renderContents?: ((address: BookContentsAddress, chapters: ReactNode) => ReactNode) | undefined;
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
@@ -282,6 +285,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'exit'
   | 'publicationActions'
+  | 'interactiveReading'
   | 'renderContents'
   | 'currentPublicationLink'
   | 'renderCurrentChapter'
@@ -316,6 +320,7 @@ function BookReaderView({
   contentsReturn,
   exit,
   publicationActions,
+  interactiveReading,
   renderContents,
   currentPublicationLink,
   renderCurrentChapter,
@@ -758,6 +763,7 @@ function BookReaderView({
       }
     : null;
   const rootPage = page?.kind === 'contents' && page.address.parentOccurrenceId === null;
+  const story = !offline && state.state === 'ready' && page?.kind === 'chapter' ? interactiveReading : undefined;
   const progress =
     page?.kind === 'chapter' && state.state === 'ready' ? (
       <ChapterProgress
@@ -855,11 +861,12 @@ function BookReaderView({
           ) : null
         }
         identity={
-          page && !rootPage && (page.publicationTitle !== title || chapterLanguage) ? (
+          page && !rootPage && (page.publicationTitle !== title || chapterLanguage || story) ? (
             <p
               className={cn(
                 'flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed',
                 page.kind === 'chapter' && 'justify-center text-muted-foreground tracking-wide',
+                story && 'items-center',
               )}
             >
               {page.kind !== 'chapter' && (
@@ -867,6 +874,15 @@ function BookReaderView({
               )}
               {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
               {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
+              {story && (
+                <a
+                  className="ui-control-sm inline-flex min-w-0 items-center gap-1.5 px-1 text-foreground underline underline-offset-4 hover:no-underline"
+                  href={story.href}
+                >
+                  <GitBranch aria-hidden className="size-4 shrink-0" />
+                  {story.label}
+                </a>
+              )}
             </p>
           ) : null
         }

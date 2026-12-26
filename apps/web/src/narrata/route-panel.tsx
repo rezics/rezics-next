@@ -1,7 +1,7 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowRight } from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BrowserSession, useReading } from './browser-session';
 import { StoryRoute, type StoryNode } from './contents/route';
 import type { ReaderScope } from './contract';
@@ -72,7 +72,14 @@ type Props = {
 type Route = Awaited<ReturnType<typeof localRoute>>;
 export function ReadingRoute(props: Props) {
   return (
-    <CurrentRoute key={JSON.stringify([props.reading.timeline.page.revision, props.reading.preference])} {...props} />
+    <CurrentRoute
+      key={JSON.stringify([
+        props.reading.timeline.page.generation,
+        props.reading.timeline.page.revision,
+        props.reading.preference,
+      ])}
+      {...props}
+    />
   );
 }
 
@@ -85,6 +92,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [nodes, setNodes] = useState(new Map<string, StoryNode>());
   const [fetching, setFetching] = useState(0);
+  const generation = useRef(0);
   useEffect(() => {
     let active = true;
     setFailed(false);
@@ -103,22 +111,28 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit }: Props) {
 
   function expand(id: string) {
     if (!route || nodes.has(id)) return;
+    const request = generation.current;
     setFetching((n) => n + 1);
     void route
       .expand(id)
       .then(
         (node) => {
-          setNodes((previous) => new Map(previous).set(id, node));
+          if (generation.current === request) setNodes((previous) => new Map(previous).set(id, node));
         },
         () => {
-          setNodes((previous) => new Map(previous).set(id, { id, title: copy.unavailable, choices: [] }));
+          if (generation.current === request)
+            setNodes((previous) => new Map(previous).set(id, { id, title: copy.unavailable, choices: [] }));
         },
       )
-      .finally(() => setFetching((n) => n - 1));
+      .finally(() => {
+        if (generation.current === request) setFetching((n) => n - 1);
+      });
   }
   function reveal(value: boolean) {
     setRevealed(value);
     if (!value) {
+      generation.current++;
+      setFetching(0);
       setNodes(new Map());
       return;
     }

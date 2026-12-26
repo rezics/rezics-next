@@ -29,27 +29,44 @@ import { narrataReaderCopy } from './reader-copy';
 import { PlaybackFrame } from './playback-frame';
 import { parsePlaySearch, playReadingLinks } from './reading-address';
 import { getLocale, deLocalizeUrl, localizeUrl } from '../paraglide/runtime.js';
+import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/app-shell';
 import { sessionQuery } from '../session/query';
 import { PatternStory } from '../stories/page';
 import { openStormLedger } from './storm-ledger-reader-fixture';
+import { GamebookSession } from './session';
 
 const { catalogue: catalogueId, release } = ids;
 type Preview = { fromChapter?: boolean; interruption?: 'conflict' | 'uncertain'; fromContents?: boolean };
 type PreviewVisit = { entry: string; reader: Awaited<ReturnType<typeof openStormLedger>> };
+
+// Navigation creates a fresh controller as it does on the Website. Only the save transport survives.
+function PreviewSession({
+  reader,
+  mode,
+  children,
+}: {
+  reader: PreviewVisit['reader'];
+  mode: 'contents' | 'play';
+  children: (session: GamebookSession) => ReactElement;
+}) {
+  const [session, setSession] = useState<GamebookSession>();
+  useEffect(() => {
+    const next = new GamebookSession(reader.scope, reader.source, mode);
+    setSession(next);
+    void next.open();
+    return () => next.dispose();
+  }, [reader, mode]);
+  return session ? children(session) : null;
+}
 
 function StormLedgerPreview({ fromChapter = false, interruption, fromContents = false }: Preview) {
   const locale = getLocale();
   const [visit, setVisit] = useState<PreviewVisit>();
   useEffect(() => {
     let active = true;
-    let controller: PreviewVisit['reader']['session'] | undefined;
     void openStormLedger(locale, interruption).then((reader) => {
-      if (!active) {
-        reader.session.dispose();
-        return;
-      }
-      controller = reader.session;
+      if (!active) return;
       const source = fromChapter ? hostedBookSearch(reader.origin, reader.contents) : {};
       const entry = fromContents
         ? hostedBookAddressHref(reader.contents, locale)
@@ -58,7 +75,6 @@ function StormLedgerPreview({ fromChapter = false, interruption, fromContents = 
     });
     return () => {
       active = false;
-      controller?.dispose();
     };
   }, [locale, fromChapter, interruption, fromContents]);
   const router = useMemo(() => {
@@ -79,7 +95,9 @@ function StormLedgerPreview({ fromChapter = false, interruption, fromContents = 
         const search = play.useSearch();
         return (
           <PlaybackFrame locale={locale} links={playReadingLinks(catalogueId, locale, search)}>
-            <NarrataReaderView session={reader.session} preview />
+            <PreviewSession reader={reader} mode="play">
+              {(session) => <NarrataReaderView session={session} preview />}
+            </PreviewSession>
           </PlaybackFrame>
         );
       },
@@ -93,7 +111,6 @@ function StormLedgerPreview({ fromChapter = false, interruption, fromContents = 
         useSuspenseQuery(sessionQuery);
         const navigation = useRouter();
         const search = read.useSearch();
-        const origin = reader.contents;
         const contents = reader.contents;
         const playHref = narrataPlayHref(catalogueId, release, locale, search);
         const selection = pinnedBookSelection(search);
@@ -101,27 +118,25 @@ function StormLedgerPreview({ fromChapter = false, interruption, fromContents = 
           <HostedBookReader
             address={
               selection && search.view === 'chapter'
-                ? { kind: 'chapter', publication: origin.publication, selection }
+                ? { kind: 'chapter', publication: contents.publication, selection }
                 : { ...contents, selection: selection ?? null }
             }
             source={reader.book}
-            publicationActions={
-              search.view === 'chapter' ? (
-                <a className="ui-control text-sm underline" href={playHref}>
-                  {narrataPlayLabel(locale)}
-                </a>
-              ) : null
-            }
+            interactiveReading={{ href: playHref, label: narrataPlayLabel(locale) }}
             renderContents={(address, chapters) => (
               <GamebookContents
                 address={address}
                 locale={locale}
                 route={
-                  <ContentsRoute
-                    session={reader.session}
-                    playHref={playHref}
-                    enter={() => void navigation.navigate({ href: playHref })}
-                  />
+                  <PreviewSession reader={reader} mode="contents">
+                    {(session) => (
+                      <ContentsRoute
+                        session={session}
+                        playHref={playHref}
+                        enter={() => void navigation.navigate({ href: playHref })}
+                      />
+                    )}
+                  </PreviewSession>
                 }
               >
                 {chapters}
@@ -129,7 +144,10 @@ function StormLedgerPreview({ fromChapter = false, interruption, fromContents = 
             )}
             readingIdentity={reader.book}
             locale={locale}
-            contentsReturn={origin}
+            contentsReturn={{ ...contents, selection: selection ?? null }}
+            onNavigate={(address, back) =>
+              void navigation.navigate({ href: hostedBookAddressHref(address, locale, back) })
+            }
             hrefForAddress={(target, back) => hostedBookAddressHref(target, locale, back ?? contents)}
           />
         );
@@ -165,6 +183,27 @@ type Story = StoryObj<typeof meta>;
 export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
+
+export const IndependentReading: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const copy = narrataReaderCopy(locale);
+    const ending = /The closed causeway|封闭的堤道/;
+    const detour = /The storm ledger|风暴日志/;
+    await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
+    await canvas.findByRole('heading', { name: detour });
+    await userEvent.click(await canvas.findByRole('link', { name: m.book_reader_contents({}, { locale }) }));
+    await userEvent.click(await canvas.findByRole('tab', { name: copy.chapters }));
+    await userEvent.click(await canvas.findByRole('link', { name: ending }));
+    await canvas.findByRole('heading', { name: ending });
+    await userEvent.click(await canvas.findByRole('link', { name: narrataPlayLabel(locale) }));
+    await expect(await canvas.findByRole('heading', { name: detour })).toBeVisible();
+    await expect(canvas.getByText(copy.visit + ' 02')).toBeVisible();
+    await userEvent.click(canvas.getByRole('link', { name: m.book_reader_return_chapter({}, { locale }) }));
+    await expect(await canvas.findByRole('heading', { name: ending })).toBeVisible();
+  },
+};
 
 export const ReturnToEnding: Story = {
   args: { fromChapter: true },

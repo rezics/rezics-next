@@ -1,6 +1,8 @@
-import { isSavePage, isSaveReceipt } from '@rezics/narrata';
+import type { BookLanguagePreference } from '../books/reader/languages';
+import { isSavePage } from '@rezics/narrata';
 import * as v from 'valibot';
 import {
+  chapterProgram,
   chapterData,
   languagePage,
   narrataApiPrefix,
@@ -43,22 +45,26 @@ export function narrataReaderClient(
       throw new ReaderFailure(command ? 'uncertain' : 'unavailable');
     }
   }
+  async function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
+    const data = await request(action, {
+      occurrence,
+      ...(preference?.language && { language: preference.language }),
+      ...(preference?.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
+    });
+    const resource = v.parse(v.object({ occurrenceId: v.string(), href: v.string() }), data);
+    if (
+      resource.occurrenceId !== occurrence ||
+      !resource.href.startsWith('/' + locale + '/books/' + catalogueId + '/read?')
+    )
+      throw new ReaderFailure('unavailable');
+    return data;
+  }
   return {
     async chapter(occurrence, preference) {
-      const chapter = v.parse(
-        chapterData,
-        await request('chapter', {
-          occurrence,
-          ...(preference?.language && { language: preference.language }),
-          ...(preference?.preferredLanguages.length && { preferred: preference.preferredLanguages.join(',') }),
-        }),
-      );
-      if (
-        chapter.occurrenceId !== occurrence ||
-        !chapter.href.startsWith('/' + locale + '/books/' + catalogueId + '/read?')
-      )
-        throw new ReaderFailure('unavailable');
-      return chapter;
+      return v.parse(chapterData, await load('chapter', occurrence, preference));
+    },
+    async program(occurrence, preference) {
+      return v.parse(chapterProgram, await load('program', occurrence, preference));
     },
     async languages(occurrence, cursor) {
       return v.parse(languagePage, await request('languages', { occurrence, ...(cursor && { cursor }) }));
@@ -70,12 +76,7 @@ export function narrataReaderClient(
     },
     async save(command) {
       const data = await request('progress', {}, command);
-      if (
-        !isSaveReceipt(data) ||
-        data.generation !== command.input.generation ||
-        data.revision !== command.input.expectedRevision + 1
-      )
-        throw new ReaderFailure('uncertain');
+      if (!isSavePage(data)) throw new ReaderFailure('uncertain');
       return data;
     },
   };
