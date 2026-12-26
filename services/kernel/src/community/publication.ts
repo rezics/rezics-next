@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import { resourceAuthorization, accessCommandAttempt, accessCheck, subjectReadEligibility } from './domain-ports.ts';
+import {
+  resourceAuthorization,
+  accessCommandAttempt,
+  accessCheck,
+  subjectReadEligibility,
+  deadlineClient,
+} from './domain-ports.ts';
 import { deriveAccess } from '../access/derived-access.ts';
 import { GrantDeniedError } from '../access/resource-access-errors.ts';
 import {
@@ -24,6 +30,7 @@ import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { RealmDependencies } from './realm.ts';
+import { readRealmAddress } from './realm-address.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { allowRealmRead, prepareRealmHeadRead, readRealmAnchor, realmReadEligibility } from './realm-read.ts';
 import { readContainerBinding, revalidateContainerBinding, type ContainerBinding } from './container-lifecycle.ts';
@@ -361,7 +368,13 @@ type RealmAnchor = NonNullable<Awaited<ReturnType<typeof readRealmAnchor>>>;
 type PublicationObservation =
   | { state: 'concealed' }
   | { state: 'changed' }
-  | { state: 'current'; binding: ContainerBinding; title: string; publication: PublicationHead | null };
+  | {
+      state: 'current';
+      binding: ContainerBinding;
+      title: string;
+      address?: string;
+      publication: PublicationHead | null;
+    };
 
 /** Only this ordered reader can classify a genuine empty adoption for a selected page.
  * Authorize the Realm before looking up any publication, including on the closing read. */
@@ -420,6 +433,9 @@ async function observePublication(
     context.deadline,
     async (raw): Promise<PublicationObservation> => {
       const client = raw as AccessClient;
+      // A revision can name an address whose independent claim has not become active.
+      const address = publication && anchor?.address;
+      const claim = address ? await readRealmAddress(deadlineClient(client, context.deadline), address) : null;
       const at = await mintReadTime(client, deps.clock);
       const current = await realmHead(client, at);
       if (!current || current.context_id === null) return { state: 'concealed' };
@@ -434,7 +450,13 @@ async function observePublication(
             anchor.realmVersion !== before.realmVersion))
       )
         return { state: 'changed' };
-      return { state: 'current', binding: before, title: current.title, publication };
+      return {
+        state: 'current',
+        binding: before,
+        title: current.title,
+        ...(address && claim?.realmId === realmId && current.address === address ? { address } : {}),
+        publication,
+      };
     },
     boundedReadOptions(),
   );
