@@ -25,7 +25,7 @@ type QuotationReveal = { state: 'opened'; selector: QuotationSelector } | { stat
 export type ReaderPassagePosition = CheckpointPosition & {
   beforeTools: (controls: HTMLElement) => void;
   bookmark: () => DocumentPosition | null;
-  passageText: () => string;
+  passageText: (position: DocumentPosition) => string | null;
   findQuotation: (exact: string) => ReturnType<typeof findQuotationMatches>;
   revealQuotation: (
     blockId: string,
@@ -233,10 +233,11 @@ export function createCheckpointPosition(
       const body = currentArticle();
       return body && opening && visibleAnchor(body, checkpointAnchor(body, opening.blockId)) ? opening : null;
     },
-    passageText() {
+    passageText({ blockId }) {
       const body = currentArticle();
-      const anchor = body && opening && checkpointAnchor(body, opening.blockId);
-      if (!body || !anchor || !visibleAnchor(body, anchor)) return '';
+      if (!body) return null;
+      const anchor = checkpointAnchor(body, blockId);
+      if (!visibleAnchor(body, anchor)) return null;
       // Only the visible opening of this paragraph. Never include spoiler or hidden descendants.
       const text = readChapterFindText(anchor, true).find((run) => run.block === anchor)?.text ?? '';
       if (text.length <= 72) return text;

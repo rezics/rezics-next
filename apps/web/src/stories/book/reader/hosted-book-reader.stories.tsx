@@ -599,7 +599,7 @@ export const ReadingChapter: Story = {
 
 const savedPlace = 'Two notebooks';
 
-async function accountPlaces(canvasElement: HTMLElement, fragment: string) {
+async function openBookmarksAt(canvasElement: HTMLElement, fragment: string, device = false) {
   const canvas = within(canvasElement);
   const article = await canvas.findByRole('article');
   const paragraph = within(article).getByText(fragment, { exact: false });
@@ -609,17 +609,20 @@ async function accountPlaces(canvasElement: HTMLElement, fragment: string) {
   viewport.scrollBy({ top: paragraph.getBoundingClientRect().top - top - 24, behavior: 'instant' });
   const tools = await summaryFor(canvasElement, m.book_reader_tools());
   await userEvent.click(tools);
-  const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
-  await userEvent.click(account);
-  const panel = within(account.parentElement!);
-  await waitFor(() =>
-    expect(account.parentElement!.querySelector('[data-slot="bookmark-passage"]')).toHaveTextContent(fragment),
+  const summary = await summaryFor(
+    canvasElement,
+    device ? m.book_reader_bookmarks_device_only() : m.book_reader_bookmarks(),
   );
-  return { panel, tools };
+  await userEvent.click(summary);
+  const panel = within(summary.parentElement!);
+  await waitFor(() =>
+    expect(panel.getByText(fragment, { exact: false, selector: '[data-slot="bookmark-passage"]' })).toBeVisible(),
+  );
+  return { panel, tools, paragraph };
 }
 
 async function saveNamedPassage(canvasElement: HTMLElement) {
-  const { panel, tools } = await accountPlaces(canvasElement, 'On the desk lay two notebooks');
+  const { panel, tools } = await openBookmarksAt(canvasElement, 'On the desk lay two notebooks');
   const field = await panel.findByRole('textbox', { name: m.book_reader_bookmarks_name() });
   await userEvent.type(field, savedPlace);
   await userEvent.click(panel.getByRole('button', { name: m.book_reader_bookmarks_save() }));
@@ -637,7 +640,7 @@ export const PassageBookmarks: Story = {
     await userEvent.click(canvas.getByText(m.book_reader_next()).closest('a')!);
     await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' });
     const reading = 'The narrow stair';
-    const elsewhere = await accountPlaces(canvasElement, reading);
+    const elsewhere = await openBookmarksAt(canvasElement, reading);
     const link = await elsewhere.panel.findByRole('button', { name: savedPlace });
     link.focus();
     await userEvent.keyboard('{Enter}');
@@ -648,8 +651,53 @@ export const PassageBookmarks: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.post_sections_return() }));
     await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' });
     await waitFor(() => expect(within(canvas.getByRole('article')).getByText(/The narrow stair/)).toHaveFocus());
-    const reopened = await accountPlaces(canvasElement, reading);
+    const reopened = await openBookmarksAt(canvasElement, reading);
     await waitFor(() => expect(reopened.panel.getByRole('button', { name: savedPlace })).toBeVisible());
+  },
+};
+
+/** A child disclosure alone never changes the opening block. Close the outer Tools between paragraphs. */
+export const InterruptedPassageDraft: Story = {
+  name: 'Interaction · finish a bookmark after moving within the chapter',
+  tags: ['!dev', 'interaction'],
+  args: { chapter: true, chapterTools: 'complete' },
+  play: async ({ canvasElement }) => {
+    const first = 'The narrow stair';
+    const second = 'On the desk lay two notebooks';
+    for (const device of [false, true]) {
+      const name = device ? 'Desk on this device' : 'Cool air on the stairs';
+      const original = await openBookmarksAt(canvasElement, first, device);
+      await userEvent.type(await original.panel.findByRole('textbox', { name: m.book_reader_bookmarks_name() }), name);
+      await userEvent.click(original.tools);
+      const { panel, paragraph } = await openBookmarksAt(canvasElement, second, device);
+      await expect(panel.getByRole('textbox', { name: m.book_reader_bookmarks_name() })).toHaveValue(name);
+      await expect(panel.queryByRole('button', { name })).toBeNull();
+      await expect(panel.getByRole('radio', { name: /The narrow stair/ })).toBeChecked();
+      const moved = panel.getByRole('radio', { name: /On the desk lay two notebooks/ });
+      await expect(moved).not.toBeChecked();
+      if (device) await userEvent.click(moved);
+      const save = panel.getByRole('button', { name: m.book_reader_bookmarks_save() });
+      await waitFor(() => expect(save).toBeEnabled());
+      await userEvent.click(save);
+      await panel.findByText(m.book_reader_bookmark_saved({ name }));
+      const jump = await panel.findByRole('button', { name, exact: true });
+      const bar = canvasElement.querySelector('[data-slot="reading-position"]')!;
+      await waitFor(() =>
+        expect(jump.getBoundingClientRect().bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1),
+      );
+      await userEvent.click(jump);
+      await waitFor(() => expect(device ? paragraph : original.paragraph).toHaveFocus());
+      if (device) {
+        // The device store survives remounts. Remove only the bookmark just created by this interaction.
+        const reopened = await openBookmarksAt(canvasElement, second, true);
+        const remove = await reopened.panel.findByRole('button', { name: m.book_reader_bookmarks_remove({ name }) });
+        await waitFor(() => expect(remove).toBeEnabled());
+        await userEvent.click(remove);
+        await userEvent.click(reopened.panel.getByRole('button', { name: m.library_remove(), exact: true }));
+        await waitFor(() => expect(reopened.panel.queryByRole('button', { name, exact: true })).toBeNull());
+        await userEvent.click(reopened.tools);
+      }
+    }
   },
 };
 
