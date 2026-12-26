@@ -105,18 +105,22 @@ with its original display language. An authored list must still admit every term
 node and tab. When multiple lists qualify on one page, the earliest applicable pin decides which list
 hosts discovery. Never widen a missing selection or fetch another list to resolve it.
 
-**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. Unpinning
-keeps the saved feed. Deleting the feed or changing a saved Search predicate removes its pin. A title
-change retains the pin. The normal selection still reserves room for exploration when available.
+**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. A request
+for a third pin also offers both unpin actions beside that shelf. Unpinning keeps the saved feed.
+The reader can then pin the new selection. Deleting the feed or changing a saved Search predicate
+removes its pin. A title change retains the pin. The normal selection still reserves room for
+exploration when available.
 
 Read one bounded native window per selected list. Render up to six current works on each shelf.
 A literal search consumes each ranked window in groups of six before requesting its next page.
 A failed read names the affected choice and keeps the other shelves usable. Recovery honors the
 server’s retry deadline and waits for an explicit retry. One action can retry all reads waiting
 for a cold index. An unsupported or denied choice has no automatic fallback.
-Keep pinned controls separate. Omit covers already shown on a pinned shelf and explain a complete
-overlap. Other selections can share a shelf. Each retains its own books, explanation, exact
-**See all** destination and save action. Back from a book, full list or saved feed restores the
+Keep pinned controls separate. Show a shared cover once. Within the six-work limit, use the later
+selection’s own results to link matching titles already on a pinned shelf. Back returns to that
+selection’s link. A switch to the catalogue sample changes the preview. The full-list link opens
+the selected topic or all books. Other selections can share a shelf. Each retains its own books,
+explanation, exact **See all** destination and save action. Back from a book, full list or saved feed restores the
 shelves and opener on the same history entry after a fresh read. The router keeps the selection,
 phrases, current cursor, preview offset and opener in memory. No preview results or phrases enter
 the Books URL or history state. Opening Search explicitly uses its canonical address. A new visit
