@@ -1,9 +1,15 @@
 import { searchSubjectChoices } from '../subject/choice-search';
 import { pollSubjectLookup } from '../threads/community-poll-subject';
+import { CopyPlatform } from './copy-platform';
 import { ResourceIdentifier } from '../resource-identifier';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Cover, sharedRatio } from '@rezics/ui/cover';
-import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
+import {
+  entityPickerPeers,
+  entityPickerDistinction,
+  entityPickerDistinctions,
+  type EntityPickerSubject,
+} from '@rezics/ui/entity-picker';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
@@ -16,7 +22,14 @@ import { ContentSubjectSearchError, searchContentSubjects } from '../threads/con
 type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'unavailable' | 'forbidden' | 'closed';
 type Results = { phase: Phase; query: string; items: EntityPickerSubject[] };
 
-function EditionIdentity({ subject, peers }: { subject: EntityPickerSubject; peers?: readonly string[] | undefined }) {
+export function EditionIdentity({
+  subject,
+  peers,
+}: {
+  subject: EntityPickerSubject;
+  peers?: readonly string[] | undefined;
+}) {
+  const preview = entityPickerDistinction(subject)?.preview;
   return (
     <span className="flex min-w-0 items-center gap-3">
       <Cover
@@ -36,11 +49,16 @@ function EditionIdentity({ subject, peers }: { subject: EntityPickerSubject; pee
       <span className="grid min-w-0 gap-1 text-start">
         <span className="font-medium wrap-anywhere">
           {subject.title}
-          {peers && (
+          {peers ? (
             <bdi className="ms-1 font-mono text-xs text-muted-foreground" dir="ltr">
               {shortenIdentifier(subject.id, peers)}
             </bdi>
-          )}
+          ) : preview ? (
+            <>
+              {' '}
+              <ResourceIdentifier value={subject.id} preview={preview} />
+            </>
+          ) : null}
         </span>
         <span className="text-sm text-muted-foreground">
           <MetaLine items={[subject.typeLabel, subject.year == null ? '' : String(subject.year)]} />
@@ -116,11 +134,7 @@ export function CopyEditionPicker({
     }, 250);
   }
 
-  const peers = identityPeers(
-    results.items,
-    (item) => item.id,
-    (item) => [item.title, item.typeLabel, item.year],
-  );
+  const peers = entityPickerPeers(results.items);
   const status =
     results.phase === 'loading'
       ? m.library_copy_lookup_loading()
@@ -159,7 +173,8 @@ export function CopyEditionPicker({
             return;
           cancel();
           setText(subject.title);
-          onChange(subject);
+          const distinction = entityPickerDistinctions(results.items, peers).get(subject.id);
+          onChange(distinction ? { ...subject, distinction } : subject);
         }}
         onInputValueChange={(typed, details) => {
           if (details.reason === 'item-press' || details.isItemPress) return;
@@ -222,7 +237,7 @@ export function CopyEditionPicker({
           {m.subject_view_retry()}
         </Button>
       ) : null}
-      {value ? <EditionIdentity subject={value} peers={peers.get(value.id)} /> : null}
+      {value ? <EditionIdentity subject={value} /> : null}
     </div>
   );
 }
@@ -240,13 +255,18 @@ export function CopyPlatformPicker({
   onChange: (id: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<EntityPickerSubject | null>(null);
+  const current = selected?.id === id ? selected : null;
   return (
     <div className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{m.library_copy_platform()}</p>
       {id ? (
         <div className="flex min-w-0 items-center justify-between gap-2">
-          <span className="break-all">
-            {selected?.id === id ? selected.title : label || <ResourceIdentifier value={id} />}
+          <span className="min-w-0 wrap-anywhere">
+            {current && entityPickerDistinction(current) ? (
+              <EditionIdentity subject={current} />
+            ) : (
+              <CopyPlatform platformId={id} platformLabel={current?.title ?? label} />
+            )}
           </span>
           <Button
             type="button"

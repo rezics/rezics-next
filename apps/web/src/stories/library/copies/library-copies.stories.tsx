@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -136,6 +137,8 @@ export const OneCopy: Story = {
 const otherCopy = recording.copies[1]!;
 const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 
+const otherArcade = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000828', name: holdingPlatforms[0].name };
+
 function preparePlatformInventory() {
   const release = prepareInventory('platforms');
   const original = globalThis.fetch;
@@ -148,7 +151,7 @@ function preparePlatformInventory() {
       return original(input, init);
     const query = url.searchParams.get('q')?.toLowerCase() ?? '';
     return Response.json({
-      subjects: holdingPlatforms
+      subjects: [...holdingPlatforms, otherArcade]
         .filter(({ name }) => name.toLowerCase().includes(query))
         .map(({ id, name }) => ({
           id,
@@ -214,8 +217,18 @@ export const PlatformInventory: Story = {
     expect(item(order)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
-    const picker = form().getByRole('combobox', { name: m.library_copy_platform() });
-    await userEvent.type(picker, 'Lantern');
+    const picker = () => form().getByRole('combobox', { name: m.library_copy_platform() });
+    await userEvent.type(picker(), 'Juniper');
+    const matches = await within(context.canvasElement.ownerDocument.body).findAllByRole('option', {
+      name: /Juniper Arcade/,
+    });
+    await expect(matches).toHaveLength(2);
+    await userEvent.click(matches[1]!);
+    await expect(form().getByText(shortenIdentifier(otherArcade.id))).toBeVisible();
+    await expect(context.canvasElement.querySelector('input[name="platformId"]')).toHaveValue(otherArcade.id);
+    await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
+    await expect(form().queryByText(shortenIdentifier(otherArcade.id))).toBeNull();
+    await userEvent.type(picker(), 'Lantern');
     const option = await within(context.canvasElement.ownerDocument.body).findByRole('option', {
       name: /Lantern Quay/,
     });

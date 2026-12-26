@@ -1,4 +1,5 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
+import { CopyPlatform, copyPlatformPeers } from './copy-platform';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
@@ -1072,9 +1073,11 @@ export function CopyRow({
   saved,
   onOpenCopy,
   peers,
+  platformPeers,
   contextNotice,
 }: {
   peers?: readonly string[] | undefined;
+  platformPeers?: readonly string[] | undefined;
   contextNotice?: boolean;
   loan?: CopyLoanSummary | null | undefined;
   saved?: boolean;
@@ -1160,11 +1163,8 @@ export function CopyRow({
           {copy.platformId ? (
             <div className="space-y-1 text-sm [overflow-wrap:anywhere]">
               <p>
-                {copy.platformLabel || (
-                  <>
-                    {m.library_copy_platform()} <ResourceIdentifier value={copy.platformId} />
-                  </>
-                )}
+                {!copy.platformLabel?.trim() && m.library_copy_platform() + ' '}
+                <CopyPlatform platformId={copy.platformId} platformLabel={copy.platformLabel} peers={platformPeers} />
               </p>
             </div>
           ) : null}
@@ -1603,14 +1603,26 @@ function LoadedCopiesPage({
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
   const filteredName = filteredLabel ? displayLibraryTitle(filteredLabel, locale()) : undefined;
   const filteredTitle = filteredName?.text;
-  const predicateFilters = [
-    ...(page.platformId ? [m.library_copy_platform() + ' · ' + (page.platformLabel ?? page.platformId)] : []),
-    ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
-    ...(page.status ? [`${m.library_copy_status()}: ${page.status}`] : []),
-    ...(page.location !== undefined || page.locationState
-      ? [`${m.library_copy_location()}: ${page.locationState ? m.catalogue_terms_absent() : page.location || '“”'}`]
-      : []),
-  ];
+  const predicateFilters: ReactNode[] = [];
+  if (page.platformId)
+    predicateFilters.push(
+      <>
+        {m.library_copy_platform()} · <CopyPlatform platformId={page.platformId} platformLabel={page.platformLabel} />
+      </>,
+    );
+  if (page.kind) {
+    const kind = page.filterOptions?.kinds.choices.find((item) => item.id === page.kind);
+    predicateFilters.push(m.library_copy_kind() + ': ' + (kind?.label || page.kind));
+  }
+  if (page.status) {
+    const status = page.filterOptions?.statuses.choices.find((item) => item.id === page.status);
+    predicateFilters.push(m.library_copy_status() + ': ' + (status?.label || page.status));
+  }
+  if (page.location !== undefined || page.locationState) {
+    predicateFilters.push(
+      m.library_copy_location() + ': ' + (page.locationState ? m.catalogue_terms_absent() : page.location || '“”'),
+    );
+  }
   const firstPageSearch = {
     ...(page.subjectId ? { subjectId: page.subjectId } : {}),
     ...(page.kind ? { kind: page.kind } : {}),
@@ -1625,6 +1637,7 @@ function LoadedCopiesPage({
   const previousAvailable = windows?.previous !== undefined;
   const commonUnavailable =
     copies.length > 1 && copies.every((copy) => (copy.readingContext?.state ?? 'unavailable') === 'unavailable');
+  const platforms = copyPlatformPeers(copies);
   const peers = identityPeers(
     copies,
     (copy) => copy.id,
@@ -1635,7 +1648,7 @@ function LoadedCopiesPage({
         copy.subject?.typeLabel,
         copy.kindLabel,
         copy.statusLabel,
-        copy.platformLabel,
+        copy.platformId,
         copy.location,
         copy.note,
         copy.source,
@@ -1793,7 +1806,7 @@ function LoadedCopiesPage({
       {predicateFilters.length ? (
         <p role="status" className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
           <span>
-            {m.library_copy_filters_active()}: {predicateFilters.join(' · ')}
+            {m.library_copy_filters_active()}: <MetaLine items={predicateFilters} />
           </span>
           <Exposure operation="copy.list">
             <Link
@@ -1840,6 +1853,7 @@ function LoadedCopiesPage({
                 copy={copy}
                 saved={savedId === copy.id}
                 peers={peers.get(copy.id)}
+                platformPeers={copy.platformId ? platforms.get(copy.platformId) : undefined}
                 contextNotice={commonUnavailable}
                 loan={loans.forCopy(copy.id)}
                 onOpenCopy={(event) => {

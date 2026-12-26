@@ -5,7 +5,7 @@ import { AccountChoiceLabel, AccountPicker, type AccountChoice } from '../accoun
 import { findAccountChoice } from '../accounts/account-choice';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
-import { CopyEditionPicker } from './copy-edition-picker';
+import { CopyEditionPicker, EditionIdentity } from './copy-edition-picker';
 import { useCatalogueTarget } from './personal-list-import/catalogue-target';
 
 function Clear({ onClick }: { onClick: () => void }) {
@@ -89,13 +89,7 @@ export function CatalogueField({
       {value ? (
         <>
           <input type="hidden" name={name} value={value} />
-          {choice ? (
-            <span className="wrap-anywhere">
-              {[choice.title, choice.typeLabel, choice.year].filter(Boolean).join(' · ')}
-            </span>
-          ) : (
-            <CatalogueName id={value} />
-          )}
+          {choice ? <EditionIdentity subject={choice} /> : <CatalogueName id={value} />}
           <Clear
             onClick={() => {
               keep(undefined);
