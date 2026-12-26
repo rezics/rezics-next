@@ -51,13 +51,9 @@ export function BooksZoneBar({ builtin = false, catalogue = false }: { builtin?:
               {m.books_discovery_catalogue()}
             </ShellPathLink>
           ))}
-        <ShellPathLink
-          path="/library"
-          href={`/${locale}/library`}
-          className={destination}
-          aria-label={session.state === 'signed-out' ? m.library_sign_in() : undefined}
-        >
+        <ShellPathLink path="/library" href={`/${locale}/library`} className={destination}>
           {m.nav_library()}
+          {session.state === 'signed-out' && <span className="sr-only"> {m.library_sign_in()}</span>}
         </ShellPathLink>
         <ShellPathLink path="/feeds" href={`/${locale}/feeds`} className={destination}>
           {m.feeds_title()}

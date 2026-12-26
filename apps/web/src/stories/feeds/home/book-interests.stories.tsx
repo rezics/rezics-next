@@ -138,20 +138,7 @@ export const GuestZone: StoryObj<typeof meta> = {
 };
 export const FirstVisit: StoryObj<typeof meta> = {
   name: 'Discover topics before signing in',
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      path="/books"
-      prepareFixture={() => {
-        const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics();
-        return () => {
-          topics();
-          requests();
-        };
-      }}
-    />
-  ),
+  render: () => guestBooks('catalogue'),
   play: async ({ canvas, userEvent }) => {
     const change = await canvas.findByRole('button', { name: m.books_discovery_shuffle() });
     await userEvent.click(change);
@@ -305,14 +292,14 @@ export const PinLiteralSearch: StoryObj<typeof meta> = {
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };
-function guestBooks(mode: 'plain' | 'cold' | 'limited') {
+function guestBooks(mode: 'catalogue' | 'plain' | 'cold' | 'limited', facets?: Promise<void>) {
   return (
     <PageStory
       visitor="Signed Out"
       path="/books"
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics(mode);
+        const topics = prepareBookTopics(mode, facets);
         return () => {
           topics();
           requests();
@@ -321,6 +308,33 @@ function guestBooks(mode: 'plain' | 'cold' | 'limited') {
     />
   );
 }
+export const LateTopics: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Keep the current book in place as topics arrive',
+  render: () => guestBooks('catalogue'),
+  play: async ({ canvasElement, mount }) => {
+    const facets = Promise.withResolvers<void>();
+    try {
+      await mount(guestBooks('catalogue', facets.promise));
+      const sample = await within(canvasElement).findByRole('region', { name: m.feeds_topic_catalogue() });
+      const discovery = within(sample.parentElement!);
+      const titles = within(sample).getAllByRole('heading', { level: 3 });
+      const link = within(titles[4]!).getByRole('link');
+      await canvasElement.ownerDocument.fonts.ready;
+      link.focus();
+      const before = link.getBoundingClientRect();
+      facets.resolve();
+      await discovery.findByRole('button', { name: m.books_discovery_shuffle() });
+      await waitFor(() => expect(discovery.getAllByRole('region').length).toBeGreaterThan(1));
+      await waitFor(() => expect(discovery.queryByText(m.candidate_loading())).toBeNull());
+      await expect(link).toHaveFocus();
+      await expect(link.getBoundingClientRect().top).toBeCloseTo(before.top, 0);
+      await expect(link.getBoundingClientRect().left).toBeCloseTo(before.left, 0);
+    } finally {
+      facets.resolve();
+    }
+  },
+};
 export const GuestWithoutFacets: StoryObj<typeof meta> = {
   name: 'Browse public Books without tags or ratings',
   play: waitForSample,
