@@ -1999,9 +1999,15 @@ Items independently resolve and authorize both original and terminal; unavailabl
 ID or label and are not replaced by later values. Only actual current label facts are filled.
 
 Relation prefixes use the existing ordered outbound index solely as bounded locators. Their native
-checkpoint must cover the source revision's own write position. A locator may retain the revision
-that last changed its link. Its revision must be at or before the current source revision and its
-security revision must match. Values come from the current selected slot. Unrelated later partition
+checkpoint must cover the source revision's own write position. For initial Book inventories
+without an editorial position, [an empty range proof](list-pristine-books.sql) requires the links
+checkpoint to equal the current active owner's epoch and head on each observation. The visible Book
+must still have only its original creation, a current selection state and no redirect, statement,
+candidate, selection slot, selected value or outgoing link. A lagging consumer or any missing proof
+keeps the list unavailable. This read never advances the checkpoint or assigns a write position.
+
+A locator may retain the revision that last changed its link. Its revision must be at or before
+the current source revision and its security revision must match. Values come from the current selected slot. Unrelated later partition
 positions do not make a finite unaffected source wait. Before disclosure, the closing observation
 rechecks originals, terminals, selection, provenance, consent, accounts and source fences. Source tuple
 fences retain the native security revision, including an absent fence observation. There is no
