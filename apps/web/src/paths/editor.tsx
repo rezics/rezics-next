@@ -28,7 +28,8 @@ import { searchSubjectChoices } from '../subject/choice-search';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { familyName, TargetIdentity } from './shared';
-import { pathHref, routedIdPattern } from './address';
+import { pathHref } from './address';
+import { OtherTarget, policyName } from './target-fields';
 import type { PathCommand } from './server';
 
 type Edit =
@@ -43,10 +44,6 @@ type Edit =
     };
 export type OpenEditor = (edit: Edit, opener: HTMLButtonElement | null) => void;
 export type Editing = { edit: Edit; opener: HTMLButtonElement | null };
-
-export function policyName(policy: PathPolicy) {
-  return policy === 'exact' ? m.paths_exact() : policy === 'folded' ? m.paths_folded() : m.paths_npm();
-}
 
 export function accessName(role: PathNamespace['role']) {
   return role === 'owner'
@@ -240,30 +237,12 @@ function TargetFields({ viewer }: { viewer: string }) {
           ))}
         </NativeSelect>
       </label>
-      {family === 'zone-page' && (
-        <label className={labelClass}>
-          {m.paths_zone_id()}
-          <Input name="zoneId" className="ui-control" autoComplete="off" dir="ltr" pattern={routedIdPattern} required />
-        </label>
-      )}
       {family === 'account' ? (
         <AccountPicker name="targetId" label={m.access_account()} viewer={viewer} />
       ) : family === 'subject' ? (
         <SubjectTarget />
       ) : (
-        <label className={labelClass}>
-          {m.library_follow_count_context_id_label()}
-          <Input
-            key={family}
-            className="ui-control"
-            dir="ltr"
-            name="targetId"
-            autoComplete="off"
-            maxLength={256}
-            required
-          />
-          <span className={helpClass}>{m.paths_target_hint()}</span>
-        </label>
+        <OtherTarget key={family + ':' + viewer} family={family} viewer={viewer} />
       )}
     </>
   );
@@ -344,7 +323,7 @@ function commandFor(edit: Edit, form: FormData): PathCommand | undefined {
       const family = edit.target?.family ?? (text('family') as PathFamily);
       const id = edit.target?.id ?? text('targetId');
       const zoneId = edit.target?.zoneId ?? text('zoneId');
-      if (!id) return;
+      if (!id || (family === 'zone-page') !== Boolean(zoneId)) return;
       const target = { family, id, ...(zoneId ? { zoneId } : {}) };
       return { action: 'claim', namespaceId: edit.namespace?.id ?? ROOT_NAMESPACE_ID, path, target };
     }
