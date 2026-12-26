@@ -20,7 +20,12 @@ function validHost(host: string) {
 
 // Destination metadata travels through Vault. Only the actual connection
 // requires a supported local adapter and any protocol-specific username.
-export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connection, system?: string) {
+export function useConnectionForm(
+  purpose: 'save' | 'connect',
+  initial?: Connection,
+  system?: string,
+  onProtocolChange?: () => void,
+) {
   const saving = purpose === 'save';
   const [kind, setKind] = useState(initial?.kind ?? defaultProtocol);
   const [platform, setPlatform] = useState<string | undefined>(system);
@@ -73,6 +78,7 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
             );
           }
           setKind(next);
+          onProtocolChange?.();
         }}
       />
       <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
