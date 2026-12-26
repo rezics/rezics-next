@@ -140,10 +140,11 @@ The package ID is the manifest ID. Each release points to one GitHub asset.
    in the local profile. [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
 
 **Check REZICS status** and **Check rollback status** send only the selected package ID and tag to
-REZICS. A result describes that signed version at the last check. Withdrawal removes a release from
-discovery. Revocation also shows the reason. Disable or remove a revoked extension and avoid restoring
-a revoked backup. Neither action by a curator changes local files, enabled preferences or independent
-distribution. Losing connectivity leaves the local profile usable.
+REZICS. Withdrawal removes the listing from discovery and leaves installed copies usable. A verified
+revocation blocks the matching file in this profile, including copies from GitHub or disk. The installed
+card shows the reason when available. [Recover from a revocation](extension-trust.md#revoked-files)
+by reviewing a different release or a usable backup. Offline profiles keep the decisions they have
+already received. Launcher never polls for new decisions in the background.
 
 Choose **Report release** on a version or installed copy, describe the problem on one line and choose
 **Send report**. Reporting requires a connected REZICS account with `launcher:report`. Only submission
@@ -167,8 +168,12 @@ discards an open draft. No report is queued in offline mode.
 5. With a signed fixture, search by title prefix and open a specific release. Change the repository ID
    or a signed permission and confirm review fails. Revoke the release during confirmation and verify
    the installed copy survives. Install a different signed update and restore its predecessor offline.
-6. Check a revoked version, read its reason and disable the local copy. Submit a fixture report with
-   an approved account. Confirm a switched account cannot submit the first account's draft.
+6. Check a withdrawn release and run its installed command. Revoke that release, check again and read
+   the reason. Restart offline and confirm the command and its required dependents remain blocked.
+   Remove it and confirm opening the same file locally fails. Check a revoked backup separately and
+   confirm the clean current release stays available without a rollback action.
+7. Submit a fixture report with an approved account. Confirm a switched account cannot submit the
+   first account's draft.
 
 For deterministic checks from the repository root, run
 

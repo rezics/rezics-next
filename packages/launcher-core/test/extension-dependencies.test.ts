@@ -187,6 +187,50 @@ test('registry plans follow install, disable, enable, remove and version changes
   expect((await get('player')).dependencyPlan?.blocked).toBe(true);
 });
 
+test('revoking a required provider interrupts running consumers and keeps optional consumers available', async () => {
+  const { registry, get, install } = await fixture();
+  await install(packageFor('api'));
+  await install(packageFor('bridge', [needs('api')]));
+  await install(packageFor('client', [needs('bridge')]));
+  await install(packageFor('hint', [needs('api', '^1.0.0', true)]));
+  const state = await registry.list();
+  const provider = await get('api');
+  const finish = Promise.withResolvers<void>();
+  const signals: AbortSignal[] = [];
+  const run = (signal: AbortSignal) => {
+    signals.push(signal);
+    return finish.promise;
+  };
+  const client = registry.execute(state, await get('client'), undefined, run);
+  const hint = registry.execute(state, await get('hint'), undefined, run);
+  await registry.revoke({
+    id: provider.manifest.id,
+    version: provider.manifest.version,
+    sha256: provider.source.sha256,
+  });
+  expect(signals.map((signal) => signal.aborted)).toEqual([true, false]);
+  finish.resolve();
+  await expect(client).rejects.toThrow('revoked');
+  await hint;
+  expect((await get('client')).dependencyPlan).toMatchObject({
+    blocked: true,
+    dependencies: [{ status: 'blocked', chain: ['demo.client', 'demo.bridge', 'demo.api'] }],
+  });
+  expect((await get('hint')).dependencyPlan).toMatchObject({ blocked: false, dependencies: [{ status: 'revoked' }] });
+});
+
+test('a replacement skips the revoked current file when saving a restore point', async () => {
+  const { registry, get, install, edit } = await fixture();
+  await install(packageFor('api'));
+  await install(packageFor('api', [], '2.0.0'));
+  const unsafe = await get('api');
+  await registry.revoke({ id: unsafe.manifest.id, version: unsafe.manifest.version, sha256: unsafe.source.sha256 });
+  await install(packageFor('api', [], '3.0.0'));
+  expect((await get('api')).rollback?.version).toBe('1.0.0');
+  await edit('api', 'rollback');
+  expect((await get('api')).manifest.version).toBe('1.0.0');
+});
+
 test('reviews, rollback and activation pins follow relevant revisions across a diamond, including same-version edits', async () => {
   const { get, registry, install, preview, edit } = await fixture();
   await install(packageFor('api'));

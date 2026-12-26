@@ -150,6 +150,8 @@ export type ExtensionReview = {
   replaces?: { version: string; enabled: boolean; identical: boolean };
 };
 export type WorkbenchExtension = Omit<ExtensionReview, 'replaces'> & {
+  revocation?: { reason?: string };
+  revokedBackup?: { version: string; source: ExtensionOrigin; reason?: string };
   rollback?: ExtensionRollback;
   activationRevision?: string;
   enabled: boolean;
@@ -175,7 +177,7 @@ export function extensionActivation(
 ): 'disabled' | 'paused' | 'blocked' | 'enabled' {
   if (!extension.enabled) return 'disabled';
   if (safeMode) return 'paused';
-  return extension.dependencyPlan?.blocked ? 'blocked' : 'enabled';
+  return extension.revocation || extension.dependencyPlan?.blocked ? 'blocked' : 'enabled';
 }
 
 export function surfaceSource(owner: WorkbenchExtension, surface: ExtensionSurface, safeMode: boolean) {

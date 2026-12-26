@@ -73,11 +73,11 @@ REZICS_THUNDERSTORE_REVISION='<reviewed revision>' \
 
 Look in `applied.directory`, under `thunderstore/<community>/<profile>` in the Launcher data directory.
 
-| Output        | Contents                                                                                                                                                                          |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overlay/`    | The isolated BepInEx tree, plus any root files from the selected loader. No launch or deployment is configured.                                                                   |
-| `lock.json`   | Exact versions, dependencies, archive and file hashes, file actions and the review revision. Keep the original ZIPs for offline reuse.                                            |
-| `profile.r2z` | A portable ZIP with an `export.r2x` manifest of enabled pins and only the config files explicitly selected for export. The receiving manager must obtain the packages separately. |
+| Output        | Contents                                                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `overlay/`    | The isolated BepInEx tree, plus any root files from the selected loader. No launch or deployment is configured.                                                |
+| `lock.json`   | Exact versions, dependencies, archive and file hashes, file actions and the review revision. Keep the original ZIPs for offline reuse.                         |
+| `profile.r2z` | A portable ZIP with a locked `export.r2x` manifest and only the config files explicitly selected for export. The receiving player obtains the ZIPs separately. |
 
 ## Receive a shared profile
 
@@ -91,19 +91,74 @@ echo '{"inspect":"/home/player/Downloads/profile.r2z"}' | \
   bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
 ```
 
-In the original request, choose a new local `profile`, keep the matching `community` and supply your
-own `packages` for every listed pin. Replace `roots` with `"importProfile": "/home/player/Downloads/profile.r2z"`.
-Omit `copyConfigFrom`. The incoming profile cannot specify local source paths or designate a loader.
+Check the exact ZIP size and SHA-256, dependencies and loader root for each pin. The shared
+manifest also fixes the roots, dependency traversal order, layout recipe and expected file tree.
+The share cannot choose a local source path. The host checks the exact ZIP digest even when a
+different download has the same package name and version.
+
+To collect the ZIPs over several sessions, start a [manual file collection](manual-mods.md).
+This reads the locked requirements and returns a job with the missing IDs and source pages.
+
+```sh
+echo '{"acquire":"/home/player/Downloads/profile.r2z"}' |
+  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+```
+
+After supplying the files, save a receiving request like this with the returned job ID. Use the
+review and apply commands above. To use existing ZIPs directly, replace `job` with a `packages`
+array of local pins and paths. The host takes the loader root from the recipe. Check it during
+review. A contradictory local loader root or SHA-256 stops import.
+
+```json
+{
+  "community": "riskofrain2",
+  "profile": "friends-copy",
+  "importProfile": "/home/player/Downloads/profile.r2z",
+  "job": "JOB"
+}
+```
 
 The first review uses local package defaults. To accept particular settings, add
 `"importConfig": ["BepInEx/config/Compass.cfg"]` and review again. Compare `preview.imported.sha256`
 with the inspected archive and check the entries marked `import` in `preview.files`. Apply the new
 revision using the same command above. The next portable archive omits these settings unless you also
-select them in `exportConfig`.
+select them in `exportConfig`. Check `matchesImported` to see whether the chosen settings reproduce
+the incoming tree. A different choice can give you an intentionally different profile.
 
-Import accepts the JSON `export.r2x` format produced here with enabled Thunderstore pins and optional
+Import accepts the locked JSON `export.r2x` format produced here with enabled Thunderstore pins and optional
 `config/` files. Disabled packages, other sources, YAML manifests, bundled plugins and local dependencies
 missing from the shared list stop the import. No profile code lookup or live profile import occurs.
+
+## Check what can be rebuilt
+
+Use the host to verify an existing profile without modifying it.
+
+```sh
+echo '{"check":{"community":"riskofrain2","profile":"friends-copy"}}' |
+  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+```
+
+- `available` checks the current overlay's exact file inventory and bytes against the receipt.
+  Changing a setting can make this false.
+- `rebuildable` checks whether the original reviewed overlay can be recreated. The host reads the
+  retained portable archive, checks the recipe and replays the layout from the matching manual
+  queue. Alternatively put a local `packages` array inside `check`. No downloads occur. The host
+  compares the generated file tree with the locked output before reporting success.
+- `unavailable` lists separate reasons for a changed overlay and a blocked rebuild. An intact
+  profile can outlast its ZIPs. A missing plugin can be recoverable from a completed queue.
+  `externallyConditioned` stays true because the game installation, build and runtime are external.
+  Neither check certifies game compatibility or authorizes a launch.
+
+To rebuild, use the retained `profile.r2z` as `importProfile` with a new name, review the
+config selections and confirm `matchesImported`. Your original profile stays intact.
+
+The `rezics.thunderstore.bepinex/1` recipe hashes the community, roots, ordered archive records,
+dependency lists, loader roots and selected config digests. Its output hash covers sorted
+relative paths, byte counts and SHA-256 values. The host checks these against the actual ZIPs and
+generated layout on import. The independent local `overlaySha256` includes private overrides.
+`portable.matchesLocal` is false when the share omits a private change, so the share alone
+cannot recreate that profile exactly. A changed recipe requires a fresh selection and review.
+Review the sender and archive fingerprint independently. These hashes do not sign the manifest.
 
 ## Carry settings forward
 

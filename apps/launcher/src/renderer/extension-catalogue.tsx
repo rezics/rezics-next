@@ -273,9 +273,11 @@ function ReleaseStatus({
   disabled,
   selection,
   backup,
+  revoked,
 }: Pick<Controls, 'api' | 'disabled'> & {
   selection: CatalogueSelection;
   backup: boolean;
+  revoked: boolean;
 }) {
   const action = useAction();
   const [result, setResult] = useState<ListingStatus>();
@@ -299,12 +301,10 @@ function ReleaseStatus({
       </div>
       {action.pending && <Pending>Checking release status…</Pending>}
       <Failure error={action.error} />
-      {result && (
+      {result && !revoked && (
         <p role={result.state === 'revoked' ? 'alert' : 'status'}>
           Last check · {result.state}. {result.reason && <bdi>{result.reason} </bdi>}
-          {result.state === 'revoked' &&
-            (backup ? 'Avoid restoring this version.' : 'Disable or remove this extension.')}
-          {result.state !== 'published' && ' Your local copy is unchanged.'}
+          {result.state === 'withdrawn' && 'Your local copy is unchanged.'}
         </p>
       )}
     </div>
@@ -318,12 +318,28 @@ export function InstalledListing({ extension, ...controls }: Controls & { extens
       return { packageId: id, releaseId: source.tag, signature: source.catalogue.signature };
   }
   const current = selection(extension.source);
-  const backup = selection(extension.rollback?.source);
+  const backup = selection(extension.rollback?.source ?? extension.revokedBackup?.source);
   if (!current && !backup) return null;
   return (
     <div className="market-installed grid gap-2 justify-items-start text-sm wrap-anywhere">
-      {current && <ReleaseStatus {...controls} key={current.signature} selection={current} backup={false} />}
-      {backup && <ReleaseStatus {...controls} key={backup.signature} selection={backup} backup />}
+      {current && (
+        <ReleaseStatus
+          {...controls}
+          key={current.signature}
+          selection={current}
+          backup={false}
+          revoked={!!extension.revocation}
+        />
+      )}
+      {backup && (
+        <ReleaseStatus
+          {...controls}
+          key={backup.signature}
+          selection={backup}
+          backup
+          revoked={!!extension.revokedBackup}
+        />
+      )}
       {current && <Versions {...controls} id={id} installed={extension} />}
     </div>
   );

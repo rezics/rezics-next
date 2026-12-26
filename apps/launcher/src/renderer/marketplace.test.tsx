@@ -36,11 +36,17 @@ function fixture() {
     artifact: { ...source, size: 120 },
   };
   let current = remote;
+  let changed: (() => void) | undefined;
   const api = {
     listExtensionActivity: async () => [],
     clearExtensionActivity: async () => {},
     listWorkbenchExtensions: async () => state,
-    onExtensionsChanged: () => () => {},
+    onExtensionsChanged: (notify: () => void) => {
+      changed = notify;
+      return () => {
+        changed = undefined;
+      };
+    },
     chooseWorkbenchExtension: async () => null,
     previewGitHubExtension: mock(async (_url: string) => (current = remote)),
     previewMarketplaceExample: mock(async (id: string) => {
@@ -72,11 +78,16 @@ function fixture() {
           source: { ...source, catalogue: { publisher: 'North', ...proof } },
         }),
     ),
-    checkExtensionListing: mock(async () => ({
-      state: 'revoked' as const,
-      reason: 'Compromised key',
-      release: listed,
-    })),
+    checkExtensionListing: mock(async () => {
+      const reason = 'Compromised key';
+      state.extensions = state.extensions.map((extension) => ({
+        ...extension,
+        revocation: { reason },
+        dependencyPlan: { blocked: true, dependencies: [], requiredBy: [], affected: [] },
+      }));
+      changed?.();
+      return { state: 'revoked' as const, reason, release: listed };
+    }),
     reportExtensionListing: mock(async () => ({ reportId: 'receipt' })),
     copyMarketplaceLink: mock(async (_value: string) => {}),
     installWorkbenchExtension: mock(async (_revision: string) => {
@@ -176,7 +187,7 @@ test('stale keywords discard GitHub results, paging is explicit and failures kee
     expect(button('Install extension')).toBeDefined();
   }));
 
-test('REZICS searches only on request, pins the signed selection, then warns about revocation without removing it', () =>
+test('REZICS searches only on request, pins the signed selection, then shows the block and preserves the preference', () =>
   withDesktop(async ({ root, input, network, click, button, text }) => {
     const { WorkbenchExtensions } = await import('./workbench-extensions');
     const { api, state } = fixture();
@@ -205,6 +216,7 @@ test('REZICS searches only on request, pins the signed selection, then warns abo
     await click('Check REZICS status');
     expect(api.checkExtensionListing).toHaveBeenCalledWith(selection);
     expect(text()).toContain('Compromised key');
+    expect(text()).toContain('Launcher blocked it on this device');
     expect(state.extensions[0]?.enabled).toBe(true);
     await network(false);
     expect(button('Check REZICS status')?.disabled).toBe(true);

@@ -55,6 +55,31 @@ damage. Anyone able to rewrite the whole profile can also replace local checksum
 both copies. Launcher verifies the signature locally when reading them. Check the status of either
 copy on demand for withdrawal or revocation. A local file or direct GitHub release has no such proof.
 
+## Revoked files
+
+When Launcher checks a listing during review, installation, reporting or an explicit status check,
+it verifies the signed release and matches the selected package, tag and signature. Only a
+`revoked` response from the configured REZICS catalogue for that release creates a block.
+Withdrawal leaves existing copies usable. An unavailable catalogue cannot tell an offline profile
+about new revocations.
+
+A block binds the extension ID, version and SHA-256. It survives restart, removal and clearing
+activity. Choosing the same bytes from GitHub or disk cannot bypass it. Launcher records the
+decision under `workbench/revocations/` in this profile. If storage fails, Launcher blocks the
+file for this session. Fix profile storage and repeat the status check before closing Launcher.
+
+- For a revoked installed file, Launcher stops its contributions and interrupts running scripts
+  that rely on it. [Required dependents](extension-dependencies.md#resolve-a-blocker) pause.
+  The enabled preference and settings survive. Review a different release, roll back to an
+  available copy or remove the extension. A replacement skips the revoked copy and keeps any
+  earlier usable restore point.
+- For a revoked backup, Launcher removes the rollback action and keeps the current copy in place.
+  A review made before the decision expires. The block does not undo prior changes to game files.
+
+Automation can inspect `revocation` on an installed item and `revokedBackup` in place of
+`rollback`. Each can include the catalogue's reason. Check the activation state before relying on
+a contribution, even when `enabled` is true.
+
 ## Extension activity
 
 In **Extensions**, open **Extension activity** to see the latest 100 actions in this local profile,
