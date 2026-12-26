@@ -7,15 +7,33 @@ import {
   type ConsolidationResult,
   type ConsolidationTransport,
 } from './client';
+import type { SubjectLabelMutationInput, SubjectLabelMutationResult } from '../subject-labels.ts';
 import { ConsolidationReview } from './review';
 
-type Operation = 'review' | 'confirm' | 'apply' | 'retry' | 'cancel' | 'result';
+type Operation = 'review' | 'confirm' | 'apply' | 'retry' | 'cancel' | 'result' | 'restore';
 export type ConsolidationEnvelope = {
   /** Capture the current owner, reader episode and this operation's exposure together. */
   capture(operation: Operation): { headers: Record<string, string>; isCurrent(): boolean } | null;
   /** Owner, address or reader retirement must notify synchronously, including A -> B -> A. */
   subscribeRetirement(retire: () => void): () => void;
 };
+type RestoreInput = Extract<SubjectLabelMutationInput, { assignmentId: string }> & { intent: 'restore' };
+export type RestoreSource = (request: { data: RestoreInput; headers: Headers }) => Promise<SubjectLabelMutationResult>;
+export type SourceRestoration = {
+  input: RestoreInput;
+  state:
+    | 'ready'
+    | 'working'
+    | 'restored'
+    | 'unknown'
+    | 'restore-expired'
+    | 'restore-stale'
+    | 'restore-occupied'
+    | 'restore-capacity'
+    | 'closed'
+    | 'signed-out';
+};
+type RestoreCommand = SourceRestoration & { retry?: () => Promise<SubjectLabelMutationResult> };
 type Transport = ConsolidationTransport;
 type Command =
   | { operation: 'confirm'; key: string; evidence: ConfirmationInput }
@@ -32,6 +50,7 @@ export class ConsolidationVisit {
   private sender: Transport | null = null;
   private confirmationValue: Confirmation | null = null;
   private rejectionValue: { status: number; code: string | null } | null = null;
+  private restores = new Map<number, RestoreCommand>();
   private resultValue: ConsolidationResult | null = null;
   private release: (() => void) | undefined;
 
@@ -223,8 +242,98 @@ export class ConsolidationVisit {
     }
   }
 
+  /** Keep the original removal receipt separate from the plan, even when a later read hides this item. */
+  private removal(index: number) {
+    const result = this.resultValue;
+    const item = result?.items[index];
+    if (
+      !result ||
+      result.confirmationId !== this.confirmationValue?.confirmationId ||
+      result.sourceLabelId !== this.review.sourceLabelId ||
+      result.targetLabelId !== this.review.targetLabelId ||
+      item?.item !== index ||
+      item.status !== 'moved' ||
+      !item.selected ||
+      !this.review.matches(index, item.selected) ||
+      item.sourceUnassignRevision === undefined ||
+      !Number.isSafeInteger(item.sourceUnassignRevision) ||
+      item.sourceUnassignRevision <= item.selected.revision
+    )
+      return null;
+    return {
+      subjectId: item.selected.subjectId,
+      assignmentId: item.selected.assignmentId,
+      revision: item.sourceUnassignRevision,
+    };
+  }
+
+  restoration(index: number): SourceRestoration | null {
+    const command = this.restores.get(index);
+    const removal = this.removal(index);
+    if (!command || !removal || command.input.revision !== removal.revision) return null;
+    return { input: { ...command.input }, state: command.state };
+  }
+
+  async restore(index: number, send: RestoreSource) {
+    const command = this.restores.get(index);
+    if (this.retired || this.busy) return;
+    const captured = this.envelope.capture('restore');
+    if (
+      !captured?.isCurrent() ||
+      !command ||
+      !this.restoration(index) ||
+      !['ready', 'unknown', 'restore-capacity'].includes(command.state)
+    )
+      return;
+    const retry = command.state === 'unknown';
+    command.retry ??= () => send({ data: { ...command.input }, headers: new Headers(captured.headers) });
+    command.state = 'working';
+    this.busy = true;
+    try {
+      const result = await command.retry();
+      if (this.retired || !captured.isCurrent()) return;
+      if (result.ok) {
+        if (
+          result.assignment?.id !== command.input.assignmentId ||
+          result.assignment.revision !== command.input.revision + 1
+        )
+          return;
+        command.state = 'restored';
+        this.refreshAssignments(this.review.sourceLabelId, this.review.targetLabelId);
+      } else if (!retry) {
+        // A refusal on replay cannot resolve an earlier lost acknowledgement.
+        const reason = result.reason;
+        if (
+          reason === 'restore-expired' ||
+          reason === 'restore-occupied' ||
+          reason === 'restore-stale' ||
+          reason === 'restore-capacity' ||
+          reason === 'closed' ||
+          reason === 'signed-out'
+        )
+          command.state = reason;
+        else if (reason === 'capacity') command.state = 'restore-capacity';
+      }
+    } catch {
+      // Retain the exact sender, key and operands for a deliberate retry.
+    } finally {
+      if (command.state === 'working') command.state = 'unknown';
+      if (command.state !== 'unknown') delete command.retry;
+      this.busy = false;
+    }
+  }
+
   private acceptResult(value: ConsolidationResult) {
     this.resultValue = structuredClone(value);
+    value.items.forEach((_, index) => {
+      const removal = this.removal(index);
+      if (removal && !this.restores.has(index)) {
+        this.restores.set(index, {
+          input: { intent: 'restore', labelId: this.review.sourceLabelId, ...removal, idempotencyKey: this.key() },
+          state: 'ready',
+        });
+      }
+    });
     if (value.items.some((item) => item.targetAssignment || item.sourceUnassignRevision !== undefined))
       this.refreshAssignments(this.review.sourceLabelId, this.review.targetLabelId);
   }
@@ -242,6 +351,7 @@ export class ConsolidationVisit {
     this.unknown = false;
     this.confirmationValue = null;
     this.resultValue = null;
+    this.restores.clear();
     this.rejectionValue = null;
     this.release?.();
     this.release = undefined;
