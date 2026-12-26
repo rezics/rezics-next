@@ -4607,6 +4607,9 @@ CREATE TABLE content.report (
     decision_id uuid,
     reporter_erased boolean DEFAULT false NOT NULL,
     target_witness jsonb,
+    rule_post_id uuid,
+    rule_revision_id uuid,
+    rule_block_id text,
     CONSTRAINT report_check CHECK ((route = ((get_byte(uuid_send(report_id), 10) * 256) + get_byte(uuid_send(report_id), 11)))),
     CONSTRAINT report_check1 CHECK (((octet_length(reason) + COALESCE(octet_length(evidence), 0)) <= 2097152)),
     CONSTRAINT report_check2 CHECK (
@@ -4616,7 +4619,16 @@ CASE
 END),
     CONSTRAINT report_evidence_check CHECK ((char_length(evidence) <= 4096)),
     CONSTRAINT report_outcome_shape CHECK ((((outcome IS NULL) AND (resolved_at IS NULL) AND (resolved_by IS NULL) AND (decision_id IS NULL)) OR ((outcome IS NOT NULL) AND (resolved_at IS NOT NULL) AND (((outcome = 'actioned'::text) AND (((target_kind = 'subject'::text) AND (decision_id IS NULL)) OR ((target_kind <> 'subject'::text) AND (decision_id IS NOT NULL)))) OR ((outcome = 'dismissed'::text) AND (decision_id IS NULL) AND (resolved_by IS NOT NULL)) OR ((outcome = 'withdrawn'::text) AND (decision_id IS NULL) AND (resolved_by IS NULL) AND ((reporter_account_id IS NOT NULL) OR reporter_erased)))))),
-    CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text]))),
+    CONSTRAINT report_reason_check CHECK ((reason = ANY (ARRAY['off_topic'::text, 'inappropriate'::text, 'spam'::text, 'illegal'::text, 'other'::text, 'realm_rule'::text]))),
+    CONSTRAINT report_rule_reference CHECK (
+      (reason <> 'realm_rule' OR target_kind IN ('thread', 'post')) AND
+      CASE WHEN reason = 'realm_rule' AND NOT reporter_erased THEN
+        rule_post_id IS NOT NULL AND rule_revision_id IS NOT NULL AND rule_block_id IS NOT NULL AND
+        char_length(rule_block_id) BETWEEN 1 AND 256
+      ELSE
+        rule_post_id IS NULL AND rule_revision_id IS NULL AND rule_block_id IS NULL
+      END
+    ),
     CONSTRAINT report_reporter_account_id_check CHECK (((reporter_account_id IS NULL) OR (reporter_account_id <> '00000000-0000-0000-0000-000000000000'::uuid))),
     CONSTRAINT report_reporter_erased_shape CHECK (((NOT reporter_erased) OR ((reporter_account_id IS NULL) AND (evidence IS NULL)))),
     CONSTRAINT report_required_evidence CHECK ((reporter_erased OR (reason <> ALL (ARRAY['illegal'::text, 'other'::text])) OR ((evidence IS NOT NULL) AND (char_length(evidence) > 0)))),

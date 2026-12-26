@@ -11,6 +11,7 @@ import {
   reporterHistoryAuthority,
   ReportUnavailableError,
   type ReportDependencies,
+  type ReportRuleRef,
   type ReportTarget,
   type ReportView,
 } from './reports.ts';
@@ -25,6 +26,7 @@ export type ReporterHistoryEntry = Readonly<{
   id: string;
   target: ReportTarget;
   revisionId: string | null;
+  ruleRef?: ReportRuleRef;
   reason: string;
   evidence: string | null;
   createdAt: string;
@@ -184,6 +186,7 @@ function project(
     id: record.id,
     target: record.target,
     revisionId: record.revisionId,
+    ...(record.ruleRef && { ruleRef: record.ruleRef }),
     reason: record.reason,
     evidence: record.evidence,
     createdAt: record.createdAt,
