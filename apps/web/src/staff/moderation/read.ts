@@ -108,7 +108,9 @@ async function assigned(
             publicationKind !== null ||
             !['realm', 'subject', 'account', 'manuscript'].includes(targetKind)) ||
         typeof pending !== 'boolean' ||
-        !['off_topic', 'inappropriate', 'spam', 'illegal', 'other'].includes(reason) ||
+        (reason === 'realm_rule'
+          ? targetKind !== 'thread' && targetKind !== 'post'
+          : !['off_topic', 'inappropriate', 'spam', 'illegal', 'other'].includes(reason)) ||
         !Number.isFinite(Date.parse(createdAt)) ||
         (input.reportId
           ? reportId !== input.reportId

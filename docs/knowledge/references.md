@@ -9,10 +9,42 @@ A reference follows an identified source. A copy creates a document with its own
 References have stable source-local identities and a discriminated target:
 
 - `subject`: original routed Subject ID, resolved through current Semantic identity and disclosure;
+- `fact` pins one publicly selected Global statement. It stores `subjectId`, `property`, `statementId` and
+  the statement's own `rezics.revision` and `rezics.release` as `revision` and `release`.
 - `document`: current readable publication or authorized working head, explicitly labelled as a live reference;
 - `revision` pins a document ID, revision ID and digest, optionally a block ID within that revision.
 - `conversation` pins a [public Conversation](../conversations.md) by its public ID, publication revision and
   message ID. Use the message link from the reader. Private draft addresses and unpinned links are invalid.
+
+### Cite a catalogue fact
+
+On an edition's [Sources](../catalogue/sources.md) page, find the translator under **By fact** and choose
+**Cite in a private note**. Check the credit, language qualifier and citation parts. Write the claim in the note,
+choose its passage and role, then apply the reference. Save the note, preview publication and select that version
+of the analysis. Its notebook, ancestors and neighbouring notes stay private. Readers can check the fact in place
+and return to the passage. Closing the inspection or leaving the page discards the result.
+
+Only a currently displayed, non-spoiler structured statement in the public Global reading can start this path.
+A realm, focused synopsis, authored document, media credit or bibliography group cannot stand in for it.
+A public check never borrows the writer's access. The locator carries no label, value, evidence URL or notebook
+coordinates. A check reads the original Subject and compares the whole locator, even if another candidate has
+the same translator and the same citations.
+
+- **Currently selected** shows only this statement and its own visible qualifiers and citations. Unrelated
+  changes to the edition's head do not move the citation.
+- **Selection changed** requires a visible assertion outside the displayed rank or the exact, still disclosed
+  [proposal detail](../catalogue/changes.md) establishing that the candidate is no longer selected. Never show
+  a replacement as the cited fact.
+- **Unavailable** includes withdrawal, redirection, inconsistent provenance and absence from a bounded preview
+  without independent evidence of a change. A revision skeleton alone proves no change.
+
+These checks establish today's reading. A locator is an author's claim, not proof that the assertion was
+selected on a particular date. Changes does not reconstruct a former value or its historical label. Preview,
+public reading, public copy and public export retain a neutral marker and the disclosed locator only. They
+drop the locator as well when disclosure fails. Private backup and restore preserve the original locator.
+The author's own prose remains part of the selected analysis.
+
+### Cite a conversation
 
 A writer can paste a whole-message link, check the public turn and name its role in the argument. Text range
 links remain anchored to their selection in the Conversation reader and cannot be pasted as a whole turn.
@@ -26,6 +58,8 @@ Restoring links between documents in a notebook leaves that locator intact.
 Each citation requires at most one candidate and one exact account and message selection, with current Subject
 checks under Conversation's bound. Only the database inspects the bounded message array during disclosure.
 No transcript is copied into the reference or fetched to render a list of citations.
+
+### Reference identity and disclosure
 
 An exact citation never silently follows a newer revision or falls back to the live head. A missing block produces an
 unavailable citation, not a nearby guessed paragraph. Subject merging may change the displayed canonical destination;
@@ -82,10 +116,10 @@ later explicit publication requires a new binding. Receipt replay never moves a 
 Decision: The Web editor retains each admitted reference manifest beside its compatible body and freezes both in
 create/revise intents, including exact uncertain retries. Inline reference editing requires explicit Apply or Cancel;
 body/manifest inconsistencies require explicit component restoration, unavailable-entry retention, duplicate removal,
-or source-anchor detachment before Save. Existing source block IDs stay stable. Literal labels remain authored
-component fallback text. Reference review distinguishes Subject, live document and exact revision/digest/block;
-selected inspection uses one native public read or an explicitly addressed authorized private read, with no fallback
-between them. Public rendering uses only the native source disclosure manifest. Consumer cost is O(B + R), with
+or source-anchor detachment before Save. Existing source block IDs stay stable. Fact references always use a neutral fallback in public.
+For other targets literal labels remain authored component fallback text. Inspection uses the selected native
+public read or an explicitly addressed authorized private read. A missing fact can also require one exact proposal
+read. There is no fallback between private and public authority. Public rendering uses only the native source disclosure manifest. Consumer cost is O(B + R), with
 manifest64/selected1: at most 64 source entries and one retained inspected target body, no background target reads
 or recursive expansion. Three Reference stories illustrate this behavior; native save/reopen/publish/exact-read and browser/visual proof remain required.
 

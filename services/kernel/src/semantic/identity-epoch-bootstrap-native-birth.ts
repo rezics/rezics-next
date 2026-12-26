@@ -16,7 +16,11 @@ export async function currentNativeIdentityBirths(
   if (!rows.length) return new Set();
   const input = JSON.stringify(rows);
   if (work) work.statements++;
-  const found = await tx.query<{ original: string }>(nativeBirths.sql, [partition, input, purpose === 'admission']);
+  const found = await tx.query<{ original: string }>({
+    name: 'semantic_bootstrap_native_births',
+    text: nativeBirths.sql,
+    values: [partition, input, purpose === 'admission'],
+  });
   if (work) {
     work.points += found.rows.length;
     work.bytes += Buffer.byteLength(input) + Buffer.byteLength(JSON.stringify(found.rows));

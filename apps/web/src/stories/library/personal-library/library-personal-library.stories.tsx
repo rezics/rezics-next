@@ -24,6 +24,7 @@ import { libraryStateOptions } from '../../../library/profiles';
 import { contextExampleRelease } from '../../../library/shelf-work-context/examples';
 import { prepareShelfWorkContext } from '../../../library/shelf-work-context/context';
 import type { Release } from '../../../subject/definitions';
+import { resetLabelAssignmentStory, setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 
 const meta = {
@@ -319,7 +320,7 @@ function selectionEntries(
     };
   });
 }
-function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 'standard'): Story {
+function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' | 'editions' = 'standard'): Story {
   return {
     parameters: {
       admitted: [
@@ -334,18 +335,28 @@ function selectionExample(scenario: 'standard' | 'incompatible' | 'ambiguous' = 
     },
     render: () => {
       const entries = selectionEntries(
-        scenario === 'ambiguous'
-          ? [
-              'Winter Light',
-              'Night Ferry',
-              '',
-              'The long walk from the western station to the river',
-              'Whisper',
-              'Winter Light',
-              'Atlas',
-            ]
-          : undefined,
+        scenario === 'editions'
+          ? ['Kokoro', 'Kokoro']
+          : scenario === 'ambiguous'
+            ? [
+                'Winter Light',
+                'Night Ferry',
+                '',
+                'The long walk from the western station to the river',
+                'Whisper',
+                'Winter Light',
+                'Atlas',
+              ]
+            : undefined,
       );
+      if (scenario === 'editions') {
+        setLibraryLabelStorySizes({ scenario: 'editions', subject: 1 });
+        resetLabelAssignmentStory();
+        entries.forEach((entry, index) => {
+          entry.facts = { 'schema:datePublished': [{ kind: 'time', year: index === 0 ? 1997 : 2018 }] };
+          entry.workContext = prepareShelfWorkContext(entry, contextExampleRelease, getLocale());
+        });
+      }
       if (scenario === 'ambiguous') {
         for (const [index, author, year] of [
           [0, 'Min Park', 1997],
@@ -597,7 +608,7 @@ function selectedLabelResponses() {
   };
 }
 
-async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElement }) {
+async function chooseReadingLabel(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
   const select = await canvas.findByRole('button', { name: m.library_selection_page() });
@@ -609,7 +620,39 @@ async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElemen
   await userEvent.click(await page.findByRole('button', { name: m.library_selected_labels_open() }));
   const dialog = within(await page.findByRole('dialog', { name: m.library_selected_labels_open() }));
   await userEvent.type(dialog.getByRole('textbox', { name: m.library_selected_labels_search() }), 'Read');
-  await userEvent.click(await dialog.findByRole('checkbox', { name: 'Reading list' }));
+  await userEvent.click(await dialog.findByRole('radio', { name: 'Reading list' }));
+  return dialog;
+}
+
+export const MixedEditionLabels: Story = {
+  ...selectionExample('editions'),
+  name: 'Only one edition has the label',
+  parameters: {
+    admitted: [
+      'personal_library',
+      'reading_progress',
+      'collections',
+      'library_label.list',
+      'library_label.assign',
+      'library_label.assignment_list',
+      'library_label.unassign',
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const dialog = await chooseReadingLabel(canvasElement);
+    await userEvent.click(dialog.getByRole('button', { name: m.library_selection_review() }));
+    await expect(
+      await dialog.findByText(m.library_selected_labels_confirm({ name: 'Reading list', count: 1 })),
+    ).toBeVisible();
+    await expect(dialog.getByText(m.library_selected_labels_present())).toBeVisible();
+    await expect(dialog.getByText(m.library_selected_labels_add())).toBeVisible();
+    await expect(dialog.getByText('1997')).toBeVisible();
+    await expect(dialog.getByText('2018')).toBeVisible();
+  },
+};
+
+async function applySelectedLabel({ canvasElement }: { canvasElement: HTMLElement }) {
+  const dialog = await chooseReadingLabel(canvasElement);
   await expect(dialog.getByText(m.library_selected_labels_confirm({ name: 'Reading list', count: 4 }))).toBeVisible();
   await userEvent.click(dialog.getByRole('button', { name: m.library_selected_labels_apply() }));
   await waitFor(() => expect(canvasElement.querySelectorAll('[data-label-outcome="unknown"]')).toHaveLength(1));
@@ -650,7 +693,8 @@ export const SelectedLabelUnknownRecovered: Story = {
   beforeEach: selectedLabelResponses,
   play: async (context) => {
     await applySelectedLabel(context);
-    const canvas = within(context.canvasElement);
+    const receipt = within(document.body).queryByRole('dialog', { name: m.library_selected_labels_results() });
+    const canvas = within(receipt ?? context.canvasElement);
     await userEvent.click(
       canvas.getByRole('button', {
         name: m.library_selected_labels_retry_title({

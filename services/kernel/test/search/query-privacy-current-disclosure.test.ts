@@ -1216,3 +1216,110 @@ test('each catalogue nomination retains its own kind and revision in one current
   expect([...passed.keys()]).toEqual([filmHit, bookHit]);
   expect(releaseReads).toBe(2);
 });
+
+test('mixed title results refill past earlier Editions and retain unrelated namesakes in native order', async () => {
+  const title = 'The Lantern Ferry';
+  const labels = [{ language: 'en', value: title }];
+  const edition = (n: number) => book(n, { type: 'bf:Instance', labels });
+  const rows = [
+    ...[1, 2, 3, 4, 5].map(edition),
+    book(6, { labels }),
+    book(7, { type: 'schema:Movie', labels }),
+    book(8, { aliases: labels }),
+    edition(9),
+    edition(10),
+  ];
+  const candidates = rows.map((row, index): DiscoveryEngineHit => ({
+    ...hit(index + 1),
+    key: { owner: 'semantic', kind: row.type, route: routeOf(row.id)!, id: row.id },
+    sort: [100 - index, row.id, row.type, row.id],
+  }));
+  const mounted = registry(rows);
+  const semantic = mounted.get('bf:Instance');
+  if (semantic.owner !== 'semantic') throw new Error('Missing Edition owner');
+  semantic.source.readCompleteWorkLinks = async (_, ids) =>
+    new Map(ids.map((key) => [key, { complete: true, values: [{ kind: 'work', id: id(8) }] }] as const));
+  const queried = {
+    consumer: {
+      catalogue: null,
+      physicalTarget: candidates[0]!.index,
+      incarnation: 'titles',
+      consumerGeneration: '1',
+      projectionGeneration: '1',
+      meaningDigest: bundledDigest,
+      readDefinition: 'titles',
+    },
+    snapshot: { kind: 'pit' as const, observation: 'title-observation', pit: 'title-pit' },
+  };
+  const cost = emptyScopePublicCost();
+  const operations: PublicDiscoveryConsumerOperations = {
+    capture: unused,
+    captureDiscovery: unused,
+    query: unused,
+    queryDiscovery: unused,
+    repairStep: unused,
+    readStatus: unused,
+    close: unused,
+    async closeObservation() {},
+  };
+  const consumed: number[] = [];
+  const probes: string[][] = [];
+  installPublicFilterCoveragePage(operations, () => ({
+    async capture() {
+      return { status: 'captured', queried, repair: { consumer: queried.consumer, job: 'job' }, cost };
+    },
+    query: unused,
+    async queryDiscovery(observation, refill) {
+      expect(observation).toEqual(queried);
+      const start = refill ? Number(refill.execution) + refill.consumed : 0;
+      const hits = candidates.slice(start, start + (refill?.size ?? 5));
+      return {
+        status: 'queried',
+        queried,
+        execution: String(start),
+        start: { observation: 'start' },
+        result: { hits },
+        window: {
+          positions: hits.map((_, index) => index),
+          examined: hits.length,
+          exhausted: start + hits.length === candidates.length,
+        },
+        cost,
+      };
+    },
+    async titleWorkCandidates(ids) {
+      probes.push([...ids]);
+      return candidates.filter(({ key }) => ids.includes(key.id));
+    },
+    async consume(_execution, count) {
+      consumed.push(count);
+    },
+    async finish() {},
+    async dispose() {},
+    failure: () => ({ status: 'unavailable', reason: 'observation_lost', cost }),
+  }));
+  const search = createDiscoverySearch({
+    consumer: operations,
+    source: {} as PublicFilterSource,
+    keys: { current: 1, keys: new Map([[1, new Uint8Array(32).fill(7)]]) },
+    resolve: async () => ({ registry: mounted, release: bundledRelease, digest: bundledDigest }),
+    now: Date.now,
+    currentTextMatches: async (_, subject) =>
+      [...subject.labels, ...subject.aliases].some(({ value }) => value === title),
+    asOf: async () => '2026-11-02T00:00:00.000Z',
+  });
+  const serve = (cursor?: string) =>
+    search(
+      'anonymous',
+      { representation: 'discovery-v1', text: title, limit: 2, ...(cursor && { cursor }) },
+      { ...context, deadline: Date.now() + 30_000 },
+    );
+  const first = await serve();
+  expect(first.hits.map(({ key }) => key.id)).toEqual([id(6), id(7)]);
+  expect(first.next).toEqual(expect.any(String));
+  const second = await serve(first.next!);
+  expect(second.hits.map(({ key }) => key.id)).toEqual([id(8)]);
+  expect(second.next).toBeNull();
+  expect(probes).toEqual([[id(8)]]);
+  expect(consumed).toEqual([5, 2, 3]);
+});

@@ -11,6 +11,7 @@ import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private
 import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
 import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
 import { catalogueReportFilter } from './catalogue-reports-address';
+import { reportRuleFields } from './report-rule';
 
 export const CATALOGUE_REPORTS_LIMIT = 50;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -89,6 +90,7 @@ function projectCatalogueReport(
   report: Omit<CatalogueReport, 'target'> & { target: { id: string } },
   kind: CatalogueReportKind,
 ): CatalogueReport {
+  reportRuleFields(report, kind, report.reason);
   return {
     ...triageCase(report.triage),
     id: report.id,

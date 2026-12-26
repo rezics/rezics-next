@@ -1,11 +1,11 @@
 import type { KernelClient } from '@rezics/client';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { isRealmRulesDocument } from '@rezics/document/realm-rules';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { threadWriteRefusal } from '../../threads/actions';
 import {
-  isRulesDocument,
-  parseRulesAuthoringResponse,
+  rulesAuthoringResponseSchema,
   rulesLanguage,
   rulesLicence,
   type RulesAuthoringRead,
@@ -36,7 +36,7 @@ const publication = v.object({
     visibility: v.literal('published'),
     licence: v.literal(rulesLicence),
     sha256: v.pipe(v.string(), v.regex(/^[a-f0-9]{64}$/u)),
-    body: v.custom<DocumentSnapshot>(isRulesDocument),
+    body: v.custom<DocumentSnapshot>(isRealmRulesDocument),
   }),
 });
 
@@ -53,7 +53,7 @@ export async function prepareRealmRules(
     });
     if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
     if (result.status !== 200 || result.error || signal.aborted) return { kind: 'unavailable' };
-    const value = parseRulesAuthoringResponse(result.data);
+    const value = v.parse(rulesAuthoringResponseSchema, result.data);
     return value.realm.realmId === realmId ? { kind: 'ready', value } : { kind: 'unavailable' };
   } catch {
     return { kind: 'unavailable' };

@@ -107,7 +107,11 @@ import { createContentShelfTitleSource, type ContentShelfTitleInputs } from '../
 import { composeNativeContentShelfTitleInputs } from '../composition/content.ts';
 import type { ShelfTypeDigest } from '../library/shelf-type-keys.ts';
 import { createShelfMaintenanceOps } from '../library/shelf-maintenance-runtime.ts';
-import { readViewerPersonalActionsPage, type ViewerPersonalActionsReader } from '../library/viewer-personal-actions.ts';
+import {
+  compilePersonalActionBindings,
+  readViewerPersonalActionsPage,
+  type ViewerPersonalActionsReader,
+} from '../library/viewer-personal-actions.ts';
 import { profileRoutes } from '../presentation/http/profiles.ts';
 import type { Access, AccessConfig, AccessRealmRoleReader, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -589,9 +593,10 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
       clock,
     };
   };
+  const personalRuntime = () => ({ ...viewerActionRuntime(), bindings: personalBindings });
   const viewerPersonalActions: ViewerPersonalActionsReader = (actor, rows, questionId, deadline, bookCompletion) =>
     readViewerPersonalActionsPage(
-      { pool: dependencies.pool, viewerActionRuntime },
+      { pool: dependencies.pool, viewerActionRuntime: personalRuntime, coLocatedHomes: true },
       actor,
       rows,
       questionId,
@@ -1072,6 +1077,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   const operations = mountedOperations(zones, routes, operationCatalogue);
   const actions = declaredActions(operations, new Map([...communityHttp.actions, ...declared.actions]));
   viewerBindings = compileViewerActionBindings(routes, actions);
+  const personalBindings = compilePersonalActionBindings(viewerBindings, operations);
   viewerGuestSecurity = compileGuestSecurity(routes);
   for (const route of routes) {
     if (route.hooks.detail?.hide === true) continue;

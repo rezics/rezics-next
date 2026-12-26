@@ -23,6 +23,7 @@ export function ReporterHistoryPageSchema() {
               id: t.String(),
               target: ReportInputSchema.properties.target,
               revisionId: nullable(t.String()),
+              ruleRef: ReportInputSchema.properties.ruleRef,
               reason: t.String(),
               evidence: nullable(t.String()),
               createdAt: t.String(),

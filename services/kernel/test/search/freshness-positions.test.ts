@@ -303,13 +303,45 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
     ]);
     await checkpoint.query('ROLLBACK');
     expect((await observe()).rows[0]!.group_head).toBe('26');
+
+    // An earlier head can already occupy the shared group. A concurrent
+    // ceiling advance owns this pending home before it can reach that group.
+    // A covered checkpoint must not wait for the pending row while folding.
+    await head.query(
+      'INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES($1,$2,1,27)',
+      [home, 'generic_pending_freshness'],
+    );
+    await head.query('BEGIN');
+    await head.query('UPDATE core.consumer_checkpoint SET position=28 WHERE partition_no=$1 AND consumer=$2', [
+      home,
+      'generic_pending_freshness',
+    ]);
+    await checkpoint.query('BEGIN');
+    await checkpoint.query("SET LOCAL lock_timeout='500ms'");
+    const catchUp = (position: number) =>
+      checkpoint.query('UPDATE core.consumer_checkpoint SET position=$3 WHERE partition_no=$1 AND consumer=$2', [
+        home,
+        consumer,
+        position,
+      ]);
+    await catchUp(26);
+    await checkpoint.query('COMMIT');
+    expect((await observe()).rows[0]).toMatchObject({ group_head: '28', group_checkpoint: '26' });
+    await head.query('COMMIT');
+    expect((await observe()).rows[0]).toMatchObject({ group_head: '29', group_checkpoint: '26' });
+    await catchUp(28);
+    expect((await observe()).rows[0]).toMatchObject({ group_head: '29', group_checkpoint: '28' });
+    const pending = await head.query("SELECT pending FROM search.freshness_positions WHERE consumer='' AND shard=$1", [
+      home,
+    ]);
+    expect(pending.rows).toEqual([{ pending: false }]);
   } finally {
     try {
       await Promise.all([head.query('ROLLBACK'), checkpoint.query('ROLLBACK')]);
       if (created) {
         await head.query('DELETE FROM core.consumer_checkpoint WHERE partition_no=$1 AND consumer=ANY($2::text[])', [
           home,
-          [consumer, other],
+          [consumer, other, 'generic_pending_freshness'],
         ]);
         await head.query('DELETE FROM core.partition WHERE partition_no=$1', [home]);
         await head.query('DELETE FROM search.freshness_home WHERE partition_no=$1 AND head=0', [home]);

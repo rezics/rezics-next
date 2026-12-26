@@ -6,6 +6,7 @@ import { AccessUnavailableError, CommandUnavailableError, classifyUnavailability
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
+import { ProblemError } from '../http/problem-error.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readVisibleRatingQuestion, ratingQuestionIdentity, ratingQuestionView } from '../rating/question-directory.ts';
@@ -203,6 +204,17 @@ async function currentAccount(client: Pick<PoolClient, 'query'>, actor: AccountA
   );
 }
 
+async function visibleQuestion(dependencies: Dependencies, actor: Actor, questionId: string, deadline: number) {
+  try {
+    return await readVisibleRatingQuestion(dependencies, actor, questionId, deadline);
+  } catch (error) {
+    // A token can read its Library without having access to the rating definition.
+    // In that case keep the Entry and omit the question and any score advice.
+    if (error instanceof ProblemError && error.code === 'not_found') return null;
+    throw error;
+  }
+}
+
 /** Capture bounded Content identity and question meaning before the consumer checks out its read client. */
 export function prepareViewerFacts(
   dependencies: Dependencies,
@@ -238,7 +250,7 @@ async function prepareFacts(
       if (paired) return observeIdentityMappingsForRecheck(dependencies.pool, originals);
       return { basis: null, mappings: await readIdentityMappings(dependencies.pool, originals) };
     }),
-    canReadVotes ? readVisibleRatingQuestion(dependencies, actor, questionId, deadline, false) : Promise.resolve(null),
+    canReadVotes ? visibleQuestion(dependencies, actor, questionId, deadline) : Promise.resolve(null),
   ]);
   const records = originals.map((subjectId, index) => ({ subjectId, mapping: observation.mappings[index]! }));
   const prepared = Object.freeze({
@@ -460,7 +472,7 @@ export async function viewerFactsCurrent(
     return false;
 
   if (prepared.question) {
-    const latest = await readVisibleRatingQuestion(dependencies, actor, prepared.questionId, deadline, false);
+    const latest = await visibleQuestion(dependencies, actor, prepared.questionId, deadline);
     if (!latest) return false;
     const current = questionView(latest);
     if (

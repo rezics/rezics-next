@@ -5,6 +5,10 @@
 @import '@rezics/editor/styles.css';
 @source "./**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
+/* Source archives lack Git metadata. Keep the content scan independent of ignore-file discovery. */
+@source not "../node_modules";
+@source not "./paraglide";
+@source not "../.temp";
 
 /* Inputs remain readable without iOS zoom. Use real hit areas so adjacent actions cannot overlap. */
 @media (pointer: coarse) {

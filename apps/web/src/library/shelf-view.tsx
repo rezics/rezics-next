@@ -1033,7 +1033,7 @@ function ShelfEntriesPage({
     isCurrent: shelfRows.isCurrent,
     progressAdmitted: shelfRows.progressAdmitted,
   });
-  const back = useShelfReturn(reading.shelf, shelfRows.isCurrent, sort);
+  const back = useShelfReturn(reading.shelf, shelfRows.isCurrent, sort, shelfRows.rows);
   const [selecting, setSelecting] = useState(false);
   const [selectionLimitReached, setSelectionLimitReached] = useState(false);
   const correctionAccess = useSelectedEntryCorrectionAccess();
@@ -1224,7 +1224,7 @@ function ShelfEntriesPage({
           {layout === 'table' ? <TableView controls={controls} {...(state ? { state } : {})} /> : null}
         </fieldset>
       </div>
-      {reading.surface}
+      {reading.surface(back.openChapter)}
       {paginationEnd}
       {shelfRows.labelTargets.length ? <div aria-hidden="true" className="h-40 md:hidden" /> : null}
       <Exposure operation="library_entry.delete">

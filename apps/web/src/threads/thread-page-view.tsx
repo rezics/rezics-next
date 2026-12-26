@@ -927,6 +927,7 @@ export function copyThreadPostLink(post: Pick<ThreadPost, 'id' | 'threadId'>, ti
 
 export function ThreadReadingPost({
   post,
+  placeId,
   threadTitle,
   pageIndex,
   documentIndex = pageIndex,
@@ -976,6 +977,7 @@ export function ThreadReadingPost({
   reviewScope,
 }: {
   post: ThreadPost;
+  placeId: string;
   threadTitle?: string | null | undefined;
   pageIndex: number;
   documentIndex?: number;
@@ -1653,6 +1655,7 @@ export function ThreadReadingPost({
                   triggerRef={menuButton}
                   extraEntries={entries}
                   target={target}
+                  ruleSource={{ kind: 'place', id: placeId }}
                   {...(post.revisionId ? { revisionId: post.revisionId } : {})}
                   canonicalHref={shareHref}
                   sourceIsCurrent={() => current()}

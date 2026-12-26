@@ -525,6 +525,10 @@ export function HostedBookVisitView({
       />
     );
   const options = { locale };
+  const workExitLabel =
+    workReturn && /^\/[^/]+\/subjects\/[^/]+\/[^/]+\/editions(?:[?#]|$)/.test(workReturn)
+      ? m.literary_edition_compare_change({}, options)
+      : m.publication_back({}, options);
   const linkClass =
     'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
@@ -563,7 +567,7 @@ export function HostedBookVisitView({
           href={workReturn ?? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(chooser.subjectId)}`}
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          {m.publication_back({}, options)}
+          {workExitLabel}
         </a>
         <PublicationHeading
           key={page ? catalogueIdentity : null}
@@ -683,7 +687,7 @@ export function HostedBookVisitView({
   const workReturnLink = workHref ? (
     <a className={linkClass} href={workHref}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      <span className={exitLabel}>{m.publication_back({}, options)}</span>
+      <span className={exitLabel}>{workExitLabel}</span>
     </a>
   ) : null;
   const openingGeneration = session.snapshot();
@@ -858,7 +862,7 @@ export function HostedBookVisitView({
     >
       {savedExit && workHref ? (
         <a className={action} href={workHref}>
-          {m.publication_back({}, options)}
+          {workExitLabel}
         </a>
       ) : null}
       {openingHref ? (
@@ -921,11 +925,7 @@ export function HostedBookVisitView({
         exit={
           savedReturnLink ??
           (workReturnLink || catalogueReturnLink ? (
-            <nav
-              aria-label={
-                catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
-              }
-            >
+            <nav aria-label={catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : workExitLabel}>
               {workReturnLink ?? catalogueReturnLink}
             </nav>
           ) : visit.address.kind === 'chapter' ? (

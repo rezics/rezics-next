@@ -253,8 +253,8 @@ export function receiveZonePage(value: unknown): ReceivedZonePage | undefined {
 export type SlotContinuation = { next: string | null };
 
 /** Overlapping/alias members keep the first native occurrence; continuation stays opaque, including empty windows. */
-export function receiveSlotContinuation(body: unknown): SlotContinuation | undefined {
-  if (!isRecord(body) || (body.next !== null && !validZoneCursor(body.next))) return;
+export function receiveSlotContinuation(body: unknown, cursor?: string): SlotContinuation | undefined {
+  if (!isRecord(body) || body.next === cursor || (body.next !== null && !validZoneCursor(body.next))) return;
   const rows = Array.isArray(body.subjects) ? body.subjects : Array.isArray(body.members) ? body.members : undefined;
   if (!rows) return { next: body.next };
   for (const row of rows) {
