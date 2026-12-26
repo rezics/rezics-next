@@ -22,7 +22,7 @@ import { uploadReplyImage, UploadRefusal } from '../threads/upload';
 import { atlasEditor } from './atlas-editor';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
-import { NativeDraftComposer } from './native-draft-composer';
+import { NativeDraftComposer, type DraftPresentation, type DraftChoices } from './native-draft-composer';
 import { useDraftEditPosition } from './draft-edit-position';
 import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
@@ -84,6 +84,7 @@ type CanvasDestination =
 
 export type StudioWorkspaceProps = {
   startCreating?: boolean;
+  draftChoices?: DraftChoices;
   manuscriptHref?: string;
   input: StudioInput;
   port: StudioPort;
@@ -154,6 +155,7 @@ export function StudioWorkbench(props: WorkbenchProps) {
 function StudioWorkbenchVisit({
   controller,
   startCreating = false,
+  draftChoices,
   manuscriptHref,
   input,
   port,
@@ -211,6 +213,10 @@ function StudioWorkbenchVisit({
   const creationCanvas = useRef<HTMLElement>(null);
   const [focusCanvas, setFocusCanvas] = useState(false);
   const focusCreated = useRef(false);
+  const creationLabels = useRef<DraftPresentation | null>(null);
+  const acknowledgeDraft = useCallback((labels: DraftPresentation) => {
+    creationLabels.current = labels;
+  }, []);
   const created = useCallback(() => {
     focusCreated.current = true;
     setCanvas('document');
@@ -1043,6 +1049,9 @@ function StudioWorkbenchVisit({
             ) : null}
             {input.nativeDrafts ? (
               <NativeDraftComposer
+                choices={draftChoices}
+                viewer={draftDeviceAccount ?? null}
+                onAcknowledged={acknowledgeDraft}
                 key={`${input.visitKey}:${locale}`}
                 controller={controller}
                 active={canvas === 'create'}
@@ -1496,7 +1505,10 @@ function StudioWorkbenchVisit({
                     <StudioPublication
                       controller={controller}
                       state={state}
-                      {...(articlePresentation ? { articlePresentation } : {})}
+                      articlePresentation={(review) => ({
+                        ...creationLabels.current?.(review),
+                        ...articlePresentation?.(review),
+                      })}
                       bookOwner={chapterLanguageOwner}
                       manuscriptHref={manuscriptHref}
                       releaseLinks={releaseLinks}

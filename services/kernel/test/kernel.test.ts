@@ -789,6 +789,7 @@ const typed = [
   'GET /v1/copy-loans/:loanId',
   'GET /v1/definitionTypes/:typeId/frame',
   'GET /v1/economy/market/items/:itemId',
+  'GET /v1/economy/market/payment-assets',
   'GET /v1/economy/transfer-recipient',
   'GET /v1/economy/wallets/:assetId/statement/:transactionId',
   'GET /v1/footprintProviderTotals',

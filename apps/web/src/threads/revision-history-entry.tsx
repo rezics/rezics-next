@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../resource-identifier';
 import { PostImageSources } from './document-image-credit';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../document-body';
@@ -377,14 +378,18 @@ export function RevisionSummaryRow({
               <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
                 {m.thread_provenance_heading()}
               </NativeDisclosureSummary>
-              <dl className="space-y-2 text-sm [overflow-wrap:anywhere]">
+              <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm [overflow-wrap:anywhere]">
                 <div>
                   <dt className="font-medium">{m.exact_revision_id()}</dt>
-                  <dd dir="ltr">{summary.revisionId}</dd>
+                  <dd>
+                    <ResourceIdentifier label={m.exact_revision_id()} value={summary.revisionId} />
+                  </dd>
                 </div>
                 <div>
                   <dt className="font-medium">{m.lifecycle_account_id()}</dt>
-                  <dd dir="ltr">{entry.revision.authorId}</dd>
+                  <dd>
+                    <ResourceIdentifier label={m.lifecycle_account_id()} value={entry.revision.authorId} />
+                  </dd>
                 </div>
               </dl>
               <RevisionProvenance

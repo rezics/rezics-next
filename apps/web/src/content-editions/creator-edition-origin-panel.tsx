@@ -1,4 +1,5 @@
 import { ResourceDetails } from '../resource-details';
+import { IdentifierDetail } from '../resource-identifier';
 import type { ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -46,17 +47,9 @@ export function CreatorEditionOriginPanel({
       {editionId || sourceRevisionId ? (
         <ResourceDetails label={m.creator_edition_origin_heading()}>
           <dl className="mt-1 grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-            {editionId ? (
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.creator_edition_origin_edition()}</dt>
-                <dd className="break-all font-mono select-all">{editionId}</dd>
-              </div>
-            ) : null}
+            {editionId && <IdentifierDetail label={m.creator_edition_origin_edition()} value={editionId} />}
             {sourceRevisionId ? (
-              <div className="min-w-0">
-                <dt className="text-muted-foreground">{m.creator_edition_origin_source_revision()}</dt>
-                <dd className="break-all font-mono select-all">{sourceRevisionId}</dd>
-              </div>
+              <IdentifierDetail label={m.creator_edition_origin_source_revision()} value={sourceRevisionId} />
             ) : null}
           </dl>
         </ResourceDetails>

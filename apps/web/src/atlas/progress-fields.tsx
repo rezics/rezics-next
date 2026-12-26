@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { ExplorationRun } from '@rezics/document/atlas';
 import { FormActions, FormFields } from '@rezics/ui/form-layout';
 import {
@@ -35,14 +36,19 @@ export const links =
 
 export function runName(run: ExplorationRun) {
   if (run.label) return run.label;
-  return run.id === 'default' ? m.atlas_progress_default() : m.atlas_progress_run() + ' · ' + run.id.slice(0, 8);
+  const context = [run.save, run.mod, run.gameVersion].filter(Boolean).join(' · ');
+  return context || (run.id === 'default' ? m.atlas_progress_default() : m.atlas_progress_run());
 }
 
 export function runLabel(run: ExplorationRun, runs: ExplorationRun[]) {
   const name = runName(run);
-  return runs.some((other) => other.atlasId === run.atlasId && other.id !== run.id && runName(other) === name)
-    ? name + ' · ' + run.id.slice(0, 8)
-    : name;
+  const similar = runs.filter((other) => other.atlasId === run.atlasId && runName(other) === name);
+  if (!similar.some((other) => other.id !== run.id)) return name;
+  const detail = (item: ExplorationRun) =>
+    item.label ? [item.save, item.mod, item.gameVersion].filter(Boolean).join(' · ') : '';
+  const title = [name, detail(run)].filter(Boolean).join(' · ');
+  const peers = similar.filter((other) => detail(other) === detail(run)).map((other) => other.id);
+  return peers.some((id) => id !== run.id) ? title + ' · ' + shortenIdentifier(run.id, peers) : title;
 }
 
 export function fieldLabel(field: RunField) {

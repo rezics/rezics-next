@@ -1,3 +1,4 @@
+import type { VisualNovelCatalogEntry } from '@rezics/launcher-contract';
 import { steamShortcuts } from './steam';
 import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
@@ -73,7 +74,36 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     return overlay;
   }
 
+  const catalog = new Map<string, VisualNovelCatalogEntry>();
   const api: Partial<DesktopApi> = {
+    readVisualNovelCatalog: async (id) => catalog.get(id) ?? { revision: 'initial', details: null },
+    saveVisualNovelCatalog: async (id, details, revision) => {
+      if ((catalog.get(id)?.revision ?? 'initial') !== revision)
+        throw new Error('Open the catalog again to review the latest details.');
+      const next = { revision: crypto.randomUUID(), details };
+      catalog.set(id, next);
+      return next;
+    },
+    searchVisualNovelCatalog: async (query) =>
+      [
+        {
+          title: 'Night Train',
+          originalTitle: '夜行列車',
+          developer: 'North Pier',
+          released: '2016',
+          vndbId: 'v17',
+          developerIds: 'p1',
+        },
+        {
+          title: 'Night Train',
+          originalTitle: '',
+          developer: 'Orchard',
+          released: '2021',
+          vndbId: 'v42',
+          developerIds: 'p2',
+        },
+      ].filter((row) => row.vndbId === query || row.title.toLowerCase().includes(query.toLowerCase())),
+    cancelVisualNovelCatalogSearch: async () => {},
     ...journalsFor(() => library, false),
     ...presetFixture(),
     ...steamShortcuts(instance, profile === 'steam-changed'),
@@ -82,6 +112,11 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listCreativeTools: async () => [],
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
+    searchInstallGames: async (term) =>
+      [
+        { id: '018943aa-abcd-4abc-9abc-0123456789ab', title: 'Harbor Pilot' },
+        { id: '018943aa-abcd-4abc-9abc-0123456789ac', title: 'Harbor Pilot II' },
+      ].filter(({ title, id }) => title.toLowerCase().includes(term.toLowerCase()) || term.endsWith(id)),
     searchInstallPlatforms: async (term) =>
       [{ id: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' }].filter(({ title }) =>
         title.toLowerCase().includes(term.toLowerCase()),

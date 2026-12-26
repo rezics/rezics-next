@@ -14,6 +14,7 @@ import {
   help,
   link,
   modes,
+  modelOptions,
   Multiline,
   outputTypes,
   row,
@@ -146,17 +147,7 @@ export function Publish({
           <>
             <Multiline name="rubric" label={m.benchmark_rubric()} required maxLength={4000} />
             {judges.length ? (
-              <Select
-                label={m.benchmark_judge_model()}
-                name="judge"
-                required
-                options={Object.fromEntries(
-                  judges.map((judge) => [
-                    JSON.stringify([judge.releaseId, judge.provider]),
-                    (labels.get(judge.releaseId) ?? judge.releaseId) + ' · ' + judge.provider,
-                  ]),
-                )}
-              />
+              <Select label={m.benchmark_judge_model()} name="judge" required options={modelOptions(judges, labels)} />
             ) : (
               <p role="alert">{m.benchmark_no_provider()}</p>
             )}

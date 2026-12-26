@@ -248,6 +248,7 @@ export type ProgressIndex = {
   admittedCursor?: string | null;
   cursorRestarted?: boolean;
   selectedSubject: LibrarySubject | null;
+  profileChoices?: { value: string; label: string }[];
   progressChoices?: ProgressChoices;
   choicesUnavailable?: boolean;
   sessions: ProgressSessionCore[];

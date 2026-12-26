@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -67,6 +68,7 @@ export function EditorGlossaryPasteControl({
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [message, setMessage] = useState('');
   const preview = result && 'preview' in result ? result.preview : null;
+  const identifiers = preview?.entries.flatMap((entry) => (entry.id ? [entry.id] : []));
   const error = rejectedPaste ? { error: rejectedPaste } : result && 'error' in result ? result : null;
 
   function close(status = '') {
@@ -273,12 +275,6 @@ export function EditorGlossaryPasteControl({
                         onChange={(event) => toggle(entry.line, event.currentTarget.checked)}
                       />
                       <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                        {entry.id === null ? null : (
-                          <>
-                            <bdi className="font-mono">{entry.id}</bdi>
-                            {' · '}
-                          </>
-                        )}
                         <bdi lang={preview.sourceLocale}>
                           {entry.reading ? (
                             <ruby>
@@ -292,6 +288,14 @@ export function EditorGlossaryPasteControl({
                         {' → '}
                         <bdi lang={preview.translationLocale}>{entry.translation}</bdi>
                         {entry.exists ? <> · {labels.exists}</> : null}
+                        {entry.id !== null && (
+                          <>
+                            {' '}
+                            <bdi dir="ltr" title={entry.id} className="font-mono text-xs text-muted-foreground">
+                              {shortenIdentifier(entry.id, identifiers)}
+                            </bdi>
+                          </>
+                        )}
                       </span>
                     </label>
                   </li>

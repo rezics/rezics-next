@@ -1,3 +1,4 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import {
   APPEARANCE,
   UI_LOCALES,
@@ -387,14 +388,25 @@ function transformNode(
 }
 
 function bookChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
-  return nodes
+  const options = presentationMessageOptions(locale);
+  const choices = nodes
     .filter(({ props }) => props.id)
     .map(({ props }) => {
       const title = props.title as string | Record<string, string>;
-      const value = props.id as string;
-      const label = title && pickText(title, locale).text;
-      return { value, label: label ? `${label} (${value})` : value };
+      const name = title && pickText(title, locale).text.trim();
+      const order = bookOrderLabels(locale)[props.order as keyof ReturnType<typeof bookOrderLabels>];
+      const sort = listOrderLabels(locale)[props.sort as keyof ReturnType<typeof listOrderLabels>];
+      return { value: props.id as string, label: name || order || sort || m.bd_list_book({}, options) };
     });
+  const peers = identityPeers(
+    choices,
+    (choice) => choice.value,
+    (choice) => [choice.label],
+  );
+  return choices.map(({ value, label }) => ({
+    value,
+    label: peers.has(value) ? label + ' · ' + shortenIdentifier(value, peers.get(value)) : label,
+  }));
 }
 
 /** The source must be an independent, non-geographic Work list on this page. */

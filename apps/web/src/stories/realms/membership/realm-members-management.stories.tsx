@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useMemo, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -19,6 +20,10 @@ const rows = ['01a1a000-0000-7000-8000-000000000031', '01a1a000-0000-7000-8000-0
     membership: 'current' as const,
   }),
 );
+const namesakes = rows.map((row, index) => {
+  const accountId = '01a1a000-0000-7000-8' + (index === 0 ? 'a' : 'b') + '00-000000000031';
+  return { ...row, identity: { accountId, reference: accountId, label: 'Alex Chen', accountKind: 'actor' as const } };
+});
 function fixture(
   state:
     | 'ready'
@@ -32,6 +37,7 @@ function fixture(
     | 'addition-rejected'
     | 'addition-unknown'
     | 'addition-pending',
+  members = rows,
 ): RealmMembersSource {
   const roster =
     state === 'long'
@@ -39,7 +45,7 @@ function fixture(
           ...row,
           identity: { ...row.identity, label: index === 0 ? 'TranslationWorkshop共同読書会'.repeat(9) : 'Account' },
         }))
-      : rows;
+      : members;
   const page: MemberPageRead =
     state === 'denied'
       ? { kind: 'denied' }
@@ -54,6 +60,7 @@ function fixture(
         };
   return {
     pageBound: 20,
+    findAccountId: async (handle) => (handle === 'alex' ? roster[0]!.identity.accountId : null),
     readPage: async (address) =>
       address.cursor === null
         ? page
@@ -79,8 +86,14 @@ function fixture(
                 reference: 'selected-account-reference',
                 label: 'Alex Chen',
               },
-              membershipInterval: address.membershipInterval ?? null,
-              membershipEpisode: address.membershipInterval ?? 'selected-absence-episode',
+              membershipInterval:
+                address.membershipInterval ??
+                roster.find((row) => row.identity.accountId === address.accountId)?.membershipInterval ??
+                null,
+              membershipEpisode:
+                address.membershipInterval ??
+                roster.find((row) => row.identity.accountId === address.accountId)?.membershipInterval ??
+                'selected-absence-episode',
               membership: state === 'pending' ? 'pending' : state.startsWith('addition-') ? 'none' : 'current',
               advice: state.startsWith('addition-')
                 ? { add: 'available', ban: 'unavailable', unban: 'unavailable' }
@@ -206,6 +219,15 @@ const inspectEnteredAccount = async (canvasElement: HTMLElement) => {
   );
   await userEvent.click(canvas.getByRole('button', { name: m.realm_members_lookup_account() }));
 };
+export const LookupByProfile: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.type(await canvas.findByLabelText(m.realm_bans_inspect_account()), '/@alex');
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_lookup_account() }));
+    await expect(await canvas.findByRole('heading', { name: m.realm_members_inspection() })).toHaveFocus();
+    await expect(canvas.getByText('Alex Chen')).toBeVisible();
+  },
+};
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -264,6 +286,20 @@ export const Denied: Story = {
       'href',
       expect.stringContaining(`/realms/${realmId}`),
     );
+  },
+};
+export const NamesakeRemoval: Story = {
+  args: { source: fixture('removal', namesakes) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const ids = namesakes.map((member) => member.identity.accountId);
+    const cue = shortenIdentifier(ids[1]!, ids);
+    const row = (await canvas.findByText(cue)).closest('li')!;
+    await userEvent.click(within(row).getByRole('button', { name: m.realm_members_inspect_account({ account: cue }) }));
+    await expect(await canvas.findByRole('heading', { name: m.realm_members_inspection() })).toHaveFocus();
+    await expect(await canvas.findByText(cue)).toBeVisible();
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
+    await expect(canvas.getByRole('group', { name: m.realm_members_remove() })).toHaveTextContent(cue);
   },
 };
 export const RemovalReview: Story = {

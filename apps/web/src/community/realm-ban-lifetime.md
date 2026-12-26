@@ -11,7 +11,8 @@ On the bans page, Ban account and Inspect current ban precede the successfully l
 disclosure is local. The former accepts an exact handle or local profile URL. Enter in that field can
 request lookup only. Review the returned name, current handle and any alias change before selecting.
 Selection focuses the reason field. Confirmation exposes the exact account key beside the reviewed identity.
-Inspection uses an exact account ID. A command refusal that retires access removes the private controls and
+Inspection accepts the same handle or profile link as well as an exact account ID.
+Retry the resolved account address so a changed alias cannot silently change the subject. A command refusal that retires access removes the private controls and
 receipts and announces the denial once.
 
 The browser Panel requires both `useSession` and its actual QueryClient session cache to describe the same

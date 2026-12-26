@@ -220,20 +220,46 @@ test('public exact citation compares immutable source digest while showing only 
   const read = await inspectKnowledgeReference(native.client, { target, locale: 'en', notebookId: null });
   expect(read.state).toBe('ready');
   if (read.state !== 'ready') throw new Error('Expected an exact published projection');
-  const { citationSource, inspectPastedReference } = await import('../src/knowledge/reference-paste');
-  const { knowledgeExactHref } = await import('../src/knowledge/public-read');
+  const { citationSource, inspectPastedReference, replacementLink } = await import('../src/knowledge/reference-paste');
+  const { knowledgeExactHref, knowledgeLiveHref } = await import('../src/knowledge/public-read');
   const publicationId = projected.document.publicationId;
   const link = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId });
   expect(citationSource(link)).toBe(link);
+  const origin = 'https://site.test';
+  const live = knowledgeLiveHref('en', documentId);
+  const privateLink = '/en/knowledge/notebooks/' + notebookId + '/documents/' + documentId;
+  expect(replacementLink(link, origin)).toEqual({ target, notebookId: null, publicationId });
+  expect(replacementLink(origin + privateLink, origin)).toMatchObject({
+    target: { kind: 'document', documentId },
+    notebookId,
+  });
+  expect(replacementLink(live, origin)).toMatchObject({ target: { kind: 'document', documentId }, notebookId: null });
+  expect(replacementLink('https://elsewhere.test' + privateLink, origin)).toBeNull();
+  expect(replacementLink(live + '?revisionId=' + revisionId, origin)).toBeNull();
+  for (const invalid of [link, privateLink, 'https://elsewhere.test' + live]) {
+    expect(
+      await inspectPastedReference(
+        invalid,
+        origin,
+        'en',
+        async () => {
+          throw new Error('A live link cannot silently replace a pinned or private citation');
+        },
+        'document',
+      ),
+    ).toEqual({ state: 'invalid' });
+  }
   expect(citationSource(link + '&notebookId=' + notebookId)).toBeUndefined();
   expect(citationSource(knowledgeExactHref('en', documentId, revisionId))).toBeUndefined();
-  const check = (href: string) => inspectPastedReference(href, 'https://site.test', 'en',
-    (input) => inspectKnowledgeReference(native.client, input));
+  const check = (href: string) =>
+    inspectPastedReference(href, 'https://site.test', 'en', (input) => inspectKnowledgeReference(native.client, input));
   expect(await check(link)).toEqual({ state: 'ready', target, title: projected.document.title });
   const blockId = passage.attrs!.id as string;
   const cited = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId, blockId });
   expect(await check(cited)).toEqual({
-    state: 'ready', target: { ...target, blockId }, title: projected.document.title,
+    state: 'ready',
+    target: { ...target, blockId },
+    title: projected.document.title,
     excerpt: 'Disclosed theorem assumptions.',
   });
   expect(await check(cited.replace(publicationId, otherRevision))).toEqual({ state: 'unavailable' });

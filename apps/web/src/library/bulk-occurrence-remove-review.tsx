@@ -1,3 +1,10 @@
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { OperationReference } from './bulk-operation-presentation';
+import { OutcomeTitle } from './bulk-operation-item';
+import { LibraryDisclosureSummary } from './disclosure-summary';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
+import type { CollectionMember } from './reads';
+import { memberTitle } from './collection-resource';
 import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,27 +16,85 @@ import {
 import type { BulkUndoOutcome } from './bulk-operation-undo-evidence';
 
 /** Selection presentation only; the native operation journey owns preview and confirmation controls. */
-export function BulkOccurrenceRemoveReview({ capture }: { capture: BulkOccurrenceRemoveCapture }) {
+export function BulkOccurrenceRemoveReview({
+  capture,
+  members = [],
+}: {
+  capture: BulkOccurrenceRemoveCapture;
+  members?: readonly CollectionMember[];
+}) {
+  const rows = new Map(members.map((item, index) => [item.id, { item, position: index + 1 }]));
+  const peers = capture.targets.map((item) => item.memberId);
+
   return (
     <section aria-label={m.library_bulk_occurrence_remove_review()} className="space-y-3 rounded-xl border p-3">
       <h2 className="font-semibold">{m.library_bulk_occurrence_remove_review()}</h2>
       <p>{m.library_bulk_occurrence_remove_source({ title: capture.source.title })}</p>
-      <p className="break-all text-sm text-muted-foreground">{capture.source.id}</p>
       <p>{m.library_bulk_occurrence_remove_selection({ count: capture.targets.length })}</p>
       <ol className="space-y-2">
-        {capture.targets.map(({ memberId, target }) => (
-          <li key={memberId} className="break-all text-sm">
-            {target.family === 'subject' ? (
-              m.library_bulk_occurrence_remove_target({ memberId, subjectId: target.id })
-            ) : (
-              <>
-                {m.bulk_operation_member({ id: memberId })} · {resourceKindLabel(target)} <code>{target.id}</code>
-              </>
-            )}
-          </li>
-        ))}
+        {capture.targets.map(({ memberId, target }) => {
+          const row = rows.get(memberId);
+          return (
+            <li key={memberId} className="text-sm wrap-anywhere">
+              {row ? (
+                m.library_member_occurrence({ title: memberTitle(row.item), position: row.position })
+              ) : (
+                <>
+                  {resourceKindLabel(target)}{' '}
+                  <ResourceIdentifier value={memberId} peers={peers} label={m.bulk_operation_member()} />
+                </>
+              )}
+              {row?.item.note && <p className="whitespace-pre-wrap text-muted-foreground">{row.item.note}</p>}
+            </li>
+          );
+        })}
       </ol>
     </section>
+  );
+}
+
+export function OccurrenceRemovalResult({ outcome, label }: { outcome: BulkUndoOutcome; label: string }) {
+  const { memberId, subjectId, memberDeletion } = outcome;
+  const name = (
+    <>
+      <OutcomeTitle outcome={outcome} /> · {label}
+    </>
+  );
+  const deadline = memberDeletion && (
+    <p className="text-sm text-muted-foreground">
+      {m.library_filtered_entry_remove_deadline()}{' '}
+      <time dateTime={memberDeletion.purgeAfter}>{memberDeletion.purgeAfter}</time>
+    </p>
+  );
+  return (
+    <li className="min-w-0 text-sm wrap-anywhere">
+      {memberId || subjectId || memberDeletion ? (
+        <details>
+          <LibraryDisclosureSummary>{name}</LibraryDisclosureSummary>
+          <dl className="grid min-w-0 gap-3 pb-2 ps-4 sm:grid-cols-2">
+            {memberId && <IdentifierDetail label={m.bulk_operation_member()} value={memberId} />}
+            {subjectId && <IdentifierDetail label={m.draft_preview_subject_id()} value={subjectId} />}
+            {memberDeletion && (
+              <div className="min-w-0">
+                <dt className="text-muted-foreground">{m.library_filtered_occurrence_remove_receipt()}</dt>
+                <dd>
+                  <ResourceIdentifier
+                    value={memberDeletion.deletionId}
+                    label={m.library_filtered_occurrence_remove_receipt()}
+                    full
+                  />
+                  <p>{m.library_collection_metadata_history_revision({ revision: memberDeletion.revision })}</p>
+                  {outcome.state !== 'applied' && deadline}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </details>
+      ) : (
+        name
+      )}
+      {outcome.state === 'applied' && deadline}
+    </li>
   );
 }
 
@@ -149,9 +214,10 @@ export function BulkOccurrenceRemoveJourneyControls({
         </div>
       ) : null}
       {operation ? (
-        <p className="break-all text-sm text-muted-foreground">
-          {m.library_bulk_occurrence_remove_operation({ id: operation.id, count: operation.counts.targets })}
-        </p>
+        <>
+          <p>{m.library_filtered_occurrence_remove_count({ count: operation.counts.targets })}</p>
+          <OperationReference id={operation.id} />
+        </>
       ) : null}
       {canRead && operation && !read && state.phase !== 'previewed' ? (
         <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
@@ -160,17 +226,13 @@ export function BulkOccurrenceRemoveJourneyControls({
       ) : null}
       {read?.state === 'ready' ? (
         <>
-          <ol className="space-y-2" data-bulk-occurrence-remove-results>
-            {outcomes.map((outcome) => (
-              <li key={outcome.ordinal} className="break-all text-sm">
-                {outcome.memberId ? <code>{outcome.memberId}</code> : <span>#{outcome.ordinal}</span>}
-                {' · '}
-                <code>{outcome.target.id}</code>
-                {' · '}
-                <span>{resultLabel(outcome)}</span>
-              </li>
-            ))}
-          </ol>
+          <PreviewScope>
+            <ol className="space-y-2" data-bulk-occurrence-remove-results>
+              {outcomes.map((outcome) => (
+                <OccurrenceRemovalResult key={outcome.ordinal} outcome={outcome} label={resultLabel(outcome)} />
+              ))}
+            </ol>
+          </PreviewScope>
           {outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
           {next ? (
             <Button

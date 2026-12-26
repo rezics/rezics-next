@@ -30,6 +30,7 @@ export type BidRow = {
 export type RankedBid = BidRow & { sequence: string };
 
 export type ProjectedAuction = AuctionRow & {
+  itemName: string;
   ownBidId: string | null;
   ownAmount: string | null;
   ownBidState: BidRow['state'] | null;
@@ -54,10 +55,14 @@ const auctionColumns = `a.auction_id AS "auctionId", a.item_id AS "itemId", a.ge
 
 const bidColumns = `bidder_id::text AS "bidderId", bid_id AS "bidId", amount::text, state`;
 
-const viewColumns = `${auctionColumns}, bid.bid_id AS "ownBidId", bid.amount::text AS "ownAmount",
+const viewColumns = `${auctionColumns},
+  COALESCE((item.release_source ->> 'packageId') || ' · ' || (item.release_source ->> 'releaseId'),
+    item.definition_id, a.item_id) AS "itemName",
+  bid.bid_id AS "ownBidId", bid.amount::text AS "ownAmount",
   bid.state AS "ownBidState", trade.payload::text AS "tradePayload"`;
 
-const viewJoins = `LEFT JOIN economy.auction_bid bid
+const viewJoins = `LEFT JOIN economy.market_item item ON item.home_id = a.item_home_id AND item.item_id = a.item_id
+  LEFT JOIN economy.auction_bid bid
     ON (bid.book_id, bid.item_home_id, bid.auction_id) = (a.book_id, a.item_home_id, a.auction_id)
     AND bid.bidder_id = $3 AND bid.state <> 'replaced'
   LEFT JOIN economy.market_trade trade ON trade.book_id = a.book_id AND trade.trade_id = a.winning_bid_id`;

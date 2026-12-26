@@ -1,3 +1,4 @@
+import { editionNames } from './library-model';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -95,7 +96,11 @@ export function PortableModList({
           <h3 ref={heading} tabIndex={-1}>
             <bdi>{instance.name}</bdi>
           </h3>
-          <span className="muted">{[...instanceMetadata(instance), instance.id].join(' · ')}</span>
+          <span className="muted">
+            {[...new Set([...instanceMetadata(instance), editionNames(games).get(instance.id)].filter(Boolean))].join(
+              ' · ',
+            )}
+          </span>
         </div>
         <Button
           size="sm"

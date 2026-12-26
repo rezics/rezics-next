@@ -1,3 +1,4 @@
+import { OperationReference } from './bulk-operation-presentation';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { BulkLibraryRemovalController, BulkLibraryRemovalReview } from './bulk-library-removal-controller';
@@ -99,9 +100,7 @@ function BulkLibraryRemovalReview({
       {review.operationId && review.phase === 'complete' && controller.canRecover ? (
         <OperationDetailsLink id={review.operationId} />
       ) : review.operationId && review.phase !== 'ready' ? (
-        <p className="break-all text-muted-foreground">
-          {m.library_bulk_entry_remove_operation_id({ id: review.operationId })}
-        </p>
+        <OperationReference id={review.operationId} />
       ) : null}
       {hasOutstandingTargets(review.targets, review.outcomes) ? (
         <>

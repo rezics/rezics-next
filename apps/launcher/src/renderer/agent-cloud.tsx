@@ -1,3 +1,7 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
+import { editionNames } from './library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useCallback, useEffect, useState } from 'react';
@@ -30,6 +34,13 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
   const offer = read.data?.offer;
   const plan = offer?.plan;
   const target = instances.find((game) => game.id === offer?.instanceId);
+  const edition = target ? editionNames(instances).get(target.id) : undefined;
+  const peers = identityPeers(
+    offer?.matches ?? [],
+    (row) => row.id,
+    (row) => [row.title],
+  );
+  const previous = offer?.matches.find((row) => row.id === offer.previous);
   const canApprove = plan?.state === 'review' || plan?.state === 'blocked';
   const poll = !!offer && plan?.state !== 'done' && plan?.state !== 'stale';
   useEffect(() => {
@@ -92,8 +103,16 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
               <strong>
                 Offered game · <bdi>{target?.name ?? 'Installation unavailable'}</bdi>
               </strong>
-              <span className="muted text-xs">{offer.instanceId}</span>
-              <span>Previous Subject · {offer.previous ?? 'None'}</span>
+              {edition && <span className="muted">{edition}</span>}
+              {!target && <Identifier value={offer.instanceId} label="Installation" />}
+              <span>
+                Previous link ·{' '}
+                {previous?.title ??
+                  (offer.previous ? <Identifier value={offer.previous} label="Previous link" /> : 'None')}{' '}
+                {previous && peers.has(previous.id) && (
+                  <Identifier value={previous.id} peers={peers.get(previous.id)} label="Previous link" />
+                )}
+              </span>
             </div>
             {target && (
               <Button variant="outline" onClick={() => openGame(target.id)}>
@@ -115,7 +134,7 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
                     {plan?.subjectId === id && 'Proposed · '}
                     <bdi>{title}</bdi>
                   </strong>
-                  <code className="muted select-all text-xs">{id}</code>
+                  {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Match" />}
                 </div>
               </li>
             ))}
@@ -123,8 +142,27 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
           {plan && (
             <>
               <p role="status">{states[plan.state]}</p>
-              <code className="select-all text-xs wrap-anywhere">{plan.planId}</code>
-              {plan.actions.includes('library') && <p className="wrap-anywhere">REZICS account · {accountId}</p>}
+              <NativeDisclosure label="Verify plan and destination">
+                <p>
+                  Plan <Identifier value={plan.planId} full label="Plan" />
+                </p>
+                <p>
+                  Installation <Identifier value={offer.instanceId} full label="Installation" />
+                </p>
+                <p>
+                  Proposed game <Identifier value={plan.subjectId} full label="Proposed game" />
+                </p>
+                {offer.previous && (
+                  <p>
+                    Previous game <Identifier value={offer.previous} full label="Previous game" />
+                  </p>
+                )}
+                {plan.actions.includes('library') && (
+                  <p>
+                    Account <Identifier value={accountId} full label="Account" />
+                  </p>
+                )}
+              </NativeDisclosure>
               <ol className="grid gap-1">
                 {plan.actions.map((step) => (
                   <li key={step}>
@@ -174,8 +212,9 @@ export function CloudPanel({ api, instance, instances, accountId, openGame }: Cl
           <ol className="grid gap-2 py-2 text-sm">
             {read.data.history.map((event, index) => (
               <li key={index} className="wrap-anywhere">
-                {new Date(event.at).toLocaleTimeString()} · {event.planId.slice(0, 8)} · {states[event.state]} ·{' '}
-                {event.completed.length}/{event.actions.length} ({event.actions.join(', ')})
+                {new Date(event.at).toLocaleTimeString()} ·{' '}
+                <Identifier value={event.planId} peers={read.data?.history.map((row) => row.planId)} label="Plan" /> ·{' '}
+                {states[event.state]} · {event.completed.length}/{event.actions.length} ({event.actions.join(', ')})
               </li>
             ))}
           </ol>

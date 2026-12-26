@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import * as Dialog from '@rezics/ui/shadcn/alert-dialog';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import {
@@ -562,11 +564,30 @@ export function ZoneConfigurationEditor({
   const filterIds = saved?.configuration.scope ?? [];
   const available = scopeOptions.kind === 'ready' ? scopeOptions.value.ids : [];
   const otherFilters = available.filter((id) => !filterIds.includes(id));
+  function filterLabel(id: string) {
+    return scopeOptions.kind === 'ready'
+      ? pickText(scopeOptions.value.metadata.filters?.[id]?.labels ?? {}, locale)
+      : null;
+  }
+  const filters = [...filterIds, ...otherFilters];
+  const repeatedFilters = identityPeers(
+    filters,
+    (id) => id,
+    (id) => [filterLabel(id)?.text],
+  );
+  const mounts = mountOptions.kind === 'ready' ? mountOptions.value.items : [];
+  const mountIds = [...new Set([...(draft?.mounts ?? []), ...mounts.map((item) => item.id)])];
+  const repeatedTitles = identityPeers(
+    mounts,
+    (item) => item.id,
+    (item) => [item.title],
+  );
   function filterChoice(id: string) {
     if (!draft) return null;
     const checked = draft.configuration.scope.includes(id);
-    const label =
-      scopeOptions.kind === 'ready' ? pickText(scopeOptions.value.metadata.filters?.[id]?.labels ?? {}, locale) : null;
+    const label = filterLabel(id);
+    const code = shortenIdentifier(id, filters);
+    const identify = label?.text ? repeatedFilters.has(id) : code !== id;
     return (
       <Field orientation="horizontal" key={id}>
         <Checkbox
@@ -576,12 +597,17 @@ export function ZoneConfigurationEditor({
           onCheckedChange={(next) => toggle(id, next === true, true)}
         />
         <FieldLabel className="min-w-0 flex-wrap gap-x-2 gap-y-0.5 wrap-anywhere" htmlFor={`scope-${id}`}>
-          {label?.text && <span lang={label.lang ?? undefined}>{label.text}</span>}
-          <code className={label?.text ? 'text-xs text-muted-foreground' : undefined} dir="ltr">
-            {id}
-          </code>
+          {label?.text ? (
+            <span lang={label.lang ?? undefined}>{label.text}</span>
+          ) : !identify ? (
+            <bdi>{id}</bdi>
+          ) : available.includes(id) ? (
+            m.zone_editor_scopes()
+          ) : null}
+          {identify && <span className="sr-only">{code}</span>}
           {!available.includes(id) && <span>{m.zone_editor_option_unavailable()}</span>}
         </FieldLabel>
+        {identify && <ResourceIdentifier value={id} peers={filters} locale={locale} />}
       </Field>
     );
   }
@@ -1119,16 +1145,9 @@ export function ZoneConfigurationEditor({
                   !draft.mounts.length ? (
                     <p>{m.zone_editor_no_options()}</p>
                   ) : null}
-                  {[
-                    ...new Set([
-                      ...draft.mounts,
-                      ...(mountOptions.kind === 'ready' ? mountOptions.value.items.map((item) => item.id) : []),
-                    ]),
-                  ].map((id) => {
-                    const item =
-                      mountOptions.kind === 'ready'
-                        ? mountOptions.value.items.find((entry) => entry.id === id)
-                        : undefined;
+                  {mountIds.map((id) => {
+                    const item = mounts.find((entry) => entry.id === id);
+                    const identify = !item?.title || repeatedTitles.has(id);
                     return (
                       <Field orientation="horizontal" key={id}>
                         <Checkbox
@@ -1138,8 +1157,10 @@ export function ZoneConfigurationEditor({
                           onCheckedChange={(checked) => toggle(id, checked === true, false)}
                         />
                         <FieldLabel className="break-words" htmlFor={`mount-${id}`}>
-                          {item?.title ?? `${id} · ${m.zone_editor_option_unavailable()}`}
+                          {item?.title || m.zone_editor_option_unavailable()}
+                          {identify && <span className="sr-only">{shortenIdentifier(id, mountIds)}</span>}
                         </FieldLabel>
+                        {identify && <ResourceIdentifier value={id} peers={mountIds} locale={locale} />}
                       </Field>
                     );
                   })}
@@ -1496,7 +1517,7 @@ export function ZoneConfigurationEditor({
                   request={previewRequest}
                   route={route}
                   locale={locale}
-                  scope={saved.configuration.scope}
+                  scope={saved.configuration.scope.map((id) => ({ id, label: filterLabel(id)?.text }))}
                   collections={mountOptions.kind === 'ready' ? mountOptions.value.items : []}
                   onEdit={
                     editDisabled

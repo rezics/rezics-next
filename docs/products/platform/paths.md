@@ -23,8 +23,18 @@ a restricted resource still requires access.
 
 Open **Settings** and choose **Paths**, or open Paths from an
 [organization](organizations.md) you manage. Create a namespace, choose its visibility and
-decide whether uppercase and lowercase letters should count as different. Add a local name
-for the resource. You can share the namespace ID with an app without claiming a public name.
+decide whether uppercase and lowercase letters should count as different. Two namespaces can
+have the same title. Check their visibility and naming rules before choosing. To open a namespace
+from a shared link, paste its public address or its Paths link and check the result. You can also
+paste an exact namespace ID. The code beside the naming rules on the namespace page copies that ID
+for an app without requiring a public name.
+
+Open **Paths** from the resource’s menu to carry it into the editor. From a namespace, choose
+**Add name** and pick a destination. Search for a Subject or account, choose a Realm or Collection,
+or paste a link to a discussion, Post or conversation. A specific reply needs its own link. For
+a Zone page, choose a Zone and then its page, or paste the page link. Check the site and route
+together. A plugin uses the exact name assigned by its host catalogue. Enter the local name and
+choose **Add name** to save it.
 
 Readers can look up names. Editors can add, rename and retire them. Owners also control
 visibility and permissions. To keep an old name working, add the new name as an alias and

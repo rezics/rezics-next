@@ -496,9 +496,10 @@ test('independent provider rows keep distinct scale, asOf and hidden siblings', 
     const source = sources.querySelector(`[data-provider="${item.source}"]`)!;
     expect(source.querySelector('h4')?.textContent).toBe(providerStatisticLabel(item.source));
     expect(source.textContent).toContain(`${item.mean} (${item.scale.min}–${item.scale.max})`);
-    expect(source.querySelector('details')?.textContent).toContain(
-      m.subject_classification_source_record({ record: item.sourceRecordId! }),
+    expect(source.querySelector('button[data-opens-details]')?.getAttribute('aria-label')).toBe(
+      m.rating_source_details(),
     );
+    expect(source.textContent).not.toContain(m.subject_classification_source_record({ record: item.sourceRecordId! }));
   }
   expect(html).not.toContain('https://');
 });

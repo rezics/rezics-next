@@ -1,3 +1,5 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
 import type {
   CatalogueSelection,
   ExtensionOrigin,
@@ -92,16 +94,18 @@ function ReportForm({
   const field = useId();
   const [reason, setReason] = useState('');
   const [sent, setSent] = useState<string>();
-  if (sent) return <p role="status">Report submitted · {sent}</p>;
+  if (sent)
+    return (
+      <p role="status">
+        Report submitted <Identifier value={sent} label="Report" />
+      </p>
+    );
   if (!account) return <p>Sign in to REZICS with permission to report extensions.</p>;
   return (
     <div className="grid gap-2">
       <label htmlFor={field}>
-        Describe the problem with{' '}
-        <bdi>
-          {selection.packageId} {selection.releaseId}
-        </bdi>
-        . REZICS receives your account, the release and this message. Leave out private details.
+        Describe the problem with this release, <bdi>{selection.releaseId}</bdi>. REZICS receives your account, the
+        release and this message. Leave out private details.
       </label>
       <Input
         id={field}
@@ -160,17 +164,18 @@ function Report({ api, disabled, selection }: Pick<Controls, 'api' | 'disabled'>
 }
 
 function Versions({
+  title,
   api,
   id,
   installed,
   disabled,
   review,
-}: Controls & { id: string; installed: WorkbenchExtension | undefined }) {
+}: Controls & { title: string; id: string; installed: WorkbenchExtension | undefined }) {
   const list = api.listExtensionVersions;
   if (!list) return null;
   return (
     <Browse<ListedVersions['items'][number]>
-      label={'REZICS releases for ' + id}
+      label={'REZICS releases for ' + title}
       disabled={disabled}
       load={(cursor) => list(id, cursor)}
     >
@@ -234,8 +239,13 @@ export function CatalogueSearch({ query, state, ...controls }: Controls & { quer
       disabled={controls.disabled}
       load={(cursor) => search(query, cursor)}
     >
-      {(items) =>
-        items.length ? (
+      {(items) => {
+        const peers = identityPeers(
+          items,
+          (row) => row.id,
+          (row) => [row.title, row.publisher],
+        );
+        return items.length ? (
           <ul className="rows">
             {items.map((item) => {
               const installed = state.extensions.find((entry) => entry.manifest.id === item.id);
@@ -245,25 +255,30 @@ export function CatalogueSearch({ query, state, ...controls }: Controls & { quer
                     <strong>
                       <bdi>{item.title}</bdi> · <bdi>{item.publisher}</bdi>
                     </strong>
-                    <p className="muted">
-                      {item.id}
-                      {installed && ' · Installed ' + installed.manifest.version}
-                    </p>
+                    {peers.has(item.id) && <Identifier value={item.id} peers={peers.get(item.id)} label="Extension" />}
+                    {installed && <p className="muted">Installed {installed.manifest.version}</p>}
                     {item.summary && (
                       <p>
                         <bdi>{item.summary}</bdi>
                       </p>
                     )}
                   </div>
-                  <Versions {...controls} id={item.id} installed={installed} />
+                  <Versions
+                    {...controls}
+                    title={
+                      item.title + (peers.has(item.id) ? ' ' + shortenIdentifier(item.id, peers.get(item.id)) : '')
+                    }
+                    id={item.id}
+                    installed={installed}
+                  />
                 </li>
               );
             })}
           </ul>
         ) : (
           <p role="status">No extensions found. Try the beginning of a title or leave the search empty.</p>
-        )
-      }
+        );
+      }}
     </Browse>
   );
 }

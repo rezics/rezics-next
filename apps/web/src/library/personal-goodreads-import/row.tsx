@@ -1,3 +1,5 @@
+import { identifierPreview, identityPeers } from '@rezics/ui/short-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { ImportTarget, useCatalogueTarget } from '../personal-list-import/catalogue-target';
 import { ImportDetails } from '../personal-list-import/presentation';
@@ -10,26 +12,30 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { subjectHref } from '../../subject/subject-href';
 import type { GoodreadsCandidate, GoodreadsRow } from './native';
 
+type EditionName = { label: string; preview?: ReturnType<typeof identifierPreview> };
+
 export type GoodreadsChoice = {
   rowToken: string;
   targetId: string;
   state: string;
-  editionLabel: string;
+  edition: EditionName;
   stateLabel: string;
 };
 
-type Edition = { targetId: string; edition: string; state: string };
+type Edition = { targetId: string; edition: EditionName; state: string };
 export type GoodreadsDisposition = { kind: 'skipped' } | ({ kind: 'retained' | 'applied' } & Edition);
 
 export function ReviewedEdition({ item }: { item: Edition }) {
   return (
     <div className="min-w-0 space-y-1">
-      <ImportTarget target={item.targetId} edition={item.edition} />
+      <ImportTarget target={item.targetId} edition={item.edition.label} editionPreview={item.edition.preview} />
       <p className="text-sm">
         {m.library_goodreads_state()} · {item.state}
       </p>
       <ImportDetails>
-        <p>{m.library_goodreads_edition_id({ id: item.targetId })}</p>
+        <dl>
+          <IdentifierDetail label={m.content_edition_id()} value={item.targetId} />
+        </dl>
       </ImportDetails>
     </div>
   );
@@ -46,53 +52,62 @@ export function dispositionLabel(disposition: GoodreadsDisposition) {
   }
 }
 
-function editionLabel(item: GoodreadsCandidate, duplicate: boolean) {
-  return duplicate ? `${item.label} (${item.id})` : item.label;
+function editionTitle(item: GoodreadsCandidate) {
+  return item.label.trim() && item.label !== item.id ? item.label : m.subject_value_unlabelled();
+}
+
+function existingStateLabel(item: GoodreadsCandidate) {
+  return item.states.find((state) => state.id === item.existingState)?.label ?? item.existingState;
 }
 
 function EditionOption({
   item,
   name,
-  duplicate,
+  edition,
   checked,
   disabled,
   onChange,
 }: {
   item: GoodreadsCandidate;
   name: string;
-  duplicate: boolean;
+  edition: EditionName;
   checked: boolean;
   disabled: boolean;
   onChange: () => void;
 }) {
   const { root, subject } = useCatalogueTarget(item.id);
-  const label = editionLabel(item, duplicate);
-  const existing = item.states.find((state) => state.id === item.existingState)?.label ?? item.existingState;
+  const existing = existingStateLabel(item);
+  const status = existing ? m.library_goodreads_existing({ state: existing }) : null;
+  const label = [edition.label, status, edition.preview?.text].filter(Boolean).join(' · ');
   return (
     <div
       ref={root}
       className="flex min-w-0 items-center gap-2 rounded-md border px-3 has-checked:border-primary has-checked:bg-muted/40"
     >
-      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3">
-        <input
-          className="size-4 shrink-0 accent-primary"
-          type="radio"
-          name={name}
-          value={item.id}
-          aria-label={label}
-          checked={checked}
-          disabled={disabled}
-          onChange={onChange}
-        />
-        {subject ? <SubjectCover subject={subject} size="xs" ratio={rowRatio([subject])} /> : null}
-        <span className="grid min-w-0 gap-1 text-start">
-          <bdi className="font-medium">{item.label}</bdi>
-          {duplicate ? <bdi className="text-xs text-muted-foreground">{item.id}</bdi> : null}
-          {existing ? (
-            <span className="text-sm text-muted-foreground">{m.library_goodreads_existing({ state: existing })}</span>
-          ) : null}
-        </span>
-      </label>
+      <div className="min-w-0 flex-1 py-3">
+        <label className="flex min-w-0 cursor-pointer items-center gap-3">
+          <input
+            className="size-4 shrink-0 accent-primary"
+            type="radio"
+            name={name}
+            value={item.id}
+            aria-label={label}
+            checked={checked}
+            disabled={disabled}
+            onChange={onChange}
+          />
+          {subject ? <SubjectCover subject={subject} size="xs" ratio={rowRatio([subject])} /> : null}
+          <span className="grid min-w-0 gap-1 text-start">
+            <bdi className="font-medium">{edition.label}</bdi>
+            {status ? <span className="text-sm text-muted-foreground">{status}</span> : null}
+          </span>
+        </label>
+        {edition.preview && (
+          <div className="ms-7 mt-1">
+            <ResourceIdentifier value={item.id} label={m.content_edition_id()} preview={edition.preview} />
+          </div>
+        )}
+      </div>
       <a
         className="ui-control inline-flex shrink-0 items-center justify-center rounded-md px-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         href={subjectHref(item, getLocale()).href}
@@ -132,9 +147,19 @@ export function GoodreadsReviewRow({
   const candidate = row.candidates.find((item) => item.id === targetId);
   const state = candidate?.states.find((item) => item.id === stateId);
   const existingState = candidate?.existingState ?? null;
-  const existingLabel = candidate?.states.find((item) => item.id === existingState)?.label ?? existingState;
-  const duplicateLabel = (item: GoodreadsCandidate) =>
-    row.candidates.some((other) => other.id !== item.id && other.label === item.label);
+  const existingLabel = candidate ? existingStateLabel(candidate) : null;
+  const ties = identityPeers(
+    row.candidates,
+    (item) => item.id,
+    (item) => [editionTitle(item), existingStateLabel(item)],
+  );
+  function editionName(item: GoodreadsCandidate): EditionName {
+    const label = editionTitle(item);
+    const peers = ties.get(item.id);
+    return peers || label === m.subject_value_unlabelled()
+      ? { label, preview: identifierPreview(item.id, peers ?? []) }
+      : { label };
+  }
   const matchNotice = {
     exact: null,
     multiple: m.library_goodreads_multiple(),
@@ -184,7 +209,7 @@ export function GoodreadsReviewRow({
                       key={item.id}
                       name={id + '-edition'}
                       item={item}
-                      duplicate={duplicateLabel(item)}
+                      edition={editionName(item)}
                       checked={item.id === targetId}
                       disabled={busy}
                       onChange={() => {
@@ -232,7 +257,7 @@ export function GoodreadsReviewRow({
                     onDisposition({
                       kind: 'retained',
                       targetId: candidate.id,
-                      edition: editionLabel(candidate, duplicateLabel(candidate)),
+                      edition: editionName(candidate),
                       state: existingLabel,
                     })
                   }
@@ -249,7 +274,7 @@ export function GoodreadsReviewRow({
                       rowToken,
                       targetId: candidate.id,
                       state: state.id,
-                      editionLabel: editionLabel(candidate, duplicateLabel(candidate)),
+                      edition: editionName(candidate),
                       stateLabel: state.label,
                     })
                   }

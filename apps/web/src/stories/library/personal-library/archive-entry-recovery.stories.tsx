@@ -519,17 +519,13 @@ export const SparseContinuation: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_next() }));
     const select = await canvas.findByRole('button', { name: m.library_archive_entry_select({ ordinal: 5 }) });
     const mapping = within(select.closest('article')!);
-    await userEvent.click(mapping.getByText(m.library_archive_compare_ids()));
-    const subject = mapping.getByLabelText(m.library_archive_entry_subject_id());
-    const incarnation = mapping.getByLabelText(m.library_archive_personal_incarnation());
-    await userEvent.type(subject, subjectId);
-    await userEvent.type(incarnation, incarnationId);
+    await userEvent.click(mapping.getByRole('button', { name: m.library_archive_compare_lookup() }));
+    const found = await mapping.findByText(new RegExp(book));
     await userEvent.click(canvas.getByRole('button', { name: `3. ${m.library_archive_review_step()}` }));
-    await expect(subject).not.toBeVisible();
+    await expect(found).not.toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_edit() }));
-    await expect(subject).toBeVisible();
-    await expect(subject).toHaveValue(subjectId);
-    await expect(incarnation).toHaveValue(incarnationId);
+    await expect(found).toBeVisible();
+    await expect(select).toBeEnabled();
     await userEvent.click(select);
     await expect(canvas.getByText(m.rwimportsteps_selected())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_selected({ count: 1 }) }));
@@ -587,7 +583,8 @@ export const MatchPrivateNote: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_archive_compare_lookup() }));
     await expect(await canvas.findByText(new RegExp(book))).toBeVisible();
-    await expect(canvas.getByLabelText(m.library_archive_personal_incarnation())).toHaveValue(incarnationId);
+    await expect(canvas.getByRole('button', { name: m.library_archive_entry_select({ ordinal: 0 }) })).toBeEnabled();
+    await expect(canvas.queryByDisplayValue(incarnationId)).toBeNull();
     await expect(canvas.getByRole('combobox', { name: m.library_archive_personal_priority() })).toHaveTextContent(
       m.library_archive_entry_preserve(),
     );

@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ChoiceHint, searchPrefixes } from './references';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -147,6 +149,29 @@ export function Browse({
     return duplicates;
   }, [results]);
 
+  const hints = useMemo(() => {
+    const peers = identityPeers(
+      results,
+      (row) => row.item,
+      (row) => {
+        const directory = row.value.kind === 'folder' && !row.deleted && filter !== 'conflicts';
+        const address = itemAddress(row.value);
+        const path = folderPath(groups, row.value.folder)
+          .map((part) => part.value.title)
+          .join(' / ');
+        return [
+          row.value.title,
+          (groups.get(row.item)?.length ?? 0) > 1,
+          directory ? (counts.get(row.item) ?? 0) : row.value.username || address || kinds[row.value.kind],
+          !directory && row.value.username && address,
+          path,
+          !directory && filter === 'trash' && row.moment && date(row.moment.recorded),
+        ];
+      },
+    );
+    return searchPrefixes([...peers.keys()]);
+  }, [results, groups, counts, filter]);
+
   function create(kind: Kind) {
     setDraft({ item: crypto.randomUUID(), parents: [], value: { kind, title: '', folder } });
   }
@@ -281,7 +306,8 @@ export function Browse({
                         <Icon className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
-                        <bdi className="block font-semibold">{row.value.title}</bdi>
+                        <bdi className="font-semibold">{row.value.title}</bdi>{' '}
+                        {hints.has(row.item) && <ChoiceHint item={hints.get(row.item)} />}
                         <span className="block text-xs text-muted-foreground">
                           {conflict && <strong>{items.conflicts} · </strong>}
                           {directory ? (
@@ -297,12 +323,6 @@ export function Browse({
                               {filter === 'trash' && row.moment && (
                                 <span className="block">{date(row.moment.recorded)}</span>
                               )}
-                              {filter === 'trash' &&
-                                (similar || (list.query.length >= 8 && row.item.startsWith(list.query))) && (
-                                  <span className="block">
-                                    {items.id} · <bdi className="font-mono">{row.item}</bdi>
-                                  </span>
-                                )}
                             </>
                           )}
                         </span>

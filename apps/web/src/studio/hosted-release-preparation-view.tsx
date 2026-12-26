@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -15,7 +16,6 @@ import { HostedReleaseActivationEntry, type HostedReleaseActivationBinding } fro
 import { activationCopy } from './hosted-release-activation-copy';
 
 const control = 'ui-control text-start';
-const valueStyle = 'min-w-0 break-all font-mono text-sm';
 
 export function HostedReleasePreparationView({
   visit,
@@ -44,12 +44,17 @@ export function HostedReleasePreparationView({
   if (state.kind === 'ended') return <p role="alert">{state.reason === 'denied' ? copy.denied : copy.ended}</p>;
   const { progress, review, owner } = state;
   const entryId = progress?.stage.gamebookEntryId;
+  const draftEntryId = entryId ?? state.gamebook?.entryId;
   const entryTitle = state.gamebook?.entryId === entryId ? state.gamebook?.title : undefined;
   const gamebook = entryId ? (
     <p className="wrap-anywhere">
       {gamebookReleaseCopy[locale].entry} ·{' '}
       <strong>
-        <bdi>{entryTitle ?? entryId}</bdi>
+        {entryTitle ? (
+          <bdi>{entryTitle}</bdi>
+        ) : (
+          <ResourceIdentifier value={entryId} locale={locale} label={gamebookReleaseCopy[locale].entry} />
+        )}
       </strong>
     </p>
   ) : null;
@@ -108,6 +113,10 @@ export function HostedReleasePreparationView({
             expectedPublicationId: stage.expectedPublicationId,
           }
         : null);
+  const releaseLabel = state.phase === 'review' ? copy.publication : activationCopy[locale].previous;
+  const peers = version
+    ? [version.expectedRevisionId, ...(version.expectedPublicationId ? [version.expectedPublicationId] : [])]
+    : [];
   const reviewing = state.phase === 'review' || state.phase === 'reviewed';
   const counts =
     progress && progress.stage.state !== 'collecting'
@@ -133,9 +142,7 @@ export function HostedReleasePreparationView({
           </a>
         </div>
         <p className="text-xl font-semibold">{review?.title ?? owner.item.title}</p>
-        {reviewing ? (
-          <p className="studio-help max-w-prose text-pretty">{copy.private}</p>
-        ) : null}
+        {reviewing ? <p className="studio-help max-w-prose text-pretty">{copy.private}</p> : null}
         {state.mode !== 'selection' || !progress ? (
           <p className="studio-help max-w-prose text-pretty">{selectionCopy.languageScope}</p>
         ) : null}
@@ -157,11 +164,33 @@ export function HostedReleasePreparationView({
               {message}
             </h2>
           ) : null}
-          <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <dt>{copy.draft}</dt>
-            <dd className={valueStyle}>{version.expectedRevisionId}</dd>
-            <dt>{state.phase === 'review' ? copy.publication : activationCopy[locale].previous}</dt>
-            <dd className={valueStyle}>{version.expectedPublicationId ?? copy.absent}</dd>
+          <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-sm">
+            <div>
+              <dt className="studio-help">{copy.draft}</dt>
+              <dd>
+                <ResourceIdentifier
+                  label={copy.draft}
+                  value={version.expectedRevisionId}
+                  peers={peers}
+                  locale={locale}
+                />
+              </dd>
+            </div>
+            <div>
+              <dt className="studio-help">{releaseLabel}</dt>
+              <dd>
+                {version.expectedPublicationId ? (
+                  <ResourceIdentifier
+                    label={releaseLabel}
+                    value={version.expectedPublicationId}
+                    peers={peers}
+                    locale={locale}
+                  />
+                ) : (
+                  copy.absent
+                )}
+              </dd>
+            </div>
           </dl>
         </section>
       ) : null}
@@ -183,7 +212,9 @@ export function HostedReleasePreparationView({
       <HostedReleaseSelectionView visit={visit} state={state} locale={locale} />
       <section className="space-y-4" aria-busy={state.busy}>
         {reviewing ? (
-          state.busy ? <p role="status">{copy.working}</p> : null
+          state.busy ? (
+            <p role="status">{copy.working}</p>
+          ) : null
         ) : (
           <h2
             ref={feedback}
@@ -282,22 +313,17 @@ export function HostedReleasePreparationView({
           <dl>
             {version ? (
               <>
-                <dt>{copy.catalogue}</dt>
-                <dd>{version.catalogueId}</dd>
+                <IdentifierDetail label={copy.catalogue} value={version.catalogueId} locale={locale} />
+                <IdentifierDetail label={copy.draft} value={version.expectedRevisionId} locale={locale} />
+                {version.expectedPublicationId && (
+                  <IdentifierDetail label={releaseLabel} value={version.expectedPublicationId} locale={locale} />
+                )}
               </>
             ) : null}
-            {entryId || state.gamebook?.entryId ? (
-              <>
-                <dt>{gamebookReleaseCopy[locale].entry}</dt>
-                <dd>{entryId ?? state.gamebook?.entryId}</dd>
-              </>
+            {draftEntryId ? (
+              <IdentifierDetail label={gamebookReleaseCopy[locale].entry} value={draftEntryId} locale={locale} />
             ) : null}
-            {state.stageId ? (
-              <>
-                <dt>{copy.stage}</dt>
-                <dd>{state.stageId}</dd>
-              </>
-            ) : null}
+            {state.stageId ? <IdentifierDetail label={copy.stage} value={state.stageId} locale={locale} /> : null}
             {state.mode === 'selection' && progress ? (
               <>
                 <dt>{selectionCopy.inputVersion}</dt>

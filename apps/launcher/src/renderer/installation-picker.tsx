@@ -1,3 +1,4 @@
+import { editionNames } from './library-model';
 import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -8,6 +9,7 @@ export function InstallationPicker({ games, choose }: { games: Instance[]; choos
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(24);
   const needle = query.trim().toLowerCase();
+  const editions = editionNames(games);
   const matches = needle ? games.filter((game) => (game.name + ' ' + game.id).toLowerCase().includes(needle)) : games;
   if (!games.length) return <p className="muted">Add a game to your local Library to connect an installation.</p>;
   return (
@@ -33,7 +35,9 @@ export function InstallationPicker({ games, choose }: { games: Instance[]; choos
           <GameIcon instance={game} />
           <span className="grid min-w-0 gap-1 wrap-anywhere">
             {game.name}
-            <span className="muted text-xs">{[...instanceMetadata(game), game.id].join(' · ')}</span>
+            <span className="muted text-xs">
+              {[...new Set([...instanceMetadata(game), editions.get(game.id)].filter(Boolean))].join(' · ')}
+            </span>
           </span>
         </Button>
       ))}

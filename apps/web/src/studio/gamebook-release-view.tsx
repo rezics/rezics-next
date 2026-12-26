@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useRef, type ReactNode } from 'react';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import type { Locale } from '../paraglide/runtime.js';
@@ -23,6 +25,11 @@ export function GamebookReleaseField({
   onChange: (entryId: string | null) => void;
 }) {
   const copy = gamebookReleaseCopy[locale];
+  const peers = identityPeers(
+    [...chapters],
+    ([id]) => id,
+    ([id, title]) => [title === id ? '' : title],
+  );
   const entry = useId();
   const help = useId();
   return (
@@ -43,7 +50,10 @@ export function GamebookReleaseField({
           </NativeSelectOption>
           {Array.from(chapters, ([id, title]) => (
             <NativeSelectOption key={id} value={id} disabled={unavailable && entryId === id}>
-              {title}
+              {title && title !== id ? title : ''}
+              {!title || title === id || peers.has(id)
+                ? (title && title !== id ? ' · ' : '') + shortenIdentifier(id, peers.get(id))
+                : ''}
             </NativeSelectOption>
           ))}
         </NativeSelect>
@@ -74,6 +84,26 @@ export function GamebookReleaseError({
   problem: GamebookProblem;
   title?: (id: string) => string | undefined;
 }) {
+  const chapters = [problem.occurrenceId, ...(problem.destinationId ? [problem.destinationId] : [])];
+  const peers = identityPeers(
+    chapters,
+    (id) => id,
+    (id) => [title?.(id)],
+  );
+  const renderChapter = (id: string) => {
+    const name = title?.(id);
+    return (
+      <>
+        {name && name !== id && <bdi>{name}</bdi>}
+        {(!name || name === id || peers.has(id)) && (
+          <>
+            {' '}
+            <ResourceIdentifier value={id} peers={peers.get(id)} locale={locale} />
+          </>
+        )}
+      </>
+    );
+  };
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => {
     feedback.current?.focus({ preventScroll: true });
@@ -87,14 +117,9 @@ export function GamebookReleaseError({
       className="max-w-prose wrap-anywhere text-destructive outline-offset-4"
     >
       <p className="font-semibold">
-        <bdi>{title?.(problem.occurrenceId) ?? problem.occurrenceId}</bdi>
+        {renderChapter(problem.occurrenceId)}
         {problem.language ? ' · ' + problem.language : null}
-        {problem.destinationId ? (
-          <>
-            {' '}
-            → <bdi>{title?.(problem.destinationId) ?? problem.destinationId}</bdi>
-          </>
-        ) : null}
+        {problem.destinationId ? <> → {renderChapter(problem.destinationId)}</> : null}
       </p>
       <p>{gamebookProblemText(locale, problem)}</p>
       {action}

@@ -2,7 +2,7 @@ import { DeviceSettings } from './device-settings';
 import { sensitiveAction } from './device-approval';
 import { PasskeyRenameView, type PasskeyRenameLease } from './passkey-rename-view';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { PrivateAccount } from './private-account';
+import { PrivateAccount, AccountIdentifier } from './private-account';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { AuthButton as Button, authLinkClass } from './button';
 import { AuthNotice } from './auth-task-view';
@@ -1875,7 +1875,7 @@ function SecurityPageView({
                               : null
                           }
                           label={m.auth_account_identity_heading()}
-                          fallback={<bdi>{accountId}</bdi>}
+                          fallback={<AccountIdentifier accountId={accountId} />}
                         />
                       </SecurityActionReview>
                     ) : null}

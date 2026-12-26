@@ -2291,9 +2291,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { ownerId: string; after?: string; entryId?: string; query?: string; project?: string; tag?: string; subjectId?: string; sha256?: string; };
+        query: { ownerId: string; after?: string; entryId?: string; query?: string; project?: string; tag?: string; subjectId?: string; sha256?: string; view?: 'licenses'; before?: string; orderId?: string; };
         response: {
-          200: { ownerId: string; role: 'curator' | 'member' | 'owner'; organization: boolean; curators: string[]; items: { entryId: string; revision: number; item: { tags: string[]; projects: string[]; notes: string; title: string; kind: string; version: string; subjectId?: string; targetId?: string; source: 'internal' | 'purchase' | 'reference'; terms: string; files: { name: string; sha256: string; size: number; }[]; }; seatLimit: number; draftCount: number; assigned: { memberId: string; project: string; expiresAt: string | null; }[]; mine: { memberId: string; project: string; expiresAt: string | null; } | null; status: 'internal' | 'reference' | 'settled' | 'unavailable'; updatedAt: string; copies: { sha256: string; received: number; }[]; catalogue?: string; }[]; next: string | null; };
+          200: { ownerId: string; role: 'curator' | 'member' | 'owner'; organization: boolean; curators: string[]; licenses?: { orders: { orderId: string; title: string; kind: string; version: string; seats: number; createdAt: string; }[]; next: string | null; }; items: { entryId: string; revision: number; item: { tags: string[]; projects: string[]; notes: string; title: string; kind: string; version: string; subjectId?: string; targetId?: string; source: 'internal' | 'purchase' | 'reference'; terms: string; files: { name: string; sha256: string; size: number; }[]; }; seatLimit: number; draftCount: number; assigned: { memberId: string; project: string; expiresAt: string | null; }[]; mine: { memberId: string; project: string; expiresAt: string | null; } | null; status: 'internal' | 'reference' | 'settled' | 'unavailable'; updatedAt: string; copies: { sha256: string; received: number; }[]; catalogue?: string; }[]; next: string | null; };
           400: ProblemDocument<'invalid_request'>;
           401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
           403: ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'> | ProblemDocument<'forbidden'>;
@@ -4470,7 +4470,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: { limit?: string | number; cursor?: string; };
             response: {
-              200: { auctions: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; }[]; next: string | null; };
+              200: { auctions: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; itemName: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4508,7 +4508,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: {};
               query: { limit?: string | number; cursor?: string; };
               response: {
-                200: { auctions: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; }[]; next: string | null; };
+                200: { auctions: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; itemName: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; }[]; next: string | null; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4546,7 +4546,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { auctionId: string; };
               query: unknown;
               response: {
-                200: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; };
+                200: { assetId: string; scale: number; feePolicyVersion: string; feeBps: string; feeAccountId: string; auctionId: string; itemId: string; itemName: string; generation: string; closesAt: string; openingAmount: string; isSeller: boolean; canBid: boolean; canCancel: boolean; status: 'cancelled' | 'closing' | 'no_sale' | 'open' | 'settling' | 'sold'; ownBid: { amount: string; feeAmount: string; sellerAmount: string; bidId: string; status: 'accepted' | 'lost' | 'refunded' | 'won'; } | null; settlement: { amount: string; feeAmount: string; sellerAmount: string; tradeId: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; } | null; custodyReleaseStatus: 'pending' | 'released' | null; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4611,7 +4611,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { itemId: string; };
               query: unknown;
               response: {
-                200: { itemId: string; generation: string; marketable: boolean; reserved: boolean; listing: { listingId: string; itemId: string; generation: string; assetId: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; } | null; };
+                200: { itemId: string; itemName: string; generation: string; marketable: boolean; reserved: boolean; listing: { itemId: string; itemName: string; assetId: string; scale: number; listingId: string; generation: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; } | null; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4631,7 +4631,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: { limit?: string | number; cursor?: string; };
             response: {
-              200: { listings: { listingId: string; itemId: string; generation: string; assetId: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; }[]; next: string | null; };
+              200: { listings: { itemId: string; itemName: string; assetId: string; scale: number; listingId: string; generation: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4669,7 +4669,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { listingId: string; };
               query: unknown;
               response: {
-                200: { listingId: string; itemId: string; generation: string; assetId: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; };
+                200: { itemId: string; itemName: string; assetId: string; scale: number; listingId: string; generation: string; amount: string; expiresAt: string; revision: string; status: 'cancelled' | 'open' | 'purchased'; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4726,6 +4726,25 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
           };
         };
+        "payment-assets": {
+          "get": { // market.read_payment_assets
+            body: unknown;
+            headers: unknown;
+            params: {};
+            query: { limit?: string | number; after?: string; };
+            response: {
+              200: { assets: { assetId: string; scale: number; }[]; next: string | null; };
+              400: ProblemDocument<'invalid_request'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'conflict'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'>;
+            };
+            error: never;
+          };
+        };
         "trades": {
           "get": { // market.read_trades
             body: unknown;
@@ -4733,7 +4752,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: { limit?: string | number; cursor?: string; };
             response: {
-              200: { trades: { tradeId: string; listingId: string; assetId: string; amount: string; fee: string; sellerNet: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; startedAt: string; }[]; next: string | null; };
+              200: { trades: { itemId: string; itemName: string; assetId: string; scale: number; tradeId: string; listingId: string; amount: string; fee: string; sellerNet: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; startedAt: string; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
@@ -4751,7 +4770,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { tradeId: string; };
               query: unknown;
               response: {
-                200: { tradeId: string; listingId: string; assetId: string; amount: string; fee: string; sellerNet: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; };
+                200: { itemId: string; itemName: string; assetId: string; scale: number; tradeId: string; listingId: string; amount: string; fee: string; sellerNet: string; status: 'aborted' | 'aborting' | 'committing' | 'completed' | 'preparing'; };
                 400: ProblemDocument<'invalid_request'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;

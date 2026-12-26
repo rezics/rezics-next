@@ -3,6 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
+import { PreviewScope } from '../../threads/subject-boards/preview-scope';
+import { CuratorFilter, CatalogueField, usePublicAccountName } from '../library-identity-fields';
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
 import { useSearchRetryFocus } from '../../search/search-retry-focus';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -26,8 +28,6 @@ import { PublicCollectionDiscoveryWorkspace } from './discovery-workspace';
 function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
-
-const identityPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 
 function PresentationFilter({ locale, current }: { locale: string; current: string }) {
   const options = messageOptions(locale);
@@ -160,6 +160,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       {label}
     </a>
   );
+  const curator = usePublicAccountName(selection.curator);
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
   const refinement = (
@@ -173,28 +174,22 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       submitClassName="w-full sm:col-span-full sm:w-fit"
     >
       <PresentationFilter locale={locale} current={selection.presentationKind ?? ''} />
-      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 sm:col-span-full">
+      <details
+        open={selection.curator || selection.subject ? true : undefined}
+        data-slot="public-collection-discovery-identity-filters"
+        className="min-w-0 sm:col-span-full"
+      >
         <LibraryDisclosureSummary className="h-auto rounded-md py-2 text-sm font-medium">
           {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
         </LibraryDisclosureSummary>
         <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
-          <CatalogueFilterTextField
-            name="curator"
-            label={m.collection_discovery_curator_label({}, options)}
-            value={selection.curator ?? ''}
-            maxLength={36}
-            pattern={identityPattern}
-            placeholder={m.collection_discovery_identity_placeholder({}, options)}
-            className="gap-1"
-          />
-          <CatalogueFilterTextField
+          <CuratorFilter label={m.collection_discovery_curator_label({}, options)} current={selection.curator}>
+            {curator}
+          </CuratorFilter>
+          <CatalogueField
             name="subject"
             label={m.collection_discovery_subject_label({}, options)}
-            value={selection.subject ?? ''}
-            maxLength={36}
-            pattern={identityPattern}
-            placeholder={m.collection_discovery_identity_placeholder({}, options)}
-            className="gap-1"
+            current={selection.subject}
           />
         </div>
       </details>
@@ -304,15 +299,18 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     );
 
   return (
-    <PublicCollectionDiscoveryWorkspace
-      locale={locale}
-      selection={selection}
-      {...(headingRef === undefined ? {} : { headingRef })}
-      results={results}
-      filterPanel={filterPanel}
-      resultRegion={recovery.regionRef}
-      onSelect={onSelect}
-      refinement={refinement}
-    />
+    <PreviewScope identity={selection.subject}>
+      <PublicCollectionDiscoveryWorkspace
+        curator={curator}
+        locale={locale}
+        selection={selection}
+        {...(headingRef === undefined ? {} : { headingRef })}
+        results={results}
+        filterPanel={filterPanel}
+        resultRegion={recovery.regionRef}
+        onSelect={onSelect}
+        refinement={refinement}
+      />
+    </PreviewScope>
   );
 }

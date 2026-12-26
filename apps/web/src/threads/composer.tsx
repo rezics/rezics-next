@@ -1,3 +1,6 @@
+import { ResourceIdentifier } from '../resource-identifier';
+import { replyParentExcerpt } from './reply-parent-read';
+import { DraftDetails } from './own-drafts/details';
 import { ChevronDownIcon } from 'lucide-react';
 import { replacePreviewUploads } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -98,6 +101,7 @@ type WritingRequest<Result, Value> = {
   locale: string;
   action: WritingAction;
   target: string;
+  destination?: string | undefined;
   revisionId?: string;
   publisher?: string;
   acknowledged?: boolean;
@@ -135,7 +139,7 @@ function WritingRequestRecovery({
   onKeepEditing,
 }: {
   command: ReplyCommand<unknown>;
-  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'revisionId' | 'publisher'>;
+  request: Pick<WritingRequest<unknown, unknown>, 'action' | 'target' | 'destination' | 'revisionId' | 'publisher'>;
   changed: boolean;
   submitting: boolean;
   acknowledged: boolean;
@@ -163,17 +167,25 @@ function WritingRequestRecovery({
       <p className="font-medium">{writingActionLabel(request.action)}</p>
       {command.publishingAs && (
         <p className="text-sm">
-          {m.publishing_as()} <bdi className="font-medium">{request.publisher || command.publishingAs.accountId}</bdi>
+          {m.publishing_as()}{' '}
+          <bdi className="font-medium">
+            {request.publisher || (
+              <ResourceIdentifier value={command.publishingAs.accountId} label={m.lifecycle_account_id()} />
+            )}
+          </bdi>
         </p>
       )}
       <p role="status" aria-live="polite">
         {acknowledged ? m.thread_recovery_acknowledged() : m.thread_recovery_unknown()}
       </p>
       {changed || acknowledged ? <p>{m.thread_write_uncertain_changed()}</p> : null}
-      <p className="text-sm text-muted-foreground">{m.thread_recovery_target({ target: request.target })}</p>
-      {request.revisionId ? (
-        <p className="text-sm text-muted-foreground">{m.thread_recovery_revision({ revision: request.revisionId })}</p>
-      ) : null}
+      <p className="text-sm text-muted-foreground">
+        {request.destination ? (
+          <bdi>{request.destination}</bdi>
+        ) : (
+          <ResourceIdentifier label={m.thread_inspection_context()} value={request.target} />
+        )}
+      </p>
       <details className="min-w-0">
         <NativeDisclosureSummary
           className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}
@@ -188,6 +200,17 @@ function WritingRequestRecovery({
               <p className="font-semibold whitespace-pre-wrap">{command.title}</p>
             </div>
           ) : null}
+          {request.destination && request.target && (
+            <p className="text-sm text-muted-foreground">
+              {m.thread_inspection_context()}{' '}
+              <ResourceIdentifier label={m.thread_inspection_context()} value={request.target} />
+            </p>
+          )}
+          {request.revisionId && (
+            <p className="text-sm text-muted-foreground">
+              {m.exact_revision_id()} <ResourceIdentifier label={m.exact_revision_id()} value={request.revisionId} />
+            </p>
+          )}
           <div className="max-h-[60dvh] min-w-0 overflow-auto rounded-lg bg-background p-3">
             <DocumentBody
               document={command.body}
@@ -767,6 +790,7 @@ type PostComposerProps<T, Context> = {
   slowModeCredentialMode?: string;
   slowModeSource?: SlowModeVisitOwner;
   slowModeSelection?: SlowModeVisitOwner;
+  destination?: string | undefined;
   replyTargetId?: string | null;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
@@ -794,6 +818,7 @@ export function PostComposer<T, Context = undefined>(props: PostComposerProps<T,
 
 function PostComposerContent<T, Context = undefined>({
   initialKey,
+  destination,
   initialBody,
   titleRequired = false,
   allowEmptyBody = false,
@@ -1408,6 +1433,7 @@ function PostComposerContent<T, Context = undefined>({
         action: opening?.accountDraft ? 'create-draft' : titleRequired ? 'create' : 'reply',
         ...(publishing.name ? { publisher: publishing.name } : {}),
         target: command.parentId ?? containerId ?? boardId ?? openingScope?.placeId ?? '',
+        destination: opening?.context ?? destination,
       };
       lastAccountDraft.current = !!opening?.accountDraft;
       request.current = delivery;
@@ -1874,10 +1900,15 @@ function PostComposerContent<T, Context = undefined>({
         <WritingInspectionControls
           inspection={inspection}
           context={
-            opening ? (
-              <p>{opening.context}</p>
+            opening || destination ? (
+              <p>
+                <bdi>{opening?.context ?? destination}</bdi>
+              </p>
             ) : composerTarget ? (
-              <p>{m.thread_inspection_target({ target: composerTarget })}</p>
+              <p>
+                {m.thread_inspection_context()}{' '}
+                <ResourceIdentifier value={composerTarget} label={m.thread_inspection_context()} />
+              </p>
             ) : null
           }
         />
@@ -1926,6 +1957,7 @@ export function postEditFailureText(failure: EditFailure): string {
 }
 
 type InlinePostEditorProps = {
+  destination?: string | undefined;
   bodyLabel?: string;
   reviewScope?: SubjectPublicationScope | undefined;
   initialBody: DocumentSnapshot;
@@ -1975,6 +2007,7 @@ export function InlinePostEditor(props: InlinePostEditorProps) {
 
 function InlinePostEditorContent({
   bodyLabel: customBodyLabel,
+  destination,
   initialBody,
   initialTitle,
   initialMediaIds = [],
@@ -2371,6 +2404,7 @@ function InlinePostEditorContent({
         locale,
         action,
         target: containerId,
+        destination: ownDraftContext?.previewContext || destination || initialTitle || replyParentExcerpt(initialBody),
         revisionId,
       };
       request.current = delivery;
@@ -2729,35 +2763,25 @@ function InlinePostEditorContent({
           inspection={inspection}
           context={
             <p>
-              {ownDraftContext
-                ? ownDraftContext.previewContext
-                : m.thread_inspection_edit_target({ target: containerId, revision: revisionId })}
+              <bdi>
+                {ownDraftContext?.previewContext ||
+                  destination ||
+                  initialTitle ||
+                  replyParentExcerpt(initialBody) ||
+                  m.thread_inspection_context()}
+              </bdi>
             </p>
           }
         />
       ) : null}
       {ownDraftContext ? (
-        <details className="min-w-0 border-t border-border pt-3 [overflow-wrap:anywhere]">
-          <NativeDisclosureSummary className={`${authoringActionClassName} cursor-pointer content-center rounded-md`}>
-            {m.own_drafts_edit_context()}
-          </NativeDisclosureSummary>
-          <div className="mt-3 min-w-0 space-y-1 text-sm text-muted-foreground">
-            <p>
-              {m.own_drafts_post()}: {ownDraftContext.postId}
-            </p>
-            <p>
-              {m.own_drafts_thread()}: {ownDraftContext.threadId}
-            </p>
-            <p>
-              {m.own_drafts_revision()}: {initialRevisionId}
-            </p>
-            {ownDraftContext.subjectIds.length ? (
-              <p>
-                {m.own_drafts_subjects()}: {ownDraftContext.subjectIds.join(', ')}
-              </p>
-            ) : null}
-          </div>
-        </details>
+        <DraftDetails
+          subjectIds={ownDraftContext.subjectIds}
+          postId={ownDraftContext.postId}
+          threadId={ownDraftContext.threadId}
+          revisionId={initialRevisionId}
+          locale={locale}
+        />
       ) : null}
     </div>
   );

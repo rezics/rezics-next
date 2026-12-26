@@ -78,6 +78,26 @@ test('the real header and entity picker share recorded native suggestions and re
   expect(live).not.toHaveBeenCalled();
 });
 
+test('relation and content pickers keep pasted links out of title searches and preserve the field scope', async () => {
+  const signal = new AbortController().signal;
+  const privateLink = 'https://private.example/draft?secret=1';
+  expect(await relationTargetSearch(privateLink, signal, 'en', 'work')).toEqual([]);
+  expect(await searchContentSubjects(privateLink, signal)).toEqual([]);
+  expect(calls).toHaveLength(0);
+
+  const id = search.subjects[1]!.id;
+  const address = '/en/subjects/' + id + '/book?secret=1';
+  await relationTargetSearch(address, signal, 'en', 'work');
+  await searchContentSubjects(address, signal, 'schema:Book');
+  const requests = calls
+    .map((request) => new URL(request.url))
+    .filter((url) => url.pathname === '/v1/subjects:suggest');
+  expect(requests.map((url) => url.searchParams.get('q'))).toEqual([id, id]);
+  expect(requests[0]!.searchParams.get('picker')).toBe('work');
+  expect(JSON.parse(requests[1]!.searchParams.get('filter')!)).toEqual({ type: { in: ['schema:Book'] } });
+  expect(live).not.toHaveBeenCalled();
+});
+
 test('the BFF keeps locale order, numeric bounds, explicit identity and each story visitor', async () => {
   for (const [visitor, credential, init] of [
     ['Signed Out', null, {}],

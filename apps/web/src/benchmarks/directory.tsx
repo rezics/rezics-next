@@ -25,6 +25,7 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { openVersion, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { columns, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 
 type Comparison = { detail: BenchmarkDetail; weight: number };
@@ -168,8 +169,13 @@ function Index({
                             </span>
                             <span className="sr-only">
                               {' '}
-                              · {labels.get(model.releaseId) ?? model.releaseId} · {model.provider} ·{' '}
-                              {originName(model.origin)} · {conditions(model)} ·{' '}
+                              ·{' '}
+                              {labels.get(model.releaseId) ??
+                                shortenIdentifier(
+                                  model.releaseId,
+                                  visible.map((item) => item.releaseId),
+                                )}{' '}
+                              · {model.provider} · {originName(model.origin)} · {conditions(model)} ·{' '}
                             </span>
                           </span>
                           <span
@@ -535,7 +541,7 @@ export function Directory({
       {selected && (
         <div>
           <PageHeading>{query.subjectId ? m.benchmark_versions() : m.search_results()}</PageHeading>
-          <SubjectLink labels={labels} id={selected} fallback={selected} />
+          <SubjectLink labels={labels} id={selected} />
         </div>
       )}
       {initialComparison && comparisonView}

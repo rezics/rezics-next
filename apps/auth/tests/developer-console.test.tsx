@@ -239,6 +239,40 @@ test('a rejected client can correct public links and request a listing, and susp
   expect(changedClient(before, { ...before, apps: [expanded] }, submission)).toBeUndefined();
 });
 
+test('matching app names keep the current target distinct from a retired namesake', async () => {
+  const retired: Client = {
+    ...client,
+    app_id: 'e937168a-bb0f-4024-ba77-164e901bd443',
+    client_id: 'app-d26277e0-d93e-4574-b510-3a2b878cd02a',
+    status: 'retired',
+  };
+  const published: Client = { ...client, status: 'published', publication: { ...publication, listed: true } };
+  await render(
+    <DeveloperConsole
+      request={async () => ({ kind: 'ready', inventory: { account_id: 'owner', apps: [retired, published] } })}
+    />,
+  );
+  const headers = [...host.querySelectorAll('section header')].filter((header) => header.querySelector('h3'));
+  const codes = headers.map((header) => header.querySelector('button code')?.textContent);
+  expect(headers).toHaveLength(2);
+  expect(codes[0]).toBeTruthy();
+  expect(codes[1]).toBeTruthy();
+  expect(codes[0]).not.toBe(codes[1]);
+  const active = headers[1]!;
+  expect(active.querySelector('h3')?.getAttribute('aria-label')).toContain(codes[1]!);
+  expect(active.textContent).not.toContain(client.app_id);
+  expect(active.querySelector('a')?.textContent).toContain(codes[1]!);
+  expect(active.querySelector('a')?.getAttribute('href')).toBe('/apps?app_id=' + client.app_id);
+  const add = [...active.querySelectorAll('button')].find((button) => button.textContent === messages.add);
+  expect(add?.getAttribute('aria-label')).toContain(codes[1]!);
+  await click(messages.unlist);
+  const description = confirmation(messages.unlist).getAttribute('aria-describedby')!;
+  const notice = document.getElementById(description);
+  expect(notice?.textContent).toContain(codes[1]!);
+  expect(notice?.querySelector('button code')?.textContent).toBe(client.client_id);
+  expect(notice?.textContent).not.toContain(retired.client_id);
+});
+
 test('withdrawing a directory entry confirms only the original published client with listing disabled', async () => {
   const published: Client = { ...client, status: 'published', publication: { ...publication, listed: true } };
   const calls: Command[] = [];

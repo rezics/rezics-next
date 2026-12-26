@@ -147,6 +147,15 @@ asset, file, package or bundle revision, records usage terms and seat limits, pi
 and SHA-256, and names up to eight beneficiaries. The first creator manages the listing. All positive
 shares must sum to 10,000 basis points. The primary creator manages the price, sale schedule and visibility.
 
+The Web shop reads the configured payment asset through the admitted Wallet to get its scale,
+including assets on other balance pages. Price, refund and review fields use that scale. For a
+creator proposal, find the product and release by title, link or full ID. Choose both entries
+and check the type and year on the review. The current account comes first. Look up to seven
+additional creators by handle or account ID and verify each account before allocating a share.
+Web converts the percentage shares to exact basis points. Names
+and display amounts are presentation data. The proposal and retries keep the approved identifiers,
+integer amounts, shares and evidence.
+
 ### Review a creator proposal
 
 1. In Wallet or through the [submission commands](../examples/assets/SHOP.md#submit-and-sign-a-release),

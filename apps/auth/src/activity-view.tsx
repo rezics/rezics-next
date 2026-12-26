@@ -1,5 +1,5 @@
+import { AccountDisclosure } from './private-account';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Item, ItemGroup, ItemMedia } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
@@ -131,14 +131,7 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
               ) : view.kind === 'ready' ? (
                 <div key={view.accountId} className="grid gap-3">
                   <div className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground">
-                    <details className="min-w-0 wrap-anywhere">
-                      <NativeDisclosureSummary className="auth-disclosure">
-                        {m.auth_home_account_id()}
-                      </NativeDisclosureSummary>
-                      <code dir="ltr" className="select-all">
-                        {view.accountId}
-                      </code>
-                    </details>
+                    <AccountDisclosure accountId={view.accountId} />
                     <a
                       className={authFocusClass + ' inline-flex min-h-11 items-center underline underline-offset-4'}
                       href={login + '&prompt=select_account'}

@@ -1,3 +1,4 @@
+import { Reference } from './references';
 import { isTauri } from '@tauri-apps/api/core';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
@@ -17,16 +18,15 @@ export function ProfileIdentity({ state }: { state: State }) {
     <span className="grid min-w-0 gap-1 text-sm text-muted-foreground wrap-anywhere">
       <span>
         {state.delegation ? 'Delegated profile' : 'Vault profile'} ·{' '}
-        {state.profileName && (
-          <>
-            <bdi className="font-semibold text-foreground">{state.profileName}</bdi> ·{' '}
-          </>
+        {state.profileName ? (
+          <bdi className="font-semibold text-foreground">{state.profileName}</bdi>
+        ) : (
+          state.profileId && <Reference value={state.profileId} label="Vault profile" />
         )}
-        <bdi className="font-mono">{shortId(state)}</bdi>
       </span>
       {state.pairedAccount && (
         <span>
-          Paired account · <bdi>{state.pairedAccount}</bdi>
+          Paired account <Reference value={state.pairedAccount} label="Paired account" />
         </span>
       )}
     </span>

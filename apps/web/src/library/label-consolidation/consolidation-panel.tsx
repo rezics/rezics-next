@@ -1,5 +1,7 @@
+import { IdentifierDetail } from '../../resource-identifier';
+import { selectionIdentity, type SelectionIdentityItem } from '../selection-identity';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -9,7 +11,7 @@ import type { LibraryLabelSummary } from '../subject-labels.ts';
 import { shelfHref } from '../shelf-params';
 import type { ConsolidationResult, SelectedAssignment } from './client';
 import type { ConsolidationVisit, VisitOutcome } from './visit';
-import { ConsolidationImpactPreview, EvidenceValue } from './impact-preview';
+import { ConsolidationImpactPreview, AssignmentDetail } from './impact-preview';
 
 const control = 'ui-control h-auto max-w-full whitespace-normal';
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
@@ -22,6 +24,7 @@ export type ConsolidationPanelProps = {
   source: LabelContext;
   target: LibraryLabelSummary | null;
   picked: readonly ConsolidationPicked[];
+  visible: readonly SelectionIdentityItem[];
   query: string;
   cataloguePage: Catalogue | null;
   catalogueRequest: TargetRequest | null;
@@ -60,6 +63,7 @@ export function ConsolidationPanel({
   source,
   target,
   picked,
+  visible,
   query,
   cataloguePage,
   catalogueRequest,
@@ -105,8 +109,15 @@ export function ConsolidationPanel({
   const targetName = reviewedTarget?.name ?? target?.name ?? m.library_consolidation_target();
   const sourceId = reviewedSource?.id ?? source.id;
   const targetId = reviewedTarget?.id ?? target?.id;
+  const selected = picked.map(
+    ({ selected: { subjectId }, title }) =>
+      visible.find((item) => item.subjectId === subjectId && item.title === title) ?? { subjectId, title },
+  );
+  const display = selectionIdentity([...visible, ...selected]);
   const titleFor = (subjectId: string) =>
-    picked.find((item) => item.selected.subjectId === subjectId)?.title ?? subjectId;
+    display(
+      selected.find((item) => item.subjectId === subjectId) ?? { subjectId, title: m.library_subject_unavailable() },
+    );
 
   return (
     <Dialog
@@ -250,7 +261,7 @@ export function ConsolidationPanel({
                   </div>
                 ) : null}
               </section>
-              <SelectedAssignments picked={picked} />
+              <SelectedAssignments picked={picked} titleFor={titleFor} />
             </div>
           ) : (
             <>
@@ -375,14 +386,20 @@ export function ConsolidationPanel({
   );
 }
 
-function SelectedAssignments({ picked }: { picked: readonly ConsolidationPicked[] }) {
+function SelectedAssignments({
+  picked,
+  titleFor,
+}: {
+  picked: readonly ConsolidationPicked[];
+  titleFor(subjectId: string): ReactNode;
+}) {
   return (
     <section className="min-w-0 space-y-2">
       <h3 className="font-medium">{m.library_consolidation_limit({ count: picked.length })}</h3>
       <ol role="list" className="divide-y divide-border">
         {picked.map((item) => (
           <li key={item.selected.assignmentId} className="min-w-0 py-2">
-            <span className="h-auto block break-words font-medium">{item.title}</span>
+            {titleFor(item.selected.subjectId)}
           </li>
         ))}
       </ol>
@@ -408,7 +425,7 @@ function ResultAssignments({
   onUndoSubmit,
 }: {
   items: readonly ResultItem[];
-  titleFor(subjectId: string): string;
+  titleFor(subjectId: string): ReactNode;
   sourceName: string;
   targetName: string;
   stateLabel(state: string): string;
@@ -467,7 +484,7 @@ function ResultAssignment({
   onUndoSubmit,
 }: {
   item: ResultItem;
-  title: string;
+  title: ReactNode;
   sourceName: string;
   targetName: string;
   stateLabel(state: string): string;
@@ -501,19 +518,22 @@ function ResultAssignment({
             : m.subject_details()}
         </LibraryDisclosureSummary>
         <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
-          {item.selected ? (
-            <EvidenceValue label={sourceName}>
-              {item.selected.subjectId} · {item.selected.assignmentId} · {item.selected.revision}
-            </EvidenceValue>
-          ) : null}
-          {item.targetAssignment ? (
-            <EvidenceValue label={targetName}>
-              {item.targetAssignment.id} · {item.targetAssignment.revision}
-            </EvidenceValue>
-          ) : null}
-          {item.sourceUnassignRevision !== undefined ? (
-            <EvidenceValue label={m.library_subject_label_undo()}>{String(item.sourceUnassignRevision)}</EvidenceValue>
-          ) : null}
+          {item.selected && (
+            <>
+              <IdentifierDetail label={m.draft_preview_subject_id()} value={item.selected.subjectId} />
+              <AssignmentDetail
+                label={sourceName}
+                assignment={{ id: item.selected.assignmentId, revision: item.selected.revision }}
+              />
+            </>
+          )}
+          {item.targetAssignment && <AssignmentDetail label={targetName} assignment={item.targetAssignment} />}
+          {item.sourceUnassignRevision !== undefined && (
+            <div className="min-w-0">
+              <dt className="text-muted-foreground">{m.library_subject_label_undo()}</dt>
+              <dd>{m.library_collection_metadata_history_revision({ revision: item.sourceUnassignRevision })}</dd>
+            </div>
+          )}
         </dl>
 
         {item.selected && item.sourceUnassignRevision !== undefined ? (

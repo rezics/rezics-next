@@ -1,3 +1,7 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
+import { ProfileRecovery } from './save-inventory';
+import { kinds } from './library-model';
 import { visualNovelJournalLabels } from '@rezics/launcher-contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -21,7 +25,7 @@ import type { CloudProps } from './cloud-props';
 import { ConfirmAction } from './confirm-action';
 
 function label(value: Profile) {
-  return [value.label, value.edition, value.patch, value.kind, value.subjectId].filter(Boolean).join(' · ');
+  return [value.label, value.edition, value.patch, kinds[value.kind]].filter(Boolean).join(' · ');
 }
 
 function JournalSummary({ value, review }: { value: Journal; review: Extract<ProfileReview, { kind: 'journal' }> }) {
@@ -53,6 +57,11 @@ function JournalSummary({ value, review }: { value: Journal; review: Extract<Pro
 
 function CollectionSummary({ value, index }: { value: Collection; index: ProfileIndex }) {
   const profiles = new Map(index.profiles.map((item) => [item.id, item.value]));
+  const peers = identityPeers(
+    value.mode === 'manual' ? value.members : [],
+    (id) => id,
+    (id) => [profiles.has(id) ? label(profiles.get(id)!) : null],
+  );
   return (
     <div className="grid gap-1">
       <bdi>{value.title}</bdi>
@@ -72,7 +81,8 @@ function CollectionSummary({ value, index }: { value: Collection; index: Profile
             const profile = profiles.get(id);
             return (
               <p key={id}>
-                {profile && label(profile)} <code>{id}</code>
+                {profile ? label(profile) : 'Unavailable profile'}{' '}
+                {(!profile || peers.has(id)) && <Identifier value={id} peers={peers.get(id)} label="Profile" />}
               </p>
             );
           })}
@@ -96,9 +106,10 @@ function Compare({
   return (
     <div className="grid gap-3 text-sm wrap-anywhere">
       {review.profile && <p>{label(review.profile)}</p>}
-      <p className="muted">
-        {review.id} · Cloud revision {review.revision}
-      </p>
+      <p className="muted">Cloud revision {review.revision}</p>
+      <NativeDisclosure label="Verify cloud record">
+        <Identifier value={review.id} full label="Cloud record" />
+      </NativeDisclosure>
       {review.kind === 'profile' && (
         <p>
           Installation · <bdi>{review.target}</bdi>
@@ -132,7 +143,16 @@ function Compare({
                 {review.kind === 'profile' && side === 'local' ? 'No label changes' : 'No copy available'}
               </p>
             )}
-            {review.kind === 'profile' && review[side] && <bdi>{label(review[side])}</bdi>}
+            {review.kind === 'profile' && review[side] && (
+              <>
+                <bdi>{label(review[side])}</bdi>
+                {review[side].subjectId && (
+                  <NativeDisclosure label="Verify catalogue link">
+                    <Identifier full label="Catalogue game" value={review[side].subjectId} />
+                  </NativeDisclosure>
+                )}
+              </>
+            )}
             {review.kind === 'collection' && review[side] && <CollectionSummary value={review[side]} index={index} />}
             {review.kind === 'journal' && review[side] && <JournalSummary value={review[side]} review={review} />}
             {review.kind === 'mods' && review[side] && <ManifestSummary value={review[side]} />}
@@ -157,10 +177,12 @@ function Compare({
 }
 
 function Choices({
+  api,
   index,
   instance,
   review,
 }: {
+  api: CloudProps['api'];
   index: ProfileIndex;
   instance: CloudProps['instance'];
   review: (input: ProfileSelection) => void;
@@ -169,7 +191,16 @@ function Choices({
   const linked = index.links.find((row) => row.instanceId === instanceId);
   const id = linked?.profileId ?? '';
   const current = index.profiles.find((row) => row.id === id)?.value;
-  const [recoverId, setRecoverId] = useState('');
+  const peers = identityPeers(
+    index.profiles,
+    (row) => row.id,
+    (row) => [label(row.value), index.links.some((link) => link.profileId === row.id)],
+  );
+  const collectionPeers = identityPeers(
+    index.collections,
+    (row) => row.id,
+    (row) => [row.local ?? row.remote, !!row.local, !!row.remote],
+  );
   const [name, setName] = useState(current?.label ?? '');
   const [edition, setEdition] = useState(current?.edition ?? '');
   const [patch, setPatch] = useState(current?.patch ?? '');
@@ -182,7 +213,7 @@ function Choices({
           {linked && (
             <div className="grid gap-2 wrap-anywhere">
               <strong>{current ? label(current) : 'Cloud profile unavailable'}</strong>
-              <span className="muted">{id}</span>
+              {!current && <Identifier value={id} label="Profile" />}
               <div className="actions">
                 <Button variant="outline" size="sm" onClick={() => review({ kind: 'profile', instanceId, id })}>
                   Review link
@@ -199,10 +230,10 @@ function Choices({
                   <div key={entry.id} className="section-heading">
                     <div className="grid min-w-0 gap-1 wrap-anywhere">
                       <bdi>{label(entry.value)}</bdi>
-                      <span className="muted text-xs">
-                        {entry.id}
-                        {owner && ' · Linked on this computer'}
-                      </span>
+                      {peers.has(entry.id) && (
+                        <Identifier value={entry.id} peers={peers.get(entry.id)} label="Profile" />
+                      )}
+                      {owner && <span className="muted text-xs">Linked on this computer</span>}
                     </div>
                     <Button
                       variant="outline"
@@ -219,49 +250,12 @@ function Choices({
             </div>
           )}
           {!current && privateSaveKind(instance) && (
-            <NativeDisclosure label="Recover a profile from a cloud backup">
-              <p className="muted">
-                {linked
-                  ? 'Check the linked ID against Account storage in Cloud saves.'
-                  : 'Paste the profile ID from Account storage in Cloud saves.'}{' '}
-                Use an installation of the same edition. This step leaves the save untouched.
-              </p>
-              <label>
-                Backup profile ID
-                <Input
-                  maxLength={36}
-                  readOnly={!!linked}
-                  value={id || recoverId}
-                  onChange={(event) => setRecoverId(event.target.value.trim())}
-                />
-              </label>
-              <label>
-                Recovered profile name
-                <Input maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
-              </label>
-              <label>
-                Edition
-                <Input maxLength={80} value={edition} onChange={(event) => setEdition(event.target.value)} />
-              </label>
-              <label>
-                Patch
-                <Input maxLength={80} value={patch} onChange={(event) => setPatch(event.target.value)} />
-              </label>
-              <Button
-                variant="outline"
-                disabled={!name.trim() || !(id || recoverId)}
-                onClick={() =>
-                  review({
-                    kind: 'profile',
-                    id: id || recoverId,
-                    instanceId,
-                    draft: { label: name, edition, patch },
-                  })
-                }
-              >
-                Review recovery
-              </Button>
-            </NativeDisclosure>
+            <ProfileRecovery
+              instance={instance}
+              inspect={() => api.inspectAccountStorage()}
+              index={index}
+              review={review}
+            />
           )}
           {(!linked || current) && (
             <NativeDisclosure
@@ -356,7 +350,10 @@ function Choices({
           {index.collections.map(({ id, local, remote }) => (
             <div className="section-heading" key={id}>
               <div className="min-w-0 wrap-anywhere">
-                {local ?? remote}
+                {local ?? remote}{' '}
+                {collectionPeers.has(id) && (
+                  <Identifier value={id} peers={collectionPeers.get(id)} label="Collection" />
+                )}
                 <p className="muted">{local && remote ? 'Local and cloud' : local ? 'Local only' : 'Cloud only'}</p>
               </div>
               <Button size="sm" variant="outline" onClick={() => review({ kind: 'collection', id })}>
@@ -464,7 +461,13 @@ export function CloudPanel({ accountId, instance, api, refresh }: CloudProps) {
       )}
       {index && !review && !collection && (
         <fieldset disabled={action.pending} className="min-w-0">
-          <Choices instance={instance} index={index} review={(input) => void action.run(() => compare(input))} />
+          <Choices
+            key={JSON.stringify([accountId, instance?.id, index.links])}
+            api={api}
+            instance={instance}
+            index={index}
+            review={(input) => void action.run(() => compare(input))}
+          />
         </fieldset>
       )}
       {index && review && (

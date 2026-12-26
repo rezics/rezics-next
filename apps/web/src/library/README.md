@@ -654,7 +654,11 @@ same connected control and its text selection where the installed control suppor
 on that control rather than being recreated from draft state. Copy code owns the draft, departure decision and
 immutable native command. Inline creation stays a normal page form with the same departure protection.
 
-Keep the saved location, note and full holding ID visible when editing. The location field and any existing
+Identify each holding by edition, location, note, platform and loan state. Compare the displayed facts on this
+page and show a short reference only for otherwise indistinguishable copies or loans. An exact copy, editor,
+loan details and receipt keep exact references in the identifier disclosure. Preserve the full holding ID
+on printed or downloaded labels and accept those labels in exact lookup. Keep the saved location and note
+visible when editing. The location field and any existing
 platform are available immediately. More holds source, dates, note, condition and the picker for an unassigned
 platform. Invalid submission opens the required fields and focuses the first invalid control. Disclosure and
 presentation changes retain mounted fields and exact entered values. An unavailable point read keeps the saved
@@ -715,12 +719,11 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and
 correction reviews use the current page. Label selection can persist across pages of the same view. Select page keeps
 keyboard focus. The selection bar announces the count, keeps Review and Clear reachable and places secondary
-actions in its phone menu. Review pairs each title with its current status. Show full subject IDs for missing,
-unavailable or repeated titles across the entire selection. A single disclosure reveals the remaining IDs.
-When showing an ID, pair it with the first two available work facts bound to the current entry and locale.
+actions in its phone menu. Review pairs each title with its current status. Compare names across the entire
+selection. For unavailable or repeated titles, show the first two available work facts bound to the current entry
+and locale. Add a short reference only if those facts still do not distinguish the selected works.
 Keep their supplied roles and date precision. Never fetch extra details or infer an edition or creator.
-A numbered range lets readers inspect five works at a time inside the same surface. Changing the range or
-revealing identities never narrows the targets or triggers another read. Review offers only status choices shared
+A numbered range lets readers inspect five works at a time inside the same surface. Changing the range never narrows the targets or triggers another read. Review offers only status choices shared
 by the selected profiles and explains when none are available. Review retains the selection and returns focus
 to the visible launcher in the same bar, including after a change in viewport width. A changed row identity,
 state, selection, session or route invalidates the review and suppresses focus restoration into a retired visit.
@@ -842,6 +845,12 @@ label shelf, exact assignment and label IDs. A changed binding or locale refuses
 replacement remains owned by the existing private-page lifetimes; context follows their currentness and links
 refuse activation from a retired visit. There is no delayed identifying-fact request that could revive an old Entry.
 An unavailable assignment keeps its tombstone in the title cell without a link.
+
+When moving label assignments, compare the visible shelf with the selection. For repeated titles, carry the
+first two current facts through review. If those also match, the shelf checkbox, review and result identify
+the same work with a compact Subject reference. Assignment details distinguish the selected assignment from
+the current source if their identities or revisions differ. Keep their exact values available for copying
+without changing which assignment Undo addresses.
 
 One existing FULL page supplies context: 20 personal rows by default, at most 100 raw rows, at most four released
 properties and three values each per row, with at most four displayed values. Continuations repeat that bounded

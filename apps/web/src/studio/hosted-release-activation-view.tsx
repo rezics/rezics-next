@@ -1,3 +1,4 @@
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { ResourceDetails } from '../resource-details';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,7 +13,6 @@ import { HostedReleaseComparisonView } from './hosted-release-comparison-view';
 import type { HostedReleaseActivationVisit } from './hosted-release-activation';
 
 const control = 'ui-control text-start';
-const valueStyle = 'min-w-0 break-all text-sm';
 
 /** Composes inside preparation's existing workspace; no nested page, modal or additional private locator. */
 export function HostedReleaseActivationView({
@@ -61,20 +61,20 @@ export function HostedReleaseActivationView({
     empty: copy.empty,
     verified: copy.verified,
   }[state.readback];
-  const rows: [string, string][] = [
+  const rows: [string, string | null][] = [
     [preparation.draft, review.sourceRevisionId],
-    [copy.previous, review.expectedPublicationId ?? preparation.absent],
-    [preparation.stage, review.stageId],
+    [copy.previous, review.expectedPublicationId],
   ];
-  const references = [
+  const references: [string, string][] = [
+    [preparation.stage, review.stageId],
     [preparation.catalogue, review.catalogueId],
     [copy.candidateId, review.candidateId],
     [copy.generation, review.candidateGenerationId],
   ];
   if (progress) references.push([copy.pass, progress.passId]);
   if (receipt) rows.push([copy.receipt, receipt.publicationId!]);
-  if (state.observedPublicationId !== undefined)
-    rows.push([copy.observation, state.observedPublicationId ?? preparation.absent]);
+  if (state.observedPublicationId !== undefined) rows.push([copy.observation, state.observedPublicationId]);
+  const peers = rows.flatMap(([, value]) => (value ? [value] : []));
   const counts: [string, string][] = [
     [preparation.candidate, review.placementCount],
     [preparation.chapters, review.chapterCount],
@@ -94,13 +94,21 @@ export function HostedReleaseActivationView({
         <h2 className="max-w-prose break-words text-balance text-2xl font-semibold">{review.title}</h2>
         {state.comparison ? <p className="max-w-prose">{releaseSelectionCopy[locale].languageScope}</p> : null}
       </header>
-      <dl className="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt>{label}</dt>
-            <dd className={valueStyle}>{value}</dd>
-          </div>
-        ))}
+      <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2 text-sm">
+        {rows
+          .filter(([label, value]) => label !== copy.observation || value !== receipt?.publicationId)
+          .map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="studio-help">{label}</dt>
+              <dd>
+                {value ? (
+                  <ResourceIdentifier value={value} label={label} peers={peers} locale={locale} />
+                ) : (
+                  preparation.absent
+                )}
+              </dd>
+            </div>
+          ))}
       </dl>
       <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
         {counts.map(([label, value]) => (
@@ -116,12 +124,9 @@ export function HostedReleaseActivationView({
         className="studio-technical"
       >
         <dl>
-          {references.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
+          {[...rows, ...references].map(([label, value]) =>
+            value ? <IdentifierDetail key={label} label={label} value={value} locale={locale} /> : null,
+          )}
         </dl>
       </ResourceDetails>
       {state.comparison ? (

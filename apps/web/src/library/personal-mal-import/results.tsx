@@ -1,6 +1,12 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
-import { ImportDetails, ImportEmpty, ImportReturn, ImportTarget } from '../personal-list-import/presentation';
+import {
+  ImportLabelReferences,
+  ImportDetails,
+  ImportEmpty,
+  ImportReturn,
+  ImportTarget,
+} from '../personal-list-import/presentation';
 import { m } from '../../paraglide/messages.js';
 import type { SourceAdmissionOutcome } from '../rich-private-entry/admission';
 import { ImportSourceEvidence, ImportSourceOutcome } from '../rich-private-entry/source-confirm';
@@ -85,11 +91,13 @@ function Outcome({
         <ul className="h-auto space-y-2 [overflow-wrap:anywhere]" aria-label={m.library_mal_label_results()}>
           {outcome.labels.map((label) => (
             <li key={label.value}>
-              #{label.value}: {malLabelOutcomeStatus(label.status)}
+              {row?.tagEvidence?.values.find((source) => source.index === label.value)?.value ?? '#' + label.value} ·{' '}
+              {malLabelOutcomeStatus(label.status)}
               {label.reason ? ` · ${label.reason}` : null}
-              <p>
-                {label.labelId} · {label.assignment?.id} · {label.assignment?.revision}
-              </p>
+              <ImportLabelReferences
+                label={label.labelId ? { id: label.labelId } : null}
+                assignment={label.assignment}
+              />
             </li>
           ))}
         </ul>

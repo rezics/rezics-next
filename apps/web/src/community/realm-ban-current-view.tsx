@@ -4,7 +4,7 @@ import { localizeHref } from '../paraglide/runtime.js';
 import { normalizeRealmBanTargetHandle } from './realm-ban-target';
 import { realmBanEpisodeForUnban } from './realm-ban-current';
 import type { InstalledRealmBanPage, RealmBanRow } from './realm-bans';
-import { ManagementField, ManagementReference } from './members/management-ui';
+import { ManagementField } from './members/management-ui';
 
 export const realmBanActionClass = 'ui-control';
 
@@ -24,11 +24,7 @@ export function RealmBanIdentity({
   peers?: readonly string[];
   exact?: boolean;
 }) {
-  const reference = exact ? (
-    <ManagementReference>{accountId}</ManagementReference>
-  ) : (
-    <ResourceIdentifier value={accountId} peers={peers} />
-  );
+  const reference = <ResourceIdentifier value={accountId} label={m.realm_bans_details_account()} peers={peers} />;
   if (!identity || identity.accountId !== accountId || identity.state !== 'available')
     return (
       <span className="min-w-0 [overflow-wrap:anywhere]">
@@ -55,7 +51,7 @@ export function RealmBanIdentity({
       {identity.handle && identity.label !== `@${identity.handle}` ? (
         <bdi className="text-sm text-muted-foreground">@{identity.handle}</bdi>
       ) : null}
-      {reference}
+      {(!identity.handle || exact) && reference}
     </span>
   );
 }

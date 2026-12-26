@@ -114,9 +114,15 @@ export function RealmClaimStatusView({
                 <bdi>{state.read.realmTitle}</bdi>
               </a>
             ) : (
-              m.realm_review_realm()
-            )}{' '}
-            <ResourceIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
+              <>
+                <span>{m.realm_resource_label()}</span>
+                <ResourceIdentifier
+                  label={m.realm_resource_label()}
+                  value={receipt.realmId}
+                  peers={[receipt.requestId]}
+                />
+              </>
+            )}
           </div>
         )}
       </header>
@@ -177,14 +183,10 @@ export function RealmClaimStatusView({
           {confirming && receipt ? (
             <div id={`${id}-withdraw`} className="space-y-2">
               <p>{m.realm_claim_withdraw_confirmation()}</p>
-              <dl className="grid gap-2 sm:grid-cols-2">
-                <ManagementField label={m.realm_review_realm()}>
-                  <ManagementReference>{receipt.realmId}</ManagementReference>
-                </ManagementField>
-                <ManagementField label={m.realm_claim_reference()}>
-                  <ManagementReference>{receipt.requestId}</ManagementReference>
-                </ManagementField>
-              </dl>
+              {state.read.kind === 'ready' && state.read.realmTitle && (
+                <bdi className="font-medium">{state.read.realmTitle}</bdi>
+              )}
+              <ManagementReference label={m.realm_claim_reference()}>{receipt.requestId}</ManagementReference>
             </div>
           ) : null}
           {uncertain && receipt ? <p role="status">{m.realm_claim_withdraw_uncertain()}</p> : null}
@@ -259,12 +261,16 @@ export function RealmClaimStatusView({
               <div className="min-w-0 space-y-1">
                 <dt className="text-xs font-medium text-muted-foreground">{m.realm_claim_reference()}</dt>
                 <dd>
-                  <ManagementReference>{receipt.requestId}</ManagementReference>
+                  <ManagementReference full label={m.realm_claim_reference()}>
+                    {receipt.requestId}
+                  </ManagementReference>
                 </dd>
                 <dd className="leading-relaxed text-muted-foreground">{m.rwclaimvisit_reference_help()}</dd>
               </div>
               <ManagementField label={m.realm_review_realm()}>
-                <ManagementReference>{receipt.realmId}</ManagementReference>
+                <ManagementReference full label={m.realm_resource_label()}>
+                  {receipt.realmId}
+                </ManagementReference>
               </ManagementField>
             </ManagementReferences>
           </div>

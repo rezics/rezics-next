@@ -1,55 +1,19 @@
-import { Discussions } from '../discussions';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { SavedClip } from './saved';
 import { searchTerm, type Clipping } from '@rezics/web-clipper';
 import { useCapture } from './services';
 import type { Candidate } from './lookup';
 import { Related } from './related';
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// The Web publication composer admits only the current Subject and Realm ID versions.
-const publicationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const globalPlace = '00000000-0000-8000-8000-000000000000';
-
-function resource(value: string, webOrigin: string, route: 'subjects' | 'realms') {
-  const input = value.trim();
-  if (uuid.test(input)) return input.toLowerCase();
-  try {
-    const url = new URL(input);
-    const [, locale, kind, id] = url.pathname.split('/');
-    if (url.origin === webOrigin && !url.username && !url.password && locale && kind === route && id && uuid.test(id))
-      return id.toLowerCase();
-  } catch {
-    return;
-  }
-}
-
-export function Open({ href, children }: { href: string; children: string }) {
-  return (
-    <a
-      className={buttonVariants({ size: 'sm', variant: 'outline', className: 'clip-open' })}
-      href={href}
-      rel="noreferrer noopener"
-      target="_blank"
-    >
-      {children}
-      <ArrowUpRight aria-hidden />
-    </a>
-  );
-}
+import { uuid, publicationId } from './lookup';
+import { Choices, Open, Reference, resource } from './choice';
+import { DiscussionDestination } from './discussion-destination';
 
 function Destinations({ origin, id, clip }: { origin: string; id: string; clip?: SavedClip }) {
-  const [realm, setRealm] = useState('');
-  const realmId = resource(realm, origin, 'realms');
-  const place = !realm.trim()
-    ? globalPlace
-    : realmId && publicationId.test(realmId) && realmId !== globalPlace
-      ? realmId
-      : undefined;
   const subject = origin + '/en/subjects/' + id;
   return (
     <section className="stack">
@@ -60,32 +24,11 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
         <Open href={origin + '/en/library/entries/' + id}>Open Library entry</Open>
       </div>
       <NativeDisclosure label="Discuss this Subject">
-        <div className="stack">
-          <label className="field">
-            Realm link or ID
-            <Input
-              value={realm}
-              maxLength={2048}
-              placeholder="Leave empty for the general forum"
-              onChange={(e) => setRealm(e.currentTarget.value)}
-            />
-          </label>
-          <div className="row">
-            <Open href={origin + '/en/realms'}>Browse Realms</Open>
-            {place && publicationId.test(id) ? (
-              <Open href={subject + '/publish/' + place + '/discussion'}>Open composer</Open>
-            ) : (
-              <p role="status">
-                {publicationId.test(id)
-                  ? 'Enter a REZICS Realm link or ID.'
-                  : 'Open this Subject to check available discussions.'}
-              </p>
-            )}
-          </div>
-          {place && publicationId.test(id) && (
-            <Discussions key={id + place} web={origin} subject={id} place={place} clip={clip} />
-          )}
-        </div>
+        {publicationId.test(id) ? (
+          <DiscussionDestination key={id} origin={origin} id={id} clip={clip} />
+        ) : (
+          <p>Open this Subject to check available discussions.</p>
+        )}
       </NativeDisclosure>
       <p className="clip-subtle">
         {clip
@@ -105,12 +48,11 @@ export function Subjects({
   webOrigin: string;
   clip?: SavedClip;
   pendingLink?: boolean;
-  setId?: (id: string, hint?: string) => void;
+  setId?: (id: string, hint?: string, tie?: boolean) => void;
 }) {
-  const { readPage, search } = useCapture();
+  const { readPage, search, choices } = useCapture();
   const [query, setQuery] = useState<string>();
-  const [input, setInput] = useState(() => (clip ? (resource(clip.url, webOrigin, 'subjects') ?? '') : ''));
-  const [selected, select] = useState<{ id: string; hint?: string }>();
+  const [selected, select] = useState<{ id: string; hint?: string; tie?: boolean }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const [matches, setMatches] = useState<Candidate[]>([]);
@@ -120,6 +62,7 @@ export function Subjects({
   useEffect(() => () => pending.current?.abort(), []);
   const chosen = clip?.subjectId ?? selected?.id ?? '';
   const hint = clip?.subjectHint ?? selected?.hint;
+  const tie = clip?.subjectTie ?? selected?.tie;
   const previous = useRef(chosen);
   useLayoutEffect(() => {
     if (previous.current === chosen) return;
@@ -129,18 +72,20 @@ export function Subjects({
     next?.scrollIntoView({ block: 'center' });
   }, [chosen]);
 
-  function assign(id: string, hint?: string) {
+  function assign(id: string, hint?: string, tie?: boolean) {
     pending.current?.abort();
     setBusy(false);
-    if (setId) setId(id, hint);
-    else select({ id, hint });
+    if (setId) setId(id, hint, tie);
+    else select({ id, hint, tie });
   }
   const [page, setPage] = useState<Clipping>();
   const source = clip ?? page;
+  const sourceId = source ? resource(source.url, webOrigin, 'subjects')?.id : undefined;
   const text = query ?? (source && searchTerm(new URL(source.url))) ?? source?.title ?? '';
   const term = text.trim();
-  const valid = !!term && [...term].length <= 64;
-  const pasted = resource(input, webOrigin, 'subjects');
+  const pasted = resource(term, webOrigin, 'subjects')?.id;
+  const link = /^(?:[a-z][a-z0-9+.-]*:\/\/|\/|https?:|file:|data:|javascript:)/i.test(term);
+  const valid = !!pasted || (!!term && !link && [...term].length <= 64);
   function changeQuery(value: string) {
     pending.current?.abort();
     setQuery(value);
@@ -177,10 +122,15 @@ export function Subjects({
     setMatches([]);
     setNotice('');
     try {
-      const result = await search(new URL(webOrigin), term, controller.signal);
+      const result = pasted
+        ? (await choices(new URL(webOrigin), { subject: pasted }, controller.signal))?.choices
+        : await search(new URL(webOrigin), term, controller.signal);
       if (controller.signal.aborted) return;
       if (!result) setNotice('Site access is off. Retry to allow it or open Search.');
-      else if (!result.length) setNotice('No suggestions. Check spelling or paste a Subject link.');
+      else if (!result.length)
+        setNotice(
+          pasted ? 'No public match for this Subject.' : 'No suggestions. Check spelling or paste a Subject link.',
+        );
       else setMatches(result);
     } catch {
       if (!controller.signal.aborted)
@@ -190,19 +140,12 @@ export function Subjects({
     }
   }
 
-  function description(item: Candidate) {
-    const ambiguous = matches.some(
-      (other) => other.id !== item.id && other.label === item.label && other.details === item.details,
-    );
-    return [item.details, (!item.details || ambiguous) && item.id].filter(Boolean).join(' · ');
-  }
-
   if (uuid.test(chosen))
     return (
       <section className="stack">
         <div className="row justify-between">
           <h3 className="min-w-0 flex-1" ref={heading} tabIndex={-1} dir="auto">
-            {hint || chosen}
+            {hint || 'Subject'} {(!hint || tie) && <Reference id={chosen} label="Subject" />}
           </h3>
           <Button variant="ghost" size="sm" onClick={() => assign('')}>
             {clip ? 'Unlink' : 'Change'}
@@ -220,10 +163,15 @@ export function Subjects({
           Use this page
         </Button>
       )}
-      {source && (source.identifiers.length > 0 || !!source.quote) && (
+      {source && (source.identifiers.length > 0 || !!source.quote || sourceId) && (
         <div className="stack">
           <p className="clip-subtle">Choose a clue to use as the query.</p>
           <div className="row">
+            {sourceId && (
+              <Button size="sm" variant="outline" onClick={() => changeQuery(webOrigin + '/en/subjects/' + sourceId)}>
+                Use Subject link
+              </Button>
+            )}
             {source.quote && [...source.quote.exact].length <= 64 && (
               <Button size="sm" variant="outline" onClick={() => changeQuery(source.quote!.exact)}>
                 Use passage
@@ -259,22 +207,26 @@ export function Subjects({
             type="search"
             ref={searchBox}
             value={text}
-            maxLength={512}
-            placeholder="Name or identifier"
+            maxLength={2048}
+            placeholder="Name, identifier or Subject link"
             onChange={(event) => changeQuery(event.currentTarget.value)}
           />
         </label>
         <p className="clip-subtle">
           {term && !valid
-            ? 'Shorten the query to 64 characters for suggestions.'
-            : 'Look up sends only this search to REZICS.'}
+            ? link
+              ? 'Use a Subject link from this REZICS site.'
+              : 'Shorten the query to 64 characters for suggestions.'
+            : pasted
+              ? 'Look up sends only the Subject reference to REZICS.'
+              : 'Look up sends only this search to REZICS.'}
         </p>
         <div className="row">
           <Button type="submit" size="sm" disabled={!valid || busy}>
             <Search aria-hidden />
             {busy ? 'Looking up…' : 'Look up'}
           </Button>
-          {term && (
+          {term && !pasted && !link && (
             <>
               <Open href={webOrigin + '/en/search?q=' + encodeURIComponent(term.toWellFormed())}>Search</Open>
               <Open href={'https://www.google.com/search?q=' + encodeURIComponent(term.toWellFormed())}>Google</Open>
@@ -286,46 +238,27 @@ export function Subjects({
       {!!matches.length && (
         <div className="stack">
           <p className="clip-subtle">Open a title to verify the work and edition.</p>
-          {matches.map((item) => (
-            <div className="clip-choice" key={item.id}>
-              <a href={webOrigin + '/en/subjects/' + item.id} target="_blank" rel="noreferrer noopener">
-                <strong>{item.label}</strong>
-                <span>{description(item)} ↗</span>
-              </a>
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={(clip ? 'Link ' : 'Choose ') + item.label + ' · ' + description(item)}
-                onClick={() => assign(item.id, item.label + ' · ' + description(item))}
-              >
-                {clip ? 'Link' : 'Choose'}
-              </Button>
-            </div>
-          ))}
+          <Choices
+            origin={webOrigin}
+            kind="Subject"
+            matches={matches}
+            action={clip ? 'Link' : 'Choose'}
+            choose={(item, tie) => assign(item.id, [item.label, item.details].filter(Boolean).join(' · '), tie)}
+          />
         </div>
       )}
+      {pasted && !matches.length && !busy && (
+        <NativeDisclosure label="Use a private or offline Subject">
+          <p className="clip-subtle">Verify the destination yourself before using a link without a public preview.</p>
+          <div className="row">
+            <Open href={webOrigin + '/en/subjects/' + pasted}>Verify Subject</Open>
+            <Button type="button" size="sm" onClick={() => assign(pasted)}>
+              {clip ? 'Link without preview' : 'Choose without preview'}
+            </Button>
+          </div>
+        </NativeDisclosure>
+      )}
       {term && <Related key={term} term={term} />}
-      <NativeDisclosure label="Use a Subject link or ID">
-        <div className="stack">
-          <Input
-            aria-label="Subject link or ID"
-            value={input}
-            maxLength={2048}
-            placeholder="Paste a REZICS Subject link"
-            onChange={(e) => setInput(e.currentTarget.value)}
-          />
-          {pasted ? (
-            <div className="row">
-              <Open href={webOrigin + '/en/subjects/' + pasted}>Verify</Open>
-              <Button size="sm" onClick={() => assign(pasted)}>
-                {clip ? 'Link Subject' : 'Choose Subject'}
-              </Button>
-            </div>
-          ) : (
-            input && <p role="status">Check the Subject address or ID.</p>
-          )}
-        </div>
-      </NativeDisclosure>
     </section>
   );
 }

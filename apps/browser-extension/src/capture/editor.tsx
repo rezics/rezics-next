@@ -1,3 +1,4 @@
+import { Open, Reference } from './choice';
 import { useRef, useState } from 'react';
 import { citation, markdown } from '@rezics/web-clipper';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -19,7 +20,7 @@ import { Check } from '../controls';
 import { useConversations } from '../conversation-services';
 import { useCapture } from './services';
 import type { SavedClip } from './saved';
-import { Subjects, Open } from './subjects';
+import { Subjects } from './subjects';
 
 export function Editor({
   initial,
@@ -240,10 +241,15 @@ export function Editor({
               webOrigin={webOrigin}
               clip={value}
               pendingLink={saved.subjectId !== value.subjectId}
-              setId={(subjectId, subjectHint) => change({ subjectId, subjectHint })}
+              setId={(subjectId, subjectHint, subjectTie) => change({ subjectId, subjectHint, subjectTie })}
             />
           </NativeDisclosure>
-          {value.subjectId && <small dir="auto">{value.subjectHint || value.subjectId}</small>}
+          {value.subjectId && (
+            <small dir="auto">
+              {value.subjectHint || 'Subject'}{' '}
+              {(!value.subjectHint || value.subjectTie) && <Reference id={value.subjectId} label="Subject" />}
+            </small>
+          )}
         </div>
         <label className="field">
           Private annotation

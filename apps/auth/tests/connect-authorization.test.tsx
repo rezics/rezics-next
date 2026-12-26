@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
 import { afterEach, expect, test } from 'bun:test';
 import { ConnectApproval } from '../src/connect-approval';
@@ -129,6 +130,8 @@ test('an edition preview separates the local title from the shared snapshot and 
     t.snapshot,
   ])
     expect(text()).toContain(value);
+  expect(host.querySelector('details')?.open).toBe(false);
+  expect(host.querySelector('details')?.textContent).toContain(subject_id);
   expect(text()).not.toContain(t.verifyPreview);
   expect(checkbox(readingLabel).getAttribute('aria-checked')).toBe('false');
   await tick(() => checkbox(readingLabel).click());
@@ -142,7 +145,7 @@ test('private preview verification is optional and returns to the original autho
     { reading_status: null },
     { reading: { subject_id, step_up: true } },
   );
-  expect(text()).toContain(subject_id);
+  expect(text()).toContain(shortenIdentifier(subject_id));
   const link = host.querySelector('a[href^="/step-up?"]')!;
   expect(link.textContent).toBe(t.verifyPreview);
   expect(link.getAttribute('href')).toBe(

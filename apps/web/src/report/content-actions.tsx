@@ -1036,18 +1036,19 @@ function ReportActionsVisit({
         </div>
       ) : null}
       {reportId && currentAuthority.session?.state === 'signed-in' && currentAuthority.session.subject ? (
-        <a
-          ref={receiptLink}
-          className="inline-flex min-h-11 min-w-0 max-w-44 flex-col justify-center text-sm wrap-anywhere"
-          aria-describedby={receiptDescription}
-          aria-label={m.reporter_status_view()}
-          href={localizeHref(`/moderation/reports/${reportId}`)}
-        >
-          <span className="underline underline-offset-4">{m.reporter_status_view()}</span>
+        <div className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2">
+          <a
+            ref={receiptLink}
+            className="ui-control inline-flex items-center text-sm underline underline-offset-4"
+            aria-describedby={receiptDescription}
+            href={localizeHref(`/moderation/reports/${reportId}`)}
+          >
+            {m.reporter_status_view()}
+          </a>
           <span id={receiptDescription}>
             <ReportMarker id={reportId} />
           </span>
-        </a>
+        </div>
       ) : null}
     </>
   );

@@ -1,3 +1,4 @@
+import { searchSubjectChoices } from '../subject/choice-search';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
@@ -6,7 +7,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
-import { contentSubjectPreset, searchContentSubjects } from '../threads/content-subject-search';
+import { contentSubjectPreset } from '../threads/content-subject-search';
 
 type Props = {
   subjectIds: readonly string[];
@@ -164,7 +165,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
         <EntityPicker
           multiple
           label={m.own_drafts_subjects({}, options)}
-          search={searchContentSubjects}
+          search={searchSubjectChoices}
           src={coverSrc}
           disabled={disabled}
           value={subjectIds.map((id, index) => {

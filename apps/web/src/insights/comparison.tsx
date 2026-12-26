@@ -1,4 +1,5 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon } from 'lucide-react';
@@ -25,12 +26,15 @@ function measureLabel(name: Measure) {
   return labels[name]();
 }
 
-function eventKey(event: Event) {
-  return event.kind + ':' + (event.kind === 'publication' ? event.revision.id : event.report.id);
+function eventId(event: Event) {
+  return event.kind === 'publication' ? event.revision.id : event.report.id;
 }
 
-function EventItem({ event, id, days }: { event: Event; id: string; days: Days }) {
-  const time = timestamp(event.at);
+function eventKey(event: Event) {
+  return event.kind + ':' + eventId(event);
+}
+
+function eventTitle(event: Event) {
   const eventName =
     event.kind === 'publication'
       ? event.revision.change === 'release'
@@ -41,8 +45,23 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
       : event.kind === 'filing'
         ? m.rw_insights_filing()
         : m.rw_insights_resolution();
-  const title =
-    event.kind === 'publication' ? eventName : eventName + ' · ' + workbenchTriageTargetKind(event.report.target);
+  return event.kind === 'publication' ? eventName : eventName + ' · ' + workbenchTriageTargetKind(event.report.target);
+}
+
+function EventItem({
+  event,
+  id,
+  days,
+  peers,
+}: {
+  event: Event;
+  id: string;
+  days: Days;
+  peers: readonly string[] | undefined;
+}) {
+  const time = timestamp(event.at);
+  const short = peers ? shortenIdentifier(eventId(event), peers) : null;
+  const title = eventTitle(event);
   const href =
     event.kind === 'publication'
       ? bookInsightsHref(days, id, event.revision.id)
@@ -57,12 +76,16 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
       visual={<EventMark name={series(event)} />}
       href={localizeHref(href)}
       primaryLinkDataSlot={eventKey(event)}
-      primaryLinkLabel={[action, title, time, event.kind === 'publication' ? event.revision.id : event.report.id].join(
-        ' · ',
-      )}
+      primaryLinkLabel={[action, title, time, short].filter(Boolean).join(' · ')}
       metadata={
         <>
           <time dateTime={event.at}>{time}</time>
+          {short && (
+            <>
+              {' '}
+              · <bdi>{short}</bdi>
+            </>
+          )}
           {event.kind !== 'publication' && (
             <>
               {' · '}
@@ -97,6 +120,7 @@ function EventExplorer({
   const [from, select] = useState<number | null>(visit?.selection?.day ?? null);
   const selected = summary.buckets.find((day) => day.from === from);
   const events = selected?.events ?? summary.events;
+  const peers = identityPeers(events, eventId, (event) => [eventTitle(event), timestamp(event.at)]);
   const range = selected ?? summary.period;
   return (
     <>
@@ -122,7 +146,13 @@ function EventExplorer({
         {events.length ? (
           <ul className="px-1" onClick={(event) => visit?.open(event, window, selected?.from ?? null)}>
             {events.map((event) => (
-              <EventItem key={eventKey(event)} event={event} id={activity.id} days={days} />
+              <EventItem
+                key={eventKey(event)}
+                event={event}
+                peers={peers.get(eventId(event))}
+                id={activity.id}
+                days={days}
+              />
             ))}
           </ul>
         ) : (

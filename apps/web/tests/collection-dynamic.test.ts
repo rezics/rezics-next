@@ -23,8 +23,11 @@ function renderToStaticMarkup(content: React.ReactNode) {
 const stamp = '2026-10-29T00:00:00.000Z';
 const locales = ['en', 'ja', 'zh-Hans'] as const;
 
-test('dynamic Collections use localized built-in titles, owner renames, and a neutral fallback', () => {
+test('Collections use localized built-in titles, owner renames, and a neutral fallback', () => {
   for (const locale of locales) {
+    expect(dynamicCollectionTitle({ builtinKind: 'favorites', title: null }, locale)).toBe(
+      m.favorites_heading({}, { locale }),
+    );
     expect(dynamicCollectionTitle({ builtinKind: 'everything', title: null }, locale)).toBe(
       m.library_dynamic_everything({}, { locale }),
     );

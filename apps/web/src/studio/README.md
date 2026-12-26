@@ -142,9 +142,11 @@ use the author's own manuscript and outline.
 
 Decision: native creation uses the installed shared rich editor and its admitted `DocumentSnapshot` from the first
 keystroke. Write and private preview retain one editor lifetime; pending or invalid snapshots cannot create or preview
-an older body. The destination disclosure names Global by default. Expanding it lets an author specify a different place ID.
-The summary repeats the chosen destination before the first save. A place ID does not establish board permissions. Licence,
-Subject IDs and media IDs keep native admission and live in labelled disclosures. Saving remains private and
+an older body. Global is the initial destination. Choose a Realm from the current account’s memberships or look one
+up by address, site link or exact reference. Choosing a destination pauses the first save until confirmed or canceled.
+The selected title and address stay with the submitted draft during replay. The native write checks publishing rights.
+Open **Licence and optional references** to select Subjects by title, link or reference. The first save includes
+image references from the structured body and any additional supplied media references. Saving remains private and
 publication requires its separate review. The first save and later edits use the same writing width. Actions keep the workspace's wrapping, focus and minimum
 touch-target styles.
 

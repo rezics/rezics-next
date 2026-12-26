@@ -1,3 +1,5 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ClientIdentifier } from './permission-identity';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
@@ -94,6 +96,10 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
           <ItemGroup className="auth-inventory-rows" aria-label={m.auth_inventory_clients_heading()}>
             {page.rows.map((row, index) => {
               const name = row.display_name?.trim() ? row.display_name : m.auth_inventory_unnamed();
+              const peers = page.rows.map((other) => other.client_id);
+              const ambiguous =
+                !row.display_name?.trim() ||
+                page.rows.some((other) => other !== row && other.display_name?.trim() === row.display_name?.trim());
               const expanded = review.expanded === row.client_id;
               const detailsId = `${id}-details-${index}`;
               return (
@@ -107,10 +113,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                             {row.disabled ? m.auth_owned_disabled() : m.auth_owned_enabled()}
                           </Badge>
                         </div>
-                        <div className="flex flex-wrap items-baseline gap-x-2">
-                          <span className="text-sm text-muted-foreground">{m.auth_owned_identifier()}</span>
-                          <code className="select-text font-mono text-sm wrap-anywhere">{row.client_id}</code>
-                        </div>
+                        {ambiguous && !expanded && <ClientIdentifier id={row.client_id} peers={peers} />}
                       </div>
                       <Button
                         type="button"
@@ -120,7 +123,11 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
                         data-owned-control={index}
                         aria-expanded={expanded}
                         aria-controls={detailsId}
-                        aria-label={m.auth_owned_details_for({ name, identifier: row.client_id })}
+                        aria-label={
+                          ambiguous
+                            ? m.auth_owned_details_for({ name, identifier: shortenIdentifier(row.client_id, peers) })
+                            : m.auth_owned_details() + ' · ' + name
+                        }
                         onClick={() => (expanded ? close(row.client_id, index) : review.toggle(row.client_id))}
                       >
                         {expanded ? m.auth_owned_close() : m.auth_owned_details()}

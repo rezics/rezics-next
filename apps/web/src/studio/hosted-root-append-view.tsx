@@ -1,3 +1,6 @@
+import { RevisionReference } from './version-reference';
+import { fullDateTime } from '../threads/byline-time';
+import { ExactVersionDetails } from './revisions';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -134,19 +137,25 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl px-4 py-8">
       <header className="studio-header">
-        <h1>{m.studio_root_append_heading({}, options)}</h1>
+        <h1>{visit.bookTitle || m.studio_root_append_heading({}, options)}</h1>
         <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
           {m.studio_root_append_return({}, options)}
         </a>
         <p className="studio-help max-w-prose">{m.studio_root_append_help({}, options)}</p>
       </header>
       <div className="studio-stack gap-8">
-        {phase !== 'next-edit' ? (
-          <p className="studio-help break-all">{m.studio_root_append_head({ revisionId: state.head }, options)}</p>
+        {phase !== 'next-edit' && !intent ? (
+          <p className="studio-help">
+            <RevisionReference message={m.studio_root_append_head} value={state.head} locale={options.locale} />
+          </p>
         ) : null}
         {state.receipt && phase !== 'acknowledged' ? (
           <p className="studio-help break-all">
-            {m.studio_draft_command_history({ revisionId: state.receipt.revisionId }, options)}
+            <RevisionReference
+              message={m.studio_draft_command_history}
+              value={state.receipt.revisionId}
+              locale={options.locale}
+            />
           </p>
         ) : null}
         <section
@@ -165,15 +174,8 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
           {selection ? (
             <>
               <h3>{selection.revision.title}</h3>
-              <time dateTime={selection.revision.savedAt}>{selection.revision.savedAt}</time>
-              <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
-                <dt>{m.studio_root_append_post({}, options)}</dt>
-                <dd>{selection.revision.exact.postId}</dd>
-                <dt>{m.studio_root_append_revision({}, options)}</dt>
-                <dd>{selection.revision.exact.revisionId}</dd>
-                <dt>{m.studio_root_append_digest({}, options)}</dt>
-                <dd>{selection.revision.exact.sha256}</dd>
-              </dl>
+              <time dateTime={selection.revision.savedAt}>{fullDateTime(selection.revision.savedAt, locale)}</time>
+              <ExactVersionDetails exact={selection.revision.exact} />
               <DocumentBody
                 renderExtension={previewBookAtlas}
                 document={selection.revision.body}
@@ -213,16 +215,25 @@ export function HostedRootAppendView({ visit, locale }: { visit: HostedRootAppen
             </h2>
             {intent ? (
               <p>
-                {m.studio_root_append_intent(
-                  { title: intent.request.body.title, revisionId: intent.request.body.expectedRevisionId },
-                  options,
-                )}
+                <RevisionReference
+                  value={intent.request.body.expectedRevisionId}
+                  locale={locale}
+                  message={({ revisionId }) =>
+                    m.studio_root_append_intent({ title: intent.request.body.title, revisionId }, options)
+                  }
+                />
               </p>
             ) : null}
             {state.phase === 'uncertain' ? <p role="alert">{m.studio_root_append_replay_help({}, options)}</p> : null}
             {state.phase === 'stale' ? <p role="alert">{m.studio_root_append_stale_help({}, options)}</p> : null}
             {state.phase === 'acknowledged' ? (
-              <p role="status">{m.studio_root_append_receipt({ revisionId: state.receipt!.revisionId }, options)}</p>
+              <p role="status">
+                <RevisionReference
+                  message={m.studio_root_append_receipt}
+                  value={state.receipt!.revisionId}
+                  locale={options.locale}
+                />
+              </p>
             ) : null}
             {phase === 'acknowledged' || phase === 'next-edit' ? (
               <p className="studio-help">{m.studio_draft_command_next_help({}, options)}</p>

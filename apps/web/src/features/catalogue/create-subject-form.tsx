@@ -1,5 +1,6 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
+import { IdentifierDetail } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
 import { CreateSubjectChoices } from './create-subject-choices';
@@ -926,10 +927,7 @@ function CreateSubjectFormLive({
     <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
       {(boundConcept || titleChoices) && typeMeaning}
       <dl className="flex min-w-0 flex-col gap-1 py-2">
-        <dt>{m.catalogue_creation_type_id({}, options)}</dt>
-        <dd>
-          <code className="select-all break-all">{type}</code>
-        </dd>
+        <IdentifierDetail label={m.catalogue_creation_type_id({}, options)} value={type} locale={locale} />
       </dl>
       {titleChoices && typeGuide}
     </ResourceDetails>

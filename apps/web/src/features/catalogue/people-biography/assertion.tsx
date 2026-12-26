@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useEffect, useState, type SyntheticEvent } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -11,11 +12,7 @@ import { PeopleBiographyOuterReturn, peopleBiographyAddress, peopleBiographyTarg
 import { peopleLabel, peopleOccupationConcept, type PeopleBiographyFact, type PeopleBiographyField } from './index';
 import type { FactsCurrent } from '../subject-facts';
 
-const control = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control justify-start text-start',
-  'underline',
-);
+const control = cn(buttonVariants({ variant: 'link' }), 'ui-control justify-start text-start', 'underline');
 
 type Part = PeopleBiographyFact['statement'] | PeopleBiographyFact['statement']['qualifiers'][number];
 
@@ -135,12 +132,7 @@ export function PeopleBiographyAssertion({
       <NativeDisclosureSummary className={control}>{m.value_why({}, o)}</NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-2">
         {field.kind === 'biography' && (
-          <div className="text-sm">
-            <dt className="text-muted-foreground">{m.catalogue_statement_id({}, o)}</dt>
-            <dd>
-              <code className="break-all">{fact.id}</code>
-            </dd>
-          </div>
+          <IdentifierDetail label={m.catalogue_statement_id({}, o)} value={fact.id} locale={locale} />
         )}
         <div>
           <dt lang={propertyLabel.lang ?? undefined} className="text-sm text-muted-foreground">

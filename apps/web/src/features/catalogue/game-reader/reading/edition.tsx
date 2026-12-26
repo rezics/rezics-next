@@ -1,3 +1,4 @@
+import { IdentifierDetail } from '../../../../resource-identifier';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -43,6 +44,7 @@ export function EditionInspection({
   }, [selection]);
   if (!current() || selection.page !== page || !page.editions.includes(row)) return null;
   const statement = row.assertion;
+  const releasedType = row.summary?.type ?? row.type;
   const related = Object.fromEntries(
     Object.entries(row.related ?? {}).map(([key, item]) => [
       key,
@@ -101,40 +103,23 @@ export function EditionInspection({
         </nav>
       ) : null}
       <dl className="grid min-w-0 gap-x-5 gap-y-3 border-y border-border py-3 text-sm sm:grid-cols-2">
-        <div className="min-w-0">
-          <dt className="font-medium">{m.game_reader_holder({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.subject}</code>
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">{m.game_reader_statement({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.statement}</code>
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">{m.statement_consent_relationship({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.property}</code>
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">{m.relation_target({}, o)}</dt>
-          <dd className="min-w-0">
-            {statement?.value.type === 'value' && typeof statement.value.content === 'string' ? (
-              <code className="break-all font-mono text-xs">{statement.value.content}</code>
-            ) : (
-              m.game_reader_assertion_unavailable({}, o)
-            )}
-          </dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">{m.game_reader_released_type({}, o)}</dt>
-          <dd className="min-w-0">
-            <code className="break-all font-mono text-xs">{row.summary?.type ?? row.type}</code>
-          </dd>
-        </div>
+        <IdentifierDetail label={m.game_reader_holder({}, o)} value={row.subject} locale={locale} />
+        <IdentifierDetail label={m.game_reader_statement({}, o)} value={row.statement} locale={locale} />
+        <IdentifierDetail label={m.statement_consent_relationship({}, o)} value={row.property} locale={locale} />
+        {statement?.value.type === 'value' && typeof statement.value.content === 'string' ? (
+          <IdentifierDetail label={m.relation_target({}, o)} value={statement.value.content} locale={locale} />
+        ) : (
+          <div>
+            <dt className="font-medium">{m.relation_target({}, o)}</dt>
+            <dd>{m.game_reader_assertion_unavailable({}, o)}</dd>
+          </div>
+        )}
+        {releasedType && (
+          <IdentifierDetail label={m.game_reader_released_type({}, o)} value={releasedType} locale={locale} />
+        )}
+        {statement && (
+          <IdentifierDetail label={m.value_proposal_release({}, o)} value={statement.rezics.release} locale={locale} />
+        )}
       </dl>
       {statement ? (
         <>
@@ -143,7 +128,14 @@ export function EditionInspection({
           </p>
           <h5 className="font-semibold">{m.subject_qualifiers({}, o)}</h5>
           {!statement.qualifiers.length ? <p>{m.game_reader_no_qualifiers({}, o)}</p> : null}
-          <GameEvidence statement={statement} page={page} related={related} locale={locale} link={Link} />
+          <GameEvidence
+            showRecord={false}
+            statement={statement}
+            page={page}
+            related={related}
+            locale={locale}
+            link={Link}
+          />
           {!statement.references.length ? <p>{m.game_reader_no_references({}, o)}</p> : null}
         </>
       ) : (
