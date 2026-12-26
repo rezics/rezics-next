@@ -1,6 +1,5 @@
-/** Proposed native ports; only the two pure helpers implement behavior. See listing-freshness-contract.md. */
-import type { Pool } from 'pg';
-import type { CommandEvent, CommandTransaction } from '../command/command.ts';
+/** Source and target vocabulary shared by native listing readers and outcome drivers. */
+import type { CommandEvent } from '../command/command.ts';
 
 export interface ListingStamp {
   readonly partition: number;
@@ -58,32 +57,3 @@ export type ListingApplyResult = {
   readonly projectionChanged: boolean;
   readonly events: readonly CommandEvent[];
 };
-
-/** Source producer hook, inside the Collection command before commit; never clears provenance. */
-export async function recordListingPublicHistory(
-  _tx: CommandTransaction,
-  _input: { collectionId: string; collectionRoute: number; publicBefore: boolean; publicAfter: boolean },
-): Promise<void> {
-  throw new Error('Listing public-history producer is not implemented');
-}
-
-/** readPartition and Collection/member truth use ONE authoritative RR client, released before return. */
-export async function observeListingSource(_pool: Pool, _key: ListingKey): Promise<ListingObservation> {
-  throw new Error('Listing source observation is not implemented');
-}
-
-/** Caller owns the subject runCommand; version, pair, aggregate and outbox commit together. */
-export async function applyListingObservation(
-  _tx: CommandTransaction,
-  _input: { targetRoute: number; observation: ListingObservation; time: string; transactionId: string },
-): Promise<ListingApplyResult> {
-  throw new Error('Monotonic listing apply is not implemented');
-}
-
-/** Purge must prove public history and source terminal zero before installing this fence. */
-export async function fenceListingSource(
-  _tx: CommandTransaction,
-  _input: { targetPartition: number; fence: ListingSourceFence; everPublic: true },
-): Promise<void> {
-  throw new Error('Listing source fence is not implemented');
-}
