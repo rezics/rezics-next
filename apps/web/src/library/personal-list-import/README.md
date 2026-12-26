@@ -26,8 +26,8 @@ On-demand provider acquisition through the CLI and the catalogue Source reader a
 
 ## Choosing and confirming a private import
 
-The [Goodreads and BookWyrm study](../../../../../docs/research/library-abstraction.md) of 2026-10-28 distinguishes
-reading status from personal shelves. The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md)
+The [Goodreads and BookWyrm study](../../../../../docs/research/membership-and-ownership/personal-libraries.md) of 2026-10-28 distinguishes
+reading status from personal shelves. The [2026-11-21 comparison](../../../../../docs/research/communities/responsibilities.md)
 records BookWyrm per-item retry and OpenRefine candidate judgments. Keep source evidence beside each decision.
 A shelf name alone never chooses an Edition or a reading state. Show an unresolved match, a preserved entry and
 a saved change as different outcomes.
@@ -57,7 +57,7 @@ review keeps the previous results and retries the same coordinate. A denied visi
   AniList and MyAnimeList where manual matching is admitted, including the independent AniList label review. VNDB reads the exact search selection. Goodreads
   offers only Editions from its preview.
 - `ImportRetainedUpload` opens a private handle independently of the file preview form. AniList and Bangumi preserve their handle admission. MyAnimeList retains its format check before loading the existing evidence.
-- `ImportJourney` and `ImportDetails` show the stage and disclose evidence. [Review page navigation](../personal-list-import.md#review-page-navigation)
+- `ImportJourney` and `ImportDetails` show the stage and disclose evidence. [Review page navigation](review-and-retry.md#review-page-navigation)
   uses `importReviewPages` for all five personal providers. `ImportPageNavigation` covers irregular windows.
   `ImportPageReadRecovery` retries the failed read.
 
@@ -100,5 +100,5 @@ on the shared Storybook and approved Web runner.
   field changes and submission stay with the editor. The import queue owns comparison, accept and reject.
 
 The [provider review contract](../../features/import-review/README.md) records official queue custody. The
-[Library Goal](../../../../../docs/goals/library.md) and [Imports Goal](../../../../../docs/goals/imports.md)
+[Library area](../../../../../docs/areas/library.md) and [Imports area](../../../../../docs/areas/imports.md)
 record native and release acceptance.

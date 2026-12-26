@@ -2,14 +2,14 @@
 
 This owner defines shared finite bounds and native growth measurement. Product operation costs remain in the owning
 module's Cost section. Library domain composition (contract, core, application, adapters and
-`composition/library.ts`) is recorded in [Library](src/library/README.md#module-layers-and-measured-boundary) and
-[Library performance](src/library/performance-contract.md). [Performance acceptance](../../docs/goals/performance.capabilities.md) owns scenarios; the
-[Performance Goal](../../docs/goals/performance.md) owns the outcome.
+`composition/library.ts`) is recorded in [Library](src/library/composition.md#module-layers-and-measured-boundary) and
+[Library performance](src/library/performance-contract.md). [Performance acceptance](../../docs/areas/performance.capabilities.md) owns scenarios; the
+[Performance area](../../docs/areas/performance.md) owns the outcome.
 
 ## Content publication source map
 
 The installed `GET /v1/publication-places/{placeId}/threads` route selects one discussion or review policy and
-uses Content's bounded candidate and disclosure readers. The [Content owner](src/content/README.md#realm-subject-discussion)
+uses Content's bounded candidate and disclosure readers. The [Content owner](src/content/discussions-contract.md#realm-subject-discussion)
 defines current admission. The [original Board source map](https://github.com/rezics/rezics-next/blob/1e1c663655e7855e89f40045567721808024bddf/services/kernel/performance-contract.md#content-board-source-map)
 records the historical route and harness. Its measurements do not qualify the current publication-place contract.
 
@@ -59,8 +59,10 @@ fanout 1/8/64 keeps indexed equality deletes. Variable families grow independent
 families stay one row and vary admitted bytes on harness scales 1/8/64 mapped to 1,024/8,192/65,536; mixed-maximum
 and sparse/deep selected identities grow unrelated workflow/payload history at 64/512/4096. Nested FK work is four
 engine statements inside status delete. Measured nonempty batches are five application statements plus two control;
-owned inventory is read after capture. Installed `retireWorkflow` uses unlimited `withDbRetry`; finite invocation
-stays open with Accounts SDK owner e18b. Bound revision
+owned inventory is read after capture. The [Auth SDK adapter](../auth/src/sdk-retirement-fence.ts)
+calls `retireWorkflow(id, invocation)` with the original deadline and dispatch budget. Verify the
+[retention outcome](../../docs/areas/performance/lifecycle.md#auth-workflow-retention) separately.
+Bound revision
 `e06e70f8c26d1f3175633ca1ecf08507f0ccd5b0` passed empty 0/1, short 90/5+2, full/backlog 107304/5+2, operations fanout
 90/160/720, sweep 41868/10+4; selector Index Only Scan; background 0. This complete outcome distinguishes those
 already-passing series from the family/byte/mixed/sparse cascade proof. Folded notice envelopes and walk occupancy
@@ -88,7 +90,7 @@ and architecture acceptance remain the later capability repair.
 ## Rating identity repair
 
 Decision: Rating identity-repair Cost is `src/rating/identity-repair-bounds.ts` plus the Cost subsections in
-[Rating](src/rating/README.md#cost-identity-repair-commit). Ordinary installed commands bind Semantic
+[Rating](src/rating/docs/identity-repair.md#cost-identity-repair-commit). Ordinary installed commands bind Semantic
 `createIdentityRatingRepairProducer` through `installIdentityRatingRepairProducer` and
 `createInstalledIdentityRepairCommands`; omitting the producer on the command factory remains the unavailable
 seam. Anchors: 64-vote pages, 100 capped memberships, three counted writes per vote, eight continuation events,
@@ -121,7 +123,7 @@ deterministically, and aliases are explicit. A declaration describes admissible 
 
 Count application-visible SQL, authorization and native work. Invisible database-engine MVCC housekeeping is outside
 the application growth claim. A failed or unavailable native run is neither denial nor a product pass. Keep root,
-module and native evidence distinct; use [verification](../../docs/development/verification.md#native-growth-evidence)
+module and native evidence distinct; use [verification](../../docs/development/checks/native-growth.md#native-growth-evidence)
 for evidence handling and check placement.
 
 Library follow create/list/remove growth remains the existing personal-writes, personal-reads, follows,
@@ -210,7 +212,7 @@ Growth checks support `step` and `series` rules. `series` is the default; `check
 configuration error. The only checks that use step by default are in `test/support/growth-baseline.ts`; each entry must
 match a name declared directly on a `checkGrowth` call in its repository-relative test file. Finite generated names
 from literal loop axes and literal conditional choices are recognized without running the fixture. Each entry records
-the check and triage reason. When a baselined check is renamed, update its existing entry to its new declared name.
+the check and the remaining reason for an exception. When a baselined check is renamed, update its existing entry to its new declared name.
 The list may only shrink, and new checks are never added. A listed check may not set `rule`
 explicitly. When rows, blocks and statements all pass the series rule, the
 harness fails with instructions to delete the entry. Owners remove an entry in the same change that fixes the fixture or
@@ -229,7 +231,7 @@ inside aborted attempts do not count as successful work. Byte metrics have no pe
 byte violations remain inconclusive; incomplete attribution is explained in `GROWTH_REVIEW`. Every inconclusive
 verdict is in the report's `verdicts` and in one `GROWTH_REVIEW` stderr line, which performance reviews; it never blocks
 the change under test. A cost that grows with data the operation does not need still fails. The series classifier and
-shadow verdict use calibrated uncertainty from `docs/research/growth-uncertainty-calibration.md`: rows allow max(22, 0%
+shadow verdict use the [calibrated uncertainty](../../docs/research/engineering/growth-calibration.md). Rows allow max(22, 0%
 of the median), blocks max(9, 3%), and statements are exact. `slack` applies only to the step rule; byte metrics keep
 their existing slack handling.
 
@@ -304,7 +306,7 @@ before those dictionaries are sorted or retained; undeclared diagnostic units wi
 The admitted name index is reused for slack membership, missing-unit checks and the report. A missing counted unit
 remains unreported.
 The harness provides `connections` as the number of distinct backend processes used by the operation when
-`includeBackends` is enabled. The filtered-list plan counts live in [Filtered lists](../../docs/filtered-lists.md#cost),
+`includeBackends` is enabled. The filtered-list plan counts live in [Filtered lists](../../docs/search/filtered-list-cost.md#cost),
 under Cost.
 Reylo freshness probes (statements selecting `fresh_table`, `fresh_column` and `fresh_type` with a catalog-only plan)
 remain counted as catalog statements. The harness adds one finite allowance per distinct non-catalog SQL text and
@@ -388,7 +390,7 @@ access-path requests require an explicit identity.
 Relation metadata lookups use parameterized measured identities in chunks of at most 128; unrelated catalog entries
 are not transferred.
 Injected planner statistics do not replace seeding: they change only a plan's estimates, while a growth check
-measures executed work (`docs/research/growth-check-plan-stability.md`).
+measures executed work.
 
 Every scale is measured on backends already seen in a warm-up or earlier measured repetition; a repetition that
 reaches a new backend is discarded as a warm-up up to four times per scale. If later runs still use new backends,
@@ -444,8 +446,7 @@ later unrelated snapshot on the same backend is a different token. The harness d
 caller's work. A fixture that writes during warm-up, `prepare`, or a direct capture settles after that write and immediately
 before the capture. Work captured inside `grow` is never settled. A fixture that measures outside `checkGrowth` calls
 the exported `settle` API instead of issuing a bare VACUUM: bare VACUUM neither waits for older snapshots nor verifies
-visibility
-([growth bare VACUUM sites](../../docs/research/growth-bare-vacuum-sites.md)).
+visibility.
 
 When a settle fails, moving table counters classify a concurrent writer, which the check must stop outside the
 operation under the background-statements decision; static counters with a newer `backend_xmin` classify a snapshot

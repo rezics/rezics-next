@@ -4,7 +4,7 @@
 non-negative safe integer. Values carry no dispatch authority. A returned declaration or boolean does not authorize
 an API call or complete a business operation.
 
-[Performance](../../docs/goals/performance.md#ownership) owns where a product path must declare work and what each
+[Performance](../../docs/areas/performance.md#ownership) owns where a product path must declare work and what each
 axis counts. This package checks completeness and composes the numbers.
 
 ## Import

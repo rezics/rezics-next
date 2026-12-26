@@ -225,13 +225,6 @@ The protected Realm rank growth fixture remains a native integration acceptance.
 question identity before the prior generation and prove the complete index prefix above; selected-question reads,
 their transaction controls and the standard question's provenance must be counted separately from admitted custom
 question evidence. The installed `public_figure_realm_rank` publication trigger remains the score writer.
-The controller's worker policy defers native and broader acceptance checks until integration; this derivation is a
-source bound for Performance review, not a measured growth result.
-
-Independent Semantic producer handoff: `readSubjectKeyPage({ partition, epoch, after, through, inputLimit }, context)`
-in `semantic/subject-source-key-pages.ts` unconditionally returns `{ status: 'unavailable', reason: 'source_pending' }`
-at the supplied source revision, even for a stable eligible home. Semantic owns a complete fixed-cut key traversal
-and its native change bridge; current canonical pages cannot certify an older cut. The first writable paths are
-that module and its `subject-source-key-pages-owner.sql` / `subject-source-key-pages-read.sql` statements. Delivering
-actual progress/complete key pages at the requested epoch/cut unlocks the existing Search rebuild consumer. This
-is a separate producer outcome, not a request for additional proof or a larger candidate allowance.
+This derivation is a source bound. Measure the production plan before accepting the growth claim.
+See [Search order and evidence](docs/realm-order.md#search-order-and-evidence) and
+[Search traversal](../search/realm-rating-native.md) for the complete page contract.

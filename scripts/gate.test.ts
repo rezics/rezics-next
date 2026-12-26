@@ -161,9 +161,6 @@ if (script.includes('REMOTE_CHECK_RETURNS')) {
           failingFiles: code === 0 ? [] : ['test/remote-' + group + '.test.ts'],
           loadSensitiveTests: [],
         })),
-        ...(requested.includes('tools/goal/scripts/gate.ts')
-          ? { controlPlane: { passed: code === 0, durationSeconds: 0.5, host: address.includes('@b.') ? 'b' : 'c' } }
-          : {}),
       };
       const resultFile = returnsDir + '/' + resultPath;
       mkdirSync(resultFile.slice(0, resultFile.lastIndexOf('/')), { recursive: true });
@@ -283,8 +280,6 @@ if (args[0] === 'install') {
     process.exit(1);
   }
   console.log(workspace === 'a-plain' ? '(pass) timeout test passed alone [1ms]' : 'runner workspace complete');
-} else if (args[0] === 'tools/goal/scripts/gate.ts') {
-  log({ kind: 'control-gate' });
 }
 `;
 
@@ -405,7 +400,7 @@ function fixtureWorkspace(cwd: string, directory: string, name: string, check = 
 
 function candidateCheckout(dir: string): string {
   const cwd = join(dir, 'checkout');
-  // Equal default durations give the full gate one workspace per group and put the control plane in group zero.
+  // Equal default durations give the full gate one workspace per group.
   fixtureWorkspace(cwd, 'apps/a-plain', '@fixture/plain');
   fixtureWorkspace(cwd, 'packages/b-runner', '@fixture/runner');
   writeFileSync(join(cwd, 'package.json'), JSON.stringify({ packageManager: `bun@${Bun.version}` }));
@@ -476,18 +471,14 @@ test('with KERNEL_CHECK_REMOTE the gate runs two workspace groups on check hosts
   expect(scripts.every((script) => script.includes('KERNEL_CHECK_ON_REMOTE=1'))).toBe(true);
   expect(scripts.every((script) => script.includes('GATE_CONCURRENCY=3'))).toBe(true);
   expect(scripts.every((script) => script.includes('--workspaces'))).toBe(true);
-  expect(scripts.some((script) => script.includes('tools/goal/scripts/gate.ts'))).toBe(true);
-  expect(scripts.find((script) => script.includes('tools/goal/scripts/gate.ts'))).toContain('GATE_GROUP_INDEX=0');
   const merged = JSON.parse(readFileSync(env.GATE_RESULT_FILE!, 'utf8')) as {
     workspaces: Array<{ directory: string; host: string; passed: boolean }>;
-    controlPlane: { passed: boolean; host: string };
   };
   const expectedWorkspaces = scripts.flatMap(selectedWorkspaceDirectories).sort();
   expect(merged.workspaces.map((workspace) => workspace.directory)).toEqual(expectedWorkspaces);
   const failedOutcomes = merged.workspaces.filter((workspace) => failedGroupWorkspaces.includes(workspace.directory));
   expect(failedOutcomes.map((workspace) => workspace.directory)).toEqual(failedGroupWorkspaces);
   expect(failedOutcomes.every((workspace) => !workspace.passed)).toBe(true);
-  expect(merged.controlPlane).toEqual({ passed: true, durationSeconds: 0.5, host: 'b' });
 });
 
 test('workspaces are grouped by measured duration, longest first', () => {
@@ -883,7 +874,7 @@ test('a transport failure is not replayed, and local load-induced reruns keep th
   expect(resultFile.workspaces[0]).toMatchObject({ directory: 'apps/a-plain', host: 'local' });
 });
 
-test('selected workspaces and control-plane inclusion are preserved on remote handoff despite local markers', async () => {
+test('selected workspaces are preserved on remote handoff despite local markers', async () => {
   const { env, events, dir } = scenario();
   const fixture = candidateCheckout(dir);
 
@@ -899,7 +890,7 @@ test('selected workspaces and control-plane inclusion are preserved on remote ha
       REZICS_STACK_SLOT: 'already-held',
     },
     fixture,
-    ['--workspaces', 'apps/a-plain', 'tools/goal/scripts/gate.ts'],
+    ['--workspaces', 'apps/a-plain'],
   );
 
   expect(result.code, result.stderr).toBe(0);
@@ -908,17 +899,12 @@ test('selected workspaces and control-plane inclusion are preserved on remote ha
   const scripts = events()
     .filter((event) => event.kind === 'run')
     .map((event) => event.script as string);
-  expect(scripts).toHaveLength(2);
+  expect(scripts).toHaveLength(1);
   const selectedScript = scripts.find((script) => script.includes('apps/a-plain'))!;
-  const controlScript = scripts.find((script) => script.includes('tools/goal/scripts/gate.ts'))!;
   expect(selectedScript).toContain('--workspaces');
   expect(selectedScript).not.toContain('packages/b-runner');
-  expect(selectedScript).not.toContain('tools/goal/scripts/gate.ts');
-  expect(controlScript).toContain('tools/goal/scripts/gate.ts');
-  expect(controlScript).not.toContain('packages/b-runner');
   const resultFile = JSON.parse(readFileSync(env.GATE_RESULT_FILE!, 'utf8')) as {
     workspaces: Array<{ directory: string }>;
-    controlPlane?: { passed: boolean };
   };
   expect(resultFile.workspaces).toEqual([
     {
@@ -931,32 +917,15 @@ test('selected workspaces and control-plane inclusion are preserved on remote ha
       loadSensitiveTests: [],
     },
   ]);
-  expect(resultFile.controlPlane).toMatchObject({ passed: true });
 });
 
-test('a selected remote workspace does not gain the full gate or control plane', async () => {
+test('an invalid selection cannot silently skip required work', async () => {
   const { env, events, dir } = scenario();
   const fixture = candidateCheckout(dir);
-
-  const result = await runGate({ ...env, FAKE_RESULT_WORKSPACE: 'apps/a-plain' }, fixture, [
-    '--workspaces',
-    'apps/a-plain',
-  ]);
-
-  expect(result.code, result.stderr).toBe(0);
-  const scripts = events()
-    .filter((event) => event.kind === 'run')
-    .map((event) => event.script as string);
-  expect(scripts).toHaveLength(1);
-  expect(scripts[0]).toContain('apps/a-plain');
-  expect(scripts[0]).not.toContain('packages/b-runner');
-  expect(scripts[0]).not.toContain('tools/goal/scripts/gate.ts');
-  const resultFile = JSON.parse(readFileSync(env.GATE_RESULT_FILE!, 'utf8')) as {
-    workspaces: Array<{ directory: string }>;
-    controlPlane?: { passed: boolean };
-  };
-  expect(resultFile.workspaces.map((workspace) => workspace.directory)).toEqual(['apps/a-plain']);
-  expect(resultFile).not.toHaveProperty('controlPlane');
+  const result = await runGate(env, fixture, ['--workspaces', 'apps/a-plain', 'tools/unknown']);
+  expect(result.code).not.toBe(0);
+  expect(result.stderr).toContain('Unknown workspace directory: tools/unknown');
+  expect(events().some((event) => event.kind === 'run')).toBe(false);
 });
 
 test('the gate asks for four slots per group and forwards concurrency only when set', async () => {

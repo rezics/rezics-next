@@ -1,10 +1,6 @@
 /**
- * Current-dev first-public journey walk for Performance. Runs inside `dev-stack.ts walk`.
- * Anonymous portions of mixed paths use real pages and kernel readback even when the importer
- * seed writes no `result.json`. Content ce33 integrated `ea7dc5fe59`: signed-in paths resume on a
- * stack that contains it. Issuer, JWKS, launcher and importer-seed failures are recorded causes;
- * this walk does not repair startup or seed transport. The 17-row report and its evidence stay under
- * `.temp/goal/performance/` and never record secrets.
+ * Measure entry points and selected controls on a walk stack. Keep first causes and both
+ * viewport observations local. Reaching a surface cannot qualify a complete product journey.
  */
 import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import {
@@ -20,7 +16,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
-import { capabilitiesTableMarkdown } from './first-public-journeys-table.ts';
+import { isCurrentDevWalk, journeyReportMarkdown } from './first-public-journeys-table.ts';
 import {
   FIRST_PUBLIC_JOURNEY_PATHS,
   type JourneyAuth,
@@ -29,17 +25,8 @@ import {
   type JourneyStatus,
 } from './first-public-journeys-paths.ts';
 
-export {
-  FIRST_PUBLIC_JOURNEY_PATHS,
-  type JourneyAuth,
-  type JourneyId,
-  type JourneyOwner,
-  type JourneyStatus,
-} from './first-public-journeys-paths.ts';
-export { CAPABILITIES_BEGIN, CAPABILITIES_END, capabilitiesTableMarkdown } from './first-public-journeys-table.ts';
-
 const root = resolve(import.meta.dir, '../../..');
-export const evidenceDir = join(root, '.temp/goal/performance');
+export const evidenceDir = join(root, '.temp/performance-walk');
 const seedResult = join(root, '.temp/cross-media-seed/result.json');
 const keysPath = join(root, '.temp/local-stack/keys.json');
 const phone = { width: 390, height: 844 };
@@ -254,7 +241,7 @@ async function writeWalkReport(
     hydration?: { ok: boolean; detail: string; elapsedMs: number };
   } = {},
 ): Promise<void> {
-  const section = capabilitiesTableMarkdown(source, base, results, { ...extras, devRevision });
+  const section = journeyReportMarkdown(source, base, results, { ...extras, devRevision });
   await writeFile(join(evidenceDir, 'first-public-journeys.md'), section);
 }
 
@@ -336,11 +323,8 @@ async function walkP01(ctx: WalkContext): Promise<unknown> {
   const savedStatus = await ctx.page.getByRole('status').count();
   const left = await gotoPage(ctx.page, `${ctx.stack.web}/en/library`);
   await gotoPage(ctx.page, opened.url);
-  const recovered = await ctx.page
-    .getByRole('textbox')
-    .first()
-    .inputValue()
-    .catch(() => '');
+  const recovered = await ctx.page.getByRole('textbox').first().inputValue();
+  if (recovered !== draft) throw new Error('Profile draft did not survive a return to Settings');
   return publicFields({
     opened: opened.url,
     filled,
@@ -369,7 +353,7 @@ async function walkP02(ctx: WalkContext): Promise<unknown> {
   if (!ctx.signIn.ok)
     throw unreached(`anonymous public profile reached ${anonymous.url}; save unreached: ${ctx.signIn.detail}`);
   const activity = await openSettings(ctx, 'public-activity');
-  const saved = await clickNamed(ctx.page, ['Save', 'Saved']).catch((error: Error) => error.message);
+  const saved = await clickNamed(ctx.page, ['Save', 'Saved']);
   const owner = await walkAnonymousProfile(ctx);
   return publicFields({ anonymous, activity: activity.url, saved, owner });
 }
@@ -460,21 +444,21 @@ async function walkP08(ctx: WalkContext): Promise<unknown> {
 
 async function walkP09(ctx: WalkContext): Promise<unknown> {
   const opened = await openSettings(ctx, 'notifications');
-  const saved = await clickNamed(ctx.page, ['Save', 'Saved']).catch((error: Error) => error.message);
-  const reset = await clickNamed(ctx.page, ['Reset']).catch((error: Error) => error.message);
+  const saved = await clickNamed(ctx.page, ['Save', 'Saved']);
+  const reset = await clickNamed(ctx.page, ['Reset']);
   return publicFields({ opened: opened.url, saved, reset });
 }
 
 async function walkP10(ctx: WalkContext): Promise<unknown> {
   const opened = await openSettings(ctx, 'reading');
-  const saved = await clickNamed(ctx.page, ['Save', 'Saved']).catch((error: Error) => error.message);
-  const reset = await clickNamed(ctx.page, ['Reset']).catch((error: Error) => error.message);
+  const saved = await clickNamed(ctx.page, ['Save', 'Saved']);
+  const reset = await clickNamed(ctx.page, ['Reset']);
   return publicFields({ opened: opened.url, saved, reset });
 }
 
 async function walkP11(ctx: WalkContext): Promise<unknown> {
   const opened = await openSettings(ctx, 'display');
-  const load = await clickNamed(ctx.page, ['Load', 'type']).catch((error: Error) => error.message);
+  const load = await clickNamed(ctx.page, ['Load', 'type']);
   return publicFields({ opened: opened.url, load });
 }
 
@@ -482,7 +466,7 @@ async function walkP12(ctx: WalkContext): Promise<unknown> {
   const opened = await openSettings(ctx, 'privacy');
   const row = ctx.page.getByRole('combobox').first();
   if ((await row.count()) === 0) throw unreached('Collection privacy inventory has no admitted row');
-  const saved = await clickNamed(ctx.page, ['Save', 'Saved']).catch((error: Error) => error.message);
+  const saved = await clickNamed(ctx.page, ['Save', 'Saved']);
   return publicFields({ opened: opened.url, saved });
 }
 
@@ -517,7 +501,8 @@ async function walkP14(ctx: WalkContext): Promise<unknown> {
   const frontier = ctx.page.url();
   await gotoPage(ctx.page, `${ctx.stack.web}/en/subjects/${ctx.seed.workId}`);
   const follow = ctx.page.getByRole('button', { name: /follow/i }).first();
-  if ((await follow.count()) > 0) await follow.click();
+  if ((await follow.count()) === 0) throw unreached('no follow action on the target');
+  await follow.click();
   await gotoPage(ctx.page, frontier);
   return publicFields({ following: following.url, frontier, target: ctx.seed.workId, returned: ctx.page.url() });
 }
@@ -529,14 +514,10 @@ async function walkP15(ctx: WalkContext): Promise<unknown> {
   await shellOk(ctx.page, 'en');
   const create = ctx.page.getByRole('button', { name: /create|add|new/i }).first();
   const name = `walk-label-${Date.now().toString(36)}`;
-  if ((await create.count()) > 0) {
-    await create.click();
-    await fillFirstTextbox(ctx.page, name).catch(() => undefined);
-    await clickNamed(ctx.page, ['Save', 'Create', 'Add']).catch(() => undefined);
-  }
-  const row = ctx.page.getByRole('link').filter({ hasText: /./ }).first();
-  if ((await row.count()) === 0 && (await create.count()) === 0)
-    throw unreached('label catalogue has neither a row nor a create control');
+  if ((await create.count()) === 0) throw unreached('no label create control');
+  await create.click();
+  await fillFirstTextbox(ctx.page, name);
+  await clickNamed(ctx.page, ['Save', 'Create', 'Add']);
   return publicFields({ labels: labels.url, name, create: await create.count() });
 }
 
@@ -611,21 +592,19 @@ const walkers: Record<JourneyId, (ctx: WalkContext) => Promise<unknown>> = {
   P17: walkP17,
 };
 
-function hourly(results: PathResult[]): void {
-  const passing = results.filter((row) => row.status === 'PASS').length;
-  const failing = results.filter((row) => row.status !== 'PASS');
+function logProgress(results: PathResult[]): void {
+  const observedCount = results.filter((row) => row.status === 'OBSERVED').length;
+  const failing = results.filter((row) => row.status !== 'OBSERVED');
   const slowest = failing.slice().sort((a, b) => b.elapsedMs - a.elapsedMs)[0];
   console.log(
-    `first-public-journeys: ${passing}/17` +
+    `first-public-journeys: ${observedCount}/17` +
       (slowest ? `; slowest failing ${slowest.id} ${slowest.elapsedMs}ms ${slowest.status}` : ''),
   );
 }
 
 export async function run(): Promise<PathResult[]> {
-  if (!walkAcceptanceId(process.env))
-    throw new Error(
-      'The first-public journey walk runs on a walk stack whose brief lists native and browser acceptance',
-    );
+  if (!walkAcceptanceId(process.env, 'native') || !walkAcceptanceId(process.env, 'browser'))
+    throw new Error('Use dev-stack.ts walk with native and browser acceptance');
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
   const source = await sourceRevision();
@@ -633,7 +612,7 @@ export async function run(): Promise<PathResult[]> {
     gitRevision(['rev-parse', 'dev']).catch(() => ''),
     gitRevision(['merge-base', 'HEAD', 'dev']).catch(() => ''),
   ]);
-  const sourceIsCurrentDev = source !== '' && devRevision !== '' && base !== '' && source === base;
+  const sourceIsCurrentDev = isCurrentDevWalk(source, base, devRevision);
   const results: PathResult[] = [];
   const began = performance.now();
   const failRest = (cause: string, persona = 'setup') => {
@@ -712,6 +691,8 @@ export async function run(): Promise<PathResult[]> {
     for (const path of FIRST_PUBLIC_JOURNEY_PATHS) {
       const started = performance.now();
       const walker = walkers[path.id];
+      let viewport: 'desktop' | 'phone' = 'desktop';
+      let desktopEvidence: unknown;
       try {
         if (path.auth === 'signed-in' && !admitted.ok) {
           results.push({
@@ -726,36 +707,30 @@ export async function run(): Promise<PathResult[]> {
             evidence: { cause: admitted.detail },
             firstWrong: admitted.detail,
           });
-          hourly(results);
+          logProgress(results);
           continue;
         }
-        const evidence = await walker(ctx);
-        let phoneEvidence: unknown = undefined;
-        if (path.auth !== 'signed-in' || admitted.ok) {
-          try {
-            phoneEvidence = await walker(phoneCtx);
-          } catch (error) {
-            phoneEvidence = { error: error instanceof Error ? error.message : String(error) };
-          }
-        }
+        desktopEvidence = await walker(ctx);
+        viewport = 'phone';
+        const phoneEvidence = await walker(phoneCtx);
         results.push({
           id: path.id,
           job: path.job,
           auth: path.auth,
           owner: path.owner,
-          status: sourceIsCurrentDev ? 'PASS' : 'FAIL',
+          status: sourceIsCurrentDev ? 'OBSERVED' : 'FAIL',
           persona: path.auth === 'signed-in' ? 'signed-in' : 'anonymous',
           elapsedMs: Math.round(performance.now() - started),
           source,
           evidence: {
-            desktop: evidence,
+            desktop: desktopEvidence,
             phone: phoneEvidence,
             ...(sourceIsCurrentDev ? {} : { currentDevGate: { devRevision, base } }),
           },
           ...(sourceIsCurrentDev
             ? {}
             : {
-                firstWrong: `candidate source ${source.slice(0, 10)} cannot pass current-dev rows; integrated dev is ${(devRevision || base).slice(0, 10) || 'unavailable'}`,
+                firstWrong: `candidate source ${source.slice(0, 10)} is outside current dev; integrated dev is ${(devRevision || base).slice(0, 10) || 'unavailable'}`,
               }),
         });
       } catch (error) {
@@ -770,11 +745,16 @@ export async function run(): Promise<PathResult[]> {
           persona: path.auth === 'signed-in' ? 'signed-in' : path.auth === 'mixed' ? 'anonymous' : 'signed-in',
           elapsedMs: Math.round(performance.now() - started),
           source,
-          evidence: { error: message, url: ctx.page.url() },
-          firstWrong: message,
+          evidence: {
+            desktop: desktopEvidence,
+            viewport,
+            error: message,
+            url: (viewport === 'phone' ? phoneCtx : ctx).page.url(),
+          },
+          firstWrong: `${viewport}: ${message}`,
         });
       }
-      hourly(results);
+      logProgress(results);
     }
   } catch (error) {
     failRest(error instanceof Error ? error.message : String(error));
@@ -789,7 +769,7 @@ export async function run(): Promise<PathResult[]> {
     seedElapsedMs,
     ...(hydration === undefined ? {} : { hydration }),
   });
-  hourly(results);
+  logProgress(results);
   return results;
 }
 
@@ -808,8 +788,8 @@ async function writeEvidence(
     hydration?: { ok: boolean; detail: string; elapsedMs: number };
   } = {},
 ): Promise<void> {
-  const passing = results.filter((row) => row.status === 'PASS').length;
-  const failing = results.filter((row) => row.status !== 'PASS');
+  const observedCount = results.filter((row) => row.status === 'OBSERVED').length;
+  const failing = results.filter((row) => row.status !== 'OBSERVED');
   const slowest = failing.slice().sort((a, b) => b.elapsedMs - a.elapsedMs)[0];
   await writeFile(
     join(evidenceDir, 'evidence.json'),
@@ -819,7 +799,7 @@ async function writeEvidence(
         devRevision,
         base,
         observedAt: new Date().toISOString(),
-        passing: `${passing}/17`,
+        observed: `${observedCount}/17`,
         slowestFailing: slowest
           ? { id: slowest.id, elapsedMs: slowest.elapsedMs, status: slowest.status, firstWrong: slowest.firstWrong }
           : null,
@@ -845,6 +825,7 @@ async function writeEvidence(
 
 if (import.meta.main) {
   const results = await run();
-  const failed = results.some((row) => row.status === 'FAIL');
+  const failed =
+    results.length !== FIRST_PUBLIC_JOURNEY_PATHS.length || results.some((row) => row.status !== 'OBSERVED');
   process.exit(failed ? 1 : 0);
 }

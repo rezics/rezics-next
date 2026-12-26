@@ -124,7 +124,7 @@ async function openOverview(page: Page, locale: string, subjectId: string, route
   return { discussion, path };
 }
 
-assert(walkAcceptanceId(process.env), 'Run through the controller-owned dev-stack.ts walk');
+assert(walkAcceptanceId(process.env), 'Use dev-stack.ts walk with a task ID and native or browser acceptance');
 await mkdir(evidence, { recursive: true });
 let stage = 'seed publication';
 try {

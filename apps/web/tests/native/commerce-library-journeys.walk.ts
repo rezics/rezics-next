@@ -35,7 +35,7 @@ import {
   summarizeWalk,
   type JourneyWalkRow,
   type WalkIdentities,
-} from '../../../../services/kernel/test/commerce/support/goal-journey-walk.ts';
+} from '../../../../services/kernel/test/commerce/support/commerce-library-journeys.ts';
 
 const root = resolve(import.meta.dir, '../../../..');
 const evidenceDir = join(root, '.temp/commerce-walk');

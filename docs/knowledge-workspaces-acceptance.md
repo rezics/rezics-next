@@ -228,7 +228,7 @@ access path or the explicit release capability; it must not be hidden behind a s
 
 ## Implementation order and handoffs
 
-These are outcome slices for supermanager scheduling, not task IDs or a second control plane. Each row includes the
+Use these journeys to plan independent work. Each includes the
 whole native path, failure cases and its smallest usable interface. Do not deliver the editor first against a mock
 that bypasses the unresolved publication/read authority.
 

@@ -7,7 +7,7 @@ import {
   captureResponse,
   collectApiCapture,
   selectApiCaptureJourneys,
-} from '../scripts/accounts-goal-walk.ts';
+} from '../scripts/accounts-journey-walk.ts';
 
 test('capture selects only original recovery, replacement and revocation and retains failed siblings independently', async () => {
   const directory = resolve(import.meta.dir, '../../../.temp', `capture-selection-${crypto.randomUUID()}`);
@@ -47,7 +47,7 @@ test('capture selects only original recovery, replacement and revocation and ret
     expect(await readFile(capture, 'utf8')).not.toContain('private');
     expect(await readFile(census, 'utf8')).toBe('complete nineteen-row census');
     expect(await readFile(visual, 'utf8')).toBe('visual owner evidence');
-    expect(API_CAPTURE_DIRECTORY).toBe('.temp/goal/accounts/post-seed-api-capture');
+    expect(API_CAPTURE_DIRECTORY).toBe('.temp/accounts/post-seed-api-capture');
     called.length = 0;
     const selected = selectApiCaptureJourneys(['--api-capture', '--journey=J10', '--journey=J04']);
     const focused = await collectApiCapture(operations, async () => {}, selected);

@@ -1,7 +1,7 @@
 # Native Realm rating Search
 
 `createRealmRatingNativeSource` in [realm-rating-native.ts](realm-rating-native.ts) is installed as
-`realmRatings` in [server.ts](../server.ts). The installation supplies the same configured
+`realmRatings` in [the server host](../server-host.ts). The installation supplies the same configured
 `rated.source` used by the outer Search reader. Its route fences, native relation capabilities
 and current Subject facts remain authoritative for predicate execution.
 

@@ -14,7 +14,7 @@ const { explainSubjectSources, readSubjectSources } = await import('../src/featu
 const { catalogueSourcesFixture, citationUrl, sourceDefinitions } =
   await import('../src/kernel/fake/catalogue-sources');
 
-const render = (result: SourcesResult) => {
+const render = (result: SourcesResult, routeFragment = '') => {
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/en'] }),
@@ -24,7 +24,7 @@ const render = (result: SourcesResult) => {
       client: new QueryClient(),
       children: createElement(RouterContextProvider, {
         router,
-        children: createElement(SubjectSourcesPage, { result, locale: 'en' }),
+        children: createElement(SubjectSourcesPage, { result, routeFragment, locale: 'en' }),
       }),
     }),
   );
@@ -66,7 +66,6 @@ test('Explain the currently selected subject facts and their sources through the
   expect(fixture.calls).toEqual([
     { path: `/v1/subjects/${fixture.id}`, authorization: null, session: 'sources-session' },
   ]);
-  expect(fixture.calls.some(({ path }) => /candidates|revisions|source-records/.test(path))).toBe(false);
   for (const kind of ['denied', 'invalid', 'conflict', 'unavailable'] as const) {
     const refused = catalogueSourcesFixture(kind);
     const failed = await readSubjectSources(refused.client, refused.id, 'en', sourceDefinitions);
@@ -93,7 +92,7 @@ test('selected values remain useful without citations or optional metadata, with
   const page = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
   const html = render({ kind: 'ready', page });
   expect(html).toContain('9780156012195');
-  expect(html).toContain('No citations were supplied for this selected value.');
+  expect(html).toContain(m.sources_no_citations({}, { locale: 'en' }));
   expect(html).toContain(m.sources_metadata_unavailable({}, { locale: 'en' }));
   expect(html).not.toContain('Wikidata contributors');
   const partial = catalogueSourcesFixture('partial-metadata');
@@ -164,6 +163,18 @@ test('only selected disclosed values and their reference parts are explained; hi
       ],
     },
   ];
+  // A cited work is a disclosed relationship. Its presence in the bibliography cannot support itself.
+  const target = crypto.randomUUID();
+  fixture.read.related[target] = { labels: { en: 'Related edition' } };
+  statements['schema:citation'] = [
+    {
+      ...current,
+      id: crypto.randomUUID(),
+      property: { id: 'schema:citation', data_type: 'wikibase-item' },
+      value: { type: 'value', content: target },
+      references: [],
+    },
+  ];
   const result = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
   const serialized = JSON.stringify(result);
   for (const secret of [
@@ -175,10 +186,22 @@ test('only selected disclosed values and their reference parts are explained; hi
     'spoiler-secret',
   ])
     expect(serialized).not.toContain(secret);
-  const html = render({ kind: 'ready', page: result });
+  const html = render({ kind: 'ready', page: result }, 'coverage');
+  expect(html).toContain(m.sources_coverage_cited({ cited: '3', total: '4' }, { locale: 'en' }));
   expect(html).toContain('Authored text');
   expect(html).toContain('9780156012195');
   expect(html).not.toContain('<img');
+});
+
+test('coverage stops before a partially counted value and leaves the complete facts readable', () => {
+  const page = explainSubjectSources(catalogueSourcesFixture().read, 'en', sourceDefinitions);
+  const isbn = page.fields[1]!.facts[0]!;
+  const part = isbn.citations[0]![0]!;
+  isbn.citations = [[part], Array(199).fill(part)];
+  const html = render({ kind: 'ready', page }, 'coverage');
+  expect(html).toContain(m.sources_coverage_limit({}, { locale: 'en' }));
+  expect(html).toContain(m.sources_coverage_cited({ cited: '1', total: '1' }, { locale: 'en' }));
+  expect(html).toContain('9780156012195');
 });
 
 test('current native denial and unavailable actions preserve evidence without correction authority', () => {
@@ -228,7 +251,9 @@ test('exact projection owns an empty citation list and cannot borrow page suppor
   expect(page.fields[0]!.facts[0]!.citations).toEqual([]);
   expect(page.sources.records).toEqual([]);
   expect(page.sources.credit).toBeNull();
-  expect(render({ kind: 'ready', page })).toContain('No citations were supplied');
+  const html = render({ kind: 'ready', page }, 'coverage');
+  expect(html).toContain(m.sources_no_citations({}, { locale: 'en' }));
+  expect(html).not.toContain(m.sources_coverage_mode({}, { locale: 'en' }));
   const changed = explainSubjectSources(
     { ...fixture.read, selectedSynopsis: { kind: 'changed' } },
     'en',

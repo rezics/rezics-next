@@ -145,6 +145,6 @@ the previous rows and pending return focus.
 Show one native slice of discussions, reviews or replies by creation time. Include readable history before the
 current membership episode. Each type or order starts a fresh slice. Keep reading through an empty page with
 a continuation. An expired continuation restarts the same choice. Do not infer membership, reward eligibility,
-posting permission or a complete count from [the author page](../../../../services/kernel/src/content/README.md#public-author-contribution-context).
+posting permission or a complete count from [the author page](../../../../services/kernel/src/content/authors-contract.md#public-author-contribution-context).
 The linked Realm and its discussions offer current participation choices under their own authority. A reply
 opens its exact thread and post. Back re-reads the same selection and returns to the same surviving result.

@@ -1,86 +1,39 @@
 import { closeSync, openSync, readSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { GrowthDatabase, Population } from './growth.ts';
-import { seed } from './growth.ts';
 
 export type GrowthBaselineEntry = Readonly<{ name: string; file: string; reason: string }>;
 
 /** Checks retained on the step rule until their series bound is established. This list may only shrink. */
 export const GROWTH_BASELINE: readonly GrowthBaselineEntry[] = [
   {
-    name: 'account Realm page',
-    file: 'services/kernel/test/access/growth-account-realms.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-access.md',
-  },
-  {
-    name: 'actor evaluator G',
-    file: 'services/kernel/test/access/growth-evaluator.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-access.md',
-  },
-  {
-    name: 'platform governance reach',
-    file: 'services/kernel/test/access/growth-governance-reach.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-access.md',
-  },
-  {
     name: 'total operator fence fanout',
     file: 'services/kernel/test/access/growth-operator-fencing.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-access.md',
+    reason: 'Separate indexed block work per fence page from total affected accounts.',
   },
   {
     name: 'organization cleanup step',
     file: 'services/kernel/test/access/growth-organization-close.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-access.md',
-  },
-  {
-    name: 'public identity read',
-    file: 'services/kernel/test/access/growth-public-identity-read.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-access.md',
+    reason: 'Measure membership deletion with a populated prefix larger than the 100-row batch.',
   },
   {
     name: 'Realm-authorized moderation HTTP point command including current Access and same-partition history',
     file: 'services/kernel/test/content/moderation-http.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
+    reason: 'Isolate a fresh moderation target and representative Access history at every scale.',
   },
   {
     name: 'bounded neighbourhood probes',
     file: 'services/kernel/test/content/neighbourhood-storage.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
+    reason: 'Distinguish ordered index probes from small-table scans around tied posts.',
   },
   {
     name: 'post revise precondition and revisedAt read',
     file: 'services/kernel/test/content/post-revise-precondition.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
-  },
-  {
-    name: 'current board, post, post-page and revision-page disclosure',
-    file: 'services/kernel/test/content/read.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
+    reason: 'Keep the starting Post head equivalent across revision precondition measurements.',
   },
   {
     name: 'report HTTP admission and create',
     file: 'services/kernel/test/content/reports-http.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-content-b.md',
-  },
-  {
-    name: 'Leave a Realm',
-    file: 'services/kernel/test/community/growth-join.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-other.md',
-  },
-  {
-    name: 'New command',
-    file: 'services/kernel/test/growth-command.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-other.md',
-  },
-  {
-    name: 'rating subject merge page voters',
-    file: 'services/kernel/test/rating/subject-merge.test.ts',
-    reason: 'B: docs/research/growth-shadow-triage-other.md',
-  },
-  {
-    name: 'voter Realm membership',
-    file: 'services/kernel/test/rating/voter-realms.test.ts',
-    reason: 'T: docs/research/growth-shadow-triage-other.md',
+    reason: 'Separate report verification work from the indexed report write.',
   },
 ] as const;
 
@@ -275,8 +228,9 @@ function topLevelEnd(code: string, start: number, end: number, budget: ScanBudge
   return end;
 }
 
-function findNameValue(
+function findFieldValue(
   code: string,
+  field: 'name' | 'rule',
   open: number,
   close: number,
   budget: ScanBudget,
@@ -288,7 +242,7 @@ function findNameValue(
     if (stack.length === 0 && /[A-Za-z_$]/.test(code[index]!)) {
       const start = index++;
       while (index < close && /[\w$]/.test(code[index]!)) index++;
-      if (code.slice(start, index) === 'name') {
+      if (code.slice(start, index) === field) {
         const colon = skipSpace(code, index, close, budget);
         if (code[colon] === ':') {
           const valueStart = skipSpace(code, colon + 1, close, budget);
@@ -464,13 +418,23 @@ function containsCheckName(
     if (code[start] !== '{') continue;
     const objectEnd = matchingDelimiter(code, start, budget);
     if (objectEnd === undefined || objectEnd > end) continue;
-    const value = findNameValue(code, start, objectEnd, budget);
+    const value = findFieldValue(code, 'name', start, objectEnd, budget);
     if (!value) continue;
     const literal = literalAt.get(value.start);
     if (!literal || literal.end > value.end) continue;
-    if (literal.kind === 'string' && literalText(source, literal, budget) === name) return true;
-    if (literal.kind === 'template' && templateMatches(source, literal, name, code, literalAt, match.index!, budget))
-      return true;
+    const matches =
+      (literal.kind === 'string' && literalText(source, literal, budget) === name) ||
+      (literal.kind === 'template' && templateMatches(source, literal, name, code, literalAt, match.index!, budget));
+    if (!matches) continue;
+    // A direct rule makes this exemption invalid before the first sample. Dynamic options are checked at admission.
+    const rule = findFieldValue(code, 'rule', start, objectEnd, budget);
+    const choice = rule && literalAt.get(rule.start);
+    if (choice?.kind === 'string') {
+      const fixedRule = literalText(source, choice, budget);
+      if (fixedRule === 'series' || fixedRule === 'step')
+        throw new TypeError(`Growth baseline entry ${name} already sets rule to ${fixedRule}`);
+    }
+    return true;
   }
   return false;
 }
@@ -579,44 +543,3 @@ export function validateGrowthBaseline(entries: readonly GrowthBaselineEntry[] =
 }
 
 validateGrowthBaseline();
-
-/** Unrelated production-shaped histories keep the anchor's 64/512/4096 matching degrees unchanged. */
-export const RELATION_HISTORY_BASE = 4_096;
-export const RELATION_HISTORY_PER_NEIGHBOUR = 4;
-
-/** Seed a fixed history baseline before the first measured scale, then grow it with relation degree. */
-export async function growRelationHistory(
-  database: GrowthDatabase,
-  population: Population,
-  scale: number,
-  previous: number,
-): Promise<void> {
-  const from = previous === 0 ? 0 : RELATION_HISTORY_BASE + RELATION_HISTORY_PER_NEIGHBOUR * previous;
-  const to = RELATION_HISTORY_BASE + RELATION_HISTORY_PER_NEIGHBOUR * scale;
-  await seed(database, population, { from, to });
-}
-
-/** Read actual table and partial-index source cardinalities outside the measured operation. */
-export async function readRelationGrowthCardinalities(database: GrowthDatabase): Promise<Record<string, number>> {
-  const sizes: Record<string, number> = {};
-  for (const table of [
-    'semantic.subject',
-    'semantic.fact',
-    'semantic.revision',
-    'semantic.outbound_link',
-    'semantic.outbound_link_count',
-    'core.receipt',
-    'core.outbox',
-    'editorial.write_basis',
-  ]) {
-    const result = await database.admin.query<{ n: string }>(`SELECT count(*)::text AS n FROM ${table}`);
-    sizes[table] = Number(result.rows[0]!.n);
-  }
-  const partial = await database.admin.query<{ terms: string; labels: string }>(
-    `SELECT count(*) FILTER (WHERE kind <> 'statement')::text AS terms,
-      count(*) FILTER (WHERE kind = 'label' AND operation = 'assert')::text AS labels FROM semantic.fact`,
-  );
-  sizes['semantic.fact_terms'] = Number(partial.rows[0]!.terms);
-  sizes['semantic.fact_label'] = Number(partial.rows[0]!.labels);
-  return sizes;
-}

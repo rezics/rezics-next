@@ -2,7 +2,7 @@
 
 Web owns the signed-in `/library/export` visit, separately from public Collection ItemList export and personal-list
 import writers. Commerce owns the capture, its source fence, authorization, expiry, limits and native record
-meanings. The [native contract](../../../../../docs/library-export.md) is authoritative for those details.
+meanings. The [native contract](../../../../../docs/library/export.md) is authoritative for those details.
 
 Decision: exports use one canonical v1 model with the full 22-section owner-fact inventory,
 `private-library-owner-facts-v1` coverage and row/record-byte totals for every section. Journals retain

@@ -1,7 +1,7 @@
 # Library terminal participant boundary
 
-[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/README.md#erasure-consumers)
-and the [Library retention inventory](README.md#retention-inventory) own policy. This contract describes the
+[Deletion](../../../../docs/deletion.md#account-erasure), the [Access consumer API](../access/erasure-contract.md#erasure-consumers)
+and the [Library retention inventory](retention-inventory.md#retention-inventory) own policy. This contract describes the
 implemented registration and its deliberately incomplete proof. Whole-graph cleanup remains a launch gate.
 
 The default `libraryWorkModule` installs `library_account_erasure` through `context.addEffects`. The real
@@ -166,6 +166,6 @@ that never reached ready and remains independent of Commerce financial retention
 The original closed History receiving families and their proofs are unchanged. These live-copy dispositions do
 not certify old unknown copies, original outbox/record/SDK custody, six-driver identity effect coverage, public
 retention authority, final maintenance/root or all-copy closure. The participant remains pending for its actual
-remaining gaps above. The [Library identity retirement dependency](README.md#native-identity-participant-prerequisites)
+remaining gaps above. The [Library identity retirement dependency](identity.md#native-identity-participant-prerequisites)
 retains the real unavailable page/false verifier and exhaustive same-home seal obligations; it is not replaced by
 this protocol. Normal source implementation and typing are separate from deferred native/physical/privacy proof.

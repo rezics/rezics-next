@@ -12,7 +12,7 @@ An unfamiliar game can gain support through the [extension marketplace](launcher
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
 
-Launcher can export completed process periods for [REZICS Footprints](footprint.md#local-game-capture).
+Launcher can export completed process periods for [REZICS Footprints](library/footprint.md#local-game-capture).
 
 Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.
 To start an installation from Steam, [review a shortcut](launcher/steam-shortcuts.md) for one Steam account.
@@ -181,7 +181,7 @@ Use **Visual novels** in the [game list](launcher/library.md) or open its collec
 accepts an existing installation, a single new title or a folder of games. A user can always pick an
 executable manually. [Inspection](launcher/visual-novel-engines.md) handles Ren'Py, KiriKiri,
 TyranoScript and NScripter layouts. Review the proposed executable and choose a dedicated save folder
-when the engine's storage cannot be verified. [Research and engine references](research/launcher-visual-novels.md)
+when the engine's storage cannot be verified. [Research and engine references](research/launcher/visual-novels.md)
 
 - Save local [catalog metadata](launcher/visual-novel-catalog.md) or explicitly look up a title on VNDB.
   A REZICS Subject link is separate. Both editions can reference the same work.
@@ -325,7 +325,7 @@ The [Minecraft Java contract](launcher/minecraft.md) covers runtimes, installati
 modpacks and recovery. The default collection includes [instance folder import](launcher/minecraft-folder.md)
 and [account management](launcher/minecraft-accounts.md). Each instance offers [Mods](launcher/minecraft-mods.md),
 [resource and shader packs](launcher/minecraft-content.md) and [mod-specific resources](launcher/minecraft-models.md).
-The [comparison of mature launchers](research/launcher-minecraft-capabilities.md) records these separate
+The [comparison of mature launchers](research/launcher/minecraft-installation.md) records these separate
 responsibilities. The
 [public SDK](launcher/extension-sdk.md) documents the entry points external authors can use today.
 
@@ -342,7 +342,7 @@ The [GitHub Releases flow](launcher/github-releases.md) handles workbench extens
 
 ## Acceptance
 
-Use the [capability inventory](goals/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
+Use the [capability inventory](areas/launcher.capabilities.md) and [hidden Electron checks](launcher/native-checks.md)
 to reproduce current behavior. The Windows installer and real game checks have separate prerequisites.
 
 The earlier runs below document specific fixtures and releases. Use their platform, runtime and provider
@@ -356,5 +356,5 @@ boundaries when comparing them with a new build.
 
 See [shared installation locks](launcher/local-game.md#shared-installations-across-launcher-profiles),
 [manual file collection](launcher/manual-mods.md), [portable mod inventories](launcher/game-profiles.md#collect-missing-files-offline)
-and [the evidence for reconstruction](research/launcher-installation-integrity.md).
-The [interruption cases](goals/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.
+and [the evidence for reconstruction](research/launcher/reconstruction.md).
+The [interruption cases](areas/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.

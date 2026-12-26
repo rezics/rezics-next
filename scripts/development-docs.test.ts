@@ -1,17 +1,18 @@
 import { expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve, relative } from 'node:path';
 
 const root = resolve(import.meta.dir, '..');
 const workflow = ['README', 'feature-design', 'delivery', 'verification', 'efficiency', 'maintenance'];
-const goals = ['accounts', 'semantic', 'search', 'content', 'commerce', 'imports', 'web', 'performance'];
+const areas = readdirSync(resolve(root, 'docs/areas')).filter(
+  (file) => file.endsWith('.md') && !file.endsWith('.capabilities.md'),
+);
 const documents = [
   'AGENTS.md',
   'docs/architecture.md',
   ...workflow.map((name) => `docs/development/${name}.md`),
-  'docs/goals/README.md',
-  ...goals.map((name) => `docs/goals/${name}.md`),
+  ...areas.map((name) => `docs/areas/${name}`),
 ];
 
 function links(file: string): string[] {
@@ -21,19 +22,10 @@ function links(file: string): string[] {
     .map((target) => relative(root, resolve(root, dirname(file), target.split('#')[0]!)));
 }
 
-test('delegated work has one manager contact and a fallback from every dispatch entry point', () => {
+test('delegation entry points link to the manager contact procedure', () => {
   const owner = 'docs/development/delivery.md';
-  const section = readFileSync(resolve(root, owner), 'utf8').split('## Worker questions\n')[1]?.split('\n## ')[0];
-  expect(section).toBeDefined();
-  for (const marker of ['{dispatching manager}', '{return path}', 'send_message_to_thread']) {
-    expect(section).toContain(marker);
-  }
-  for (const file of [
-    'AGENTS.md',
-    '.agents/skills/rezics-workflow/SKILL.md',
-    'docs/development/ownership.md',
-    'docs/development/supermanager.md',
-  ]) {
+  expect(readFileSync(resolve(root, owner), 'utf8')).toMatch(/^## Worker questions$/m);
+  for (const file of ['AGENTS.md', '.agents/skills/rezics-workflow/SKILL.md', 'docs/development/ownership.md']) {
     const text = readFileSync(resolve(root, file), 'utf8');
     const contacts = [...text.matchAll(/\]\(([^)]+)#worker-questions\)/g)];
     expect(
@@ -43,7 +35,7 @@ test('delegated work has one manager contact and a fallback from every dispatch 
   }
 });
 
-test('the development workflow and every Goal definition are tracked documents, linked from AGENTS.md', () => {
+test('the development workflow and every product area are tracked documents, linked from AGENTS.md', () => {
   const tracked = new Set(
     execFileSync('git', ['ls-files', '-z', '--', ...documents], { cwd: root, encoding: 'utf8' }).split('\0'),
   );

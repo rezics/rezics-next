@@ -349,7 +349,7 @@ const evidence: Evidence = {
 };
 
 if (!walkAcceptanceId(process.env))
-  throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
+  throw new Error('Use dev-stack.ts walk with a task ID and native or browser acceptance');
 
 const passing = join(evidenceDir, 'passing.json');
 await rm(passing, { force: true });

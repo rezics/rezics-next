@@ -57,7 +57,7 @@ export function query<T extends Record<string, unknown>>(db: CommandTransaction)
     db.query<T>(sql.sql, nativeQueryValues(sql, input));
 }
 
-function https(value: string) {
+export function https(value: string) {
   if (!URL.canParse(value)) invalid();
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) invalid();

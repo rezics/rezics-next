@@ -7,6 +7,10 @@ A **Subject** is a catalogue entry for one thing. A novel, its paperback edition
 and a character in the story can each have a page. Start with the thing you know and follow
 links until you reach the one you need.
 
+The catalogue spans fields. Trace a [recording](../guides/music-and-screen.md) across releases,
+look up a [game](../guides/games.md) or inspect a [benchmark method](benchmarks.md).
+[Compare observations](analytics.md) once you know which records refer to the same thing.
+
 ## Choose the right entry
 
 Open **Books** and enter a title or ISBN. For a title, choose the kind of result you want.
@@ -37,3 +41,5 @@ and use the [Wiki](wiki.md).
 The first public release targets book discovery, Subject pages, editions, relationships and
 credits. A catalogue listing alone gives no access to a text or recording. Look for a [reading](../applications/reader.md)
 or playback action on the version you want.
+
+[Explore Books](../guides/books.md) · [Compare evidence](../knowledge/analytics.md)

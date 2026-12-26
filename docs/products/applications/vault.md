@@ -3,9 +3,10 @@ title: "Vault"
 description: "Save passwords and passkeys, choose how to recover them and use them on another device."
 ---
 
-Sign in with your REZICS Account to open **Personal** and save your first login. Hosted
+Sign in with your [REZICS Account](../platform/accounts.md) to open **Personal** and save your first login. Hosted
 access is a restricted beta. There is no separate Vault password or passkey to set up.
-For offline use without an account, choose a local profile.
+For offline use without an account, choose a local profile. Saved credentials stay outside
+the public Catalogue and your personal Library.
 
 ## Decide who can recover your vaults
 

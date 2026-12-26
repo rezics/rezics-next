@@ -26,7 +26,7 @@ right to republish a conversation.
 ## Identify the answer's model
 
 A participant can switch models between replies. Attach generation evidence to the **individual answer**.
-Use the [Catalogue model identities](../packages/definitions/README.md) and check the provider's name,
+Use the [model identities](../packages/definitions/docs/software.md#ai-models) and check the provider's name,
 version and release relationship against the source. Record the original label as `sourceModelName` even
 when the Catalogue has no match. Leave uncertain identities unlinked. The Kernel checks current Subject
 visibility and the declared model, snapshot and application types. Those checks cannot authenticate an
@@ -113,4 +113,4 @@ after a page with no visible entries.
 A native record is limited to 2 MiB, 2,000 messages, 128 participants and 64 distinct Subjects.
 The indexed private list examines at most 33 entries and the Subject list at most 13 candidates per
 page. The publication stores role edges for the selected excerpt. The command receipt and change
-event carry no transcript. See [Content acceptance](goals/content.md#native-conversation-publication).
+event carry no transcript. See [Content acceptance](areas/content.md#native-conversation-publication).

@@ -1,161 +1,11 @@
-"""Reduce closed signed command trials or open relay occupancy, keeping each clock explicit."""
+"""Measure signed command costs, conflicts and rank reuse from current listener observations."""
 import csv
-import json
 import math
 import sys
 from collections import Counter
 from pathlib import Path
 
-from publication_work import publisher, snapshots
 from window_service import read, score
-
-WIDTHS = (1, 2, 4, 8)
-MODES = ('expanded', 'envelope')
-STATES = ('active', 'page', 'transport', 'ready', 'visibility', 'readmit')
-
-
-def command_trials(series, records):
-    """Reject a partial reversal, mixed populations or unsupported charge boundaries."""
-    expected = [(i, w, m) for i, widths in enumerate((WIDTHS, WIDTHS[::-1]))
-                for w in widths for m in (MODES[::-1] if i else MODES)]
-    if [(r['round'], r['width'], r['mode']) for r in records] != expected:
-        raise ValueError('Missing, duplicate or misordered trial')
-    if len({(r['count'], r.get('background', 0), 'cpuUs' in r) for r in records}) != 1:
-        raise ValueError('Unequal trial controls')
-    for r in records:
-        n = r['committed']
-        service = r.get('cpuUs', {})
-        if (n <= 0 or n + r['failed'] != r['count'] or r['elapsedMs'] <= 0
-                or any(r[k] < 0 for k in ('retries', 'failed', 'wal', 'p50', 'p95'))
-                or r['p95'] < r['p50'] or ('cpuUs' in r and set(service) != {'total', 'application', 'postgres'})
-                or any(v < 0 or not math.isfinite(v) for v in (*service.values(), *r['phaseMs'].values()))):
-            raise ValueError('Invalid command measurements')
-        row = dict(series=series, background=r.get('background', 0), mode=r['mode'], width=r['width'],
-                   order=r['round'], attempted=r['count'], committed=n, failed=r['failed'], retries=r['retries'],
-                   elapsed_ms=round(r['elapsedMs'], 3), committed_s=round(1000 * n / r['elapsedMs'], 3),
-                   p50=round(r['p50'], 3), p95=round(r['p95'], 3), wal=r['wal'])
-        for metric in ('total', 'application', 'postgres'):
-            row[metric + '_cpu_ms'] = round(service[metric] / 1000, 3) if service else ''
-        row.update({k + '_ms': round(v, 3) for k, v in r['phaseMs'].items()})
-        yield row
-
-
-def command(series, path):
-    with path.open(encoding='utf-8') as raw:
-        lines = list(raw)
-    if not any(l.startswith('test/performance/creation-model.test.ts: PASS') for l in lines):
-        raise ValueError('Unconfirmed native trial')
-    prefix = 'Creation model '
-    yield from command_trials(series, [json.loads(l[len(prefix):]) for l in lines if l.startswith(prefix)])
-
-
-def occupied(points, start, end):
-    """Each sample integrates the preceding interval, including unfinished waits."""
-    a, b = [min(range(len(points)), key=lambda i: abs(points[i]['time'] - t)) for t in (start, end)]
-    left, right = points[a]['time'], points[b]['time']
-    if a >= b or max(abs(left - start), abs(right - end)) > 2100:
-        raise ValueError('Unobserved relay interval')
-    totals = Counter()
-    for before, sample in zip(points[a:b], points[a+1:b+1]):
-        duration = sample['time'] - before['time']
-        values = sample['grants']
-        if duration <= 0 or before['grants'].keys() - values.keys():
-            raise ValueError('Lost relay interval')
-        for key, row in values.items():
-            owner, state = key.split('/')
-            if owner not in ('subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication'):
-                owner = 'other'
-            k = owner, state
-            prev = before['grants'].get(key, {}).get('count', 0)
-            if (state not in STATES or row['ms'] < 0 or not math.isfinite(row['ms'])
-                    or not 0 <= row['count'] <= row['peak'] or not 0 <= prev <= row['peak']
-                    or row['entered'] < 0 or row['peak'] > prev + row['entered']):
-                raise ValueError('Invalid relay state transition')
-            totals[k] += row['ms']
-    if not totals:
-        raise ValueError('No relay observations')
-    for owner in sorted({owner for owner, _ in totals}):
-        row = dict(owner=owner, start_error_ms=left-start, end_error_ms=right-end, span_ms=right-left)
-        row.update({state: round(totals[owner, state] / (right - left), 5) for state in STATES})
-        yield row
-
-
-def relay(series, path):
-    points = snapshots(path / 'publisher.ndjson')
-    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
-    if not arms:
-        raise ValueError('No native arms')
-    for number, ((start, arm), directory) in enumerate(arms):
-        if arm['relation_sessions']:
-            raise ValueError('Incomplete grant coverage for a separate relation executor')
-        close = start + arm['seconds'] * 1000
-        last = read(directory / 'samples.json')[-1]['time']
-        for period, stop in (('offer', close), ('through', last)):
-            for row in occupied(points, start, stop):
-                yield dict(series=series, arm=number, rate=arm['rate'], profile=arm['profile'], period=period, **row)
-
-
-def grant_bill(arm, rows, worker_ms):
-    """Gross worker demand per committed original, including failed attempts.
-
-    The two slot estimates assume unchanged service times at 100/s. Retain
-    costs for incomplete arms but refuse to extrapolate their censored work.
-    """
-    births = arm['births']
-    if arm['profile'] != 'create-only' or births <= 0 or arm['relation_sessions']:
-        raise ValueError('Require positive isolated writes with complete worker scope')
-    owners = {r['owner'] for r in rows}
-    if (len(owners) != len(rows) or len({r['span_ms'] for r in rows}) != 1 or
-            not {'subject', 'discovery', 'semantic_links', 'semantic_subject_page_publication'} <= owners):
-        raise ValueError('Incomplete or duplicated worker charges')
-    costs = {r['owner']: (r['active'] + r['page']) * r['span_ms'] / births for r in rows}
-    if not all(math.isfinite(x) and x >= 0 for x in [*costs.values(), worker_ms]):
-        raise ValueError('Invalid worker demand')
-    all_ms = sum(costs.values())
-    pair = costs['semantic_links'] + costs['semantic_subject_page_publication']
-    complete = bool(arm['drained'] and arm['stable'])
-    return dict(births=births, complete=int(complete), sampled_ms=rows[0]['span_ms'],
-                grant_ms=round(all_ms, 3), subject_ms=round(costs['subject'], 3),
-                discovery_ms=round(costs['discovery'], 3), pair_ms=round(pair, 3),
-                worker_cpu_ms=round(worker_ms / births, 3),
-                grants_100=round(all_ms / 10, 3) if complete else '',
-                pair_100=round(pair / 10, 3) if complete else '')
-
-
-def budgets(series, path):
-    points = snapshots(path / 'publisher.ndjson')
-    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
-    if not arms:
-        raise ValueError('No native arms')
-    for number, ((start, arm), directory) in enumerate(arms):
-        if arm['profile'] != 'create-only':
-            continue
-        last = read(directory / 'samples.json')[-1]['time']
-        charges = list(occupied(points, start, last))
-        worker = publisher(points, start, last)
-        yield dict(series=series, arm=number, rate=arm['rate'], worker_sessions=arm['worker_sessions'],
-                   **grant_bill(arm, charges, worker['worker_cpu_ms']))
-
-
-def access_counts(snapshot, name):
-    """Never interpret an absent or ambiguous counter as zero accesses."""
-    table, = [t for t in snapshot['tables'] if t['schemaname'] + '.' + t['relname'] == name]
-    return {k: int(table[k]) for k in ('seq_scan', 'seq_tup_read', 'idx_scan', 'idx_tup_fetch')}
-
-
-def probes(series, path):
-    arms = sorted((score(series, p.parent), p.parent) for p in path.glob('book-*/proof.json'))
-    if not arms:
-        raise ValueError('No native arms')
-    for number, ((_, arm), directory) in enumerate(arms):
-        opening, closing = [read(directory / ('tables-' + phase + '.json')) for phase in ('before', 'drained')]
-        for name in ('semantic.subject', 'search.discovery_copy', 'core.partition', 'core.consumer_checkpoint'):
-            a, b = (access_counts(s, name) for s in (opening, closing))
-            if any(a[k] < 0 or b[k] < a[k] for k in a):
-                raise ValueError('Table counters reset')
-            yield dict(series=series, arm=number, rate=arm['rate'], profile=arm['profile'],
-                       births=arm['births'], drained=arm['drained'], relation=name,
-                       **{k: b[k] - a[k] for k in a})
 
 
 def writer_intervals(trace, listeners, start, seconds, sites=None):
@@ -373,13 +223,12 @@ def rank_prices(series, path, controls=None):
             lane = 'warm' if reused else 'remaining'
             if reused:
                 demand.setdefault(r['listener'], []).append(r['at'])
-                if 'rankRoster' in trace['fields']:
-                    sizes = r['rankRoster'] or []
-                    if not sizes or any(type(n) is not int or not 1 <= n <= 8 for n in sizes):
-                        raise ValueError('Missing or invalid size of reused rank group')
-                    costs['reuse_checks'] += len(sizes)
-                    costs['weighted_groups'] += sum(1 / n for n in sizes)
-                    costs['single_checks'] += sizes.count(1)
+                sizes = r['rankRoster'] or []
+                if not sizes or any(type(n) is not int or not 1 <= n <= 8 for n in sizes):
+                    raise ValueError('Missing or invalid size of reused rank group')
+                costs['reuse_checks'] += len(sizes)
+                costs['weighted_groups'] += sum(1 / n for n in sizes)
+                costs['single_checks'] += sizes.count(1)
             costs[lane] += 1
             costs[lane + '_paid'] += int(r['data'] > 0)
             costs[lane + '_data'] += r['data']
@@ -391,7 +240,7 @@ def rank_prices(series, path, controls=None):
                     costs['opened'] += 1
                 if decision == 'book_rank/next/session_sealed':
                     costs['sealed'] += 1
-            clock = r.get('rankClock')
+            clock = r['rankClock']
             if clock:
                 if (not 0 < clock['calls'] <= r['calls'] or clock['elapsed'] < 0
                         or clock['elapsed'] > r['sqlSum'] + 0.001 * (1 + clock['calls'])):
@@ -410,11 +259,11 @@ def rank_prices(series, path, controls=None):
             record = cross_handoff(demand, price, reference[1], reference[2])
             yield dict(series=series, arm=ordinal, rate=arm['rate'], seconds=arm['seconds'],
                        baseline=reference[0], warm=costs['warm'], paid=costs['warm_paid'],
-                       **record, **{k: round(costs[k], 3) if 'rankRoster' in trace['fields'] else ''
+                       **record, **{k: round(costs[k], 3)
                                     for k in ('reuse_checks', 'single_checks', 'weighted_groups')})
             continue
         pg_state, pg = 'unmeasured', None
-        if arm['statements'] and 'rankClock' in trace['fields']:
+        if arm['statements']:
             pg_state, pg = price_rank_interval(*(read(directory / ('tables-' + name + '.json'))['statements']
                                                  for name in ('before', 'drained')))
         forecast = None
@@ -428,7 +277,7 @@ def rank_prices(series, path, controls=None):
                    **{k + '_permits': round(costs[k + '_normal'] / (1000 * arm['seconds']), 5)
                       for k in ('warm', 'remaining')},
                    **{k: costs[k] for k in ('warm_grants', 'remaining_grants', 'opened', 'sealed')},
-                   **{k: round(costs[k], 3) if 'rankClock' in trace['fields'] else ''
+                   **{k: round(costs[k], 3)
                       for k in ('calls', 'elapsed', 'afterSample')},
                    **{k: round(forecast[i], 3) if forecast else ''
                       for i, k in enumerate(('model_groups', 'model_wait_ms', 'model_p95_ms'))},
@@ -448,8 +297,7 @@ def cross_handoff(demand, price, earlier, previous):
 
 def main(mode, inputs):
     controls = {}
-    reduce = {'commands': command, 'relays': relay, 'budgets': budgets, 'probes': probes, 'schedulers': schedulers,
-              'handoffs': lambda s, p: rank_prices(s, p, controls),
+    reduce = {'schedulers': schedulers, 'handoffs': lambda s, p: rank_prices(s, p, controls),
               'listeners': listeners, 'conflicts': lambda s, p: listeners(s, p, True), 'ranks': rank_prices}[mode]
     writer = None
     for arg in inputs:

@@ -54,7 +54,68 @@ const item = { input: text(100000), workId: t.Optional(id), revision: t.Optional
 const rating = t.Integer({ minimum: 1, maximum: 5 });
 const choice = t.Union([t.Literal('left'), t.Literal('right'), t.Literal('tie'), t.Literal('neither')]);
 const reference = { id, task };
+// A published aggregate is a claim about releases, independent of tasks and provider execution.
+const score = t.Number({ minimum: -1e12, maximum: 1e12 });
+const observation = t.Object(
+  { releaseId: id, score, samples: t.Optional(t.Integer({ minimum: 1, maximum: 2147483647 })) },
+  closed,
+);
+const reportFields = {
+  subjectId: id,
+  visibility: info.visibility,
+  method: text(160),
+  metric: text(80),
+  unit: text(40),
+  lowerIsBetter: t.Optional(t.Boolean()),
+  conditions: t.Optional(text(1000)),
+  source: t.Optional(text(2048)),
+  citation: t.Optional(text(500)),
+  results: t.Array(observation, { minItems: 1, maxItems: 8 }),
+};
+const report = t.Object(
+  {
+    ...reportFields,
+    id,
+    publisher: text(64),
+    owned: t.Boolean(),
+    createdAt: text(40),
+    origin: t.Union([t.Literal('external'), t.Literal('declared')]),
+  },
+  closed,
+);
+const reportComparison = t.Object(
+  {
+    mismatches: t.Array(
+      t.Union([
+        t.Literal('subjectId'),
+        t.Literal('method'),
+        t.Literal('metric'),
+        t.Literal('unit'),
+        t.Literal('direction'),
+        t.Literal('conditions'),
+        t.Literal('origin'),
+      ]),
+    ),
+    sameSource: t.Boolean(),
+    rows: t.Array(
+      t.Object(
+        {
+          releaseId: id,
+          first: t.Union([score, t.Null()]),
+          second: t.Union([score, t.Null()]),
+          delta: t.Optional(t.Number()),
+          repeated: t.Optional(t.Union([t.Literal('duplicate'), t.Literal('conflict')])),
+        },
+        closed,
+      ),
+    ),
+    betweenReleases: t.Optional(t.Number()),
+  },
+  closed,
+);
 export const benchmarkCommandSchema = t.Union([
+  t.Object({ kind: t.Literal('report'), ...reportFields }, closed),
+  t.Object({ kind: t.Literal('withdrawReport'), id }, closed),
   t.Object(
     {
       kind: t.Literal('publish'),
@@ -70,7 +131,7 @@ export const benchmarkCommandSchema = t.Union([
       kind: t.Literal('submit'),
       ...reference,
       answer: supplied,
-      score: t.Optional(t.Number({ minimum: -1e12, maximum: 1e12 })),
+      score: t.Optional(score),
     },
     closed,
   ),
@@ -120,14 +181,25 @@ const battle = t.Object(
   },
   closed,
 );
+const cursor = t.String({ minLength: 1, maxLength: 4096, pattern: '^[A-Za-z0-9_-]+$' });
+
 export const benchmarkQuerySchema = t.Object(
-  { subjectId: t.Optional(id), releaseId: t.Optional(id), id: t.Optional(id), cursor: t.Optional(id) },
+  {
+    view: t.Optional(t.Literal('reports')),
+    subjectId: t.Optional(id),
+    releaseId: t.Optional(id),
+    id: t.Optional(id),
+    against: t.Optional(id),
+    cursor: t.Optional(cursor),
+  },
   closed,
 );
 export const benchmarkPageSchema = t.Object(
   {
+    reports: t.Optional(t.Array(report)),
+    comparison: t.Optional(reportComparison),
     items: t.Array(t.Object(summary, closed)),
-    nextCursor: t.Union([id, t.Null()]),
+    nextCursor: t.Union([cursor, t.Null()]),
     providers: t.Array(t.Object({ ...model, outputType }, closed)),
     detail: t.Optional(
       t.Object(
@@ -162,6 +234,8 @@ export const benchmarkPageSchema = t.Object(
   },
   closed,
 );
+export type BenchmarkReport = Static<typeof report>;
+export type BenchmarkReportComparison = Static<typeof reportComparison>;
 export type BenchmarkQuery = Static<typeof benchmarkQuerySchema>;
 export type BenchmarkPage = Static<typeof benchmarkPageSchema>;
 export type BenchmarkDetail = NonNullable<BenchmarkPage['detail']>;
@@ -171,6 +245,51 @@ export type BenchmarkBattle = Static<typeof battle>;
 export type BenchmarkTarget = Static<typeof target>;
 export type BenchmarkAnswer = Static<typeof supplied>;
 export type BenchmarkEvidence = NonNullable<BenchmarkBattle['reveal']>['left'];
+
+const canonical = (text: string) => text.trim().replace(/\s+/gu, ' ');
+function sourceAddress(source: string) {
+  const url = new URL(source);
+  url.hash = '';
+  return url.href;
+}
+
+/** Retain every witness. Never average reports, infer a missing observation or compare undisclosed conditions. */
+export function compareBenchmarkReports(first: BenchmarkReport, second: BenchmarkReport): BenchmarkReportComparison {
+  const mismatches: BenchmarkReportComparison['mismatches'] = [];
+  for (const key of ['subjectId', 'method', 'metric', 'unit', 'origin'] as const)
+    if (canonical(first[key]) !== canonical(second[key])) mismatches.push(key);
+  if (first.lowerIsBetter === undefined || first.lowerIsBetter !== second.lowerIsBetter) mismatches.push('direction');
+  if (!first.conditions || !second.conditions || canonical(first.conditions) !== canonical(second.conditions))
+    mismatches.push('conditions');
+  const sameSource = !!(
+    (first.source && second.source && sourceAddress(first.source) === sourceAddress(second.source)) ||
+    (first.citation && second.citation && canonical(first.citation) === canonical(second.citation)) ||
+    (first.origin === 'declared' && second.origin === 'declared' && first.publisher === second.publisher)
+  );
+  const rows: BenchmarkReportComparison['rows'] = [];
+  const left = new Map(first.results.map((row) => [row.releaseId, row]));
+  const right = new Map(second.results.map((row) => [row.releaseId, row]));
+  for (const releaseId of new Set([...left.keys(), ...right.keys()])) {
+    const a = left.get(releaseId);
+    const b = right.get(releaseId);
+    const row: BenchmarkReportComparison['rows'][number] = {
+      releaseId,
+      first: a?.score ?? null,
+      second: b?.score ?? null,
+    };
+    if (!mismatches.length && a && b) {
+      if (sameSource) {
+        const differentSamples = a.samples !== undefined && b.samples !== undefined && a.samples !== b.samples;
+        row.repeated = a.score === b.score && !differentSamples ? 'duplicate' : 'conflict';
+      } else row.delta = b.score - a.score;
+    }
+    rows.push(row);
+  }
+  const comparison: BenchmarkReportComparison = { mismatches, sameSource, rows };
+  if (!mismatches.length && rows.length === 2 && left.size === 1 && right.size === 1)
+    comparison.betweenReleases = second.results[0]!.score - first.results[0]!.score;
+  return comparison;
+}
 
 export type BenchmarkRanking = BenchmarkDetail['rankings'][number];
 type Cohort = Pick<BenchmarkRanking, 'releaseId' | 'provider' | 'origin' | 'settings'>;

@@ -41,7 +41,7 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
-For a Gamebook, add a [reader choice](README.md#interactive-chapter-choices) at the caret with **Reader choice**
+For a Gamebook, add a [reader choice](book-structure.md#interactive-chapter-choices) at the caret with **Reader choice**
 or `/choice`. Edit it directly in the passage. The chapter draft stores the options and their rules.
 
 After saving, find **Review addition to outline** below the chapter text. This uses the saved title by default. Expand **Placement title** to give the
@@ -127,7 +127,7 @@ After leaving, reopen the exact version and check again.
 **Book opening** edits the title, opening text, licence and optional Subject references.
 **Review visibility** shows the saved version and explains the effect of the choice. You can publish
 the opening before releasing a single chapter. In **Works**, open the published introduction in
-the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
+the [public reader](../books/reader/contents.md#book-opening) and share that address. Readers can follow
 the references they have permission to see. Private chapter drafts stay in Studio.
 
 To change a published opening, withdraw it first. This suspends public access to the opening and chapters

@@ -1,0 +1,230 @@
+# Choose a publication, chapter and language
+
+[Hosted Book reader](README.md)
+
+Use the current public work and its available publications. A saved position
+can select an older readable occurrence, while a new visit can start with the
+current release. [Canonical addresses](links.md) keep these choices distinct.
+
+The localized `/books/$id/read` route mounts the reader. Native public catalogue disclosure and the
+prepared session resolve URL release and occurrence selections. Links retain bounded return coordinates.
+The reader fetches the page again on browser return. On the public work, Continue reading uses the signed-in reader's exact
+checkpoint metadata before browsing current publications. An accessible historical chapter may be absent
+from today's catalogue list. A withheld checkpoint leaves any available new start to explicit selection.
+For a single interactive edition, Read opens the edition’s Story route. For an ordinary edition it opens
+the first disclosed root chapter when possible. Readers choose from the work’s inline Contents when
+there are several publications or the first chapter is nested. The standalone Subject discovery link also serves reading schedules.
+The reader uses Library's native hosted-reading checkpoint with explicit save, resume, clear and block-level
+positions. Opening a book leaves Library and Progress unchanged. Hosts use the declared `books/reader/route.tsx`
+composition entry.
+
+## Story route in Contents
+
+The selected publication can advertise a Gamebook entry. On the work’s inline Contents, read the exact
+publication alongside its first root page. Offer **Story route** once above that edition’s outline only
+when the release and source match. A missing offer leaves the chapter links available. Discovery never
+loads the story, a chapter body or the reader’s interactive save.
+
+The hosted reader opens fresh interactive Contents on **Story route**. A specific chapter selection,
+part or continuation opens **Chapters**. The reader remembers a root Chapters selection for the same
+publication, session and reading language during navigation. The tab keeps the native outline, nested
+parts, chapter checkpoint and exact links. A failed route leaves Chapters usable. An online chapter
+offers **Interactive reading** by its title. An ordinary edition uses its existing Contents without route controls.
+
+A visit number identifies an exact step, including repeat visits to one passage. The route shows the
+latest three steps on the active path. **Earlier steps** expands this window to six. Returning to an
+earlier visit keeps the other paths and opens play there. A read-only save allows opening the current
+step. The ordinary chapter checkpoint and the [interactive save](../../narrata/README.md) are independent.
+
+**Show spoilers** reveals up to two destinations from the current passage. Other destinations load on
+request. Extra choices open in batches of eight. Follow a branch to inspect the next choices or return
+to the route. A repeated passage is marked when a branch loops within the last eight previews. Preview
+links open the exact native chapter in a new tab without changing play. The diagram never needs a complete publication graph.
+
+The [Contents stories](../../narrata/contents/gamebook.stories.tsx) pair a nested native outline with
+first, repeated and read-only visits. The [Storm Ledger](../../narrata/storm-ledger-reader.stories.tsx)
+covers the journey between Contents, play and a selected visit.
+
+## Chapters and online reading
+
+A Book, edition or volume can list Chapter Subjects in Contents before any text is published. Chapters opens
+these Subjects. Read online opens the separate hosted outline. The native order and `schema:position` come
+from the holder’s `rezics:chapter` assertions. The same Chapter can belong to several books or occur more than
+once. Its incoming assertion selects the parent and the precise row to focus on return. Previous and Next
+require that exact row in the parent’s current forward list. Changing the parent changes both neighbours.
+
+The list reveals eight rows at a time. **Go to chapter** looks up the printed position. A gap shows the
+surrounding rows without selecting a substitute. Ties stay in native order. Selecting a row stores the
+Chapter ID, statement ID and numeric position (or the unnumbered group) in the parent Contents address.
+A cold return reads at that key and strictly before it, up to 24 placements per direction. Each request
+rechecks the reader and redacts spoilers before sending labels to the browser. Explicit continuation
+can advance through an empty window. Nothing requires a total or the preceding pages.
+
+A Chapter places the parent and reading above Collections and ratings. A missing or withheld incoming
+placement leaves the book selector unset and offers no neighbouring chapters. A reader may explicitly
+choose another disclosed placement. The Reader return then carries that choice.
+
+Link a reading accepts a public Reader link copied from the exact published chapter. The ordinary correction
+workflow proposes the `rezics:hostedChapter` value with that source. Only an accepted statement and matching
+disclosed metadata can expose Read on the Chapter. The release, occurrence, language and full body selection
+must agree. Matching titles or numbers never create a link. The Reader returns to this Chapter and preserves
+the selected parent. The catalogue identity, discussion and collections survive a withheld or replaced text.
+
+See [Dream of the Red Chamber](../../stories/book/works/dream-of-the-red-chamber.stories.tsx) for a 120-row
+example with one linked reading. Chapter 2 has the same title as a hosted item and no explicit match.
+In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), jump to 1600 of 2000,
+switch to the same passage at 16 or an anthology at 2, or advance through both chapters numbered 1601.
+
+## Finding chapters
+
+Contents keeps the ordinary directory and printed jump in place. **Search chapters** opens one inline panel
+for the active source. Opening the panel makes no chapter search. Choosing a chapter type, tag or character
+picker requests just that facet, including the other draft conditions. **Search** applies those choices
+and the title together. **All chapters** returns to the existing directory and its expanded branches.
+
+Catalogue entries belong to their exact holder. A series groups hits under the ordered volume that contains
+them. Read online uses the chosen catalogue, publication and source revisions. Only linked, disclosed Web
+entries can match. The ordinary online outline still includes unlinked readings. Previous and Next retain
+the narrative order of the selected parent. From a Character's appearances, **Chapters in this book**
+starts a fresh search for recorded appearances in the selected work.
+
+The [chapter search](chapter-search.tsx) requests eight placements at a time and independent facet windows
+of ten. A type belongs to the placement. Tags and characters must occur on that chapter. Multiple choices
+within a dimension match any by default. **Require all** makes each selected tag or each character necessary
+within the same chapter. An empty result describes the recorded facts within the current disclosure.
+
+A preparing window can advance automatically twice. Continue searching requests one further window.
+Failures offer retry and leave All chapters accessible. A direct trip to a result keeps one bounded return
+in the current tab for 30 minutes, tied to the work, reader, context, locale and spoiler setting. It holds
+the query, cursor, publication and exact focus coordinates. Labels and reading content come from fresh reads.
+The public return address carries the placement and an opaque token. It never carries a search cursor,
+private title query or disclosure preference. If the original match is missing, no substitute receives focus.
+
+In [The Lantern Ships](../../stories/book/works/the-lantern-ships.stories.tsx), select Extra, Mira Vale,
+Sol Reed and Require all. Only placement 1600 matches. The same passage at 16 is main text. Search the
+series for extras across both volumes or try the Memory tag to exercise deferred preparation.
+
+## Atlas references
+
+A Blocks chapter or public opening can show an Atlas beside the passage. The reference selects a released
+revision or follows the Atlas publication. Its original Post sources are checked separately for this viewer.
+Losing a source hides its map while the chapter remains readable. Offline chapters and print retain the
+authored fallback. Unknown extension versions keep that fallback in every reader. While focus is in the
+map, arrow keys stay with the map. Chapter search skips its interactive controls and private progress.
+
+Chapter conditions use the chapter's one-based place among chapters in the selected release, including
+chapters in earlier parts. The first previous-chapter page carries `originChapter` for the exact release.
+A sibling position, a title, a checkpoint and the placement in a newer release
+cannot establish it. Without a confirmed ordinal the reader can still reveal a spoiler deliberately.
+The opening has no chapter number. [Interactive reading](../../narrata/README.md#atlas-blocks-in-a-passage)
+uses confirmed options instead.
+
+## Chapter body languages
+
+The reader offers actual published chapter title/body languages and Automatic under Content's
+[language-selection contract](../../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+This control chooses authored chapter content independently of interface locale. It consumes native, currently
+readable alternatives; it does not infer translations from labels or text, manufacture bodies, or inspect private
+drafts. Direction and language annotations describe the selected body rather than authorizing another selection.
+
+Keep the language preference separate from the exact `BookSelection.body`. When creating a new chapter destination,
+use the explicit language, ordered preferred-language keys and declared default through Content's native selection.
+Render its selected title. The Reading label describes the body on screen. Mark the selected preference when its
+control is visible, including Automatic. An exact body link without a preference leaves every choice unmarked.
+Outline, previous/next and browser navigation preserve the preference while admitting the chosen exact address.
+Changing the control explicitly selects a new body address; refresh,
+preference changes and later publication/draft edits never silently replace a pinned body. A revoked or concealed
+pinned alternative is unavailable, and its private language metadata is absent from choices. Missing preferences may
+fall back only while creating a new selection, with the actual served language reported.
+
+The chooser uses the existing bounded native page/continuation and current-viewer lifetime. Retire its options and
+pending responses when viewer, catalogue, frozen publication or occurrence changes; no per-language body prefetch or
+whole-book scan. Saved reading checkpoints retain their exact body identity. Do not carry a block offset into a
+different language body. Extend the existing native author-to-reader journey and mounted reader tests to prove
+published alternatives, fallback, exact-link preservation and access revocation; source presence alone is not parity.
+
+The optional language port makes one replacing page request of at most 20 native alternatives after explicit opening,
+with sparse More, exact failed-page Retry and First page. Selection performs one body-free native metadata choice,
+then opens the resulting exact address through the ordinary reader. Prepared viewer and current-publication fences
+apply to both operations. Display controls add no body read or language inference. Caller preferences use the shared
+`@rezics/definitions/language` grammar and bounded exact-key order. The exact body fields in the
+[reader address](links.md#production-admission-and-links) stay separate from `language` and `preferred` for future destinations.
+Omission of the language key pins the semantic canonical default, not a guessed tag. Contents, ancestors and
+previous/next propagate preference while preserving the current body's exact selector. A different preference
+retires revealed outline pages, including across pending route remounts. Content binds each continuation to the
+language query. When readers switch preferences, Contents keeps the parent and exact new chapter selection and
+opens that parent's first page. With the same preference it keeps the originating page.
+
+A ready online chapter or contents page shows an earlier published version note when its selected release and
+the independently observed current release are both known and differ. The heading refers to the note as its
+accessible description. On a chapter, **Current publication** groups the separate Contents, open and compare
+actions. Closing the disclosure discards comparison results. Contents here and **Open the current publication**
+on an earlier contents page start at the first page of root contents for the same Book, resolving the public
+release on activation. A moved occurrence can have a different body, translation or
+parent in that release. The link keeps the reader's language preference and independent work and chooser returns.
+It carries no release, occurrence, body selection, chapter position, branch or contents cursor. The original
+chapter, language choices and neighbouring chapters stay on the selected release. Browser Back reopens the
+earlier address under fresh admission.
+
+On an earlier online chapter, **Open this chapter in the current publication** resolves the same catalogue
+and stable occurrence under the prepared viewer and the reader's explicit language preference. Only activation
+requests current public metadata for that occurrence and confirms the public head. Both must match the release
+and structure observed independently by the page. A match opens a new visit with the exact newly selected
+body and the first Contents page of its current parent, retaining the admitted work and chooser returns.
+Browser Back returns to the earlier chapter. The action carries no earlier body selector, block, draft or
+contents cursor and never searches by title or position. If the chapter disappears, access changes or the
+publication moves again, the reader keeps the earlier page and the separate root link. Transient failures
+allow retry. A change of viewer or page retires any pending response.
+
+**Compare with the current publication** keeps the earlier chapter open and asks for that same placement
+plus one native next slot in the observed current release. The reader compares the exact selected source,
+revision, digest and language locally. Different selections can follow from language fallback. The result
+describes neither a textual edit nor the reader's progress. Compare successor order only when both releases
+provide evidence. A withheld or sparse slot cannot prove an end and never triggers another page.
+
+**Continue to the next chapter in the current publication** rechecks the anchor, the displayed successor
+and the public head before opening the exact successor in its own parent. A mismatch keeps the original
+chapter open. Closing the comparison discards the result. Ordinary Previous and Next stay on the earlier
+release. No body prefetch, checkpoint, notification or subscription participates in this comparison.
+
+## Book opening
+
+An author can share the opening of an original Book before releasing any chapters. Open it from
+Studio, a shared link or the **Book opening** action in an admitted chapter or contents page.
+The address `/{locale}/books/{catalogueId}/read?view=opening` selects the current published introduction
+alone. Browser Back returns to the prior chapter or contents address. An older chapter release can
+therefore lead to a newer introduction.
+
+A link from **My reports** adds `openingRevision`. The reader compares it with the current public
+revision before displaying text or resolving images. When the two differ, the reader offers a
+separate link to the current opening. The Content request always asks for the public head alone.
+
+The route carries only the catalogue identity. The mounted reader requests the
+[published opening](../../../../../services/kernel/src/content/manuscript.md#read-a-published-opening)
+under the current session, checks the document and its digest, and reads illustrations for that version.
+A session or address change retires the read. Opening a Book this way neither saves chapter progress
+nor searches downloaded chapters. A withdrawn opening cannot be recovered from a prior visit.
+
+Subject links depend on separate public reads of the author's references, four at a time. An unavailable
+reference cannot prevent reading the opening. **Contents** becomes available when the public root has
+a disclosed entry or another page, and the current release still identifies the same opening. If the entire
+first page is unavailable, readers can still reach the next one. Contents requests fresh cursors for the
+actual reader. If the contents request fails, **Retry loading contents** repeats the public read
+without replacing the introduction. An opening with no public release needs no contents link.
+
+When a reader opens the introduction from a chapter, the active visit retains a return to that exact
+chapter. The contents link preserves the reader's language and catalogue return. Shared opening links,
+reports and new tabs start independently. A direct trip to the opening or a chapter reference can
+also return to the visible block on the same release, chapter version and language. The browser
+keeps that position in memory for one trip. A session change, another destination, an explicit
+fragment or reader input cancels the return.
+
+## Chapter references
+
+After an original chapter, the reader shows the licence saved with that version. Expand **Subject references**
+to look up the linked entries four at a time. The links belong to the exact release, placement and language
+on screen. A later edit to the manuscript or opening leaves those references unchanged. A reference can
+identify a character, place or other entry. It never sets the Book’s Library identity or discussion destination.
+
+The reader requests public labels independently and omits inaccessible links. A chapter without references
+is still readable. A reused Post keeps its own source, and downloaded copies retain their existing format.

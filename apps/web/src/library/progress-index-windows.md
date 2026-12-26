@@ -3,7 +3,7 @@
 Progress window history retains native opaque cursor coordinates for the current viewer, locale, and exact predicate.
 This covers the owner-wide list, an exact Subject, and one typed state, mode, or profile filter. Filter changes start
 at the first page. The address validation and cursor semantics are defined in
-[Owner-wide progress discovery](../../../../docs/library-progress-discovery.md).
+[Owner-wide progress discovery](../../../../docs/library/progress-discovery.md).
 
 An admitted visit retains at most eight predecessor coordinates, its current coordinate and one staged target in the existing QueryClient. A coordinate is either the first page (`null`) or one opaque cursor no longer than the existing 4096-character address boundary. Only a successful exact current native read commits a staged move. More stages only the returned native `next`; Previous rereads the exact retained predecessor; First reads without a cursor and clears the path after admission. A failed target remains staged for deliberate Retry. A direct later-cursor entry has no inferred predecessor. An admitted empty page replaces the current page, terminal empty pages keep backward movement, and empty pages with `next` remain traversable.
 

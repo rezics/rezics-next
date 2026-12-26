@@ -3,7 +3,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
-import { mixedScale, prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
+import {
+  mixedScale,
+  prepareBenchmarks,
+  timetable,
+  kestrel,
+  comparison,
+  reportComparison,
+  releaseComparison,
+  reportForm,
+} from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
 const extended = () => prepareBenchmarks('extended');
@@ -103,6 +112,26 @@ export const SplitEvidence: Story = {
   },
 };
 
+const staleEvidence = () => prepareBenchmarks('staleEvidence');
+export const RestartEvidence: Story = {
+  name: 'Restart a comparison when its other page expires',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={staleEvidence} />,
+  play: async (context) => {
+    await SplitEvidence.play!(context);
+    const page = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(page.getByRole('button', { name: m.geography_previous() }));
+    await userEvent.click(await page.findByRole('button', { name: m.knowledge_collaboration_first_page() }));
+    const next = { name: m.geography_next() };
+    await waitFor(() => expect(page.getByRole('button', next)).toBeEnabled());
+    await userEvent.click(page.getByRole('button', next));
+    await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_tasks() }), '2');
+    const answers = page.getAllByRole('article');
+    await expect(within(answers[0]!).getByText('08:45')).toBeVisible();
+    await expect(within(answers[1]!).getByText('08:30')).toBeVisible();
+  },
+};
+
 export const LongRankings: Story = {
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?id=' + timetable} prepareFixture={extended} />,
 };
@@ -174,4 +203,58 @@ const limits = () => prepareBenchmarks('limits');
 export const SeparateScales: Story = {
   name: 'Replace an incompatible reported metric',
   render: () => <PageStory visitor="Signed Out" path={'/benchmarks?compare=' + mixedScale} prepareFixture={limits} />,
+};
+
+const contributions = () => prepareBenchmarks('reports');
+const retryReport = () => prepareBenchmarks('reportRetry');
+const expiredReports = () => prepareBenchmarks('expiredReports');
+const sparseReports = () => prepareBenchmarks('sparseReports');
+const accountReports = (prepareFixture: typeof contributions) => (
+  <PageStory
+    visitor="Signed In"
+    credentialMode="session"
+    accountId={accounts.accounts[0]!.id}
+    path="/benchmarks?view=reports"
+    prepareFixture={prepareFixture}
+  />
+);
+export const Reports: Story = {
+  name: 'Find a reported score',
+  render: () => accountReports(contributions),
+};
+export const ExpiredReports: Story = {
+  name: 'Restart a report list after its page expires',
+  render: () => accountReports(expiredReports),
+};
+export const SparseReports: Story = {
+  name: 'Continue past a page with no visible reports',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={sparseReports} />,
+};
+export const ComparedReports: Story = {
+  name: 'Compare results across publications',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
+};
+export const ComparedReleases: Story = {
+  name: 'Compare two single-release reports',
+  render: () => <PageStory visitor="Signed Out" path={releaseComparison} prepareFixture={prepare} />,
+};
+export const RepeatedEvidence: Story = {
+  name: 'Inspect repeated and conflicting evidence',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={prepare} />,
+};
+export const MissingConditions: Story = {
+  name: 'Compare a paper with a declaration in other units',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('unknown')} prepareFixture={prepare} />,
+};
+export const RetryReport: Story = {
+  name: 'Recover an uncertain report submission',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={accounts.accounts[0]!.id}
+      path={reportForm}
+      prepareFixture={retryReport}
+    />
+  ),
 };

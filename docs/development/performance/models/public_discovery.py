@@ -56,10 +56,27 @@ def visible(label, path):
     residual = arm['births'] - proof['fresh'] - 1 - ack
     if residual < 0:
         raise ValueError('Successful originals exceed the physical census')
-    out = dict(series=label, status=proof['status'], scheduled_failures=arm['failed'],
+    # Reconcile this one offer directly. Never match two series by label or
+    # decide a floor from rounded throughput. Other offers remain independent.
+    replay = report['bookJourney']['publicationProbeReplay']
+    complete = (
+        proof['status'] == 0 and arm['drained'] and arm['stable'] and report['droppedByK6'] == 0
+        and not (arm['failed'] or arm['missed'] or arm['wrong'] or arm['unconfirmed'])
+        and proof['withinPublicationDeadline'] is True and arm['both_15'] == arm['births']
+        and report['mixPer20Arrivals'] == {'subject': 15, 'search': 3, 'create': 2}
+        and proof['referenceSha256'] == report['bookJourney']['fixtureSha256']
+        and report['detailBodyChecked'] and report['searchOrderChecked'] and report['searchExhaustionChecked']
+        and report['operations']['subject']['successfulInWindow'] >= 750 * arm['seconds']
+        and report['operations']['search']['successfulInWindow'] >= 150 * arm['seconds']
+        and arm['timely_acks_both_15'] >= 100 * arm['seconds']
+        and ack > 0 and ack == view['observed'] and view['failed'] == 0
+        and replay.get('passes') == ack and replay.get('fails') == 0
+    )
+    out = dict(series=label, complete_offer=int(complete), status=proof['status'], scheduled_failures=arm['failed'],
                missed=arm['missed'], births=arm['births'], both_15=arm['both_15'],
                scheduled_successes=proof['fresh'], unattributed_births=residual, rejected=view['createFailures'],
-               probe_acks=ack, both_found=view['observed'], lost_after_ack=view['notObservedAfterAck'])
+               probe_acks=ack, both_found=view['observed'], lost_after_ack=view['notObservedAfterAck'],
+               exact_replays=replay.get('passes', 0), failed_replays=replay.get('fails', 0))
     for key, f in zip(lanes, families):
         out[key+'_found'] = f['observed']
         out[key+'_max_ms'] = (f['observedLatencyMs'] or {}).get('max', '')

@@ -58,7 +58,7 @@ has at most 16 pages, sorted by primary route. Each page has a stable Zone-local
 a composition document, one primary route and up to 16 nonempty aliases. All paths are unique
 in the Zone. The required home page has the empty primary route. `isZoneRoute` checks the
 relative path syntax and `zonePageIndex` finds an exact route or alias. See
-[Zone paths](../../docs/zones.md#page-paths) for the reader and owner rules.
+[Zone paths](../../docs/zones/reading.md#page-paths) for the reader and owner rules.
 The scope contains at most 16 distinct saved-filter IDs defined by the same
 definition release. `validateZoneStarter` checks this envelope and validates each page with
 `validateComposition`.
@@ -103,7 +103,7 @@ left to the web zones and kernel zones owners rather than duplicated here.
 
 Decision: the fewest tests pin user-visible publish and read: executable profile input, raw TypeList limits, first
 native duplicate occurrence, mixed sibling Retry-After with recorded Search and reaction pages, and public
-ReactionSummary totals. The [Web continuation owner](../../apps/web/src/features/pages/README.md#composed-member-continuation)
+ReactionSummary totals. The [Web continuation owner](../../apps/web/src/features/pages/lists.md#composed-member-continuation)
 defines composed Members' canonical identity and completion behavior.
 
 ## Safety
@@ -418,7 +418,7 @@ share one UTC calendar across the page. The server selects a daily candidate and
 The optional `filters` array admits up to 16 exact selections. Each names an active Book list by `node`, a
 `property` of `schema:keywords` or `schema:genre`, and the `scheme` and `concept` UUIDs. The list retains its
 configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
-current definition release and source access. See [Books discovery](../../docs/book-discovery.md#a-bounded-native-page).
+current definition release and source access. See [Books discovery](../../docs/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
 ### Read and output limits
 

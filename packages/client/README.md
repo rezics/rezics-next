@@ -60,7 +60,7 @@ The generator walks each mounted method, its request and success types, and the 
 Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions.
 Import client types through the package exports.
 
-Read the signed-in owner's [account preferences](../../services/kernel/src/access/README.md#viewer-preferences)
+Read the signed-in owner's [account preferences](../../services/kernel/src/access/preferences-contract.md#viewer-preferences)
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
 validator runs on both sides. Replace the layout through the preference PATCH with `expectedVersion`, a
@@ -252,4 +252,4 @@ For automated recipients, include the operator ID reviewed by the author as `exp
 Optional pairing uses a fresh 32-byte random challenge encoded as unpadded base64url. The direct automated
 recipient can claim that pending grant once within 15 minutes using the same challenge. Reuse the same
 idempotency key and challenge on transport failure. Direct invitations omit pairing. See the
-[Access contract](../../services/kernel/src/access/README.md#publishing-grants).
+[Access contract](../../services/kernel/src/access/publishing-contract.md#publishing-grants).

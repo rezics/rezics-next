@@ -12,4 +12,4 @@ and reopening the disclosure. Checking sends no write and a failed check leaves 
 
 Muting pauses future optional Inbox notices for this thread. Watches, existing notices and required delivery
 remain intact. After unmuting, normal preferences and access apply to later activity. The existing
-[muted discussions inventory](../settings/README.md#muted-discussions) handles removal after access changes.
+[muted discussions inventory](../settings/notifications.md#muted-discussions) handles removal after access changes.

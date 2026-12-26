@@ -1,7 +1,7 @@
 # Indexed pre-arm before native identity claims
 
 This is the implementation decision for the claim-to-Source visibility boundary in the
-[identity publication contract](identity-epoch-contract.md#required-registration-arm-and-finish-protocol).
+[identity publication contract](docs/identity-readers.md#required-registration-arm-and-finish-protocol).
 It specifies native transactions and required evidence; it does not attest runtime feasibility or Cost.
 Source owns its capture, inverse directory, summaries and repair implementation. Semantic owns preparation,
 claim admission and reconciliation. No new engine, public method, intent shape or participant is selected.
@@ -350,7 +350,7 @@ The design follows these inspected primary sources, read 2026-10-31:
 - Repository sources inspected: `identity-epoch-contract.ts/.md`, Store/admission/binding and their acquire/promote/
   pending/source-hold SQL; command `runCommand`/`fence.sql`; `identity-scope-types.ts`, scoped observations/public
   capture adapters and public Source binding/contract; Library `native-source-custody.ts`, finish/proof SQL and
-  `collection-source-native.ts`; `docs/collection-source.md`, `docs/filtered-lists.md` and Library owner requirements.
+  `collection-source-native.ts`; `docs/library/collection-source.md`, `docs/filtered-lists.md` and Library owner requirements.
   Native admission, cutover, home-binding, Source-support and Source-custody cases were read as required proof
   boundaries. Current capture/hold receipts provide provenance, not automatic inverse completeness or pre-arm.
 

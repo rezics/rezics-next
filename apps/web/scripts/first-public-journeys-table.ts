@@ -1,8 +1,5 @@
-/** Secret-free first-public journey table. The walk driver writes this into the Goal capabilities file. */
+/** Local observations for the first-public performance walk. */
 import { FIRST_PUBLIC_JOURNEY_PATHS, type JourneyId, type JourneyStatus } from './first-public-journeys-paths.ts';
-
-export const CAPABILITIES_BEGIN = '<!-- first-public-journeys:begin -->';
-export const CAPABILITIES_END = '<!-- first-public-journeys:end -->';
 
 export type JourneyTableRow = {
   id: JourneyId;
@@ -30,30 +27,37 @@ function escapeTableCell(value: string): string {
   return value.replaceAll('|', '\\|').replaceAll('\n', ' ');
 }
 
-export function capabilitiesTableMarkdown(
+export function isCurrentDevWalk(source: string, base: string, devRevision: string | undefined): boolean {
+  return source !== '' && source === base && source === devRevision;
+}
+
+export function journeyReportMarkdown(
   source: string,
   base: string,
   results: readonly JourneyTableRow[],
   extras: JourneyTableExtras = {},
 ): string {
-  const currentDev = source !== '' && base !== '' && source === base;
+  const currentDev = isCurrentDevWalk(source, base, extras.devRevision);
   const observed = results.map((row) =>
-    row.status !== 'PASS' || currentDev
+    row.status !== 'OBSERVED' || currentDev
       ? row
       : {
           ...row,
           status: 'FAIL' as const,
-          firstWrong: `candidate source ${source.slice(0, 10)} cannot pass current-dev rows; integrated dev is ${(extras.devRevision || base).slice(0, 10) || 'unavailable'}`,
+          firstWrong: `candidate source ${source.slice(0, 10)} is outside current dev; integrated dev is ${(extras.devRevision || base).slice(0, 10) || 'unavailable'}`,
         },
   );
-  const passing = observed.filter((row) => row.status === 'PASS').length;
-  const failing = observed.filter((row) => row.status !== 'PASS');
+  const byId = new Map(observed.map((row) => [row.id, row]));
+  const total = FIRST_PUBLIC_JOURNEY_PATHS.length;
+  const observedCount = FIRST_PUBLIC_JOURNEY_PATHS.filter(({ id }) => byId.get(id)?.status === 'OBSERVED').length;
+  const missing = FIRST_PUBLIC_JOURNEY_PATHS.filter(({ id }) => !byId.has(id)).length;
+  const failing = [...byId.values()].filter((row) => row.status !== 'OBSERVED');
   const slowest = failing.slice().sort((a, b) => b.elapsedMs - a.elapsedMs)[0];
   const shared =
-    observed.length > 0 && observed.every((row) => row.firstWrong && row.firstWrong === observed[0]?.firstWrong);
+    observed.length > 1 && observed.every((row) => row.firstWrong && row.firstWrong === observed[0]?.firstWrong);
   const cause = slowest?.firstWrong ?? 'none';
   const lines = [
-    '## Current-dev first-public journeys',
+    '# Current-dev journey diagnostics',
     '',
     `Observed source \`${source || 'unavailable'}\`; integrated dev \`${extras.devRevision || 'unavailable'}\`; common ancestor \`${base || 'unavailable'}\`. Walk command`,
     '`bun services/auth/scripts/dev-stack.ts walk -- bun apps/web/scripts/first-public-journeys-walk.ts`.',
@@ -72,12 +76,12 @@ export function capabilitiesTableMarkdown(
     extras.hydration
       ? `Public /en hydration: ${extras.hydration.ok ? 'reached' : 'failed'} in ${formatElapsed(extras.hydration.elapsedMs)} (${escapeTableCell(extras.hydration.detail)}).`
       : '',
-    'Secret-free evidence is `.temp/goal/performance/evidence.json` in this attempt. Phone and desktop viewports ran for each reached path.',
+    'OBSERVED means the diagnostic ran on desktop and phone. Functional acceptance requires the owner’s evidence.',
     '',
-    `Hourly: **${passing}/17**.` +
+    `Observed **${observedCount}/${total}**.${missing ? ` ${missing} paths unobserved.` : ''}` +
       (slowest
         ? ` Slowest failing path: **${slowest.id}** (${formatElapsed(slowest.elapsedMs)} ${slowest.status}). First causal error: **\`${escapeTableCell(cause)}\`**.`
-        : ' All 17 paths passed.'),
+        : ''),
     shared && slowest
       ? 'No other reached product failure was observed under that shared launcher or sign-in cause.'
       : '',
@@ -85,13 +89,12 @@ export function capabilitiesTableMarkdown(
     '| Path | User-visible journey | Persona | Elapsed | Result | First wrong result | Owner | Evidence |',
     '| ---- | -------------------- | ------- | ------: | ------ | ------------------ | ----- | -------- |',
   ];
-  const byId = new Map(observed.map((row) => [row.id, row]));
   for (const path of FIRST_PUBLIC_JOURNEY_PATHS) {
     const row = byId.get(path.id);
     const elapsed = row ? formatElapsed(row.elapsedMs) : '0.000 s';
     const status = row?.status ?? 'FAIL-unreached';
     const persona = row?.persona ?? 'setup';
-    const wrong = row?.firstWrong ? escapeTableCell(row.firstWrong) : status === 'PASS' ? '—' : 'not executed';
+    const wrong = row?.firstWrong ? escapeTableCell(row.firstWrong) : status === 'OBSERVED' ? '—' : 'not executed';
     lines.push(
       `| ${path.id} | ${path.title} | ${persona} | ${elapsed} | ${status} | ${wrong} | ${path.owner} | ${row ? `evidence.json row ${path.id}` : 'not recorded'} |`,
     );

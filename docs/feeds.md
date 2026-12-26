@@ -196,7 +196,7 @@ A missing or inaccessible Collection never widens that selection to everyone the
 **Save as feed** stores a live Search query with its current conditions, languages and sort.
 A new read starts from current results. An unsupported query or withdrawn source stays
 unavailable until the reader changes the selection or the source becomes available again.
-[Account preferences](../services/kernel/src/access/README.md#viewer-preferences) hold up to
+[Account preferences](../services/kernel/src/access/preferences-contract.md#viewer-preferences) hold up to
 32 saved definitions across edited presets, custom source feeds, named Home mixes, Zone lists,
 topic feeds and saved searches. The account also holds placement and rules. A private link uses
 a preset name or feed ID. It grants no access to someone else's configuration.

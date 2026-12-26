@@ -43,7 +43,7 @@ resends the original command. Menu actions expose that retry beside the trigger.
 
 At a named destination Following opens management with an explicit Unfollow action even if
 the audience read fails. Retain direct removal for unavailable identities and sealed retries. The same shortcuts and Follow visibility in a resource or
-row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/README.md#following-visibility)
+row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
 transaction ID and verifies the audience against the same episode, including after a lost response.
 Closing discards unsaved edits. A new-record preference never supplies a current audience.
@@ -58,7 +58,7 @@ the selected choice. After creation show the same editor used by Following. An i
 its target and audience across dismissal. Retry sends only the original command.
 
 Use Manage visibility in Following to review or filter existing records. A hidden target can still be
-made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
+made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/cost-follows.md#following-visibility)
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
 
 ## Finding and saving a follow
@@ -202,7 +202,7 @@ Only the target ID and current admission key survive the row replacement. Moving
 the reader, locale, kind or cursor, or losing admission cancels that handoff. A missing target or a reset
 cursor never transfers focus to another row. The inspection stays closed.
 
-The installed [`personalLibraryRoutes` declaration](../../../../../packages/client/src/kernel/library/personal-routes.d.ts)
+The [`personalLibraryRoutes` contract](../../../../../services/kernel/src/library/personal-routes.ts)
 carries optional `destination` and `actions` operands on FULL Realm rows. The browser preserves those exact generated
 values and does not reconstruct them from the follow reason or Realm UUID. Following exposes only supplied Realm
 membership actions whose exact Realm ID and supported `realm.join` or `realm.leave` operation remain current after the
@@ -227,7 +227,7 @@ growth and promoted-revision acceptance remain separate from illustrative source
 
 ## Admission and command custody
 
-The shared [Library visit contract](../../../../../docs/library-and-collections.md#destinations-and-actions) applies.
+The shared [Library visit contract](../../../../../docs/library/visits.md#destinations-and-actions) applies.
 A native signed-in `403` keeps the requested kind, cursor and locale as a private permission page; it replaces rows
 and inspection without supplying read or Follow authority. It remains distinct from empty, not-found, preparing,
 unsupported and dependency-unavailable results. Only an explicit current-owner refresh may replace that state.

@@ -1,0 +1,189 @@
+# Protect Realm discussions during lifecycle changes
+
+Trace [the selected discussion](realm-subject-disclosure.ts) back to its [census](realm-subject-census.ts) and
+[lifecycle events](realm-subject-lifecycle.ts). A historical reference cannot attest current ancestry.
+
+## Realm Subject exact-candidate disclosure
+
+[`realm-subject-disclosure.ts`](realm-subject-disclosure.ts) exports `prepareRealmSubjectDisclosure(dependencies, input, context)`.
+The sole [`realm-subject-source.ts`](realm-subject-source.ts) census/factory owner supplies original keys; this evaluator creates no
+population, candidate storage, bootstrap, event consumer or registration. `listSubjectThreads` is not a census.
+
+[`content/contract/index.ts`](contract/index.ts) owns the consumer capabilities and aligned evidence shapes. The native facade keeps
+`RealmSubjectCandidate`, `RealmSubjectDisclosureInput`, Pool/Access dependencies, actual actor/deadline/work context,
+and `finish(): Promise<readonly RealmSubjectEvidence[]>`. Evidence is positive with `before`, `final`, `expiresAt`
+and lossless native anchors, or absent/withheld/unknown without echoed keys. Signatures and freshness are internal
+observations, never permissions. [`reads.ts`](reads.ts) retains `prepareRealmSubjectThreadDisclosure`: positive/absent/withheld,
+nullable signature, anchors and one final native source observation. It reads source/ancestry/Board metadata only.
+
+Exact evidence pins the original Subject and requires its native reference to remain terminal;
+a redirect never substitutes a different Subject. Missing native capabilities and dependency failures produce
+unknown, never complete empty membership. Absent means only this exact readable opening lacks the requested
+link, kind or Realm placement. Only the census owner can establish coverage across all candidates.
+
+A batch contains 1–8 candidates, copied at entry, under one actual actor, fixed deadline and additive caller
+work root. Preparation observes current authority; one `finish` repeats it against the same signatures and
+rechecks the exact source. Calling finish again within its deadline returns the same promise; an expired or mutated-principal handle returns unknown without another round. Every home is
+released before another is checked out. There are two disclosure rounds (three thread snapshots and four board snapshots), at most 33 native post ancestors per
+source round, one current revision, one board, one Realm binding, and one original terminal Subject.
+Only metadata is read: no bodies, history ranges, Realm board enumeration, refill, global generation or table
+scan. Native statements, transaction/partition work and existing Access producers debit the supplied root;
+a missing producer refuses the attempt. The deadline is capped at the caller root's existing deadline.
+`expiresAt` caps evidence at 1,000 ms from preparation and the fixed deadline; consumers must not reuse it afterward. Public Realm
+bans include the actual actor and authenticated delegating principal. Protected grants, account fences,
+source/parent revisions, takedown and restoration retain native read authority at both rounds.
+
+Install Realm community, exact disclosure and Subject search together through
+`createContentRealmApplication`; preserve settled behavior and test identity, unavailable authority and final
+currentness without claiming positive default-journey proof or adding stories.
+
+The existing facade entries delegate to this bound application. HTTP `createKernel` and [`composition/content.ts`](../composition/content.ts)
+bind Community's current Realm evidence, Semantic's independent exact terminal Subject evidence and Search's
+native work bridge through their public adapter entries. Application code consumes Content-owned ports only.
+Publication advice supplies no global ownership; Realm never becomes Zone. Current carrier disclosure and the
+original/terminal association remain native owner decisions. The original request, Pool and deadline pass unchanged;
+the facade retains the public wire shapes. Search settles into the existing caller root with the accepted bounds.
+The unchanged source/lifecycle own native sparse cursors and final currentness: no directory, scan, registry or feed
+predicate is added. Missing producers remain unavailable. [`realm-application.test.ts`](../../test/content/realm-application.test.ts) pins those use-case outcomes;
+[`realm-composition.test.ts`](../../test/content/realm-composition.test.ts) checks default binding and refusal before I/O when authority is absent.
+
+## Realm Subject structural census
+
+Semantic owns the smallest acyclic public reader for Copy/census/relocated mapping and narrow binding/import repair.
+Content retains its native census, reactions/Rating, original mapping, compiler, installed-root and growth acceptance.
+The reader has no resolver, store-index redirect/module or baseline expansion. Match resolves original inputs to an
+independently readable terminal through disclosure; incomplete coverage remains unavailable.
+
+Retain unresolved originals with null terminals; never assume a self mapping.
+
+`createRealmSubjectCandidates` is the single live writer/coverage seam. Maintenance fences a
+thread with its native epoch/position, then reconciles its exact thread keyset and writes
+individual current candidates or tombstones under that fence. Old writes lose; baseline is
+insert-only and loses to any live fence, including removal before census. `initialize`
+installs an empty Realm generation without claiming coverage. Identity repair and
+erasure use the same seam. Maintenance reclaims tombstones only after its replay floor permits;
+rows and pending handoffs contain structural locators, never author, text or grant data.
+
+`createRealmSubjectCensus` captures an immutable upper thread key and native cut per source
+route (all 65,536 routes, including empty routes). Durable thread/opening snapshots and original
+ordinals export one reference per step and survive crashes. Both kinds use current opening
+references; reviews retain their exact original target. A cut is not a historical snapshot:
+later reads can supersede it, while live fences defeat delayed baseline writes. Maintenance
+must cover every captured route, subsequent writes, identity dependencies and foreign repairs.
+No census-completion flag or empty eligible page can establish population readiness.
+
+Prefix/match inspect at most 32 raw candidates per call. Prefix retains the complete ordered
+terminal/original/thread frontier and deduplicates terminal Subjects across continuations.
+Sparse rejected rows advance that frontier; withheld/unknown disclosure refuses enumeration.
+Match preserves input positions and returns unknown on raw-budget exhaustion, withheld on
+incomplete disclosure, and not_published only with complete current readable coverage.
+Each call uses the caller's additive ScopeWork root. Native rows and SQL are charged before
+disclosure; capabilities declare per-invocation WorkDimensions maxima and charge actual work
+to the same root. Prefix adds at most 32 candidate evaluations, two disclosure current checks
+and two maintenance current checks; match additionally adds at most 32 Subject checks.
+Structural maxima: 34 home checkouts for match, three for prefix, five statements/checkout,
+32 candidate rows plus two fixed rows/checkout, 4 KiB/candidate plus 1 KiB/checkout. Census
+steps use one source keyset of one thread, two opening/revision points, one board point,
+one native Semantic identity mapping and one candidate write; revisions hold at most 128
+originals. Each write updates one exact key under a Realm generation lock and a shared native home lock. Homes are
+released before another home or disclosure work. Generation/revision/native home epoch, Realm/place, reader
+and disclosure dependencies are rechecked after pages; changes refuse the page. Deadlines
+and exact LeafOptions reach both capabilities; bigint positions and epochs remain lossless.
+Production lifecycle registration belongs to live maintenance.
+
+### Realm discussion tags
+
+`GET /v1/realms/{realmId}/threadTags` requires current Realm read authority and the exact `gate:realm_thread_tags`
+platform grant. It projects explicit published discussion opening references to current public terminal `skos:Concept`
+Subjects. Replies, prose mentions, other Subject types, redirected references and private opening or container data
+supply no tag or topic count. The existing Thread authoring and revision commands add and withdraw the references.
+The Realm candidate writer projects a Concept marker from the current published opening and original Subject type.
+Its selective index supplies locators. Current exact disclosure determines which associations reach the caller.
+Each directory tag reports a lower bound from currently disclosed discussion openings. The count carries no
+information about candidate exhaustion. Selection uses the exact tag and Realm, including when the tag is outside
+the visible directory page. Independent sealed cursors require a confirmed visible lookahead.
+
+### Cost for Realm discussion tags
+
+- Touches: the Realm's tag keyset and optional selected tag's Thread keyset, the current Concept summaries, bounded
+  exact Board and opening metadata, and current Realm and platform authority.
+- Bound: eight directory keys including lookahead, seven count witnesses per key, and twelve selected
+  discussion witnesses plus one lookahead. A resumed selection may examine six leading witnesses for current tag
+  disclosure. The output is capped at six tags and twelve selected discussions. Bodies and revision histories are
+  never read.
+- Growth check: vary unrelated Realms, unrelated tags and hidden or withdrawn source rows while holding the requested
+  keyset fixed. Measure native index work for first, deep, sparse and denied reads at three scales. Evidence is pending.
+
+## Realm Subject live lifecycle and ancestor observations
+
+[`realm-subject-lifecycle.ts`](realm-subject-lifecycle.ts) is the Content producer for the existing candidate writer and census. The default Content
+effect validates each original CloudEvent against its registered schema and exact outbox slot, then releases
+the source home before reading the committed opening thread, first post, head revision and board. Revision events
+also require the original command receipt and prove that the revision row was recorded by that transaction.
+Internal semantic and community events do not require an idempotency receipt. Event `subjectIds` and the
+`subject_thread` projection are never membership evidence. Opening revisions for discussions and reviews are read
+from their native rows; replies do not contribute opening links.
+
+The effect fences the exact thread with its source partition epoch and position, writes the current opening links
+through `createRealmSubjectCandidates`, and marks removed links inactive. The writer makes duplicate events
+idempotent, ignores an event older than the thread fence and rejects a delayed census baseline after any live write.
+Post and thread takedown, restoration and post restoration reread the exact current native target before changing
+candidate state. The existing default worker owns delivery and keeps a source event open until this effect and its
+durable handoff succeed.
+
+Captured-cut work runs on the Content maintenance queue. The minute schedule advances at most 16 route pages per
+invocation, with at most 32 census steps per route page; its singleton route cursor and each census route's cut,
+generation, keyset and ordinal survive retries. Identity changes enqueue one durable keyed repair and continue in
+32-candidate pages. A page that has not finished, has an unavailable mapping, or loses its native home leaves
+maintenance unavailable. A scope event is only an invalidation wake and never advances census coverage.
+
+[`realm-subject-scope.ts`](realm-subject-scope.ts) observes the current Realm head and lifecycle together with monotone invalidation generations. Board creation or board takedown
+advances the owning Realm's board-set generation, invalidating observations that include either discussion or review
+threads without descendant candidate fanout. Realm lifecycle or revision events advance the Realm generation. Reader bans and grants remain current disclosure checks and cause no population-wide fanout.
+
+Ancestor scope changes advance a monotone Realm or board-set generation; they do not fan out through descendant candidate rows.
+
+Production worker composition is live: `registerContent` mounts the effect, and Content work registers the identity
+continuation workflow and bounded census schedule. `createRealmSubjectLifecycle` exposes the maintenance and scope
+capabilities consumed by `createRealmSubjectSearchSource`, which supplies the exact current disclosure port to
+`createRealmSubjectSource`. Missing native maintenance coverage, current Access authority or disclosure remains
+unavailable; a structural census alone never claims a ready population. The factory, lifecycle and disclosure owners
+remain the sole owners of their writer and reader contracts.
+
+### Lifecycle operation bounds
+
+#### Live source event
+
+- **Touches:** one indexed outbox event and, for opening revision events, its receipt; one current opening/revision read, one board point, at most 100
+  identity mappings per released batch, one fence and at most 256 indexed candidate writes (128 current plus 128
+  previous subject IDs).
+- **Bound:** subject arrays are schema-capped at 128; each identity read is capped at 100; each candidate update uses
+  its exact Realm/original/thread key. No per-event Realm, board or Subject scan is performed.
+- **Growth check:** [`test/content/realm-subject-lifecycle.test.ts`](../../test/content/realm-subject-lifecycle.test.ts) covers default-worker delivery, revision withdrawal,
+  stale replay and native takedown/restoration.
+
+#### Identity continuation
+
+- **Touches:** one indexed original-ID candidate page, one exact mapping batch, up to 32 fences and candidate updates,
+  and one cursor update.
+- **Bound:** fixed 32-row keyset pages; each durable workflow completes one page and hands the next key to a new
+  workflow identity. Sparse and duplicate pages are safe to replay.
+- **Growth check:** `test/content/realm-subject-lifecycle.test.ts` covers duplicate and late source delivery; the
+  census/disclosure owner tests retain their independent storage bounds.
+
+#### Captured census continuation
+
+- **Touches:** one route cut/cursor, at most 32 exact thread-keyset steps, and at most 32 original candidate writes.
+- **Bound:** the schedule commits at most 16 route pages per invocation and the next route is durable. Empty routes
+  advance one route at a time; filtered pages do not imply global completion.
+- **Growth check:** `test/content/realm-subject-lifecycle.test.ts` crosses a captured cut with a live thread event and
+  verifies that the live row survives census completion.
+
+#### Ancestor scope observation
+
+- **Touches:** one Realm point and one indexed generation read; invalidation performs one exact event
+  insert and one generation upsert.
+- **Bound:** constant point/page work per observation or invalidation, independent of descendant thread count. Each
+  generation changes only once for a repeated event key.
+- **Growth check:** `test/content/realm-subject-lifecycle.test.ts` observes a board-set reduction invalidate the same
+  Realm cut containing discussion and review witnesses.

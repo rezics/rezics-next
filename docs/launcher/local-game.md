@@ -99,7 +99,7 @@ unchanged. The terminal host, Minecraft and managed releases keep direct play.
 The last two modes disable force stop and keep the installation, overlapping save locations and new
 launches locked until completion. Closing the window leaves tracking active in the tray. A scheduled
 quit also waits for confirmation if needed. Reopen Launcher from the tray to finish. Only a measured
-process exit can produce a [Footprint](../footprint.md#local-game-capture). Time spent waiting for a
+process exit can produce a [Footprint](../library/footprint.md#local-game-capture). Time spent waiting for a
 manual confirmation cannot become play time. The launch log identifies the starting program's exit
 code when available. These modes omit game output and arguments from the log.
 
@@ -161,4 +161,4 @@ opaque path and file identity digests, the installation ID, owner digest, operat
 Do not sync this directory between computers. Each claim is published before checking its peers.
 Two simultaneous requests can both refuse. Retry after the other operation finishes. This mechanism
 coordinates cooperating hosts sharing that directory on a local filesystem. It cannot coordinate
-independent users or replace OS isolation. [Failure cases](../goals/launcher.capabilities.md#interruption-and-recovery)
+independent users or replace OS isolation. [Failure cases](../areas/launcher.capabilities.md#interruption-and-recovery)

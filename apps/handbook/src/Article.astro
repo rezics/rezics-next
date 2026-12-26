@@ -1,0 +1,33 @@
+---
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro';
+import Directory from './Directory.astro';
+
+const { id } = Astro.locals.starlightRoute.entry;
+const directory =
+  id === 'engineering'
+    ? 'pages'
+    : id === 'engineering/research'
+      ? 'reports'
+      : id === 'engineering/development/performance'
+        ? 'measurements'
+        : undefined;
+---
+
+<MarkdownContent>
+  {directory && (
+    <a href={'#' + directory} data-pagefind-ignore>
+      {directory === 'pages'
+        ? 'Browse engineering pages by area'
+        : directory === 'reports'
+          ? 'Find a study by topic'
+          : 'Browse performance guides'}
+    </a>
+  )}
+  <div
+    class:list={[{ home: Astro.url.pathname === '/' }]}
+    data-pagefind-weight={id.includes('/src/') ? 0.18 : id.startsWith('engineering/') ? 0.35 : undefined}
+  >
+    <slot />
+  </div>
+  {directory && <Directory section={directory} />}
+</MarkdownContent>

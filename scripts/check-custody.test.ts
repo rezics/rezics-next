@@ -7,19 +7,14 @@ import {
   CHECK_CUSTODY_RECORD_MAX_CHARACTERS,
   CHECK_RECORD_CUSTODY_VERSION,
   CHECK_REMOTE_CUSTODY_INITIAL_RECORD_RESERVE_CHARACTERS,
-  controllerProofReservationPath,
   custodyJsonCharacters,
   initializeRemoteRunCustody,
   publishRemoteRunEvidence,
   readRemoteRunEvidence,
   readJsonFile,
   remoteRunCustodyPath,
-  validateControllerProofBinding,
-  validateControllerProofReservation,
-  validControllerProofRegistration,
   writeAtomicJson,
   remoteRunCustodyUpdateLimit,
-  type ControllerProofBindingV1,
   type CheckRemoteRunCustody,
   ownershipFromEnvironment,
   processIdentity,
@@ -39,7 +34,7 @@ import {
   withOriginalContext,
 } from './worker-check.ts';
 import { remoteCheckCustodyCallbacks, type RemotePhysicalRunReceipt } from './remote-check.ts';
-import { typingInputCommand } from '../tools/goal/src/worker-check-typing-inputs.ts';
+import { typingInputCommand } from './typing-inputs.ts';
 
 const roots: string[] = [];
 const inheritedEnvironment = { ...process.env };
@@ -724,104 +719,6 @@ test('verified watchdog rerun keeps old physical custody and stale cleanup canno
   }
 });
 
-test('controller proof wire validation is closed, bounded and preserves exact original argument boundaries', () => {
-  const root = rootFixture();
-  const binding: ControllerProofBindingV1 = {
-    version: 1,
-    token: randomUUID(),
-    checkId: randomUUID(),
-    goal: 'performance',
-    taskId: randomUUID(),
-    attempt: 3,
-    sourceCommit: 'a'.repeat(40),
-    sourceTree: 'b'.repeat(40),
-    cwd: root,
-    argv: ['bun', '-e', '', '$literal; `text`', 'two words'],
-  };
-  const validated = validateControllerProofBinding(binding);
-  expect(validated).toEqual(binding);
-  expect(validated.argv).not.toBe(binding.argv);
-  expect(Object.isFrozen(validated)).toBe(true);
-  expect(Object.isFrozen(validated.argv)).toBe(true);
-  const invalid: unknown[] = [
-    null,
-    [],
-    { ...binding, extra: true },
-    { ...binding, version: 2 },
-    { ...binding, token: '../token' },
-    { ...binding, checkId: 'prefix' },
-    { ...binding, goal: '' },
-    { ...binding, goal: 'a'.repeat(129) },
-    { ...binding, taskId: 'task' },
-    { ...binding, attempt: '3' },
-    { ...binding, attempt: 0 },
-    { ...binding, attempt: Number.MAX_SAFE_INTEGER + 1 },
-    { ...binding, sourceCommit: 'HEAD' },
-    { ...binding, sourceCommit: 'a'.repeat(39) },
-    { ...binding, sourceTree: 'HEAD^{tree}' },
-    { ...binding, sourceTree: 'b'.repeat(64) },
-    { ...binding, cwd: '.' },
-    { ...binding, cwd: root + '/..' },
-    { ...binding, argv: [] },
-    { ...binding, argv: [''] },
-    { ...binding, argv: ['bun', 7] },
-    { ...binding, argv: ['bun', 'x\0y'] },
-    { ...binding, argv: ['bun', 'x'.repeat(4097)] },
-    { ...binding, argv: new Array(2) },
-    { ...binding, argv: Array(1025).fill('x') },
-  ];
-  for (const candidate of invalid) expect(() => validateControllerProofBinding(candidate)).toThrow();
-  const partial: Record<string, unknown> = { ...binding };
-  delete partial.sourceTree;
-  expect(() => validateControllerProofBinding(partial)).toThrow();
-  const reservation = { version: 1, state: 'reserved', binding } as const;
-  expect(validateControllerProofReservation(reservation)).toEqual(reservation);
-  for (const candidate of [
-    { ...reservation, state: 'consumed' },
-    { ...reservation, ignored: true },
-    { ...reservation, version: '1' },
-    { version: 1, binding },
-  ])
-    expect(() => validateControllerProofReservation(candidate)).toThrow();
-  const registry = join(root, 'registry');
-  mkdirSync(registry);
-  expect(controllerProofReservationPath(registry, binding.token)).toBe(
-    join(registry, 'proof-reservations', binding.token + '.json'),
-  );
-  expect(() => controllerProofReservationPath(registry, '../escape')).toThrow();
-  expect(() => controllerProofReservationPath(join(root, 'missing'), binding.token)).toThrow();
-});
-
-test('controller proof registration requires actual bound runner and physical custody, beyond a type assertion', () => {
-  const root = rootFixture();
-  const binding: ControllerProofBindingV1 = {
-    version: 1,
-    token: randomUUID(),
-    checkId: randomUUID(),
-    goal: 'performance',
-    taskId: randomUUID(),
-    attempt: 1,
-    sourceCommit: 'a'.repeat(40),
-    sourceTree: 'b'.repeat(40),
-    cwd: root,
-    argv: ['bun', 'test'],
-  };
-  const registration = {
-    version: 1,
-    checkId: binding.checkId,
-    resultPath: join(root, '.temp/goal/checks/results', binding.checkId + '.json'),
-    ownership: { taskId: binding.taskId, attempt: binding.attempt },
-    physicalRunId: randomUUID(),
-    runnerHost: 'fixture',
-    runnerIdentity: processIdentity(),
-    registeredAt: new Date().toISOString(),
-    controllerProof: binding,
-  };
-  expect(validControllerProofRegistration(registration, binding)).toBe(false);
-  expect(validControllerProofRegistration({ ...registration, controllerProof: undefined }, binding)).toBe(false);
-  expect(validControllerProofRegistration({ ...registration, extra: true }, binding)).toBe(false);
-});
-
 test('setup cleanup needs a positive owned group observation; absent PID or unreadable identity stays unknown', () => {
   const proc = rootFixture();
   const identity = { pid: 1234, group: 1234, start: '100', boot: randomUUID() };
@@ -842,58 +739,4 @@ test('setup cleanup needs a positive owned group observation; absent PID or unre
   fields[2] = '9999';
   writeFileSync(join(proc, String(identity.pid), 'stat'), `${identity.pid} (reused) ${fields.join(' ')}`);
   expect(detachedGroupTerminal(identity, proc)).toBe(false);
-});
-
-test('child runtime/gate evidence cannot substitute for controller registration or positive whole-tree custody', async () => {
-  const { sameLifecycleGate, validateLifecycleGate } = await import('./check-lifecycle-child.ts');
-  const child = processIdentity()!;
-  const gate = {
-    spec: {
-      version: 1 as const,
-      checkId: randomUUID(),
-      taskId: randomUUID(),
-      attempt: 1,
-      sourceCommit: 'a'.repeat(40),
-      sourceTree: 'b'.repeat(40),
-      nonce: 'c'.repeat(64),
-      exitCode: 7 as const,
-      lifetimeMs: 1_000,
-      runtime: { packageManager: 'bun@fixture', version: Bun.version, revision: Bun.revision },
-      childSha256: 'd'.repeat(64),
-    },
-    physicalRunId: randomUUID(),
-    host: 'fixture',
-    remoteRunId: null,
-    child,
-  };
-  expect(validateLifecycleGate(gate)).toEqual(gate);
-  expect(sameLifecycleGate({ ...gate, physicalRunId: randomUUID() }, gate)).toBe(false);
-  expect(sameLifecycleGate({ ...gate, spec: { ...gate.spec, attempt: 2 } }, gate)).toBe(false);
-  expect(sameLifecycleGate({ ...gate, child: { ...child, boot: randomUUID() } }, gate)).toBe(false);
-  expect(
-    sameLifecycleGate(
-      { ...gate, spec: { ...gate.spec, runtime: { ...gate.spec.runtime, revision: '0'.repeat(40) } } },
-      gate,
-    ),
-  ).toBe(false);
-  expect(detachedGroupTerminal(child)).toBe(false);
-  const { tmpdir } = await import('node:os');
-  const root = mkdtempSync(join(tmpdir(), 'rezics-custody-lifecycle-'));
-  try {
-    const binding: ControllerProofBindingV1 = {
-      version: 1,
-      token: randomUUID(),
-      goal: 'performance',
-      cwd: root,
-      checkId: gate.spec.checkId,
-      taskId: gate.spec.taskId,
-      attempt: 1,
-      sourceCommit: gate.spec.sourceCommit,
-      sourceTree: gate.spec.sourceTree,
-      argv: ['bun', 'test'],
-    };
-    expect(validControllerProofRegistration(gate, binding)).toBe(false);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
 });

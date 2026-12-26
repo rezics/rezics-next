@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { analyzeResults } from '../src/search/result-analysis';
 import { ResultList, type ResultHit } from '../src/search/results';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
@@ -189,4 +190,36 @@ test('a Person fact and an Account sharing a native id have distinct targets out
   const fact = row.querySelector(`a[href="/en/subjects/${person.key.id}/mira"]`)!;
   expect(fact.textContent).toBe('Mira');
   expect(fact.closest('h2')).toBeNull();
+});
+
+test('page analysis distinguishes matching labels, overlapping links and absent years', () => {
+  const contributor = (id: string) => ({ kind: 'item', id, labels: { en: 'Lee' } }) as const;
+  const writer = contributor('00000000-0000-4000-8000-000000000211');
+  const namesake = contributor('00000000-0000-4000-8000-000000000212');
+  const thirdId = '00000000-0000-4000-8000-000000000113';
+  const first: ResultHit = {
+    ...kokoro,
+    facts: {
+      [author]: [writer, writer],
+      [published]: [{ kind: 'time', year: 0 }],
+    },
+    listPresentation: { imageAspect: 'portrait', keyFacts: [author] },
+  };
+  const analysis = analyzeResults({
+    locale: 'en',
+    hitTypes: { [book]: { en: 'Book' } },
+    yearProperties: [published, 'schema:dateCreated'],
+    factDefinitions: {
+      [author]: { labels: { en: 'Author' } },
+      [published]: { labels: { en: 'Published' } },
+      'schema:dateCreated': { labels: { en: 'Created' } },
+    },
+    hits: [
+      first,
+      { ...first, id: otherId, facts: { [author]: [namesake], 'schema:dateCreated': [{ kind: 'time', year: 0 }] } },
+      { ...first, id: thirdId, facts: { [author]: [writer], [genre]: [namesake] } },
+    ],
+  });
+  expect(analysis.links.map((group) => group.entries.map((entry) => entry.id))).toEqual([[first.id, thirdId]]);
+  expect(analysis.dates.map((group) => group.label)).toEqual(['Published · 0', 'Created · 0', 'No year shown']);
 });

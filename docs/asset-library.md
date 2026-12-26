@@ -1,6 +1,6 @@
 # Manage personal and organization assets
 
-Start in [Library](library-and-collections.md#personal-asset-library) at `/{locale}/library?assets=1`.
+Start in [Library](library/copies.md#personal-asset-library) at `/{locale}/library?assets=1`.
 Use the ordinary shelf for saved Catalogue Subjects, wishes, labels and Copies. Open a Subject
 to see the reviews, ratings and questions about that exact asset or release. Use the shop view to
 check the buyer's current licenses and the [Wallet](asset-shop.md) to review the final price.
@@ -12,8 +12,8 @@ by submitting a fresh search. Opening one scope never imports another person's d
 
 | Question | Where to look |
 | --- | --- |
-| Which work, release or file is this? | [Catalogue](../packages/definitions/README.md#creative-assets-and-packages) |
-| Do I want it, have a copy or keep it on a list? | [Library](library-and-collections.md) |
+| Which work, release or file is this? | [Catalogue](../packages/definitions/docs/software.md#creative-assets-and-packages) |
+| Do I want it, have a copy or keep it on a list? | [Library](library/README.md) |
 | Which issued copies or quantities can this account dispose of? | [Inventory](inventory.md), including reservations and sale restrictions |
 | May the buyer obtain the file from the seller? | [Commerce](commerce.md) and current order or subscription terms |
 | Where are my local files and which exact copies changed? | [Local index](../packages/distribution/LOCAL.md) |

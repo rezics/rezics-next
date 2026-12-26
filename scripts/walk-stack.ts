@@ -1,5 +1,5 @@
 /**
- * Bounded local stacks for walk-and-repair tasks. A worker whose brief lists native or browser acceptance runs one
+ * Bounded local stacks for walk-and-repair tasks. A check scoped for native or browser acceptance runs one
  * stack through `dev-stack.ts walk`. At most `REZICS_WALK_STACKS` stacks (default six) run on this host at once, and a
  * further start waits in arrival order with its position shown. An admitted stack owns its slot's loopback ports and
  * its task's container and volume names, so stacks cannot collide with each other or with a developer's stack.

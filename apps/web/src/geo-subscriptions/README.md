@@ -8,7 +8,7 @@ The list includes active and paused conditions. Editing first reads the exact cu
 and delete submit the observed revision through the native account and platform gate. A transport failure keeps the
 same command and idempotency key for retry. A confirmed receipt triggers a current inventory read using the native
 session witness. Current Inbox visibility and the optional area-subscription preference follow the
-[Content notification contract](../../../../services/kernel/src/content/README.md#notifications).
+[Content notification contract](../../../../services/kernel/src/content/notifications-contract.md#notifications).
 
 The ordinary visit starts with saved conditions. **Follow this area** moves a matching saved area to the top
 so the reader can manage or resume it. For a new area, it opens the prefilled editor above the list.

@@ -57,7 +57,7 @@ makes at most one additional batch request for author identities. The first page
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
 Newest is the default. Hot, Active and Oldest use native order. The
-[shared discussion filters](../threads/README.md#publication-reading-and-return) apply to this Realm alone.
+[shared discussion filters](../threads/navigation.md#publication-reading-and-return) apply to this Realm alone.
 Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
 cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
 retire the old result. The Thread breadcrumb can return to the same list window and row. Browser Back restores
@@ -67,7 +67,7 @@ choice cancels restoration.
 A configured Realm offers **Categories** from Home and its discussions. The directory at
 `?view=categories` gives each category a purpose and up to three different names from the current Home
 publication window. It makes no shelf reads. A missing example says nothing about how many entries
-the category holds. The [native category contract](../../../../services/kernel/src/community/README.md#realm-home-publication-shelf)
+the category holds. The [native category contract](../../../../services/kernel/src/community/docs/publications.md#realm-home-publication-shelf)
 determines which published entries belong here.
 
 - **Characters** groups fictional characters. **Works** includes books, films, games and other released
@@ -90,7 +90,7 @@ or unavailable category leaves those discussions usable. Neither list hydrates i
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
-a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
+a fresh [Realm tag read](../../../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
 The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
 a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
 up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching

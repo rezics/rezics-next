@@ -75,7 +75,7 @@ keep the scale in the original answer details with labelled copies of the Subjec
 Selection mounts a fresh editor, so confirmation never moves to another pair. Show order guidance below
 populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries
-remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
+remain manually editable. The [Subject rating presentation](../../features/pages/overview.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.
 
 Selected work answers also show their vote revision and score in the original answer details. The standard question uses its ten-point display and custom questions retain their own scale.

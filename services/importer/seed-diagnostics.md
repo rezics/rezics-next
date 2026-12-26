@@ -39,9 +39,11 @@ families retain their ordinary gap-only result. Journal keys, missing-record che
 keep their existing contracts.
 
 Decision: a stale dedicated page-data Definitions release is a pre-seed admission failure, not an importer retry.
-The [page-data operator contract](../../tools/goal/README.md) owns explicit publication and exact-head activation of
-the intended bundled release. Reconciliation preserves prepared proposal keys and all acknowledged journal work;
-ordinary resume follows only after the live digest matches. Importer scopes and field validation are unchanged.
+In the dedicated development page-data environment, run
+`bun services/auth/scripts/dev-stack.ts page-data-definitions --check`. Review the active head and intended
+bundled digest. If publication is approved, repeat the command with `--activate` to publish and activate against
+the observed head. Run `--check` again before resuming. The [development stack](../auth/scripts/dev-stack.ts)
+preserves prepared proposal keys and all acknowledged journal work. Importer scopes and field validation are unchanged.
 
 Legacy publication recovery compares an acknowledged proposal's full body independently of its request key:
 Importer scopes that key before sending. Source alias, external ID, revision, digest, field group, native subject,

@@ -136,7 +136,7 @@ def rows(label, root, breakdown=False):
         raise ValueError(f'Missing completed arms in {label}')
     for arm, (_, row, sites) in enumerate(sorted(observations)):
         if not breakdown:
-            yield row
+            yield dict(arm=arm, **row)
             continue
         for (owner, reason, phase), count in sorted(sites.items()):
             yield dict(series=label, arm=arm, rate=row['rate'], births=row['births'], owner=owner,

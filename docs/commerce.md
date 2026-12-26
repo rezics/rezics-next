@@ -132,7 +132,7 @@ probe of the same buyer-home Session/context in `money_observation_object`, orde
 `LIMIT 1`. It neither traverses observations nor changes the number of SQL statements or HTTP reads. Internal
 command reads omit that probe. Current entitlement, subject, optional public creator and viewer-action reads retain
 their existing bounds. Rendering never calls Stripe or reads a current offer. Storage and payment semantics remain
-owned by the [native Commerce contract](../services/kernel/src/commerce/README.md#historical-payment-and-current-entitlement).
+owned by the [native Commerce contract](../services/kernel/src/commerce/docs/refresh.md#historical-payment-and-current-entitlement).
 
 Payment and current access have separate labels. Failed, canceled and unresolved orders never render a purchased
 benefit's confirmation. Paid orders retain their receipt after revocation, and an incidental cancel return cannot
@@ -157,7 +157,7 @@ settlement are accounting facts; buyer identity, Library/use data, current entit
 finality are absent. Current Access authorization is checked before and after the private native read; no browser
 selector, privilege, grant or evaluator is added.
 
-The [Commerce owner contract](../services/kernel/src/commerce/README.md#private-creator-sales-accounting) now uses
+The [Commerce owner contract](../services/kernel/src/commerce/docs/creator.md#private-creator-sales-accounting) now uses
 actual committed order effects, a fresh exact buyer-home source and the separate native live-copy hold/gate body.
 Default worker composition performs the positive creator-home write and recovers its exact immutable result before
 consuming source-role holds. Unknown historic coverage stays `preparing`, even on an empty page.
@@ -171,9 +171,9 @@ neither a worker principal nor financial truth from its response.
 
 ## Subject purchase entry
 
-The REZICS service can have an ordinary [Platform Subject](../packages/definitions/README.md#platforms-and-distribution).
+The REZICS service can have an ordinary [Platform Subject](../packages/definitions/docs/software.md#platforms-and-distribution).
 Its catalogue identity, operating organization and client application are independent of sale authority.
-An author or imprint may run multiple storefront [Zones](zones.md#recreating-the-configured-examples)
+An author or imprint may run multiple storefront [Zones](zones/examples.md#recreating-the-configured-examples)
 while using REZICS for distribution. Publishing a Zone, setting its name or adding a listing never creates
 a payment processor, grants checkout or proves ownership.
 
@@ -188,7 +188,7 @@ On a Subject, use **Relations and credits** to select the distribution platform 
 HTTPS purchase URL, market, language and public store item ID to that same proposal. A listing with no
 URL supports discovery alone. Source citations and game play/download links have their own purposes.
 An external link retains its visible host and leaves REZICS. It cannot charge the customer, issue
-an entitlement or add a private [Copy](library-and-collections.md) on REZICS. When native Commerce is
+an entitlement or add a private [Copy](library/README.md) on REZICS. When native Commerce is
 closed, the page can still offer disclosed external links without querying the native directory.
 
 A healthy signed-in session reads the embedded Subject offer directory without a CSRF token; commands retain their

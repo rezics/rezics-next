@@ -21,7 +21,7 @@ and page authority; a failed target retries exactly without popping history.
 
 ## Producer boundary
 
-The installed [native producer](../../../../../services/kernel/src/community/README.md#realm-member-page) mounts
+The installed [native producer](../../../../../services/kernel/src/community/docs/members.md#realm-member-page) mounts
 `GET /v1/realms/:realmId/members` (`realm.members`, public operation exposure, private `realm:manage` admission), with
 optional exact `accountId` inspection. Its installed schema caps pages at 20 rows, names at 4,096 UTF-16 units, cursors
 at 4,096 characters and serialized responses at 600,000 UTF-8 bytes. It publishes add, remove, ban and unban advice
@@ -180,7 +180,7 @@ route and `admin-api.ts`; `/home/edge/projects/rezics/rezics/apps/web/features/r
 
 Open Members from Community in Manage Realm. A ready roster supplies the Realm name and authorizes the return
 to `/realms/$id/manage?section=community`. All other states link to the public Realm by ID without preloading it.
-A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages)
+A signed-out visitor can sign in and return to the same address. The [December 12 review](../../../../../ref/web/reference-structure.md#observed-pages-before-the-rebuild)
 found that public navigation displaced the first management input on phones. Put the Account lookup and
 roster directly below the title. Keep the section rail in Manage Realm. This destination has one roster.
 

@@ -97,7 +97,7 @@ for (const [extension, source] of [
 }
 
 test('the active formatter preserves the leading equals sign before a Markdown code span', async () => {
-  const filename = 'docs/research/throughput-audit-high.md';
+  const filename = 'docs/formatter-sample.md';
   const manifest = await Bun.file(join(root, 'package.json')).json();
   expect(manifest.scripts.format).toBe('oxfmt .');
   const input = 'The final age\n=`cutoff-createdAt`.\n';
@@ -151,7 +151,10 @@ test('Bun lint rejects each configured rule at the same location and severity as
   };
   const errors = compareLint(witnesses, 1);
   for (const rule of Object.keys(witnesses)) {
-    expect(errors.find(({ file }) => file === `${rule}.ts`), rule).toMatchObject({
+    expect(
+      errors.find(({ file }) => file === `${rule}.ts`),
+      rule,
+    ).toMatchObject({
       code: `eslint(${rule})`,
       severity: 'error',
     });
