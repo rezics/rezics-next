@@ -32,7 +32,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { KernelClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { SourceFenceQuerySchema } from '../content/source-fence-schemas.ts';

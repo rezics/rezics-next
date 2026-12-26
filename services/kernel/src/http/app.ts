@@ -1,4 +1,4 @@
-import { isReadOnlyOperation } from './write-rate-routes.ts';
+import { isReadOnlyOperation } from './route-metadata.ts';
 import { memoizedValue } from '../memoized.ts';
 import { Elysia, t, ValidationError } from 'elysia';
 import { classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
@@ -233,7 +233,6 @@ export function createApp({
           ...(problem.status === 503 ? { event: 'dependency_unavailable' as const } : {}),
         });
       }
-      const detail = mounted?.hooks?.detail as { 'x-private-response'?: boolean } | undefined;
       if (new URL(request.url).pathname === '/v1/viewerActions' || detail?.['x-private-response'] === true)
         problem.headers.set('cache-control', 'private, no-store');
       // Report only the terminal decision, in the rejected caller's context.

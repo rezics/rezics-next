@@ -11,7 +11,7 @@ import type {
   IdentityIntent,
   IdentityNativeReceipt,
   IdentityReceipt,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentitySourceConsumerContext,
   IdentitySourceConsumerReference,

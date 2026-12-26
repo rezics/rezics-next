@@ -26,7 +26,7 @@ import * as generationsModule from '../../src/search/generations.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
 import type { DiscoveryRegistry } from '../../src/search/discovery.ts';
 import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
-import { composeSearchSemanticSource } from '../../src/composition/search-semantic.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { composeSemanticAdapters } from '../../src/composition/semantic.ts';
 
 const cost = {
@@ -146,7 +146,7 @@ function queriedOf(physicalTarget: string, observation: string): PublicFilterQue
 }
 
 function runtime(discoveryProducers?: DiscoveryProducerEntry, max = 10) {
-  composeSearchSemanticSource();
+  composeSearchNativePorts();
   composeSemanticAdapters();
   return createDefaultPublicFilterRuntime({
     pool: { connect: async () => ({}), query: async () => ({ rows: [] }), options: { max } } as unknown as Pool,

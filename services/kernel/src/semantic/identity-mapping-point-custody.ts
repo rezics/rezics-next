@@ -3,7 +3,7 @@ import { currentCommand, noEffect, runCommand, type CommandTransaction } from '.
 import { partitionOf, routeOf } from '../route/route.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { serializeIdentityValue as json } from './identity-core/index.ts';
 import { withReadTransaction } from './read.ts';

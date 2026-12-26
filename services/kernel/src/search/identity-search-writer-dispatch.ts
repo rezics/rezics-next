@@ -11,7 +11,7 @@ import {
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/identity-epoch-binding.ts';
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identitySourceConsumerNativeWork } from '../semantic/identity-source-consumer-maintenance.ts';
 import { searchOriginalResponseReceiptStatements } from '../semantic/identity-search-receiving-statements.ts';
 import {

@@ -1,5 +1,5 @@
 import { t } from 'elysia';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';

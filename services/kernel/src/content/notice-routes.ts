@@ -11,7 +11,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import {
   acknowledgeNotice,
   assertCurrentInboxViewer,

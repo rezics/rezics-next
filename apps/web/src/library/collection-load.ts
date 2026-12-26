@@ -10,7 +10,7 @@ import { notFound, redirect } from '@tanstack/react-router';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { FilterDocument } from '@rezics/filter';
 import type { CollectionFilterProperty } from './collection-filters';
 import type { CollectionFilterParams } from './collection-filter-params';

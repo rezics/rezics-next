@@ -13,7 +13,7 @@ import type {
   IdentityJobRef,
   IdentityNativeReceipt,
   IdentityStepProgress,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityParticipantStepPort } from '../semantic/contract/identity-epoch-ports.ts';
 import { LibraryIdentityWorkAdvanced, LibraryIdentityWorkPending } from '../semantic/contract/identity-errors.ts';
 import {

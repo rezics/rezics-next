@@ -1,4 +1,4 @@
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { createTypeDirectory, TYPE_DIRECTORY_LOCALES } from '../definition-type-directory.ts';
 import type { KeyRing } from '../../tokens/seal.ts';

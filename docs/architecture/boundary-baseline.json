@@ -564,11 +564,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/access/erasure-status-route.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/erasure-status-route.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
         },
         {
@@ -585,11 +580,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/access/gates/admitted-groups-route.ts",
           "edge": "type import \"../../http/request.ts\" #1 => services/kernel/src/http/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/gates/admitted-groups-route.ts",
-          "edge": "type import \"../../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -624,22 +614,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/access/gates/management-route.ts",
-          "edge": "type import \"../../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/gates/management-route.ts",
           "edge": "value import \"../../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/access/gates/openapi-route.ts",
           "edge": "type import \"../../http/request.ts\" #1 => services/kernel/src/http/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/gates/openapi-route.ts",
-          "edge": "type import \"../../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -655,11 +635,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/access/gates/openapi-route.ts",
           "edge": "value import \"../../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/gates/routes.ts",
-          "edge": "type import \"../../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -844,11 +819,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/access/routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/routes.ts",
           "edge": "value import \"../http/custom-method.ts\" #1 => services/kernel/src/http/custom-method.ts"
         },
         {
@@ -870,11 +840,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/access/shared-history-context.ts",
           "edge": "value import \"../semantic/context-role-provenance.ts\" #1 => services/kernel/src/semantic/context-role-provenance.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/access/viewer-actions.ts",
-          "edge": "type import \"../http/app.ts\" #1 => services/kernel/src/http/app.ts"
         },
         {
           "rule": "rule 2",
@@ -1009,11 +974,6 @@
         {
           "rule": "rule 3",
           "file": "services/kernel/src/access/agent-verification-identity-retention.ts",
-          "edge": "value import \"../semantic/identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-retention.ts",
           "edge": "value import \"../semantic/identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
         },
         {
@@ -1025,11 +985,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/access/agent-verification-identity-retention.ts",
           "edge": "value import \"./agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity-reversal.ts",
-          "edge": "value import \"../semantic/identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -1050,16 +1005,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/access/agent-verification-identity-reversal.ts",
           "edge": "value import \"./agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity.ts",
-          "edge": "value import \"../semantic/identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/access/agent-verification-identity.ts",
-          "edge": "value import \"../semantic/identity-adapters/identity-epoch-binding.ts\" #2 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -2380,11 +2325,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/payout-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/payout-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -2446,16 +2386,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/payouts.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/routes.ts",
-          "edge": "type import \"../http/app.ts\" #1 => services/kernel/src/http/app.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -2551,11 +2481,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/commerce/subject-offers.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/webhook-routes.ts",
-          "edge": "type import \"../http/app.ts\" #1 => services/kernel/src/http/app.ts"
         },
         {
           "rule": "rule 2",
@@ -3272,11 +3197,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/community/routes.ts",
           "edge": "type import \"../access/account-data.ts\" #2 => services/kernel/src/access/account-data.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/community/routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -4393,11 +4313,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/feed-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/feed-routes.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
         },
         {
@@ -4703,11 +4618,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/media-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/media-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -4869,11 +4779,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/notice-inbox.ts",
           "edge": "value import \"../tokens/list-cursor.ts\" #1 => services/kernel/src/tokens/list-cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/notice-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -5503,16 +5408,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/routes.ts",
-          "edge": "type import \"../http/app.ts\" #1 => services/kernel/src/http/app.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -5619,11 +5514,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/content/source-fence-governance-routes.ts",
           "edge": "value import \"../http/request.ts\" #1 => services/kernel/src/http/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/source-fence-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -6564,11 +6454,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/collection-bulk-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-bulk-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -6949,11 +6834,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/collection-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -7224,11 +7104,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/continue-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/continue-routes.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
         },
         {
@@ -7275,11 +7150,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/copy-archive-format.ts",
           "edge": "value import \"../http/strict-json.ts\" #1 => services/kernel/src/http/strict-json.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/copy-archive-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -7380,11 +7250,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/diary-reads.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/diary-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -7814,11 +7679,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/label-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/label-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -7844,11 +7704,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/library-archive-collection-recovery-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/library-archive-collection-recovery-routes.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
         },
         {
@@ -7870,11 +7725,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/library-archive-collection-recovery.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/library-archive-merge-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -7910,11 +7760,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/library-archive-merge.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/library-export-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -7965,11 +7810,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-anilist-labels.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-anilist-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -8045,11 +7885,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-bangumi-retention.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-bangumi-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -8139,11 +7974,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-mal-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-mal-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -8214,11 +8044,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-vndb-label-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-vndb-label-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -8250,11 +8075,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/list-import-vndb-labels.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/list-import-vndb-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -8659,11 +8479,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/personal-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/personal-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -8710,11 +8525,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/personal-routes.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/pin-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -8824,11 +8634,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/progress-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/progress-routes.ts",
           "edge": "value import \"../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
         },
         {
@@ -8925,11 +8730,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/reading-insights-profiles.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/reading-insights-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -9230,11 +9030,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/views.ts",
           "edge": "value import \"../tokens/cursor.ts\" #1 => services/kernel/src/tokens/cursor.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/yearly-goal-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -11139,11 +10934,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/http/app.ts",
-          "edge": "value import \"../access/unavailable.ts\" #1 => services/kernel/src/access/unavailable.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/http/kernel.ts",
           "edge": "type import \"../access/auth-consent.ts\" #1 => services/kernel/src/access/auth-consent.ts"
         },
@@ -11426,11 +11216,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/http/kernel.ts",
           "edge": "value import \"../semantic/http/subject-pages.ts\" #1 => services/kernel/src/semantic/http/subject-pages.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/http/kernel.ts",
-          "edge": "value import \"../semantic/http/subjects.ts\" #1 => services/kernel/src/semantic/http/subjects.ts"
         },
         {
           "rule": "rule 2",
@@ -12106,11 +11891,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/rating/routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/routes.ts",
           "edge": "value import \"../access/gates/catalogue.ts\" #1 => services/kernel/src/access/gates/catalogue.ts"
         },
         {
@@ -12182,11 +11962,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/source-classification-read.ts",
           "edge": "type import \"../content/source-fences.ts\" #1 => services/kernel/src/content/source-fences.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/source-classification-routes.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -12307,11 +12082,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/source-provider-observation.ts",
           "edge": "value import \"../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/source-statistics.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -12532,11 +12302,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/presentation/http/pages.ts",
-          "edge": "type import \"../../http/app.ts\" #1 => services/kernel/src/http/app.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/presentation/http/pages.ts",
           "edge": "value import \"../../access/account-data.ts\" #1 => services/kernel/src/access/account-data.ts"
         },
         {
@@ -12583,11 +12348,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/presentation/http/pages.ts",
           "edge": "value import \"../../tokens/session.ts\" #1 => services/kernel/src/tokens/session.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/presentation/http/profiles.ts",
-          "edge": "type import \"../../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
         },
         {
           "rule": "rule 2",
@@ -13077,11 +12837,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/search/http/routes.ts",
-          "edge": "type import \"../../http/app.ts\" #1 => services/kernel/src/http/app.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/http/routes.ts",
           "edge": "value import \"../../http/custom-method.ts\" #1 => services/kernel/src/http/custom-method.ts"
         },
         {
@@ -13438,11 +13193,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/search/recent-searches.ts",
           "edge": "type import \"../http/admission.ts\" #1 => services/kernel/src/http/admission.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/search/recent-searches.ts",
-          "edge": "type import \"../http/app.ts\" #1 => services/kernel/src/http/app.ts"
         },
         {
           "rule": "rule 2",
@@ -14983,27 +14733,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/http/definitions.ts",
-          "edge": "value import \"../../http/body.ts\" #1 => services/kernel/src/http/body.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/definitions.ts",
           "edge": "value import \"../../http/custom-method.ts\" #1 => services/kernel/src/http/custom-method.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/http/definitions.ts",
-          "edge": "value import \"../../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/definitions.ts",
           "edge": "value import \"../../http/rate-limit.ts\" #1 => services/kernel/src/http/rate-limit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/definitions.ts",
-          "edge": "value import \"../../http/request.ts\" #1 => services/kernel/src/http/request.ts"
         },
         {
           "rule": "rule 2",
@@ -15073,31 +14808,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "type import \"../../access/viewer-actions.ts\" #1 => services/kernel/src/access/viewer-actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../access/grant-commands.ts\" #1 => services/kernel/src/access/grant-commands.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../access/resource-authorization.ts\" #1 => services/kernel/src/access/resource-authorization.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../access/unavailable.ts\" #1 => services/kernel/src/access/unavailable.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../access/viewer-actions.ts\" #1 => services/kernel/src/access/viewer-actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
           "edge": "value import \"../../content/reaction-projection.ts\" #1 => services/kernel/src/content/reaction-projection.ts"
         },
         {
@@ -15113,37 +14823,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../http/problem.ts\" #1 => services/kernel/src/http/problem.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
           "edge": "value import \"../../http/rate-limit.ts\" #1 => services/kernel/src/http/rate-limit.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../http/request.ts\" #1 => services/kernel/src/http/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/http/subjects.ts",
-          "edge": "value import \"../../partition/partition.ts\" #1 => services/kernel/src/partition/partition.ts"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/semantic/identity-epoch-admission.ts",
           "edge": "value import \"../partition/partition.ts\" #1 => services/kernel/src/partition/partition.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../../access/agent-verification-identity-retention.ts\" #1 => services/kernel/src/access/agent-verification-identity-retention.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../../access/unavailable.ts\" #1 => services/kernel/src/access/unavailable.ts"
         },
         {
           "rule": "rule 2",
@@ -16043,11 +15728,6 @@
         {
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/account-agent-identity-recovery.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/account-agent-identity-recovery.ts",
           "edge": "value import \"./identity-adapters/index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
         },
         {
@@ -16074,11 +15754,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/account-agents.ts",
           "edge": "value import \"./erasure-producer.ts\" #1 => services/kernel/src/semantic/erasure-producer.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/account-agents.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -16114,11 +15789,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/account-erasure-source.ts",
           "edge": "value import \"./erasure-producer.ts\" #1 => services/kernel/src/semantic/erasure-producer.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/account-erasure-source.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-read.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-read.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -16373,11 +16043,6 @@
         {
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/identity-epoch-admission.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-binding.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-epoch-admission.ts",
           "edge": "value import \"./identity-epoch-bootstrap.ts\" #1 => services/kernel/src/semantic/identity-epoch-bootstrap.ts (value-import cycle)"
         },
         {
@@ -16403,37 +16068,7 @@
         {
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../../access/agent-verification-identity-retention.ts\" #1 => services/kernel/src/access/agent-verification-identity-retention.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../../access/agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../../access/agent-verification-identity.ts\" #2 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../erasure-producer.ts\" #1 => services/kernel/src/semantic/erasure-producer.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"./index.ts\" #1 => services/kernel/src/semantic/identity-adapters/index.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
           "edge": "value import \"../identity-source-consumer-maintenance.ts\" #1 => services/kernel/src/semantic/identity-source-consumer-maintenance.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-binding.ts",
-          "edge": "value import \"../read.ts\" #1 => services/kernel/src/semantic/read.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -16522,11 +16157,6 @@
         },
         {
           "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-adapters/identity-epoch-read.ts",
-          "edge": "value import \"../read.ts\" #1 => services/kernel/src/semantic/read.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
           "file": "services/kernel/src/semantic/identity-adapters/index.ts",
           "edge": "value import \"../../access/agent-verification-identity.ts\" #1 => services/kernel/src/access/agent-verification-identity.ts (value-import cycle)"
         },
@@ -16584,11 +16214,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
           "edge": "value import \"./identity-epoch-prearm-contract.ts\" #1 => services/kernel/src/semantic/identity-epoch-prearm-contract.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/identity-public-output-capture.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-read.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-read.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -17049,11 +16674,6 @@
           "rule": "rule 3",
           "file": "services/kernel/src/semantic/list-presentation.ts",
           "edge": "value import \"./eligibility.ts\" #1 => services/kernel/src/semantic/eligibility.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "services/kernel/src/semantic/list-presentation.ts",
-          "edge": "value import \"./identity-adapters/identity-epoch-read.ts\" #1 => services/kernel/src/semantic/identity-adapters/identity-epoch-read.ts (value-import cycle)"
         },
         {
           "rule": "rule 3",
@@ -17574,11 +17194,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/zones/http.ts",
-          "edge": "type import \"../semantic/http/definitions.ts\" #1 => services/kernel/src/semantic/http/definitions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/zones/http.ts",
           "edge": "value import \"../http/custom-method.ts\" #1 => services/kernel/src/http/custom-method.ts"
         },
         {
@@ -17959,11 +17574,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/contribution-actions/current.ts",
-          "edge": "value import \"../../../session/observation\" #1 => apps/web/src/session/observation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/accounts/public-profile/contribution-actions/host.tsx",
           "edge": "type import \"../../../features/pages/subject\" #1 => apps/web/src/features/pages/subject.tsx"
         },
@@ -17975,22 +17585,12 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/accounts/public-profile/contribution-actions/host.tsx",
-          "edge": "type import \"../../../session/observation\" #1 => apps/web/src/session/observation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/contribution-actions/host.tsx",
           "edge": "value import \"../../../features/pages/shared\" #1 => apps/web/src/features/pages/shared.tsx"
         },
         {
           "rule": "rule 2",
           "file": "apps/web/src/accounts/public-profile/contribution-actions/host.tsx",
           "edge": "value import \"../../../session/browser-state\" #1 => apps/web/src/session/browser-state.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/contribution-actions/host.tsx",
-          "edge": "value import \"../../../session/observation\" #1 => apps/web/src/session/observation.ts"
         },
         {
           "rule": "rule 2",
@@ -18595,16 +18195,6 @@
         },
         {
           "rule": "rule 3",
-          "file": "apps/web/src/session/browser-state.ts",
-          "edge": "value import \"./observation\" #1 => apps/web/src/session/observation.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
-          "file": "apps/web/src/session/observation.ts",
-          "edge": "value import \"./browser-state\" #1 => apps/web/src/session/browser-state.ts (value-import cycle)"
-        },
-        {
-          "rule": "rule 3",
           "file": "apps/web/src/session/query.ts",
           "edge": "value import \"../kernel/exposure\" #1 => apps/web/src/kernel/exposure.ts (value-import cycle)"
         },
@@ -19027,11 +18617,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/checkout/subject-offers.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/subject-offers.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
         {
@@ -19104,11 +18689,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/__root.tsx",
           "edge": "value import \"../features/zones/manage/navigation\" #1 => apps/web/src/features/zones/manage/navigation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/__root.tsx",
-          "edge": "value import \"../kernel/credential.ts\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -23329,11 +22909,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/community/my-realms-caller.tsx",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/community/my-realms-caller.tsx",
           "edge": "value import \"../kernel/query\" #1 => apps/web/src/kernel/query.ts"
         },
         {
@@ -23404,11 +22979,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/community/realm-claim-native.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/community/realm-claim-native.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
         {
@@ -23465,11 +23035,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/community/realm-discovery/source.ts",
           "edge": "value import \"../../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/community/realm-home-native.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -23924,11 +23489,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/threads/exact-revision-caller.tsx",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/exact-revision-caller.tsx",
           "edge": "value import \"../content-editions/edition-create-entry\" #1 => apps/web/src/content-editions/edition-create-entry.tsx"
         },
         {
@@ -23965,11 +23525,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/threads/exact-revision.ts",
           "edge": "value import \"../kernel/platform-closed\" #1 => apps/web/src/kernel/platform-closed.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/historical-reader-provenance.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -24104,11 +23659,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/threads/reads.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/reads.ts",
           "edge": "type import \"../report/turnstile\" #1 => apps/web/src/report/turnstile.tsx"
         },
         {
@@ -24135,11 +23685,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/threads/reply-context.tsx",
           "edge": "type import \"../identity/read\" #1 => apps/web/src/identity/read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/reply-parent-read.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -24214,22 +23759,12 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/threads/thread-page-caller.tsx",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/thread-page-caller.tsx",
           "edge": "value import \"../session/query\" #1 => apps/web/src/session/query.ts"
         },
         {
           "rule": "rule 2",
           "file": "apps/web/src/threads/thread-page.ts",
           "edge": "type import \"../identity/read\" #1 => apps/web/src/identity/read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/thread-page.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -24250,11 +23785,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/threads/thread-page.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/threads/thread-queries.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -24786,11 +24316,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/library/collection-load.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-load.ts",
           "edge": "type import \"../session/client\" #1 => apps/web/src/session/client.ts"
         },
         {
@@ -24917,11 +24442,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/collection-publication.ts",
           "edge": "value import \"../session/request\" #1 => apps/web/src/session/request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/collection-queries.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",
@@ -26346,11 +25866,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/library/shelf-preferences-current.tsx",
-          "edge": "value import \"../session/observation\" #1 => apps/web/src/session/observation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/shelf-preferences-current.tsx",
           "edge": "value import \"../session/private-page\" #1 => apps/web/src/session/private-page.tsx"
         },
         {
@@ -26753,11 +26268,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/account.tsx",
-          "edge": "value import \"../../session/observation\" #1 => apps/web/src/session/observation.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/account.tsx",
           "edge": "value import \"../../session/query\" #1 => apps/web/src/session/query.ts"
         },
         {
@@ -26814,11 +26324,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/agent-reader.tsx",
           "edge": "value import \"../../reader/lease\" #1 => apps/web/src/reader/lease.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-reader.tsx",
-          "edge": "value import \"../../session/observation\" #1 => apps/web/src/session/observation.ts"
         },
         {
           "rule": "rule 2",
@@ -27439,11 +26944,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/quotation-reading/visit.ts",
           "edge": "value import \"../../../session/browser-state\" #1 => apps/web/src/session/browser-state.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/quotation-reading/visit.ts",
-          "edge": "value import \"../../../session/observation\" #1 => apps/web/src/session/observation.ts"
         },
         {
           "rule": "rule 2",
@@ -33170,11 +32670,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/zones/zone-read.ts",
           "edge": "type import \"../features/pages/views\" #1 => apps/web/src/features/pages/views.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-read.ts",
-          "edge": "type import \"../kernel/credential\" #1 => apps/web/src/kernel/credential.ts"
         },
         {
           "rule": "rule 2",

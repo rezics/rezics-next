@@ -9,7 +9,7 @@ import type {
   IdentityEpochStep,
   IdentityStepProgress,
   IdentityNativeReceipt,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
 import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/identity-epoch-contract.ts';

@@ -4,7 +4,7 @@ import { displayRating } from '../../../ratings/question-contract';
 import { PersonalRating } from '../../../shell/reader-facts';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { browserObservation } from '../../../session/observation';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { createHomeWorkLibraryAdmission } from './admission';
 import {
   homeWorkLibraryRow,

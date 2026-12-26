@@ -4,7 +4,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, useSyncExternalStore } fr
 import { type GatedOperation } from '../kernel/exposure';
 import { sessionQuery, useSession } from '../session/query';
 import { useWorkspaceAdmission } from './workspace-admission';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from './lifetime/index';
 import { addressLease, readLease, operationLease } from './lease';
 import { getLocale } from '../paraglide/runtime.js';
 

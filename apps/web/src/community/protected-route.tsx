@@ -2,9 +2,9 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { isNotFound, notFound, useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { useSession } from '../session/query';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { personalRead } from '../session/reading-policy';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { NotFoundPage } from '../shell/shell';
 import { PendingPage } from '../shell/pending';
 

@@ -199,8 +199,3 @@ export function composeSearchNativePorts(): SearchNativePorts {
   });
   return bindSearchNativeCapabilities(port);
 }
-
-/** Compatibility name used by ordinary Kernel composition. */
-export function composeSearchSemanticSource(): SearchNativePorts {
-  return composeSearchNativePorts();
-}

@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRouter } from '@tanstack/react-router';
-import { anonymousReadMode } from '../src/kernel/credential.ts';
+import { anonymousReadMode } from '../src/reader/lifetime/contract.ts';
 import { publicCacheGrowthSample, publicCacheSamples } from './support/public-cache-samples.ts';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

@@ -4,7 +4,7 @@ import type {
   IdentityJobRef,
   IdentityNativeReceipt,
   NativeStepWork,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type {
   NativeIdentityReceivingBinding,
   NativeIdentityReceivingRecord,

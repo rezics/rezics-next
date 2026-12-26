@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { matchesCategory } from './realm-category';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
 import { presentRealmBoardRecent } from './realm-community/recent';

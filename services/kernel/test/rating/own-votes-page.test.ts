@@ -4,7 +4,7 @@ import { STANDARD_QUESTION_ID, VoteInvalidError } from '../../src/rating/votes.t
 import { SESSION_HEADER } from '../../src/http/request.ts';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import * as summaries from '../../src/semantic/summaries.ts';
 import { createOwnVotesReader } from '../../src/rating/own-votes-page.ts';
 import { createOwnCountedVoteReader } from '../../src/rating/own-votes-counted.ts';

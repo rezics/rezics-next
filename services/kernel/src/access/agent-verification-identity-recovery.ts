@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { currentCommand, noEffect, runCommand, type CommandTransaction } from '../command/command.ts';
 import { encodeReceiptKey, nativeReceiptKeyCandidates, receiptKeysFor } from '../command/receipt-key.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityIntent, IdentityReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityIntent, IdentityReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   accountIdentityUnavailable,
   publishedAccountIdentityUndo,

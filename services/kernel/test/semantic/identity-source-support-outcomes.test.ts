@@ -7,7 +7,7 @@ import { newId } from '../../src/route/route.ts';
 import { createIdentitySourceSupportReader } from '../../src/semantic/identity-source-support.ts';
 import type { IdentitySourceSupportRecord } from '../../src/semantic/identity-source-support-contract.ts';
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import { cancelIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import {
   readIdentityEpochCutover,

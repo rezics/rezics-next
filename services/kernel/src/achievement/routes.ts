@@ -4,7 +4,7 @@ import { readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import { PLATFORM_RESOURCE } from '../access/governance-reach.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import type { Admission, AdmissionYield, JobContext } from '../http/request.ts';

@@ -9,7 +9,7 @@ import { QuotationView } from '../src/features/pages/quotation-view';
 import { CandidateReaderBoundary } from '../src/subject/candidate-lifetime';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
-import { browserObservation } from '../src/session/observation';
+import { browserObservation } from '../src/reader/lifetime/index';
 import recordedSubject from '../src/kernel/recorded/subject.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

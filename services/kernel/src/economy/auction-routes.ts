@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import type { Admission, JobContext } from '../http/request.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';

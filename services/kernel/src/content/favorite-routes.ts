@@ -5,7 +5,7 @@ import { collectionTargetSchema, resourceSummarySchema } from '../resource/schem
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { FAVORITE_GROUP, FAVORITE_LIST, FAVORITE_MANAGE, type FavoriteDependencies } from './favorite-authority.ts';
 import {
   changeFavorite,

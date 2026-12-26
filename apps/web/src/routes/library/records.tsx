@@ -9,7 +9,7 @@ import { LibrarySignInLink } from '../../library/page-status';
 import { libraryEntryStateWrite } from '../../library/shelf-params';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { browserObservation } from '../../session/observation';
+import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';

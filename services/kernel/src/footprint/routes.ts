@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { withBoundedReadOnlyTransaction, partitionReadClient } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';

@@ -7,7 +7,7 @@ import {
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
-import type { IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { readIdentityMappingFollowPageAt } from '../semantic/identity-epoch-mapping-follow.ts';
 import { pendingLibraryMappingSQL } from '../semantic/identity-pending-library-mapping-statements.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';

@@ -5,7 +5,7 @@ import { customMethodPath } from '../../http/custom-method.ts';
 import { formatDocument, openApiDocument } from '../../http/openapi.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { visibleOperations, type VisibleOperation } from './visibility.ts';
 
 type ContractDocument = ReturnType<typeof openApiDocument>;

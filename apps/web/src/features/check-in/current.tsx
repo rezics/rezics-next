@@ -13,7 +13,7 @@ import { viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { cachedBrowserSession } from '../../session/browser-state';
-import { browserObservation, type BrowserReader } from '../../session/observation';
+import { browserObservation, type BrowserReader } from '../../reader/lifetime/index';
 import { PageHeading } from '../../shell/page-heading';
 import { checkInSubjectFromInput, checkInSubjectInputLimit } from './address';
 import { CheckInXpHistory, checkInXpHistoryKey, creditDay } from './history';

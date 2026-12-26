@@ -14,7 +14,7 @@ import { accountOf } from './account-profile-reading';
 import { accountOperationAllowed, readAccountViewerActions } from './account-read';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
-import { browserObservation } from '../../session/observation';
+import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import type { OverviewValue } from './overview';
 import { useOverview } from './overview-section';

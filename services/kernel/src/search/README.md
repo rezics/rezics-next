@@ -3315,7 +3315,7 @@ Native acceptance remains deferred to integration; local compilation supplies no
 ## Bounded generation publication
 
 Decision: Search owns the typed Semantic source port; composition binds Semantic's public producers, and Search publication, writer admission and discovery share one original-job completion reader through that application boundary.
-`composition/search-semantic.ts` binds the Semantic public-filter source and binding factory, source key pages, identity
+`composition/search-native.ts` binds the Semantic public-filter source and binding factory, source key pages, identity
 mapping read, release reads and `subjectSource`; `runtime-defaults.ts` installs the port before server and worker
 consumers are constructed.
 

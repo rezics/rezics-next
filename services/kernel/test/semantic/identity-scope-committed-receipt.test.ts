@@ -19,10 +19,10 @@ import {
   identityEpochStore,
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
-} from '../../src/semantic/identity-epoch-store.ts';
+} from '../../src/semantic/identity-adapters/index.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { writeIdentityScopeConsumerNativeCommit } from '../../src/semantic/identity-epoch-native-commit.ts';
-import type { IdentityNativeReceipt } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeKey, IdentityScopeObservation } from '../../src/semantic/identity-scope-types.ts';
 import {
   holdCommittedIdentityScopeReceipt,

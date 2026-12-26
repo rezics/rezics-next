@@ -7,7 +7,7 @@ import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import { createIdentitySourceSupportReader } from '../../src/semantic/index.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import type { SearchNativeReceivingPreparation } from '../../src/search/identity-receiving-native-internal.ts';

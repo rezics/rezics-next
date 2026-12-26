@@ -4,7 +4,7 @@ import { Value } from 'typebox/value';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
 import { strictContentSchema } from '../content/schema-validation.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
 import { type Admission, type JobContext, idempotencyKeyOf, requestDigest } from '../http/request.ts';
 import { defineRateLimit } from '../http/route-metadata.ts';

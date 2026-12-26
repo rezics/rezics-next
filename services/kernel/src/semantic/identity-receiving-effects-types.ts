@@ -9,7 +9,7 @@ import type {
   IdentityJobRef,
   IdentityNativeReceipt,
   IdentityFrontier,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 
 export type IdentityReceivingEffect = Extract<IdentityEffect, { kind: 'receiving' }>;
 export type IdentityReceivingDisposition = 'OLD' | 'NEW' | 'first-apply' | 'handoff';

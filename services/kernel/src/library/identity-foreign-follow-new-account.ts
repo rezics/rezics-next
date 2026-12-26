@@ -6,7 +6,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityChange, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { reconcileFollowCountSourceAt } from './adapters/follow-count-source.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';

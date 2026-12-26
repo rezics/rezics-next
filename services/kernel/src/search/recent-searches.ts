@@ -7,7 +7,7 @@ import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem.ts';
 import { customMethod } from '../http/custom-method.ts';

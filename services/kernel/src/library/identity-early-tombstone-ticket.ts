@@ -8,7 +8,11 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityFrontier,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED, IDENTITY_SCOPE_RETIREMENT } from '../semantic/events.ts';
 import { identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
 import withdrawBeforeDispatch from '../semantic/identity-scope-withdraw-before-dispatch.sql';

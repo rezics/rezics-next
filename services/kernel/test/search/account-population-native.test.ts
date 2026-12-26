@@ -13,7 +13,7 @@ import {
 import { accountAgentId, accountAgentsForSubjects } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { readIdentityMappings } from '../../src/semantic/identity-adapters/read.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { readAccountDiscoverySummaries } from '../../src/access/account-discovery-source.ts';
 import { readAccountContextBindings } from '../../src/search/account-context-native.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
@@ -22,7 +22,7 @@ import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { admittedAccess, authenticateAccount, accountToken } from '../support/admitted-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { digest, epochFixture, globalResource, identityEpochDatabase } from '../semantic/support/identity-epoch.ts';
-import type { IdentityReceipt } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityReceipt } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { newId, routeOf, partitionOf } from '../../src/route/route.ts';
 import { setupSemantic } from '../../src/semantic/setup.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -300,7 +300,9 @@ test('native account context reads the exact published agent graph and withholds
       const paired = await readAccountContextBindings(bindingDeps, [bound, { ...bound, id: staffId }]);
       expect([...paired.keys()]).toEqual([accountId]);
       expect(paired.get(accountId)?.id).toBe(subject);
-      expect((await readAccountContextBindings(bindingDeps, [{ ...bound, agentReceipt: crypto.randomUUID() }])).size).toBe(0);
+      expect(
+        (await readAccountContextBindings(bindingDeps, [{ ...bound, agentReceipt: crypto.randomUUID() }])).size,
+      ).toBe(0);
       expect(available?.verifiedAgent).toEqual({
         id: subject,
         label: 'Published account context person',

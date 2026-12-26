@@ -13,7 +13,7 @@ import {
   identityJobPartition,
   type IdentityIntent,
   type IdentityMapping,
-} from '../../src/semantic/identity-epoch-contract.ts';
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { identityEpochWorkflowId } from '../../src/semantic/core/identity-epoch-sequence.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../../src/semantic/events.ts';

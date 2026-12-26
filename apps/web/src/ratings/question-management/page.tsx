@@ -12,7 +12,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
-import type { BrowserObservationSnapshot } from '../../session/observation';
+import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import {
   executeQuestionManagementIntent,
   readQuestionManagementForViewer,

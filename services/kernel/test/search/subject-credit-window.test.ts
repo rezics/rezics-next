@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
-import { composeSearchSemanticSource } from '../../src/composition/search-native.ts';
+import { composeSearchNativePorts } from '../../src/composition/search-native.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { createSubjectIndexer } from '../../src/search/indexer.ts';
@@ -40,7 +40,7 @@ test('ordinary native Subject relay indexes a full home window with empty credit
         return rows[0]?.position ?? '0';
       }
       const native = createKernelCreditSearchSource(f.pool, f.routeKey);
-      const { source } = createRatedSubjectSource(f.pool, f.routeKey, native, composeSearchSemanticSource());
+      const { source } = createRatedSubjectSource(f.pool, f.routeKey, native, composeSearchNativePorts());
       let empty = 0;
       const { projectEmptyForIndex, ...reader } = native;
       const instrumented = {

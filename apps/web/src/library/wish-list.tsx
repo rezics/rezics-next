@@ -6,7 +6,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExtern
 import { createPortal } from 'react-dom';
 import { useOperation } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { shelfHref } from './shelf-params';
 import { subjectLabelInputIssue, subjectLabelInputLimit } from './subject-label-input.ts';

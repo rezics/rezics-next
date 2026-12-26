@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import type { ConsumptionSummary } from './consumption-statistics.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { ReportedYearSummary } from './reported-year-summary.ts';
 import {
   createReadingInsightsAssessmentReads,

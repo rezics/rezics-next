@@ -1,7 +1,7 @@
 import { queryOptions, useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { personalRead, publicRead, readQueryKey } from '../kernel/query';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { locateRealmPage, readRealmPage } from './realm-actions';
 import { useEffect, useRef, useState } from 'react';
 import type { ReaderOrigin, ShelfPage } from './realm-page-model';

@@ -427,7 +427,7 @@ import type { CommandTransaction } from '../../src/command/command.ts';
 import {
   pageLibraryIdentityEpochChanges,
   identityEpochLibraryInputsSQL,
-} from '../../src/semantic/identity-epoch-store.ts';
+} from '../../src/semantic/identity-adapters/index.ts';
 import transform from '../../src/semantic/identity-epoch-store-library-transform.sql';
 import originals from '../../src/semantic/identity-epoch-store-select-original.sql';
 import { nativeCollectionPartitionMetadataSQL } from '../../src/library/collection-source-native.ts';

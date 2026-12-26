@@ -6,7 +6,7 @@ import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { pageHead, type HeadContext } from './head.ts';
 import { routeRetry } from './error-state';
 import { RouteState } from './route-state';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { sessionQuery } from '../session/query';
 import { isDependencyUnavailableError, isSessionUnavailableError, isPreparingReadError } from '../session/unavailable';
 import { SessionUnavailablePrompt } from '../session/private-page';

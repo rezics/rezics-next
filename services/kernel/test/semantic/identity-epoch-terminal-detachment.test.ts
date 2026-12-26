@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { withConnection } from '../../src/database/pool.ts';
 import { accessCommandAuthorization } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { moderateSubject } from '../../src/semantic/moderation.ts';

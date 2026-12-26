@@ -55,4 +55,4 @@ export function viewerExposureQuery(observation: ViewerObservation | undefined) 
 }
 
 // Compatibility for operation callers; session owns observation and retirement.
-export { browserObservation as viewerExposureLifetime } from '../session/observation';
+export { browserObservation as viewerExposureLifetime } from '../reader/lifetime/index';

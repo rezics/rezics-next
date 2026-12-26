@@ -10,7 +10,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';
-import { browserObservation, type BrowserObservationSnapshot } from '../../session/observation';
+import { browserObservation, type BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import type { QuestionManagementVisit } from '../../ratings/question-management/types';
 import type { QuestionManagementFocusTicket } from '../../ratings/question-management/types';
 

@@ -32,7 +32,7 @@ import type {
   IdentityIntent,
   IdentityNativeReceipt,
   IdentityReceipt,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentitySourceConsumerReference } from '../semantic/identity-source-consumer-custody.ts';
 import {
   readAccountIdentitySource,

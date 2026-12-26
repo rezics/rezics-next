@@ -7,7 +7,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { RealmPublicationCategory } from './contract/visit';
 import * as v from 'valibot';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';

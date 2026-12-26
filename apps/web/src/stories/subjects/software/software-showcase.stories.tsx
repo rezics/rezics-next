@@ -13,7 +13,7 @@ import {
 } from '../../../kernel/fake/software-showcase';
 import { SoftwareDemoContext } from '../../../features/catalogue/software-overview/demo-presentation';
 import { fieldnotesPresentation } from './software-presentation-fixture';
-import { anonymousReadMode } from '../../../kernel/credential';
+import { anonymousReadMode } from '../../../reader/lifetime/contract';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';

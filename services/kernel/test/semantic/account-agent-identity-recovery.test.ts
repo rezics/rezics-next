@@ -17,8 +17,8 @@ import {
 } from '../../src/semantic/account-agent-identity-recovery.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { activeRelease, activateRelease, publishRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { identityEpochStore as store, identityReceiptKey } from '../../src/semantic/identity-epoch-store.ts';
-import { identityBindingDigest } from '../../src/semantic/identity-epoch-binding.ts';
+import { identityEpochStore as store, identityReceiptKey } from '../../src/semantic/identity-adapters/index.ts';
+import { identityBindingDigest } from '../../src/semantic/identity-adapters/identity-epoch-binding.ts';
 import { createRealAccess } from './real-access.ts';
 import { epochFixture, type EpochFixture } from './support/identity-epoch.ts';
 

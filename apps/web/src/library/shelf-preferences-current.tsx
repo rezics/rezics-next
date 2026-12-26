@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ComponentProps } from 'react';
-import { browserObservation, type BrowserObservationSnapshot } from '../session/observation';
+import { browserObservation, type BrowserObservationSnapshot } from '../reader/lifetime/index';
 import { useSession } from '../session';
 import { SessionUnavailablePrompt } from '../session/private-page';
 import type { ShelfPreferenceSnapshot, ShelfPreferences } from './settings-contract';

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { browserObservation } from './observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { exposureQuery } from './query';
 import { sessionQuery, useSession } from './index';

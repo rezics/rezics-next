@@ -12,7 +12,7 @@ import {
 } from '../../src/history/adapters/agent-identity-inventory-work.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
-import { readAccountIdentityUndo } from '../../src/semantic/identity-epoch-binding.ts';
+import { readAccountIdentityUndo } from '../../src/semantic/identity-adapters/identity-epoch-binding.ts';
 import {
   readIdentitySourceConsumerCustody,
   verifyIdentitySourceConsumerCustody,
@@ -34,7 +34,7 @@ import {
 import { cutoverFixture, decidedVerification } from './support/identity-epoch-cutover.ts';
 import { startAccountIdentityPublication } from '../support/identity-work-process.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
-import * as bindingConsumer from '../../src/semantic/identity-epoch-binding.ts';
+import * as bindingConsumer from '../../src/semantic/identity-adapters/identity-epoch-binding.ts';
 import {
   readIdentityScopeConsumerWork,
   retainIdentityScopeConsumerFence,
@@ -2177,7 +2177,7 @@ test('owned literal catalogue prices complete bounded projections and exact oper
   const prices = pricesGetter();
   const mutations = mutationsGetter();
   const { identityReceiptKey, serializeIdentityValue: json } =
-    await import('../../src/semantic/identity-epoch-store.ts');
+    await import('../../src/semantic/identity-adapters/index.ts');
   const id = randomUUID();
   const receipt = { kind: 'account-agent.verify' as const, account: id, receipt: randomUUID() };
   const key = identityReceiptKey(receipt);

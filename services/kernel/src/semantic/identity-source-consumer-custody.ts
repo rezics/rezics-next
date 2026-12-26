@@ -10,7 +10,7 @@ import type {
   IdentityNativeReceipt,
   IdentityReceipt,
   NativeStepWork,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityPrearmTicketData } from './identity-epoch-prearm-contract.ts';
 import type { WorkAllowance, WorkDimensions } from '../library/contract/work-dimensions.ts';
 import type {

@@ -9,7 +9,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Actor } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
 import type { HostedReadingRouteDependencies } from './hosted-reading-routes.ts';
 import {

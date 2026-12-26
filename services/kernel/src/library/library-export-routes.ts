@@ -9,7 +9,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { createLibraryExport, exportAuthorityTypes, type LibraryExportDependencies } from './library-export.ts';
 import { exportSections } from './library-export-format.ts';
 

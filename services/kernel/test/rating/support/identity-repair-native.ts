@@ -8,7 +8,7 @@ import { STANDARD_QUESTION_ID } from '../../../src/rating/votes.ts';
 import type { IdentityRepairPage, IdentityWorkRef } from '../../../src/rating/identity-work-frame.ts';
 import type { AccountActor } from '../../../src/request/access.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { readIdentityMappings } from '../../../src/semantic/identity-epoch-read.ts';
+import { readIdentityMappings } from '../../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { stepIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap.ts';
 import { home, seedLegacyRoot } from '../../semantic/support/identity-epoch.ts';
 import {

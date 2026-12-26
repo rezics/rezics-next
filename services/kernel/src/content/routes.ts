@@ -57,7 +57,7 @@ import { appealRoutes } from './appeal-routes.ts';
 import { moderationRoutes } from './moderation-routes.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import { deadlineClient, within } from './access-port.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { withAppliedCommandEffect } from '../http/problem.ts';

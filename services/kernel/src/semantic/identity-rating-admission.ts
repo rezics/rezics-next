@@ -6,7 +6,7 @@ import { ratingReviewOf } from './adapters/rating-review.ts';
 import type { IdentityRatingEpochObservation, RatingReviewPort } from './contract/domain-ports.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
-import type { IdentityEpochState } from './identity-epoch-contract.ts';
+import type { IdentityEpochState } from './identity-adapters/identity-epoch-contract.ts';
 import admission from './identity-rating-admission.sql';
 
 import type { IdentityRatingAdmissionResult } from './contract/index.ts';

@@ -7,7 +7,7 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import { identitySourceConsumerLibraryWork } from '../semantic/identity-source-consumer-maintenance.ts';
 import type { NativeCollectionWork } from './collection-native-work.ts';

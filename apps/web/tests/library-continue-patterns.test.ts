@@ -27,7 +27,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 const { sessionQuery } = await import('../src/session/query');
-const { browserObservation } = await import('../src/session/observation');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { within } = await import('@testing-library/dom');
 const { createRoot } = await import('react-dom/client');

@@ -8,7 +8,7 @@ import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../../http/request.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { PLATFORM_RESOURCE } from '../bootstrap-governance.ts';
 import { createExposureCommands, requiresExplicitExposureGrant } from './catalogue.ts';
 import { openApiRoutes } from './openapi-route.ts';

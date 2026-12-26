@@ -4,7 +4,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
   IDEMPOTENCY_HEADER,

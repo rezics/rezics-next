@@ -53,7 +53,7 @@ import {
   dispatchSearchIdentityOriginalSql,
   retainSearchIdentityWriterReceiptSql,
 } from './identity-search-writer-dispatch-sql.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { identityJobPartition } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   lockSearchIdentityOriginalSql,

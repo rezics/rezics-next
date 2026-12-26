@@ -15,7 +15,7 @@ import {
 import { partitionOf } from '../route/route.ts';
 import { identityJobPartition, serializeIdentityValue as json } from './identity-adapters/index.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import releasedPage from './identity-epoch-pending-directory-page.sql';
 import { pendingLibrarySourceSQL as sql } from './identity-pending-library-source-statements.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';

@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { PageCursorError } from '../page.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from '../contract/subject-values.ts';
 import { globalReadEligibility } from '../eligibility.ts';

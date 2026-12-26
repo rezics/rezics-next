@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../kernel/exposure';
 import { privateReaderFingerprint, samePrivateReader } from '../moderation/private-reader-origin';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import type { FavoriteCommand, FavoriteEntry, FavoriteRead } from './contract';
 import { readFavorites, writeFavorite } from './transport';

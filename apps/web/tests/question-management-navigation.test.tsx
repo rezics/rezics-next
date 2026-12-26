@@ -6,7 +6,7 @@ import { QuestionWindow, questionManagementWindows } from '../src/ratings/questi
 import { sessionQueryKey } from '../src/session/browser-state';
 import { m } from '../src/paraglide/messages.js';
 import { actionsMock, sessionMock, stubs, type QuestionStubs } from './question-management-stubs';
-import type { BrowserObservationSnapshot } from '../src/session/observation';
+import type { BrowserObservationSnapshot } from '../src/reader/lifetime/index';
 import type {
   QuestionManagementHistoryRead,
   QuestionManagementRead,

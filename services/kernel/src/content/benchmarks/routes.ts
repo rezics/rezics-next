@@ -1,7 +1,7 @@
 import { benchmarkCommandSchema, benchmarkPageSchema, benchmarkQuerySchema } from '@rezics/document/benchmarks';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import type { KnowledgeDependencies } from '../knowledge-model.ts';
 import {
   commandContext,

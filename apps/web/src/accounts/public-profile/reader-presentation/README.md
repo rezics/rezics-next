@@ -1,7 +1,7 @@
 # Public profile reading preferences
 
 The overview and non-Realms views consume one browser-only own-account preference response per mounted public
-page and explicit activation. `session/observation.ts` owns session incarnations; local address/read leases only
+page and explicit activation. `reader/lifetime/index.ts` owns session incarnations; local address/read leases only
 fence application of prepared server responses. Anonymous HTML, metadata, public identity and contributions remain
 independent of that response. Native Settings outcomes distinguish unavailable, preparing, closed, signed-out and
 mismatched reading from successful conservative preferences. Failure retires the private query; retry acquires a

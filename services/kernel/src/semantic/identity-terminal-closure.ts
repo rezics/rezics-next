@@ -6,7 +6,7 @@ import { withReadTransaction } from './read.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { reserveIdentityTerminalClosure } from './identity-epoch-mapping.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import { bindSemanticProducerRoles } from './erasure-producer.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { IDENTITY_EPOCH_BOOTSTRAP } from './events.ts';

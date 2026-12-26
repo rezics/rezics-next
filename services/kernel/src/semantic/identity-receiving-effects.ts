@@ -38,7 +38,11 @@ import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { serializeIdentityValue as json } from './identity-core/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt, NativeStepWork } from './identity-epoch-contract.ts';
+import type {
+  IdentityJobRef,
+  IdentityNativeReceipt,
+  NativeStepWork,
+} from './identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentityReceivingBinding,
   IdentityReceivingEffect,

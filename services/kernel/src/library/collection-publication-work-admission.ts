@@ -19,7 +19,7 @@ import {
 } from './collection-publication-episodes.ts';
 import { readCollectionPublicationNativeSource } from './collection-publication-native-source.ts';
 import type { CollectionRuleSource } from './collection-rules.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import type {
   CollectionPublicationCreation,

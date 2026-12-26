@@ -24,7 +24,7 @@ import {
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityScopeAddress } from './identity-scoped-observations.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityPrearmTicketLocator } from './identity-epoch-prearm-contract.ts';
 import type { IdentityScopeObservation } from './identity-scope-types.ts';
 import {

@@ -19,7 +19,7 @@ import {
 } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { StoryObj } from '@storybook/react-vite';
-import { anonymousReadMode, type ReadCredentialMode } from '../kernel/credential';
+import { anonymousReadMode, type ReadCredentialMode } from '../reader/lifetime/contract';
 import { sessionQuery } from '../session/query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';

@@ -10,12 +10,12 @@ import { ensureAccountAgent } from '../../../src/semantic/account-agents.ts';
 import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap.ts';
 import { installIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap-install.ts';
-import { identityEpochStore, identityJobPartition } from '../../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore, identityJobPartition } from '../../../src/semantic/identity-adapters/index.ts';
 import type {
   IdentityIntent,
   IdentityJobRef,
   IdentityStepProgress,
-} from '../../../src/semantic/identity-epoch-contract.ts';
+} from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { IDENTITY_EPOCH_PROGRESS } from '../../../src/semantic/events.ts';
 import { digest, epochFixture, home, identityEpochDatabase, release } from './identity-epoch.ts';

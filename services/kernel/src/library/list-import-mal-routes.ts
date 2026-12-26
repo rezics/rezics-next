@@ -11,7 +11,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { createSessionCommands } from './sessions.ts';
 import { createMalImport, MAL_DATE_LIMITS } from './list-import-mal.ts';

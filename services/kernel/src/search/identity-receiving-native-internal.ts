@@ -1,6 +1,10 @@
 import type { Pool } from 'pg';
 import type { ProjectionSettlement } from '../command/command.ts';
-import type { IdentityFrontier, IdentityNativeReceipt, NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityFrontier,
+  IdentityNativeReceipt,
+  NativeStepWork,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { PublicFilterProjectionFrontier } from '../semantic/index.ts';
 import type {
   SearchIdentityReceivingLocator,

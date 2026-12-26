@@ -25,7 +25,7 @@ import {
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { resumeIdentityEpochJob, waitIdentityEpochPublished } from '../../src/semantic/identity-epoch-coordinator.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { readIdentityMappingFollowPageAt } from '../../src/semantic/identity-epoch-mapping-follow.ts';
 import { pendingLibraryMappingSQL } from '../../src/semantic/identity-pending-library-mapping-statements.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
@@ -41,7 +41,7 @@ import { newId, PARTITIONS, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createSubjectPagePublicationStore } from '../../src/semantic/subject-page-publication-store.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
-import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import {
   type AccountIdentityPublicationReceipt,
   publishAccountIdentity,
@@ -277,7 +277,7 @@ test('released mapping observes pending once and coherently revalidates epoch', 
     redirected: current,
     release: release.digest,
   });
-  let job: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+  let job: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
   const observed = await afterSourceRelease(
     f,
     () => store.readMapping(f.pool, original),
@@ -1292,7 +1292,7 @@ test('publication between released mapping reads and a newer pending job never r
       redirected: terminal,
       release: release.digest,
     });
-    let newer: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let newer: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     const afterNewer = await afterSourceRelease(
       f,
       () => store.readMapping(f.pool, original),
@@ -1597,14 +1597,14 @@ test('current generation reads stay independent of completed history while deep 
     let terminal = original;
     const store = identityEpochStore();
     const receipts: Awaited<ReturnType<typeof ordinaryAdmission>>[] = [];
-    const history: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef[] = [];
+    const history: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef[] = [];
     const statements = new Map<number, number>();
-    let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let undoJob: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     for (let generation = 1; generation <= 64; generation++) {
       if (generation % 8 === 0) await f.real.renew('editor');
       // Fixed two-subject population: grow history independently of membership and owner data.
       const merging = generation % 2 === 1;
-      const intent: import('../../src/semantic/identity-epoch-contract.ts').IdentityIntent = merging
+      const intent: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityIntent = merging
         ? { kind: 'merge', survivor: other, redirected: original, release: release.digest }
         : { kind: 'unmerge', original, undoJob: undoJob!, verificationReceipt: null, release: release.digest };
       const request = await ordinaryAdmission(f, store, intent);
@@ -2023,13 +2023,13 @@ test('reclamation refuses active immutable inputs and crash replay reclaims firs
     const store = identityEpochStore();
     // Match the owner's actual membership/generation DELETE, without choosing a new table or public port.
     const deletion = /DELETE\s+FROM\s+semantic\.identity_epoch_(?:original|mapping_generation)\b/i;
-    let undoJob: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef | undefined;
+    let undoJob: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef | undefined;
     const saved: {
       request: Awaited<ReturnType<typeof ordinaryAdmission>>;
-      job: import('../../src/semantic/identity-epoch-contract.ts').IdentityJobRef;
+      job: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityJobRef;
     }[] = [];
     for (let history = 0; history < 3; history++) {
-      const intent: import('../../src/semantic/identity-epoch-contract.ts').IdentityIntent =
+      const intent: import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityIntent =
         history === 1
           ? { kind: 'unmerge', original, undoJob: undoJob!, verificationReceipt: null, release: release.digest }
           : { kind: 'merge', redirected: original, survivor: terminal, release: release.digest };

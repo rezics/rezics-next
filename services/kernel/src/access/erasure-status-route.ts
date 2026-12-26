@@ -3,7 +3,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { readManagedErasureStatus, type ManagedErasureStatus } from './erasure-status-read.ts';
 import { GLOBAL_CONTEXT } from './gates/catalogue.ts';
 import { ERASURE_PARTICIPANTS } from './erasure.ts';

@@ -1,8 +1,11 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
-import { identityEpochStore as store } from '../../../src/semantic/identity-epoch-store.ts';
-import type { IdentityEpochStep, IdentityJobRef } from '../../../src/semantic/identity-epoch-contract.ts';
+import { identityEpochStore as store } from '../../../src/semantic/identity-adapters/index.ts';
+import type {
+  IdentityEpochStep,
+  IdentityJobRef,
+} from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { routeOf } from '../../../src/route/route.ts';
 import { digest, release, type EpochFixture } from './identity-epoch.ts';
 import { libraryCutoverInput } from './identity-epoch-cutover.ts';

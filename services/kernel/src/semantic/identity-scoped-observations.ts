@@ -49,7 +49,7 @@ import {
   lockPublicIdentityOutputCaptureCurrent,
   readPublicIdentityOutputCaptureCurrent,
 } from './identity-public-output-capture.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import { bindSemanticProducerRoles } from './erasure-producer.ts';
 import type { IdentityPrearmTicketData } from './identity-epoch-prearm-contract.ts';
 import type { IdentityReceivingRecord, IdentityReceivingSelection } from './identity-receiving-effects-types.ts';

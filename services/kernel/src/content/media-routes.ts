@@ -18,7 +18,7 @@ import { manuscriptMediaSelectionFromQuery, validManuscriptSelection } from './m
 import { knowledgeMediaSelectionFromQuery } from './knowledge-media.ts';
 import { readOwnMediaInventory, recordOwnMediaReservation } from './own-media.ts';
 import { mutateContentPoint } from './erase-post.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import {
   reserveMedia,
   readAvatarUploadAdvice,

@@ -5,7 +5,7 @@ import { principalCommandIdentity, noEffect, runCommand, type CommandTransaction
 import { runOperationalTransaction } from '../../src/command/operational.ts';
 import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   stepIdentityEpochBootstrapWork,
   readIdentityEpochCutover,
@@ -42,7 +42,7 @@ import type {
   LibraryScopeEffectSeal,
   LibraryExpectedEffectAfter,
 } from '../../src/library/identity-scope-effects.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkReceipt } from '../../src/library/contract/work-dimensions.ts';
 import { createProfileEntryFixture, type NativeProfileFixture } from './support/profile-entry-fixture.ts';
 import { epochFixture, digest, release, type EpochFixture } from '../semantic/support/identity-epoch.ts';

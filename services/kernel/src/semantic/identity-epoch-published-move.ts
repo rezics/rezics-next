@@ -1,7 +1,7 @@
 import type { CommandTransaction } from '../command/command.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 
 /** Retain only the exact prior terminals. Even offers that keep their terminal
  * need the new mapping epoch, so the consumer pages each of its own directories.

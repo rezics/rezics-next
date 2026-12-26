@@ -109,4 +109,4 @@ money evidence. Native, compiler, installed browser and original paired-journey 
 Read before this decision: `docs/goals/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
 `buyer-current-origin.tsx`; `orders-current.tsx`; `entitlements-current.tsx`; both list pages and route receivers;
 `order-history-address.tsx`; `entitlement-history-address.ts`; `purchase-return.ts`; `reader-origin.ts`;
-`session/observation.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.
+`reader/lifetime/index.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.

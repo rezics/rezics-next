@@ -20,7 +20,7 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_POSITION_BLOCK_MAX,

@@ -12,7 +12,7 @@ import { authorizeExposureGroup } from './gates/admission.ts';
 import { fixedGlobalResourceId, parseExposure, type Exposure } from './gates/declaration.ts';
 import openGroups from './gates/open-groups.sql';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { actionLabelOfMountedRoute, type MountedRoute } from '../http/request.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {

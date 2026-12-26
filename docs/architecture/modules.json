@@ -927,7 +927,6 @@
         "services/kernel/src/semantic/credit-search.ts",
         "services/kernel/src/semantic/deletion/index.ts",
         "services/kernel/src/semantic/account-agent-identity-recovery.ts",
-        "services/kernel/src/semantic/identity-epoch-contract.ts",
         "services/kernel/src/semantic/identity-source-consumer-custody.ts",
         "services/kernel/src/semantic/identity-source-consumer-maintenance.ts",
         "services/kernel/src/semantic/identity-source-consumer-ports.ts",
@@ -1506,6 +1505,7 @@
         "apps/web/src/library/reading-insights/page.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "operations-resource",
         "client",
         "composition",
@@ -1658,6 +1658,7 @@
         "apps/web/src/features/pages/home-route-view.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "operations-resource",
         "client",
         "composition",
@@ -1703,6 +1704,7 @@
         "apps/web/src/accounts/management/window-route.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "client",
         "composition",
         "ui",
@@ -1815,6 +1817,7 @@
         "apps/web/src/checkout/creator-offer-editor.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "client",
         "money",
         "ui",
@@ -1995,6 +1998,7 @@
         "apps/web/src/features/catalogue/character-public-reading/view.tsx"
       ],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "client",
         "composition",
         "definitions",
@@ -2019,6 +2023,7 @@
       "paths": ["apps/web/src/routes/**"],
       "publicEntries": [],
       "allowedDependencies": [
+        "browser-reader-lifetime",
         "composition",
         "ui",
         "web-accounts",
@@ -2140,7 +2145,6 @@
         "apps/web/src/subject/page-visit-binding.tsx",
         "apps/web/src/kernel/viewer-exposure.ts",
         "apps/web/src/session/browser-state.ts",
-        "apps/web/src/session/observation.ts",
         "apps/web/src/subject/candidate-contract.ts",
         "apps/web/src/subject/read-contract.ts",
         "apps/web/src/identity/read-contract.ts",

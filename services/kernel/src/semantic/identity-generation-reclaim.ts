@@ -6,7 +6,7 @@ import { IDENTITY_EPOCH_ADMITTED, IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { identityJobPartition, identityHomeAvailable } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { identityEpochStore } from './identity-adapters/index.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import { withReadTransaction } from './read.ts';
 
 const purpose = 'identity-generation-reclaim';

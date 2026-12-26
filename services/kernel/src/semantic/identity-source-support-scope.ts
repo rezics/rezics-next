@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PoolClient } from 'pg';
 import type { AuthoritativeTime } from '../command/command.ts';
 import type { Partition } from '../partition/partition.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 
 type RootCheck = Readonly<{
   original: string;

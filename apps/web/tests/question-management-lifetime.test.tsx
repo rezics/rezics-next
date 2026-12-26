@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { m } from '../src/paraglide/messages.js';
-import { browserObservation } from '../src/session/observation';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { sessionQueryKey } from '../src/session/browser-state';
 import {
   actionsMock,

@@ -7,7 +7,7 @@ import {
   recordIdentityEpochNativeCommit,
   serializeIdentityValue as json,
 } from '../semantic/identity-adapters/index.ts';
-import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { pendingLibraryMappingSQL } from '../semantic/identity-pending-library-mapping-statements.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
 import {

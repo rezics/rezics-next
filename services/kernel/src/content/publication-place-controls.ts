@@ -10,7 +10,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { Actor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';

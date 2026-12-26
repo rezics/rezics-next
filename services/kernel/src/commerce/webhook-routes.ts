@@ -1,7 +1,7 @@
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit } from '../http/route-metadata.ts';
 import { reserveIngressBody } from '../http/body.ts';
 import { t } from 'elysia';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { classifyStripeEvent, verifyStripeEvent, WebhookSignatureError } from './webhook.ts';
 import type { CommerceWork } from './work-contract.ts';

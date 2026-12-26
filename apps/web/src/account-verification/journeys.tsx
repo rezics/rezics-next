@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { personalRead } from '../kernel/query';
 import { useSession } from '../session/query';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { csrfHeaders } from '../threads/composer';
 import { readReviewPage, readAccountVerificationPage, decideVerification } from './actions';
 import { AccountVerificationPageView, ReviewPageView } from './pages';

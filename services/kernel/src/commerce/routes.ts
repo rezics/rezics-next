@@ -13,7 +13,7 @@ import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/grant-commands.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';

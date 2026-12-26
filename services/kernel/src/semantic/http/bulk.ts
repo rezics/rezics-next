@@ -38,7 +38,7 @@ import {
 } from '../fences.ts';
 import { SubjectAccessDeniedError, type SubjectComponent } from '../subject.ts';
 import { globalContextAnchor } from '../context.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import {
   PROBLEM_TYPE_BASE,
   bulkWriteCommandProblem,

@@ -8,7 +8,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { MAX_TOKEN_LENGTH } from '../tokens/seal.ts';
 import { GOODREADS_CSV_MAX_BYTES, GOODREADS_CSV_MAX_ROWS, GoodreadsCsvError } from './list-import-goodreads-parser.ts';
 import { createGoodreadsImport, GOODREADS_CANDIDATE_LIMIT, GOODREADS_PAGE_SIZE } from './list-import-goodreads.ts';

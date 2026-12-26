@@ -1,5 +1,5 @@
 import { requireLiveJob } from '../http/admission.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
 import { geoBatchBody, geoBatchResponse, geoQueryBody, geoQueryResponse, validateGeoQuery } from './http-schema.ts';

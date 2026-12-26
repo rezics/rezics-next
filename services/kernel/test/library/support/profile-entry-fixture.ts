@@ -42,7 +42,7 @@ import { identityEpochStore } from '../../../src/semantic/identity-adapters/inde
 import { stepIdentityEpochAdmission } from '../../../src/semantic/identity-epoch-admission.ts';
 import { installIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { stepIdentityEpochBootstrap } from '../../../src/semantic/identity-epoch-bootstrap.ts';
-import type { IdentityJobRef } from '../../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { withReadTransaction } from '../../../src/semantic/read.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { createWorkClient } from '../../../src/work/client.ts';

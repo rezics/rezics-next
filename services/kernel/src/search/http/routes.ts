@@ -47,7 +47,7 @@ import { customMethod } from '../../http/custom-method.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import {
   actionCatalogue,
   requiresNativeAdmission,

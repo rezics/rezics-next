@@ -23,7 +23,7 @@ import { ProblemError } from '../http/problem-error.ts';
 
 import { defineRateLimit } from '../http/rate-limit.ts';
 
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { routeOf } from '../route/route.ts';
 import { createSourceClassificationProducer, SOURCE_CLASSIFICATION_WRITE_ACTION } from './source-classification.ts';

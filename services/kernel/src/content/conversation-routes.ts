@@ -1,4 +1,4 @@
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';

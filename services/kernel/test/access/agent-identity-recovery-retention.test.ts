@@ -14,7 +14,7 @@ import { readAgentIdentitySDKRetirementGap } from '../../src/history/adapters/ag
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { readOriginalAccountAgentIdentity } from '../../src/semantic/account-agent-identity-recovery.ts';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { epochFixture, type EpochFixture } from '../semantic/support/identity-epoch.ts';

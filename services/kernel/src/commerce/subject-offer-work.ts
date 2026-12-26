@@ -12,7 +12,7 @@ import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
 import { readPublishedIdentityMoveScopes } from '../semantic/identity-epoch-published-move.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { IDENTITY_EPOCH_ADMITTED } from '../semantic/events.ts';
-import type { IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { readSubjectOfferSource, SUBJECT_OFFER_START } from './subject-offers.ts';
 import bootstrap from './subject-offers-bootstrap.sql';

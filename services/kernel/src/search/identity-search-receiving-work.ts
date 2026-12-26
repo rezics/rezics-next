@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { deadlineFor } from '../request/deadline.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts';
 import {
   activeIdentitySourceConsumerMaintenance,

@@ -9,7 +9,7 @@ import { env } from 'cloudflare:workers';
 import { nameSubjectTypes } from '../subject/definitions';
 import { kernelClient } from '../kernel/client';
 import { personalRead, publicRead, readQueryKey } from '../session/reading-policy';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { SessionEnv } from '../session/client';
 import {
   collectionRenderPolicy,

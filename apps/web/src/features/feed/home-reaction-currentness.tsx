@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { browserObservation, type BrowserObservationSnapshot } from '../../session/observation';
+import { browserObservation, type BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import { observeReactionSession } from '../../threads/reaction-session';
 import type { FeedInput, FeedStream, HomeFeedResult } from '../pages/home-feed-read';
 

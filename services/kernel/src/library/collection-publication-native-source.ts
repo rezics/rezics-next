@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { commandTime } from '../command/command.ts';
 import { createIdentityScopedObservations, identityScopeAddress } from '../semantic/identity-scoped-observations.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { IdentityScopeObservation } from '../semantic/identity-scope-types.ts';
 import type { CanonicalBasis } from './canonical-source-store.ts';
 import { nativeSourceFence } from './native-source-fence.ts';

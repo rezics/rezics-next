@@ -15,7 +15,7 @@ import {
   readPublicFilterSourceDefinition,
 } from './native-bindings.ts';
 import type { IdentitySourceSupportReaderFactory } from '../semantic/index.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { searchIdentityWriterChanged } from './identity-epoch-participant-events.ts';
 import type { OpenSearch } from './opensearch.ts';
 import type {

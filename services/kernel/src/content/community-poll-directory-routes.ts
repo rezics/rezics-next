@@ -1,7 +1,7 @@
 import { t } from 'elysia';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { ContentBoardDependencies } from './boards.ts';
 import {
   COMMUNITY_POLL_DIRECTORY_ACTION,

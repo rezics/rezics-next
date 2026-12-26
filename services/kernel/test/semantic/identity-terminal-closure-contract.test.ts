@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { readIdentityMappings } from '../../src/semantic/identity-epoch-read.ts';
+import { readIdentityMappings } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { home, identityEpochDatabase, seedLegacyRoot } from './support/identity-epoch.ts';
 

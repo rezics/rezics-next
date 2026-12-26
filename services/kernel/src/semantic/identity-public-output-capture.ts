@@ -32,7 +32,7 @@ import { createPublicFilterSourceBinding, type PublicFilterSourceDefinition } fr
 import { publicFilterSource } from './public-filter-source.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
 import type { WorkAllowance } from '../library/contract/work-dimensions.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { readIdentityMappings } from './identity-adapters/identity-epoch-read.ts';
 import { partitionOf, routeOf } from '../route/route.ts';

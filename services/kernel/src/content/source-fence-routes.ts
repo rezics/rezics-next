@@ -14,7 +14,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccessClient, Actor } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import readContext from '../semantic/read-context.sql';
 import type { Pool } from 'pg';
 import { tupleRoute } from './imported-contract.ts';

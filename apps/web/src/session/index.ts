@@ -4,7 +4,7 @@ export {
   type BrowserObservationSnapshot,
   type BrowserReader,
   type BrowserCacheEvent,
-} from './observation';
+} from '../reader/lifetime/index';
 export { cachedBrowserSession, browserSessionOwner, type BrowserSessionOwnerSnapshot } from './browser-state';
 export { normalizeSessionObservation, sessionQueryKey, type BrowserSession } from '../reader/lifetime/contract';
 export {

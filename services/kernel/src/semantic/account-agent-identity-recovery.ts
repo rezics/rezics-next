@@ -26,7 +26,7 @@ import type {
   IdentityNativeReceipt,
   IdentityReceipt,
   IdentityStepProgress,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 import { identityReceiptKey } from './identity-adapters/identity-epoch-contract.ts';
 import { serializeIdentityValue } from './identity-core/index.ts';
 import { withReadTransaction } from './read.ts';

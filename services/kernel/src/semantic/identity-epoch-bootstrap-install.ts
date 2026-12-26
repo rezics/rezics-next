@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { noEffect, registerCommandCallback, runCommand } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
-import type { IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from './identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from './contract/identity-errors.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import installation from './identity-epoch-bootstrap-installation.sql';

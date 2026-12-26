@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { runCommand } from '../../src/command/command.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
 import type {
   IdentityJobRef,
   IdentityReceipt,
   IdentityEpochStore,
-} from '../../src/semantic/identity-epoch-contract.ts';
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { digest, epochFixture, release, type EpochFixture } from './support/identity-epoch.ts';
 
 let f: EpochFixture;

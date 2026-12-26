@@ -92,7 +92,7 @@ export type IdentityJob = Readonly<{
   }>;
 }>;
 
-/** Native producer: semantic/identity-epoch-store.ts, export identityEpochStore.
+/** Native producer: semantic/identity-adapters/index.ts, export identityEpochStore.
  * Every mutation uses currentCommand(tx), its real owner and native time.
  * Pool methods release each home before acquiring another home or engine.
  */

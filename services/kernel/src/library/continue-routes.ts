@@ -8,7 +8,7 @@ import { problemSchema } from '../http/problem-schema.ts';
 import { bindOperation } from '../http/operation-adapter.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { continuePageSchema, createContinuePageAdapter, type DisclosedContinuePage } from './adapters/continue-page.ts';
 import type { SearchService } from '../search/service-scope.ts';

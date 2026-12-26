@@ -13,7 +13,7 @@ import type {
   IdentityStepReceipt,
   ResumeIdentityEpochJob,
   WaitIdentityEpochPublished,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 import {
   SEARCH_IDENTITY_WRITER_REQUEST,
   SEARCH_IDENTITY_WRITER_ACCEPT,

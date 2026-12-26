@@ -138,7 +138,7 @@ import type {
   IdentityFrontier,
   IdentityStepProgress,
   IdentityStepReceipt,
-} from '../../src/semantic/identity-epoch-contract.ts';
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import type { SearchWriterPreparation } from '../../src/semantic/contract/domain-ports.ts';
 import {
   createSearchIdentityEpochParticipant,

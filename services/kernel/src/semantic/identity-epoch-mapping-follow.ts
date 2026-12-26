@@ -3,7 +3,11 @@ import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition } from './identity-adapters/identity-epoch-contract.ts';
-import type { IdentityChange, IdentityJobRef, IdentityNativeReceipt } from './identity-epoch-contract.ts';
+import type {
+  IdentityChange,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from './identity-adapters/identity-epoch-contract.ts';
 import original from './identity-epoch-mapping-follow-original.sql';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 

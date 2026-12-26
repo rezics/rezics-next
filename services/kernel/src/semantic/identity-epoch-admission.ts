@@ -73,9 +73,12 @@ import type {
   IdentityJobRef,
   IdentityNativeReceipt,
   NativeStepWork,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 
-export type { IdentityAdmissionInput, IdentityAdmissionAuthority } from './identity-epoch-contract.ts';
+export type {
+  IdentityAdmissionInput,
+  IdentityAdmissionAuthority,
+} from './identity-adapters/identity-epoch-contract.ts';
 import {
   commandAuthorityAt,
   identityEpochRemainderTerminal,
@@ -85,7 +88,7 @@ import {
   identityReceiptValue,
   type IdentityAdmissionInput,
   type IdentityAdmissionAuthority,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 export { identityHomeAvailable };
 export type IdentityAdmissionProgress = Readonly<{
   job: IdentityJobRef;

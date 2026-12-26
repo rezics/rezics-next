@@ -18,7 +18,7 @@ import { NotFoundPage } from '../shell/shell';
 import { ClosedErrorPage, ClosedPage } from '../shell/closed.tsx';
 import { errorPageHead, routeFailure } from '../shell/error-state';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
-import { anonymousReadMode, type ReadCredentialMode } from '../kernel/credential.ts';
+import { anonymousReadMode, type ReadCredentialMode } from '../reader/lifetime/contract.ts';
 import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '../session';
 import { pageHead, pageLinks, type PagePaths } from '../shell/head.ts';
 import { validatePublicOrigin } from '../shell/origin.ts';

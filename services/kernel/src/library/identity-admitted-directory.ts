@@ -12,7 +12,11 @@ import type {
   LibraryDirectoryInputLocator,
   LibraryDirectoryTicketTurn,
 } from '../semantic/contract/identity-epoch-ports.ts';
-import type { IdentityFrontier, IdentityJobRef, IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type {
+  IdentityFrontier,
+  IdentityJobRef,
+  IdentityNativeReceipt,
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   identitySourceConsumerLibraryWork,
   isPrepaidIdentitySourceConsumerMaintenance,

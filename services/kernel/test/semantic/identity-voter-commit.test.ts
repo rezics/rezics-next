@@ -16,8 +16,8 @@ import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapp
 import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
 import { drainIdentityTerminalClosure } from '../../src/semantic/identity-terminal-closure.ts';
 import { stepLibraryIdentityEpoch } from '../../src/library/identity-epoch-participant.ts';
-import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readIdentityRatingReview } from '../../src/semantic/identity-adapters/read.ts';
 import { createIdentityRatingCommitParticipant } from '../../src/semantic/identity-rating-commit-participant.ts';

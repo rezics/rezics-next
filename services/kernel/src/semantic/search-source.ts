@@ -53,7 +53,7 @@ import { withPublicStatementReader } from './statement-disclosure.ts';
 import { withIdentitySourceSupportJob } from './identity-source-support-scope.ts';
 import { readIdentitySupportMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import { verifyCompletedPublicFilterProjectionInSnapshot } from './public-filter-projection.ts';
-import type { IdentityJobRef } from './identity-epoch-contract.ts';
+import type { IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import type {
   PublicFilterCost,
   PublicFilterProjectionFrontier,

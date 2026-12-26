@@ -28,7 +28,7 @@ import type {
   IdentityIntent,
   IdentityJobRef,
   IdentityReceipt,
-} from '../semantic/identity-epoch-contract.ts';
+} from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { IdentityEpochStoreError } from '../semantic/contract/index.ts';
 import insert from './agent-verification-identity-insert.sql';
 import read from './agent-verification-identity-read.sql';

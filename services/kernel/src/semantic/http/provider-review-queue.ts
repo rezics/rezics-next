@@ -26,7 +26,7 @@ import {
 } from '../provider-review-queue.ts';
 import { withReadTransaction } from '../read.ts';
 import { readStatementAs } from '../statement-disclosure.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 
 function scope() {
   return memoizedValue(scope, () => ({

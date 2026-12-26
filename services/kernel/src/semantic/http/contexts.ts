@@ -17,7 +17,7 @@ import {
 import type { KeyRing } from '../../tokens/seal.ts';
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { AuthenticationError, type AccountActor, type Resource } from '../../request/access.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { routeOf } from '../../route/route.ts';

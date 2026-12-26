@@ -3,7 +3,7 @@ import { Package, Store, Wallet } from 'lucide-react';
 import { useContext, useEffect, useId, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from '../reader/lifetime/index';
 import { ShellPathLink } from '../shell/path-link';
 import { economyHref, isShopSubject } from './address';
 

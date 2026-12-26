@@ -11,13 +11,13 @@ import {
   stepIdentityEpochAdmission,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import acquire from '../../src/semantic/identity-epoch-admission-acquire.sql';
 import exportEmpty from '../../src/semantic/identity-epoch-bootstrap-export-empty.sql';
 import receiveEmpty from '../../src/semantic/identity-epoch-bootstrap-receive-empty.sql';
 import ackEmpty from '../../src/semantic/identity-epoch-bootstrap-ack-empty.sql';
 import { IDENTITY_EPOCH_PROGRESS } from '../../src/semantic/events.ts';
-import type { IdentityAdmissionInput } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityAdmissionInput } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { digest, epochFixture, home, release, type EpochFixture } from './support/identity-epoch.ts';
 
 let f: EpochFixture;

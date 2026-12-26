@@ -3,7 +3,7 @@ import type { CoverSummary } from '@rezics/ui/cover';
 import { notFound } from '@tanstack/react-router';
 import { isPlatformClosedProblem, PlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
 import type { RealmClaimSnapshot } from './realm-claim';
 import type { RealmHomePresentation } from './realm-home-presentation-native';

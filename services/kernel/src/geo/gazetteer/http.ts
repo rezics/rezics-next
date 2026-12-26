@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { PLATFORM_RESOURCE } from '../../access/bootstrap-governance.ts';
 import type { CommandAuthorization, CommandOutcome } from '../../command/command.ts';
 import { requireLiveJob } from '../../http/admission.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { customMethod } from '../../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { defineRateLimit } from '../../http/rate-limit.ts';

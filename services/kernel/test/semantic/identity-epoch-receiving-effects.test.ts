@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { newId } from '../../src/route/route.ts';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import { epochFixture, home, type EpochFixture } from './support/identity-epoch.ts';
 import { admittedReceivingJob, completeReceivingParticipant } from './support/identity-receiving-effects.ts';
 

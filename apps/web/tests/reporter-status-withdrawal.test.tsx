@@ -37,7 +37,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createKernelClient } = await import('@rezics/client');
 const { m } = await import('../src/paraglide/messages.js');
 const { prepareReporterStatusRead } = await import('../src/moderation/reporter-status-read-model');
-const { browserObservation } = await import('../src/session/observation');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const reader = await import('../src/moderation/reporter-status-read');
 const withdrawal = await import('../src/moderation/reporter-withdrawal');
 

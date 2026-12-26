@@ -8,7 +8,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import type { Access } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { COPY_ARCHIVE_LIMITS } from './copy-archive-format.ts';
 import { createCopyArchive, copyArchiveAuthorityTypes, type CopyArchiveDependencies } from './copy-archive.ts';
 import { MAX_EPISODE_IDS } from './episode-progress.ts';

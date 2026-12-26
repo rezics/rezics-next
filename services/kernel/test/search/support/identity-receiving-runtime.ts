@@ -15,7 +15,10 @@ import {
 } from '../../../src/semantic/contract/identity-epoch-ports.ts';
 import { IdentityEpochStoreError } from '../../../src/semantic/contract/identity-errors.ts';
 import type { OpenSearch } from '../../../src/search/opensearch.ts';
-import type { IdentityJobRef, IdentityStepProgress } from '../../../src/semantic/identity-epoch-contract.ts';
+import type {
+  IdentityJobRef,
+  IdentityStepProgress,
+} from '../../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import { searchReceivingProductionDeclaration } from '../../../src/semantic/identity-search-receiving-statements.ts';
 import { withIdentitySourceConsumerMaintenance } from '../../../src/semantic/identity-source-consumer-maintenance.ts';
 import type { Pool } from 'pg';

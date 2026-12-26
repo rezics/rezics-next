@@ -23,7 +23,7 @@ import type {
   SubjectErasureSourcePage,
 } from '../semantic/account-erasure-source-contract.ts';
 import type { PublicFilterConsumer, PublicFilterCost } from '../semantic/index.ts';
-import type { NativeStepWork } from '../semantic/identity-epoch-contract.ts';
+import type { NativeStepWork } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { INDEX_UUID_QUERY, createOpenSearch, OpenSearchError, type OpenSearch } from './opensearch.ts';
 import { physicalSubjectGenerationsFromSettings } from './generation-inventory.ts';

@@ -1,6 +1,6 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import type { MouseEvent } from 'react';
-import type { BrowserObservationSnapshot } from '../../session/observation';
+import type { BrowserObservationSnapshot } from '../../reader/lifetime/index';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { Inventory, Cursors } from './data';
 import type { DirectoryPages } from './window';

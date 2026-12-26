@@ -1,7 +1,7 @@
 import { t } from 'elysia';
 import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { auditAction, auditPath, readStaffAudit, type AuditDependencies } from './read.ts';
 
 const closed = { additionalProperties: false } as const;

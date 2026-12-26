@@ -1,4 +1,4 @@
-import type { ReadCredentialMode } from './credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 
 /** Public reads can be reused across navigations for one minute. */
 export const publicRead = { staleTime: 60_000 } as const;

@@ -61,7 +61,7 @@ import { InvalidCommunitySitemapCursorError, listSitemapRealms } from './sitemap
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { claimRealmAddress, resolveRealmAddress, RealmAddressConflictError } from './realm-address.ts';
 import { createRealm, RealmConflictError, updateRealm, type RealmDependencies } from './realm.ts';
 import { readRealm } from './realm-read.ts';

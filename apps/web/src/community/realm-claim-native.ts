@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import type { ReadCredentialMode } from '../kernel/credential';
+import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../kernel/platform-closed';
 import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';

@@ -6,7 +6,7 @@ import type { Access } from '../../src/request/access.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject, writeSubject } from '../../src/semantic/subject.ts';
 import { newId } from '../../src/route/route.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   stepIdentityEpochAdmission,
   cancelIdentityEpochAdmission,

@@ -1,7 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { SESSION_HEADER } from '../../http/request.ts';
 import { accessCheck, AuthenticationError, type Access } from '../../request/access.ts';

@@ -13,7 +13,7 @@ import { IdentityEpochStoreError } from '../semantic/contract/identity-errors.ts
 import { bindSearchIdentityJobRoles, identityErasureRoles } from '../semantic/erasure-producer.ts';
 import { recordIdentityEpochNativeCommit } from '../semantic/identity-adapters/identity-epoch-binding.ts';
 import { identityEpochStore } from '../semantic/identity-adapters/index.ts';
-import type { IdentityFrontier, IdentityJobRef } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityFrontier, IdentityJobRef } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { serializeIdentityValue as json } from '../semantic/identity-core/encoding.ts';
 import {
   installSearchIdentityReceivingNative,

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import {
   cancelIdentityEpochAdmission,
   stepIdentityEpochAdmission,
@@ -23,7 +23,7 @@ import {
   settle,
   type GrowthDatabase,
 } from '../support/growth.ts';
-import type { IdentityJobRef } from '../../src/semantic/identity-epoch-contract.ts';
+import type { IdentityJobRef } from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 
 type Fixture = Awaited<ReturnType<typeof createIdentityMappingFixture>>;
 let route = 0x8000;

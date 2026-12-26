@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { authorizeExposureGroup, PlatformClosedError } from '../access/gates/admission.ts';
 import { PAYMENT_METHODS_GATE } from '../access/gates/catalogue.ts';
 import { authoritativeTimeValue, type CommandAuthorization } from '../command/command.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import { AuthenticationError, type Access, type AccessCheck, type Actor } from '../request/access.ts';

@@ -625,7 +625,7 @@ test('original in-flight reversal recovers real original custody with a distinct
   expect((await accountState(account.id)).pending_agent_receipt_id).toBe(original.transactionId);
   const job = await deliverAccountIdentity(pool, receipt);
   const { identityEpochStore: identityEpochStoreGetter, identityJobPartition } =
-    await import('../../src/semantic/identity-epoch-store.ts');
+    await import('../../src/semantic/identity-adapters/index.ts');
   const identityEpochStore = identityEpochStoreGetter();
   const published = (
     await runCommand(pool, { partition: identityJobPartition(job) }, async (tx) =>
@@ -1250,7 +1250,7 @@ test('original reversal SDK custody binds the existing exact source and rejects 
 });
 
 test('accepted original reversal Source recovers without the old Accounts verification source and keeps its current job distinct from prior undo', async () => {
-  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-epoch-store.ts');
+  const { identityEpochStore: storeGetter } = await import('../../src/semantic/identity-adapters/index.ts');
   const store = storeGetter();
   const { stepIdentityEpochAdmission } = await import('../../src/semantic/identity-epoch-admission.ts');
   const { readOriginalAccountAgentIdentity } = await import('../../src/semantic/account-agent-identity-recovery.ts');
@@ -1674,7 +1674,7 @@ test('A copied SDK fence cannot discharge a retained original identity consumer'
 }, 60_000);
 
 async function acceptedTechnicalFixture(kind: 'actor' | 'organization' = 'actor') {
-  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-epoch-binding.ts');
+  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-adapters/identity-epoch-binding.ts');
   const { account, token } = await verified(kind);
   const receipt = {
     kind: 'account-agent.verify' as const,
@@ -1710,8 +1710,9 @@ const technicalWake = (accountId: string) => [
 test('Native Account identity technical receiver retains indispensable accepted undo custody after original personal source minimization', async () => {
   const { acceptAccountIdentityTechnicalSource, verifyAccountIdentityTechnicalSource, readAccountIdentitySource } =
     await import('../../src/access/agent-verification-identity.ts');
-  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-epoch-binding.ts');
-  const { identityEpochStore: identityEpochStoreGetter } = await import('../../src/semantic/identity-epoch-store.ts');
+  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-adapters/identity-epoch-binding.ts');
+  const { identityEpochStore: identityEpochStoreGetter } =
+    await import('../../src/semantic/identity-adapters/index.ts');
   const identityEpochStore = identityEpochStoreGetter();
   const { account, original, reference } = await acceptedTechnicalFixture();
   const accepted = await runCommand(pool, { partition: original.source.partition }, async (tx) => {
@@ -3046,7 +3047,7 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
   const NATIVE_ERASURE_GROUPS = NATIVE_ERASURE_GROUPSGetter();
   const { admitSharedHistory, advanceSharedHistory } = await import('../../src/history/adapters/shared-history.ts');
   const { HistoryRegistry } = await import('../../src/history/contract/registry.ts');
-  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-epoch-binding.ts');
+  const { readAccountIdentityUndo } = await import('../../src/semantic/identity-adapters/identity-epoch-binding.ts');
   const { account } = await verifiedHistoryHomeZero();
   const original = (
     await pool.query(

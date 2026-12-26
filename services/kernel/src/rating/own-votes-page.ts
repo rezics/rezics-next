@@ -27,7 +27,7 @@ import { ProblemError } from '../http/problem-error.ts';
 
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';

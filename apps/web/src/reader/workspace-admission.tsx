@@ -3,7 +3,7 @@ import { useContext, useMemo, useSyncExternalStore } from 'react';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery, type ViewerObservation } from '../kernel/viewer-exposure';
 import { sessionQuery } from '../session/query';
-import { browserObservation } from '../session/observation';
+import { browserObservation } from './lifetime/index';
 
 type Operation = Parameters<typeof operationIsAdmitted>[0];
 type Snapshot = {

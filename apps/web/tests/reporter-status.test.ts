@@ -436,7 +436,7 @@ test('the default private reporter-status journey refreshes outcomes, retries fa
   mock.module('../src/moderation/reporter-status-read', () => ({ ...reader, readReporterStatus: transport }));
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   // The site shell keeps the shared browser observation mounted across replacing route visits.
-  const { browserObservation } = await import('../src/session/observation');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const stopShell = browserObservation(cache).subscribeCache(() => {});
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);

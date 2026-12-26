@@ -16,7 +16,7 @@ import {
   type OwnCountedVoteRequest,
 } from '../rating/register.ts';
 import { STANDARD_QUESTION_ID, VOTE_SCOPE } from '../rating/votes.ts';
-import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import { observeIdentityMappingsForRecheck, readIdentityMappings } from '../semantic/identity-adapters/read.ts';
 import { isCompletedBookState, readBookProfilePin, type BookProfilePin } from './viewer-book-completion.ts';
 import { peekLibraryDomain } from './domain-binding.ts';

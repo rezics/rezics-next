@@ -29,7 +29,7 @@ import type {
   IdentityNativeReceipt,
   IdentityStepProgress,
   NativeStepWork,
-} from './identity-epoch-contract.ts';
+} from './identity-adapters/identity-epoch-contract.ts';
 import sourceEffect from './identity-epoch-mapping-source.sql';
 import advanceHead from './identity-epoch-mapping-advance-head.sql';
 import inboundEffect from './identity-epoch-mapping-inbound.sql';

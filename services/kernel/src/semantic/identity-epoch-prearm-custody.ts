@@ -10,7 +10,12 @@ import jobSQL from './identity-epoch-prearm-custody-job.sql';
 import directorySQL from './identity-epoch-prearm-custody-directory.sql';
 import pagesSQL from './identity-epoch-prearm-custody-pages.sql';
 import inputsSQL from './identity-epoch-prearm-custody-inputs.sql';
-import type { IdentityFrontier, IdentityIntent, IdentityJobRef, NativeStepWork } from './identity-epoch-contract.ts';
+import type {
+  IdentityFrontier,
+  IdentityIntent,
+  IdentityJobRef,
+  NativeStepWork,
+} from './identity-adapters/identity-epoch-contract.ts';
 import type { IdentityPrearmTicketData } from './identity-epoch-prearm-contract.ts';
 import type { IdentitySourceConsumerMaintenanceWork } from './identity-source-consumer-maintenance.ts';
 import {

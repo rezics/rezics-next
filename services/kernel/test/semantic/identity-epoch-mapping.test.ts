@@ -6,7 +6,7 @@ import { LibraryIdentityWorkAdvanced } from '../../src/semantic/contract/identit
 import { createNativeIdentityCapabilities } from '../../src/semantic/identity-adapter-runtime.ts';
 import { createIdentityReaders } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { withIdentitySourceConsumerMaintenance } from '../../src/semantic/identity-source-consumer-maintenance.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { createSubject } from '../../src/semantic/subject.ts';

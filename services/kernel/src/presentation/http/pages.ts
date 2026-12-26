@@ -17,7 +17,7 @@ import { Compile } from 'typebox/compile';
 import type { Static } from 'typebox';
 import type { Pool } from 'pg';
 import { extendPageResponseSchema } from './page-contract.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { customMethod, customMethodPath } from '../../http/custom-method.ts';
 import { ProblemError, problemSchema, type FieldError } from '../../http/problem.ts';
 import { createAccess } from '../../access/factory.ts';

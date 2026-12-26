@@ -33,7 +33,7 @@ import {
   REPORT_SOURCE_UPDATE,
   validSourceUpdateReport,
 } from '../source-update-reports.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 
 const sourceUpdatesPath = '/v1/subjects/:id/source-updates';
 const reportInput = {

@@ -1,4 +1,4 @@
-import { isReadOnlyOperation } from '../http/write-rate-routes.ts';
+import { isReadOnlyOperation } from '../http/route-metadata.ts';
 import { requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
 import { isIP } from 'node:net';
 import type { WriteRateContext, WriteRateLimiter } from './write-rate.ts';

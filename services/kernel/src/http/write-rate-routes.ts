@@ -1,11 +1,7 @@
+import { isReadOnlyOperation } from './route-metadata.ts';
 import { defineRateLimit, type RateLimitDeclaration } from './rate-limit.ts';
 
 const composedRates = new WeakMap<object, ReadonlyMap<string, RateLimitDeclaration>>();
-
-/** The mounted method and explicit operation semantics determine the default. Access scopes do not. */
-export function isReadOnlyOperation(method: string, detail?: Record<string, unknown>): boolean {
-  return ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase()) || detail?.['x-read-only'] === true;
-}
 
 type RateRoute = { method: string; path: string; hooks?: { detail?: unknown } };
 

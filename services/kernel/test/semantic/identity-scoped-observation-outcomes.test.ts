@@ -30,7 +30,7 @@ import {
   createIdentityScopedObservations,
   identityScopeAddress,
 } from '../../src/semantic/identity-scoped-observations.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
 import {
   LibraryDirectoryTicketContinuation,

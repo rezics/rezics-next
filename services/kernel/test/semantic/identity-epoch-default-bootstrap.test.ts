@@ -7,7 +7,7 @@ import {
   restartWorker,
   worker,
 } from '../community/community-driver.ts';
-import { identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import { installIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap-install.ts';
 import {
   readIdentityEpochCutover,

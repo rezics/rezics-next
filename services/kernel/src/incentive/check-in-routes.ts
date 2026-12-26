@@ -20,7 +20,7 @@ import {
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
 } from '../database/pool.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
 import { requiresNativeAdmission, type Admission, type AdmissionYield, type JobContext } from '../http/request.ts';

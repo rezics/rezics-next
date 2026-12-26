@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
-import type { createApp } from '../../http/app.ts';
+import type { createApp } from '../../http/route-metadata.ts';
 import { authorizeExposureGroup } from './admission.ts';
 import { studioFeatureGates } from './catalogue.ts';
 import { visibleOperations } from './visibility.ts';

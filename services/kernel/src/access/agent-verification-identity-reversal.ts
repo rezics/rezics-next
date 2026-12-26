@@ -14,7 +14,7 @@ import {
 import { partitionOf, routeOf } from '../route/route.ts';
 import { cappedDeadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { agentIdentityMaintenance } from './adapters/bind.ts';
-import type { IdentityNativeReceipt } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityNativeReceipt } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type {
   IdentitySourceConsumerReference,
   IdentitySourceConsumerContext,

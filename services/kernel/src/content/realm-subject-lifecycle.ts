@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
 import { Value } from 'typebox/value';
-import type { IdentityMapping } from '../semantic/identity-epoch-contract.ts';
+import type { IdentityMapping } from '../semantic/identity-adapters/identity-epoch-contract.ts';
 import type { RealmSubjectIdentityMapping } from './contract/index.ts';
 import { SEMANTIC_EVENTS, SUBJECT_MERGED, SUBJECT_REVISED } from '../semantic/events.ts';
 import { COMMUNITY_EVENTS } from '../community/events.ts';

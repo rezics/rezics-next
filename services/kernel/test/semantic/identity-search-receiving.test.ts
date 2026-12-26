@@ -483,7 +483,7 @@ test('Search frontiers enforce the inclusive native UTF-8 boundary and reject JS
       validSearchIdentityReceivingFrontier({
         after: [invalid],
         segment: 0,
-      } as unknown as import('../../src/semantic/identity-epoch-contract.ts').IdentityFrontier),
+      } as unknown as import('../../src/semantic/identity-adapters/identity-epoch-contract.ts').IdentityFrontier),
     ).toBe(false);
   expect(validSearchIdentityReceivingFrontier({ after: new Array(1), segment: 0 })).toBe(false);
   expect(validSearchIdentityReceivingFrontier({ after: Array(9).fill(null), segment: 0 })).toBe(false);
@@ -493,7 +493,7 @@ test('Search frontiers enforce the inclusive native UTF-8 boundary and reject JS
 
 import { epochFixture, release, digest } from './support/identity-epoch.ts';
 import { libraryCutoverInput } from './support/identity-epoch-cutover.ts';
-import { createIdentityEpochStore, identityEpochStore } from '../../src/semantic/identity-epoch-store.ts';
+import { createIdentityEpochStore, identityEpochStore } from '../../src/semantic/identity-adapters/index.ts';
 import type { NativeIdentityCapabilities } from '../../src/semantic/identity-adapter-port.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { identityChangeTransformSQL } from '../../src/semantic/identity-epoch-store-change-transform.ts';

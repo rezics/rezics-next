@@ -1,6 +1,6 @@
 import { t } from 'elysia';
 import type { OperationCatalogue } from '@rezics/operations';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { Access } from '../request/access.ts';
 import { languageRanges } from '../semantic/language.ts';
 import { ProblemError } from '../http/problem-error.ts';

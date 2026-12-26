@@ -5,14 +5,18 @@ import { noEffect, runCommand } from '../../src/command/command.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { CREATE_SUBJECT, writeSubject } from '../../src/semantic/subject.ts';
 import { declareCommandHistory } from '../../src/history/application/index.ts';
-import type { IdentityIntent, IdentityJobRef, IdentityReceipt } from '../../src/semantic/identity-epoch-contract.ts';
+import type {
+  IdentityIntent,
+  IdentityJobRef,
+  IdentityReceipt,
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
 import {
   stepIdentityEpochAdmission,
   cancelIdentityEpochAdmission,
   acquireIdentityEpochAdmissionHome,
 } from '../../src/semantic/identity-epoch-admission.ts';
 import acquireAdmission from '../../src/semantic/identity-epoch-admission-acquire.sql';
-import { identityEpochStore as store } from '../../src/semantic/identity-epoch-store.ts';
+import { identityEpochStore as store } from '../../src/semantic/identity-adapters/index.ts';
 import {
   readIdentityEpochCutover,
   stepIdentityEpochBootstrap,

@@ -1,6 +1,6 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
-import { browserObservation } from '../../session/observation';
+import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import type { ReadingDomain } from './reading-overview';
 import type { Figure, RatingQuestion } from './subject-ratings';

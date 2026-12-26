@@ -13,7 +13,7 @@ import { defineRateLimit } from '../http/rate-limit.ts';
 import { createVoteCommands } from '../rating/votes.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
-import type { createApp } from '../http/app.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
 import { createBangumiImport } from './list-import-bangumi.ts';

@@ -7,8 +7,12 @@ import {
   verifyIdentityPrearmCustodyCut,
   type IdentityPrearmCustodyCut,
 } from '../../src/semantic/identity-epoch-prearm-custody.ts';
-import type { IdentityFrontier, IdentityJobRef, NativeStepWork } from '../../src/semantic/identity-epoch-contract.ts';
-import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-epoch-store.ts';
+import type {
+  IdentityFrontier,
+  IdentityJobRef,
+  NativeStepWork,
+} from '../../src/semantic/identity-adapters/identity-epoch-contract.ts';
+import { identityEpochStore, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import {
   readIdentityPrearmTicket,
   type IdentityPrearmTicketData,
@@ -26,11 +30,7 @@ import {
 } from '../../src/library/native-source-custody.ts';
 import { readNativeCollectionMetadata } from '../../src/library/collection-source-native.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import {
-  cutoverFixture,
-  libraryCutoverInput,
-  withoutOwner,
-} from './support/identity-epoch-cutover.ts';
+import { cutoverFixture, libraryCutoverInput, withoutOwner } from './support/identity-epoch-cutover.ts';
 import { digest, release } from './support/identity-epoch.ts';
 
 const allowance = (): NativeStepWork => ({
