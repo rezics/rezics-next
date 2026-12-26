@@ -8,12 +8,17 @@ let entries: Map<string, Bookmark> | undefined;
 const notes = new WeakMap<Bookmark, string | null>();
 
 let discussion: string | undefined;
+export const readingGroupTitle =
+  'Winter reading for the city book club and the riverside library’s annual exchange of translated fiction and poetry';
 const readingLists = [
   ...collections,
   ...Array.from({ length: 22 }, (_, index) => ({
     ...collections[index % 2]!,
     id: '01a17a3b-6ef3-71cc-80d0-' + String(index + 1).padStart(12, '0'),
-    title: ['Book club', 'Translation notes', 'Reading seminar'][index % 3] + ' · ' + (2026 - Math.floor(index / 3)),
+    title:
+      index === 1 || index === 20
+        ? readingGroupTitle
+        : ['Book club', 'Translation notes', 'Reading seminar'][index % 3] + ' · ' + (2026 - Math.floor(index / 3)),
   })),
 ];
 const book = { id: subject.id, family: 'subject' };

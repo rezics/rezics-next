@@ -7,7 +7,13 @@ import type {
   ReporterHistoryPage as HistoryPage,
 } from '../../../moderation/reporter-history/model';
 import { ReporterHistoryPage } from '../../../moderation/reporter-history/view';
-import { postFiling, prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
+import {
+  postFiling,
+  prepareAccountReports,
+  prepareReportReads,
+  reporterStatusViewports,
+  submittedReport,
+} from './fixtures';
 import { ruleRef, rulesPath, rulesRevision } from './rule';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
@@ -303,6 +309,19 @@ export const MyReports: Story = {
       credentialMode="session"
       path="/moderation/reports"
       prepareFixture={prepareHistory}
+    />
+  ),
+};
+
+export const SameMinuteReports: Story = {
+  name: 'Two spam reports in the same minute',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={submittedReport.reporterId}
+      credentialMode="session"
+      path="/moderation/reports"
+      prepareFixture={prepareAccountReports}
     />
   ),
 };

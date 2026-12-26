@@ -504,38 +504,39 @@ function SignupActivePageState({
 
   const { websiteOrigin } = useContext(RecoverySignInNavigation);
   if (page.kind === 'already-signed-in') {
-    if (websiteSignInRequest(journey.query, websiteOrigin)) {
-      return (
-        <AuthPage heading={m.auth_signup_heading()}>
-          {departure}
-          <AuthTask>
-            <AuthTaskSection>
-              <p role="status">{m.auth_signup_active_website()}</p>
-              <AuthActions>
-                <a className={authLinkClass('default')} href={`/login${journey.query}`} onClick={follow}>
-                  {m.auth_login_choose()}
-                </a>
-                <WebsiteExit query={journey.query} />
-              </AuthActions>
-            </AuthTaskSection>
-          </AuthTask>
-        </AuthPage>
-      );
-    }
+    const website = websiteSignInRequest(journey.query, websiteOrigin);
     return (
-      <AuthPage heading={m.auth_signup_heading()}>
+      <AuthPage heading={m.auth_signup_already_signed_in()}>
         {departure}
         <AuthTask>
           <AuthTaskSection>
-            <AuthNotice className="max-w-prose">
-              <p role="status">{m.auth_signup_already_signed_in()}</p>
-            </AuthNotice>
-            <AuthHelp aria-label={m.auth_signup_continue()}>
-              <a href={signInTarget(journey.query)}>{m.auth_signup_continue()}</a>
-              <a href={`/login${journey.query}`} onClick={follow}>
-                {m.auth_signup_sign_in()}
+            <p role="status">{website ? m.auth_signup_active_website() : m.auth_signup_active_standalone()}</p>
+            <AuthActions>
+              {!website ? (
+                <a className={authLinkClass('default')} href={signInTarget(journey.query)}>
+                  {m.auth_signup_continue()}
+                </a>
+              ) : null}
+              <a
+                className={authLinkClass(website ? 'default' : 'outline')}
+                href={`/login${journey.query}`}
+                onClick={follow}
+              >
+                {website ? m.auth_login_choose() : m.auth_signup_sign_in()}
               </a>
-            </AuthHelp>
+              <WebsiteExit query={journey.query} />
+            </AuthActions>
+          </AuthTaskSection>
+          <AuthTaskSection className="border-t pt-4">
+            <p>{m.auth_signup_create_another({ device: m.auth_security_this_device() })}</p>
+            <a
+              className={authLinkClass('outline', 'text-center text-balance sm:w-fit')}
+              href="/security#devices"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {m.auth_signup_devices({ devices: m.auth_security_devices() })}
+            </a>
           </AuthTaskSection>
         </AuthTask>
       </AuthPage>

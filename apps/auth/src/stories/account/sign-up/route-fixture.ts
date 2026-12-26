@@ -15,7 +15,7 @@ export const syntheticSignup = {
   email: 'reader@example.test',
   password: 'story-password',
 };
-const syntheticAccountId = '00000000-0000-4000-8000-000000000091';
+export const syntheticAccountId = '00000000-0000-4000-8000-000000000091';
 const syntheticToken = 'storybook-registration-verification';
 const registrationAdvice = {
   kind: 'registration',
@@ -34,6 +34,7 @@ const alreadySignedInAdvice = {
 };
 
 export type SignupObservation = {
+  signedIn: boolean;
   adviceReads: number;
   verificationReady: boolean;
   registrations: boolean[];
@@ -103,7 +104,7 @@ function installIssuer(scenario: SignupScenario, observation: SignupObservation)
       observation.adviceReads++;
       if (scenario === 'advice-retry' && observation.adviceReads === 1)
         return Response.json({ error: 'unavailable' }, { status: 503 });
-      return Response.json(scenario === 'already-signed-in' ? alreadySignedInAdvice : registrationAdvice);
+      return Response.json(observation.signedIn ? alreadySignedInAdvice : registrationAdvice);
     }
     if (url.pathname.startsWith('/signup/passkey/') && method === 'POST') {
       const registration = 's'.repeat(32);

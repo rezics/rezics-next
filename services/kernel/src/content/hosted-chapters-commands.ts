@@ -22,6 +22,7 @@ import { requireGamebookEntry, validateGamebookChapters } from './hosted-gameboo
 import type { HostedPublicationPointInput } from './hosted-publication-point-selection.ts';
 import { commitHostedVersionPublicationPoint } from './hosted-version-publication-write.ts';
 import { HostedVersionPublicationWriteError } from './hosted-version-publication-write-model.ts';
+import { advanceManuscriptEstimate, replaceManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import { prepareHostedChapterReleases, type ReleaseEvidence } from './hosted-chapter-release-eligibility.ts';
 import { snapshot } from './reads.ts';
@@ -284,6 +285,8 @@ export async function publishHostedPublicationPoint(
           selection: prepared.selection,
           gamebookEntryId: prepared.gamebookEntryId,
         });
+        if (current.thread_id === null)
+          await advanceManuscriptEstimate(tx, catalogueId, revisionId, prepared.selection);
         if (prepared.languageRows !== null)
           await commitHostedChapterLanguageNamespace(
             tx,
@@ -511,6 +514,8 @@ async function mutate(
         );
       }
       const languageRows = preparedLanguages.get(time);
+      if (mutation.kind === 'publish' && threadId === null)
+        await replaceManuscriptEstimate(tx, catalogueId, revisionId, prepared.get(time)!);
       if (mutation.kind === 'publish' && languageRows != null)
         await commitHostedChapterLanguageNamespace(tx, catalogueId, revisionId, revisionId, languageRows);
       if (releases) await recordHostedChapterReleases(tx, catalogueId, { publicationId: revisionId }, releases);

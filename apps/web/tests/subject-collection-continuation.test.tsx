@@ -362,7 +362,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(members).toHaveLength(0);
   await click(m.library_destination_choose());
   expect(members).toHaveLength(0);
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   expect(members[0]!.data).toEqual({
     intent: 'member',
     expectedReader: 'A',
@@ -487,7 +487,7 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
     }),
   );
   expect(members).toHaveLength(0);
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   expect(button(m.library_collection_save_pending()).disabled).toBe(true);
   const original = members[0]!.data;
   expect(original.collectionId).toBe(id(101));
@@ -501,11 +501,11 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   await act(async () => members[1]!.resolve({ result: 'dynamic' }));
   expect(window.document.body.textContent).toContain(m.library_subject_collection_dynamic());
   await selectDestination('Owned 21');
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   expect(members[2]!.data.collectionId).toBe(id(121));
   await act(async () => members[2]!.resolve({ result: 'collection-full' }));
   expect(host.textContent).toContain(m.library_subject_collection_full());
-  await click(m.library_subject_add_confirm());
+  await click(m.library_subject_add_private());
   await act(async () => members[3]!.resolve({ result: 'added' }));
   await selectDestination('Owned 21');
   await click(m.library_subject_chooser_repeat());

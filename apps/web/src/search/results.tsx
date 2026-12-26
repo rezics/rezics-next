@@ -261,7 +261,9 @@ export function resultTitles(
       return [id, { preview, cue, short }] as const;
     }),
   );
-  return { repeated, editions: editionCues(editions), works };
+  const workTitles = new Set(books.map(({ title }) => title));
+  const sharedTitles = new Set(editions.filter(({ title }) => workTitles.has(title)).map(({ title }) => title));
+  return { repeated, editions: editionCues(editions), works, sharedTitles };
 }
 
 /** Supplies localized subject data and destinations to the shared Search result layout. */
@@ -299,6 +301,14 @@ export function ResultRow({
   const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
   const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
   const repeated = titles?.repeated.has(title);
+  const messageOptions = { locale: locale as never };
+  const shelfTarget = titles?.sharedTitles.has(title)
+    ? book
+      ? m.discovery_work_context_kind_work({}, messageOptions)
+      : edition
+        ? m.content_edition_heading({}, messageOptions)
+        : undefined
+    : undefined;
   const rowType = scopeType === hit.type && (!repeated || book) ? { text: '' } : typeName;
   const short = book?.short ?? edition?.short;
   const distinguish = repeated && Boolean(rowType.text || (!book && (date || short)));
@@ -500,6 +510,7 @@ export function ResultRow({
                 locale={locale}
                 signedIn={librarySignedIn}
                 entry={entry}
+                shelf={{ options: m.search_shelf_options({}, messageOptions), target: shelfTarget }}
               />
             ) : null}
           </div>

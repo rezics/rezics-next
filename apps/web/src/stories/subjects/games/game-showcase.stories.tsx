@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { captureProject, readProject } from '@rezics/distribution/project';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { incompleteModel, localModels } from '../../catalogue/files-and-evidence/local-models';
 import { revealSubjectView } from '../open-view';
@@ -471,11 +472,34 @@ export const LightingKitProject: Story = {
     docs: {
       description: {
         story:
-          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. The catalogue and files are fictional.',
+          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. Review credits for one snapshot, check a line and reopen its downloaded credit sheet. The catalogue and files are fictional.',
       },
     },
   },
 };
+
+async function localDownload(button: HTMLElement, suffix: string) {
+  const document = button.ownerDocument;
+  let download: Promise<File> | undefined;
+  const capture = (event: MouseEvent) => {
+    const link = event.target;
+    if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith(suffix)) return;
+    event.preventDefault();
+    if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
+    download = fetch(link.href).then(async (response) => {
+      const blob = await response.blob();
+      return new File([blob], link.download, { type: blob.type });
+    });
+  };
+  document.addEventListener('click', capture, true);
+  try {
+    await userEvent.click(button);
+    if (!download) throw new Error('Missing project download.');
+    return await download;
+  } finally {
+    document.removeEventListener('click', capture, true);
+  }
+}
 
 export const LightingKitUpdate: Story = {
   name: 'Retain the previous lighting kit through an incompatible update',
@@ -494,27 +518,8 @@ export const LightingKitUpdate: Story = {
       await userEvent.click(plan.getByRole('combobox', { name: projectKit.labels.en! }));
       await userEvent.click(await within(document.body).findByRole('option', { name: release.labels.en! }));
     };
-    const snapshot = async () => {
-      const save = await plan.findByRole('button', { name: m.package_project_save() });
-      let download: Promise<File> | undefined;
-      const capture = (event: MouseEvent) => {
-        const link = event.target;
-        if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith('.project.json')) return;
-        event.preventDefault();
-        if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
-        download = fetch(link.href).then(
-          async (response) => new File([await response.blob()], link.download, { type: 'application/json' }),
-        );
-      };
-      document.addEventListener('click', capture, true);
-      try {
-        await userEvent.click(save);
-        if (!download) throw new Error('Missing project download.');
-        return await download;
-      } finally {
-        document.removeEventListener('click', capture, true);
-      }
-    };
+    const snapshot = async () =>
+      localDownload(await plan.findByRole('button', { name: m.package_project_save() }), '.project.json');
 
     await userEvent.click(summary);
     await resolve();
@@ -549,6 +554,87 @@ export const LightingKitUpdate: Story = {
     const second = await snapshot();
     await expect(second.name).not.toBe(first.name);
     await expect(plan.getByRole('button', { name: m.package_plan_save() })).toBeVisible();
+  },
+};
+
+export const LightingKitCredits: Story = {
+  name: 'Review credits after only the lens licence changes',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    await userEvent.type(plan.getByRole('textbox', { name: /Beacon runtime/ }), '2.0');
+    await resolve();
+    const file = await localDownload(
+      await plan.findByRole('button', { name: m.package_project_save() }),
+      '.project.json',
+    );
+    const current = await readProject(JSON.parse(await file.text()));
+    const catalogue = structuredClone(current.catalogue!);
+    const texture = catalogue.nodes.find((node) => node.id === gameId(438))!;
+    texture.rights.names = ['CC-BY-4.0'];
+    const earlier = await captureProject({ catalogue });
+    await userEvent.upload(
+      plan.getByLabelText(m.package_project_open()),
+      new File([JSON.stringify(earlier)], 'earlier.project.json', { type: 'application/json' }),
+    );
+
+    const review = async (name: string) => {
+      await userEvent.click(await plan.findByRole('button', { name }));
+      const dialog = within(await page.findByRole('dialog', { name: m.package_credit_title() }));
+      const line = await dialog.findByRole('textbox', { name: m.package_credit_line({ item: texture.label }) });
+      const include = within(line.closest('li')!).getByRole('checkbox');
+      const picker = dialog.getByLabelText(m.package_credit_open());
+      const save = () => localDownload(dialog.getByRole('button', { name: m.package_credit_save() }), '.credits.json');
+      return { dialog, line, include, picker, save };
+    };
+    const previous = await review(m.package_credit_previous());
+    const oldLine = 'Lens by Quay Studio';
+    await userEvent.type(previous.line, oldLine);
+    await userEvent.click(previous.include);
+    const sheet = await previous.save();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_keep() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).toBeChecked();
+    await userEvent.upload(previous.picker, sheet);
+    await userEvent.click(await previous.dialog.findByRole('button', { name: m.package_credit_replace() }));
+    await expect(previous.line).toHaveValue(oldLine);
+    await expect(previous.include).not.toBeChecked();
+    await userEvent.click(previous.dialog.getByRole('button', { name: m.package_credit_close() }));
+    await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
+
+    const next = await review(m.package_credit_proposed());
+    await expect(next.line).toHaveValue('');
+    const newLine = 'Lens by Quay Studio, revised';
+    await userEvent.type(next.line, newLine);
+    await userEvent.upload(next.picker, sheet);
+    await expect(await next.dialog.findByRole('alert')).toHaveTextContent(m.package_credit_mismatch());
+    await expect(next.line).toHaveValue(newLine);
+    await expect(next.dialog.getByText(m.package_credit_runtime())).toBeVisible();
+    await userEvent.click(next.include);
+    await expect(JSON.parse(await (await next.save()).text())).toEqual({
+      project: current.sha256,
+      credits: [{ ref: 'subject:' + texture.id, line: newLine }],
+    });
+    const draft = await localDownload(
+      next.dialog.getByRole('button', { name: m.package_credit_draft() }),
+      '.credits.txt',
+    );
+    const text = await draft.text();
+    await expect(text).toContain('CC-BY-SA-4.0\n' + newLine);
+    await expect(text).toContain('lens.png\n[Check terms]\n[Check attribution]');
+    await expect(text).not.toContain('Beacon runtime');
   },
 };
 

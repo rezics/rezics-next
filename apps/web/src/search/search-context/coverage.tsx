@@ -5,9 +5,13 @@ import { ResourceDetails } from '../../resource-details';
 import { useMemo } from 'react';
 import { conditionPresetCatalogue } from '../condition-preset-model';
 import { ConditionPresetName, ConditionPresetInspection } from '../condition-preset';
-import { FilterError, parseDiscoveryFilter } from '@rezics/filter';
 import { requestLanguages } from '../../kernel/languages';
-import { PredicateDescription, rangeDescription, type PredicatePresentation } from './predicate';
+import {
+  appliedFilterExpression,
+  PredicateDescription,
+  rangeDescription,
+  type PredicatePresentation,
+} from './predicate';
 import type { ReactNode, Ref } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -132,16 +136,8 @@ export function SearchCoverage({
   );
   const languages = state.languages ?? requestLanguages(locale);
   const remainingFilter = invalidPredicateInput ? undefined : removeSearchResourceScope(state.filter);
-  let resourcePredicate: ReturnType<typeof parseDiscoveryFilter> | undefined;
-  let unsupportedFilter = false;
-  if (remainingFilter) {
-    try {
-      resourcePredicate = parseDiscoveryFilter(JSON.parse(remainingFilter));
-    } catch (error) {
-      if (!(error instanceof FilterError)) throw error;
-      unsupportedFilter = true;
-    }
-  }
+  const resourcePredicate = remainingFilter ? appliedFilterExpression(remainingFilter) : undefined;
+  const unsupportedFilter = Boolean(remainingFilter && !resourcePredicate);
   const invalidPredicate = invalidPredicateInput || unsupportedFilter;
   const scopeText = scope
     ? scope.kind === 'realm'

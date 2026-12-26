@@ -117,7 +117,23 @@ controller-owned.
 Decision: selection is limited to 16 visible assignments on the current shelf page; target search replaces one
 20-label prefix page at a time and retains an explicitly chosen target ID across prefix paging. No selection is
 inferred from a filter or accumulated by an automatic page walk. Closing review retains its draft and operands;
-discarding requires explicit reselection. Undo uses the original native source revision and finite deadline.
+discarding requires explicit reselection.
+
+### Restore one moved assignment
+
+Offer restoration alongside the work only for a matching moved item with its original source removal revision
+and current restore access. Name both labels. The target keeps its assignment, including one that already
+existed. A retained source has nothing to restore. Keep technical references in Details.
+
+The plan expiry governs the move. Each source removal starts the [assignment recovery window](labels.md)
+of 720 hours. The result supplies no removal time or individual deadline. Show the duration from removal
+and let the server decide on each request. A failed plan refresh says nothing about restoration eligibility.
+
+Use the existing assignment restore command. Keep its outcome beside that item when Results reopens or the
+move result refreshes. A successful restore reopens both shelf readers. Expiry and a changed assignment end
+that action. A lost reply keeps the exact request for deliberate retry. Closing Results keeps this evidence
+in the current shelf visit. Discarding results, reloading or retiring that reader clears it without reversing
+accepted changes. The recovery window does not guarantee access to the move receipt for its full duration.
 
 Show destination prefix search before the selected titles on narrow screens. An existing target needs only
 source removal. Any blocked item prevents the whole confirmation. Keep the reviewed order and report each

@@ -3,7 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Suspense, use, useState } from 'react';
-import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
+import { hostedBookAddressHref, hostedBookHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
   preparePublicationChoices,
   prepareStressCheckpoint,
@@ -12,6 +12,7 @@ import {
 } from '../../../kernel/fake/book-catalogue-stress';
 import { prepareHostedBookProgressReturn } from '../../../kernel/fake/hosted-book-progress-return';
 import {
+  afterwordCatalogue,
   prepareWithdrawnRelease,
   releaseStoryChapter,
   releaseStoryChapterTitle,
@@ -187,6 +188,25 @@ export const ContinueReading: Story = {
   },
 };
 
+export const SavedPlaceAfterTurn: Story = {
+  ...ContinueReading,
+  name: 'Reading chapter 3 with chapter 2 saved',
+  play: async (context) => {
+    await ContinueReading.play!(context);
+    const { canvas, userEvent } = context;
+    const next = chapterTitle(stressCheckpointChapter + 1);
+    const step = await canvas.findByRole('link', { name: `${m.book_reader_next()} ${next}` });
+    step.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: next })).toBeVisible();
+    const saved = await canvas.findByRole('link', { name: m.book_reader_checkpoint_go() });
+    const cue = within(saved).getByText('Chapter 0002');
+    await expect(cue).toBeVisible();
+    await expect(cue.scrollWidth).toBeLessThanOrEqual(cue.clientWidth);
+    await expect(saved).toHaveAccessibleDescription(expect.stringContaining(chapterTitle(stressCheckpointChapter)));
+  },
+};
+
 function ExactRelease({ edition, withdrawn }: { edition: ReleaseStoryEdition; withdrawn?: boolean }) {
   const { address } = use(releaseStoryChapter(edition));
   return (
@@ -267,6 +287,17 @@ export const EarlierPublishedVersion: Story = {
     const heading = await canvas.findByRole('heading', { level: 1, name: releaseStoryChapterTitle });
     await expect(await canvas.findByText(m.book_reader_earlier_published_version())).toBeVisible();
     await expect(heading).toHaveAccessibleDescription(m.book_reader_earlier_published_version());
+  },
+};
+
+export const OriginalContents: Story = {
+  render: () => <PageStory visitor="Signed Out" path={hostedBookHref(afterwordCatalogue, getLocale())} />,
+  play: async ({ canvas }) => {
+    const length = ['ja', 'zh-Hans', 'zh-Hant', 'ko'].includes(getLocale())
+      ? m.book_reader_characters_other({ count: '62' })
+      : m.book_reader_words_other({ count: '11' });
+    const summary = `${m.studio_release_chapters_one({ count: '1' })} · ${length}`;
+    await expect(await canvas.findByText(summary, {}, { timeout: 15_000 })).toBeVisible();
   },
 };
 

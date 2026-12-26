@@ -159,7 +159,9 @@ a [project snapshot](../../packages/distribution/PROJECT.md) with the selected r
 dependency edges, contents, file pins and licence evidence. The [project review](../../apps/web/src/features/pages/package-project.tsx)
 opens a previous Catalogue-only snapshot on the device for that package and Context.
 The previous record supplies no installation facts, authorization or credit lines.
-Compare each File by identity and evidence, even when names match. The page never installs a file.
+Compare each File by identity and evidence, even when names match. The [credit review](../../apps/web/src/features/pages/package-credits.tsx)
+opens a separate local sheet for one selected project digest. Only explicitly checked lines enter
+the sheet and plain-text draft. Keep external checks visible outside the draft. The page never installs a file.
 
 [Compare versions](../../apps/web/src/features/pages/asset-version-comparison.md) on an asset or
 revision to inspect changes in reported formats, terms and technical details. Direct file locations

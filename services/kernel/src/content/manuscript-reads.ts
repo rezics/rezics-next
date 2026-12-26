@@ -11,6 +11,7 @@ import {
 import { prepareManuscriptOpening, verifiedManuscriptBody } from './manuscript-disclosure.ts';
 import type { ManuscriptPage, ManuscriptPageInput, ManuscriptView, ManuscriptVisibility } from './manuscript-model.ts';
 import type { Anchored, ReadContext } from './model.ts';
+import recheckTitles from './manuscript-title-recheck.sql';
 import { ContentNotFoundError } from './reads.ts';
 
 type Selection = {
@@ -19,6 +20,7 @@ type Selection = {
   route: number;
   epoch: number;
   versions: Map<string, string>;
+  titles: Map<string, string>;
   publication: Pick<ManuscriptView, 'publishedRevisionId' | 'openingChanged'>;
 };
 
@@ -38,13 +40,19 @@ async function ownerRead<T>(
   if (opening.value.authorId !== actor.accountId) throw new ContentNotFoundError();
   const epoch = opening.anchor.epoch;
   const versions = new Map<string, string>();
+  const titles = new Map<string, string>();
   let value: T | undefined;
   await opening.current(async (client) => {
-    value = await select({ client, actor, route, epoch, versions, publication: opening.publication });
+    value = await select({ client, actor, route, epoch, versions, titles, publication: opening.publication });
   });
   // The selection ran under repeatable read. Close the original author checks
   // in a fresh snapshot after the body or page query, even for an empty page.
   const final = await opening.current(async (client) => {
+    if (titles.size) {
+      const rows = await recheckTitles.run(client, { route, catalogue_id: catalogueId, ids: [...titles.keys()] });
+      if (rows.length !== titles.size || rows.some((row) => titles.get(row.revision_id) !== row.title))
+        throw new ContentNotFoundError();
+    }
     if (!versions.size) return;
     const { rows } = await client.query<{ document_id: string; security_revision: string }>(
       `SELECT m.document_id, m.security_revision::text AS security_revision
@@ -99,11 +107,12 @@ export async function readManuscriptDocument(
     deps,
     catalogueId,
     context,
-    async ({ client, actor, route, versions, publication }) => {
+    async ({ client, actor, route, versions, titles, publication }) => {
       if (routeOf(documentId) !== route || (revisionId !== undefined && routeOf(revisionId) !== route))
         throw new ContentNotFoundError();
       const { rows } = await client.query<RevisionRow>(
-        `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id, r.title, r.body,
+        `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id,
+              content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title, r.body,
               encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids
        FROM (${ownedHead}) h
        JOIN content.manuscript_revision r ON r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$4
@@ -113,6 +122,7 @@ export async function readManuscriptDocument(
       );
       if (!rows[0]) throw new ContentNotFoundError();
       versions.set(documentId, rows[0].security_revision);
+      if (documentId === catalogueId && revisionId !== undefined) titles.set(rows[0].revision_id, rows[0].title);
       return { row: rows[0], authorId: actor.accountId, publication };
     },
   );
@@ -169,7 +179,7 @@ export async function listManuscriptPage(
   input: ManuscriptPageInput,
   context: ReadContext,
 ): Promise<Anchored<ManuscriptPage>> {
-  return ownerRead(deps, catalogueId, context, async ({ client, actor, route, epoch, versions }) => {
+  return ownerRead(deps, catalogueId, context, async ({ client, actor, route, epoch, versions, titles }) => {
     if (documentId !== undefined) {
       if (routeOf(documentId) !== route) throw new ContentNotFoundError();
       const head = await client.query<{ security_revision: string }>(ownedHead, [
@@ -213,7 +223,8 @@ export async function listManuscriptPage(
               visible.title, visible.sha256
        FROM candidates c
        LEFT JOIN LATERAL (
-         SELECT r.title, encode(r.body_sha256,'hex') AS sha256
+         SELECT content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title,
+                encode(r.body_sha256,'hex') AS sha256
          FROM content.manuscript_revision r
          WHERE r.route=c.route AND r.catalogue_id=c.catalogue_id AND r.document_id=c.document_id
            AND r.revision_id=c.revision_id AND ${availableRevision}
@@ -230,12 +241,14 @@ export async function listManuscriptPage(
       ],
     );
     const page = rows.slice(0, limit);
-    for (const row of page)
+    for (const row of page) {
       if (row.security_revision !== null && row.title !== null) versions.set(row.document_id, row.security_revision);
+      if (documentId === catalogueId && row.revision_id && row.title !== null) titles.set(row.revision_id, row.title);
+    }
     const last = page.at(-1);
     return {
       items: page.flatMap((row) =>
-        row.revision_id && row.title && row.sha256
+        row.revision_id && row.title !== null && row.sha256
           ? [
               {
                 catalogueId,

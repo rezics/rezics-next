@@ -6143,9 +6143,9 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: unknown;
           headers: unknown;
           params: { id: string; };
-          query: { revisionId?: string; kind?: 'publication' | 'structure'; includeTitle?: '1'; };
+          query: { revisionId?: string; kind?: 'publication' | 'structure'; includeTitle?: '1'; includeEstimates?: '1'; };
           response: {
-            200: { catalogueId: string; revisionId: string; kind: 'publication' | 'structure'; sourceRevisionId: string | null; title?: string; gamebookEntryId?: string; };
+            200: { catalogueId: string; revisionId: string; kind: 'publication' | 'structure'; sourceRevisionId: string | null; title?: string; gamebookEntryId?: string; estimates?: { chapterCount: number; characterCount?: number; wordCount?: number; }; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
             401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
             403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -10966,7 +10966,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { catalogueId: string; documentId: string; };
               query: { revisionId?: string; };
               response: {
-                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; };
+                200: { catalogueId: string; documentId: string; revisionId: string; sha256: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; title: string; authorId: string; headRevisionId: string; publishedRevisionId?: string; openingChanged?: boolean; visibility: 'draft' | 'published'; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
@@ -10979,7 +10979,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               error: never;
             };
             "put": { // manuscript.revise_document
-              body: { title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; };
+              body: { title: string; body: import('@rezics/document').DocumentSnapshot; licence: string; subjectIds: string[]; titleFromRevisionId?: string; replaceErasedTitle?: true; };
               headers: { "idempotency-key": string; 'if-match': string; };
               params: { catalogueId: string; documentId: string; };
               query: object;
@@ -11042,6 +11042,90 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 error: never;
               };
             };
+          };
+        };
+        "title": {
+          "get": { // manuscript.get_title
+            body: unknown;
+            headers: unknown;
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { catalogueId: string; title: string; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+          "put": { // manuscript.edit_title
+            body: { title: string; };
+            headers: { "idempotency-key": string; 'if-match': string; };
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { catalogueId: string; revisionId: string; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'media_unavailable'>;
+              410: ProblemDocument<'command_result_erased'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
+          };
+        };
+        "title-editor": {
+          "get": { // manuscript.get_title_editor
+            body: unknown;
+            headers: unknown;
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { catalogueId: string; title: string; recipient: { kind: 'account'; id: string; } | { kind: 'organization'; id: string; role: 'member' | 'owner'; } | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+            };
+            error: never;
+          };
+          "put": { // manuscript.set_title_editor
+            body: { recipient: { kind: 'account'; id: string; } | { kind: 'organization'; id: string; role: 'member' | 'owner'; } | null; };
+            headers: { "idempotency-key": string; 'if-match': string; };
+            params: { catalogueId: string; };
+            query: object;
+            response: {
+              200: { catalogueId: string; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+              404: ProblemDocument<'not_found'>;
+              409: ProblemDocument<'media_unavailable'>;
+              410: ProblemDocument<'command_result_erased'>;
+              412: ProblemDocument<'precondition_failed'>;
+              413: ProblemDocument<'content_too_large'>;
+              422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+              429: ProblemDocument<'rate_limited'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+            };
+            error: never;
           };
         };
         "visibility": {
@@ -15984,6 +16068,29 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               503: ProblemDocument<'semantic_not_ready'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
             };
             error: never;
+          };
+          "$maintain": {
+            "post": { // subject.maintain_word_count
+              body: { action: 'start' | 'stop' | 'update'; source: { source: string; external_id: string; record_revision: string; converter_revision: string; digest: string; field_group: 'facts'; }; expected: { candidate: string; head: number; sourceRevision: string; } | null; statement: Record<string, any> | null; };
+              headers: { "idempotency-key": string; };
+              params: { id: string; };
+              query: unknown;
+              response: {
+                200: { subject: string; property: 'schema:wordCount'; candidate: string; head: number; revision: number; sourceRevision: string; active: boolean; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'conflict'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'semantic_not_ready'> | ProblemDocument<'overloaded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
           };
         };
         "figure": {
