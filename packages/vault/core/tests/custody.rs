@@ -11,12 +11,12 @@ fn granting_one_revision_neither_opens_another_nor_exposes_the_unlocked_session(
     let mut reader = Vault::default();
     let mut a = call(
         &mut owner,
-        json!({"action":"create","protectionId":"first","id":"a","password":"fixture owner"}),
+        json!({"action":"create","protectionId":"first","password":"fixture owner"}),
     );
     a["profile"]["signingKey"] = call(&mut owner, json!({"action":"signingKey"}));
     let b = call(
         &mut reader,
-        json!({"action":"create","protectionId":"first","id":"b","password":"fixture reader"}),
+        json!({"action":"create","protectionId":"first","password":"fixture reader"}),
     );
     let summaries = call(
         &mut owner,
@@ -71,7 +71,7 @@ fn device_only_profile_reopens_on_its_installation_and_recovers_independently() 
     let mut vault = Vault::default();
     let created = call(
         &mut vault,
-        json!({"action":"create","id":"owner","protectionId":"first","password":null}),
+        json!({"action":"create","protectionId":"first","password":null}),
     );
     let profile = &created["profile"];
     assert_eq!(profile.get("wrappedKey"), Some(&Value::Null));

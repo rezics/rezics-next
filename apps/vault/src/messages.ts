@@ -70,7 +70,7 @@ export const text = {
   recoverServer:
     'Use your original sync server and account. Then enter your saved RV1 recovery code and choose how to unlock Vault.',
   recoverAccount:
-    'Recover access to your original REZICS Account before approving this installation. Account recovery alone cannot unlock Vault.',
+    'Recover access to your original REZICS Account before approving this installation. Account recovery alone cannot unlock independent vaults.',
   approved: 'Account approved. Unlock this profile to download your synced items.',
   recoverApproved:
     'Account approved. Use the recovery code to open your synced items. Your account sign-in stays the same.',

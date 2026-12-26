@@ -67,7 +67,8 @@ export function SaveCode(props: SaveCodeProps) {
             if (pending) return;
             const form = event.currentTarget;
             const value = String(new FormData(form).get('suffix')).trim();
-            if (value !== code.slice(-4) && value !== code) return field.reject(form, 'suffix', text.codeMismatch);
+            if (value !== code && (setupAccount || value !== code.slice(-4)))
+              return field.reject(form, 'suffix', text.codeMismatch);
             if (!setupAccount) return done();
             run(async () => {
               await client.finishSetup(code, approver);
@@ -78,14 +79,14 @@ export function SaveCode(props: SaveCodeProps) {
           <Field
             name="suffix"
             type="password"
-            label={text.lastFour}
-            hint={text.checkCase}
+            label={setupAccount ? 'Full recovery code' : text.lastFour}
+            hint={setupAccount ? 'Enter the complete RV1 code from your saved copy.' : text.checkCase}
             problem={field.problem('suffix')}
             onChange={() => {
               field.clear();
               clearError();
             }}
-            className="font-mono text-lg tracking-[0.4em]"
+            className={setupAccount ? 'font-mono' : 'font-mono text-lg tracking-[0.4em]'}
             readOnly={pending}
             required
             autoFocus
@@ -177,15 +178,71 @@ type GateProps = {
 };
 
 export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode, pendingLogin }: GateProps) {
+  const client = useClient();
+  const state = client.snapshot();
+  const independent = state.selection === 'independent';
+  const { pending, error, run } = useTask();
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
   const [route, setRoute] = useState<Route | undefined>(
-    (syncEntry || hostedSync) && !profileId ? 'connect' : undefined,
+    (state.managed || independent || ((syncEntry || hostedSync) && state.selection !== 'local')) &&
+      !profileId &&
+      !state.setupAccount
+      ? 'connect'
+      : undefined,
   );
   const [previous, setPrevious] = useState<Route>();
   function go(next?: Route) {
     setPrevious(route);
     setRoute(next);
   }
+  if (state.managed)
+    return (
+      <Center>
+        {profileId && state.status === 'account-paused' ? (
+          <>
+            <StepHeading title="Account changed">
+              <p>Vault locked. Open the active account’s vaults or unlock this copy offline.</p>
+            </StepHeading>
+            <Button disabled={pending} onClick={() => run(() => client.switchProfile('managed'))}>
+              Open current account
+            </Button>
+          </>
+        ) : (
+          <SignIn
+            headingLevel={1}
+            server={state.server}
+            done={() => {
+              if (client.snapshot().locked) run(() => client.switchProfile('local'));
+            }}
+          />
+        )}
+        {state.deviceLock && (
+          <Button variant="outline" disabled={pending} onClick={() => run(() => client.unlockDevice())}>
+            Unlock with this device
+          </Button>
+        )}
+        {state.archivePassword && (
+          <form
+            className="grid gap-3"
+            autoComplete="off"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const password = String(new FormData(event.currentTarget).get('password'));
+              run(() => client.unlock(password));
+            }}
+          >
+            <Field label="Backup password" name="password" type="password" required />
+            <Button type="submit" disabled={pending} variant="outline">
+              Unlock offline
+            </Button>
+          </form>
+        )}
+        <Button variant="outline" disabled={pending} onClick={() => run(() => client.switchProfile('independent'))}>
+          Open independent vaults
+        </Button>
+        <Failure message={error} />
+      </Center>
+    );
   if (
     (!profileId && (route === 'connect' || route === 'restore' || route === 'takeover')) ||
     route === 'assist' ||
@@ -196,10 +253,20 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
         <SignIn
           key={profileId}
           headingLevel={1}
-          done={() => go(undefined)}
+          done={() =>
+            independent && !client.snapshot().setupAccount && !client.snapshot().profileId
+              ? run(() => client.switchProfile('local'))
+              : go(undefined)
+          }
           server={route === 'assist' ? assistServer : refreshServer}
           mode={route}
         />
+        {independent && (
+          <Button variant="outline" onClick={() => run(() => client.switchProfile('managed'))}>
+            Back to account vaults
+          </Button>
+        )}
+        <Failure message={error} />
       </Center>
     );
   const mode = profileId
@@ -295,7 +362,7 @@ function Credentials({
   const needsApproval = mode === 'unlock' && !passwordProtected && !deviceLock;
   const useDevice = canUseDevice && !separate;
   const title = {
-    create: text.welcome,
+    create: setupAccount ? 'Set up independent vaults' : text.welcome,
     unlock: text.locked,
     import: text.import,
     recover: supportsDeviceLock ? text.recoverVault : text.recover,
@@ -308,12 +375,14 @@ function Credentials({
   };
   const help = {
     create: setupAccount
-      ? 'No Vault is synced with this account yet. Create one and save your recovery code outside Vault.'
+      ? 'REZICS cannot recover these vaults. Save your recovery code outside Vault in case you lose your device or forget your password.'
       : pendingLogin
         ? 'Set up Vault offline to save a website login. If the request expires, open Vault again from the login page.'
         : text.welcomeDetail,
     unlock: needsApproval ? text.noPassword : approved ? text.approved : undefined,
-    import: text.importHelp,
+    import:
+      text.importHelp +
+      ' For an account vault, clear Use a recovery code and enter the backup password in the password field.',
     recover: approved ? text.recoverApproved : text.recoverLocal,
   };
   return (
@@ -331,6 +400,7 @@ function Credentials({
             The browser account changed. Unlock the existing Vault profile to work offline. Sync is paused.
           </p>
         )}
+        {setupAccount && <p className="break-all font-semibold">{setupAccount}</p>}
         {help[mode] && <p className="text-muted-foreground">{help[mode]}</p>}
       </StepHeading>
       {!needsApproval && (
@@ -385,7 +455,9 @@ function Credentials({
                   required
                 />
               )}
-              {creating && useDevice && <p className="text-sm text-muted-foreground">{text.deviceProtectionHelp}</p>}
+              {creating && useDevice && !setupAccount && (
+                <p className="text-sm text-muted-foreground">{text.deviceProtectionHelp}</p>
+              )}
               {!useDevice && (
                 <Field
                   key={String(useRecovery)}
@@ -408,15 +480,18 @@ function Credentials({
                   required
                 />
               )}
-              {(mode === 'create' || mode === 'import') && !isTauri() && import.meta.env.MODE !== 'extension' && (
-                <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
-              )}
+              {!setupAccount &&
+                (mode === 'create' || mode === 'import') &&
+                !isTauri() &&
+                import.meta.env.MODE !== 'extension' && (
+                  <p className="text-xs text-muted-foreground">{text.privateWindow}</p>
+                )}
               <Failure
                 message={
                   mode === 'import' && error
                     ? (useRecovery
                         ? 'Check the RV1 code for this backup and your new unlock method.'
-                        : 'Check the master password used at export, or try your RV1 recovery code.') +
+                        : 'Check the backup or master password used at export. Independent profiles also accept RV1.') +
                       ' Keep the original file. If the backup is incomplete, try another copy.'
                     : error
                 }
@@ -452,10 +527,14 @@ function Credentials({
         </form>
       )}
       {mode === 'create' && setupAccount ? (
-        <Button variant="ghost" disabled={pending} onClick={() => client.cancelSetup()}>
-          Use an offline Vault
+        <Button variant="ghost" disabled={pending} onClick={() => run(() => client.switchProfile('managed'))}>
+          Back to account vaults
         </Button>
-      ) : mode === 'create' ? null : mode === 'unlock' ? (
+      ) : mode === 'create' ? (
+        <Button variant="outline" disabled={pending} onClick={() => run(() => client.switchProfile('managed'))}>
+          Open account vaults
+        </Button>
+      ) : mode === 'unlock' ? (
         <div className="flex flex-wrap justify-center gap-2">
           {trusted && refreshServer && (
             <Button
@@ -483,6 +562,9 @@ function Credentials({
               {text.refreshPassword}
             </Button>
           )}
+          <Button variant="outline" disabled={pending} onClick={() => run(() => client.switchProfile('managed'))}>
+            Open account vaults
+          </Button>
           <Button variant="ghost" disabled={pending} autoFocus={previous === 'recover'} onClick={() => go('recover')}>
             {text.useRecovery}
           </Button>

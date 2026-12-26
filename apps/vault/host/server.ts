@@ -1,5 +1,6 @@
 /** Official hosted entry point. The offline app and self-hosted Sync need no REZICS deployment. */
 import { join } from 'node:path';
+import { vaultId } from '@rezics/browser-contract/workspace';
 import * as oidc from 'openid-client';
 import { pairingPage, accessPage, accountPage } from './pairing.tsx';
 
@@ -216,13 +217,19 @@ function approval({ account, session, generation }: Session) {
 }
 
 async function submit(request: Request, session: Session, path: string, resumePair: boolean) {
+  const origin = request.headers.get('origin');
+  const bundled =
+    origin === 'chrome-extension://' + vaultId &&
+    path === '/auth/vault' &&
+    request.headers.get('accept') === 'application/json';
   if (
-    request.headers.get('origin') !== website ||
+    (origin !== website && !bundled) ||
     request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
   )
     return denied();
   const values = new URLSearchParams(await request.text());
   if (
+    (bundled && (values.getAll('account').length !== 1 || values.get('account') !== session.account)) ||
     values.getAll('csrf_token').length !== 1 ||
     values.get('csrf_token') !== session.csrf ||
     sessions.read(request) !== session ||

@@ -57,3 +57,6 @@ export const ExpiredWebsiteLogin: Story = {
   name: 'Expired website request after setup',
   render: () => <WebsiteSetup expired />,
 };
+
+export const ManagedVault: Story = { name: 'Account recovery', args: { scenario: 'managed', page: 'settings' } };
+export const IndependentVault: Story = { name: 'Set up independent vaults', args: { scenario: 'staged' } };

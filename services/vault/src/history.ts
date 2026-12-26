@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  domainOf,
   grantMessage,
   type Batch,
   type Directory,
@@ -197,6 +198,7 @@ export async function membership(
     requireThat(grant.head === v.head, 409);
     const { member, boxes } = grant;
     requireThat(member.emergency === emergency, 403);
+    requireThat(domainOf(v.owner) === domainOf(recipient), 403);
     const registered = await person(s.tx, recipient);
     requireThat(registered.publicKey === member.publicKey && registered.signingKey === member.signingKey, 409);
     requireThat(member.proof, 403);

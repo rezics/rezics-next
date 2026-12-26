@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { account, click, onboard, pair, save, shown, title } from './actors.mjs';
+import { account, button, click, onboard, pair, restored, save, shown, title } from './actors.mjs';
 import { fixture } from './fixture.mjs';
 
 await fixture(async (ctx) => {
@@ -45,7 +45,7 @@ await fixture(async (ctx) => {
       headers: { 'Content-Type': 'application/json', ...(await signed('POST', 'login/' + step, body)) },
       body: JSON.stringify(body),
     });
-  const start = async () => (await login('start', {})).json();
+  const start = async () => (await login('start', { domain: 'independent' })).json();
   const redeem = ({ ticket }, delegation) => login('finish', { ticket, delegation });
   const get = async (token, path = 'sync', proof) =>
     fetch(ctx.sync + '/v1/' + path, {
@@ -95,13 +95,57 @@ await fixture(async (ctx) => {
   assert.equal((await get(token, 'sync', proof)).status, 401);
   assert.equal(profile.account, account);
 
+  // Start at a signed-in Web shell. Keep Account and Access approvals real
+  // through Sync, with only the Web session and its same-origin POST simulated.
+  const hosted = async () => {
+    const managed = await ctx.browser.newPage({ serviceWorkers: 'block' });
+    await managed.route(ctx.url + '/', async (route) => {
+      const response = await route.fetch();
+      const html = (await response.text()).replace('</head>', `<meta name="vault-sync" content="${ctx.sync}"></head>`);
+      await route.fulfill({ response, body: html });
+    });
+    await managed.route(ctx.url + '/auth/session', (route) => route.fulfill({ json: { account, csrf: 'fixture' } }));
+    await managed.route(ctx.url + '/auth/vault', async (route) => {
+      const form = new URLSearchParams(route.request().postData());
+      assert.equal(form.get('csrf_token'), 'fixture');
+      assert.equal(form.get('account'), account);
+      await ctx.approve(account, form.get('code'));
+      await route.fulfill({ json: { approved: true } });
+    });
+    await managed.goto(ctx.url);
+    await button(managed, 'New item').waitFor();
+    return managed;
+  };
+  const personal = await hosted();
+  await save(personal, title);
+  await shown(personal, 'Synced');
+  const replacement = await hosted();
+  await restored(replacement);
+  await click(replacement, 'Settings');
+  await click(replacement, 'Save destruction code');
+  await click(replacement, 'Reveal code');
+  await shown(replacement, 'Use the device that created this vault or a saved copy of its destruction code.');
+  await replacement.keyboard.press('Escape');
+  await click(replacement, 'Open independent vaults');
+  await click(replacement, 'Connect this browser');
+  await button(replacement, 'Unlock').waitFor();
+  assert.equal(await button(replacement, 'New item').count(), 0);
+  assert.equal(ctx.sql("SELECT count(*) FROM vault_profiles WHERE account='" + account + "'"), '2');
+  assert.equal(ctx.sql('SELECT count(*) FROM vault_managed_keys'), '1');
+  assert.equal(ctx.sql('SELECT count(*) FROM vault_managed_releases'), '2');
+  assert.equal(
+    (await get(token, 'people/' + ctx.sql("SELECT id FROM vault_profiles WHERE domain='managed'"))).status,
+    403,
+  );
+  await Promise.all([personal.close(), replacement.close()]);
+
   // The recovery journey exercises takeover itself. Start at an already completed
   // transfer so we can change the two independent grants while a stream is open.
   const contact = 'contact@example.invalid';
   const peer = randomUUID();
   const delegation = randomUUID();
   ctx.sql(`
-    INSERT INTO vault_profiles VALUES ('${peer}','${contact}','public','signing',gen_random_uuid(),'wrapped','recovery','verifier');
+    INSERT INTO vault_profiles VALUES ('${peer}','${contact}','independent','public','signing',gen_random_uuid(),'wrapped','recovery','verifier');
     INSERT INTO vault_emergency(id,owner,contact,role,delay,status,requested,deadline)
       VALUES ('${delegation}','${profile.id}','${peer}','takeover',7,'granted',now()-interval '8 days',now()-interval '1 day');
     INSERT INTO vault_takeovers(emergency,completed) VALUES ('${delegation}',now());

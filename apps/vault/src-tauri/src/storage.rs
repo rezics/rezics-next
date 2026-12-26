@@ -1,6 +1,46 @@
 use rusqlite::{Connection, Error, OptionalExtension, Result, TransactionBehavior, params};
 use std::{path::Path, time::Duration};
 
+fn selector(data: &Path) -> Result<Connection> {
+    let db = Connection::open(data.join("selection.sqlite3"))?;
+    db.execute_batch(
+        "CREATE TABLE IF NOT EXISTS selection (
+        singleton INTEGER PRIMARY KEY CHECK (singleton=1), scope TEXT NOT NULL) STRICT;",
+    )?;
+    Ok(db)
+}
+
+pub fn scope(data: &Path) -> Result<String> {
+    let value = selector(data)?
+        .query_row("SELECT scope FROM selection", [], |row| row.get(0))
+        .optional()?;
+    Ok(value.unwrap_or_default())
+}
+
+fn database(data: &Path, scope: &str) -> Result<std::path::PathBuf> {
+    if scope.is_empty() {
+        return Ok(data.join("vault.sqlite3"));
+    }
+    if scope.len() > 80
+        || !scope
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    {
+        return Err(Error::InvalidQuery);
+    }
+    Ok(data.join(format!("vault-{scope}.sqlite3")))
+}
+
+pub fn active_database(data: &Path) -> Result<std::path::PathBuf> {
+    database(data, &scope(data)?)
+}
+
+pub fn select(data: &Path, scope: &str) -> Result<Storage> {
+    let storage = Storage::open(&database(data, scope)?)?;
+    selector(data)?.execute("INSERT OR REPLACE INTO selection VALUES (1, ?1)", [scope])?;
+    Ok(storage)
+}
+
 pub type Records = Vec<(String, String)>;
 pub struct Storage(pub(crate) Connection);
 

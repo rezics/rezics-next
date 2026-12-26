@@ -88,7 +88,7 @@ function Invitation({ state, close }: { state: State; close: () => void }) {
                 onChange={(e) => setRole(e.target.value as EmergencyTerms['role'])}
               >
                 <option value="read">{words.read}</option>
-                <option value="takeover">{words.takeover}</option>
+                {!state.managed && <option value="takeover">{words.takeover}</option>}
               </NativeSelect>
             </Label>
             <p>{words.caution[role]}</p>
@@ -219,7 +219,11 @@ function Arrangement({ row, state, openVault }: Props & { row: Emergency }) {
               (state.passwordProtected ? (
                 <Field type="password" name="password" label={text.password} required />
               ) : (
-                <p>{text.verifyDevice}</p>
+                <p>
+                  {state.managed && !state.deviceLock
+                    ? 'Confirm with your current REZICS Account session.'
+                    : text.verifyDevice}
+                </p>
               ))}
             <Failure message={error} />
             <Button type="submit" variant={action === 'revoke' ? 'destructive' : 'default'} disabled={pending}>

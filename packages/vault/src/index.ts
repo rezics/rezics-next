@@ -2,12 +2,14 @@ import { changeException, siteExceptions } from './site-exceptions';
 import { readProfileName, sealProfileName } from './profile-name';
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
-import { verifyDirectory } from './attestation';
-import { authorization, type Destruction, type Directory, type Identity } from './protocol';
+import { accountScope, openManaged } from './managed';
+import { forgetDestruction, readDestruction } from './destruction';
+import { verifyDirectory, verifyPeer } from './attestation';
+import { authorization, domainOf, type Destruction, type Directory, type Identity } from './protocol';
 import { choosePassword, sameProfile } from './password';
 import type { BrowserAccount, Client, State, View, Recipient, KnownDevice, PairingAccount } from './client';
 import type { Platform } from './ports';
-import { platform } from './platform';
+import { platform, selectedScope, selectScope } from './platform';
 import { discardDevice, protectDevice, supportsDeviceLock, unlockLocalDevice, verifyDevice } from './device-lock';
 import { backup, backupIssue, checkCopy, recoverCopy } from './archive';
 import { ExternalChange, Store, fresh, log, type Append, type Disk, type LocalCodes, type Rows } from './storage';
@@ -39,12 +41,28 @@ function checkPassword(password: string) {
   if (password.length < 12) throw Error('Choose a passphrase of at least 12 characters.');
 }
 export async function createClient(browser?: BrowserAccount): Promise<Client> {
-  return connect(await platform(), browser);
+  let scope = await selectedScope();
+  if (browser && scope !== '') {
+    const subject = await browser.current().catch(() => null);
+    if (subject) {
+      const address = await accountScope(browser.server, subject);
+      if (!scope?.endsWith('-' + address)) {
+        scope = 'm-' + address;
+        await selectScope(scope);
+      }
+    } else scope ??= 'm';
+  }
+  return connect(await platform(scope ?? ''), browser, scope ?? '');
 }
 
-export async function connect(host: Platform, browser?: BrowserAccount): Promise<Client> {
+export async function connect(host: Platform, browser?: BrowserAccount, scope = ''): Promise<Client> {
+  const selection = scope.startsWith('m') ? 'managed' : scope.startsWith('i') ? 'independent' : 'local';
   const store = new Store(host);
   await store.load();
+  if (selection !== 'local' && store.state.profile && domainOf(store.state.profile.id) !== selection)
+    throw Error('The selected Vault protection does not match local storage.');
+  const managed = () =>
+    store.state.profile ? domainOf(store.state.profile.id) === 'managed' : selection === 'managed';
   const deviceSupported = await supportsDeviceLock();
   let accountPaused = false;
   function browserAccount(server: string, subject?: string): PairingAccount | undefined {
@@ -73,8 +91,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       : undefined;
   let unlocked = false,
     generation = 0;
-  // Account state never supplies a decryption key. Remember explicit locks
-  // across navigation, and only try automatic device verification on entry.
+  // A fresh browser session may initiate verification once. An explicit
+  // lock must survive navigation and must not start another ceremony.
   const lockFlag = 'rezics-vault-locked/';
   function rememberLock(value: boolean) {
     const id = store.state.profile?.id;
@@ -86,8 +104,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       // Disabled storage also prevents automatic unlock.
     }
   }
-  // One local Vault per browser profile. A later unlock may clear lockFlag before a
-  // suspended tab wakes up, so keep a separate opaque stamp that unlock never clears.
+  // A later unlock may clear lockFlag before a suspended tab wakes up, so keep a separate opaque stamp that unlock never clears.
   const lockStamp = 'rezics-vault-manual-lock';
   function readStamp() {
     if (typeof window === 'undefined') return null;
@@ -95,6 +112,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       return window.localStorage.getItem(lockStamp);
     } catch {
       return null;
+    }
+  }
+  let automaticLogin = managed() && !!browser && typeof window !== 'undefined';
+  if (automaticLogin && store.state.profile) {
+    try {
+      automaticLogin =
+        !!store.state.ticket && !store.state.deviceLock && !localStorage.getItem(lockFlag + store.state.profile.id);
+    } catch {
+      automaticLogin = false;
     }
   }
   let seen = readStamp();
@@ -165,6 +191,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     const pending = replicas.reduce((n, r) => n + r.pending.length, 0);
     state = {
       ready: true,
+      selection,
+      managed: managed(),
+      automaticLogin,
+      archivePassword: !!store.state.archivePassword,
+      personal: managed() ? profile?.protectionId : undefined,
       unsent: store.state.unsent?.reduce((n, g) => n + g.batches.length, 0) ?? 0,
       locked: !unlocked,
       profileLocks,
@@ -256,7 +287,18 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const live = new Set(d.replicas.flatMap((r) => [r.commits.key, r.pending.key]));
       for (const key of cache.keys()) if (!live.has(key)) cache.delete(key);
       try {
-        for (const r of d.replicas) next.push(await timeline(r.directory.id).project());
+        for (const r of d.replicas) {
+          const projection = await timeline(r.directory.id).project();
+          if (
+            managed() &&
+            d.profile &&
+            r.directory.id === d.profile.protectionId &&
+            r.directory.owner === d.profile.id
+          ) {
+            projection.name = 'Personal';
+            next.unshift(projection);
+          } else next.push(projection);
+        }
       } catch (error) {
         if (started !== generation || store.state !== d) return;
         await client.lock();
@@ -550,6 +592,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
   }
   async function changeProtection(source: Disk, password: string | null, reuseDevice = false): Promise<Disk> {
     const profile = source.profile!;
+    if (domainOf(profile.id) === 'managed') throw Error('Managed protection belongs to REZICS Account.');
     let deviceLock = source.deviceLock;
     if (password === null) {
       if (reuseDevice && deviceLock) await verifyDevice(host, source);
@@ -574,7 +617,17 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     const source = store.state;
     const entered = generation;
     if (profile.wrappedKey) await host.confirm(profile, password, false);
-    else await verifyDevice(host, source);
+    else if (managed() && !source.deviceLock) {
+      if (!api && source.archivePassword) {
+        await host.confirm({ ...profile, wrappedKey: source.archivePassword }, password, false);
+        if (generation !== entered || store.state !== source) throw Error('Vault changed. Try again.');
+        return;
+      }
+      if (!api) throw Error('Sign in to the original REZICS Account first.');
+      const current = await api.request<Identity>('/profile');
+      if (!sameProfile(profile, current) || current.account !== source.account)
+        throw Error('The paired account changed.');
+    } else await verifyDevice(host, source);
     if (generation !== entered || store.state !== source) throw Error('Vault changed. Try again.');
   }
   async function open(
@@ -611,6 +664,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         if (entered !== generation || refresh !== pairing || source !== store.state)
           throw Error('Approve this device again.');
         await host.unlockDevice(profile, source.device, trust.id, password, trust.protected, unlock);
+      } else if (managed()) {
+        if (recovery || !source.archivePassword) throw Error('Sign in to REZICS Account.');
+        await host.unlock({ ...profile, wrappedKey: source.archivePassword }, password, false);
       } else await host.unlock(profile, password, recovery);
       for (const r of source.replicas) await verifyDirectory(host, source.profile, r.directory);
       if ((await host.signingKey()) !== source.profile.signingKey) throw Error('Invalid profile signing key.');
@@ -662,6 +718,46 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     void new Remote(server.server, server.device, server.token).request('/login/end', 'POST').catch(() => {});
   }
 
+  async function activateManaged(attempt: Pairing, source: Disk) {
+    const { server, account } = attempt.approved!;
+    const entered = ++generation;
+    let staged = source;
+    const valid = () => entered === generation && staged === store.state && attempt === pairing;
+    try {
+      const profile = await openManaged(host, server, account, source.profile, valid);
+      if (!valid() || (await host.signingKey()) !== profile.signingKey) throw Error('Start sign-in again.');
+      for (const r of source.replicas) await verifyDirectory(host, profile, r.directory);
+      const next: Disk = { ...source, account, server: server.server, profile };
+      await saveTicket(server, next);
+      // Publish the first complete download at once. A returning installation
+      // keeps its independent queue and can render before the next sync.
+      let initial = next;
+      if (!source.lastSync && source.replicas.length === 0) {
+        if (!valid()) throw Error('Start sign-in again.');
+        await write(source, next);
+        staged = next;
+        initial = (await synchronize(host, server, next, true, store.reader(next))).next;
+      }
+      if (server.account) await checkAccount(server.account, server.controller.signal);
+      if (!valid() || checkLock()) throw Error('Start sign-in again.');
+      await write(staged, initial, staged !== source);
+      if (entered !== generation || attempt !== pairing || store.state !== initial) throw Error('Vault locked.');
+      pairing = undefined;
+      unlocked = true;
+      rememberLock(false);
+      await render();
+      if (entered !== generation) throw Error('Vault locked.');
+      watch(server);
+    } catch (e) {
+      if (attempt === pairing) client.cancelLogin();
+      if (entered === generation) await client.lock();
+      if (e instanceof Refused && e.status === 423 && source === store.state) {
+        await persist(source, { ...source, device: crypto.randomUUID(), ticket: undefined });
+      }
+      throw e;
+    }
+  }
+
   async function finishPairing(attempt: Pairing): ReturnType<Client['finishLogin']> {
     // Approval consumes a single-use ticket. If the network drops while fetching the
     // profile, retry that step with the in-memory session until canceled or locked.
@@ -693,6 +789,10 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
     }
     if (source.account && source.account !== approvedAccount) throw Error('Sign in with the original account.');
+    if (managed()) {
+      await activateManaged(attempt, source);
+      return 'connected';
+    }
     if (attempt.refresh) {
       if (source !== attempt.refresh || !refreshServer()) throw Error('Start sign-in again.');
       return 'password';
@@ -709,9 +809,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (pairing !== attempt || source !== store.state) throw Error('Start sign-in again.');
       if (
         !source.profile &&
-        expected &&
-        server.account &&
-        browser?.server === server.server &&
+        ((expected && server.account && browser?.server === server.server) ||
+          (!browser && selection === 'independent')) &&
         !attempt.restore &&
         !attempt.assist &&
         !attempt.delegation
@@ -731,6 +830,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       identity = await server.request<Identity>('/profile');
     }
     const { account, ...profile } = identity;
+    if (domainOf(profile.id) !== 'independent' || !profile.recovery || !profile.recoveryVerifier)
+      throw Error('Expected an independently protected profile.');
     if (account !== approvedAccount || (source.profile && !sameProfile(source.profile, profile)))
       throw Error('This account has a different Vault profile. Back up the local profile before switching.');
 
@@ -788,13 +889,43 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         listeners.delete(listener);
       };
     },
+    async switchProfile(target) {
+      const subject = browser ? await browser.current().catch(() => undefined) : undefined;
+      const server = browser?.server;
+      const suffix = server && subject ? '-' + (await accountScope(server, subject)) : scope.slice(1);
+      const next = target === 'local' ? '' : (target === 'managed' ? 'm' : 'i') + suffix;
+      await client.lock('profile');
+      stop();
+      await selectScope(next);
+      window.location.reload();
+    },
+    async setArchivePassword(password) {
+      checkPassword(password);
+      active();
+      if (!managed()) throw Error('Use the independent recovery method for this profile.');
+      const source = store.state,
+        started = generation;
+      const archivePassword = await host.rewrap(password);
+      if (generation !== started || source !== store.state) throw Error('Vault changed. Try again.');
+      await persist(source, { ...source, archivePassword });
+    },
+    async personalDestruction() {
+      const profile = active();
+      const started = generation;
+      if (!managed()) throw Error('Check the active profile.');
+      const key = owned(profile.protectionId).directory.destroyKey;
+      const code = await readDestruction(key, store.state.device);
+      if (started !== generation || active() !== profile) throw Error('Vault locked.');
+      return code;
+    },
     async create(password) {
+      if (managed()) throw Error('Choose independent protection to create a separate profile.');
       const source = store.state;
       if (source.profile) throw Error('This device already has a profile.');
       if (password !== null) checkPassword(password);
       const entered = ++generation;
       try {
-        const { profile: created, recoveryCode } = await host.create(crypto.randomUUID(), password);
+        const { profile: created, recoveryCode } = await host.create(password);
         const profile = { ...created, signingKey: await host.signingKey() };
         const deviceLock = password === null ? await protectDevice(host, profile, source.device) : undefined;
         if (generation !== entered) throw Error('Vault locked.');
@@ -818,13 +949,13 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const pending = setup;
       const source = store.state;
       const profile = active();
-      if (!pending || !pending.server.account || source.account || source.server || (approver && !source.deviceLock))
+      if (!pending || source.account || source.server || (approver && !source.deviceLock))
         throw Error('Connect this profile again from Settings.');
       const { server, account } = pending;
       const entered = generation;
       await host.confirm(profile, code, true);
       const valid = () => setup === pending && store.state === source && generation === entered && unlocked;
-      if ((await pending.server.account.current()) !== account || !valid())
+      if ((pending.server.account && (await pending.server.account.current()) !== account) || !valid())
         throw Error('Check the active account and start again.');
       const next = { ...source, server: server.server, account };
       await saveTicket(server, next);
@@ -847,6 +978,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     async useDeviceLock(password, code) {
       const source = store.state;
       const profile = active();
+      if (managed()) {
+        const entered = generation;
+        const deviceLock = await protectDevice(host, profile, source.device);
+        if (generation !== entered || source !== store.state) {
+          await discardDevice(deviceLock);
+          throw Error('Unlock Vault again.');
+        }
+        await persist(source, { ...source, deviceLock });
+        return;
+      }
       if (!profile.wrappedKey) throw Error('This profile already uses device unlock.');
       const entered = generation;
       await host.confirm(profile, password, false);
@@ -887,6 +1028,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
     },
     async lock(scope) {
+      automaticLogin = false;
       if (scope !== 'page') rememberLock(true);
       if (scope === 'profile') announceLock();
       generation++;
@@ -917,7 +1059,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const prior = api;
       stop();
       await client.lock();
+      const personal = source.replicas.find((r) => r.directory.id === source.profile?.protectionId);
       await persist(source, fresh());
+      if (personal) await forgetDestruction(personal.directory.destroyKey, source.device).catch(() => {});
       if (source.deviceLock) await discardDevice(source.deviceLock).catch(() => {});
       observedSync = undefined;
       status = 'local';
@@ -926,6 +1070,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       if (prior) void new Remote(prior.server, prior.device, prior.token).request('/login/end', 'POST').catch(() => {});
     },
     async startLogin(address, purpose, delegation, expectedAccount) {
+      automaticLogin = false;
       client.cancelSetup();
       client.cancelLogin();
       const url = endpoint(address);
@@ -934,6 +1079,25 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         expectedAccount = browserAccount(url, expectedAccount.subject);
       }
       const d = store.state;
+      if (managed() && (delegation || purpose || unlocked)) throw Error('Lock the account vault and sign in again.');
+      if (managed() && browser && url !== browser.server) throw Error('Use your REZICS Account sync server.');
+      if (
+        scope &&
+        browser &&
+        expectedAccount &&
+        scope.slice(2) !== (await accountScope(url, expectedAccount.subject))
+      ) {
+        await client.switchProfile('managed');
+        throw Error('The account changed. Select the account vault again.');
+      }
+      if (managed()) {
+        // A first release can commit before we receive the response. Keep the
+        // installation ID that owns the local destruction code across reloads.
+        if (!d.profile && (await host.manifest()) === null) await write(d, d);
+        const prior = api;
+        stop();
+        if (prior) releaseApproval(prior);
+      }
       if (delegation && (!identifier(delegation) || d.profile || purpose))
         throw Error('Enter the delegation ID on an empty installation.');
       if (purpose === 'assist' && (unlocked || d.delegation || d.passwordChange || assistance || completing))
@@ -942,7 +1106,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const refresh = purpose === 'refresh' ? store.state : undefined;
       if (refresh) {
         if (url !== refreshServer()) throw Error('Use the original server to refresh this device.');
-      } else if (store.state.profile && purpose !== 'assist') active();
+      } else if (store.state.profile && purpose !== 'assist' && !managed()) active();
       if (refresh || purpose === 'assist') detach();
       const starter = new Remote(url, store.state.device);
       pairing = {
@@ -958,7 +1122,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         url: approval,
         code,
         ticket,
-      } = await starter.request<{ url: string; code: string; ticket: string }>('/login/start', 'POST', {});
+      } = await starter.request<{ url: string; code: string; ticket: string }>('/login/start', 'POST', {
+        domain: managed() ? 'managed' : 'independent',
+      });
       if (pairing?.api !== starter) throw Error('Start sign-in again.');
       pairing.ticket = ticket;
       return { url: approval, code };
@@ -1303,11 +1469,15 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       await mutate(id, plan);
     },
     async person(id) {
-      active();
-      return remote().request<Recipient>('/people/' + encodeURIComponent(id));
+      const profile = active();
+      if (domainOf(id) !== domainOf(profile.id)) throw Error('Choose a recipient with the same Vault protection.');
+      const peer = await remote().request<Recipient>('/people/' + encodeURIComponent(id));
+      await verifyPeer(profile.id, peer, id);
+      return peer;
     },
     async inviteEmergency(contact, terms) {
-      active();
+      await verifyPeer(active().id, contact);
+      if (managed() && terms.role === 'takeover') throw Error('Only independent profiles support takeover.');
       if (terms.vault && !owned(terms.vault).published) throw Error('Sync this vault first.');
       await remote().request('/emergency', 'POST', { action: 'invite', id: crypto.randomUUID(), contact, ...terms });
       schedule(0);
@@ -1374,6 +1544,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const signature = await host.sign(code, authorization(request), directory.destroyKey);
       if (published) {
         await remote().request(path(id) + '/destroy', 'POST', { request, signature });
+        if (kind === 'vault' && id === source.profile?.protectionId && managed())
+          await forgetDestruction(directory.destroyKey, source.device).catch(() => {});
         await synchronizeNow();
       } else {
         const next = { ...source, replicas: source.replicas.map((r) => (r.directory.id === id ? { ...r } : r)) };
@@ -1453,6 +1625,8 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       try {
         const copy = await recoverCopy(host, store.reader(source), json, passwordOrCode, newPassword !== undefined);
         if (generation !== entered) throw Error('Vault locked.');
+        if (selection !== 'local' && selection !== domainOf(copy.profile!.id))
+          throw Error('Choose the matching protection first.');
         const next = newPassword === undefined ? copy : await changeProtection(copy, newPassword);
         if (generation !== entered) throw Error('Vault locked.');
         await write(source, next);

@@ -1,4 +1,4 @@
-import { sessionMessage } from '@rezics/vault/protocol';
+import { sessionMessage, type Domain } from '@rezics/vault/protocol';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Elysia } from 'elysia';
 import * as oidc from 'openid-client';
@@ -23,8 +23,9 @@ export function closeIdentity() {
 }
 
 const lookup = new Query(pool);
-type Approval = { installation: string; account: string | null; generation: string | null };
+type Approval = { domain: Domain; installation: string; account: string | null; generation: string | null };
 type SessionRow = {
+  domain: Domain;
   installation: string;
   account: string;
   generation: string | null;
@@ -96,7 +97,7 @@ export async function authenticate(request: Request, body?: unknown, heartbeat?:
   const device = deviceId(request);
   if (!bearer || !validDevice(device)) return null;
   const row = await lookup.first<SessionRow>(
-    `SELECT s.installation,s.account,s.delegation,s.digest,s.generation,s.owner_generation,p.account AS owner
+    `SELECT s.domain,s.installation,s.account,s.delegation,s.digest,s.generation,s.owner_generation,p.account AS owner
        FROM vault_sessions s LEFT JOIN vault_emergency e ON e.id=s.delegation
        LEFT JOIN vault_profiles p ON p.id=e.owner
        WHERE s.digest=$1 AND s.device=$2 AND s.expires>now()`,
@@ -128,13 +129,14 @@ async function approve(account: string, code: string, grant: string, handoff?: s
 
 async function redeem(request: Request, body: unknown, device: string, ticket: string, delegation?: string) {
   const approved = await lookup.first<Approval>(
-    'SELECT account,generation,installation FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()',
+    'SELECT domain,account,generation,installation FROM vault_pairing WHERE ticket=$1 AND device=$2 AND expires>now()',
     ticket,
     device,
   );
   if (!approved) return reject(410);
   await checkProof(request, body, undefined, approved.installation);
   if (!approved.account) return { pending: true };
+  requireThat(!delegation || approved.domain === 'independent', 403);
   const owner = delegation ? await delegatedAccount(lookup, delegation, approved.account, device) : null;
   const [, ownerGrant] = await Promise.all([
     requireApproval(approved.account, approved.generation),
@@ -150,9 +152,9 @@ async function redeem(request: Request, body: unknown, device: string, ticket: s
          AND ($6::uuid IS NULL OR EXISTS (
            SELECT 1 FROM vault_emergency WHERE id=$6 AND status='granted' FOR SHARE
          ))
-       RETURNING account,device,generation,installation,handoff,handoff_deadline
-     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation,installation,handoff,handoff_deadline)
-       SELECT $5,account,device,$6,generation,$7,installation,handoff,handoff_deadline FROM approved`,
+       RETURNING account,device,generation,installation,handoff,handoff_deadline,domain
+     ) INSERT INTO vault_sessions(digest,account,device,delegation,generation,owner_generation,installation,handoff,handoff_deadline,domain)
+       SELECT $5,account,device,$6,generation,$7,installation,handoff,handoff_deadline,domain FROM approved`,
     [ticket, device, approved.account, approved.generation, digest(session), delegation ?? null, ownerGrant],
   );
   return inserted.rowCount ? { token: session, account: approved.account } : reject(410);
@@ -334,6 +336,8 @@ const start = async (request: Request, body: unknown) => {
   const ticket = token(),
     code = randomBytes(6).toString('hex').toUpperCase();
   const site = hosted();
+  const domain = (body as { domain?: unknown })?.domain;
+  requireThat(domain === 'independent' || (domain === 'managed' && site), 403);
   let url: string;
   if (site) url = new URL('/auth/vault', site.website).href;
   else {
@@ -342,11 +346,12 @@ const start = async (request: Request, body: unknown) => {
   }
   await pool.query('DELETE FROM vault_pairing WHERE expires<=now()');
   await pool.query('DELETE FROM vault_sessions WHERE expires<=now()');
-  await pool.query('INSERT INTO vault_pairing (ticket,device,challenge,installation) VALUES($1,$2,$3,$4)', [
+  await pool.query('INSERT INTO vault_pairing (ticket,device,challenge,installation,domain) VALUES($1,$2,$3,$4,$5)', [
     digest(ticket),
     device,
     digest(code),
     installation,
+    domain,
   ]);
   return { ticket, code, url };
 };

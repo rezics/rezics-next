@@ -2,7 +2,20 @@ import { expect, spyOn, test } from 'bun:test';
 import { connect } from '../src/index';
 import { storage, testPlatform } from './memory';
 import { Remote } from '../src/sync';
+import { profileAddress } from '../src/protocol';
+import { verifyPeer } from '../src/attestation';
 import { Store } from '../src/storage';
+
+test('share recipients must keep both original keys and the same recovery boundary', async () => {
+  const owner = crypto.randomUUID();
+  const keys = { publicKey: 'encryption', signingKey: 'authority' };
+  const peer = { ...keys, id: await profileAddress('independent', keys.publicKey, keys.signingKey) };
+  await verifyPeer(owner, peer);
+  await expect(verifyPeer(owner, { ...peer, publicKey: 'substituted' })).rejects.toThrow('Verify the recipient');
+  await expect(verifyPeer(owner, { ...peer, signingKey: 'substituted' })).rejects.toThrow('Verify the recipient');
+  const managed = { ...keys, id: await profileAddress('managed', keys.publicKey, keys.signingKey) };
+  await expect(verifyPeer(owner, managed)).rejects.toThrow('same protection');
+});
 
 test('an account switch during device approval releases the device before any profile read or write', async () => {
   const client = await connect(testPlatform(storage().host));
@@ -68,6 +81,11 @@ test('an account switch locks the paired browser and resuming the original sessi
       return current;
     },
   });
+  const recipient = {
+    id: await profileAddress('independent', 'peer', 'peer-signer'),
+    publicKey: 'peer',
+    signingKey: 'peer-signer',
+  };
   const requests: string[] = [];
   const events = spyOn(Remote.prototype, 'listen').mockResolvedValue(undefined);
   const network = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
@@ -79,7 +97,7 @@ test('an account switch locks the paired browser and resuming the original sessi
       return Response.json({ profile: { ...profile, account: 'original', protectionId: previousProtection } });
     }
     if (path === '/v1/login/end') return Response.json({ signedOut: true });
-    if (path === '/v1/people/recipient') return Response.json({ id: 'recipient' });
+    if (path === '/v1/people/' + recipient.id) return Response.json(recipient);
     throw Error('Unexpected sync request');
   }) as typeof fetch);
   try {
@@ -92,7 +110,7 @@ test('an account switch locks the paired browser and resuming the original sessi
       profileId: profile.id,
     });
     current = null;
-    await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
+    await expect(client.person(recipient.id)).rejects.toThrow('Unlock Vault first.');
     expect(requests).toEqual([]);
     offline = true;
     await client.unlock('local fixture');
@@ -102,15 +120,15 @@ test('an account switch locks the paired browser and resuming the original sessi
     await client.lock();
     offline = false;
     current = 'original';
-    await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
+    await expect(client.person(recipient.id)).rejects.toThrow('Unlock Vault first.');
     await client.unlock('local fixture');
-    expect((await client.person('recipient')).id).toBe('recipient');
+    expect((await client.person(recipient.id)).id).toBe(recipient.id);
     await expect(client.sync()).rejects.toThrow('Sync paused');
     expect(client.snapshot()).toMatchObject({ locked: true, status: 'account-paused' });
     await client.unlock('local fixture');
     expect(client.snapshot().passwordChange).toBe('pending');
     await client.disconnect();
-    expect(requests).toEqual(['/v1/people/recipient', '/v1/sync', '/v1/login/end']);
+    expect(requests).toEqual(['/v1/people/' + recipient.id, '/v1/sync', '/v1/login/end']);
     expect(client.snapshot()).toMatchObject({ locked: true, signedIn: false, status: 'local' });
   } finally {
     if (client.snapshot().signedIn) await client.disconnect().catch(() => {});

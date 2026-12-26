@@ -19,7 +19,8 @@ export interface Persistence {
 }
 
 export interface Platform extends Persistence {
-  create(id: string, password: string | null): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
+  managed(owner: Recipient, content: string, authority: string): Promise<void>;
+  create(password: string | null): Promise<{ profile: Omit<Profile, 'signingKey'>; recoveryCode: string }>;
   unlock(profile: Profile, password: string, recovery: boolean): Promise<void>;
   confirm(profile: Profile, password: string, recovery: boolean): Promise<void>;
   wrapLocal(installation: string, key: string): Promise<string>;

@@ -4,18 +4,43 @@
 [Self-host sync](../../services/vault/README.md) · [Candidate acceptance](../../docs/goals/vault.capabilities.md)
 
 The same React manager runs in a browser, a browser extension and the Tauri shell. Each installation
-has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
+keeps local storage separate for each protection choice. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
+
+## Choose protection
+
+Hosted access requires an active Vault grant. On a new browser sign in with REZICS Account.
+Complete any review requested by Account. **Personal** opens ready to save items. No separate
+password, device enrollment or recovery kit is required. REZICS can restore these vaults to
+the same verified account on a replacement device. The hosted service holds keys that can read
+and sign for this profile. Sign out of shared computers when you leave.
+
+- In **Settings** choose **Enable device unlock** where available or **Set backup password**
+  to open this copy offline. The backup password also opens new encrypted exports. Keep earlier
+  passwords for older files. These choices keep account recovery enabled.
+- On the installation that created Personal, choose **Save destruction code**. Store the DV1 code
+  separately before clearing local storage. Account recovery and portable backups cannot replace it.
+- For secrets REZICS cannot recover, choose **Open independent vaults**. Confirm your account,
+  enroll a device or choose a separate master password, then save the RV1 code outside Vault.
+  Enter the full code from your saved copy to finish. Create a vault and save its own destruction
+  code. On a new device open independent vaults again and use the password, trusted installation
+  or RV1 code. Account sign-in alone cannot unlock this profile.
+- For local use choose **Use local profile**. You can work without a server or connect to your own
+  [self-hosted service](../../services/vault/README.md). Local profiles use independent protection.
+
+Each profile has its own device identity, shares and backups. Exchange profile IDs and both public
+keys only with recipients using the same protection. Switching locks the current profile and
+leaves unsent edits in its own storage. Return through the profile menu or **Settings**.
 
 ## Check which profile is open
 
-After unlocking, select the short profile ID above the sync status. Give it a nickname such as
+After unlocking, select the profile above the sync status. Give it a nickname such as
 **Personal** to tell two installations apart. You can change or remove the nickname here.
 Only this installation keeps it. The full ID, paired account and sync server help you check the
 destination when two profiles have the same nickname or contain vaults with the same name.
 
-Changing REZICS accounts leaves the local Vault in place. To work with another local Vault, lock
-this one and open a different browser profile or installation. If Vault detects a different browser
+Changing REZICS accounts leaves existing data on the device. The hosted browser selects
+separate storage for the newly signed-in account. If an open Vault detects a different browser
 account, it locks and pauses sync. After unlocking locally, check the original paired account before
 saving. Local edits can reach that account when sync resumes. Disconnecting in **Settings** locks
 Vault and removes the sync connection. Your local nickname and items remain.
@@ -167,15 +192,15 @@ can also delete local data. Keep an encrypted backup outside the browser.
 
 Build the bundled client with `VITE_REZICS_BROWSER=true bun run build:extension` in a dedicated checkout.
 The browser packages the resulting assets with a fixed extension identity and grants network access to
-`https://vault-api.rezics.com` and the account issuer `https://auth.rezics.com`. The standalone extension keeps its own device identity and server selection.
+`https://vault-api.rezics.com`, `https://vault.rezics.com` and the account issuer `https://auth.rezics.com`. The standalone extension keeps its own device identity and server selection.
 
 Open `index.html#account` from the browser profile menu to review the current REZICS Account, sign in
 or manage account sessions. Use **Open Vault and sync settings** to reach device pairing.
 For every hosted pairing, including recovery, the approving account must match the browser
 session at the start and again after approval, before a profile read or upload. For delegated
 access the approving account identifies the emergency contact.
-On an empty installation, sign in to an existing synced profile or cancel to create a local profile first. With a local profile, unlock before connecting it.
-Approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
+With matching browser and Vault Web sessions the bundled client submits its own fresh code.
+If prompted, approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
 account in Settings. Disconnect there to stop sync on this device. Hosted sync still requires a current
 Vault grant. The Workspace and agent bridge never receive the Vault password or device session.
 The bundled Vault rechecks the paired browser subject before each sync request, event subscription
@@ -252,7 +277,7 @@ A new request and confirmation are required. The warning does not extend website
 
 ## Device lock
 
-Choose **Use my device lock** to create a profile without a master password. Complete the
+For independent protection choose **Use my device lock** to create a profile without a master password. Complete the
 platform prompts to create the local key and verify it can reopen the same profile. Keep the
 **RV1-** code outside Vault. You need it to restore a device-only export. Local unlock, editing,
 backup and recovery work without a network or an account.
@@ -282,8 +307,8 @@ when your host does not report screen lock.
 
 ## Use and recover a vault
 
-1. Create a local profile. Save the **RV1-** recovery code away from this device and your backups.
-   Confirm the last four characters from your saved copy. Use **Show code again** if you need to
+1. For local or independent protection, create a profile. Save the **RV1-** recovery code away from this device and your backups.
+   Confirm the full code for account setup or the last four characters for local setup. Use **Show code again** if you need to
    correct the copy. After confirmation you cannot display the code again. If account setup fails
    after this check, retry or keep the local copy and reconnect from Settings. A mismatch must
    be corrected before either option becomes available.
@@ -307,7 +332,7 @@ when your host does not report screen lock.
 3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
    file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside
    the app for [offline recovery](#recover-access). **Remove local copy** deletes unsynced work on this installation.
-4. For optional sync in hosted Vault Web, choose **Sync with REZICS** under **Settings**, check
+4. To pair a local independent profile in hosted Vault Web, choose **Sync with REZICS** under **Settings**, check
    the signed-in account and choose **Connect this browser**. On an empty browser, start from
    **Sync with REZICS** on the opening screen and unlock your synced profile locally.
    On other clients, enter the trusted API origin under **Settings**. Open the approval site and
@@ -345,14 +370,16 @@ when your host does not report screen lock.
 
 ## Recover access
 
-**Lost all devices after syncing?** On an empty installation, choose **Recover synced Vault**.
+**Account vaults**. Sign in to your original REZICS Account and choose **Open account vaults**.
+Recover the account first if needed. Use the backup password to restore an encrypted export offline.
+
+**Lost all devices with independent protection?** On an empty installation, choose **Recover synced Vault**.
 Enter your original Vault server URL. Follow **Continue in browser** and approve this device
 with the same REZICS Account you used for sync. If you cannot sign in, recover your original
 account first. Return to the approval page and check the account and server. If the approval code expired, choose **Start again** in Vault. Self-hosted deployments
 use their configured sign-in provider.
 
-Only enter the 12-character device verification code on the approval page. Email recovery restores
-website access and cannot unlock Vault. Return to the Vault app, enter your saved **RV1-** recovery
+Only enter the 12-character device verification code on the approval page. Email recovery cannot unlock independent profiles. Return to the Vault app, enter your saved **RV1-** recovery
 code and choose a new device lock or separate master password. Vault checks the code locally and downloads the latest synced
 items. If interrupted, choose **Resume sync**. Check your items and revoke lost devices in **Settings**.
 Changes that never reached the server require a local copy or backup containing them.
@@ -369,7 +396,7 @@ copy. An archive made with a password can also be opened using the password from
 Both paths work offline. The original file is unchanged. Reconnect in **Settings** to resume sync.
 
 Without a working device, an applicable password, an independent recovery code or an authorized
-recovery contact, the encrypted contents cannot be recovered.
+recovery contact, independent vault contents cannot be recovered.
 
 ## Trusted devices
 
@@ -402,7 +429,7 @@ your keys and usable copies have been lost.
    nickname, site exceptions and device pairing stay behind. Arrange another sign-in method for
    accounts with device-only codes.
 2. Save the suggested JSON file outside the device. Keep older copies until the new one is checked.
-   Keep the RV1 code separately. A backup created with a master password can also be opened
+   Keep the independent RV1 code separately. A backup created with a password can be opened
    with the password used when making it.
 3. Choose **Check backup**, select the saved file and choose **Check file**. The open profile checks
    the file offline without importing it. Review the vault count, any isolated edits and the

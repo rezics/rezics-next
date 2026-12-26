@@ -19,6 +19,7 @@ export type Replica = {
 export type Disk = {
   version: 2;
   profile?: Profile;
+  archivePassword?: string;
   device: string;
   profileName?: string;
   siteExceptions?: string;

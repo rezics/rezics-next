@@ -1,5 +1,19 @@
 import type { Platform } from './ports';
-import { grantMessage, type Directory, type Member, type Profile } from './protocol';
+import { domainOf, profileAddress, grantMessage, type Directory, type Member, type Profile } from './protocol';
+
+export async function verifyPeer(
+  owner: string,
+  peer: Pick<Profile, 'id' | 'publicKey' | 'signingKey'>,
+  expected = peer.id,
+) {
+  const domain = domainOf(owner);
+  if (
+    domainOf(peer.id) !== domain ||
+    peer.id !== expected ||
+    (await profileAddress(domain, peer.publicKey, peer.signingKey)) !== peer.id
+  )
+    throw Error('Verify the recipient’s profile ID and keys. Both profiles must use the same protection.');
+}
 
 export function ownerOf(d: Directory) {
   const owners = d.members.filter((m) => m.id === d.owner);
@@ -31,9 +45,13 @@ export async function verifyDirectory(host: Platform, profile: Profile, d: Direc
   const mine = d.members.filter((m) => m.id === profile.id);
   if (!mine.length || mine.some((m) => m.publicKey !== profile.publicKey || m.signingKey !== profile.signingKey))
     throw Error('Unexpected profile key.');
-  for (const member of d.members) await authorize(host, d.id, owner, member);
+  for (const member of d.members) {
+    if (member.id !== profile.id) await verifyPeer(profile.id, member);
+    await authorize(host, d.id, owner, member);
+  }
   for (const member of d.standby ?? []) {
     if (!member.emergency) throw Error('Missing emergency invitation.');
+    await verifyPeer(profile.id, member);
     await authorize(host, d.id, owner, member);
   }
 }

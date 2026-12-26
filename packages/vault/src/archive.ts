@@ -4,7 +4,7 @@ import type { BackupCheck } from './client';
 import type { Platform } from './ports';
 import { verifyDirectory } from './attestation';
 import { decrypt } from './history';
-import { checksum, type Batch, type Commit, type Directory, type Profile } from './protocol';
+import { domainOf, checksum, type Batch, type Commit, type Directory, type Profile } from './protocol';
 import { chunkKey, readAttachment } from './objects';
 
 const encode = new TextEncoder();
@@ -40,7 +40,10 @@ async function* batches(reader: Reader, vault: string, kind: string, l: Log) {
 }
 async function* records(reader: Reader) {
   const { profile, replicas, unsent, passwordChange } = reader.disk;
-  yield JSON.stringify(['profile', { profile, passwordChange }]);
+  const managed = profile && domainOf(profile.id) === 'managed';
+  if (managed && !reader.disk.archivePassword) throw Error('Set a backup password on this device first.');
+  const portable = managed ? { ...profile, wrappedKey: reader.disk.archivePassword } : profile;
+  yield JSON.stringify(['profile', { profile: portable, passwordChange }]);
   for (const { commits, pending, ...replica } of replicas) {
     yield JSON.stringify(['replica', replica]);
     yield* batches(reader, replica.directory.id, 'commit', commits);
@@ -190,8 +193,15 @@ export async function recoverCopy(
   for await (const [tag, data] of stream) {
     if (tag === 'profile' && !result.profile) {
       const { profile, passwordChange } = data as { profile: Profile; passwordChange?: Disk['passwordChange'] };
-      result.profile = profile;
-      result.passwordChange = passwordChange;
+      if (domainOf(profile.id) === 'managed') {
+        if (profile.recovery !== null || profile.recoveryVerifier !== null || !profile.wrappedKey || passwordChange)
+          throw incomplete();
+        result.archivePassword = profile.wrappedKey;
+        result.profile = { ...profile, wrappedKey: null };
+      } else {
+        result.profile = profile;
+        result.passwordChange = passwordChange;
+      }
       continue;
     }
     const profile = result.profile!;

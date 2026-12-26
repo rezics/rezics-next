@@ -1,7 +1,7 @@
 import { localCodeKey, separateCode } from './local-otp';
 import { identifier } from './content';
 import { grantMessage } from './protocol';
-import { ownerOf, readContent, signContent } from './attestation';
+import { verifyPeer, ownerOf, readContent, signContent } from './attestation';
 import type { Edit, Entry, View } from './client';
 import type { Platform } from './ports';
 import type { Batch, Directory, Grant, Member } from './protocol';
@@ -110,6 +110,7 @@ export function planRestore(view: View, profile: string, past: Entry[], expected
 
 export async function makeGrant(host: Platform, r: Replica, member: Member, timeline: Timeline): Promise<Grant> {
   const { head, epoch, owner, id } = r.directory;
+  await verifyPeer(owner, member);
   const boxes = [];
   // The service accepts one atomic grant. Only the envelopes, never the complete
   // history, have to coexist in the request.

@@ -1,6 +1,7 @@
 # Emergency access
 
-Emergency access starts off. Both people need their own Vault profiles on the same sync server.
+Emergency access starts off. Both people need their own Vault profiles on the same sync server
+with the same protection. Account vaults support read access. Takeover requires two independent profiles.
 There is no subscription requirement. The server records profile IDs, scope, waiting period, request times
 and decisions. Keys are sealed to the contact on a trusted client. The service is trusted to enforce
 the waiting period, retain current decisions and deliver the correct encrypted envelopes.
@@ -12,7 +13,7 @@ the waiting period, retain current decisions and deliver the correct encrypted e
    a role and a waiting period of 7, 14 or 30 days. Review the scope and verify both keys before sending.
 3. The contact opens Vault, reviews the invitation and the owner's keys, and chooses **Accept invitation**.
    Either person can withdraw before confirmation.
-4. The owner reviews the contact and scope again, enters the local master password and chooses
+4. The owner reviews the contact and scope again, confirms access and chooses
    **Confirm contact**. This enables requests. To change the arrangement, revoke it and send a fresh invitation.
 
 **Read one vault** lets a contact view and copy the selected vault's current items at release, including
