@@ -1,23 +1,145 @@
 import { choiceLabels, Reference, ChoiceHint, searchPrefixes } from './references';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { useEffect, useMemo, useState } from 'react';
-import type { Entry, HistoryPage, HistoryChoices, KnownDevice, Moment, View } from '@rezics/vault';
-import { restorable } from '@rezics/vault/view';
-import { FormActions, FormFields } from '@rezics/ui/form-layout';
+import type {
+  RestoreField,
+  RestoreRequest,
+  Entry,
+  HistoryPage,
+  HistoryChoices,
+  KnownDevice,
+  Moment,
+  View,
+} from '@rezics/vault';
+import { folderPath, organization, restorable, selectableFields } from '@rezics/vault/view';
+import { ChevronRight, RotateCcw } from 'lucide-react';
+import { FormFields } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { date, Failure, Field, kinds, Prompt, useClient, useTask } from './ui';
+import { date, Field, kinds, useClient } from './ui';
 import { group, writable, type Groups } from './model';
 import { Destroy } from './access';
 import { useEntries, ReadStatus } from './entries';
 import { Fields } from './details';
-import { access, items, timeline } from './messages';
+import { RestoreDialog, fieldNames } from './restore-dialog';
+import { items, timeline } from './messages';
 
 function stamp(moment: Moment) {
   return (moment.seq === null ? timeline.local : '#' + moment.seq) + ' · ' + date(moment.recorded);
+}
+
+function subject(moment: Moment) {
+  const first = moment.entries[0];
+  if (!first) return 'Vault created';
+  const count = new Set(moment.entries.map((e) => e.item)).size;
+  const account = moment.entries.find((e) => e.value.kind === 'login');
+  if (account && count > 1 && moment.entries.every((e) => e === account || e.value.account === account.item))
+    return account.value.title + ' · Login and methods';
+  return count === 1 ? first.value.title : count + ' items changed';
+}
+
+function verb(row: Entry) {
+  if (row.destroyed) return 'Destroyed';
+  if (row.deleted) return 'Moved to trash';
+  if (row.restoredFrom) return 'Restored';
+  if (row.parents.length > 1) return 'Merged';
+  return row.parents.length ? 'Updated' : 'Added';
+}
+
+function TimelinePicker({
+  options,
+  selected,
+  choose,
+}: {
+  options: Moment[];
+  selected?: string;
+  choose: (id: string) => void;
+}) {
+  const times = choiceLabels(options, (m) => m.id, stamp);
+  return (
+    <>
+      <Label className="grid min-w-0 gap-2 min-[1120px]:hidden">
+        {timeline.commit}
+        <NativeSelect className="w-full" value={selected ?? ''} onChange={(event) => choose(event.target.value)}>
+          {options.map((m) => (
+            <option value={m.id} key={m.id}>
+              {times.get(m.id)} · {subject(m)}
+            </option>
+          ))}
+        </NativeSelect>
+      </Label>
+      <nav aria-label="Saved changes" className="hidden min-w-0 min-[1120px]:block">
+        <h2 className="mb-3 text-sm font-medium">Saved changes</h2>
+        <ol className="grid max-h-[68dvh] gap-1 overflow-y-auto pr-2">
+          {options.map((m) => (
+            <li key={m.id} className="min-w-0">
+              <Button
+                variant={m.id === selected ? 'secondary' : 'ghost'}
+                className="h-auto w-full justify-start gap-3 px-3 py-3 text-left whitespace-normal"
+                aria-current={m.id === selected ? 'step' : undefined}
+                onClick={() => choose(m.id)}
+              >
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <span className="truncate">
+                    <bdi>{subject(m)}</bdi>
+                  </span>
+                  <span className="text-xs font-normal text-muted-foreground">{times.get(m.id)}</span>
+                </span>
+                {m.id === selected && <ChevronRight aria-hidden />}
+              </Button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+    </>
+  );
+}
+
+function OrganizationAtPoint({ view, groups, row }: { view: View; groups: Groups; row: Entry }) {
+  const org = organization({ ...view, heads: Array.from(groups.values()).flat() }, 'shared');
+  const data = row.value.organization;
+  if (data && 'target' in data) {
+    const target = groups.get(data.target)?.find((e) => !e.redacted && !e.deleted)?.value.title ?? items.missing;
+    return (
+      <p className="text-sm wrap-anywhere">
+        <bdi>{target}</bdi> ·{' '}
+        {data.type === 'location'
+          ? data.folder
+            ? (org.labels.get(data.folder)?.title ?? items.missing)
+            : items.noFolder
+          : data.type === 'membership'
+            ? (data.active ? 'Tagged ' : 'Untagged ') + (org.labels.get(data.tag)?.title ?? items.missing)
+            : data.active
+              ? 'Favorite'
+              : 'Removed from favorites'}
+      </p>
+    );
+  }
+  if (data && 'removed' in data && data.removed) return <p>Removed {data.type}</p>;
+  const place = org.places.get(row.item);
+  if (!place) return null;
+  const path = folderPath(org, place.folder)
+    .map((e) => e.title)
+    .join(' / ');
+  const tags = Array.from(place.tags, (id) => org.labels.get(id)?.title).filter(Boolean);
+  return (
+    <div className="grid gap-1 text-sm text-muted-foreground">
+      {path && (
+        <p>
+          Shared folder · <bdi>{path}</bdi>
+        </p>
+      )}
+      {tags.length > 0 && (
+        <p>
+          Shared tags · <bdi>{tags.join(', ')}</bdi>
+        </p>
+      )}
+      {place.conflict && <p>Shared folder conflict</p>}
+    </div>
+  );
 }
 
 function Versions({
@@ -25,18 +147,22 @@ function Versions({
   groups,
   id,
   historical,
+  heading,
   owner,
 }: {
   view: View;
   groups: Groups;
   id: string;
   historical: boolean;
+  heading?: string;
   owner: boolean;
 }) {
   const rows = groups.get(id);
   return (
     <div className="grid min-w-0 content-start gap-4">
-      <h3 className="text-xs text-muted-foreground">{historical ? timeline.selected : timeline.current}</h3>
+      <h3 className="text-xs text-muted-foreground">
+        {heading ?? (historical ? timeline.selected : timeline.current)}
+      </h3>
       {!rows && <p>{timeline.none}</p>}
       {rows?.map((row) => (
         <section key={row.id} className="grid min-w-0 gap-3">
@@ -45,11 +171,15 @@ function Versions({
             {kinds[row.value.kind]} · {row.deleted ? items.deleted : items.existing}
           </p>
           <Fields view={view} groups={groups} row={row} historical />
+          {!row.redacted && !row.deleted && <OrganizationAtPoint view={view} groups={groups} row={row} />}
           <NativeDisclosure label={items.revision}>
             <Reference label={items.revision} value={row.id} full />
             {row.restoredFrom && (
               <p>
                 {timeline.restoredFrom} <Reference label={timeline.restoredFrom} value={row.restoredFrom} full />
+                {row.restoredFields && (
+                  <span className="block">{row.restoredFields.map((f) => fieldNames[f]).join(', ')}</span>
+                )}
               </p>
             )}
           </NativeDisclosure>
@@ -58,6 +188,60 @@ function Versions({
           )}
         </section>
       ))}
+    </div>
+  );
+}
+
+function ChangeRecord({ view, moment, past }: { view: View; moment: Moment; past: Groups }) {
+  const [chosen, select] = useState(moment.entries[0]?.item);
+  const editions = moment.entries.filter((e) => e.item === chosen);
+  const parents = [...new Set(editions.flatMap((e) => e.parents))];
+  const ids = [...parents, ...editions.map((e) => e.id)];
+  const { rows, failed, retry } = useEntries(view.directory.id, ids, view.heads);
+  if (!chosen) return null;
+  const earlier = parents.flatMap((id) => rows?.get(id) ?? []);
+  const saved = editions.map((e) => rows?.get(e.id) ?? e);
+  const before = new Map(past).set(chosen, earlier);
+  const after = new Map(past).set(chosen, saved);
+  const fields = changedFields(before, after, chosen);
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-3">
+      {moment.entries.length > 1 && (
+        <Label className="grid min-w-0 gap-1">
+          Item in this change
+          <NativeSelect className="w-full" value={chosen} onChange={(event) => select(event.target.value)}>
+            {[...group(moment.entries)].map(([id, edits]) => (
+              <option key={id} value={id}>
+                {edits[0]!.value.title} · {kinds[edits[0]!.value.kind]} · {verb(edits[0]!)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Label>
+      )}
+      {!rows ? (
+        <ReadStatus retry={failed ? retry : undefined} />
+      ) : (
+        <>
+          {!!fields.length && <p className="text-sm text-muted-foreground">{fields.join(' · ')}</p>}
+          <div className="grid min-w-0 grid-cols-1 gap-5 rounded-xl bg-muted/50 p-4">
+            {earlier.length !== parents.length ? (
+              <p>Earlier version unavailable</p>
+            ) : (
+              parents.length > 0 && (
+                <Versions
+                  view={view}
+                  groups={before}
+                  id={chosen}
+                  historical
+                  heading="Before this change"
+                  owner={false}
+                />
+              )
+            )}
+            <Versions view={view} groups={after} id={chosen} historical heading="Saved in this change" owner={false} />
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -80,6 +264,7 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   const labels = [];
   if (before[0]!.deleted !== after[0]!.deleted) labels.push(items.trash);
   if (a.title !== b.title) labels.push(items.title);
+  if (a.account !== b.account) labels.push('Linked login');
   if (a.username !== b.username) labels.push(items.account);
   if (a.url !== b.url) labels.push(items.address);
   if (
@@ -90,13 +275,52 @@ function changedFields(groups: Groups, current: Groups, id: string) {
   )
     labels.push(items.secret);
   if (a.notes !== b.notes) labels.push(items.notes);
-  if (a.folder !== b.folder) labels.push(items.folder);
-  if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.id !== b.file?.id)
+  if (JSON.stringify(a.organization) !== JSON.stringify(b.organization)) labels.push(kinds.organization);
+  if (a.file?.name !== b.file?.name || a.file?.type !== b.file?.type || a.file?.version !== b.file?.version)
     labels.push(kinds.attachment);
-  for (const key of ['fields', 'tags', 'links', 'spent', 'otp'] as const) {
+  for (const key of ['fields', 'links', 'spent', 'otp'] as const) {
     if (JSON.stringify(a[key]) !== JSON.stringify(b[key])) labels.push(items[key]);
   }
   return labels;
+}
+
+function FieldRestore({
+  prior,
+  current,
+  review,
+}: {
+  prior: Entry;
+  current: Entry;
+  review: (request: RestoreRequest) => void;
+}) {
+  const fields = selectableFields(prior, current);
+  const [picked, select] = useState<RestoreField[]>([]);
+  if (!fields.length) return null;
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 font-semibold">Restore individual fields</legend>
+      {fields.map((field) => (
+        <Label key={field} className="min-h-10">
+          <Checkbox
+            checked={picked.includes(field)}
+            onCheckedChange={(value) =>
+              select((prev) => (value === true ? [...prev, field] : prev.filter((f) => f !== field)))
+            }
+          />
+          {prior.value[field] === undefined && 'Remove '}
+          {fieldNames[field]}
+        </Label>
+      ))}
+      <Button
+        variant="outline"
+        className="ui-control justify-self-start"
+        disabled={!picked.length}
+        onClick={() => review({ mode: 'fields', source: prior.id, current: current.id, fields: picked })}
+      >
+        Review fields ({picked.length})
+      </Button>
+    </fieldset>
+  );
 }
 
 function VersionsPanel({
@@ -106,6 +330,7 @@ function VersionsPanel({
   id,
   owner,
   changed,
+  review,
 }: {
   view: View;
   past: Groups;
@@ -113,6 +338,7 @@ function VersionsPanel({
   id: string;
   owner: boolean;
   changed: boolean;
+  review?: (request: RestoreRequest) => void;
 }) {
   const ids = [
     ...new Set([...(past.get(id) ?? []), ...(current.get(id) ?? [])].filter((e) => !e.redacted).map((e) => e.id)),
@@ -132,6 +358,8 @@ function VersionsPanel({
   }
   const before = details(past),
     now = details(current);
+  const prior = before.get(id),
+    live = now.get(id);
   return (
     <>
       {changed && <p className="text-xs">{changedFields(before, now, id).join(' · ')}</p>}
@@ -139,11 +367,13 @@ function VersionsPanel({
         <Versions view={view} groups={before} id={id} historical owner={owner} />
         <Versions view={view} groups={now} id={id} historical={false} owner={owner} />
       </FormFields>
+      {review && prior?.length === 1 && live?.length === 1 && (
+        <FieldRestore key={prior[0]!.id + live[0]!.id} prior={prior[0]!} current={live[0]!} review={review} />
+      )}
     </>
   );
 }
 
-type Preview = { expected: string[]; items?: string[] };
 function Comparison({
   view,
   moment,
@@ -157,15 +387,11 @@ function Comparison({
   profile: string;
   focus: string;
 }) {
-  const client = useClient();
   const [selected, setSelected] = useState<string[]>([]);
   const [expanded, setExpanded] = useState(focus);
-  const [preview, setPreview] = useState<Preview>();
-  const stale =
-    preview &&
-    (preview.expected.length !== view.heads.length || view.heads.some((head) => !preview.expected.includes(head.id)));
+  const [preview, setPreview] = useState<RestoreRequest>();
+  const [inspect, inspectChange] = useState(false);
   const [restored, setRestored] = useState(false);
-  const { pending, error, run } = useTask();
   const owner = view.directory.owner === profile;
 
   const current = useMemo(() => group(view.heads), [view]);
@@ -174,7 +400,14 @@ function Comparison({
     const after = current.get(id);
     const first = (before ?? after)![0]!;
     const eligible = restorable(view, profile, id, before, after);
-    const change = eligible ? difference(before, after) : timeline.unavailable;
+    const change =
+      difference(before, after) === timeline.same
+        ? timeline.same
+        : eligible
+          ? difference(before, after)
+          : first.value.kind === 'passkey'
+            ? 'Passkey · kept unchanged'
+            : timeline.unavailable;
     const actionable = eligible && change !== timeline.same && (!!before || !!after?.some((e) => !e.deleted));
     return { id, first, change, actionable };
   });
@@ -243,6 +476,14 @@ function Comparison({
                 past={past}
                 current={current}
                 owner={owner}
+                review={
+                  actionable && writable(view, profile, id)
+                    ? (request) => {
+                        setRestored(false);
+                        setPreview(request);
+                      }
+                    : undefined
+                }
                 changed={change !== timeline.same && change !== timeline.unavailable && past.has(id) && current.has(id)}
               />
             )}
@@ -253,33 +494,85 @@ function Comparison({
   }
   function review(ids?: string[]) {
     setRestored(false);
-    setPreview({ items: ids, expected: view.heads.map((row) => row.id) });
+    setPreview({ mode: 'point', source: moment.id, items: ids, removeLater: !!ids });
   }
   return (
     <>
-      <NativeDisclosure label={timeline.details}>
-        <p>
-          {timeline.id} <Reference label={timeline.id} value={moment.id} full />
-        </p>
-        <p>
-          {timeline.created} · {date(moment.created)}
-        </p>
-        <p>
-          {timeline.actor} <Reference label={timeline.actor} value={moment.actor} full />
-        </p>
-        {moment.device && (
-          <p>
-            {timeline.device} <Reference label={timeline.device} value={moment.device} full />
+      <section className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <h2 className="text-lg font-semibold wrap-anywhere">
+            <bdi>{subject(moment)}</bdi>
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {moment.entries.length === 1
+              ? verb(moment.entries[0]!) + ' · ' + kinds[moment.entries[0]!.value.kind]
+              : moment.seq === null && view.published
+                ? 'Waiting to sync'
+                : 'Saved'}
+            {moment.entries[0]?.value.username && (
+              <>
+                {' '}
+                · <bdi className="wrap-anywhere">{moment.entries[0].value.username}</bdi>
+              </>
+            )}
           </p>
-        )}
-        {moment.entries
-          .filter((e) => e.destroyed)
-          .map((e) => (
-            <p key={e.id}>
-              {timeline.erased} <Reference label={timeline.erased} value={e.id} full />
+          {moment.entries.length > 1 && (
+            <p className="text-sm wrap-anywhere">
+              {moment.entries
+                .slice(0, 3)
+                .map((e) => e.value.title)
+                .join(', ')}
+              {moment.entries.length > 3 && '…'}
             </p>
-          ))}
-      </NativeDisclosure>
+          )}
+        </div>
+        {moment.entries.some(
+          (e) => !e.destroyed && !e.invalid && e.value.kind !== 'passkey' && writable(view, profile, e.item),
+        ) && (
+          <Button
+            className="ui-control-sm"
+            onClick={() => {
+              setRestored(false);
+              setPreview({ mode: 'undo', source: moment.id });
+            }}
+          >
+            <RotateCcw aria-hidden />
+            Review undo
+          </Button>
+        )}
+      </section>
+      <div className="flex flex-wrap items-start gap-3">
+        {moment.entries.length > 0 && (
+          <Button variant="outline" aria-expanded={inspect} onClick={() => inspectChange(!inspect)}>
+            {inspect ? 'Hide edits' : 'See what changed'}
+          </Button>
+        )}
+        <NativeDisclosure label={timeline.details}>
+          <p>{stamp(moment)}</p>
+          <p>
+            {timeline.id} <Reference label={timeline.id} value={moment.id} full />
+          </p>
+          <p>
+            {timeline.created} · {date(moment.created)}
+          </p>
+          <p>
+            {timeline.actor} <Reference label={timeline.actor} value={moment.actor} full />
+          </p>
+          {moment.device && (
+            <p>
+              {timeline.device} <Reference label={timeline.device} value={moment.device} full />
+            </p>
+          )}
+          {moment.entries
+            .filter((e) => e.destroyed)
+            .map((e) => (
+              <p key={e.id}>
+                {timeline.erased} <Reference label={timeline.erased} value={e.id} full />
+              </p>
+            ))}
+        </NativeDisclosure>
+      </div>
+      {inspect && <ChangeRecord view={view} moment={moment} past={past} />}
       {restored && <p role="status">{timeline.success}</p>}
       <section>
         <h2 className="text-lg font-semibold">{timeline.differences}</h2>
@@ -309,40 +602,17 @@ function Comparison({
         </NativeDisclosure>
       )}
       {preview && (
-        <Prompt
-          title={preview.items ? timeline.restore : timeline.all}
-          description={timeline.confirm}
+        <RestoreDialog
+          view={view}
+          request={preview}
+          when={stamp(moment)}
           close={() => setPreview(undefined)}
-        >
-          <div className="grid gap-4">
-            <strong>{stamp(moment)}</strong>
-            <ul className="list-inside list-disc">
-              {changes
-                .filter(({ id }) => !preview.items || preview.items.includes(id))
-                .map(({ id, first, change }) => (
-                  <li key={id}>
-                    {first.value.title} · {change}
-                  </li>
-                ))}
-            </ul>
-            <Failure message={stale ? access.targetChanged : error} />
-            <FormActions>
-              <Button
-                disabled={pending || stale}
-                onClick={() =>
-                  run(async () => {
-                    await client.restore(view.directory.id, moment.id, preview.expected, preview.items);
-                    setRestored(true);
-                    setSelected([]);
-                    setPreview(undefined);
-                  })
-                }
-              >
-                {preview.items ? timeline.restore : timeline.all}
-              </Button>
-            </FormActions>
-          </div>
-        </Prompt>
+          done={() => {
+            setRestored(true);
+            setSelected([]);
+            setPreview(undefined);
+          }}
+        />
       )}
     </>
   );
@@ -353,26 +623,42 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
+  const [pendingOnly, local] = useState(false);
+  const partitioned = view.published && !!view.queued;
+  const stream = partitioned ? (pendingOnly && !time ? 'pending' : 'accepted') : undefined;
   const client = useClient();
   const vault = view.directory.id;
   const [pages, setPages] = useState<number[]>([]);
   const [attempt, retry] = useState(0);
-  const [results, setResults] = useState<{ key: string; page: HistoryPage; choices: HistoryChoices; past?: Groups }>();
+  const [results, setResults] = useState<{
+    key: string;
+    list: string;
+    page: HistoryPage;
+    choices: HistoryChoices;
+    past?: Groups;
+  }>();
   const [failed, setFailed] = useState(false);
   const before = pages.at(-1);
-  const key = JSON.stringify([vault, view.directory.epoch, filters, time, id, before]);
+  const list = JSON.stringify([vault, view.directory.epoch, filters, time, stream, before]);
+  const key = JSON.stringify([list, id]);
   useEffect(() => {
     let canceled = false;
     setFailed(false);
     async function read() {
       const [page, choices] = await Promise.all([
-        client.history(vault, { ...filters, selected: id, cutoff: time ? Date.parse(time) : undefined, before }),
+        client.history(vault, {
+          ...filters,
+          stream,
+          selected: id,
+          cutoff: time ? Date.parse(time) : undefined,
+          before,
+        }),
         client.choices(vault),
       ]);
       if (canceled) return;
       const moment = page.selected ?? page.moments[0];
       const past = moment ? group(await client.at(vault, moment.id)) : undefined;
-      if (!canceled) setResults({ key, page, choices, past });
+      if (!canceled) setResults({ key, list, page, choices, past });
     }
     void read().catch(() => {
       if (!canceled) setFailed(true);
@@ -381,12 +667,15 @@ export function History({ view, profile, devices }: { view: View; profile: strin
       canceled = true;
     };
   }, [client, view, key, attempt]);
-  const result = results?.key === key && !failed ? results : undefined;
+  const result = results?.list === list && !failed ? results : undefined;
   const choices = useMemo(() => {
     const item = choiceLabels(
       view.heads.filter((row) => !row.destroyed),
       (row) => row.item,
-      (row) => row.value.title + (row.deleted ? ' · ' + items.deleted : ''),
+      (row) =>
+        [row.value.title, kinds[row.value.kind], row.value.username, row.deleted && items.deleted]
+          .filter(Boolean)
+          .join(' · '),
     );
     const names = new Map(devices.map((d) => [d.id, d.name]));
     const device = choiceLabels(
@@ -404,7 +693,6 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   const moments = result?.page.moments ?? [];
   const moment = result?.page.selected ?? moments[0];
   const options = moment && !moments.some((m) => m.id === moment.id) ? [moment, ...moments] : moments;
-  const momentsById = choiceLabels(options, (m) => m.id, stamp);
   const activeFilters = [...Object.values(filters), time].filter(Boolean).length;
   const next = result?.page.next;
   function turn(stack: number[]) {
@@ -412,7 +700,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
     setId(undefined);
   }
   return (
-    <article className="mx-auto grid max-w-4xl gap-5 px-5 py-6 sm:p-8">
+    <article className="mx-auto grid min-w-0 max-w-6xl grid-cols-1 gap-5 px-5 py-6 sm:p-8">
       <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{timeline.history}</h1>
         {!!view.total && (
@@ -422,6 +710,31 @@ export function History({ view, profile, devices }: { view: View; profile: strin
           </Button>
         )}
       </header>
+      {partitioned && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="History source">
+          <Button
+            variant={stream === 'accepted' ? 'secondary' : 'ghost'}
+            aria-pressed={stream === 'accepted'}
+            onClick={() => {
+              local(false);
+              turn([]);
+            }}
+          >
+            Synced history
+          </Button>
+          <Button
+            variant={stream === 'pending' ? 'secondary' : 'ghost'}
+            aria-pressed={stream === 'pending'}
+            onClick={() => {
+              local(true);
+              setTime('');
+              turn([]);
+            }}
+          >
+            On this device · {view.queued}
+          </Button>
+        </div>
+      )}
       {!!view.total && showFilters && (
         <FormFields className="sm:grid-cols-2">
           {(['item', 'actor', 'device'] as const).map((field) => (
@@ -450,9 +763,15 @@ export function History({ view, profile, devices }: { view: View; profile: strin
             label={timeline.time}
             type="datetime-local"
             step="0.001"
+            hint={
+              view.published
+                ? 'Uses the time each change reached Sync. Pending changes stay separate.'
+                : 'Uses the time saved on this device.'
+            }
             value={time}
             onChange={(event) => {
               setTime(event.target.value);
+              local(false);
               turn([]);
             }}
           />
@@ -487,44 +806,32 @@ export function History({ view, profile, devices }: { view: View; profile: strin
           }
         />
       ) : options.length ? (
-        <>
-          <FormFields>
-            <Label className="grid min-w-0 gap-2">
-              {timeline.commit}
-              <NativeSelect
-                className="w-full"
-                value={moment?.id ?? ''}
-                onChange={(event) => {
-                  setId(event.target.value);
-                  setTime('');
-                }}
-              >
-                {!moment && (
-                  <option value="" disabled>
-                    —
-                  </option>
-                )}
-                {options.map((m) => (
-                  <option value={m.id} key={m.id}>
-                    {momentsById.get(m.id)}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Label>
-          </FormFields>
-          {moment && result.past ? (
-            <Comparison
-              key={moment.id + filters.item}
-              view={view}
-              profile={profile}
-              past={result.past}
-              moment={moment}
-              focus={filters.item}
-            />
-          ) : (
-            <p role="status">{timeline.before}</p>
-          )}
-        </>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-5 min-[1120px]:grid-cols-[17rem_minmax(0,1fr)] min-[1120px]:gap-8">
+          <TimelinePicker
+            options={options}
+            selected={id ?? moment?.id}
+            choose={(id) => {
+              setId(id);
+              setTime('');
+            }}
+          />
+          <div className="grid min-w-0 grid-cols-1 gap-5">
+            {result.key !== key ? (
+              <ReadStatus />
+            ) : moment && result.past ? (
+              <Comparison
+                key={moment.id + filters.item}
+                view={view}
+                profile={profile}
+                past={result.past}
+                moment={moment}
+                focus={filters.item}
+              />
+            ) : (
+              <p role="status">{timeline.before}</p>
+            )}
+          </div>
+        </div>
       ) : (
         <p role="status">{view.total ? (time ? timeline.before : timeline.noMatches) : timeline.empty}</p>
       )}

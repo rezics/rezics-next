@@ -58,6 +58,8 @@ fn platform(
         "create" => 1,
         "open" => 2,
         "remove" => 3,
+        #[cfg(target_os = "macos")]
+        "prepare" => 4,
         _ => return Err(UNAVAILABLE),
     };
     let mut sealed = [0u8; 256];

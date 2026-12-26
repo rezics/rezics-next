@@ -23,15 +23,15 @@ try {
   page.setDefaultTimeout(10000);
   const heading = (name) => page.getByRole('heading', { name, exact: true }).waitFor();
   await page.goto('chrome://vault/');
-  await heading('Keep your credentials on this device');
+  await heading('Open account vaults');
   await page.goto('chrome://settings/rezicsAccount', { waitUntil: 'commit' });
   await heading('REZICS Account');
   await page.getByRole('button', { name: 'Open Vault and sync settings' }).click();
-  await heading('Sign in to REZICS Browser');
+  await heading('Open account vaults');
   await page.goBack({ waitUntil: 'commit' });
   await heading('REZICS Account');
   await page.goBack({ waitUntil: 'commit' });
-  await heading('Keep your credentials on this device');
+  await heading('Open account vaults');
 
   // Workspace opens a new tab for each review. The manager then reuses
   // that document. Only the manager should receive a subscription reply.

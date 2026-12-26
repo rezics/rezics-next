@@ -766,7 +766,7 @@ export function SiteLogins({
           // review for the single child of the revision that opened this editor.
           const result = logins(client.snapshot(), site).find(
             (login) =>
-              login.item === draft.item &&
+              (login.item === draft.item || (!draft.parents.length && login.account === draft.item && login.initial)) &&
               login.vaultId === destination.directory.id &&
               login.epoch === destination.directory.epoch &&
               login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&

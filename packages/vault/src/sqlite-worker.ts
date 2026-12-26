@@ -5,6 +5,7 @@ export type StorageRequest = { action: 'initialize' } | Query;
 
 const file = '/vault.sqlite3';
 let pool: SAHPoolUtil | undefined;
+let scope: string | undefined;
 class StaleRead extends Error {}
 
 function apply(db: Database, request: StorageRequest) {
@@ -95,14 +96,16 @@ async function supported() {
   }
 }
 
-async function execute(request: StorageRequest) {
+async function execute(request: StorageRequest, name: string) {
+  if (scope !== undefined && scope !== name) throw Error('The active profile changed.');
+  scope = name;
   if (request.action === 'initialize' && !(await supported())) return false;
   // The SQLite pool owns exclusive OPFS handles. Do not hold them while a tab is idle.
-  return navigator.locks.request('rezics-vault-sqlite', async () => {
+  return navigator.locks.request('rezics-vault-sqlite' + name, async () => {
     if (!pool) {
       const { default: init } = await import('@sqlite.org/sqlite-wasm');
       const sqlite = await init();
-      pool = await sqlite.installOpfsSAHPoolVfs({ directory: '.rezics-vault', preserveOnInitFailure: true });
+      pool = await sqlite.installOpfsSAHPoolVfs({ directory: '.rezics-vault' + name, preserveOnInitFailure: true });
     } else {
       await pool.unpauseVfs();
     }
@@ -122,10 +125,12 @@ async function execute(request: StorageRequest) {
   });
 }
 
-globalThis.onmessage = async ({ data }: MessageEvent<{ id: number; request: StorageRequest }>) => {
+globalThis.onmessage = async ({
+  data,
+}: MessageEvent<{ id: number; request: { query: StorageRequest; name: string } }>) => {
   const { id, request } = data;
   try {
-    globalThis.postMessage({ id, result: await execute(request) });
+    globalThis.postMessage({ id, result: await execute(request.query, request.name) });
   } catch (error) {
     globalThis.postMessage({
       id,

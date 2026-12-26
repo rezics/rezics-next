@@ -43,7 +43,8 @@ enum DeviceLock {
         invoke.reject(failure)
         return
       }
-      if request.action == "create" {
+      let input = Data("rezics-vault-local-v1/\(scope)".utf8)
+      if request.action == "create" || request.action == "prepare" {
         guard let acl = SecAccessControlCreateWithFlags(
           nil, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, .userPresence, nil
         ) else {
@@ -52,9 +53,15 @@ enum DeviceLock {
         }
         var item = query
         item[kSecAttrAccessControl as String] = acl
-        item[kSecValueData as String] = SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }
+        let key = SymmetricKey(size: .bits256)
+        item[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
         guard SecItemAdd(item as CFDictionary, nil) == errSecSuccess else {
           invoke.reject(failure)
+          return
+        }
+        if request.action == "prepare" {
+          let output = HMAC<SHA256>.authenticationCode(for: input, using: key)
+          invoke.resolve(["key": Data(output).base64EncodedString()])
           return
         }
       }
@@ -68,7 +75,6 @@ enum DeviceLock {
         invoke.reject(failure)
         return
       }
-      let input = Data("rezics-vault-local-v1/\(scope)".utf8)
       let output = HMAC<SHA256>.authenticationCode(for: input, using: SymmetricKey(data: data))
       invoke.resolve(["key": Data(output).base64EncodedString()])
     }

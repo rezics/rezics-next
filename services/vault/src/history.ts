@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 import {
+  audience,
+  domainOf,
   grantMessage,
+  reviewFields,
   type Batch,
   type Directory,
   type Grant,
@@ -88,7 +91,8 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
     .update(
       JSON.stringify([
         batch.created,
-        revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.chunks]),
+        reviewFields(batch.review),
+        revisions.map((r) => [r.id, r.item, r.parents, r.restoredFrom, r.ciphertext, r.fileVersion, r.chunks]),
       ]),
     )
     .digest();
@@ -103,6 +107,23 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
   }
 
   requireThat(directory.epoch === epoch, 409);
+  if (batch.review) {
+    const { review } = batch;
+    const items = new Set(revisions.map((r) => r.item));
+    requireThat(review.epoch === epoch && review.audience === (await audience(directory, items)), 412);
+    if (review.through !== undefined) requireThat(review.through === directory.head, 412);
+    // Validate inside the same vault lock as the insert, after idempotency.
+    // Conflicting ordinary offline writes still branch, a restore must stop.
+    const heads = await s.tx.rows<{ id: string; item: string }>(
+      'SELECT id,item FROM vault_revisions WHERE vault=$1 AND is_head AND item=ANY($2::uuid[])',
+      id,
+      [...items],
+    );
+    const expected = new Map<string, string[]>();
+    for (const item of items) expected.set(item, []);
+    for (const row of heads) expected.get(row.item)!.push(row.id);
+    for (const r of revisions) requireThat(exactSet(new Set(expected.get(r.item)), r.parents), 412);
+  }
   for (const revision of revisions) {
     requireThat(revision.item !== id || s.actor === directory.owner, 403);
     const applicable = directory.members.filter((m) => !m.item || m.item === revision.item);
@@ -126,17 +147,19 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
          recorded=GREATEST(clock_timestamp()::timestamptz(3), recorded + interval '1 millisecond')
        WHERE id=$1 RETURNING head,recorded
      )
-     INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest)
-     SELECT $1,head,$2,$3,$4,recorded,$5,$6 FROM tick RETURNING seq::float8,recorded`,
+     INSERT INTO vault_commits (vault,seq,id,actor,device,recorded,created,digest,review)
+     SELECT $1,head,$2,$3,$4,recorded,$5,$6,$7::jsonb FROM tick RETURNING seq::float8,recorded`,
     id,
     batch.id,
     s.actor,
     s.device,
     batch.created,
     digest,
+    batch.review ? JSON.stringify(batch.review) : null,
   );
   requireThat(inserted, 409);
   const { seq } = inserted;
+  directory.head = seq;
   const parents = revisions.flatMap((r) => r.parents);
   if (parents.length)
     await s.tx.rows(
@@ -145,10 +168,10 @@ async function append(s: Session, directory: Directory, epoch: number, batch: Ba
       parents,
     );
   await s.tx.rows(
-    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext,chunks)
+    `INSERT INTO vault_revisions (vault,id,seq,ordinal,item,parents,restored_from,ciphertext,file_version,chunks)
      SELECT $1,(r->>'id')::uuid,$2,ord,(r->>'item')::uuid,
        ARRAY(SELECT jsonb_array_elements_text(r->'parents')::uuid),
-       (r->>'restoredFrom')::uuid,r->>'ciphertext',
+       (r->>'restoredFrom')::uuid,r->>'ciphertext',(r->>'fileVersion')::uuid,
        CASE WHEN r ? 'chunks' THEN ARRAY(SELECT jsonb_array_elements_text(r->'chunks')) END
      FROM jsonb_array_elements($3::jsonb) WITH ORDINALITY AS incoming(r,ord)`,
     id,
@@ -182,7 +205,7 @@ export async function membership(
 ) {
   const v = await lockVault(s, id);
   requireThat(v.owner === s.actor && recipient !== v.owner, 403);
-  requireThat(item !== id, 403);
+  requireThat(item !== id && id !== v.owner, 403);
   requireThat(epoch === v.epoch, 409);
   const removed =
     !emergency &&
@@ -197,6 +220,7 @@ export async function membership(
     requireThat(grant.head === v.head, 409);
     const { member, boxes } = grant;
     requireThat(member.emergency === emergency, 403);
+    requireThat(domainOf(v.owner) === domainOf(recipient), 403);
     const registered = await person(s.tx, recipient);
     requireThat(registered.publicKey === member.publicKey && registered.signingKey === member.signingKey, 409);
     requireThat(member.proof, 403);

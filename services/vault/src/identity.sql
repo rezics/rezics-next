@@ -1,6 +1,7 @@
 CREATE TABLE IF NOT EXISTS vault_pairing (
     ticket text PRIMARY KEY,
     device uuid NOT NULL,
+    domain text NOT NULL CHECK (domain IN ('managed','independent')),
     installation text NOT NULL,
     handoff uuid UNIQUE,
     handoff_deadline timestamptz,
@@ -15,7 +16,9 @@ CREATE TABLE IF NOT EXISTS vault_sessions (
     digest text PRIMARY KEY,
     delegation uuid,
     issued timestamptz NOT NULL DEFAULT now(),
+    released timestamptz,
     device uuid NOT NULL,
+    domain text NOT NULL CHECK (domain IN ('managed','independent')),
     installation text NOT NULL,
     handoff uuid UNIQUE,
     handoff_deadline timestamptz,

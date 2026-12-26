@@ -175,6 +175,8 @@ over existing objects or copy an earlier dbmate ledger. Use the same migration j
 Keep older consumers working through the rollback window. Ship Account API before dependent Account
 pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
 Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.
+Preserve the separately generated VAULT_RECOVERY_KEY and VAULT_AUTHORITY_KEY in vault-sync.env
+only. Back up each independently of PostgreSQL. See [hosted key custody](../../services/vault/identity.md#profile-authority).
 Never publish this listener or permit direct requests from browsers.
 
 ### Initial split of an Account-only deployment

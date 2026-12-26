@@ -1,9 +1,9 @@
 import { searchPrefixes } from './references';
 import type { Entry, State, View } from '@rezics/vault';
+import { passwordItem, folderPath, itemFolder, organization } from '@rezics/vault/view';
 import { group, itemAudience, writable } from './model';
 import { loginFields, origin } from './site-origin';
 import { blocked } from './site-exceptions';
-import { folderPath } from './folders';
 
 export type Login = ReturnType<typeof logins>[number];
 
@@ -29,7 +29,7 @@ function granted(view: View, profile: string, item: string) {
 }
 
 function currentLogin(row: Entry) {
-  return !row.deleted && !row.redacted && !row.destroyed && !row.invalid && row.value.kind === 'login';
+  return !row.deleted && !row.redacted && !row.destroyed && !row.invalid && passwordItem(row.value);
 }
 
 // A conflict belongs to the manual library. Keep its summary distinct from
@@ -61,7 +61,7 @@ export function siteConflicts(state: State, site: string) {
           vault: view.directory.id,
           name: view.name,
           item,
-          title: [...new Set(rows.map((row) => row.value.title))].join(' / '),
+          title: [...new Set(rows.map((row) => row.title))].join(' / '),
           ambiguous: state.vaults.some((other) => other !== view && other.name === view.name),
           otherSites: rows.length !== readable.length,
           usernames: [...new Set(rows.flatMap((row) => (row.value.username ? [row.value.username] : [])))],
@@ -80,6 +80,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
   const names = new Map<string, Set<string>>();
   const matches = state.vaults.flatMap((view) => {
     const groups = group(view.heads);
+    const org = organization(view);
     return Array.from(groups.values()).flatMap((versions) => {
       const current = versions[0];
       if (
@@ -92,13 +93,30 @@ function siteEntries(state: State, site: string, deleted: boolean) {
         current.invalid
       )
         return [];
-      const { kind, title, url, folder } = current.value;
-      if (kind !== 'login') return [];
+      const { title, url } = current.value;
+      if (!passwordItem(current.value)) return [];
+      if (current.value.account) {
+        const account = groups.get(current.value.account);
+        const root = account?.[0];
+        if (
+          account &&
+          (account.length !== 1 ||
+            !root ||
+            root.deleted ||
+            root.invalid ||
+            root.redacted ||
+            root.destroyed ||
+            root.value.kind !== 'login' ||
+            root.value.username !== current.value.username ||
+            origin(root.value.url) !== origin(url))
+        )
+          return [];
+      }
       // A trash summary can identify an account without a recoverable password.
       const { username, hasSecret, site: address } = loginFields(url, current.value.username, current.hasSecret);
       if (!username || (!deleted && !hasSecret) || address !== site) return [];
-      const path = folderPath(groups, folder)
-        .map((row) => row.value.title)
+      const path = folderPath(org, itemFolder(org, current))
+        .map((row) => row.title)
         .join(' / ');
       const audience = itemAudience(view, profile, current.item);
       const readOnly = !!state.delegation || !writable(view, profile, current.item);
@@ -114,6 +132,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
           id: JSON.stringify([current.id, current.item, view.directory.epoch, audience.key, label]),
           deleted,
           item: current.item,
+          account: current.value.account,
           epoch: view.directory.epoch,
           title,
           username,
@@ -126,6 +145,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
           prior: current.parents.length === 1 ? current.parents[0] : undefined,
           recorded: current.moment?.recorded,
           revision: current.id,
+          versionStart: current.versionStart ?? current.id,
           vaultId: view.directory.id,
           vault: view.name,
         },
@@ -157,7 +177,7 @@ export function matchesLogin(
     !entry.redacted &&
     !entry.destroyed &&
     !entry.invalid &&
-    entry.value.kind === 'login' &&
+    passwordItem(entry.value) &&
     !!entry.value.secret &&
     entry.value.username === login.username &&
     origin(entry.value.url) === site

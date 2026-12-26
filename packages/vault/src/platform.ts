@@ -18,7 +18,8 @@ function custody(execute: Execute): Custody {
     return response.then((text) => JSON.parse(text) as T);
   }
   return {
-    create: (id, password) => call('create', { id, protectionId: crypto.randomUUID(), password }),
+    managed: (owner, content, authority) => call('managed', { owner, content, authority }),
+    create: (password) => call('create', { protectionId: crypto.randomUUID(), password }),
     wrapLocal: (installation, key) => call('wrapLocal', { installation, key }),
     openLocal: (owner, installation, key, sealed, confirm) =>
       call('openLocal', { owner, installation, key, sealed, confirm }),
@@ -109,10 +110,10 @@ function range(prefix: string, after?: string, reverse?: boolean) {
   return IDBKeyRange.bound(lower, upper, exclusive, true);
 }
 
-async function browserStore(): Promise<Persistence> {
+async function browserStore(name: string): Promise<Persistence> {
   const records = 'records';
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const open = indexedDB.open('rezics-vault', 1);
+    const open = indexedDB.open('rezics-vault' + name, 1);
     open.onupgradeneeded = () => open.result.createObjectStore(records);
     open.onerror = () => reject(open.error);
     open.onsuccess = () => resolve(open.result);
@@ -159,9 +160,10 @@ async function browserStore(): Promise<Persistence> {
 
   // Numeric IDB key 0 is reserved for the storage choice. Concurrent first
   // opens share the first committed choice. Never fall back after an I/O error.
-  const sqlite = workerBridge<StorageRequest>(
+  const storage = workerBridge<{ query: StorageRequest; name: string }>(
     () => new Worker(new URL('./sqlite-worker.ts', import.meta.url), { type: 'module' }),
   );
+  const sqlite = <T>(query: StorageRequest) => storage<T>({ query, name });
   let backend = await transaction<string | null>(0, 'readonly', (value, _, done) => done(value));
   if (backend === null) {
     const candidate = (await sqlite<boolean>({ action: 'initialize' })) ? 'sqlite' : 'indexeddb';
@@ -233,22 +235,39 @@ async function native<T>(command: string, args: Record<string, unknown> = {}): P
   }
 }
 
-export async function platform(): Promise<Platform> {
-  if (!isTauri()) {
+export type ProviderCommand = <T>(command: string, args?: Record<string, unknown>) => Promise<T>;
+const selection = 'rezics-vault-selection';
+export async function selectedScope() {
+  if (isTauri()) return native<string>('vault_scope');
+  try {
+    return localStorage.getItem(selection) ?? (location.protocol === 'chrome-extension:' ? 'm' : null);
+  } catch {
+    return null;
+  }
+}
+export async function selectScope(scope: string) {
+  if (isTauri()) return native<void>('vault_select', { scope });
+  localStorage.setItem(selection, scope);
+}
+export async function platform(scope = '', command?: ProviderCommand): Promise<Platform> {
+  if (!/^[a-z0-9-]{0,80}$/.test(scope)) throw Error('Invalid Vault selection.');
+  if (!command && !isTauri()) {
     // Argon2 runs off the UI thread. Each tab has an independent session.
     const request = workerBridge<string>(() => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }));
-    return { ...(await browserStore()), ...custody(request) };
+    return { ...(await browserStore(scope ? '-' + scope : '')), ...custody(request) };
   }
-  const core = custody((request) => native('vault_request', { request }));
+  const transport = command ?? native;
+  const core = custody((request) => transport('vault_request', { request }));
   await core.lock();
   return {
+    openDeviceKey: command && ((id: string) => command<string>('vault_device_key', { id })),
     ...persistence((query) => {
       if (query.action === 'swap') {
         const { expected, next, remove, clearPrefixes } = query;
-        return native('vault_swap', { expected, ...next, remove, clearPrefixes });
+        return transport('vault_swap', { expected, ...next, remove, clearPrefixes });
       }
       const { action, ...args } = query;
-      return native('vault_' + action, args);
+      return transport('vault_' + action, args);
     }),
     ...core,
   };

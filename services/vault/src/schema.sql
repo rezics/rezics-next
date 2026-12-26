@@ -1,13 +1,33 @@
 -- PostgreSQL 15+. Use a dedicated database.
 CREATE TABLE IF NOT EXISTS vault_profiles (
     id uuid PRIMARY KEY,
-    account text UNIQUE NOT NULL,
+    account text NOT NULL,
+    domain text NOT NULL CHECK (domain IN ('managed','independent')),
+    UNIQUE (account, domain),
+    CHECK ((domain='managed') = (substr(id::text,15,1)='8')),
     public_key text NOT NULL,
     signing_key text NOT NULL,
     protection_id uuid NOT NULL,
     wrapped_key text,
-    recovery text NOT NULL,
-    recovery_verifier text NOT NULL
+    recovery text,
+    recovery_verifier text,
+    CHECK ((domain='managed' AND wrapped_key IS NULL AND recovery IS NULL AND recovery_verifier IS NULL)
+        OR (domain='independent' AND recovery IS NOT NULL AND recovery_verifier IS NOT NULL)),
+    UNIQUE (id,domain)
+);
+-- Offline recovery custody and online signing custody use separate wrapping keys.
+CREATE TABLE IF NOT EXISTS vault_managed_keys (
+    profile uuid PRIMARY KEY,
+    domain text NOT NULL DEFAULT 'managed' CHECK (domain='managed'),
+    FOREIGN KEY (profile,domain) REFERENCES vault_profiles (id,domain),
+    content bytea NOT NULL,
+    authority bytea NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vault_managed_releases (
+    seq bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    profile uuid NOT NULL REFERENCES vault_managed_keys,
+    device uuid NOT NULL,
+    recorded timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE TABLE IF NOT EXISTS vault_devices (
     installation text NOT NULL,
@@ -90,6 +110,7 @@ CREATE TABLE IF NOT EXISTS vault_commits (
     device uuid NOT NULL,
     recorded timestamptz NOT NULL,
     created timestamptz NOT NULL,
+    review jsonb,
     digest bytea NOT NULL,
     PRIMARY KEY (vault, seq),
     UNIQUE (vault, id)
@@ -103,7 +124,10 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
     parents uuid[] NOT NULL,
     restored_from uuid,
     ciphertext text,
+    file_version uuid,
     chunks text[],
+    CHECK ((file_version IS NULL) = (chunks IS NULL)),
+    CHECK (file_version IS NULL OR (ciphertext IS NOT NULL AND cardinality(chunks)>0)),
     is_head boolean NOT NULL DEFAULT true,
     PRIMARY KEY (vault, id),
     FOREIGN KEY (vault, seq) REFERENCES vault_commits ON DELETE CASCADE
@@ -111,6 +135,8 @@ CREATE TABLE IF NOT EXISTS vault_revisions (
 CREATE UNIQUE INDEX IF NOT EXISTS vault_changes ON vault_revisions (vault, seq, ordinal);
 CREATE INDEX IF NOT EXISTS vault_items ON vault_revisions (vault, item);
 CREATE INDEX IF NOT EXISTS vault_heads ON vault_revisions (vault, item) WHERE is_head;
+CREATE INDEX IF NOT EXISTS vault_file_references ON vault_revisions (vault, file_version)
+    WHERE file_version IS NOT NULL;
 -- A private staging object becomes visible in the transaction that commits the revision.
 -- Different writers cannot supply or replace one another's uncommitted parts.
 CREATE TABLE IF NOT EXISTS vault_objects (

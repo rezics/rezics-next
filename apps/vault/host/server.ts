@@ -1,5 +1,6 @@
 /** Official hosted entry point. The offline app and self-hosted Sync need no REZICS deployment. */
 import { join } from 'node:path';
+import { vaultId } from '@rezics/browser-contract/workspace';
 import * as oidc from 'openid-client';
 import { pairingPage, accessPage, accountPage } from './pairing.tsx';
 
@@ -73,7 +74,15 @@ const denied = () => new Response(null, { status: 403, headers });
 
 // One process. Restarts require sign-in again, never device re-enrollment.
 // Evict the oldest ephemeral records rather than retaining abandoned login attempts.
-type Login = { verifier: string; nonce: string; state: string; pair: boolean; manage: boolean; handoff?: string };
+type Login = {
+  verifier: string;
+  nonce: string;
+  state: string;
+  pair: boolean;
+  manage: boolean;
+  handoff?: string;
+  browserAccount?: string;
+};
 type Session = {
   account: string;
   csrf: string;
@@ -111,8 +120,10 @@ function records<T>(name: string, seconds: number) {
   };
 }
 const logins = records<Login>('login', 600);
+const browserLogins = records<Login>('browser-login', 120);
 const sessions = records<Session>('session', 900);
 const signedOut = '__Host-vault-signed-out';
+const loggedOut = (request: Request) => new Bun.CookieMap(request.headers.get('cookie') ?? '').get(signedOut) === '1';
 
 function rememberLogout(response: Response, value: boolean) {
   // A preference only. Visiting Vault again must not silently undo a deliberate sign-out.
@@ -122,7 +133,7 @@ function rememberLogout(response: Response, value: boolean) {
   );
 }
 
-async function login(pair: boolean, choose: boolean, manage = false, handoff?: string) {
+async function login(pair: boolean, choose: boolean, manage = false, handoff?: string, browserAccount?: string) {
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
   const nonce = oidc.randomNonce();
@@ -140,7 +151,16 @@ async function login(pair: boolean, choose: boolean, manage = false, handoff?: s
     url.pathname = '/login';
     url.searchParams.set('prompt', 'select_account');
   }
-  return logins.set(redirect(url.href), { verifier, state, nonce, pair, manage, handoff });
+  if (browserAccount) url.searchParams.set('prompt', 'none');
+  return (browserAccount ? browserLogins : logins).set(redirect(url.href), {
+    verifier,
+    state,
+    nonce,
+    pair,
+    manage,
+    handoff,
+    browserAccount,
+  });
 }
 
 function post(url: string, token: string, data: object) {
@@ -171,9 +191,10 @@ async function live(account: string, session: string) {
 
 async function complete(request: Request, query: string) {
   // A late redirect must not consume another attempt or replace a signed-in browser.
-  if (sessions.read(request) || logins.read(request)?.state !== new URLSearchParams(query).get('state'))
-    return accessPage(400);
-  const pending = logins.read(request, true);
+  const state = new URLSearchParams(query).get('state');
+  const attempts = browserLogins.read(request)?.state === state ? browserLogins : logins;
+  if (sessions.read(request) || attempts.read(request)?.state !== state) return accessPage(400);
+  const pending = attempts.read(request, true);
   if (!pending) return accessPage(400);
   let account: string | undefined;
   let sid: unknown;
@@ -191,19 +212,22 @@ async function complete(request: Request, query: string) {
     return accessPage(400);
   }
   if (!account || typeof sid !== 'string' || !sid || sid.length > 256) return accessPage(400);
+  if (pending.browserAccount && (account !== pending.browserAccount || loggedOut(request))) return denied();
   const [current, valid] = await Promise.all([generation(account), live(account, sid)]);
   if (!valid) return accessPage(400, pending.pair);
   if (!current) return accessPage(403, pending.pair);
   const session = { account, session: sid, generation: current, csrf: oidc.randomState() };
   const response = sessions.set(
     redirect(
-      pending.handoff
-        ? '/#handoff=' + pending.handoff
-        : pending.pair
-          ? '/auth/vault'
-          : pending.manage
-            ? '/auth/account'
-            : '/',
+      pending.browserAccount
+        ? '/auth/session'
+        : pending.handoff
+          ? '/#handoff=' + pending.handoff
+          : pending.pair
+            ? '/auth/vault'
+            : pending.manage
+              ? '/auth/account'
+              : '/',
     ),
     session,
   );
@@ -216,13 +240,19 @@ function approval({ account, session, generation }: Session) {
 }
 
 async function submit(request: Request, session: Session, path: string, resumePair: boolean) {
+  const origin = request.headers.get('origin');
+  const bundled =
+    origin === 'chrome-extension://' + vaultId &&
+    path === '/auth/vault' &&
+    request.headers.get('accept') === 'application/json';
   if (
-    request.headers.get('origin') !== website ||
+    (origin !== website && !bundled) ||
     request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
   )
     return denied();
   const values = new URLSearchParams(await request.text());
   if (
+    (bundled && (values.getAll('account').length !== 1 || values.get('account') !== session.account)) ||
     values.getAll('csrf_token').length !== 1 ||
     values.get('csrf_token') !== session.csrf ||
     sessions.read(request) !== session ||
@@ -317,6 +347,22 @@ export async function handle(request: Request) {
   const confirmed = path === '/auth/vault/confirmed';
   const pairing = path === '/auth/vault' || confirmed;
   const viewer = path === '/auth/session';
+  // The bundled browser may have a live Account cookie after this site's
+  // shorter session has expired. Reuse OIDC and keep approval a separate POST.
+  if (viewer && request.method === 'POST') {
+    if (
+      request.headers.get('origin') !== 'chrome-extension://' + vaultId ||
+      loggedOut(request) ||
+      request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded'
+    )
+      return denied();
+    const form = new URLSearchParams(await request.text());
+    const subject = form.get('account');
+    if (!subject || subject.length > 256 || form.size !== 1) return denied();
+    const current = sessions.read(request);
+    if (current) return current.account === subject && !current.closing ? redirect('/auth/session') : denied();
+    return login(false, false, false, undefined, subject);
+  }
   const choose = path === '/auth/switch';
   const account = path === '/auth/account';
   const logout = path === '/auth/sign-out';
@@ -342,8 +388,7 @@ export async function handle(request: Request) {
     if (request.method === 'POST') return accessPage(400);
     if (choose) return login(resumePair, true);
     if (!shell && !pairing && !account) return denied();
-    if (new Bun.CookieMap(request.headers.get('cookie') ?? '').get(signedOut) === '1')
-      return accountPage(issuer, undefined, pairing);
+    if (loggedOut(request)) return accountPage(issuer, undefined, pairing);
     return login(pairing, false, account);
   }
   // Sign-out can still disconnect a login when Access or Account is unavailable.

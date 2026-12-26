@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Store, fresh, log, root, position } from '../src/storage';
+import { chunkKey } from '../src/objects';
 import { storage } from './memory';
 
 const actor = crypto.randomUUID(),
@@ -71,4 +72,41 @@ test('interrupted epoch rescan cannot replace live rows or overwrite a competing
   expect(await final.reader().batch(pending, 1)).toEqual(edit);
   expect(await final.reader().batch(r.commits, 2)).toEqual(last);
   expect(blocks.has(root(commits) + 'b/' + position(1))).toBe(false);
+});
+
+test('disconnect drops the incoming file references without removing a retained version of the same file', async () => {
+  const { host, blocks } = storage();
+  const store = new Store(host);
+  const commits = log();
+  const file = (fileVersion: string) => ({
+    id: crypto.randomUUID(),
+    item: crypto.randomUUID(),
+    parents: [],
+    ciphertext: 'sealed',
+    keys: [],
+    fileVersion,
+    chunks: ['checksum'],
+  });
+  const a = file(crypto.randomUUID());
+  const b = file(crypto.randomUUID());
+  const kept = chunkKey(vault, a.fileVersion, 0);
+  const dropped = chunkKey(vault, b.fileVersion, 0);
+  await store.chunk(store.state, kept, 'live');
+  await store.reader().append(commits, [{ ...original, revisions: [a] }]);
+  const live = { directory, commits, pending: log(), cursor: 3, published: true };
+  await store.put(store.state, { ...store.state, server: 'https://sync.example.org', replicas: [live] });
+  await store.chunk(store.state, dropped, 'download');
+  const edit = {
+    ...original,
+    id: crypto.randomUUID(),
+    seq: 4,
+    revisions: [{ ...a, id: crypto.randomUUID(), parents: [a.id] }, b],
+  };
+  await store.checkpoint(store.state, { ...live }, { epoch: 1, next: 4, head: 5, commits: [edit] });
+  await store.put(store.state, { ...store.state, server: undefined });
+  expect(blocks.get(kept)).toBe('live');
+  expect(blocks.has(dropped)).toBe(false);
+  expect([...blocks.keys()].filter((k) => k.startsWith(root(commits) + 'o/'))).toEqual([
+    root(commits) + 'o/' + a.fileVersion + '/' + position(1),
+  ]);
 });

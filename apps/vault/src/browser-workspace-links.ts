@@ -18,14 +18,14 @@ import {
 // Private, device-local consent. Keep identifiers in Vault. The workspace
 // sees only a random handle. No decrypted note or account name is persisted here.
 const prefix = 'rezics.workspace.link.';
-type Link = { vault: string; item: string; binding: string; revision: string | null; head: number };
+type Link = { device: string; vault: string; item: string; binding: string; revision: string | null; head: number };
 
 function links() {
   return Object.keys(localStorage).filter((key) => key.startsWith(prefix) && validHandle(key.slice(prefix.length)));
 }
 
-export function forgetWorkspaceLinks() {
-  if (browserClient) for (const key of links()) localStorage.removeItem(key);
+export function forgetWorkspaceLinks(device: string) {
+  if (browserClient) for (const key of links()) if (read(key)?.device === device) localStorage.removeItem(key);
 }
 
 function read(key: string) {
@@ -91,6 +91,7 @@ export async function startFollowing(
   const link = crypto.randomUUID();
   const key = prefix + link;
   const consent: Link = {
+    device: state.device,
     vault,
     item,
     revision,

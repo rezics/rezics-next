@@ -29,12 +29,12 @@ export const InterruptedSetup: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: text.deviceLock }));
     await userEvent.click(await canvas.findByRole('button', { name: text.kept }));
-    const field = await canvas.findByLabelText(text.lastFour);
+    const field = await canvas.findByLabelText('Full recovery code');
     await userEvent.type(field, 'oops');
     await userEvent.click(canvas.getByRole('button', { name: text.confirmRecovery }));
     await canvas.findByRole('alert');
     await expect(canvas.queryByRole('button', { name: text.localCopy })).not.toBeInTheDocument();
-    await userEvent.keyboard(sampleRecovery.slice(-4));
+    await userEvent.keyboard(sampleRecovery);
     await userEvent.keyboard('{Enter}');
     await canvas.findByRole('button', { name: text.localCopy });
   },

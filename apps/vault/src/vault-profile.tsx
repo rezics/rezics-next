@@ -6,6 +6,7 @@ import type { State } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Label } from '@rezics/ui/shadcn/label';
+import { ProtectionSwitch } from './protection';
 import { syncLabel, text } from './messages';
 import { Failure, Field, Prompt, useClient, useTask, Value } from './ui';
 
@@ -17,7 +18,7 @@ export function ProfileIdentity({ state }: { state: State }) {
   return (
     <span className="grid min-w-0 gap-1 text-sm text-muted-foreground wrap-anywhere">
       <span>
-        {state.delegation ? 'Delegated profile' : 'Vault profile'} ·{' '}
+        {state.delegation ? 'Delegated profile' : state.managed ? 'Account recovery' : 'Independent profile'} ·{' '}
         {state.profileName ? (
           <bdi className="font-semibold text-foreground">{state.profileName}</bdi>
         ) : (
@@ -153,8 +154,7 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
           {state.server && <Value label="Sync server" value={state.server} />}
         </div>
         <div className="grid gap-2 text-sm">
-          <h3 className="font-semibold">Use another profile</h3>
-          <p>Changing accounts keeps this Vault here. To switch Vaults, use another browser profile or installation.</p>
+          <ProtectionSwitch state={state} />
           {!isTauri() && (
             <p>Locking clears unsaved edits in all Vault tabs in this browser profile. Unlock each tab separately.</p>
           )}
@@ -181,7 +181,13 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
 
 export function VaultProfile({ state, settings }: { state: State; settings: () => void }) {
   const [open, setOpen] = useState(false);
-  const label = state.profileName || 'Profile ' + shortId(state);
+  const label =
+    state.profileName ||
+    (state.managed
+      ? 'Account vaults'
+      : state.selection === 'independent'
+        ? 'Independent vaults'
+        : 'Profile ' + shortId(state));
   return (
     <>
       <Button

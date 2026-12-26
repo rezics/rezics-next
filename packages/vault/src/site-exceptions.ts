@@ -2,7 +2,7 @@ import type { Platform } from './ports';
 import type { Disk } from './storage';
 
 function context(disk: Disk) {
-  return JSON.stringify(['rezics-vault-site-exceptions-v1', disk.profile!.id, disk.device]);
+  return JSON.stringify(['rezics-vault-site-exceptions-v1', disk.profile!.id, disk.copyId]);
 }
 
 function valid(value: unknown): value is string {

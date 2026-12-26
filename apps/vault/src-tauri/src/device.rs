@@ -46,10 +46,18 @@ pub async fn vault_device_key(
     scope: String,
     create: bool,
 ) -> Response<String> {
-    if !valid(&id) || !matches!(scope.as_str(), "approval" | "profile") {
+    if !valid(&id) {
         return Err(UNAVAILABLE);
     }
-    let action = if create { "create" } else { "open" };
+    let (action, scope) = match (scope.as_str(), create) {
+        // The native picker can open this binding after system verification.
+        // Preparing it never invokes a prompt or enrolls a new authenticator.
+        ("account", true) if cfg!(any(target_vendor = "apple", target_os = "android")) => {
+            ("prepare", "profile")
+        }
+        (scope @ ("profile" | "approval"), _) => (if create { "create" } else { "open" }, scope),
+        _ => return Err(UNAVAILABLE),
+    };
     let value = operation(app, json!({ "action": action, "id": id, "scope": scope })).await?;
     value["key"].as_str().map(str::to_owned).ok_or(UNAVAILABLE)
 }

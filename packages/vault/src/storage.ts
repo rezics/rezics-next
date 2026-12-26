@@ -17,10 +17,16 @@ export type Replica = {
   pending: Log;
 };
 export type Disk = {
-  version: 2;
+  version: 3;
+  // Local-only records survive a revoked sync device. Import and removal
+  // allocate a new copy ID, independent of the session-bearing device ID.
+  copyId: string;
   profile?: Profile;
+  archivePassword?: string;
   device: string;
   profileName?: string;
+  // Public key pinned on the creating installation. Never restored from a server directory.
+  organizationKey?: string;
   siteExceptions?: string;
   siteBlock?: import('./client').State['siteBlock'];
   deviceLock?: import('./device-lock').DeviceLock;
@@ -35,7 +41,12 @@ export type Disk = {
   lastSync?: string;
   passwordChange?: { base: string; review?: string; syncedDeviceOnly?: boolean };
 };
-export const fresh = (): Disk => ({ version: 2, device: crypto.randomUUID(), replicas: [] });
+export const fresh = (): Disk => ({
+  version: 3,
+  copyId: crypto.randomUUID(),
+  device: crypto.randomUUID(),
+  replicas: [],
+});
 export type Download = { directory: Directory; base: number; cursor: number; commits: Log };
 type Header = {
   stamp: string;
@@ -64,6 +75,16 @@ function logs({ disk, incoming, retired }: Header) {
   ];
 }
 
+function objectReferences(l: Log, batch: Batch, at: string) {
+  const keys: string[] = [];
+  for (const version of new Set(batch.revisions.map((rev) => rev.fileVersion))) {
+    if (!version) continue;
+    if (!identifier(version)) throw incomplete();
+    keys.push(root(l) + 'o/' + version + '/' + at);
+  }
+  return keys;
+}
+
 function records(l: Log, batches: Batch[]): Rows {
   const prefix = root(l);
   const rows: Rows = [];
@@ -71,7 +92,8 @@ function records(l: Log, batches: Batch[]): Rows {
   for (const b of batches) {
     if (!identifier(b.id)) throw incomplete();
     rows.push([prefix + 'b/' + position(++n), JSON.stringify(b)], [prefix + 'q/' + b.id, String(n)]);
-    for (const rev of b.revisions) if (rev.chunks?.length) rows.push([prefix + 'o/' + rev.id, String(n)]);
+    // Keep the earlier reference even while an incoming suffix is invisible.
+    for (const key of objectReferences(l, b, position(n))) rows.push([key, String(n)]);
   }
   return rows;
 }
@@ -173,7 +195,13 @@ export class Store {
     const header: Header = raw
       ? JSON.parse(raw)
       : { stamp: crypto.randomUUID(), disk: fresh(), incoming: [], retired: [], staging: [], chunks: 0 };
-    if (!header.stamp || header.disk?.version !== 2) throw incomplete();
+    if (
+      !header.stamp ||
+      header.disk?.version !== 3 ||
+      !identifier(header.disk.copyId) ||
+      !identifier(header.disk.device)
+    )
+      throw incomplete();
     const sizes = new Map<string, number>();
     for (const l of logs(header)) {
       if (!identifier(l.key) || !Number.isSafeInteger(l.length) || l.length < 0) throw incomplete();
@@ -283,8 +311,13 @@ export class Store {
       for (const part of [...header.incoming, ...header.retired]) add(part.directory.id, part.commits);
       return refs;
     };
-    const keep = references(next),
-      newRows = new Map(rows);
+    const keep = references(next);
+    const added = new Map<string, number>();
+    for (const [key, ordinal] of rows) {
+      if (!key.includes('/o/')) continue;
+      const prefix = key.slice(0, key.lastIndexOf('/') + 1);
+      added.set(prefix, Math.min(added.get(prefix) ?? Infinity, Number(ordinal)));
+    }
     const seen = new Set<string>();
     const consider = async (vault: string, revision: string) => {
       const key = 'c/o/' + vault + '/' + revision + '/';
@@ -292,8 +325,10 @@ export class Store {
       seen.add(key);
       for (const ref of keep.values()) {
         if (ref.vault !== vault) continue;
-        const k = root(ref.log) + 'o/' + revision;
-        const n = Number(newRows.get(k) ?? (await reader.get(k)));
+        const k = root(ref.log) + 'o/' + revision + '/';
+        if ((added.get(k) ?? Infinity) <= ref.log.length) return;
+        const [first] = await this.host.scan(reader.manifest, k, '', 1);
+        const n = Number(first?.[1]);
         if (n > 0 && n <= ref.log.length) return;
       }
       next.chunks -= await this.host.count(reader.manifest, key);
@@ -303,7 +338,7 @@ export class Store {
       const retained = keep.get(log.key)?.log.length ?? 0;
       if (retained >= log.length) continue;
       for await (const [key, ordinal] of reader.scan(root(log) + 'o/')) {
-        if (Number(ordinal) > retained) await consider(vault, key.split('/').at(-1)!);
+        if (Number(ordinal) > retained) await consider(vault, key.split('/').at(-2)!);
       }
     }
     for await (const [key] of reader.scan('c/tmp/')) {
@@ -312,7 +347,7 @@ export class Store {
       remove.push(key);
     }
   }
-  put(previous: Disk, next: Disk, synced = false, append?: Append, codes?: LocalCodes) {
+  put(previous: Disk, next: Disk, synced = false, append?: Append | Append[], codes?: LocalCodes) {
     return this.serial(async () => {
       for (let attempt = 0; attempt < 2; attempt++) {
         if (this.state !== previous) throw new ExternalChange();
@@ -344,17 +379,19 @@ export class Store {
         const keep = new Map(logs(header).map((l) => [l.key, l]));
         const clear: string[] = [],
           remove: string[] = [];
-        const rows = append ? records(append.log, append.batches) : [];
+        const appends = append ? [append].flat() : [];
+        const rows = appends.flatMap((a) => records(a.log, a.batches));
         // These are canonical installation records, outside both log namespaces.
         if (codes?.rows) rows.push(...codes.rows);
         if (codes?.remove) remove.push(...codes.remove);
         const retained = new Set([...next.replicas, ...(next.unsent ?? [])].map((r) => r.directory.id));
         for (const { directory } of [...previous.replicas, ...(previous.unsent ?? [])])
           if (!retained.has(directory.id)) clear.push('c/t/' + directory.id + '/');
-        if (append?.index) {
-          rows.push(...append.index.rows);
-          remove.push(...append.index.remove);
-        }
+        for (const a of appends)
+          if (a.index) {
+            rows.push(...a.index.rows);
+            remove.push(...a.index.remove);
+          }
         if (!next.profile && previous.profile) {
           clear.push('');
           header.chunks = 0;
@@ -368,7 +405,7 @@ export class Store {
             if (!l || l.length >= part.commits.length) continue;
             for await (const [k, v] of this.reader().scan(root(l) + 'b/', root(l) + 'b/' + position(l.length))) {
               const b = JSON.parse(v) as Batch;
-              remove.push(k, root(l) + 'q/' + b.id, ...b.revisions.map((rev) => root(l) + 'o/' + rev.id));
+              remove.push(k, root(l) + 'q/' + b.id, ...objectReferences(l, b, k.slice(k.lastIndexOf('/') + 1)));
             }
           }
         }

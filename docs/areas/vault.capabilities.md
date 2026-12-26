@@ -4,7 +4,41 @@
 These checks qualify an isolated private candidate with synthetic data. They do not contact a
 deployed REZICS account, a hosted storage provider or a production database.
 
-## Passwordless access
+## Account access and independent protection
+
+Use a fresh database and v3 clients. All prior receipts below are specific to their named
+revisions. New storage, Account release, device verification, provider and restore paths require
+qualification before distributing a candidate. The synthetic Storybook scenarios demonstrate
+interaction only.
+
+1. Open hosted Web with a current grant. Save to Personal without another credential. On
+   another installation recover the same profile through Account. Exercise simultaneous first
+   opens, an interrupted key release, a replay, a different browser subject, a denied Account
+   review and sign-out with multiple devices.
+2. Under the same account create an independent profile. Verify that account recovery alone,
+   managed recipient keys and an export from the other domain cannot open it. Test the
+   independent recovery code, cold offline reopen, isolated queues, switching and revocation.
+3. On supported native devices disconnect with and without explicit offline enrollment.
+   Observe the temporary screen-lock option disappear only in the first case. Check revocation
+   after reconnect and verify that an unavailable hardware store leaves sign-in working.
+4. [Qualify website credentials](../../apps/vault/PROVIDERS.md#qualification) with signed
+   clients and two devices. Check the relying party’s result independently of the picker.
+
+## Credential history and organization
+
+Save a login with a password and authenticator, add a passkey, then share only the password.
+Inspect the recipient's directory, history and exported copy for accidental sibling access.
+Organize a read-only share privately. Change two unrelated tags offline and create a competing
+move. Repair the location without losing either membership or generating a password revision.
+
+Rotate the password and change the account notes many times. The prior password should be one
+step away. Preview a notes-only restore, add a new recipient before submission, then add one
+while a second restore is offline. Inspect blocked edits, re-review recipients and confirm the
+new notes revision retained the current file, password and passkey. Compare a date between
+commits, undo one operation and recover a group from Trash. No method deleted in a different
+operation, retired passkey, consumed code or erased file may reappear.
+
+## Independent device access
 
 Check first creation, returning autofill, offline relaunch, explicit lock, sign-out and account switch.
 Approve one laptop for Account alone and one for Vault. Verify no self-promotion, no transfer after
@@ -14,7 +48,7 @@ Check native platform protection separately from Web PRF and unsupported-client 
 
 ## Indexed storage and Authenticator
 
-The indexed client, chunk protocol and v2 portable archive require new qualification. Earlier
+The indexed client, chunk protocol and v3 portable archive require new qualification. Earlier
 transfer sizes, timings and receipts below describe their named revisions. They do not establish
 performance or compatibility for this format.
 
