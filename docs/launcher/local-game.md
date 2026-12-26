@@ -128,3 +128,31 @@ Run the focused game, desktop and interaction checks from the repository root.
 ```sh
 bun test ./packages/launcher-core/test/local-game.test.ts ./apps/launcher/src/main/plugins/local-game.test.ts ./apps/launcher/src/plugins/local-game.test.tsx
 ```
+
+## Shared installations across Launcher profiles
+
+Two Launcher hosts under the same OS account can use separate data directories. They still share
+the games on disk. Before starting an imported game or changing its mods, the Host reserves the
+executable, installation and working directories and the selected save roots together. A backup
+or restore claims its save roots. An existing parent, nested path, link alias or matching file
+identity conflicts with another claim. Sibling installations can run independently in separate hosts.
+
+For paths inside `steamapps/common`, the whole game's folder is shared. A known Steam AppID adds the
+matching `compatdata/<id>/pfx`. An absolute inherited `WINEPREFIX` or `STEAM_COMPAT_DATA_PATH` is
+also shared. Launcher checks an associated app manifest for an installed game in the same location
+and checks it again before launch. A Steam update during a contributed mod review requires another
+review. These checks cannot stop Steam or another external writer, detect every game patch or infer
+a private prefix chosen inside a wrapper. Close other tools that write the installation.
+
+A reservation stays active through child tracking, manual closure and automatic backup. After an
+interrupted session, reopen **the same Launcher profile**, check that the game and helpers are
+closed, then confirm closure. Retry interrupted changes from that profile. An unresolved restore
+or mod receipt keeps the affected folders reserved. A PID, process timeout or closed window alone
+cannot confirm game exit. A reused live PID can keep a reservation blocked.
+
+The local account's `.rezics-launcher-reservations` directory under home holds private records with
+opaque path and file identity digests, the installation ID, owner digest, operation and host PID.
+Do not sync this directory between computers. Each claim is published before checking its peers.
+Two simultaneous requests can both refuse. Retry after the other operation finishes. This mechanism
+coordinates cooperating hosts sharing that directory on a local filesystem. It cannot coordinate
+independent users or replace OS isolation. [Failure cases](../goals/launcher.capabilities.md#interruption-and-recovery)

@@ -77,3 +77,29 @@ A manifest contains no executable, device root, Java configuration, save data or
 computers, explicit remapping, hidden journal fields, stale copies, cancellation and missing artifacts.
 [Library tests](../../packages/launcher-core/test/library.test.ts) cover replacement under revision control.
 [Workbench tests](../../packages/launcher-core/test/workbench.test.ts) cover ordered file fingerprints.
+
+## Collect missing files offline
+
+With the desktop closed, use the [portable manifest example](../../examples/launcher/portable-mods.ts)
+on the original host. The instance ID comes from `list-installed`. For a contributed loader, replace
+`fabric` with its full extension and loader ID. Inspect the inventory before sharing. It includes
+provider identities and exact file digests, but no file contents, device paths or grants.
+
+```sh
+echo '{"action":"inventory","instanceId":"game-mc","loader":"fabric"}' |
+  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/portable-mods.ts
+```
+
+On the receiving host, send `{"action":"collect","instanceId":"game-second","manifest":...}`
+with the inventory object in place of `...`. Use the destination's local ID. This explicit request
+checks the game and loader, rejects incomplete dependency lists and starts or resumes a
+[manual file collection](manual-mods.md) for absent or different digests.
+A provider in `providers` needs separate review in Extensions. No manifest can enable a provider.
+An empty queue means no more mod bytes were requested. Check the remaining version, source and
+dependency warnings before installation.
+
+Supply the files through the manual collection. Use the ordinary reviewed import or exact release
+installation for this game, then compare again. A cached JAR alone cannot reproduce a managed
+release's provenance. A profile that plays today can still need a withdrawn archive, an external
+game build or a particular provider to rebuild elsewhere. The inventory never certifies launchability
+or backs up a game's external installation.

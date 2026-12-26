@@ -81,3 +81,17 @@ replace [installed Windows checks](../../apps/launcher/README.md).
 - Website and Kernel own game save consent and storage. Check exact requester and account, read-only
   access, denial, disconnect, stale writes, quota, deletion and an independent second game. Keep
   deployment admission closed until configured separately. [User journey](../launcher/player-services.md)
+
+## Interruption and recovery
+
+Use the [installation evidence](../research/launcher-installation-integrity.md) to decide which
+guarantee a case can establish. These are cases to qualify. A fixture cannot demonstrate filesystem
+durability under power loss or a real store's behavior.
+
+| Failure to introduce | Required observation | Source or remaining evidence |
+| --- | --- | --- |
+| Interrupt a loader after the first file, after the last file or during cleanup. Rename a destination externally. | Play recovers only verified files or refuses before spawning. An unrelated game remains usable. An archived owner and a missing loader cannot hide the receipt. | [Loader cases](../../packages/launcher-core/test/mod-providers.test.ts). Repeat from a Steam shortcut and a packaged host. |
+| Two hosts open the same installation through different names. An outer save root overlaps a child. The owner disappears during handoff. | At most one conflicting operation proceeds. A second profile waits for original-profile recovery. Separate trees stay usable. | [Reservation cases](../../packages/launcher-core/test/installation-locks.test.ts). Repeat with NTFS junctions, a Wine prefix, PID reuse and a live Steam update. |
+| Revoke an enabled provider or its saved rollback version, disconnect and reopen. Repeat with ordinary withdrawal. | The known unsafe copy cannot execute. Restore eligibility requires an acceptable artifact. Withdrawal alone leaves existing local use intact. | [Catalogue checks](../../apps/launcher/src/main/extension-catalogue.test.ts). Verify the installed desktop and an offline restart. |
+| Supply a different archive with the same version, cancel midway or lose a generated input. | Report the missing or changed input. Resume verified files without replacing the original profile. Compare the actual reconstructed outputs. | [Manual acquisition](../../packages/launcher-core/test/manual-mod-acquisition.test.ts) and [Thunderstore](../../packages/launcher-core/test/thunderstore.test.ts). Repeat between two real devices. |
+| Exhaust disk space or stop the machine between journal, file replacement, directory sync and cleanup. | Preserve unknown files and saves. Retry without repeating committed effects. Never report an unverified restoration as complete. | Record filesystem, build, failure point and before/after tree digests separately for real power loss, forced exit and a failed write. |

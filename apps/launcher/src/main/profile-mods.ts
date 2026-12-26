@@ -194,3 +194,35 @@ export async function reviewMods(
   }
   return { local, warnings, step, revision: inventory?.revision };
 }
+
+// A portable manifest identifies bytes, never a permission to install them or run a provider.
+export async function collectProfileMods(core: Core, game: Instance, manifest: unknown, signal: AbortSignal) {
+  if (!isApplicationDataValue('mods', manifest)) throw new Error('Choose a valid portable mod manifest.');
+  const ids = new Set(manifest.artifacts.map(({ id }) => id));
+  if (manifest.artifacts.some((item) => item.requires.some((id) => !ids.has(id))))
+    throw new Error('The shared manifest omits a required artifact. Review it on the original device.');
+  const { local, warnings } = await reviewMods(core, game, manifest.loader, manifest, signal);
+  if (
+    !local ||
+    local.game !== manifest.game ||
+    local.version !== manifest.version ||
+    local.loader !== manifest.loader ||
+    local.loaderVersion !== manifest.loaderVersion
+  )
+    throw new Error('Check the game, loader and installed versions before collecting files.');
+  const available = new Map(local.artifacts.map((item) => [item.id, item.digest]));
+  const missing = manifest.artifacts.filter((item) => available.get(item.id) !== item.digest);
+  const providers = missing.filter((item) => item.id.startsWith('provider.')).map((item) => item.id);
+  const requirements = missing
+    .filter((item) => !item.id.startsWith('provider.'))
+    .map((item) => ({
+      id: item.id,
+      algorithm: item.digest.length === 128 ? ('sha512' as const) : ('sha256' as const),
+      digest: item.digest,
+      ...(item.source === 'modrinth' && /^modrinth\.[a-zA-Z0-9]+$/u.test(item.id)
+        ? { page: 'https://modrinth.com/mod/' + item.id.slice('modrinth.'.length) }
+        : {}),
+    }));
+  const queue = requirements.length ? await core.manualMods.begin(requirements, signal) : null;
+  return { warnings, providers, queue };
+}

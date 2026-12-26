@@ -1,4 +1,6 @@
 import { SteamShortcuts } from './steam-shortcuts.ts';
+import { InstallationLocks, type InstallationLease } from './installation-locks.ts';
+import { ManualModAcquisition } from './manual-mod-acquisition.ts';
 import { ThunderstoreProfiles } from './thunderstore.ts';
 import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
@@ -131,6 +133,7 @@ export type Launcher = LauncherApi & {
   library: GameLibraryStore;
   creativeTools: CreativeTools;
   steamShortcuts: SteamShortcuts;
+  manualMods: ManualModAcquisition;
   thunderstore: ThunderstoreProfiles;
   localCloudHistory(id: string): ReturnType<Saves['localCloudHistory']>;
   checkLocalCloudFolder(id: string, revision: string): Promise<void>;
@@ -289,6 +292,7 @@ export {
 export { packExtension, validateExtensionFile } from './extensions/registry.ts';
 export { searchMarketplace } from './extensions/marketplace.ts';
 export type { SteamShortcutRequest, SteamShortcutPreview } from './steam-shortcuts.ts';
+export type { ManualModRequirement, ManualModStatus } from './manual-mod-acquisition.ts';
 export type { ThunderstoreRequest, ThunderstoreReview } from './thunderstore.ts';
 export type { LoaderRequest } from './extensions/mods.ts';
 
@@ -298,6 +302,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   if (!['http:', 'https:'].includes(web.protocol) || web.username || web.password) {
     throw new Error('Invalid REZICS website origin.');
   }
+  const manualMods = new ManualModAcquisition(root);
   const instances = new Instances(root, options.linuxRenameDirectory);
   const atlases = gameAtlases(instances, web, options.locale);
   const fetcher = options.fetch ?? fetch;
@@ -344,7 +349,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const gameWork = new Set<Promise<unknown>>();
   let gameStarts = 0;
   const handoff = new GameHandoff(root);
-  let session: Session | null = handoff.interrupted();
+  const reservations = new InstallationLocks(root);
+  const interruptedRun = reservations.interrupted();
+  let session: Session | null = handoff.interrupted() ?? interruptedRun;
+  let runningLease: InstallationLease | undefined;
+  const savePaths = async (game: StoredInstance) => (await instances.saveRoots(game)).map(({ path }) => path);
   let confirmHandoff: (() => Promise<void>) | undefined;
   let sessionAtlasVersion: string | null = null;
   let latestEditedPanels: OverlayPanel[] = [];
@@ -446,7 +455,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 throw new Error('Close the game sharing this installation before managing mods.');
               }
             }
-            return run(game);
+            return reservations.use(game, await savePaths(game), () => run(game));
           }),
         ),
       ),
@@ -533,6 +542,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     instance: StoredInstance,
     needsClosed: boolean,
     work: (roots: SaveRoot[]) => Promise<T>,
+    continuation?: InstallationLease,
   ) {
     return locks.run('save-folders', async () => {
       const roots = await instances.saveRoots(instance);
@@ -546,8 +556,17 @@ export function createLauncher(options: LauncherOptions): Launcher {
           throw new Error('Close the game before changing its saves.');
         }
       }
-      if (!session || needsClosed) await saves.recover();
-      return work(roots);
+      if (session && !needsClosed) return work(roots);
+      const recover = async () => {
+        await saves.recover();
+        return work(roots);
+      };
+      const paths = roots.map(({ path }) => path);
+      if (continuation) {
+        await continuation.checkSaves(paths);
+        return recover();
+      }
+      return reservations.use(instance, paths, recover, 'saves');
     });
   }
 
@@ -615,8 +634,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
     source?: ProtectedGameReview | 'retry',
     novelSession?: Snapshot['visualNovelSession'],
   ) {
+    // Transfer the running reservation to the backup without reopening shared roots.
+    const continuation = source !== 'retry' && session?.instanceId === id ? runningLease : undefined;
+    if (continuation) runningLease = undefined;
     const active = automaticBackups.get(id);
-    if (active) return active;
+    if (active) return continuation ? active.finally(() => continuation.release()) : active;
     let started = false;
     const work = withSaveStore<AutomaticBackupResult>(id, async (saves, instance) => {
       const requiredDestination =
@@ -624,26 +646,32 @@ export function createLauncher(options: LauncherOptions): Launcher {
       started = true;
       announceBackup(id, { state: 'running' });
       try {
-        const snapshot = await withSaveFolders(saves, instance, true, async (roots) => {
-          if (requiredDestination) {
-            const review = await reviewProtectedGame(root, instances, instance);
-            if (
-              roots.length !== 1 ||
-              roots[0]?.path !== review.saves ||
-              protectedDestination(review) !== requiredDestination
-            ) {
-              throw protectedFailure('The game or save folder was replaced. Review the files before backing up.');
+        const snapshot = await withSaveFolders(
+          saves,
+          instance,
+          true,
+          async (roots) => {
+            if (requiredDestination) {
+              const review = await reviewProtectedGame(root, instances, instance);
+              if (
+                roots.length !== 1 ||
+                roots[0]?.path !== review.saves ||
+                protectedDestination(review) !== requiredDestination
+              ) {
+                throw protectedFailure('The game or save folder was replaced. Review the files before backing up.');
+              }
             }
-          }
-          return saves.createAutomatic(roots, novelSession ?? (await snapshotContext(instance)));
-        });
+            return saves.createAutomatic(roots, novelSession ?? (await snapshotContext(instance)));
+          },
+          continuation,
+        );
         return { snapshot };
       } catch (error) {
         if (error instanceof NoSaveFolderError) return { snapshot: null, priorFailure: await saves.failure() };
         await saves.recordFailure(backupFailure(error), requiredDestination).catch(() => {});
         throw error;
       }
-    });
+    }).finally(() => continuation?.release());
     automaticBackups.set(id, work);
     function finish(status: AutomaticBackupStatus) {
       automaticBackups.delete(id);
@@ -680,7 +708,17 @@ export function createLauncher(options: LauncherOptions): Launcher {
     loaderScripts.abort();
     loaderScripts = new AbortController();
     return trackGameWork(
-      withLaunchLocks(id, launch).finally(() => {
+      withLaunchLocks(id, async (instance) => {
+        const lease = await reservations.acquire(instance, await savePaths(instance), 'run');
+        runningLease = lease;
+        try {
+          return await launch(instance);
+        } catch (error) {
+          runningLease = undefined;
+          await lease.release();
+          throw error;
+        }
+      }).finally(() => {
         gameStarts--;
       }),
     );
@@ -722,7 +760,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
         }
         await handoff.clear();
         confirmHandoff = undefined;
-        const backup = failed ? undefined : automaticBackup(id, sandbox?.review, novelSession);
+        const backup = failed ? runningLease?.release() : automaticBackup(id, sandbox?.review, novelSession);
+        if (failed) runningLease = undefined;
         notify(null);
         await Promise.allSettled([
           backup,
@@ -1142,7 +1181,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     steamShortcuts: new SteamShortcuts(root, (id, work) =>
       locks.run(instanceLock(id), async () => work(await instances.find(id))),
     ),
-    thunderstore: new ThunderstoreProfiles(root, options.linuxRenameDirectory),
+    manualMods,
+    thunderstore: new ThunderstoreProfiles(root, options.linuxRenameDirectory, manualMods),
     minecraftFolders: new MinecraftFolders(root, instances, minecraftVersions),
     visualNovelJournal: new VisualNovelJournalStore(
       root,
@@ -1706,6 +1746,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
               if (instance.kind === 'visual-novel') novelSession = preset?.session ?? { kind: 'direct' };
               const executable = preset?.executable ?? instance.executable;
               const cwd = preset?.workingDirectory ?? instance.workingDirectory;
+              await runningLease?.verify();
               if (mode) {
                 const observation = await handoff.start(
                   instance,
@@ -1798,6 +1839,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           let observation: GameObservation;
           try {
             await verifyProtectedPlan(root, instances, review);
+            await runningLease?.verify();
             observation = await handoff.startProtected(instance, review, network, plan);
           } catch (error) {
             await plan.cleanup?.().catch(() => {});
@@ -1825,6 +1867,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
             // A restart lost the monotonic clock and process handles. Never synthesize play time
             // or schedule writes against a target reconstructed from an untrusted marker.
             await handoff.clear();
+            await reservations.confirmClosed();
             notify(null);
             return;
           }

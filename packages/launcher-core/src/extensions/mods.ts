@@ -1,3 +1,4 @@
+import { steamBuild } from '../installation-locks.ts';
 import { loaderDestination, loaderRoots } from '@rezics/launcher-contract';
 import type {
   ExtensionLoader,
@@ -215,6 +216,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
   const roots = loaderRoots(loader);
   const config = loader.strategy === 'rename' ? undefined : join(directory, loader.stateFile);
   const state = config ? await readState(config) : null;
+  const build = await steamBuild(access.instance);
   const mods = await decode(access, files, state ?? '');
   const key = revisionOf(selection.instanceId, selection.loader, directory, config, roots);
   const backup = config ? await backupFor(access.profile, key, state) : undefined;
@@ -231,6 +233,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
       key,
       owner.activationRevision ?? owner.revision,
       targetRevision,
+      build,
       identities,
       fingerprint,
       state,
@@ -239,6 +242,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
   };
   async function checkSnapshot() {
     await access.verifyTarget?.();
+    if (build !== (await steamBuild(access.instance))) throw new Error(stale);
     const current = await scan(access);
     if (
       current.fingerprint !== fingerprint ||
