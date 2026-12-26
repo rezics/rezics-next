@@ -162,7 +162,13 @@ function manuscript(scene: Scene, language: NarrataLanguage): DocumentSnapshot {
   return { version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content: blocks } };
 }
 
-export type Interruption = 'conflict' | 'uncertain' | 'withdrawn' | 'withdrawn-detour' | 'late-reply';
+export type Interruption =
+  | 'conflict'
+  | 'uncertain'
+  | 'withdrawn'
+  | 'withdrawn-detour'
+  | 'late-reply'
+  | 'changing-preview';
 export type PrepareChapter = (
   scene: Scene,
   language: NarrataLanguage,
@@ -235,6 +241,7 @@ export async function openIllustratedStory(
   }
   let head: Head = { count: visits.length, cursor, ...(cursor && { endings: [cursor] }) };
   const receipts = new Map<string, SaveReceipt>();
+  let previews = 0;
   const source: GamebookSource = {
     async chapter(occurrenceId, preference) {
       const row = translations[languageOf(preference?.language)].find((row) => row.occurrenceId === occurrenceId);
@@ -242,6 +249,11 @@ export async function openIllustratedStory(
       return row;
     },
     async program(id, preference) {
+      if (interruption === 'changing-preview' && id === occurrence('ledger')) {
+        previews++;
+        if (previews === 1) throw new ReaderFailure('unavailable');
+        if (previews > 2) throw new ReaderFailure('denied');
+      }
       if (interruption === 'late-reply' && id === occurrence('ledger')) {
         interruption = undefined;
         throw new ReaderFailure('unavailable');

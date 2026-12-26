@@ -1,6 +1,6 @@
 import type { Choice, ChoiceOption } from '@rezics/narrata';
 import { expect, test } from 'bun:test';
-import type { GamebookSource } from './contract';
+import { ReaderFailure, type GamebookSource } from './contract';
 import { narrataReaderCopy } from './reader-copy';
 import { localRoute } from './route-model';
 import { GamebookSession } from './session';
@@ -24,12 +24,14 @@ test('two branches into the same chapter keep their own conditions and share one
     { id: option('4'), label: 'Wait', outcome: { kind: 'end' } },
   ]);
   const reads: string[] = [];
+  let withdrawn = false;
   const forbidden = async (): Promise<never> => {
     throw new Error('Guest previews cannot request prose, languages or private progress');
   };
   const source: GamebookSource = {
     async program(occurrenceId) {
       reads.push(occurrenceId);
+      if (withdrawn && occurrenceId === pier) throw new ReaderFailure('denied');
       return {
         occurrenceId,
         title: occurrenceId === entry ? 'Station' : 'Pier',
@@ -58,6 +60,10 @@ test('two branches into the same chapter keep their own conditions and share one
   expect(lit.choices.map((o) => o.label)).toEqual(['Signal', 'Wait']);
   expect(dark.choices.map((o) => o.label)).toEqual(['Wait']);
   expect(reads).toEqual([entry, pier]);
+  route.hide();
+  withdrawn = true;
+  await expect(route.expand(withLamp!.target!)).rejects.toMatchObject({ kind: 'denied' });
+  expect(reads).toEqual([entry, pier, pier]);
   expect(session.snapshot().reading).toBe(reading);
   expect(reading.visit.counters).toEqual([]);
   session.dispose();

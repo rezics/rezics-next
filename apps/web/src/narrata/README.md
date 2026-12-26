@@ -59,7 +59,9 @@ in My visits centres the diagram on the selected visit without moving the save. 
 returns to the active path. Choosing a visit explicitly reopens it for play. Unexplored
 destinations remain unnamed until the reader switches on spoilers. Opening spoilers requests at most
 the first visible pair at the current visit. Deeper branches require an explicit action. A preview
-can open the corresponding chapter without changing a save. This is a presentation preference.
+can open the corresponding chapter without changing a save. Retry a delayed preview at its own
+branch. Hiding spoilers discards those results. Showing them again rechecks access before displaying
+the destination or its link. This is a presentation preference.
 Every chapter still needs its own native read. A publication need not fit in a single graph.
 
 ## Session and delivery
@@ -128,6 +130,7 @@ Both use the real interpreter with in-memory sources. The large Harbor Lights ca
 - [Play the story](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--storm-ledger)
 - [Browse an ending without moving the save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--independent-reading)
 - [Revisit either ending](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--return-to-ending)
+- [Retry a preview and reopen it after withdrawal](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--changing-preview)
 - [Leave a withdrawn chapter](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--withdrawn-chapter)
 - [Recover a lost acknowledgment](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--lost-confirmation)
 - [Reload a changed save](https://storybook.rezics.com/?path=/story/book-reader-interactive-reading--progress-changed)

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BrowserSession, useReading } from './browser-session';
 import { StoryAccountActions } from './account-actions';
 import { StoryRoute, type StoryNode } from './contents/route';
-import type { ReaderScope } from './contract';
+import { ReaderFailure, type ReaderScope } from './contract';
 import { OtherEdition, Recovery } from './feedback';
 import { useContentsView } from './contents/tabs';
 import { VisitList } from './visit-list';
@@ -120,7 +120,11 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit, center, rese
   const generation = useRef(0);
   useEffect(() => {
     let active = true;
+    setRoute(undefined);
     setFailed(false);
+    setRevealed(false);
+    setNodes(new Map());
+    setFetching(0);
     void localRoute(session.source, reading, copy, center).then(
       (data) => {
         if (active) setRoute(data);
@@ -131,11 +135,12 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit, center, rese
     );
     return () => {
       active = false;
+      generation.current++;
     };
   }, [session, reading, copy, attempt, center]);
 
   function expand(id: string) {
-    if (!route || nodes.has(id)) return;
+    if (!route || (nodes.has(id) && !nodes.get(id)?.retry)) return;
     const request = generation.current;
     setFetching((n) => n + 1);
     void route
@@ -144,9 +149,13 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit, center, rese
         (node) => {
           if (generation.current === request) setNodes((previous) => new Map(previous).set(id, node));
         },
-        () => {
-          if (generation.current === request)
-            setNodes((previous) => new Map(previous).set(id, { id, title: copy.unavailableChapter, choices: [] }));
+        (error: unknown) => {
+          if (generation.current !== request) return;
+          const node: StoryNode =
+            error instanceof ReaderFailure && error.kind === 'denied'
+              ? { id, title: copy.unavailableChapter, choices: [] }
+              : { id, title: copy.unavailable, retry: copy.retry, choices: [] };
+          setNodes((previous) => new Map(previous).set(id, node));
         },
       )
       .finally(() => {
@@ -157,6 +166,7 @@ function CurrentRoute({ session, reading, busy, actions, onRevisit, center, rese
     setRevealed(value);
     if (!value) {
       generation.current++;
+      route?.hide();
       setFetching(0);
       setNodes(new Map());
       return;

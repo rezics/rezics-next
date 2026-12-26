@@ -1,5 +1,5 @@
 import { advance, decision, destination, type Position, type Visit } from '@rezics/narrata';
-import type { GamebookSource } from './contract';
+import { ReaderFailure, type GamebookSource } from './contract';
 import type { StoryNode, StoryStep } from './contents/route';
 import type { NarrataReaderCopy } from './reader-copy';
 import { chapterReader, type ChapterRead, type Reading, type Stop } from './session';
@@ -19,8 +19,8 @@ export async function localRoute(
   center = reading.step,
 ) {
   const chapter = chapterReader(source, reading.preference, reading.chapter);
-  const targets = new Map<string, { position: Position; visit?: Visit }>();
-  const identities = new Map<string, string>();
+  let targets = new Map<string, { position: Position; visit?: Visit }>();
+  let identities = new Map<string, string>();
   function keyOf(visit: Visit) {
     const state = JSON.stringify([
       positionKey(visit.position),
@@ -37,7 +37,14 @@ export async function localRoute(
   }
   const stops: Stop[] = [];
   for await (const stop of reading.timeline.path(6, center)) stops.push(stop);
-  const rows = await Promise.all(stops.map(({ visit }) => chapter(visit.position.occurrenceId).catch(() => null)));
+  const rows = await Promise.all(
+    stops.map(({ visit }) =>
+      chapter(visit.position.occurrenceId).catch((error: unknown) => {
+        if (error instanceof ReaderFailure && error.kind === 'denied') return null;
+        throw error;
+      }),
+    ),
+  );
 
   function node(visit: Visit, body: ChapterRead, taken: readonly string[] = [], returned = false): StoryNode {
     const view = decision(body.program, visit);
@@ -84,12 +91,24 @@ export async function localRoute(
       return { step, ...node(visit, body, next?.selected, !!next && !next.selected.length) };
     })
     .reverse();
+  // Each disclosure can share simultaneous reads of the same branch. A new
+  // disclosure needs fresh authority even if the private save has not moved.
+  const confirmedTargets = new Map(targets);
+  const confirmedIdentities = new Map(identities);
+  let preview = chapterReader(source, reading.preference);
   return {
     steps,
+    hide() {
+      preview = chapterReader(source, reading.preference);
+      targets = new Map(confirmedTargets);
+      identities = new Map(confirmedIdentities);
+    },
     async expand(id: string): Promise<StoryNode> {
       const target = targets.get(id);
       if (!target) throw new Error('Unknown route branch');
-      const body = await chapter(target.position.occurrenceId);
+      const read = preview;
+      const body = await read(target.position.occurrenceId);
+      if (read !== preview) throw new ReaderFailure('denied');
       if (!target.visit) return { id, title: body.title, href: body.href, choices: [] };
       return node(target.visit, body);
     },

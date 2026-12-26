@@ -9,7 +9,14 @@ import type { Locale } from '../../paraglide/runtime';
 import { contentsCopy } from './copy';
 
 type Choice = { id: string; label: string; taken?: boolean; target?: string; disabled?: boolean };
-export type StoryNode = { id: string; title: string; choices: readonly Choice[]; href?: string; ending?: boolean };
+export type StoryNode = {
+  id: string;
+  title: string;
+  choices: readonly Choice[];
+  href?: string;
+  ending?: boolean;
+  retry?: string;
+};
 export type StoryStep = StoryNode & { step: number };
 export type StoryRouteProps = {
   locale: Locale;
@@ -161,9 +168,9 @@ function Destination({ choice, view, past }: { choice: Choice; view: RouteView; 
   const node = revealed && target ? revealedNodes.get(target) : undefined;
   const slot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!node || !slot.current?.matches(':focus')) return;
+    if (!node || busy || !slot.current?.matches(':focus')) return;
     slot.current.querySelector<HTMLElement>('a,button')?.focus();
-  }, [node]);
+  }, [node, busy]);
   if (revealed && target) {
     return (
       <div
@@ -172,7 +179,12 @@ function Destination({ choice, view, past }: { choice: Choice; view: RouteView; 
         className="grid w-full min-w-0 grid-cols-1 justify-items-center gap-1 rounded-xl focus-visible:outline-ring"
       >
         {choice.disabled && <span className="text-xs text-muted-foreground">{copy.disabled}</span>}
-        {node ? (
+        {node?.retry && (
+          <span role="status" className="text-center text-xs text-muted-foreground">
+            {node.title}
+          </span>
+        )}
+        {node && !node.retry ? (
           <Preview node={node} view={view} />
         ) : (
           <Button
@@ -180,13 +192,13 @@ function Destination({ choice, view, past }: { choice: Choice; view: RouteView; 
             variant="outline"
             className={cn(card, 'h-auto whitespace-normal')}
             disabled={busy}
-            aria-label={copy.reveal + ' · ' + choice.label}
+            aria-label={(node?.retry ?? copy.reveal) + ' · ' + choice.label}
             onClick={(event) => {
               if (event.detail === 0) slot.current?.focus({ preventScroll: true });
               onExpand(target);
             }}
           >
-            {copy.reveal}
+            {node?.retry ?? copy.reveal}
           </Button>
         )}
       </div>

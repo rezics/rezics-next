@@ -18,6 +18,16 @@ export const StormLedger: Story = {};
 
 export const StoryContents: Story = { args: { fromContents: true } };
 
+export const ChangingPreview: Story = {
+  args: { interruption: 'changing-preview', fromContents: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = narrataReaderCopy(getLocale());
+    await userEvent.click(await canvas.findByRole('switch', { name: copy.show }));
+    await expect(await canvas.findByText(copy.unavailable)).toBeVisible();
+  },
+};
+
 export const DelayedReply: Story = {
   args: { interruption: 'late-reply' },
   play: async ({ canvasElement }) => {
