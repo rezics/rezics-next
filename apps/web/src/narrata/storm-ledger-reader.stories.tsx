@@ -33,8 +33,11 @@ export const DelayedChoice: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const copy = narrataReaderCopy(getLocale());
-    await userEvent.click(await canvas.findByRole('button', { name: /Read the storm ledger|阅读风暴日志/ }));
-    await expect(await canvas.findByRole('button', { name: copy.retryChoice })).toBeVisible();
+    const choice = /Read the storm ledger|阅读风暴日志/;
+    await userEvent.click(await canvas.findByRole('button', { name: choice }));
+    const retry = await canvas.findByRole('button', { name: copy.retryChoice });
+    await expect(retry).toBeVisible();
+    await expect(retry).toHaveAccessibleDescription(choice);
     await expect(canvas.getByText(copy.visit + ' 01')).toBeVisible();
   },
 };

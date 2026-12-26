@@ -1,5 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { useId } from 'react';
 import { ReadingLink } from '../books/reader/reading-link';
 import { narrataPlayHref, storySavesHref } from './book';
 import { storyAccountCopy } from './account-copy';
@@ -30,6 +31,7 @@ export function OtherEdition({ session }: { session: GamebookSession }) {
 
 export function Recovery({ session, onSaved }: { session: GamebookSession; onSaved?: () => void }) {
   const { problem, busy, refresh, reading, unavailableStep, conflict, retrySelection } = useReading(session);
+  const retryId = useId();
   const copy = narrataReaderCopy(session.scope.locale);
   const account = storyAccountCopy(session.scope.locale);
   if (busy)
@@ -39,6 +41,15 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
       </span>
     );
   if (!problem) return null;
+  const retryLabel =
+    retrySelection &&
+    reading &&
+    (reading.passage.status === 'return'
+      ? copy.detour
+      : reading.passage.options
+          .filter((option) => retrySelection.includes(option.id))
+          .map((option) => option.label)
+          .join(' · '));
   async function rewind(step: number) {
     if (await session.revisit(step)) onSaved?.();
   }
@@ -53,9 +64,20 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
         </div>
       ) : (
         !(problem === 'limit' && session.source.trial === 'tab') && (
-          <span className="basis-full text-destructive">
-            {problem === 'denied' && reading && !refresh ? copy.blockedDestination : copy[problem]}
-          </span>
+          <p className="flex min-w-0 basis-full flex-wrap items-baseline gap-x-2 wrap-anywhere">
+            <span className="text-destructive">
+              {problem === 'denied' && reading && !refresh ? copy.blockedDestination : copy[problem]}
+            </span>
+            {retryLabel && (
+              <bdi
+                id={retryId}
+                className="min-w-0 font-medium text-foreground"
+                lang={reading?.passage.status === 'return' ? undefined : (reading?.chapter.language ?? undefined)}
+              >
+                {retryLabel}
+              </bdi>
+            )}
+          </p>
         )
       )}
       {problem === 'limit' && !session.source.trial && (
@@ -103,6 +125,7 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
         <Button
           type="button"
           className="ui-control h-auto whitespace-normal"
+          aria-describedby={retryLabel ? retryId : undefined}
           onClick={async () => {
             if (await session.choose(retrySelection)) onSaved?.();
           }}
