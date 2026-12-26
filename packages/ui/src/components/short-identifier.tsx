@@ -132,7 +132,11 @@ function Identifier({ value, peers, label, full, labels, className }: ShortIdent
           )}
         </TooltipContent>
       </Tooltip>
-      <span role="status" className={result === 'failed' ? 'text-xs text-destructive wrap-anywhere' : 'sr-only'}>
+      <span
+        aria-live="polite"
+        aria-atomic="true"
+        className={result === 'failed' ? 'text-xs text-destructive wrap-anywhere' : 'sr-only'}
+      >
         {result === 'failed' ? labels.failed : result === 'copied' ? labels.copied : ''}
       </span>
       {result === 'failed' && (
