@@ -72,6 +72,17 @@ const revisionSchema = v.strictObject({
   gamebookEntryId: v.exactOptional(hostedId),
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
 });
+const estimatedLength = v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(0)));
+const estimatedRevisionSchema = v.strictObject({
+  ...revisionSchema.entries,
+  estimates: v.exactOptional(
+    v.strictObject({
+      chapterCount: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
+      characterCount: estimatedLength,
+      wordCount: estimatedLength,
+    }),
+  ),
+});
 const pageSchema = v.strictObject({
   ...revision,
   items: v.pipe(v.array(occurrence), v.maxLength(20)),
@@ -117,6 +128,7 @@ const resolutionSchema = v.strictObject({
 type CatalogueResource = ReturnType<KernelClient['hostedCatalogues']>;
 type OccurrenceResource = ReturnType<CatalogueResource['occurrences']>;
 export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['get']>>['data']>;
+export type HostedEstimates = NonNullable<HostedRevision['estimates']>;
 type CatalogueRevision = HostedRevision & { hasPublicOpening?: true };
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
@@ -162,7 +174,10 @@ export type HostedQuery = Readonly<{
 export type HostedCatalogueApi = Readonly<{
   languages?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedLanguagePage>>;
   body?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedBodyResolution>>;
-  catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<CatalogueRevision>>;
+  catalogue(
+    id: string,
+    query: HostedQuery & { includeTitle?: '1'; includeEstimates?: '1' },
+  ): Promise<HostedRead<CatalogueRevision>>;
   children(id: string, query: HostedQuery): Promise<HostedRead<HostedPage>>;
   outline?(id: string, query: Pick<HostedQuery, 'kind' | 'revisionId' | 'limit'>): Promise<HostedRead<HostedPage>>;
   metadata(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedMetadata>>;
@@ -272,7 +287,8 @@ export function createHostedCatalogueApi(
       read<CatalogueRevision>(
         () => client.hostedCatalogues({ id }).get({ ...options, query }),
         (data, response) => {
-          const result = v.safeParse(revisionSchema, data);
+          const estimates = query.includeEstimates === '1' && query.revisionId === undefined;
+          const result = v.safeParse(estimates ? estimatedRevisionSchema : revisionSchema, data);
           if (!result.success) return null;
           const revision = result.output;
           // Only the current publication's title read can advertise an original opening.

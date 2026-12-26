@@ -364,6 +364,7 @@ export async function batchCommand(
       }
       const origin = proposed.source as Source | null;
       if (
+        proposed.outside_word_import ||
         !origin ||
         origin.source !== source.source ||
         origin.external_id !== source.external_id ||

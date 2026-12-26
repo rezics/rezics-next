@@ -39,10 +39,11 @@ and submission as the number of stored reports and sessions grows.
 
 The existing report notice destination, `/moderation/reports/<id>`, is a private receipt. Its shared
 `ReporterStatusPage`/`ReporterStatusView` presents the owner's reason and evidence separately, explains the native
-pending/actioned/dismissed disposition, and shows Submitted/Reviewed times without inventing a review date.
-Actioned is the report disposition and survives an appeal. Current target availability never authorizes a target
-read or a guessed target link; unavailable targets retain the reporter's own submission. Reference IDs and any
-submitted revision expand for copying with explicit clipboard success/failure. The receipt links back to My reports.
+pending, actioned, dismissed or withdrawn disposition, and shows Submitted/Reviewed times without inventing a review date.
+Actioned is the report disposition and survives an appeal. The [receipt and withdrawal confirmation](../src/moderation/README.md#reporter-reading-hierarchy)
+identify the reported item and report separately. Availability never authorizes a target read or a guessed
+link. Unavailable targets retain the reporter's own submission. Expand the references to copy them together
+with any submitted revision. The receipt links back to My reports.
 The private, uncached report GET conceals unrelated and missing reports alike and allows retry after a dependency
 failure. A [cited community rule](../src/moderation/README.md#cited-community-rules) has its own disclosure.
 `Patterns/Reporter status` documents its states and interactions; `Pages/Reporter status` uses the real route and
