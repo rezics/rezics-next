@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 import { thunderstoreRoots, thunderstoreSelection } from '@rezics/launcher-contract';
 import { Instances } from '../src/instances.ts';
 import { createThunderstorePlay } from '../src/thunderstore-play.ts';
-import { mkdir, readFile, readdir, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rmdir, symlink, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
@@ -359,6 +359,21 @@ test('Play requires the reviewed executable and exact setup, and never overwrite
   const original = await play.api.review(id, null);
   expect((await play.api.apply(id, null, original.revision)).modProfile).toBeUndefined();
   expect(await readFile(foreign, 'utf8')).toBe('another loader');
+  // Protected play rejects private folders anywhere under the mapped game directory.
+  expect((await readdir(folder)).some((name) => name.startsWith('.rezics-'))).toBeFalse();
+});
+
+test('a missing save folder still belongs to its archived registration during setup', async () => {
+  const { folder, id, selection, check, play, instances } = await playable();
+  const saveDirectory = join(folder, 'BepInEx');
+  await mkdir(saveDirectory);
+  const executable = join(await directories.create(), 'other.exe');
+  await writeFile(executable, 'game');
+  const other = await instances.local({ kind: 'local', name: 'Other', executable, saveDirectory });
+  await instances.setLocalGameArchived(other.id, true, async () => {});
+  await rmdir(saveDirectory);
+  await expect(play.api.apply(id, selection, check.revision)).rejects.toThrow('Another game or save folder');
+  expect((await instances.find(id)).modProfile).toBeUndefined();
 });
 
 test('restart recovers the owned BepInEx directory and generated settings while preserving an unrelated replacement', async () => {

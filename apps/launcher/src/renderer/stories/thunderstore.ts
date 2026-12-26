@@ -208,7 +208,7 @@ export function modProfiles(
         current: game.modProfile,
         selection,
         executable: destination + 'HarborPilot.exe',
-        runtime: input ? destination + '.rezics-bepinex-' + sha : undefined,
+        runtime: input ? 'D:/Launcher/instances/game-harbor/.rezics-bepinex-' + sha : undefined,
         existing: input?.profile === game.modProfile?.profile,
         packages: profile?.portable.packages.filter((pkg) => selected.has(pkg.pin)) ?? [],
         files: profile?.files.filter((file) => file.pin && selected.has(file.pin) && !file.path.endsWith('.sh')) ?? [],

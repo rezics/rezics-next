@@ -266,7 +266,7 @@ export function PlayConfirmation({
       {selection ? (
         <div className="grid max-w-2xl gap-2 text-sm">
           <p>
-            {existing ? 'Keep this setup’s settings.' : 'Prepare a separate copy beside the game.'} Play will load{' '}
+            {existing ? 'Keep this setup’s settings.' : 'Prepare a copy outside the game folder.'} Play will load{' '}
             {selection.enabled} packages. Launcher returns the loader and mods to their folder when tracking ends.
           </p>
           <p className="font-medium">
@@ -291,7 +291,7 @@ export function PlayConfirmation({
         <div className="grid gap-1 border-t pt-2">
           <p className="muted">During play · BepInEx/, winhttp.dll and doorstop_config.ini in the game folder</p>
           <Packages packages={review.packages} />
-          <NativeDisclosure label="Location on disk">
+          <NativeDisclosure label="Setup folder">
             <p className="muted select-text wrap-anywhere">{runtime}</p>
           </NativeDisclosure>
           <FileList files={files} />

@@ -22,8 +22,16 @@ export function sessionFile(home: string) {
   return join(home, 'thunderstore-session.json');
 }
 
-export function runtimePath(game: string, key: string) {
-  return join(game, '.rezics-bepinex-' + key);
+// Protected play maps the entire game folder into the sandbox. Keep inactive code and private
+// settings outside it, on the same device for no-replace moves and bootstrap hard links.
+export async function runtimePath(home: string, game: string, key: string) {
+  const device = async (path: string) => (await lstat(path, { bigint: true })).dev;
+  const volume = await device(game);
+  const parent = (await device(home)) === volume ? home : dirname(game);
+  if (parent !== home && (await device(parent)) !== volume)
+    throw new Error('Use a game folder on the same volume as its parent or Launcher data.');
+  await directoryId(parent);
+  return join(parent, '.rezics-bepinex-' + key);
 }
 
 export async function requireVacant(game: string) {
@@ -67,14 +75,21 @@ export async function stageRuntime(
       const dest = join(stage, path);
       await mkdir(dirname(dest), { recursive: true, mode: 0o700 });
       await writeFile(dest, data, { flag: 'wx', flush: true, mode: 0o600, signal });
-      operation?.progress(++count, files.length);
+      operation?.progress?.(++count, files.length);
     }
     if (
       (await directoryId(stage)) !== identity ||
       treeDigest(await verifyRuntime(stage, files, signal)) !== treeDigest(files)
     )
       throw new Error('The prepared files changed during installation.');
-    operation?.commit();
+    // Detect filesystems without hard links before making this the active setup.
+    const probe = join(stage, '.rezics-link-check');
+    await link(join(stage, 'winhttp.dll'), probe).catch(() => {
+      throw new Error('The game volume must allow hard links for BepInEx.');
+    });
+    await unlink(probe);
+    signal?.throwIfAborted();
+    operation?.commit?.();
     await moveDirectoryIfVacant(stage, runtime, rename);
   } catch (error) {
     if ((await directoryId(stage).catch(() => undefined)) === identity) await reclaimLocalTree(stage);
@@ -106,7 +121,7 @@ export async function recoverDeployment(home: string, game: LocalInstance, renam
   const { checksum, ...receipt } = v.parse(journal, JSON.parse((await readBounded(file, 4096)).toString()));
   if (checksum !== revisionOf(receipt) || receipt.scope !== (await scope(game))) throw new Error(interrupted);
   const root = dirname(game.executable);
-  const runtime = runtimePath(root, receipt.runtime);
+  const runtime = await runtimePath(home, root, receipt.runtime);
   if (receipt.folder !== (await directoryId(runtime))) throw new Error(interrupted);
   for (const name of [...bootstrap].reverse()) {
     const source = await importInfo(join(runtime, name));
@@ -132,7 +147,7 @@ export async function recoverDeployment(home: string, game: LocalInstance, renam
 
 export async function deploy(home: string, game: LocalInstance, key: string, rename?: LinuxDirectoryRename) {
   const root = dirname(game.executable);
-  const runtime = runtimePath(root, key);
+  const runtime = await runtimePath(home, root, key);
   const identity = async (name: string) => {
     const info = await lstat(join(runtime, name), { bigint: true });
     if (!info.isFile() || info.nlink !== 1n) throw new Error(interrupted);

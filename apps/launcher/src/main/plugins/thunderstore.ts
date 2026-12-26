@@ -208,7 +208,9 @@ export function thunderstoreDesktop(
             ' · ' +
             review.selection.enabled +
             ' packages\n' +
-            review.executable,
+            review.executable +
+            '\n\nSetup folder\n' +
+            review.runtime,
           'Use profile',
         ))
       )

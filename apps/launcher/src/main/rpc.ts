@@ -183,7 +183,7 @@ export function createDesktopRpc(
     choose,
     savePath,
     approve,
-    (url) => shell.openExternal(url),
+    shelfOptions.openExternal,
     publishInstalled,
   );
   let toolRequest = 0;

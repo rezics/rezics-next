@@ -244,8 +244,8 @@ async function plan(root: string, queue: ManualModAcquisition, request: Thunders
 const checkRequest = v.strictObject({ community: slug, profile: slug, packages: v.optional(packages) });
 export type ProfileOperation = {
   signal: AbortSignal;
-  progress(completed: number, total: number): void;
-  commit(): void;
+  progress?(completed: number, total: number): void;
+  commit?(): void;
 };
 
 export class ThunderstoreProfiles {
@@ -377,7 +377,7 @@ export class ThunderstoreProfiles {
         const destination = join(stage, 'overlay', file.path);
         await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
         await writeFile(destination, file.data, options);
-        operation?.progress(++count, output.length);
+        operation?.progress?.(++count, output.length);
       }
       await writeFile(join(stage, 'profile.r2z'), portable, options);
       await writeFile(join(stage, 'lock.json'), JSON.stringify(lock, null, 2), options);
@@ -385,7 +385,7 @@ export class ThunderstoreProfiles {
       if (identities.join() !== current.identities.join() || stageId !== (await directoryId(stage)))
         throw new Error(stale);
       signal?.throwIfAborted();
-      operation?.commit();
+      operation?.commit?.();
       await moveDirectoryIfVacant(stage, target.directory, this.linuxRename);
       return review;
     } catch (error) {

@@ -9,7 +9,7 @@ import { hashArtifactFile, maxArtifactSize } from './artifact.ts';
 import type { LinuxDirectoryRename } from './directory-move.ts';
 import { importInfo } from './extensions/mod-files.ts';
 import { revisionOf } from './extensions/registry.ts';
-import { pathOverlaps, type Instances, type LocalInstance, type StoredInstance } from './instances.ts';
+import { pathContains, pathOverlaps, type Instances, type LocalInstance, type StoredInstance } from './instances.ts';
 import { LaunchFailure, launchIssues } from './launch-issues.ts';
 import { installedSteamBuild, steamBuild } from './steam-installation.ts';
 import { fileInfo, storagePath } from './storage.ts';
@@ -104,12 +104,26 @@ export function createThunderstorePlay(
     const skipped = files.filter((file) => !staged.has(file)).map((file) => file.path);
     const digest = treeDigest(deployed);
     const key = revisionOf(root, game.id, community, profile, digest);
-    const runtime = runtimePath(gameFolder, key);
+    const runtime = await runtimePath(home(game), gameFolder, key);
     const locations = [runtime, ...deploymentNames.map((name) => join(gameFolder, name))];
     const saves = game.saveDirectory ?? join(game.workingDirectory, 'saves');
     for (const path of [saves, await storagePath(saves)]) {
       if (locations.some((location) => pathOverlaps(location, path)))
         throw new Error('Keep the save folder outside BepInEx, its loader files and the prepared setup.');
+    }
+    // A different registration can still own a temporarily absent path, even while archived.
+    for (const other of await instances.localGameLocations(signal)) {
+      if (other.id === game.id) continue;
+      const save = other.saveDirectory ?? join(other.workingDirectory, other.kind === 'local' ? 'saves' : 'game/saves');
+      if (
+        locations.some(
+          (location) =>
+            pathOverlaps(location, save) ||
+            pathContains(location, other.workingDirectory) ||
+            pathContains(location, other.executable),
+        )
+      )
+        throw new Error('Another game or save folder uses a BepInEx path. Choose separate locations first.');
     }
     const existing = !!(await fileInfo(runtime));
     const live = existing ? await verifyRuntime(runtime, deployed, signal) : undefined;
@@ -180,7 +194,8 @@ export function createThunderstorePlay(
           if ((await installation(root, game, operation?.signal)) !== next.installationId) throw new Error(changed);
           updated.modProfile = next.active;
         } else delete updated.modProfile;
-        operation?.commit();
+        operation?.signal.throwIfAborted();
+        if (!next || next.existing) operation?.commit?.();
         return instances.write(updated);
       });
     },

@@ -38,6 +38,7 @@ export const thunderstoreCommands = {
         text(instanceId),
         playSelection(selection),
         reviewRevision(revision, 'BepInEx setup'),
+        signal && { signal },
       );
       return { value: game, installedChanged: true };
     },
