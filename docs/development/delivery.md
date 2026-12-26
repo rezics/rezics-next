@@ -25,13 +25,15 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-Start from the change a caller needs. `bun run guide --path <file>` finds nearby documents, module
-owners and public entries from the [architecture map](../../scripts/architecture-map.ts). It also lists
-task examples in the same directory, even when the requested file is new. For example,
-try `bun run guide --path services/kernel/src/search/discovery.ts`. For an interface, add the task
+Start from the change a caller needs. `bun run guide --path <file>` finds nearby documents and task
+examples in the same directory, even when the file is new. For example, try
+`bun run guide --path services/kernel/src/search/discovery.ts`. The [architecture map](../architecture/README.md)
+supplies engineering owners and public entries for covered paths. The [product area](../areas/README.md)
+can differ, as in [Library](../../apps/web/src/library/README.md). For an interface, add the task
 or search by it alone, such as `bun run guide pagination`. Read the owning rule, follow the public
 entry to a real caller and check what assumption makes the example fit. A popular pattern can be stale.
-If the rule and the implementation disagree, resolve that difference with the owner.
+If the rule and the implementation disagree, resolve that difference with the owner. When the assumptions
+change, update the rule and affected examples together. Distinguish what you observed from what you inferred.
 
 When agents repeat a mistake, trace the first plausible wrong turn. Search with the words in the brief.
 If the right entry is hard to find, improve its name or the existing guide. If the caller must reconstruct

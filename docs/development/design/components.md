@@ -66,7 +66,7 @@ where they depend on available space.
 Compare the resting view with the next step. Can someone still recognize the same account or work,
 and predict what each press will do? Give a single command a single button. Keep occasional changes
 in ordinary management and offer [shortcuts](../../../packages/ui/secondary-actions.md) to the same choices.
-Use a selector where picking a value is itself the task, such as choosing a shelf state.
+For a value such as a shelf state, [compare fixed choices and search](../../../packages/ui/README.md#fixed-choices).
 
 The global or replacement header owns navigation, search and account controls. The hero introduces
 the current resource. Place its toolbar in the hero, with a transparent More trigger at the upper right.

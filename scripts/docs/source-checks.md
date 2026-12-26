@@ -7,7 +7,8 @@ different problem.
 
 ## Architecture module maps
 
-Use [architecture.ts](../architecture.ts) from the repository root.
+For one path and its nearby guides, use [`bun run guide --path <file>`](../../docs/development/delivery.md#reuse-a-decision).
+For a map including dependencies, use [architecture.ts](../architecture.ts) from the repository root.
 
 ```sh
 bun scripts/architecture.ts --map apps/web/src/search

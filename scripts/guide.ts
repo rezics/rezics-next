@@ -40,13 +40,14 @@ function ownerContext(path: string, all: boolean) {
     path: file,
     documents: [...documents],
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
+    productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
-    modules: modules.map(({ id, owner, publicEntries, allowedDependencies }) => {
-      if (all || publicEntries.length <= 12) return { id, owner, publicEntries, allowedDependencies };
+    modules: modules.map(({ id, owner: engineeringOwner, publicEntries, allowedDependencies }) => {
+      if (all || publicEntries.length <= 12) return { id, engineeringOwner, publicEntries, allowedDependencies };
       const nearby = publicEntries.filter((entry) => entry.startsWith(parent + '/'));
       return {
         id,
-        owner,
+        engineeringOwner,
         nearbyEntries: nearby.slice(0, 12),
         totalEntries: publicEntries.length,
         more: 'Use --all to include every public entry and allowed dependency.',
@@ -101,7 +102,7 @@ if (import.meta.main) {
   if (values.help) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log(
-      'List tasks without arguments. Use --path for owners, public entries, local documents and nearby examples.',
+      'List tasks without arguments. Use --path for local documents, nearby examples and mapped engineering owners.',
     );
     console.log('Use --all for the full entry and dependency lists of large modules.');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');
