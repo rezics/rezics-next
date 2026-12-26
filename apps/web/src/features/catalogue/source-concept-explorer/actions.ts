@@ -2,6 +2,9 @@ import { expectedCandidateReader } from '../../../subject/candidate-admission';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import {
+  disclosedConceptMeaning,
+  type ConceptMeaning,
+  type ConceptMeaningRequest,
   membershipProperties,
   readSourceConcept,
   validConceptCursor,
@@ -29,6 +32,37 @@ async function exploreContext(locale: string, expectedReader: string | null) {
   if (expectedReader === null ? !!reader || !!authorization : reader !== expectedReader || !authorization) return null;
   return { client: kernelClient(locale), authorization };
 }
+
+// An explicit definition request needs only the original subject, never hierarchy or membership windows.
+export const readConceptMeaning = createServerFn({ method: 'POST', strict: false })
+  .validator((value: unknown): ConceptMeaningRequest => {
+    if (!value || typeof value !== 'object') throw new Error('Invalid concept address');
+    const input = value as Record<string, unknown>;
+    if (
+      typeof input.id !== 'string' ||
+      !isExploreId(input.id) ||
+      typeof input.locale !== 'string' ||
+      !input.locale ||
+      input.locale.length > 35 ||
+      (input.spoilerThreshold !== 0 && input.spoilerThreshold !== 1 && input.spoilerThreshold !== 2)
+    )
+      throw new Error('Invalid concept meaning request');
+    return {
+      id: input.id,
+      locale: input.locale,
+      spoilerThreshold: input.spoilerThreshold,
+      expectedReader: input.expectedReader === null ? null : expectedCandidateReader(input),
+    };
+  })
+  .handler(async ({ data }): Promise<ConceptMeaning | null> => {
+    const prepared = await exploreContext(data.locale, data.expectedReader);
+    if (!prepared) return null;
+    const current = await prepared.client.subjects({ id: data.id }).get({
+      query: { language: data.locale },
+      headers: prepared.authorization ? { authorization: prepared.authorization } : {},
+    });
+    return current.status === 200 && current.data ? disclosedConceptMeaning(current.data, data) : null;
+  });
 
 export const readSubjectConcept = createServerFn({ method: 'POST', strict: false })
   .validator((value: unknown) => {

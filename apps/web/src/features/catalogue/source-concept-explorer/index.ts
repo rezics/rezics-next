@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
-import { pickText } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { facetProperties, type FilterRelease } from '@rezics/filter';
+import { facetProperties, readNativeSpoilerLevel, type FilterRelease } from '@rezics/filter';
 import { spoilerLevel } from '../../pages/shared';
 import { personEvidenceFits } from '../person-reader/model';
 import { candidateFailure, type CandidateFailure } from '../../../subject/candidates';
@@ -239,6 +239,66 @@ function relationValue(statement: SubjectRead['subject']['statements'][string][n
   return statement.value.type === 'value' && typeof statement.value.content === 'string'
     ? statement.value.content
     : undefined;
+}
+
+export type ConceptMeaning = {
+  id: string;
+  definition: ReturnType<typeof pickText> | null;
+  schemes: Array<ReturnType<typeof pickText> & { id: string }>;
+};
+
+export type ConceptMeaningRequest = {
+  id: string;
+  locale: string;
+  expectedReader: string | null;
+  spoilerThreshold: number;
+};
+
+export type ConceptMeaningReader = (input: ConceptMeaningRequest) => Promise<ConceptMeaning | null>;
+
+/** Project only the exact original Concept. Filter each assertion before comparing scheme identities. */
+export function disclosedConceptMeaning(
+  read: SubjectRead,
+  { id, locale, spoilerThreshold }: ConceptMeaningRequest,
+): ConceptMeaning | null {
+  const { subject, related } = read;
+  if (
+    subject.id !== id ||
+    subject.context !== PAGE_GLOBAL_CONTEXT ||
+    subject.type !== conceptRequested.type ||
+    !conceptSourceFits(read)
+  )
+    return null;
+  const definition = pickText(subject.descriptions, locale);
+  const schemes: ConceptMeaning['schemes'] = [];
+  const seen = new Set<string>();
+  for (const statement of subject.statements[conceptRequested.inScheme] ?? []) {
+    if (
+      statement.rank === 'deprecated' ||
+      statement.property.id !== conceptRequested.inScheme ||
+      statement.property.data_type !== 'wikibase-item' ||
+      spoilerLevel(statement) > spoilerThreshold
+    )
+      continue;
+    // A malformed spoiler quantity cannot establish permission to include a name in this compact reading.
+    if (
+      statement.qualifiers.some(
+        (part) =>
+          part.property.id === 'rezics:spoilerLevel' &&
+          (part.value.type !== 'value' || readNativeSpoilerLevel(part.value.content) === null),
+      )
+    )
+      continue;
+    const target = relationValue(statement);
+    if (!target || seen.has(target) || !Object.hasOwn(related, target)) continue;
+    const summary = relatedSummary(related, target);
+    if (summary?.type !== conceptRequested.scheme || ('redirect' in summary && summary.redirect)) continue;
+    const label = relatedLabel(related, target, locale);
+    if (!label?.text.trim()) continue;
+    seen.add(target);
+    schemes.push({ id: target, ...label });
+  }
+  return { id, definition: definition.text.trim() ? definition : null, schemes };
 }
 
 export async function readSourceConcept(

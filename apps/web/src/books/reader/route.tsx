@@ -26,6 +26,7 @@ import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
+import { editionReadingFragment } from './book-link';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -545,7 +546,9 @@ export function HostedBookVisitView({
   const workExitLabel =
     workReturn && /^\/[^/]+\/subjects\/[^/]+\/[^/]+\/editions(?:[?#]|$)/.test(workReturn)
       ? m.literary_edition_compare_change({}, options)
-      : m.publication_back({}, options);
+      : workReturn?.endsWith(editionReadingFragment)
+        ? m.book_reader_back_to_edition({}, options)
+        : m.publication_back({}, options);
   const linkClass =
     'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>

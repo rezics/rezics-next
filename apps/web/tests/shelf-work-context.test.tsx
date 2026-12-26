@@ -10,6 +10,8 @@ import {
   shelfExampleId,
 } from '../src/library/shelf-work-context/examples';
 import { ShelfWorkContextView } from '../src/library/shelf-work-context/view';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { shelfEditionPeers } from '../src/library/received-entry-reading/edition';
 import { ReceivedEntryReader } from '../src/library/received-entry-reading/view';
 import type { ShelfRow } from '../src/library/shelf-rows';
 import { shelfHref } from '../src/library/shelf-params';
@@ -20,11 +22,12 @@ import * as start from '../.storybook/react-start';
 const html = (entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en', isCurrent = () => true) =>
   renderToStaticMarkup(createElement(ShelfWorkContextView, { entry, locale, isCurrent }));
 
-function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en') {
+function readingHtml(entry: ReturnType<typeof shelfContextExamples>[number], locale = 'en', peers?: readonly string[]) {
   const row: ShelfRow = { entry, conflict: false, failure: null };
   return renderToStaticMarkup(
     createElement(ReceivedEntryReader, {
       id: 'entry-reading-test',
+      peers,
       headingRef: createRef<HTMLHeadingElement>(),
       row,
       locale,
@@ -133,6 +136,28 @@ test('actual label shelf list, grid and table retain context, state and progress
     }
   } finally {
     admission.mockRestore();
+  }
+});
+
+test('same-title editions with matching ID ends keep distinct names on the record and its progress action', () => {
+  const example = shelfContextExamples('en')[3]!;
+  const ids = [shelfExampleId(1000100), shelfExampleId(2000100)];
+  const rows = ids.map((subjectId) => ({
+    entry: {
+      ...example,
+      subjectId,
+      subject: { ...example.subject!, id: subjectId, type: 'bf:Instance', types: ['bf:Instance'] },
+    },
+    conflict: false,
+    failure: null,
+  }));
+  const peers = shelfEditionPeers(rows, 'en');
+  for (const { entry } of rows) {
+    const reference = shortenIdentifier(entry.subjectId, ids);
+    const record = readingHtml(entry, 'en', peers.get(entry.subjectId));
+    expect(record.match(/<h2[^>]*>.*?<\/h2>/s)?.[0]).toContain(reference);
+    expect(record.match(/<button[^>]*data-received-entry-progress-destination[^>]*>/)?.[0]).toContain(reference);
+    expect(record).toContain('/en/subjects/' + entry.subjectId + '/');
   }
 });
 

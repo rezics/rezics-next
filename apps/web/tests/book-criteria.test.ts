@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import recording from '../src/kernel/recorded/definitions-release.json';
 import { bookConditions, bookFields, plainBookSearch } from '../src/search/book-criteria-model';
 import { conditionMetadata } from '../src/search/condition-editor-model';
+import { rangeFromDraft } from '../src/search/refinement/range-draft';
 import { searchLoaderDeps } from '../src/search/search-params';
 import { discoveryRequest } from '../src/search/search-request';
 
@@ -40,13 +41,25 @@ test('required tags and excluded branches stay independent beside a named altern
   });
 });
 
-test('chapter bounds belong to the released record and never substitute pages or words', () => {
+test('only the selected record’s own released unit-1 counts appear in the length controls', () => {
   const metadata = conditionMetadata(recording.release);
+  const fields = ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'];
+  for (const type of ['schema:Book', 'bf:Instance']) expect(bookFields(type, metadata)?.counts).toEqual(fields);
+  metadata.types['bf:Instance']!.facets = ['schema:numberOfPages', 'rezics:chapterCount'];
   expect(bookFields('bf:Instance', metadata)?.counts).toEqual(['rezics:chapterCount']);
-  expect(bookFields('schema:Book', metadata)?.counts).toEqual(['schema:wordCount', 'rezics:chapterCount']);
-  delete metadata.properties['rezics:chapterCount'];
-  expect(bookFields('bf:Instance', metadata)).toBeUndefined();
-  expect(bookFields('schema:Book', metadata)?.counts).toEqual(['schema:wordCount']);
+  delete metadata.properties['rezics:characterCount'];
+  metadata.properties['schema:wordCount']!.units = ['*'];
+  expect(bookFields('schema:Book', metadata)?.counts).toEqual(['rezics:chapterCount']);
+});
+
+test('a million characters is an exact threshold and never a word or chapter shortcut', () => {
+  const range = (lower: string, upper = '', property = 'rezics:characterCount') =>
+    rangeFromDraft({ lower, upper, unit: '1', invalid: false }, { property, datatype: 'quantity', units: ['1'] });
+  for (const lower of ['1000000', '100 万字', '100萬'])
+    expect(range(lower)).toEqual({ type: 'quantity', unit: '1', gte: '1000000' });
+  expect(range('0', '9007199254740993')).toEqual({ type: 'quantity', unit: '1', gte: '0', lte: '9007199254740993' });
+  expect(range('100万', '999999')).toBeUndefined();
+  for (const key of ['schema:wordCount', 'rezics:chapterCount']) expect(range('100万', '', key)).toBeUndefined();
 });
 
 test('the plain Book action cannot remove other restrictions or redirect an ISBN', () => {

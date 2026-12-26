@@ -278,6 +278,10 @@ test('Book public facts distinguish strict million threshold, unknown evidence, 
   expect(fact(subject(await fixture.read(b.subjects['B-tag-only'])), 'wdt:P7937').value.content).toBe(c.otherForm.id);
   for (const name of ['B-short', 'B-form-only'] as const)
     expect(subject(await fixture.read(b.subjects[name])).statements['schema:keywords'] ?? []).toEqual([]);
+  expect(fact(subject(await fixture.read(b.subjects['B-characters'])), 'rezics:characterCount').value.content).toEqual({
+    amount: '+1400000',
+    unit: '1',
+  });
   const edition = subject(await fixture.read(b.edition));
   expect(edition.type).toBe('bf:Instance');
   expect(fact(edition, 'schema:numberOfPages').value.content).toEqual({ amount: '+1400000', unit: '1' });
@@ -294,12 +298,12 @@ test('Book public facts distinguish strict million threshold, unknown evidence, 
       { statement: discoveryStatement(property, { amount: '+1200001', unit: '1' }) },
       discoveryKey(),
     );
-    problem(response, 400, 'invalid_request');
-    expect(response.body.effect_status).toBe('not_applied');
-    expect(subject(await fixture.read(holder))).toEqual(before);
+    expect(response.status, JSON.stringify(response.body)).toBe(201);
+    expect(response.body.candidate).toEqual(expect.any(String));
+    await fixture.catchUp([holder]);
+    // A separate proposal leaves both an empty field and an existing selection untouched.
+    expect(subject(await fixture.read(holder)).statements).toEqual(before.statements);
   }
-  // Character property and measurement association are explicit producer prerequisites in this version.
-  // This case proves only the facts above; it cannot certify a character or measurement producer.
 }, 120_000);
 
 test('diet uses a public adopted VegetarianDiet Concept and released Recipe facet rather than a label heuristic', async () => {

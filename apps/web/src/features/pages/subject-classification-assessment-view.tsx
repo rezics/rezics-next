@@ -1,5 +1,10 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { IdentifierDetail } from '../../resource-identifier';
+import {
+  ClassificationAnswer,
+  ClassificationFields,
+  ConfirmClassificationWithdrawal,
+} from '../../ratings/classification-ballot';
 import { AssociationDetails } from '../../ratings/association-details';
 import { OwnVotesDeparture, type OwnVotesDepartureRef } from '../../ratings/own-votes/departure';
 import { classificationSearch, OWN_CLASSIFICATIONS_PATH } from '../../ratings/own-classifications/inventory';
@@ -10,6 +15,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meaning';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { valueExplanationHref } from '../catalogue/value-explanation';
 import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
@@ -57,11 +63,7 @@ function ownStatusText(own: ClassificationOwnOutcome, locale: string): string {
   if (own.kind === 'unavailable') return m.subject_classification_assessment_unavailable({}, options);
   if (own.kind === 'conflict') return m.subject_classification_assessment_conflict({}, options);
   if (own.kind === 'stale') return m.subject_classification_assessment_stale({}, options);
-  const choice =
-    own.value.assessment === 'oppose'
-      ? m.subject_classification_assessment_own_oppose({}, options)
-      : m.subject_classification_assessment_own_support({}, options);
-  return own.kind === 'pending' ? `${choice} ${m.subject_classification_assessment_pending({}, options)}` : choice;
+  return own.kind === 'pending' ? m.subject_classification_assessment_pending({}, options) : '';
 }
 
 function AggregateResult({
@@ -136,6 +138,7 @@ export function classificationChangesHref(subjectId: string, title: string, loca
 
 type DetailProps = {
   association: DisclosedClassificationAssociation;
+  spoilerThreshold?: number;
   locale: string;
   returnTo: string;
   reader: ClassificationReader;
@@ -178,16 +181,28 @@ function Ballot({
     };
   }, [movement]);
   if (!dirty && !busy && !uncertain) movement.current = null;
-  if (!current || !snapshot.identity || !snapshot.reader || !reader.csrfToken)
+  if (!current) return null;
+  const saved = (
+    <>
+      {current.hasBallot && (
+        <ClassificationAnswer kind={busy || uncertain ? 'loaded' : 'saved'} value={current} locale={o.locale} />
+      )}
+      {(own.kind === 'pending' || (!current.hasBallot && !dirty && !busy && !uncertain)) && (
+        <p className="text-muted-foreground">{ownStatusText(own, locale)}</p>
+      )}
+    </>
+  );
+  if (!snapshot.identity || !snapshot.reader || !reader.csrfToken)
     return (
       <div role="status">
-        <p>
-          {ownStatusText(own, locale)} {current?.falsePositive && m.subject_classification_assessment_own_lie({}, o)}
-        </p>
+        {saved}
         <p>{m.own_classifications_commands_unavailable({}, o)}</p>
       </div>
     );
 
+  const draft = { assessment: choice, falsePositive: flag };
+  const original = snapshot.command?.command.operands;
+  const attempted = original ? (original.kind === 'set' ? original : null) : withdrawing ? null : draft;
   const locked = busy || uncertain || !canEditClassification(snapshot);
   function send(operands: ClassificationCommand['operands']) {
     if (locked || !snapshot.identity || !snapshot.reader || !reader.csrfToken) return;
@@ -210,12 +225,6 @@ function Ballot({
     <form
       data-slot="classification-assessment-editor"
       className="min-w-0 space-y-2"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && withdrawing && !locked) {
-          event.preventDefault();
-          cancelWithdrawal();
-        }
-      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (dirty && choice && !withdrawing) send({ kind: 'set', assessment: choice, falsePositive: flag });
@@ -230,114 +239,55 @@ function Ballot({
           confirmMovement={movement}
         />
       )}
-      {withdrawing ? (
-        <p>{m.own_classifications_confirm_withdraw({}, o)}</p>
-      ) : (
-        <fieldset className="min-w-0" disabled={locked}>
-          <legend className="font-medium">{m.subject_classification_assessment_question({}, o)}</legend>
-          <div className="flex flex-wrap gap-x-6">
-            {(['support', 'oppose'] as const).map((value) => (
-              <label key={value} className="ui-control inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="radio"
-                  className="size-4 accent-primary"
-                  name="assessment"
-                  value={value}
-                  checked={choice === value}
-                  onChange={() => setChoice(value)}
-                />
-                {value === 'support'
-                  ? m.subject_classification_assessment_support({}, o)
-                  : m.subject_classification_assessment_oppose({}, o)}
-              </label>
-            ))}
-          </div>
-          <label className="ui-control inline-flex cursor-pointer items-center gap-2">
-            <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-primary"
-              name="falsePositive"
-              checked={flag}
-              onChange={(event) => setFlag(event.currentTarget.checked)}
-            />
-            {m.subject_classification_assessment_lie({}, o)}
-          </label>
-        </fieldset>
-      )}
-      <p role="status" className="text-muted-foreground">
-        {busy ? (
-          m.library_my_ratings_saving({}, o)
-        ) : uncertain ? (
-          m.subject_classification_assessment_uncertain({}, o)
-        ) : (
-          <>
-            {ownStatusText(own, locale)} {current.falsePositive && m.subject_classification_assessment_own_lie({}, o)}
-          </>
-        )}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        {uncertain ? (
-          <Button type="button" className={actionClass} disabled={busy} onClick={onRetry}>
-            {m.subject_classification_assessment_retry({}, o)}
-          </Button>
-        ) : withdrawing ? (
-          <>
-            <Button
-              type="button"
-              variant="destructive"
-              className={actionClass}
-              disabled={locked}
-              onClick={() => send({ kind: 'withdraw' })}
-            >
-              {m.subject_classification_assessment_withdraw({}, o)}
+      {saved}
+      {busy || uncertain ? (
+        <>
+          <ClassificationAnswer kind="request" value={attempted} locale={o.locale} />
+          <p role="status">
+            {busy
+              ? m.subject_classification_assessment_sending({}, o)
+              : m.subject_classification_assessment_uncertain({}, o)}
+          </p>
+          {uncertain && (
+            <Button type="button" className={actionClass} disabled={busy} onClick={onRetry}>
+              {m.subject_classification_assessment_retry({}, o)}
             </Button>
+          )}
+        </>
+      ) : withdrawing ? (
+        <ConfirmClassificationWithdrawal
+          locale={o.locale}
+          cancel={cancelWithdrawal}
+          confirm={() => send({ kind: 'withdraw' })}
+        />
+      ) : (
+        <>
+          <ClassificationFields
+            saved={current}
+            value={draft}
+            locale={o.locale}
+            disabled={locked}
+            onVote={setChoice}
+            onFlag={setFlag}
+            onDiscard={() => {
+              setChoice(current.assessment);
+              setFlag(current.falsePositive);
+            }}
+          />
+          {!dirty && current.hasBallot && (
             <Button
+              ref={withdraw}
               type="button"
-              autoFocus
               variant="outline"
               className={actionClass}
               disabled={locked}
-              onClick={cancelWithdrawal}
+              onClick={() => setWithdrawing(true)}
             >
-              {m.library_my_ratings_cancel({}, o)}
+              {m.subject_classification_assessment_withdraw({}, o)}
             </Button>
-          </>
-        ) : (
-          <>
-            <Button type="submit" className={actionClass} disabled={locked || !choice || !dirty}>
-              {current.hasBallot
-                ? m.subject_classification_assessment_change({}, o)
-                : m.subject_classification_assessment_submit({}, o)}
-            </Button>
-            {dirty ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionClass}
-                disabled={locked}
-                onClick={() => {
-                  setChoice(current.assessment);
-                  setFlag(current.falsePositive);
-                }}
-              >
-                {m.library_my_ratings_cancel({}, o)}
-              </Button>
-            ) : (
-              current.hasBallot && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  disabled={locked}
-                  onClick={() => setWithdrawing(true)}
-                >
-                  {m.subject_classification_assessment_withdraw({}, o)}
-                </Button>
-              )
-            )}
-          </>
-        )}
-      </div>
+          )}
+        </>
+      )}
     </form>
   );
 }
@@ -369,7 +319,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
       aria-label={association.targetLabel}
       className="my-2 min-w-0 space-y-3 border-s-2 border-primary ps-4 text-sm wrap-anywhere sm:ps-5"
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented) {
+        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.stopPropagation();
           event.preventDefault();
           close();
@@ -386,6 +336,18 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
         <p role="status">{m.subject_classification_assessment_denied({}, o)}</p>
       ) : (
         <>
+          {(reader.session === 'signed-out' || (reader.session === 'signed-in' && reader.reader)) && (
+            <ConceptMeaningDialog
+              label={association.targetLabel}
+              request={{
+                id: association.targetId,
+                locale,
+                expectedReader: reader.reader,
+                spoilerThreshold: props.spoilerThreshold ?? 0,
+              }}
+              read={reader.meaning}
+            />
+          )}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -434,7 +396,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
                 className={`inline-flex items-center text-primary underline ${actionClass}`}
                 href={association.inspectHref}
               >
-                {m.subject_classification_assessment_inspect({}, o)}
+                {m.subject_classification_statement({}, o)}
               </a>
               <a
                 className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -483,6 +445,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       reader?.session,
       reader?.csrfToken,
       reader?.transport,
+      reader?.meaning,
     ],
   );
   const [selection, select] = useState<{
@@ -567,6 +530,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
             <SelectedAssessment
               key={classificationAssociationKey(bound)}
               identity={bound}
+              spoilerThreshold={spoilerThreshold}
               reader={reader}
               locale={locale}
               returnTo={returnTo}
@@ -636,7 +600,11 @@ export function ClassificationAssessmentSection({ subject, locale }: { subject: 
       <ul className="divide-y">
         {rows.map(({ statement, label }) => {
           const name = peers.has(statement.id)
-            ? label + ' · ' + shortenIdentifier(statement.id, peers.get(statement.id))
+            ? label +
+              ' · ' +
+              m.subject_classification_association({}, localeOptions(locale)) +
+              ' ' +
+              shortenIdentifier(statement.id, peers.get(statement.id))
             : label;
           const controls = assessment.row(statement, name, props.currentHref ?? '');
           return (
