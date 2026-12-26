@@ -12474,6 +12474,8 @@
   "realm_picker_choose": "Community auswählen",
   "realm_picker_input": "Community-Adresse, Link oder ID",
   "realm_picker_invalid": "Prüfe die Community-Adresse, den Link oder die ID.",
+  "realm_place_id": "Realm-ID {id}",
+  "realm_place_return": "Zurück zur Startseite dieses Realms",
   "realm_polls_closed": "Geschlossen",
   "realm_polls_empty": "Keine Umfragen vorhanden.",
   "realm_polls_expired": "Diese Umfrageseite ist nicht mehr verfügbar.",

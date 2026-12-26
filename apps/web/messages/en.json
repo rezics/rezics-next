@@ -12474,6 +12474,8 @@
   "realm_picker_choose": "Choose a Realm",
   "realm_picker_input": "Realm address, link or ID",
   "realm_picker_invalid": "Check the Realm address, link or ID.",
+  "realm_place_id": "Realm ID {id}",
+  "realm_place_return": "Back to this Realm",
   "realm_polls_closed": "Closed",
   "realm_polls_empty": "No polls to show.",
   "realm_polls_expired": "This page of polls is no longer available.",

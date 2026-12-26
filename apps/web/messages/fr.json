@@ -12474,6 +12474,8 @@
   "realm_picker_choose": "Choisir une communauté",
   "realm_picker_input": "Adresse, lien ou ID de la communauté",
   "realm_picker_invalid": "Vérifiez l’adresse, le lien ou l’ID de la communauté.",
+  "realm_place_id": "Identifiant du Realm {id}",
+  "realm_place_return": "Retour à l’accueil de ce Realm",
   "realm_polls_closed": "Closes",
   "realm_polls_empty": "Aucun sondage à afficher.",
   "realm_polls_expired": "Cette page de sondages n’est plus disponible.",

@@ -12474,6 +12474,8 @@
   "realm_picker_choose": "选择社区",
   "realm_picker_input": "社区地址、链接或 ID",
   "realm_picker_invalid": "请检查社区地址、链接或 ID。",
+  "realm_place_id": "社群 ID {id}",
+  "realm_place_return": "返回该社群主页",
   "realm_polls_closed": "已截止",
   "realm_polls_empty": "没有可显示的投票。",
   "realm_polls_expired": "这一页的投票已无法查看。",

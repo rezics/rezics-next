@@ -12474,6 +12474,8 @@
   "realm_picker_choose": "コミュニティを選ぶ",
   "realm_picker_input": "コミュニティのアドレス、リンク、ID",
   "realm_picker_invalid": "コミュニティのアドレス、リンク、ID を確認してください。",
+  "realm_place_id": "レルム ID {id}",
+  "realm_place_return": "このレルムのホームに戻る",
   "realm_polls_closed": "締め切り済み",
   "realm_polls_empty": "表示できる投票はありません。",
   "realm_polls_expired": "この投票一覧のページは利用できなくなりました。",
