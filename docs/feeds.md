@@ -115,9 +115,11 @@ two tabs, both exclude it. The reader can still look it up directly.
 
 ### How ranking works today
 
-1. Signed-in Home can use up to eight explicit positive phrases for a focused selection
-   alongside other discoveries. Following and source feeds keep their selected sources.
-   A saved Search or Zone query keeps its own predicates and order.
+1. Signed-in Home can use up to eight positive phrases. It alternates items matching any of
+   those phrases with discoveries outside them. Either group can fill the available space
+   when the other runs short. Recent updates from follows can appear alongside them.
+   Following and source feeds keep their selected sources. A saved Search or Zone query
+   keeps its own predicates and order.
 2. On a tunable feed, match normalized, case-insensitive phrases against the disclosed title,
    byline, kind and excerpt. Personal activity also includes the source title. Apply the required
    and excluded phrases before scoring.
