@@ -12,9 +12,14 @@ const problem = v.strictObject({
 });
 export type GamebookProblem = v.InferOutput<typeof problem>;
 
+export function gamebookProblemText(locale: keyof typeof gamebookReleaseCopy, problem: GamebookProblem) {
+  const copy = gamebookReleaseCopy[locale];
+  return problem.reason === 'empty_entry' && problem.choicePointId ? copy.blockedEntry : copy[problem.reason];
+}
+
 export function gamebookFailure(error: unknown, locale = getLocale()): StudioResult<never> | null {
   const parsed = v.safeParse(v.object({ value: v.object({ gamebook: problem }) }), error);
   if (!parsed.success) return null;
   const { gamebook } = parsed.output.value;
-  return { ok: false, error: { kind: 'invalid', message: gamebookReleaseCopy[locale][gamebook.reason], gamebook } };
+  return { ok: false, error: { kind: 'invalid', message: gamebookProblemText(locale, gamebook), gamebook } };
 }

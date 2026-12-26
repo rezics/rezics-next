@@ -8,6 +8,8 @@ const en = {
   ordinary: 'This release will offer reading only.',
   missing_entry: 'Include the starting chapter or choose another one.',
   empty_entry: 'Add a choice to the starting chapter or choose a chapter with choices.',
+  blockedEntry:
+    'Readers cannot make the first decision. Check the minimum selection and the conditions on each option.',
   invalid_choice:
     'Check the rules for choices and conditional text. Each decision, option and alternative needs a distinct ID.',
   missing_destination: 'Include the destination chapter or change the choice that leads to it.',
@@ -25,6 +27,7 @@ export const gamebookReleaseCopy = {
     ordinary: '此版本僅供閱讀。',
     missing_entry: '請納入起始章節或另選一章。',
     empty_entry: '請在起始章節加入選擇，或改選已有選擇的章節。',
+    blockedEntry: '讀者無法完成第一個選擇。請檢查最少需選幾項以及各選項的條件。',
     invalid_choice: '請檢查選擇與條件文字的規則。決策、選項和替代段落各需獨立的 ID。',
     missing_destination: '請納入目標章節或修改指向該章節的選項。',
     translation_mismatch: '請讓決策順序、ID、結果、選擇與條件文字規則與預設章節一致。',
@@ -38,6 +41,7 @@ export const gamebookReleaseCopy = {
     ordinary: '此版本仅供阅读。',
     missing_entry: '请包含起始章节或另选一章。',
     empty_entry: '请在起始章节添加选择，或改选已有选择的章节。',
+    blockedEntry: '读者无法完成第一个选择。请检查最少要选几项，以及各选项的条件。',
     invalid_choice: '请检查选择与条件文本的规则。决策、选项和替代段落各需独立的 ID。',
     missing_destination: '请包含目标章节或修改指向该章节的选项。',
     translation_mismatch: '请让决策顺序、ID、结果、选择与条件文本规则与默认章节一致。',
@@ -51,6 +55,7 @@ export const gamebookReleaseCopy = {
     ordinary: 'この版は閲覧専用です。',
     missing_entry: '開始章を含めるか別の章を選んでください。',
     empty_entry: '開始章に選択肢を追加するか、選択肢のある章を選んでください。',
+    blockedEntry: '最初の選択を完了できません。最低選択数と各選択肢の条件を確認してください。',
     invalid_choice: '選択と条件付き文章のルールを確認し、選択、選択肢、代替文にそれぞれ異なる ID を使ってください。',
     missing_destination: '移動先の章を含めるか、移動先を変更してください。',
     translation_mismatch: '選択の順序、ID、結果、選択と条件付き文章のルールを既定の章と一致させてください。',
@@ -64,6 +69,7 @@ export const gamebookReleaseCopy = {
     ordinary: '이 버전은 읽기 전용입니다.',
     missing_entry: '시작 장을 포함하거나 다른 장을 선택하세요.',
     empty_entry: '시작 장에 선택지를 추가하거나 선택지가 있는 장을 고르세요.',
+    blockedEntry: '독자가 첫 선택을 완료할 수 없습니다. 최소 선택 개수와 각 선택지의 조건을 확인하세요.',
     invalid_choice: '선택과 조건부 문구 규칙을 확인하세요. 각 선택, 선택지와 대체 문구에 고유 ID가 필요합니다.',
     missing_destination: '대상 장을 포함하거나 해당 장으로 이어지는 선택지를 변경하세요.',
     translation_mismatch: '선택 순서, ID, 결과, 선택 및 조건부 문구 규칙을 기본 장과 일치시키세요.',
@@ -77,6 +83,8 @@ export const gamebookReleaseCopy = {
     ordinary: 'Diese Ausgabe ist nur zum Lesen bestimmt.',
     missing_entry: 'Nimm das Startkapitel auf oder wähle ein anderes.',
     empty_entry: 'Füge dem Startkapitel eine Entscheidung hinzu oder wähle ein Kapitel mit Entscheidungen.',
+    blockedEntry:
+      'Die erste Entscheidung ist nicht möglich. Prüfe die Mindestzahl und die Bedingungen der einzelnen Optionen.',
     invalid_choice:
       'Prüfe Regeln für Entscheidungen und bedingte Texte. Jede Entscheidung, Option und Alternative braucht eine eigene ID.',
     missing_destination: 'Nimm das Zielkapitel auf oder ändere die Option, die dorthin führt.',
@@ -92,6 +100,8 @@ export const gamebookReleaseCopy = {
     ordinary: 'Cette édition sera réservée à la lecture.',
     missing_entry: 'Incluez le chapitre de départ ou choisissez-en un autre.',
     empty_entry: 'Ajoutez un choix au chapitre de départ ou choisissez un chapitre qui en contient.',
+    blockedEntry:
+      'Le premier choix est bloqué. Vérifiez le nombre minimal de réponses et les conditions de chaque option.',
     invalid_choice:
       'Vérifiez les règles des choix et des textes conditionnels. Chaque décision, option et variante doit avoir un identifiant distinct.',
     missing_destination: 'Incluez le chapitre de destination ou modifiez le choix qui y mène.',
@@ -107,6 +117,7 @@ export const gamebookReleaseCopy = {
     ordinary: 'Esta edición será solo de lectura.',
     missing_entry: 'Incluye el capítulo inicial o elige otro.',
     empty_entry: 'Añade una decisión al capítulo inicial o elige un capítulo que ya tenga alguna.',
+    blockedEntry: 'No se puede tomar la primera decisión. Revisa el mínimo de opciones y las condiciones de cada una.',
     invalid_choice:
       'Revisa las reglas de decisión y texto condicional. Cada decisión, opción y alternativa necesita un ID único.',
     missing_destination: 'Incluye el capítulo de destino o cambia la opción que lleva a él.',

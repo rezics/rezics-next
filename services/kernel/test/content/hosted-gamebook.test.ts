@@ -89,7 +89,7 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
     expect(await f.get(path, guest)).toMatchObject({ revisionId: published.revisionId, gamebookEntryId });
 
     // A reading-only subset may omit the destination. Neither exact historical entry is rewritten.
-    await f.post(path + ':publish', {
+    const ordinary = await f.post(path + ':publish', {
       expectedPublicationId: published.revisionId,
       expectedRevisionId: fixed.revisionId,
       occurrenceIds: [gamebookEntryId],
@@ -100,5 +100,46 @@ test('A Gamebook retains its entry across chapter corrections and rejects a miss
         revisionId,
         gamebookEntryId,
       });
+
+    // One option is visible and enabled, but the very first decision needs two.
+    const blockedId = f.id();
+    const choicePointId = 'choice-point:' + '4'.repeat(32);
+    const cargo = choiceBlock(
+      'cargo',
+      {
+        choicePointId,
+        min: 2,
+        max: 2,
+        options: [
+          { id: 'option:' + '5'.repeat(32), label: 'Bread', outcome: { kind: 'continue' } },
+          {
+            id: 'option:' + '6'.repeat(32),
+            label: 'Lantern',
+            outcome: { kind: 'continue' },
+            enabledIf: [{ key: 'permit', op: 'gt', value: 0 }],
+          },
+        ],
+      },
+      'Pick two provisions',
+    );
+    const blocked = fromPlainText('Pack your bag.', 'blocks');
+    const chapter = await book.chapter({
+      ...manuscript('Pack your bag.'),
+      body: { ...blocked, doc: { ...blocked.doc, content: [...blocked.doc.content!, cargo] } },
+    });
+    const extended = await book.append(fixed.revisionId, blockedId, chapter);
+    expect(
+      await f.post(
+        path + ':publish',
+        {
+          expectedPublicationId: ordinary.revisionId,
+          expectedRevisionId: extended.revisionId,
+          gamebookEntryId: blockedId,
+          occurrenceIds: [blockedId],
+        },
+        { status: 400 },
+      ),
+    ).toMatchObject({ gamebook: { reason: 'empty_entry', occurrenceId: blockedId, choicePointId } });
+    expect(await f.get(path, guest)).toMatchObject({ revisionId: ordinary.revisionId });
   });
 }, 180_000);

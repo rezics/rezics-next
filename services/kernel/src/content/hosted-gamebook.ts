@@ -1,7 +1,9 @@
 import { parseCanonicalStoredDocument } from '@rezics/document';
 import {
   compileChapter,
+  decision,
   InvalidStoryBlock,
+  start,
   storyMismatch,
   type StoryLocation,
   type StoryProgram,
@@ -121,8 +123,15 @@ export async function validateGamebookChapters(
     const program = await readProgram(deps, context, chapter);
     const { choices } = program;
     if (canonical) {
-      if (occurrenceId === canonical.entryId && !choices.length)
-        throw new InvalidGamebookError({ reason: 'empty_entry', occurrenceId });
+      if (occurrenceId === canonical.entryId) {
+        const opening = decision(program, start(occurrenceId));
+        if (opening.status !== 'choose')
+          throw new InvalidGamebookError({
+            reason: 'empty_entry',
+            occurrenceId,
+            ...(opening.choice && { choicePointId: opening.choice.choicePointId }),
+          });
+      }
       await checkDestinations(choices, occurrenceId, canonical.membership);
     }
     for (const row of others) {

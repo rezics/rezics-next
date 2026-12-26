@@ -3,7 +3,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import type { Locale } from '../paraglide/runtime.js';
 import { gamebookReleaseCopy } from './gamebook-release-copy';
-import type { GamebookProblem } from './gamebook-release';
+import { gamebookProblemText, type GamebookProblem } from './gamebook-release';
 
 export function GamebookReleaseField({
   locale,
@@ -96,7 +96,7 @@ export function GamebookReleaseError({
           </>
         ) : null}
       </p>
-      <p>{gamebookReleaseCopy[locale][problem.reason]}</p>
+      <p>{gamebookProblemText(locale, problem)}</p>
       {action}
       <Suspense fallback={null}>
         <GamebookReleaseSource source={source} locale={locale} problem={problem} />

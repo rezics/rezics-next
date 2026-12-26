@@ -92,7 +92,9 @@ export function GamebookReleaseSource({
       const row = await book.chapter(problem.occurrenceId, problem.language ?? null, signal);
       if (problem.language && problem.language !== row.language) return;
       const snippet =
-        problem.reason === 'empty_entry' ? undefined : excerpt((await book.read(row, signal)).body, problem);
+        problem.reason === 'empty_entry' && !problem.choicePointId
+          ? undefined
+          : excerpt((await book.read(row, signal)).body, problem);
       const view: SourceView = { problem, row, text: snippet?.text };
       if (problem.reason === 'translation_mismatch' && snippet?.option && row.language) {
         try {

@@ -169,7 +169,9 @@ Ordinary releases, structures and outline, body and navigation pages omit the fi
 For Gamebooks, Content checks the selected canonical Documents under the author's current exact
 source authority. The [Narrata compiler](../../../../packages/narrata/src/choice.ts) checks the
 placement of choice blocks, their rules and unique choice and option identities within a chapter.
-Reusing a chapter is valid. The starting chapter must contain a choice. Every jump and call must
+Reusing a chapter is valid. At the opening, enough options must be visible and enabled with all
+counters at zero to meet the first decision's minimum. An `empty_entry` with a decision ID points
+to that blocked decision. Later decisions can depend on the path taken. Every jump and call must
 address a chapter occurrence in this release. Each selected language must reproduce the default
 body's executable choices in order. Conditional passages retain the same identity, position between
 decisions, alternative IDs and ordered conditions. Prose, translated text and choice block positions
