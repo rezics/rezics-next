@@ -13,6 +13,7 @@ export {
   SearchOperationError,
 } from './operation-outcomes.ts';
 export { readAccountContextBindings } from './account-context-native.ts';
+export { hitLanguagePreferences } from './hits.ts';
 export type {
   AccountDiscoverySource,
   AccountDiscoverySummary,

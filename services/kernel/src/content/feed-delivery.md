@@ -7,7 +7,9 @@ the wire contract, bounded assembly and final disclosure of Home and Following, 
 
 `GET /v1/feedItems` returns one mixed page. `stream` is `home` (default) or `following`,
 `limit` is 1–20 (default 20), and `cursor` is an opaque continuation. `Accept-Language`
-selects native summary languages. The response includes `{feedItems,next,asOf,sources}`.
+selects native summary languages. An absent header or a wildcard leaves Discovery on its
+default. Forward up to eight distinct supported language tags in preference order. The
+response includes `{feedItems,next,asOf,sources}`.
 The exported closed `FeedItemSchema` and `FeedPageSchema` define the client-inferred wire.
 
 ### Explore on signed-in Home
