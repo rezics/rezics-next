@@ -282,7 +282,7 @@ const ownerEntry = t.Union([
       publishedRevisionId: t.Optional(HostedIdSchema),
       openingChanged: t.Optional(t.Boolean()),
       visibility: t.Union([t.Literal('draft'), t.Literal('published')]),
-      title,
+      title: t.Union([title, t.Literal('')]),
     },
     closed,
   ),

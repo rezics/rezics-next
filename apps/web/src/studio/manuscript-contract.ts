@@ -35,6 +35,7 @@ export const manuscriptInput = v.strictObject({
 export const manuscriptView = v.strictObject({
   ...hostedDocumentTarget.entries,
   ...manuscriptInput.entries,
+  title: v.union([title, v.literal('')]),
   authorId: hostedId,
   headRevisionId: hostedId,
   ...openingPublication,
@@ -42,7 +43,7 @@ export const manuscriptView = v.strictObject({
 });
 const item = v.strictObject({
   ...hostedDocumentTarget.entries,
-  title,
+  title: v.union([title, v.literal('')]),
   updatedAt: v.pipe(
     v.string(),
     v.regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?Z$/),
@@ -67,6 +68,8 @@ export const reviseDocumentInput = v.strictObject({
   ...write,
   ...document,
   expectedRevisionId: hostedId,
+  titleFromRevisionId: v.exactOptional(hostedId),
+  replaceErasedTitle: v.exactOptional(v.literal(true)),
   body: manuscriptInput,
 });
 export const setVisibilityInput = v.strictObject({ ...write, ...book, expectedRevisionId: hostedId, visibility });

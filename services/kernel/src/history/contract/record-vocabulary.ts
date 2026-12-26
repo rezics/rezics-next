@@ -28,6 +28,8 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.authored_field.erase': 2000,
   'content.thread.community_poll.ballot': 2001,
   'content.favorite.change': 2002,
+  'content.manuscript.set_title_editor': 2003,
+  'content.manuscript.edit_title': 2004,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,

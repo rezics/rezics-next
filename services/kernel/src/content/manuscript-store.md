@@ -15,6 +15,12 @@ selection. It copies the observed head to a fresh revision so every decision con
 Publishing selects the copy after checking its media. Withdrawal clears the selection even if an image is
 unavailable. Both preserve the outline, chapter releases and earlier revisions.
 
+A [title edit](manuscript.md#hand-off-the-draft-title) copies the exact opening in SQL and changes only
+the title and its contributor. It checks existing image claims without acquiring any. The author owns
+the document throughout. A later save of the same title carries the contributor forward, including when
+restoring an exact history selection. Both visibility decisions also preserve that origin. See
+[contributor erasure](manuscript-protection.md#title-contributors) for the terminal exception.
+
 The store compares title, body digest, licence, ordered Subject references and image membership. An identical
 save or a discard back to the public version keeps the source revision for comparison and restriction checks.
 A new revision ID alone does not indicate a pending correction. An exact public hold still applies to a
