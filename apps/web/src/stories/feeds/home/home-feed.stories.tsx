@@ -179,6 +179,10 @@ export const SavedBook: Story = {
       homeFeedFixture="reading-saved"
     />
   ),
+  play: async ({ canvas }) => {
+    const card = await canvas.findByRole('link', { name: (name) => name.startsWith(m.book_subject_read() + ' · ') });
+    await expect(card).toHaveAttribute('href', expect.stringMatching(/\?open=read$/));
+  },
 };
 
 export const NoOnlineEdition: Story = {

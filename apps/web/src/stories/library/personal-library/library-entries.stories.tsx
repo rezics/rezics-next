@@ -792,4 +792,8 @@ export const ReadingShelf: Story = {
       prepareFixture={prepareReadingShelf}
     />
   ),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('link', { name: /After the Last Tram/ });
+    await canvas.findByRole('link', { name: 'Kokoro' });
+  },
 };
