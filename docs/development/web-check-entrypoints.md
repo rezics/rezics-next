@@ -1,7 +1,7 @@
 # Web and UI check entrypoints
 
-This document owns Web/UI launcher placement and its bounded coverage. It supersedes the older local-focused and
-local-fallback descriptions in the app README. Performance owns shared classification, check-host admission,
+This document owns Web/UI launcher placement and coverage. See [Web commands](../../apps/web/README.md#testing)
+for test selection. Performance owns shared classification, check-host admission,
 `scripts/check-run.ts`, remote execution, preparation, authenticated receipts, cancellation and artifact transport.
 The verifier retains its existing admission and publication authority. Web does not create a broker or a verifier API.
 

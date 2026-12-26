@@ -26,7 +26,7 @@ remain separate where the interface requires an undelivered API.
 ## A catalogue moderator can finish a Subject report
 
 - **Authority:** [Moderation scope](../scope.md), the [native Content contract](../../services/kernel/src/content/README.md#appeals),
-  and the [Web catalogue-report contract](../../apps/web/README.md#catalogue-moderation-reports-moderationcatalogue).
+  and the [Web catalogue-report contract](../../apps/web/docs/moderation.md#catalogue-moderation-reports-moderationcatalogue).
 - **Exact premise:** [Content road, F3 and CD2][road] explicitly separates native Subject reporting from the Web
   catalogue queue. Its retained native owner names `subject_report.list` and `catalogue_report.list`, using
   `GET /v1/subjects/{id}/reports` and `GET /v1/catalogue/reports`; it retains Subject admission and outcome delivery.

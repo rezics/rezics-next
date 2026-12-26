@@ -273,7 +273,7 @@ using the same controls as a direct visit.
 
 Design sources: [reading-first Overview](../../../../../../docs/catalogue/overview.md#reading-first-overview),
 [page composition](../../pages/README.md#reading-first-overview), this reader's admission/recovery contract and
-[Storybook ownership](../../../../README.md#storybook-and-page-recordings).
+[Storybook ownership](../../../../docs/storybook.md#game-product-review).
 
 Malformed edition data is repaired at the shared HTTP receiver. Regression source in `tests/game-showcase.test.ts`
 pins shared HTTP and comparison-envelope admission, retained work facts and release-section failure through

@@ -33,7 +33,7 @@ does not complete it.
 
 The table maps the complete reading journey, including exits and unresolved seams. Paths include a site locale;
 `S` below is `/{locale}/subjects/{id}/{slug}`. Native details are documented in the owner links above and the
-[Web read placement contract](../../apps/web/README.md#search-engines-and-sharing).
+[Web read placement contract](../../apps/web/README.md#routing).
 
 | UI step / actual page                                         | API method and endpoint                                                                                                       | Native owner / record                                                                                                 | Authorization, continuation and lifecycle boundary / gap                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -125,7 +125,7 @@ this checkout**; whole-system sharing, generated-card and route-coverage researc
 Source anchors: [subject adapter](../../apps/web/src/sitemap/feeds/subjects.ts),
 [registered adapters](../../apps/web/src/sitemap/feeds.ts),
 [subject HTTP envelope](../../services/kernel/src/semantic/http/subject-pages.ts),
-[export inventory](../../apps/web/README.md#sitemap-export),
+[export inventory](../../apps/web/docs/public-pages.md#sitemap-export),
 [artifact serving](../../apps/web/src/sitemap/serve.ts) and
 [subject head](../../apps/web/src/features/pages/subject-head.ts).
 

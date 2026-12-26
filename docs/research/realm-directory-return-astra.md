@@ -33,7 +33,7 @@ first-page case. Its response's next cursor leads elsewhere. The sort is already
 return point stays with the source history entry on this router, along with the reader, locale, sort,
 QueryClient and selected Realm ID. The public read still decides whether that Realm appears in the current
 window. A renamed row can receive focus by ID. A withdrawn row cannot be recreated from the old list.
-[Web decision](../../apps/web/README.md#public-realm-discovery) · [Native disclosure](../../services/kernel/src/community/README.md#public-realm-discovery)
+[Web decision](../../apps/web/docs/realm-access.md#public-realm-discovery) · [Native disclosure](../../services/kernel/src/community/README.md#public-realm-discovery)
 
 Reopening the directory requires one fresh read of the selected window. A sparse result can still offer
 Continue. When the rank window has expired, Restart lets the reader choose whether to begin again. A

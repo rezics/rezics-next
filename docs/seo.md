@@ -63,7 +63,7 @@ link on the general page.
 ## Agent discovery
 
 The home page links to `/llms.txt` as help. A comment in `/robots.txt` points to the same file using
-the configured public origin. The [guides](../apps/web/README.md#agent-guides) are public static
+the configured public origin. The [guides](../apps/web/docs/public-pages.md#agent-guides) are public static
 documents outside locale paths and sitemap populations. Their links use site-relative addresses.
 The guides describe supported operations. The live API catalogue and current viewer permissions
 determine which operations an agent can perform.

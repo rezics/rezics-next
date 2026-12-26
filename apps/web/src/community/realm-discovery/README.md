@@ -3,7 +3,7 @@
 A reader can browse public communities, revisit a membership or start a community. Keep these as separate
 destinations. The [2026-12-12 LINUX DO category review](../../../../../ref/web/reference-structure.md#outside-references)
 shows why a recognizable marker, name and description help a reader choose a place. Its posting rates and
-parallel topic stream need different data. The [public Realm read](../../../README.md#public-realm-discovery)
+parallel topic stream need different data. The [public Realm read](../../../docs/realm-access.md#public-realm-discovery)
 supplies neither. Opening a row takes the reader to the Realm for current participation and joining.
 
 ## Public directory

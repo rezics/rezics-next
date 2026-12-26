@@ -6,7 +6,7 @@ moderation outcome, open its currently readable destination, and clear the indic
 ## Decision and evidence
 
 Amend [Content](../../services/kernel/src/content/README.md#notifications) to cover every first publication,
-including opening posts; amend [Web](../../apps/web/README.md#notifications-inbox-inbox) to require working
+including opening posts; amend [Web](../../apps/web/docs/moderation.md#notifications-inbox-inbox) to require working
 destinations and recoverable seen updates. Preserve first-ten unique mentions, reply precedence before preferences,
 no self-notices, mandatory moderation outcomes, send-time checks, display-time privacy, text-free storage, 180-day
 retention and erasure. [Accounts](../../services/kernel/src/access/README.md#viewer-preferences) remains preference
