@@ -162,8 +162,11 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
     );
     expect(automated.document.body.textContent).toContain(m.home_card_automated({}, { locale }));
     const followedWork = render([{ ...items[0]!, source: 'following' } as FeedItem], locale);
-    expect(followedWork.document.querySelector('[data-feed-card-source]')?.textContent).toBe(
-      m.home_card_source_following({}, { locale }),
+    const activity = followedWork.document.querySelector('li')!;
+    expect(activity.getAttribute('data-feed-source')).toBe('following');
+    expect(activity.querySelector('[data-feed-card-source]')).toBeNull();
+    expect(activity.querySelector('[data-content-item-slot="context"]')?.textContent).not.toContain(
+      m.library_bangumi_medium_book({}, { locale }),
     );
     followedWork.happyDOM.abort();
     expect(automated.document.querySelector('[data-feed-card-account] a')?.getAttribute('href')).toContain(
@@ -180,7 +183,7 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       '[data-feed-card-parent]',
     ])
       expect(postRow.querySelectorAll(selector)).toHaveLength(1);
-    expect(postRow.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('reply');
+    expect(postRow.getAttribute('data-feed-card-kind')).toBe('reply');
     expect(postRow.querySelector('[data-feed-card-reviewed-subject] a')?.getAttribute('href')).toContain(
       `/${locale}/subjects/`,
     );
@@ -263,7 +266,7 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[2]!.querySelector('[data-feed-card-reviewed-subject]')).toBeNull();
-  expect(rows[3]!.querySelector('[data-feed-card-kind]')?.getAttribute('data-feed-card-kind')).toBe('subject');
+  expect(rows[3]!.getAttribute('data-feed-card-kind')).toBe('subject');
   expect(rows[1]!.textContent).toContain('Little Prince Readers');
   window.happyDOM.abort();
 });

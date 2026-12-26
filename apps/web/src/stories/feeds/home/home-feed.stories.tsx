@@ -393,17 +393,22 @@ export const SignedOut: Story = {
 };
 
 export const PortraitRecommendation: Story = {
-  name: 'Work recommendation with a portrait cover',
+  name: 'Subject introduction with a portrait cover',
   render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="portrait-reading" />,
 };
 
 export const IllustratedRecommendation: Story = {
-  name: 'Work recommendation with an illustrated introduction',
+  name: 'Subject introduction with one photo',
   render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="illustrated-reading" />,
 };
 
+export const Postcards: Story = {
+  name: 'Introductions, an illustrated post and an unnamed publisher',
+  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="postcards" />,
+};
+
 export const ReadRecommendation: Story = {
-  name: 'Interaction · read the selected introduction before the cover',
+  name: 'Interaction · read the selected introduction in place',
   tags: ['!dev', 'interaction'],
   render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} />,
   play: async (context) => {
@@ -419,13 +424,17 @@ export const ReadRecommendation: Story = {
       await expect(link).toHaveAttribute('href', expect.stringContaining(author.id));
     }
     const toggle = row.querySelector<HTMLElement>('[data-slot="content-preview-disclosure"] summary')!;
-    const image = row.querySelector('[data-content-item-slot="preview"] [data-ratio]')!;
-    await expect(toggle.compareDocumentPosition(image) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(row.querySelector('[data-content-item-slot="context"] [data-ratio]')).toBeVisible();
+    await expect(row.querySelector('[data-content-item-slot="preview"] [data-ratio]')).toBeNull();
     const preview = row.querySelector('[data-feed-card-preview]')!;
     toggle.focus();
     await userEvent.keyboard('{Enter}');
     await expect(
-      await scope.findByText(locale.startsWith('zh') ? '最后一道折痕' : 'The last fold', {}, { timeout: 15000 }),
+      await scope.findByText(
+        locale.startsWith('zh') ? /海堤上的线条/u : /Leave the back cover open/u,
+        {},
+        { timeout: 15000 },
+      ),
     ).toBeVisible();
     await expect(preview).not.toBeVisible();
     await expect(row).not.toHaveTextContent('A guide to the harbour');
