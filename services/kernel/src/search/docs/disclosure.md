@@ -16,9 +16,12 @@ must conform to the shared pure matcher. Preserve same-statement qualifiers, dat
 CurrentOwnerFilterPlan`. `CurrentNativeLeaf` is `Readonly<{ kind: 'catalogue'; clause: FactClause }> |
 Readonly<{ kind: 'owner'; leaf: OwnerLeaf }>`; the plan exposes `leaves: CurrentNativeLeaf[]`,
 `indices: Map<string, number>`, `positive: Set<number>` and
-`evaluate(values: readonly RelationFacetMatch[]): RelationFacetMatch`. It shares the catalogue compiler's one
+`evaluate(values: readonly CurrentLeafMatch[]): RelationFacetMatch`. It shares the catalogue compiler's one
 three-valued AND/OR/NOT interpreter. Both accept already admitted, saved-expanded filters, reject remaining saved
-nodes and require one exact native `true`, `false` or `not_proven` per deduplicated leaf before evaluation.
+nodes and require one observation per deduplicated leaf. In addition to `true`, `false` and `not_proven`, only an
+admitted [holder count](../../../../../docs/search/conditions.md#conditions-and-resource-meaning) range with unit
+`1` accepts the internal `absent_count` observation. A current projection without a value makes each signed
+occurrence fail. An unresolved read still requires the ordinary readiness or restart handling.
 Wrong cardinality, holes and unsupported evidence reject even with a true OR branch; unknown under NOT stays
 `not_proven`. First occurrence orders leaves; `positive` records any occurrence under an even number of NOT nodes.
 

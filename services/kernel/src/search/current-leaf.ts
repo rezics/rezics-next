@@ -7,6 +7,36 @@ import {
   type NumericFilterRange,
 } from '@rezics/filter';
 
+/** Internal leaf evidence only. An unrecorded count is a stable non-hit in either polarity. */
+export type CurrentLeafMatch = RelationFacetMatch | 'absent_count';
+
+export function isHolderCountRange(clause: FactClause): boolean {
+  return (
+    clause.facet === 'statement' &&
+    'range' in clause &&
+    clause.range.unit === '1' &&
+    (clause.property === 'schema:wordCount' ||
+      clause.property === 'rezics:chapterCount' ||
+      clause.property === 'rezics:characterCount')
+  );
+}
+
+/** The caller has admitted the property and read the holder's current public projection.
+ * A missing point cannot prove the holder is outside the requested interval.
+ */
+export function currentStatementEvidence(
+  statements: readonly IndexedStatement[],
+  clause: Extract<FactClause, { facet: 'statement' }>,
+): CurrentLeafMatch {
+  const match = holdsCurrentStatements(statements, clause);
+  if (match !== false || !isHolderCountRange(clause)) return match;
+  return statements.some(
+    ({ property, facet }) => property === clause.property && facet?.kind === 'quantity' && facet.unit === '1',
+  )
+    ? false
+    : 'absent_count';
+}
+
 /** Match the current type by exact membership in the clause's values. */
 export function holdsCurrentType(type: string, clause: Extract<FactClause, { facet: 'type' }>): boolean {
   return clause.values.includes(type);
