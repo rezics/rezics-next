@@ -112,6 +112,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relation-edit')({
       typeof search.locator === 'string' && /^[^\u0000-\u001f\u007f]{1,256}$/u.test(search.locator)
         ? search.locator.trim()
         : undefined,
+    chapters: search.chapters === 'edit' ? 'edit' : undefined,
     property: typeof search.property === 'string' ? search.property : undefined,
     target: typeof search.target === 'string' ? search.target : undefined,
     sameAs: typeof search.sameAs === 'string' ? search.sameAs : undefined,
@@ -189,11 +190,13 @@ function RelationEditRoute() {
   const addPart =
     newRelation &&
     part &&
-    partAction(part, getLocale()) &&
+    (partAction(part, getLocale()) ||
+      (frame.type === 'schema:Chapter' && (part === 'schema:keywords' || part === 'schema:character'))) &&
     page.catalogue?.state === 'released' &&
     page.catalogue.definitions?.types[frame.type]?.properties.includes(part)
       ? part
       : undefined;
+  const chapters = addPart === 'rezics:chapter' && search.chapters === 'edit';
   const observedUnsupported = visit.kind === 'origin' && !supported;
   const freshReturn =
     visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
@@ -209,6 +212,7 @@ function RelationEditRoute() {
     JSON.stringify(visit),
     addArtist,
     addPart,
+    chapters,
     search.locator,
     via ?? '',
     creditHandoff ?? '',
@@ -241,7 +245,7 @@ function RelationEditRoute() {
           href={subjectViewHref(
             { id: frame.id, label: frame.title.text },
             getLocale(),
-            'overview',
+            chapters ? 'contents' : 'overview',
             data.realm ? new URLSearchParams({ realm: data.realm }).toString() : '',
           )}
         />
@@ -253,6 +257,7 @@ function RelationEditRoute() {
           locale={getLocale()}
           addArtist={addArtist}
           addPart={addPart}
+          chapterHolder={chapters ? frame.title.text : undefined}
           locator={
             addPart && page.catalogue?.definitions?.properties[addPart]?.qualifiers.includes('rezics:chapterLocator')
               ? search.locator

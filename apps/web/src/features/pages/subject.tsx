@@ -1907,8 +1907,9 @@ export function SubjectPage({
         }}
         origin={visitReturn}
         workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
-        editor={
+        editor={(placement) => (
           <HostedChapterEditor
+            placement={placement}
             id={read.subject.id}
             type={read.subject.type}
             label={subjectPageTitle(page, locale)}
@@ -1916,7 +1917,7 @@ export function SubjectPage({
             realm={realm}
             locale={locale}
           />
-        }
+        )}
       />
     );
   const detailLead =
