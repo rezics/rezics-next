@@ -11,6 +11,7 @@ import { link, lstat, mkdir, opendir, realpath, unlink, writeFile } from 'node:f
 import { dirname, join, relative } from 'node:path';
 import * as v from 'valibot';
 import { pathOverlaps } from '../instances.ts';
+import { steamBuild } from '../steam-installation.ts';
 import { checkLocalDirectory, fileInfo, isMissing, pathnameId, storagePath } from '../storage.ts';
 import type { LoaderAccess } from './mods.ts';
 import { readBounded, revisionOf } from './registry.ts';
@@ -268,6 +269,7 @@ export async function modScope(access: LoaderAccess, key: string, directory: str
   return revisionOf(
     key,
     identities,
+    await steamBuild(access.instance),
     loader.game,
     roots.map(({ directory, extensions }) => [directory, extensions]),
     loader.strategy,

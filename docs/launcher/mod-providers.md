@@ -174,3 +174,8 @@ with the returned `revision` to `apply-extension-mod`. Use `extension-mods` with
 with the operation kind, completion flag and either the import count or toggle name and enabled state. Repeat the preview and apply steps for `toggle` with `name` and
 `enabled`, `move` with `name` and `direction` (`up` or `down`), or `restore` by itself.
 Change a file between preview and apply to verify that a stale review cannot be reused.
+
+For an [associated Steam installation](local-game.md#shared-installations-across-launcher-profiles),
+the manifest digest participates in both the review and the recovery receipt. If Steam changes it
+after a partial import or rename, preserve the receipt and both versions of the files. Check the
+installed build before retrying. Restoring an individual file cannot roll back a Steam update.

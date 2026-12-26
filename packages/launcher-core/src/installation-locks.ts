@@ -1,19 +1,19 @@
 import type { Session } from '@rezics/launcher-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, unlinkSync } from 'node:fs';
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import * as v from 'valibot';
 import { pendingModChanges } from './extensions/mod-files.ts';
 import type { StoredInstance } from './instances.ts';
 import { LaunchFailure, launchIssues } from './launch-issues.ts';
-import { parseSteamManifest } from './library-import-steam.ts';
+import { steamBuild, steamLocation } from './steam-installation.ts';
 import { checkLocalDirectory, fileInfo, isMissing, storagePath, writeJson } from './storage.ts';
 
 const busy =
   'Close the other Launcher session using this installation, save folder or compatibility prefix. After an interruption, recover it in the original Launcher profile.';
-const changed = 'The installation changed. Check the game and its Steam installation before trying again.';
+const changed = 'The installation changed. Check its location and review the game again.';
 const invalid = 'Check access to the Launcher installation reservations in your home directory.';
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const pathKey = (value: string) => hash('path:' + (process.platform === 'linux' ? value : value.toLowerCase()));
@@ -55,43 +55,6 @@ function exited(pid: number) {
   } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ESRCH';
   }
-}
-
-function steamLocation(game: StoredInstance) {
-  if (game.kind === 'minecraft') return;
-  for (let dir = dirname(game.executable); dirname(dir) !== dir; dir = dirname(dir)) {
-    const common = dirname(dir);
-    const library = dirname(common);
-    if (basename(common).toLowerCase() !== 'common' || basename(library).toLowerCase() !== 'steamapps') continue;
-    const source = game.installSource;
-    const id = source?.platform === 'steam' ? source.steamAppId : undefined;
-    return { dir, library, id: id && /^[1-9]\d{0,9}$/u.test(id) ? id : undefined };
-  }
-}
-
-async function steamRevision(steam: ReturnType<typeof steamLocation>) {
-  if (!steam?.id) return;
-  try {
-    const path = join(steam.library, 'appmanifest_' + steam.id + '.acf');
-    const info = await fileInfo(path);
-    if (!info?.isFile() || info.nlink !== 1 || info.size > 65536 || relative(path, await storagePath(path)))
-      throw new Error();
-    const bytes = await readFile(path);
-    const app = parseSteamManifest(new TextDecoder('utf-8', { fatal: true }).decode(bytes), steam.id);
-    if (
-      !app.installed ||
-      relative(steam.dir, join(steam.library, 'common', app.directory)) ||
-      basename(app.directory) !== app.directory
-    )
-      throw new Error();
-    return hash(bytes);
-  } catch {
-    throw new Error(changed);
-  }
-}
-
-export async function steamBuild(game: StoredInstance) {
-  return steamRevision(steamLocation(game));
 }
 
 // Check both names and filesystem identities. Ancestor-to-ancestor matches alone would
@@ -242,10 +205,10 @@ export class InstallationLocks {
         if (other.roots.some((root) => ancestors.has(root)) || other.ancestors.some((part) => roots.has(part)))
           throw new Error(busy);
       }
-      const revision = kind === 'run' ? await steamRevision(steam) : undefined;
+      const revision = kind === 'run' ? await steamBuild(game) : undefined;
       const verify = async () => {
         try {
-          if (kind === 'run' && revision !== (await steamRevision(steam))) throw new Error(changed);
+          if (kind === 'run' && revision !== (await steamBuild(game))) throw new Error(changed);
           const current = await identities(paths);
           // A game can create a missing save folder during preparation.
           if (!snapshot.roots.every((value) => current.roots.includes(value)) || !read(file)) throw new Error(changed);

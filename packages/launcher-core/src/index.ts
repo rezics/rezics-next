@@ -635,7 +635,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
     novelSession?: Snapshot['visualNovelSession'],
   ) {
     // Transfer the running reservation to the backup without reopening shared roots.
-    const continuation = source !== 'retry' && session?.instanceId === id ? runningLease : undefined;
+    // A direct process can exit before the session is announced.
+    const continuation = source !== 'retry' ? runningLease : undefined;
     if (continuation) runningLease = undefined;
     const active = automaticBackups.get(id);
     if (active) return continuation ? active.finally(() => continuation.release()) : active;
@@ -714,8 +715,10 @@ export function createLauncher(options: LauncherOptions): Launcher {
         try {
           return await launch(instance);
         } catch (error) {
-          runningLease = undefined;
-          await lease.release();
+          if (runningLease === lease) {
+            runningLease = undefined;
+            await lease.release();
+          }
           throw error;
         }
       }).finally(() => {

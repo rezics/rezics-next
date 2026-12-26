@@ -1,4 +1,3 @@
-import { steamBuild } from '../installation-locks.ts';
 import { loaderDestination, loaderRoots } from '@rezics/launcher-contract';
 import type {
   ExtensionLoader,
@@ -13,6 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { link, open, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import type { LocalInstance } from '../instances.ts';
+import { steamBuild } from '../steam-installation.ts';
 import { checkLocalDirectory, fileInfo, writeJson } from '../storage.ts';
 import { checkLoaderScopes, destination, modDirectory, scan, sortMods, stale } from './mod-files.ts';
 import { publishToggle, recoverToggle } from './mod-toggle.ts';

@@ -484,6 +484,31 @@ test('recovery preserves changed files and same-content replacements, and stops 
   }
 });
 
+test('an external Steam update stops recovery even when every staged file still matches', async () => {
+  const { access, game, root, file, zip } = await fixture();
+  const steam = join(root, 'steamapps');
+  const installed = join(steam, 'common', 'Orbit');
+  await mkdir(join(steam, 'common'), { recursive: true });
+  await rename(game, installed);
+  access.instance.workingDirectory = installed;
+  access.instance.executable = join(installed, 'Orbit.exe');
+  access.instance.installSource = { platform: 'steam', steamAppId: '42' };
+  const manifest = join(steam, 'appmanifest_42.acf');
+  const before = '"AppState" { "appid" "42" "name" "Orbit" "installdir" "Orbit" "StateFlags" "4" "buildid" "41" }';
+  await writeFile(manifest, before);
+  await zip([['first.pak', 'alpha']]);
+  const { imports } = await inspectImport(file, loader, []);
+  const { directory, receipt } = await prepareImport(access, file, [], imports, async () => {});
+  const published = join(directory, 'first.pak');
+  await link(stagePath(directory, receipt.entries[0]!.token), published);
+  await writeFile(manifest, before.replace('"41"', '"43"'));
+  await expect(readLoader(access, selection)).rejects.toThrow('recovery');
+  expect(await text(published)).toBe('alpha');
+  await writeFile(manifest, before);
+  expect((await readLoader(access, selection)).view.recovery?.completed).toBe(false);
+  expect(await readdir(directory)).toEqual([]);
+});
+
 test('recovery rejects a damaged receipt or different loader scope without following saved paths', async () => {
   const { before, paths, read, access, directory } = await interruptedImport(1);
   const alternate = { ...access, loader: { ...loader, directory: 'OldMods' } };
