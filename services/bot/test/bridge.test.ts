@@ -1,0 +1,312 @@
+import { expect, test } from 'bun:test';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { Commands } from '../src/commands.ts';
+import { Delivery } from '../src/delivery.ts';
+import { KernelApi } from '../src/kernel.ts';
+import { DAY, GLOBAL, link, type Chat, type Message, type Room, type Telegram } from '../src/model.ts';
+import { Publisher } from '../src/publishing.ts';
+import { Store } from '../src/store.ts';
+import { scan } from '../src/subscriptions.ts';
+
+const id = (n: number) => `11111111-1111-7111-8111-${String(n).padStart(12, '0')}`;
+const bot = {
+  account: id(1),
+  web: 'https://web.example',
+  profile: { id: 90, username: 'reading_bot', can_read_all_group_messages: true },
+};
+const api = 'https://kernel.example';
+const as = { accountId: id(2), grantId: id(3) };
+const threadId = id(4);
+const shared = { threadId, postId: id(6) };
+const group: Chat = { id: -1005555555555, type: 'supergroup', is_forum: true, username: 'readers' };
+const member = { id: 6789012345, is_bot: false };
+const dm: Chat = { id: member.id, type: 'private' };
+const target = { chat: group.id, topic: 0 };
+const code = `/connect ${as.accountId}.${as.grantId}`;
+
+function fixture(file = ':memory:') {
+  const now = Date.now();
+  let clock = now;
+  let offset = 0;
+  let state = new Store(file, bot, api);
+  const sent: { room: Room; message: number; reply: number | null; text: string }[] = [];
+  const claims: string[] = [];
+  const writes: { body: string; key: string | null; path: string }[] = [];
+  const auth: { path: string; token: string | null }[] = [];
+  const policy = { admin: false, forum: true, active: true, loseResponse: false };
+  const hidden = new Set<string>();
+  const recent: string[] = [];
+  const tg: Telegram = {
+    admin: async () => policy.admin,
+    publicForum: async () => policy.forum,
+    send: async (room, text, reply) => {
+      const message = 1000 + sent.length;
+      sent.push({ room, message, reply, text });
+      return message;
+    },
+  };
+  const post = (postId: string) => ({
+    id: postId,
+    threadId,
+    availability: 'available',
+    visibility: 'published',
+    authorId: as.accountId,
+    publishedByDelegate: postId === id(5) || postId === id(7),
+    parentId: postId === id(5) ? null : postId === id(6) ? id(5) : postId === id(7) ? id(6) : id(7),
+    createdAt: new Date(now + 120_000).toISOString(),
+    body: fromPlainText(`Body ${postId}`),
+    attribution: { displayName: 'Reader' },
+  });
+  const thread = {
+    id: threadId,
+    kind: 'discussion',
+    authorId: as.accountId,
+    title: 'Reading together',
+    placeId: GLOBAL,
+    visibility: 'published',
+    availability: 'available',
+    firstPost: post(id(5)),
+  };
+  const request = async (input: Parameters<typeof fetch>[0], options?: RequestInit) => {
+    const path = new URL(String(input)).pathname;
+    const headers = new Headers(options?.headers);
+    auth.push({ path, token: headers.get('authorization') });
+    if (path.includes('/publishing-grants/')) {
+      if (path.endsWith('/claim')) claims.push(JSON.parse(String(options?.body)).pairing);
+      return Response.json({
+        grant: {
+          ...as,
+          recipient: { kind: 'account', id: bot.account },
+          placeId: GLOBAL,
+          actions: ['post:create', 'thread:create'],
+          expiresAt: new Date(now + DAY).toISOString(),
+          status: policy.active ? 'active' : 'revoked',
+        },
+      });
+    }
+    if (path.endsWith('/posts') && options?.method === 'POST') {
+      writes.push({ path, body: String(options.body), key: headers.get('idempotency-key') });
+      if (policy.loseResponse) {
+        policy.loseResponse = false;
+        throw new Error('Response lost after commit');
+      }
+      return Response.json({ post: post(id(7)) }, { status: 201 });
+    }
+    if (path.endsWith('/threads') && options?.method === 'POST') {
+      writes.push({ path, body: String(options.body), key: headers.get('idempotency-key') });
+      return Response.json({ thread }, { status: 201 });
+    }
+    if (path.endsWith('/reading-page'))
+      return Response.json({ viewer: { kind: 'anonymous' }, thread, replies: { items: recent.map(post), next: null } });
+    if (path.endsWith('/threads'))
+      return Response.json({ placeId: GLOBAL, threads: [], pinnedThreads: [], next: null });
+    if (path === `/v1/threads/${threadId}`) return Response.json({ thread });
+    const postId = path.split('/').at(-1)!;
+    if (path.startsWith('/v1/posts/') && !hidden.has(postId)) return Response.json({ post: post(postId) });
+    return new Response(null, { status: 404 });
+  };
+  const kernel = new KernelApi(api, async () => 'bot-bearer', request as typeof fetch);
+  const send = async (text: string, overrides: Partial<Message> = {}, reply?: number) => {
+    const chat = overrides.chat ?? group;
+    const update = {
+      update_id: ++offset,
+      message: {
+        text,
+        date: Math.floor(clock / 1000),
+        message_id: offset,
+        chat,
+        from: member,
+        ...(reply ? { reply_to_message: { chat, message_id: reply, from: { id: bot.profile.id, is_bot: true } } } : {}),
+        ...overrides,
+      },
+    };
+    await new Commands(state, kernel, tg, bot).accept(update, clock);
+    return update;
+  };
+  const deliver = () => new Delivery(state, kernel, tg, bot).next((clock += 4_000));
+  return {
+    get state() {
+      return state;
+    },
+    sent,
+    claims,
+    writes,
+    auth,
+    policy,
+    hidden,
+    recent,
+    send,
+    deliver,
+    restart() {
+      state.close();
+      state = new Store(file, bot, api);
+    },
+    close() {
+      state.close();
+    },
+    replay: (event: Awaited<ReturnType<typeof send>>) => new Commands(state, kernel, tg, bot).accept(event, clock),
+    publish: () => new Publisher(state, kernel, tg, bot).next((clock += 12_000)),
+    scan: () => scan(state, kernel, (clock += 50_000)),
+    async pair() {
+      await send('/connect', { chat: dm });
+      await deliver();
+      await send(code, { chat: dm });
+      await deliver();
+      policy.admin = true;
+      await send('/settings on global');
+      await deliver();
+    },
+  };
+}
+
+test('a grant claim belongs to this private challenge, and a revoked grant cancels a pending write', async () => {
+  const f = fixture();
+  try {
+    await f.send('/connect', { chat: dm });
+    await f.deliver();
+    const challenge = f.sent[0]!.text.match(/pairing=([\w-]{43})/)?.[1];
+    expect(challenge).toBeTruthy();
+    await f.send(code);
+    await f.send(code, { chat: { type: 'private', id: 444 }, from: { id: 444, is_bot: false } });
+    expect(f.claims).toEqual([]);
+    await f.send(code, { chat: dm });
+    expect(f.claims).toEqual([challenge!]);
+    await f.send('/settings on global');
+    expect(f.state.settings(group.id)).toBeNull();
+    await f.send('/thread First | Only these words', { chat: dm });
+    await f.publish();
+    expect(f.writes).toHaveLength(1);
+    expect(JSON.parse(f.writes[0]!.body)).toMatchObject({
+      publishingAs: as,
+      title: 'First',
+      placeId: GLOBAL,
+      visibility: 'published',
+    });
+    expect(f.writes[0]!.body).not.toContain(String(member.id));
+    await f.send('/thread Second | Stop this', { chat: dm });
+    f.policy.active = false;
+    await f.publish();
+    expect(f.writes).toHaveLength(1);
+    expect(f.state.binding(member.id)).toBeNull();
+  } finally {
+    f.close();
+  }
+});
+
+test('merged replies keep the exact Post and same wire bytes across a lost response and restart', async () => {
+  mkdirSync('.temp', { recursive: true });
+  const dir = mkdtempSync('.temp/bot-');
+  const f = fixture(`${dir}/state.sqlite`);
+  try {
+    await f.pair();
+    await f.send(`/share ${link(bot.web, shared)}`);
+    await f.deliver();
+    const card = f.sent.at(-1)!.message;
+    await f.send('Unconsented chat', {}, card);
+    const a = await f.send('/reply First line', {}, card);
+    const b = await f.send('/reply Second line', {}, card);
+    f.policy.loseResponse = true;
+    await f.publish();
+    f.restart();
+    await f.replay(b);
+    await f.publish();
+    expect(f.writes).toHaveLength(2);
+    expect(f.writes[0]).toEqual(f.writes[1]!);
+    expect(f.writes[0]!.path).toBe(`/v1/threads/${threadId}/posts`);
+    expect(f.writes[0]!.key).toMatch(/^"[\w-]{36}"$/);
+    const body = JSON.parse(f.writes[0]!.body);
+    expect(body).toEqual({
+      publishingAs: as,
+      parentId: shared.postId,
+      licence: 'LicenseRef-rezics-terms',
+      visibility: 'published',
+      body: expect.anything(),
+    });
+    expect(documentText(body.body as DocumentSnapshot)).toBe('First line\nSecond line');
+    for (const update of [a, b]) expect(f.state.anchor(target, update.message.message_id)?.postId).toBe(id(7));
+    await f.deliver();
+    const receipt = f.sent.at(-1)!.message;
+    f.recent.push(id(9), id(8), id(7));
+    await f.scan();
+    f.hidden.add(id(9));
+    await f.deliver();
+    await f.deliver();
+    const delivered = f.sent.filter((row) => row.reply === receipt);
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.text).toContain(`?post=${id(8)}`);
+    expect(f.sent.filter((row) => row.text.includes(id(7)))).toHaveLength(1);
+    expect(f.sent.some((row) => row.text.includes(id(9)))).toBe(false);
+    expect(
+      f.auth
+        .filter((call) => call.path.includes('/posts/') || call.path.endsWith(threadId))
+        .every((call) => !call.token),
+    ).toBe(true);
+    expect(
+      f.auth.filter((call) => call.path.endsWith('/posts')).every((call) => call.token === 'Bearer bot-bearer'),
+    ).toBe(true);
+  } finally {
+    f.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('automatic text is scoped to one consenting member, a dedicated public topic and its current visibility', async () => {
+  const f = fixture();
+  const topic = { is_topic_message: true, message_thread_id: 42 };
+  try {
+    await f.pair();
+    await f.send(`/topic ${link(bot.web, shared)}`, topic);
+    await f.send('/join', topic);
+    await f.send('Before confirmation', topic);
+    expect(await f.publish()).toBe(false);
+    await f.send('/join@reading_bot public', topic);
+    await f.send('Other room');
+    await f.send('Forwarded', { ...topic, forward_origin: {} });
+    await f.send('Via another bot', { ...topic, via_bot: {} });
+    await f.send('Anonymous', { ...topic, sender_chat: {} });
+    await f.send('Other member', { ...topic, from: { id: 765, is_bot: false } });
+    await f.send('Ordinary reply to unknown message', topic, 899);
+    expect(await f.publish()).toBe(false);
+    await f.send('Publish this', topic);
+    await f.publish();
+    expect(f.writes).toHaveLength(1);
+    expect(JSON.parse(f.writes[0]!.body).parentId).toBe(shared.postId);
+    await f.send('Cancel me', topic);
+    await f.send('/leave', topic);
+    expect(await f.publish()).toBe(false);
+    await f.send('/join public', topic);
+    await f.send('No longer public', topic);
+    f.policy.forum = false;
+    await f.publish();
+    expect(f.writes).toHaveLength(1);
+    expect(f.state.topic({ chat: group.id, topic: 42 })).toBeNull();
+  } finally {
+    f.close();
+  }
+});
+
+test('a digest rechecks guest access at dispatch and cannot turn a group reply into an arbitrary Post', async () => {
+  const f = fixture();
+  try {
+    await f.pair();
+    await f.send(`/watch ${link(bot.web, shared)} daily`);
+    await f.deliver();
+    f.recent.push(id(8), id(9));
+    await f.scan();
+    expect(await f.deliver()).toBe(false);
+    f.hidden.add(id(9));
+    await f.send('/digest');
+    await f.deliver();
+    await f.deliver();
+    const digest = f.sent.at(-1)!;
+    expect(digest.text).toContain(`?post=${id(8)}`);
+    expect(digest.text).not.toContain(id(9));
+    await f.send('/reply Ambiguous', {}, digest.message);
+    expect(await f.publish()).toBe(false);
+    await f.send('/unwatch 1');
+    expect(f.state.one('SELECT id FROM watches')).toBeNull();
+  } finally {
+    f.close();
+  }
+});
