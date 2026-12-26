@@ -15,7 +15,7 @@ Import the theme from `@rezics/ui/styles.css`. The package root has no component
 | Task                     | Shared choice                                                                                                                                                                                                                                                             | Web example and owner                                                                                                                                                                                                                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Switch list and grid     | [LayoutSelect](src/components/layout-select.tsx) chooses among supported views. [MemberReadingItem](src/components/list-presentation.tsx) renders a Collection entry with its own Inspect detail.                                                                         | [Switch views](https://storybook.rezics.com/?path=/story/pages-collections-showcase--books) in the [Collection toolbar](../../apps/web/src/library/collection-reading-toolbar.tsx). The [reader](../../apps/web/src/library/collection-reading.tsx) owns selection.                                                    |
-| Page through results     | [Pagination](src/shadcn/pagination.tsx) supplies markup. Use [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for known positions and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for known cursors. | [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or [return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page). See the [paging decision](../../docs/development/feature-design.md#moving-through-a-list). |
+| Page through results     | [Pagination](src/shadcn/pagination.tsx) supplies markup. Use [CataloguePageNavigation](../../apps/web/src/search/catalogue-page-navigation.tsx) for known positions and [VisitedPageNavigation](../../apps/web/src/search/visited-page-navigation.tsx) for known cursors. | [Jump in Games](https://storybook.rezics.com/?path=/story/zones-game--catalogue) or [return to a visited account page](https://storybook.rezics.com/?path=/story/pages-account-management-accounts--return-to-second-page). See the [paging decision](../../docs/development/design/lists.md#moving-through-a-list). |
 | Link a result            | [ContentItem](src/components/content-item.tsx) keeps secondary controls independent. [SearchResultRow](src/components/search-result.tsx) carries highlighted matches and credits.                                                                                         | [Compare titles](https://storybook.rezics.com/?path=/story/pages-discovery-search--same-title) in [Search](../../apps/web/src/search/results.tsx).                                                                                                                                                                     |
 | Identify an account      | [AccountAvatar](src/components/account-avatar.tsx) is decorative. Keep a visible name. [ResourcePreview](src/components/resource-preview.tsx) can add context to a link.                                                                                                  | [Identify senders](https://storybook.rezics.com/?path=/story/pages-account-inbox--mixed) in the [Inbox actor](../../apps/web/src/inbox/inbox-notice-actor.tsx).                                                                                                                                                        |
 | Show or collect a rating | [StarRating](src/components/star-rating.tsx) collects a work score. [RatingSummary and RatingInput](src/components/rating.tsx) cover summaries and other scales.                                                                                                          | [Try Subject rating](https://storybook.rezics.com/?path=/story/patterns-subjects-subject-rating--ready). The [Subject control](../../apps/web/src/features/pages/rating-control.tsx) owns voting.                                                                                                                      |
@@ -38,7 +38,7 @@ For [feed browsing](../../apps/web/src/features/feed/home.md#feed-browsing), sea
 
 Run `bun run storybook` in this directory to review components. Run `bun run check` to type-check the package and run its unit and accessible browser story tests.
 
-For isolated local agent inspection, follow [Storybook agent access](../../docs/development/storybook.md#agent-access).
+For isolated local agent inspection, follow [Storybook agent access](../../docs/development/storybook/preview.md#agent-access).
 The UI dev server exposes native component documentation through `/mcp`. Use `docs-list` and `docs-show` to check
 the available IDs and props. Set Web's `STORYBOOK_UI_URL` to this UI server's origin when composing both catalogues.
 
@@ -141,7 +141,7 @@ sets of independently framed chips in a scrollable row with room for keyboard fo
 
 In Inbox, All and Unread choose the scope. Mention can combine with either. Keep the previous applied selection
 while a replacement is pending. Reuse the same connected choices on directories and Library controls.
-Use [the control lint](../../scripts/README.md#ui-control-lint) to find new page-level overrides. Put repeatable
+[Control lint](../../scripts/docs/source-checks.md#ui-control-lint) flags new page overrides. Put repeatable
 roles here, keep generated shadcn source intact, and show changes in Design Foundations and a real consuming story.
 
 ## Presentation surfaces
@@ -188,7 +188,7 @@ after scrolling to the end of a long passage. Editable draft decorations belong 
 
 ## Identifiers
 
-First decide [whether a reference belongs here](../../docs/development/feature-design.md#comparing-identifiers).
+First decide [whether a reference belongs here](../../docs/development/design/components.md#comparing-identifiers).
 For an inline reference import `ShortIdentifier` from `@rezics/ui/short-identifier`. Web supplies
 translations through [ResourceIdentifier](../../apps/web/src/resource-identifier.tsx). Pass the exact
 `value`, only the disclosed IDs in the comparison group as `peers`, and localized `labels` for
@@ -469,10 +469,8 @@ change. Both keep the handle and current role in `ContentItem.metadata` and expl
 Include the distinguishing text in each trigger’s accessible name. These examples stop at review.
 The product owns the available actions, confirmation and recovery.
 
-The [quality review](../../docs/research/quality-round3-backlog.md#evidence-custody-and-limits) supplies historical
-supporting evidence. Source presence, integration, checks, native proof, visual review and publication remain
-separate. A matching page file alone does not prove equality of its renderer, shared UI, stories or deployed
-revision; stale publication cannot establish a current source defect.
+Compare the rendered page with its shared UI components, story inputs and deployed revision.
+Identical page source can still yield different results when a renderer or shared component changes.
 
 ## Deletion
 
@@ -650,9 +648,9 @@ full-collection destination.
 | Reader task and caller                                                                                                                                                    | Existing implementation and next owner action                                                                                                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resume a work from [Library or Continue](../../apps/web/src/library/continue.tsx)                                                                                         | `ContinueRow` uses `CoverRow` and `CoverCard` with progress, resume links and independent work menus. It browses the current loaded window, and the Continue route owns cursor-addressed replacement. Use the shared row for browsing. Library owns its pointer controls and may consolidate them when a second caller needs the same controls. |
-| Browse more [Realm or Space publications](../../apps/web/src/community/space-page.tsx)                                                                                    | `RealmShelf` appends to `CoverRow` using the publication continuation. Zones and Realms owns the explicit action, retry, focus on the first added work and exact work return addresses. Keep continuation with that owner.                                                                                                                      |
+| Browse more [Realm publications](../../apps/web/src/community/realm-page.tsx)                                                                                    | `RealmShelf` appends to `CoverRow` using the publication continuation. Zones and Realms owns the explicit action, retry, focus on the first added work and exact work return addresses. Keep continuation with that owner.                                                                                                                      |
 | Browse a tab in the [Books Zone preview](../../apps/web/src/zones/previews/books.tsx)                                                                                     | `BookTabCarousel` still composes shadcn directly. First candidate for caller migration when Zones and Realms adopts the shared work shelf. Verify responsive card width, previous and next controls, tab-scoped links and their return target.                                                                                                  |
-| Browse a destination in [Zone discovery](../../apps/web/src/zones/previews/discovery-home.tsx) or open a [post photo](../../apps/web/src/threads/post-photo-carousel.tsx) | The hero rotates a featured destination and the post gallery opens media. Keep these interactions with their feature owners. The renderers need rotation and slide selection or image inspection.                                                                                                                                               |
+| Browse a destination in [Zone discovery](../../apps/web/src/zones/previews/discovery-home.tsx) or open a [post photo](../../apps/web/src/threads/post-image-gallery.tsx) | The hero rotates a featured destination and the post gallery opens media. Keep these interactions with their feature owners. The renderers need rotation and slide selection or image inspection.                                                                                                                                               |
 | Discover [related books and published volumes](../../apps/web/src/features/pages/work-shelf.tsx) | `WorkShelf` supplies discovery navigation for a bounded set. The feature owns title links, descriptions, qualifiers and the full destination. |
 | Scan [configured lists and relation previews](../../apps/web/src/features/pages/cover-list.tsx) | Use `CoverGrid` or `CoverPreview` for general lists and `WorkShelf` for literary discovery. The feature owns the continuation and navigation outside the preview. |
 | Scan linked text results in [Search](../../apps/web/src/search) or [Feeds](../../apps/web/src/features/feed)                                                              | `SearchResultRow` carries match evidence and credits. Use `ContentItem` for summaries with independent controls. Both compose `ListRow`.                                                                                                                                                                                                        |
@@ -684,7 +682,7 @@ controls, with wrapping content and actions available without hover.
 Close or cancel returns to the current connected, visible opener or an appropriate current heading. Accepted
 navigation follows its destination's focus owner instead of bouncing to the old opener. Delayed work cannot focus a
 retired view or override a person's subsequent focus. [Shell](../../apps/web/src/shell/README.md#current-workspace-navigation)
-owns navigation placement and phone dismissal; [Studio](../../apps/web/src/studio/README.md#writing-workbench) owns
+owns navigation placement and phone dismissal; [Studio](../../apps/web/src/studio/workbench.md#writing-workbench) owns
 its retained canvases and publication selection.
 
 The interaction basis is [Notion's sidebar](https://www.notion.com/help/navigate-with-the-sidebar) and
@@ -738,7 +736,7 @@ Titles are 17–18 px on phones and 18–20 px on desktop; metadata is 13–14 p
 
 ### List presentation
 
-The joint authority is [Collection presentation](../../docs/collection-presentation.md). Import `MemberListRow`
+The joint authority is [Collection presentation](../../docs/library/collection-presentation.md). Import `MemberListRow`
 from `@rezics/ui/list-presentation` and the `ListPresentation` type from `@rezics/ui/cover`. Both member rows and
 `CoverCard` accept optional effective `listPresentation` input: `imageAspect` chooses portrait 5:7, landscape 16:9
 or square 1:1; `keyFacts` selects up to four ordered unique effective property CURIEs. The renderer never invents
@@ -811,7 +809,7 @@ Home uses this port now. Board can optionally adopt it while retaining its page-
 
 The UI Library groups reusable shelf components under `Data Display / Shelves`. The Web catalogue owns complete
 Library and Collection routes. Their owner document covers membership, route state, permissions and persistence.
-[Library and Collections](../../docs/library-and-collections.md)
+[Library and Collections](../../docs/library/README.md)
 
 - `ShelfList` supplies list semantics. Each `ShelfListRow` displays one supplied entry with independent links,
   progress, selection and actions. [List row](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-list-row--independent-controls)

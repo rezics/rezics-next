@@ -64,7 +64,7 @@ Keep at most 64 records in the deployment. Each has a unique slug and exact orig
 trailing slash, credentials, query or fragment. Use an exclusive DNS name outside REZICS. A title
 change keeps the record. A different origin or incompatible publishing identity needs a new registration.
 Set `"retired":true` on the old entry to block new connections and further calls while retaining
-[inspection and deletion](../../apps/web/src/settings/README.md#browser-game-save-privacy). Never
+[inspection and deletion](../../apps/web/src/settings/data-access.md#browser-game-save-privacy). Never
 reassign a retired identity or hand over its host with an active grant. Keep retired entries in the registry.
 The player can review slot names and sizes and explicitly delete one game's data from Account settings.
 Deleting a cloud copy cannot delete a copy already held by the game.

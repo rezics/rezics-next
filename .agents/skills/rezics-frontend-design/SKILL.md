@@ -15,7 +15,7 @@ to keep the journey, evidence and next observation available to the next session
   tells you what is available. Choose what belongs here and what needs to change upstream.
 - Audit each region against [information placement](../../../docs/development/feature-design.md#information-placement).
   Trace repeated commands, counts and headings to their shared owner. Follow the
-  [identifier guidance](../../../docs/development/feature-design.md#comparing-identifiers) for long references
+  [identifier guidance](../../../docs/development/design/components.md#comparing-identifiers) for long references
   and same-name choices through confirmation. Inspect an idle composer before editing and a list across a
   real read boundary. Check how much actual content fits on the phone. Keep test-only focus targets out of the representative story.
 - Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
@@ -25,7 +25,7 @@ to keep the journey, evidence and next observation available to the next session
   repository root, for example `bun run guide select` or `bun run guide pager`. Follow the
   [owner's guidance](../../../docs/development/feature-design.md#shared-interface-components) and a real
   caller. Check what survives dismissal and what happens on activation. Change shared behavior once,
-  revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook.md#agent-access).
+  revisit a different caller and correct misleading examples in the [inventory](../../../docs/development/storybook/preview.md#agent-access).
 - For a consequential layout choice, render distinct structures with identical records. Explain which task
   gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
   consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.

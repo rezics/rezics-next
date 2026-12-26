@@ -22,10 +22,10 @@ documents still define what to implement.
 The more recent Discourse comparison used `6d1101515e4dfa0bea4e058456554128bef2c696`; fetch it on demand only when comparing revisions. The existing local checkout above already contains the queue and category entry points.
 
 Reddit's moderation help and [PieFed's features](https://join.piefed.social/features/) are behavior references, not
-local source snapshots. Start with [community design](research/backend-design-community.md) for deeper background.
-For other areas, start with the pinned source sections of the [launcher](research/launcher-overlay-codex.md#reference-source),
-[economy](research/economy-system-design-codex.md#pinned-source-references) and
-[reader/library](research/library-shelves.md) research.
+local source snapshots. [Community comparisons](research/communities/responsibilities.md) link to pinned implementations.
+For other areas, start with the pinned source sections of the [launcher](research/launcher/overlays.md#reference-source),
+[economy](research/membership-and-ownership/ledgers.md#pinned-source-references) and
+[reader/library](research/membership-and-ownership/shelves.md) research.
 
 ## Web component snapshots
 

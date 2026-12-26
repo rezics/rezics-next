@@ -1,8 +1,8 @@
-// Read the same module boundaries and task comparisons that owners maintain for briefs and Storybook.
+// Read the same module boundaries and task comparisons that owners maintain for source lookup and Storybook.
 import { existsSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { loadManifest, MANIFEST_PATH, ownedModulesForBriefPaths } from './architecture-map.ts';
+import { loadManifest, MANIFEST_PATH, ownedModulesForPaths } from './architecture-map.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
@@ -17,7 +17,7 @@ function ownerContext(path: string, all: boolean) {
   ) {
     throw new Error('Use a repository source path, for example apps/web/src/feeds/editor.tsx.');
   }
-  const modules = ownedModulesForBriefPaths(loadManifest(root), [file]);
+  const modules = ownedModulesForPaths(loadManifest(root), [file]);
   const documents = new Set<string>();
   function include(name: string) {
     if (existsSync(join(root, name))) documents.add(name);
@@ -29,7 +29,7 @@ function ownerContext(path: string, all: boolean) {
     include(join(folder, 'AGENTS.md'));
     include(join(folder, 'README.md'));
   }
-  // Start a new file with the examples its neighbours already demonstrate.
+  // Start a new file with the examples its neighbors already demonstrate.
   const nearbyExamples = decisions.flatMap(({ task, rule, choices }) =>
     choices.flatMap(({ name, caller, webSource }) => {
       const source = webSource ? 'apps/web/src/' + webSource : caller;

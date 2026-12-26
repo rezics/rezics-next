@@ -165,7 +165,7 @@ An unset or invalid switch prevents startup. Enabled instances also refuse missi
 
 Run the operator commands from the repository root on a trusted deployment host with `DATABASE_URL`,
 `KERNEL_RECEIPT_KEYS`, `AUTH_ISSUER`, `AUTH_AUDIENCE` and `AUTH_JWKS_URL` for the same deployment.
-For the first governor only, use [the one-time bootstrap](../../../README.md#first-governance-grant)
+For the first governor only, use [the one-time bootstrap](../../../docs/access.md#first-governance-grant)
 after that human registers. Governance confers authority to administer the gate. The governor needs a
 separate direct grant to use hosted Vault.
 

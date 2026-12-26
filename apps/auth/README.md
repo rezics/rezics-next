@@ -198,7 +198,7 @@ or a required preference write. Native/browser and integrated acceptance remain 
 
 ## Platform administration
 
-1. Sign in as a [platform governor](../../services/kernel/src/access/README.md#platform-administration).
+1. Sign in as a [platform governor](../../services/kernel/src/access/management-contract.md#platform-administration).
    If you need a passkey, open **Security → Passkeys** at `/security#passkeys`, choose **Add a passkey**
    and complete your device's verification. Keep a separate recovery method available.
 2. Choose **Platform administration** in the signed-in panel on Account Home or open `/admin` on the
@@ -717,7 +717,7 @@ parsing/migration and native journey qualification remain separate work.
 
 ## Sign-in and app data
 
-Visit `/data` from Account home or the [website download section](../web/src/settings/README.md#download-my-data).
+Visit `/data` from Account home or the [website download section](../web/src/settings/data-access.md#download-my-data).
 Check the current account. Each explicit download requests a single [private JSON file](../../services/auth/README.md#private-data-downloads).
 Choose recent security events, application permissions or developer registrations. Permission files
 describe standing connections. Registration files include optional scope declarations. Neither file
@@ -729,7 +729,7 @@ even when they refer to an application in the public directory. No local downloa
 ## App directory
 
 The Account home and [developer console](developers.md) link to `/apps`. Anyone can browse reviewed
-[Sign in with REZICS](../../docs/accounts.md#sign-in-with-rezics) apps that opted into publication. Read
+[Sign in with REZICS](../../docs/accounts/clients.md#sign-in-with-rezics) apps that opted into publication. Read
 one page of up to 20 public apps at a time from `GET /connect/apps`. Follow the returned cursor even
 if no publisher on this page is eligible. No account or consent read is needed. Each app appears once,
 with a representative platform, the service origin, homepage, privacy policy and support. A team listing
@@ -752,7 +752,7 @@ share account details or change permissions. Personal connections remain in Secu
 
 On `/connect/authorize`, inspect the requesting client and the exact account. Each requested optional scope
 gets a separate unchecked control. A missing value is unavailable. You can still choose sign-in alone.
-The [Connect policy](../../docs/accounts.md#sign-in-with-rezics) explains when an earlier approval ends.
+The [Connect policy](../../docs/accounts/clients.md#sign-in-with-rezics) explains when an earlier approval ends.
 
 A request for one book’s status shows its Subject ID before any verification. Choose the private preview
 to verify with password or passkey, including the account's second factor when required. Review the
@@ -1542,7 +1542,7 @@ independently dismissible. Only offer another execution after the current relati
 step can be confirmed again. Destination acceptance leads to returning the file to the sender for submission.
 This source-present hierarchy does not establish native or browser acceptance.
 
-Imported data follows the [Accounts operator contract](../../docs/accounts.md#2-operators-and-automated-accounts).
+Imported data follows the [Accounts operator contract](../../docs/accounts/management.md#operators-and-automated-accounts).
 Destination advice cannot establish source approval or execution.
 
 Decision: the stored attempt envelope is bounded to 54,109 UTF-16 units: nested request 4,096; quoted accountId

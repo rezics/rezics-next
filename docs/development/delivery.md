@@ -1,7 +1,7 @@
 # Delivery
 
-Start from the tracked Goal, current owner contracts and existing source and evidence. The resident owns scope and
-allocation. Execution units own implementation. [Brief schema](../../tools/goal/README.md#briefs-and-routing)
+Start from the maintainer’s request, [product area](../areas/README.md), current owner contract
+and available evidence. One manager owns integration. Each independent outcome has an owner.
 
 ## Maximum efficiency mode
 
@@ -53,7 +53,7 @@ Link to that source. Skip extra records when the change explains itself.
 
 ## Before assigning work
 
-During a Goal, follow a discovery that could change what is worth doing next. Managers and owners
+Follow a discovery that could change what is worth doing next. Managers and owners
 can reorder work within scope. If a higher priority would displace an agreed outcome, tell the
 responsible manager what would slip and why.
 
@@ -61,7 +61,7 @@ Before opening a native thread, ask what the other person could own after the fi
 If you would both read the same evidence to answer the same question, investigate once here.
 Take a problem in another area to its active owner. If it needs independent follow-through and
 has no owner, open a thread for it now. Share the evidence you have and keep advancing the
-independent part of your Goal.
+independent part of the assignment.
 
 For example, while building a shared review section you discover that authors struggle to find
 their own reviews. The Ratings owner can pursue that problem while you finish the shared controls.
@@ -71,8 +71,8 @@ The same author may have reviewed the same book both globally and in a reading g
 Assign directly when the intended result is clear. Otherwise start with what someone is trying to
 do and the moment that raised the question. Share the example, real constraints and what you suspect.
 Ask what the owner would change, if anything, and why. Leave room to overturn your interpretation.
-The owner investigates, replies and stops. Hold implementation, further delegation and Goal creation
-for that issue. [Parallel discussion cases](../research/parallel-discussions-codex.md)
+The owner investigates, replies and stops. Hold implementation and further delegation
+for that issue.
 
 Read each full reply as it arrives. If an assumption could change the decision, bring
 a concrete case back to the same owner. For example, “Can I share my progress on one book while
@@ -82,8 +82,7 @@ disagreement is visual, compare the same content in both layouts. Stop asking wh
 Decide whether to drop, defer, investigate or [assign the work](#visible-dispatch-and-continuity).
 Carry forward the outcome, what must stay possible and any boundary that changed. Removing a permanent
 spoiler icon can still leave a hint on hover and keyboard focus. [Keep only the useful decision](#reuse-a-decision).
-A bounded change can finish in one turn. Use a [chat Goal](supermanager.md#scheduling-and-progress)
-when work needs to persist across turns.
+A bounded change can finish in one turn. Keep ongoing work with its owner and preserve the next decision across turns.
 
 ## Parallel ownership
 
@@ -106,7 +105,6 @@ the user's path calls for it. They own affected callers, fixtures, stories and g
   from observed friction, missed routes or an unresolved consequence of the current change. When a change
   is ready, hand off its exact commit and continue unfinished work on the same outcome. The manager integrates
   that commit while the owner works ahead. Leave handed-off history intact and agree before retiring the checkout.
-  Follow [Goal scheduling](supermanager.md#scheduling-and-progress) for new outcomes and closeout.
 - When a dependency blocks one path, continue independent work. If the area has no useful work left,
   return the slot with the remaining uncertainty. Route new findings to the original owner.
 - For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
@@ -177,8 +175,7 @@ remaining](release.md#candidate-and-time-budget) separately from source progress
 The manager reviews the combined diff under [maximum efficiency mode](#maximum-efficiency-mode). Preserve target
 history, source identity and both sides' required behavior. Resolve conflicts in the owner module. An unresolved
 merge stops only dependent ref publication. Product, urgent, stabilize, specification and verification-source work
-can continue on `dev` while a release is qualified or repaired. Target-specific control-plane publication follows
-[checkout discipline](#checkout-and-landing-discipline).
+can continue on `dev` while a release is qualified or repaired. Follow [checkout discipline](#checkout-and-landing-discipline).
 
 For each changed behavior, [review the nearest coverage](verification.md#test-value) against current `dev`
 and the other handoffs. Resolve duplicate cases and fixture setup across owners in the combined diff.
@@ -193,11 +190,11 @@ Before allocating an increment, name its observable source outcome and acceptanc
 Record feature and interface requirements in the [capability evidence](verification.md#capability-evidence).
 A source assignment ends after integration and a handoff of outstanding evidence to its owner.
 A worker waiting on a remote check takes ready independent work or returns the
-slot. A Goal stays open until its adopted outcomes meet [release qualification](release.md).
+slot. Track [release qualification](release.md) separately from source integration.
 
 Verification reports reached assertions, unavailable evidence and the first actionable failure on an identified
 revision. Route product, fixture and runner defects to their owners. Preserve usable source and evidence on either
-side of a failure. The resident resolves genuine cross-owner decisions.
+side of a failure. The integrating manager resolves genuine cross-owner decisions.
 
 A workaround can restore service but does not close a repair. Confirm the cause against the failing path, fix it
 at the owning boundary, and preserve the smallest reusable regression check in that owner’s repository module.
@@ -207,52 +204,12 @@ next comparable run, following the [incident method](efficiency.md#incident-meth
 in the existing owner contract, not just a task transcript. If cause, preventive change, or proof is missing,
 keep that part open with its owner and next decisive check. This is an acceptance rule, not a new premerge gate.
 
-## Source batches
-
-Size each increment for independent integration. Before coding, state the invariant, owner, transitions, partial
-failure, retry behaviour and growth cost. Use shared contracts. Scope acceptance to the change.
-[Phase ownership](#implementation-and-acceptance) · [Sizing](efficiency.md#planning)
-
-Keep ready increments for available writers. In each brief, name the installed interfaces, write boundary and useful
-work available if a dependency is held. Around ten minutes after launch, check for a coherent diff, new commit or
-decision that unblocks writing. Count new product code separately from imported commits, generated output, tests and
-uncommitted changes. When evidence is missing, find the first blocker and fix the brief or admission, advance
-independent work or record the blocked operation's next step. Reuse existing progress events.
-[Direct source integration](#direct-source-integration)
-
-Use native subagents for bounded implementation, review or verification. Give each a concrete deliverable and
-only the necessary files. Keep advice read-only and concurrent writes disjoint. Select the intended helper profile
-when required. The parent keeps advancing independent work, owns integration and cross-journey acceptance,
-and records the useful result in the visible chat. Use managed capacity, allowance and check-host admission.
-[Direct ownership](ownership.md#from-brief-to-delivery)
-
 ## Brief preflight
 
-On dev, the product worker checks concrete brief premises against its base before design. The responsible owner
-checks control-plane, stabilize-target and verification briefs before dispatch or reshape, within existing authority.
-Verify:
-
-- paths, counts, package owners, exports, fixtures, Storybook locations and code dependencies on the recorded base;
-- acceptance against current contracts, the [nearest existing case](verification.md#test-value) for each
-  changed behavior and the specific gap behind any proposed test;
-- risk areas against paths and target in parsed metadata;
-- skill reads and commands against the installed skill. [Skill instructions](#skill-instructions)
-- `after` with `afterSource` only for indispensable unlanded implementation, linked to its Goal contract;
-- the defect, boundary and repair rationale for each guard. [Agent conduct](agent-conduct.md#briefs)
-
-Report incorrect premises and build on observed source. Prepare briefs while workers write. A held brief names the
-first writable boundary, missing dependency, owner, release condition and affected portion. Dispatch a coherent slice
-against an installed or adopted contract. Defer only dependent binding, activation or checks. Record reversible
-assumptions and preserve authorization, money, data integrity and acceptance. Label temporary adapters and mocks.
-
-Use declared paths to guide scope and let overlapping work proceed through rebase or direct integration. Treat shared
-files, review and check scheduling as coordination. Prefer the oldest ready dependency, confirm current task state
-before changing it and preserve live attempts with unchanged contracts.
-[Integration mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing)
-
-Name assertions affected by behaviour changes and update them in assigned acceptance. Repair conflicting checks at the
-smallest boundary and report why. Coordinate minimal adjacent edits with the risk owner and cover affected checks.
-Agree shared interfaces and update consumers and fixtures.
+Name the intended outcome, current contract, disjoint write boundary, manager and return path.
+Keep necessary inputs and acceptance conditions with the assignment. Use the [task index](tasks/README.md)
+for work that needs a future owner. Exclude private paths and superseded instructions. Share the first
+concrete blocker or the result that changes the next decision.
 
 ## Skill instructions
 
@@ -265,42 +222,8 @@ and when existing workers receive it.
 
 ## Checkout and landing discipline
 
-Any change under `tools/goal/` is a control-plane task that lands on `main`, where the control plane runs. Put companion
-changes outside `tools/goal/` in a separate task targeting `dev`; integrating a control-plane change only into `dev`
-does not make it live. Follow the [control-plane landing mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing).
-
-Use the [contribution workflow](../../CONTRIBUTING.md#worktree-lifecycle) for worktrees and cleanup.
-Keep ongoing benchmark work on a named branch. Follow [temporary checkout cleanup](../../CONTRIBUTING.md#temporary-checkouts)
-for isolated runs and record any remaining holds at task closeout.
-Address Git operations explicitly to the assigned worktree and preserve other writers' unfinished changes.
-[Direct source integration](#direct-source-integration) owns source merging. The controller retains promotion;
-publication keeps its existing owner. Ref updates preserve the current head and peers' required changes.
-
-Role boundaries and allocation are in [direct ownership](ownership.md).
-
-Record lasting decisions in the owner document. Route [cross-owner conflicts](ownership.md#owner-communication)
-directly. Propose independent repairs with the observed failure, write boundary and smallest useful check.
-Dot can help with unresolved priorities without becoming an approval step.
-
-Use [direct source integration](#direct-source-integration) when it applies; otherwise use the controller's retry
-process. A landing failure or a tool blocker of product work on dev resumes the same worker
-session with the error and needs no manager turn while the attempts make progress; the same failure twice, or two
-attempts in a row without a new commit, stop the task and notify its manager
-([integration mechanics](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing)).
-Report specification conflicts with the conflicting outcomes and evidence. Do not create informal gate exceptions.
-
-Release acceptance and Goal closure follow [release qualification](release.md).
-
-At wrap-up, checkpoint promptly and preserve source and evidence. For retired assignments, follow
-[Goal queue and completion](ownership.md#goal-queue-and-completion).
-
-# Delivery ownership
-
-See [direct ownership](ownership.md) for allocation and independent work.
-[Existing runtime identities](supermanager.md) retain their authorization and incident procedures.
-If first source stalls, inspect the prompt's first writable function and remove irrelevant context or stale
-check demands. Use the existing hourly Traditional Chinese [delivery report](efficiency.md).
-
-Runtime release, authenticated authority receiving, physical custody, workflow execution and delivered evidence are
-distinct facts. Source integration and a successful compiler command do not certify native runtime release or consume
-an operational allowance.
+Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) from current `dev`.
+An owner hands off a clean commit to the integrating manager. Review existing changes on both sides,
+resolve shared files once, and include any new upstream work before closeout. Use
+`bun run worktree:finish <task-branch>` for the reviewed tip. Keep unrelated worktrees and user
+changes intact. Follow [release qualification](release.md) for a separately authorized release.

@@ -2,7 +2,7 @@
 
 [The executor](command.ts) owns native command transactions, principal-scoped idempotency receipts and the
 atomic domain/receipt/outbox envelope. [Access](../access/README.md) owns authorization; this module does not
-duplicate its permission formula. [Commerce](../commerce/README.md#receipt-aware-native-refresh-admission-implementation-pending)
+duplicate its permission formula. [Commerce](../commerce/docs/refresh.md#receipt-aware-refresh-admission)
 owns payment refresh composition. The metadata-only helper below is implemented in this core; Commerce refresh
 admission remains an adopted contract with implementation and native schedule gaps.
 
@@ -81,7 +81,7 @@ receipt cannot evaluate the allocation. Only a revision in this native transacti
 can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
 guard, fence, History and deferred constraints on that same writer. The installed native receiver can
 finish [empty canonical coverage](../semantic/canonical-birth-coverage.ts) and prepare a
-[local named Link holder](../semantic/README.md#links-projection-write) at the end of that flight.
+[local named Link holder](../semantic/docs/links.md#links-projection-write) at the end of that flight.
 Only the original home writes. The independent Links checkpoint and target still follow commit.
 History uses the expected epoch and next position observed during Source enrollment. Commit requires
 agreement with the actual fence, every owner's successful reply, sealed Source and completed creation
@@ -293,7 +293,7 @@ closed list of native functions. Each operation locks the identical active
 home, epoch and position after its owner checks and holds the lock through
 explicit commit. It cannot append an event, advance the position, acknowledge
 work for another consumer or issue a positioned receipt. The
-[initial Link holder](../semantic/README.md#links-projection-write) has
+[initial Link holder](../semantic/docs/links.md#links-projection-write) has
 its own binding and owner checks.
 
 For a pending singleton creation, [Search](../search/subject-birth-custody.ts)
@@ -320,7 +320,7 @@ counter mutex and native account-state share bind bounded immutable-key coverage
 the same operational client and contain locators only.
 
 The additive [operational executor](operational.ts) supports the Collection members GET exception in
-[dynamic Collections](../../../../docs/dynamic-collections.md). It is not a command. It writes only the
+[dynamic Collections](../../../../docs/library/dynamic-collections.md). It is not a command. It writes only the
 consumer module's derived preparation records and durable work intents. It writes no receipt, domain event,
 grant, resource header, outbox envelope or write basis, and never advances the partition position.
 `runCommand`, including replay, `noEffect` and its statements per attempt, is unchanged.

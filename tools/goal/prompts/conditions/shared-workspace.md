@@ -1,1 +1,0 @@
-Peers edit this worktree. Stage only your files with `git add <your paths>` and commit them often with `git commit --only -- <your paths>`. Use subject `{{task.workspaceTaskName}}: <message>` and trailer `Goal-Task: {{task.id}}`. Never reset, checkout, stash, clean or rebase. If peer edits fail, rerun later or check only your tests.

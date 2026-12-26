@@ -33,7 +33,6 @@ import { checkHostPressureProgram } from './check-host-pressure.ts';
 // memory. A host with memoryMaxGiB 28 and 6 GiB per run therefore takes at most 4 concurrent runs.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
-import type { LifecycleHostControl } from './check-lifecycle-child.ts';
 import {
   acquireHostControl,
   clearPlacementProbeTimeout,
@@ -58,7 +57,6 @@ export { controlSocketDirectoryPath, sshControlDirectory, unixListenerFits } fro
 export { DEFAULT_CONTROL_PROBE_TIMEOUT_MS };
 import {
   appendFileSync,
-  chmodSync,
   closeSync,
   existsSync,
   fsyncSync,
@@ -114,10 +112,10 @@ import {
   CROSS_MEDIA_DUMP_CACHE_ENV,
   assertPinnedCrossMediaDumpCache,
   commandNeedsCrossMediaDumpCache,
+  crossMediaDumpCacheRoot,
   dumpCacheRsyncArgs,
   hostDumpExtractScript,
 } from './cross-media-dump-cache.ts';
-import { crossMediaDumpCacheRoot } from './datasets/fetch-dumps.ts';
 import {
   publishRemoteRunEvidence,
   readRemoteRunEvidence,
@@ -1011,6 +1009,27 @@ export function parseCommandPhases(contents: string): { durations: Record<string
   for (const phase of open.keys()) problems.push(`unmatched start for ${phase}`);
   return { durations, problems };
 }
+// A dated canary can embed a different runtime version from the npm package label.
+const verifiedBunRuntimes: Record<string, { runtimeVersion: string; runtimeRevision: string }> = {
+  'bun@1.4.4-canary.20261027.1': {
+    runtimeVersion: '1.4.4',
+    runtimeRevision: 'a0cc096ce8ceed48cfefbdd2d97aa3f905b8be6b',
+  },
+  'bun@1.4.4-canary.20261031.1': {
+    runtimeVersion: '1.4.4',
+    runtimeRevision: 'da867c60bf0bcbf9d6d36994f8ca0efa42075115',
+  },
+  'bun@1.4.5-canary.20261201.1': {
+    runtimeVersion: '1.4.6',
+    runtimeRevision: 'eb0ed8adb7b21d3cdfc5a2953d229d78990519d2',
+  },
+  'bun@1.4.5-canary.20261216.1': {
+    runtimeVersion: '1.5.0',
+    runtimeRevision: '20acd7811e188bf5ce7e920410a5e76b9d298722',
+  },
+  'bun@1.5.0': { runtimeVersion: '1.5.0', runtimeRevision: '9749a871ac9f4fec0bc51eea60116890314e5e37' },
+};
+
 const pinnedBunByIdentity = new Map<string, PinnedBun>();
 
 function candidateBunPin(manifest: string): string {
@@ -1078,15 +1097,7 @@ export function repositoryBun(pinRoot: string, artifactRoot = pinRoot): PinnedBu
       `pinned Bun: malformed runtime identity for ${pin}; binary=${binary}; output=${JSON.stringify(output.slice(0, 1024))}`,
     );
   }
-  const contractPath = new URL('../tools/goal/contracts/check-scripts.json', import.meta.url);
-  const artifacts = existsSync(contractPath)
-    ? (JSON.parse(readFileSync(contractPath, 'utf8')).workerCheck.bun.artifacts as Record<
-        string,
-        { runtimeVersion: string; runtimeRevision: string }
-      >)
-    : undefined;
-  const artifact = artifacts?.[pin];
-  // A dated canary can embed a different runtime version from the npm package label.
+  const artifact = verifiedBunRuntimes[pin];
   const matchesRuntime = artifact
     ? identity.version === artifact.runtimeVersion && identity.revision === artifact.runtimeRevision
     : identity.version === version || identity.version === version.split(/[+-]/)[0];
@@ -1112,49 +1123,6 @@ function admitRemoteRuntime(options: Pick<RemoteCheck, 'workspace' | 'runtimePro
   return admitted;
 }
 
-/** Transport discriminator only. Source/binding admission and the child's full schema remain authoritative. */
-function fixedLifecycleExecution(command: readonly string[]): boolean {
-  return (
-    command.length === 6 &&
-    command[0] === 'bun' &&
-    command[1] === 'scripts/check-lifecycle-child.ts' &&
-    command[2] === '--probe' &&
-    /^[\w-]{1,4096}$/.test(command[3]!) &&
-    command[4] === '--physical' &&
-    /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(command[5]!)
-  );
-}
-
-/** Fixed control transport to one already-admitted physical run; this never allocates execution capacity. */
-export async function lifecycleControlScript(run: string, value: LifecycleHostControl): Promise<string> {
-  // Preserve remote-check's standalone, side-effect-free import in a checkout without installed dependencies.
-  const { LIFECYCLE_CHILD, validateLifecycleHostControl } = await import('./check-lifecycle-child.ts');
-  const request = validateLifecycleHostControl(value);
-  if (
-    !/^[a-z0-9-]{1,64}$/.test(run) ||
-    (request.operation === 'observe' ? request.remoteRunId : request.gate.remoteRunId) !== run
-  )
-    throw new Error('lifecycle: remote gate placement mismatch');
-  const root = `${ROOT}/runs/${run}`;
-  const encoded = Buffer.from(JSON.stringify(request)).toString('base64url');
-  return `cd ${quote(root)} && exec ${quote(`${root}/node_modules/.bin/bun`)} ${quote(`${root}/${LIFECYCLE_CHILD}`)} --control ${quote(encoded)}`;
-}
-
-export async function transportLifecycleControl(
-  host: Host,
-  run: string,
-  request: LifecycleHostControl,
-): Promise<string> {
-  if (performanceHosts([host]).length === 0) throw new Error('lifecycle: unapproved control host');
-  const script = await lifecycleControlScript(run, request);
-  return withSshControl(process.cwd(), async () => {
-    const result = await boundedSsh(host, host.name, script, 'lifecycle control', 5_000);
-    if (result.code !== 0)
-      throw new Error(`lifecycle: control transport exited ${result.code}: ${result.output.slice(0, 512)}`);
-    if (Buffer.byteLength(result.output) > 16_384) throw new Error('lifecycle: oversized control response');
-    return result.output;
-  });
-}
 const SLICE = 'rezics-check.slice';
 const SLOT_BUSY = 75;
 export const REMOTE_DEADLINE_EXIT = 124;
@@ -5775,7 +5743,6 @@ host=$REMOTE_CHECK_HOST
             progress_pid=$!
             ;;
         esac
-        ${fixedLifecycleExecution(command) ? `export REZICS_LIFECYCLE_REMOTE_RUN=${quote(id)}` : ''}
         reclaim_run_file_cache
         REZICS_CHECK_PHASES=${quote(commandPhases)} "$@" &
         command_pid=$!
@@ -6313,7 +6280,7 @@ export function checkWaitRecorder(file = process.env.GOAL_CHECK_WAIT_FILE): Chec
       try {
         appendFileSync(file, `${increment}\n`);
       } catch {
-        // The control-plane hint is best-effort and must never fail a check.
+        // A wait hint is best-effort and must never fail a check.
       }
       recordedThrough += increment;
       remaining -= increment;
@@ -7775,12 +7742,6 @@ async function boundedSsh(
     throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE);
   }
   return { code, ...(await streams) };
-}
-
-async function closeControlMaster(host: Host, _connectionId?: string): Promise<void> {
-  // Host masters persist for concurrent callers. ControlPersist reaps idle sockets; a completed run must not
-  // `-O exit` a master other runs still use.
-  void host;
 }
 
 /** Verifies a selected host's own master before any upload or run work uses it. */
@@ -9855,7 +9816,7 @@ async function runWithTransportRetries(
   transfer: CheckGitTransfer,
 ): Promise<number | null> {
   validateMemoryGiB(options.memoryGiB);
-  const maxAttempts = fixedLifecycleExecution(options.command) ? 1 : (options.maxTransportAttempts ?? 3);
+  const maxAttempts = options.maxTransportAttempts ?? 3;
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 3)
     throw new Error('remote-check: max transport attempts must be between one and three');
   const slots = options.slots ?? 1;

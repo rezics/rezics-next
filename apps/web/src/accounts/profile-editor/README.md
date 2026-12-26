@@ -14,9 +14,7 @@ With no display name use the admitted handle as the name, including during confi
 The native editable read alone supplies the public handle. A canonical handle opens the published page
 separately so editing can resume in place. Only the signed-in subject can open the existing signed-out
 visitor preview. All admitted targets, including handleless accounts, can preview local changes independently.
-The [Accounts comparison](../../../../../docs/research/accounts-design-agents-profiles.md#existing-research-and-primary-source-additions)
-(2026-10-31) distinguishes GitHub's authenticated edits from public reads and Mastodon's public markings
-from authority. Here a draft, a published address and an approved change have three different sources.
+A draft, a published address and an approved change each have a different source.
 
 The header link and signed-out preview require the address and field advice from the same accepted native
 read. Withdraw both during save, unresolved delivery and readback. After Saved, move the public link to

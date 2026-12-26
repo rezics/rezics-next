@@ -17,13 +17,8 @@ import { createCollectionBulkOperations } from './collection-bulk-operation.ts';
 import { acknowledgeCollectionBulkOutcome, registerCollectionBulkWork } from './collection-bulk-work.ts';
 
 import type { KernelClock } from '../clock.ts';
-import type { AuthoritativeTime, CommandOutcome, CommandTransaction } from '../command/command.ts';
-import type {
-  DurableInitiatorReader,
-  DurableInitiatorRecord,
-  DurableOperationAnchor,
-  InitiatorRestorer,
-} from '../access/durable-initiator.ts';
+import type { CommandOutcome } from '../command/command.ts';
+import type { DurableInitiatorReader, DurableOperationAnchor, InitiatorRestorer } from '../access/durable-initiator.ts';
 import type { WriteRateContext, WriteRateDecision, WriteRateFamily } from '../access/write-rate.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -179,47 +174,6 @@ export type ReceiptLocator = Readonly<{
   key: string;
   digest: string;
 }>;
-export type BulkSource = Readonly<{
-  id: string;
-  route: number;
-  operationId: string;
-  request: BulkAdmission;
-  initiator: DurableInitiatorRecord;
-  entryHighWater: DecimalSequence;
-  admittedAt: string;
-  expiresAt: string;
-  resultsExpireAt: string;
-}>;
-export type Checkpoint = Readonly<{
-  operationId: string;
-  generation: number;
-  phase: BulkPhase;
-  /** Immutable per-phase keyset boundary; never a shelf sort or Collection ordinal. */
-  after: DecimalSequence;
-  highWater: DecimalSequence;
-  /** Monotonic operation-wide budget index. A refused chunk retries this exact index. */
-  nextChunkIndex: number;
-}>;
-/** Data never includes manifest arrays. Native intent remains until enqueue acknowledgement. */
-export type SegmentInput = Readonly<{ operationId: string; route: number; generation: number }>;
-export type EnqueueIntent = Readonly<{ workflowId: string; input: SegmentInput; queue: 'workflows' }>;
-export type PageCommit = Readonly<{
-  checkpoint: Checkpoint;
-  chunkIndex: number;
-  targets: readonly ImmutableTarget[];
-  complete: boolean;
-  enqueue: EnqueueIntent;
-}>;
-export type OccurrencePage = Readonly<{
-  operationId: string;
-  collectionId: string;
-  page: DecimalSequence;
-  sourceDigest: string;
-  after: DecimalSequence;
-  highWater: DecimalSequence;
-  targets: readonly OccurrenceTarget[];
-  complete: boolean;
-}>;
 export type TargetCommand = Readonly<{
   source: DurableOperationAnchor;
   sourceDigest: string;
@@ -280,56 +234,6 @@ export type BulkOperations = Readonly<{
   cancel(actor: Actor, operationId: string, idempotencyKey: string): Promise<CommandOutcome<OperationResult>>;
 }>;
 
-/** Native rows, not workflow payloads. Every row is led by its owning route. */
-export type OperationRow = Readonly<{
-  route: number;
-  accountId: string;
-  source: BulkSource;
-  view: OperationView;
-  checkpoint: Checkpoint;
-  admissionKey: string;
-  admissionDigest: string;
-  creationReceipt: ReceiptLocator;
-  cancelReceipt: ReceiptLocator | null;
-}>;
-export type TargetRow = Readonly<{
-  route: number;
-  target: ImmutableTarget;
-  receipt: ReceiptLocator;
-  state: TargetState;
-  evidence: TargetEvidence | null;
-  chunkIndex: number;
-}>;
-export type DiscoveryPage = Readonly<{
-  previous: Checkpoint;
-  next: Checkpoint;
-  scanned: number;
-  chunkIndex: number;
-  selected: readonly SubjectTarget[];
-  sealed: boolean;
-}>;
-export type Transition = Readonly<{
-  operationId: string;
-  ordinal: DecimalSequence;
-  from: 'pending' | 'reconciling';
-  evidence: TargetEvidence;
-}>;
-export type ExpiryPage = Readonly<{ route: number; after: string | null; removed: number; complete: boolean }>;
-
-/** Store ports perform native transactions; callers cannot submit trusted rows
- * from HTTP/DBOS. Constructors install readers from actual native storage.
- */
-export type BulkStore = Readonly<{
-  readOperation(route: number, operationId: string): Promise<OperationRow | null>;
-  readTargets(route: number, checkpoint: Checkpoint, limit: number): Promise<readonly TargetRow[]>;
-  commitDiscovery(tx: CommandTransaction, time: AuthoritativeTime, page: DiscoveryPage): Promise<void>;
-  transition(tx: CommandTransaction, time: AuthoritativeTime, change: Transition): Promise<boolean>;
-}>;
-
-export function createBulkStore(_pool: Pool): BulkStore {
-  throw new Error('Library bulk store is not implemented');
-}
-
 /** Route/action data only; an implementation installs it in the ordinary mounted
  * catalogue and creates no grants by virtue of adding these action names.
  */
@@ -338,14 +242,6 @@ export type BulkRouteAction =
   | 'library_operation:read'
   | 'library_operation:list_outcomes'
   | 'library_operation:cancel';
-
-export async function expireBulkPage(
-  _dependencies: BulkDependencies,
-  _route: number,
-  _after: string | null,
-): Promise<ExpiryPage> {
-  throw new Error('Library bulk expiry is not implemented');
-}
 
 export function createBulkOperations(_dependencies: BulkDependencies): BulkOperations {
   const native = createCollectionBulkOperations(_dependencies);
@@ -362,33 +258,6 @@ export async function admitBulkOperation(
 ): Promise<CommandOutcome<OperationResult>> {
   return createCollectionBulkOperations(_dependencies).preview(_actor, _input, _key);
 }
-/** Raw keyset C<=100, including nonmatches; no effects before both seals. */
-export async function discoverBulkPage(_dependencies: BulkDependencies, _input: SegmentInput): Promise<Checkpoint> {
-  throw new Error('Library bulk discovery is not implemented');
-}
-/** One owning-partition transaction: checkpoint, immutable page, counters, intent. */
-export async function commitBulkPage(
-  _tx: CommandTransaction,
-  _time: AuthoritativeTime,
-  _page: PageCommit,
-): Promise<void> {
-  throw new Error('Library bulk page commit is not implemented');
-}
-/** Target Collection raw scan once, immutable high-water; source probes release
- * their connection before target page persistence. Transfer uses immutable digest.
- */
-export async function captureCollectionPage(
-  _dependencies: BulkDependencies,
-  _input: SegmentInput,
-): Promise<OccurrencePage> {
-  throw new Error('Library bulk occurrence capture is not implemented');
-}
-export async function acknowledgeOccurrencePage(
-  _dependencies: BulkDependencies,
-  _page: OccurrencePage,
-): Promise<Checkpoint> {
-  throw new Error('Library bulk occurrence transfer is not implemented');
-}
 
 export { executeLibraryRemovalTarget } from './collection-bulk-library-removal.ts';
 export { executeCollectionAddTarget } from './collection-bulk-add.ts';
@@ -399,13 +268,7 @@ export async function acknowledgeBulkOutcome(
 ): Promise<OperationView | null> {
   return acknowledgeCollectionBulkOutcome(dependencies, evidence);
 }
-export async function cancelBulkPage(_dependencies: BulkDependencies, _input: SegmentInput): Promise<Checkpoint> {
-  throw new Error('Library bulk cancellation is not implemented');
-}
-/** At most 100 pages per segment; returns only a native checkpoint locator. */
-export async function runBulkSegment(_dependencies: BulkDependencies, _input: SegmentInput): Promise<Checkpoint> {
-  throw new Error('Library bulk workflow segment is not implemented');
-}
+
 /** Extends the existing library WorkModule; never launches a worker. */
 export async function registerLibraryBulkWork(_context: WorkContext, _dependencies: BulkDependencies): Promise<void> {
   await registerCollectionBulkWork(_context);

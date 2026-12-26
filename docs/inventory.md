@@ -10,11 +10,11 @@ affects the inventory of both accounts without moving personal records.
 | Question | Owner |
 | --- | --- |
 | Which work or version does this refer to? | Catalogue and the exact release source |
-| Which copies do I say I have? | [Library](library-and-collections.md#platform-holdings), including personal imports |
-| Who holds this specific issued item, and is it reserved? | [Economy item custody](economy.md#external-funds-and-trading) |
+| Which copies do I say I have? | [Library](library/copies.md#platform-holdings), including personal imports |
+| Who holds this specific issued item, and is it reserved? | [Economy item custody](economy/trading.md#external-funds-and-trading) |
 | How many issued units are held or available? | [Economy ledger](economy.md#book-and-wallet) |
 | Can I use a benefit now? | [Commerce](commerce.md), Access and the resource owner |
-| Can I offer this asset at this price now? | [Market](economy.md#external-funds-and-trading) and the asset owner |
+| Can I offer this asset at this price now? | [Market](economy/trading.md#external-funds-and-trading) and the asset owner |
 
 A declaration needs no proof. A verified external observation still describes an outside system.
 Admit an asset only when its issuer or custodian can prevent double disposal and complete delivery.
@@ -72,7 +72,7 @@ loading its details.
 The Web visit starts at `/{locale}/economy/inventory`. Rows lead with the release or definition
 and current status. When those match another copy on the same page, a short reference distinguishes
 the instances and copies the full code. Choose a copy to open the
-[Market seller](economy.md#read-one-owned-market-item) with its exact ID. The same short reference
+[Market seller](economy/trading.md#read-one-owned-market-item) with its exact ID. The same short reference
 follows the choice through price entry and review for a listing or auction. A link can never
 reserve or sell a copy. Market reads current ownership and checks the expected generation and
 reservation on the command. Uncertain writes reuse the original operation and operands.

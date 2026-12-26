@@ -3,10 +3,10 @@
 This is the Commerce extension of the [shared released discovery fixture](../../../../../packages/definitions/src/released-discovery-fixtures.md),
 version 1. It supplies native setup and acceptance specification, not a product implementation, frozen acceptance,
 release promotion, membership oracle or completed parent capability. The owning rules remain
-[Library](../../../../../docs/library-and-collections.md),
-[profiles](../../../../../docs/library-profile-consumers.md),
-[labels](../../../../../docs/library-labels.md),
-[dynamic Collections](../../../../../docs/dynamic-collections.md),
+[Library](../../../../../docs/library/README.md),
+[profiles](../../../../../docs/library/profile-consumers.md),
+[labels](../../../../../docs/library/labels.md),
+[dynamic Collections](../../../../../docs/library/dynamic-collections.md),
 [filtered lists](../../../../../docs/filtered-lists.md) and
 [erasure](../../../../../docs/deletion.md).
 
@@ -215,15 +215,11 @@ policy or backend switch.
 
 ## Acceptance and handoff
 
-For this source delivery, run only the foreground local kernel typecheck after committing:
-
-```sh
-env -u GOAL_TASK_ID -u KERNEL_CHECK_REMOTE REZICS_STACK_REMOTE=off bun run --cwd services/kernel typecheck
-```
-
-The foreground local command passed with exit `0`, including kernel construction. Native integration tests were
-added but were not run; there are no observed native outcomes from this delivery. Typing proves neither successful
-selected publication nor the remaining whole-query, lifecycle, cost or Zone composition outcomes.
+The recorded delivery passed a foreground Kernel typecheck including construction. Its native
+integration tests were added but have no observed results for that delivery. Typechecking alone
+cannot establish selected publication or whole-query, lifecycle, cost and Zone composition behavior.
+Use [current compiler placement](../../../../../docs/development/compiler-check-placement.md)
+for subsequent work.
 
 The literal native test titles proposed for freezing are:
 
@@ -271,7 +267,7 @@ executed or modified. The API acceptance gaps report supplies evidence; adopted 
 - Bound: fixed named subjects and three curated controls; each family executes only explicit finite setup calls.
   Native errors propagate. Provider, metadata, Auth, setup and worker work are separate from measured requests;
   none is hidden as a free query counter. No automatic retry or raw SQL fallback exists.
-- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/filtered-lists.md#three-scale-checks)
+- Growth check: downstream member/filter/API bindings use [three-scale checks](../../../../../docs/search/filtered-list-cost.md#three-scale-checks)
   and their counted-unit harness. This population acceptance claims neither composed numeric cost nor completion
   of the unbound owner suites or parent capabilities.
 

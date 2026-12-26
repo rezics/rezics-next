@@ -1,11 +1,8 @@
 # Offer price revision over HTTP
 
-This contract owns the HTTP transport for the existing [`reviseOffer`](commands.ts) command and its
-[native HTTP acceptance](../../test/commerce/offer-revision-http.test.ts). It adopts the minimal seller price
-revision surface mounted by [`routes.ts`](routes.ts). The [Commerce README](README.md) continues to own purchase,
-settlement and entitlement behavior. Its historical target-digest defect description is superseded for this
-operation by the implemented command's `{ offerId, expectedRevision, unitAmountMinor }` intent and the
-[native target-replay regression](../../test/commerce/revise-offer-target-replay.test.ts).
+[Routes](routes.ts) expose [`reviseOffer`](commands.ts) with the exact intent
+`{ offerId, expectedRevision, unitAmountMinor }`. See [seller changes](docs/orders.md#revision-bound-seller-changes),
+[HTTP coverage](../../test/commerce/offer-revision-http.test.ts) and [target replay](../../test/commerce/revise-offer-target-replay.test.ts).
 
 ## Request and result
 

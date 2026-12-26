@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { createBenchmarkProviders } from '../../src/benchmarks/provider.ts';
+import { benchmarkOptions } from '../../src/benchmarks/availability.ts';
+import { createBenchmarkRunner } from '../../src/benchmarks/provider.ts';
 
 const accountId = '00000000-0000-7000-8000-000000000001';
 const releaseId = '00000000-0000-7000-8000-000000000002';
@@ -31,7 +32,7 @@ const chat = (content: string) => ({
 test('only the task reaches the model and a separate judge measures its own work', async () => {
   const judge = { ...config, model: 'judge-2', provider: 'Judge', outputUsdPerMillion: 12 };
   const requests: Request[] = [];
-  const adapter = createBenchmarkProviders(
+  const adapter = createBenchmarkRunner(
     () => env([config, judge]),
     async (incoming) => {
       requests.push(incoming);
@@ -39,7 +40,7 @@ test('only the task reaches the model and a separate judge measures its own work
       return Response.json({ ...chat('{"score":0.75,"explanation":"Matches the tone."}'), model: judge.model });
     },
   );
-  expect(adapter.listBenchmarkProviders()).toEqual([
+  expect(benchmarkOptions(accountId, env([config, judge]))).toEqual([
     { releaseId, provider, outputType: 'text' },
     { releaseId, provider: 'Judge', outputType: 'text' },
   ]);
@@ -83,7 +84,7 @@ test('only the task reaches the model and a separate judge measures its own work
 test('account, mapping, settings, cancellation and budget checks prevent paid dispatch', async () => {
   let current: Record<string, string> = {};
   let calls = 0;
-  const adapter = createBenchmarkProviders(
+  const adapter = createBenchmarkRunner(
     () => current,
     async () => {
       calls++;
@@ -91,10 +92,9 @@ test('account, mapping, settings, cancellation and budget checks prevent paid di
     },
   );
   const run = adapter.runBenchmarkModel;
-  expect(adapter.listBenchmarkProviders()).toEqual([]);
-  expect(adapter.canRunBenchmarks(accountId)).toBe(false);
+  expect(benchmarkOptions(accountId, current)).toBeNull();
   current = env([config]);
-  expect(adapter.canRunBenchmarks(accountId)).toBe(true);
+  expect(benchmarkOptions(releaseId, current)).toBeNull();
   await expect(run({ ...request, accountId: releaseId })).rejects.toMatchObject({ code: 'forbidden' });
   await expect(run({ ...request, releaseId: accountId })).rejects.toMatchObject({ code: 'not_configured' });
   await expect(run({ ...request, provider: 'Another' })).rejects.toMatchObject({ code: 'not_configured' });
@@ -103,7 +103,7 @@ test('account, mapping, settings, cancellation and budget checks prevent paid di
   current = env([{ ...config, maxCostUsd: 0.001 }]);
   await expect(run(request)).rejects.toMatchObject({ code: 'budget_exceeded' });
   current = env([{ ...config, releaseId: '00000000-0000-4000-8000-000000000002' }]);
-  expect(adapter.listBenchmarkProviders()).toEqual([]);
+  expect(benchmarkOptions(accountId, current)).toEqual([]);
   current = env([config, { ...config, model: 'ambiguous' }]);
   await expect(run(request)).rejects.toMatchObject({ code: 'not_configured' });
   current = env([config]);
@@ -126,7 +126,7 @@ test('a media result must be a stable URL on the configured origin', async () =>
     mediaOrigin,
   };
   let url = mediaOrigin + '/clip.mp4';
-  const adapter = createBenchmarkProviders(
+  const adapter = createBenchmarkRunner(
     () => env([video]),
     async () => Response.json({ data: [{ url }] }),
   );
@@ -140,7 +140,7 @@ test('a media result must be a stable URL on the configured origin', async () =>
 test('failed, incomplete or ambiguous responses never publish scores or trigger a second charge', async () => {
   let reply = new Response('private diagnostic', { status: 429 });
   let calls = 0;
-  const adapter = createBenchmarkProviders(
+  const adapter = createBenchmarkRunner(
     () => env([config]),
     async () => {
       calls++;

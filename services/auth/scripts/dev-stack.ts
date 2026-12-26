@@ -1264,7 +1264,7 @@ export async function reconcilePageDataDefinitions(options: {
   if (!options.activate)
     throw new Error(
       `Page-data Definitions mismatch: active head=${current.head} digest=${current.digest}; intended=${bundledDigest}. ` +
-        'Run bun tools/goal/src/page-data.ts reconcile-definitions before resuming seed.',
+        'Review the active head and intended digest, then run bun services/auth/scripts/dev-stack.ts page-data-definitions --activate in the dedicated page-data environment before resuming seed.',
     );
   const bearer = await options.bearer();
   const headers = (key: string) => ({
@@ -2004,14 +2004,14 @@ export function startSeededFrontends(): Promise<{ stop(): Promise<void> }> {
 
 /**
  * Runs `command` against one walk stack: admission, the stack `dev:infra` and `dev` start, then teardown when the
- * command ends or the attempt is signalled. Only a worker whose brief lists native or browser acceptance may start one.
+ * command ends or the attempt is signalled. The task must request native or browser acceptance.
  */
 export async function runWalk(
   command: string[],
   portsAvailable: typeof walkStackPortsAvailable = walkStackPortsAvailable,
 ): Promise<number> {
   const task = walkAcceptanceId(process.env);
-  if (!task) throw new Error('walk stacks are for a worker whose brief lists acceptance.requires native or browser');
+  if (!task) throw new Error('A walk requires GOAL_TASK_ID and native or browser scope in GOAL_ACCEPTANCE_REQUIRES');
   if (ordinaryAuthWalk() && !walkAcceptanceId(process.env, 'native'))
     throw new Error('An ordinary Auth fixture requires native acceptance');
   if (deviceAuthorizationWalk() && !walkAcceptanceId(process.env, 'native'))

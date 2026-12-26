@@ -1,0 +1,174 @@
+# Own and organize knowledge documents
+
+[Knowledge workspaces](../knowledge-workspaces.md)
+
+A notebook gives its author a way to collect and arrange documents. A reference can point to a public Subject without changing who owns either record.
+
+## Objects and authority
+
+| Object                | Meaning and authority                                                                             | Important boundary                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Subject               | Semantic identity for a public or otherwise authorized topic, work, character or knowledge object | A subject is not owned by a notebook; attaching notes confers no editorial or publication authority over it |
+| Notebook              | Content-owned routed authoring aggregate, initially owned by one account                          | A product workspace, not another Community Space, Realm, permission engine or private Semantic catalogue    |
+| Document              | Stable authored resource in one notebook; private working head and explicit publication selection | Two documents about the same subject remain different documents                                             |
+| Document revision     | Immutable canonical body, title, language, references, authorship and licence metadata            | Revision identity fixes content, not permanent permission to read it                                        |
+| Placement             | Stable occurrence in the notebook's ordered primary tree, with parent and order                   | Moving a placement changes organization, not document ownership or visibility                               |
+| Reference             | Source-owned, typed edge to a subject, document or exact document revision/block                  | A reference neither grants access nor duplicates the target                                                 |
+| Publication selection | Explicitly selected revision of one document, with approved public associations                   | Saving a draft, publishing its parent, or adding a reference never publishes it                             |
+| View                  | Configuration over an admitted source and presentation                                            | A view cannot widen source permission or invent indexing support                                            |
+
+Notebook, document, revision and placement identities are permanent and distinct from Semantic canonical identity.
+Use native routed IDs, commands, revisions, events, History, Work and Access. Keep document authority, revisions and
+primary structure in the notebook's partition. At launch an account-owned notebook uses that account's native home,
+so the private attachment directory and document writes can commit together without an asynchronous private index.
+Referenced subjects and foreign documents can live elsewhere and are acquired through declared ports and bounded
+full-key reads. One notebook may be large; it must never be fetched as a whole. A very busy account/home can become
+a storage hotspot, and a busy notebook can contend on structure mutations; later sharding needs an explicit native
+ownership migration that preserves routed resource identity. Realm-owned notebooks require their later-version
+routing and membership contract before creation is offered.
+
+### Native first-loop contract
+
+The first native slice creates an account-owned notebook around one existing public Subject. The notebook, its
+private attachment directory, stable document resources, immutable document revisions and primary placements use
+the owner's account home and route. Each first-slice document inherits the notebook's Subject association; changing
+that association is a separate admitted operation. Private reads and writes require the owning account's current
+native account admission and a full placement-ancestor check. Admit at most 31 parent ancestors (32 placements on
+one path); this bounds the path and Access work without borrowing the hosted-book occurrence or node-count limits. There is no notebook
+document-count limit. Sibling pages and mutations use indexed positions and a structure revision rather than
+loading or rewriting every sibling.
+
+The exact owner notebook read returns the current title, original Subject ID and metadata revision. Renaming requires
+current owner `account:update` and the observed metadata revision. A successful command returns a native receipt with
+the notebook and accepted metadata revision, while the private title stays in the notebook row. An unchanged title
+returns the same revision. A stale revision requires a fresh read before another submission. Renaming preserves the
+notebook identity, structure revision and document addresses.
+
+Decision: reload navigation pages owned notebooks through the owner index and immediate outline children through the
+parent/order index. The first outline page selects the current structure revision; its encrypted continuation binds
+the owner, notebook, parent and selection, and returns `409 stale_cursor` after a structure change. Each outline
+request examines at most 128 indexed candidates and advances past sparse ineligible rows.
+
+A signed-in Subject visit can read the same owned-notebook directory with `subjectId`. The requested Subject and
+its current canonical Subject both require current disclosure. Semantic reads the published terminal directory in
+windows of at most sixteen originals, including the terminal in the first window, and verifies current native
+mapping and visibility. Content applies current Subject Access and seeks only the writer's indexed notebook
+ranges for the admitted originals. Within each window, rows order by descending creation time and ascending
+notebook ID. A sparse window can return a continuation even without rows. The row's Subject ID stays the stored
+attachment original.
+
+The encrypted continuation binds the authenticated viewer, owner epoch, requested Subject and canonical scope.
+Within a window it also binds that window's current mapping and admitted originals. A changed basis requires a
+restart. Pending, moved or incomplete mapping returns unavailable. Content rechecks the owner, subject authority
+and mapping in the snapshot that supplies the rows. The private section reads only after browser session and
+exposure admission. Public contributions use their independent read.
+
+Web's native outline admission, twenty-row request bound, in-place branch browsing and ephemeral document-return
+contract are owned by the [Knowledge interface](../../apps/web/src/knowledge/writing.md#in-place-notebook-outline).
+The owned-notebook directory remains bounded and replacing. Native cursors bind owner, notebook, parent and structure;
+these readings never enter SSR, shared query caches, persistent storage or URL payloads. Native/browser/visual
+acceptance uses the seeded integration lane.
+
+Decision: Private document history stays inline in the retained editor. One explicit history request reads one
+replacing native page with `limit=20`, preserving order and opaque continuation; retry repeats the attempted cursor
+and restart explicitly clears it. Empty with continuation remains sparse, not exhausted. Selection retains two
+exact revision IDs across pages; explicit comparison reads one oriented `leftRevisionId`/`rightRevisionId` pair and
+holds at most those two saved bodies. Canonical source is retained losslessly; the existing Document renderer
+shows each side with block-identity difference labels and supplied references, without target hydration. Native
+response admission rejects mismatched document/revision identities, digests and oversized metadata pages.
+Within a disclosed pair, rows follow the left revision with right-only blocks last. Each side shows the
+original block position. First and next difference skip matching rows and include one-sided blocks, changes
+to saved blocks and reversals in the relative order of shared IDs. An insertion alone does not reorder the
+shared blocks. Matching blocks leave metadata and reference differences open. Jumps and the return to comparison
+controls stay in the current view without another read, a URL fragment or a change to the selected revisions.
+Conflict review can compare the saved base with the explicitly observed current head beside the retained local
+writing, which is never labeled a saved revision. Reading changes neither publication selection nor save basis.
+The existing adopt-current-head action admits that basis, followed by deliberate Save; uncertain retries keep their
+original intent, key and sealed credential. Session, CSRF, exposure, locale, document and source retirement discard
+history, selections, callbacks and late work. No history/body enters public SSR, shared caches, URLs or persistence.
+An explicitly compared revision can be copied into a clean working draft with its body and references. The current
+head and publication stay selected until a separate conditional save or publication command.
+Consumer work is O(P + B + R), for P ≤ 20 metadata rows, two bodies of at most 2 MiB each and at most 64 supplied
+references per body; block comparison uses a linear identity map, not edit-distance alignment. Content owns native
+query and authorization cost. History stories illustrate these states. Native two-editor/history, accessibility and visual proof remain required.
+
+Every saved document revision fixes its validated canonical document bytes, SHA-256 digest, title, language,
+references, authorship and licence. A publication is an immutable record selecting one exact document revision and
+the notebook Subject. The document's current-publication pointer is the only public availability authority. Saving
+a later private revision does not change it. Publication and withdrawal use native receipts and compare-and-swap
+against the expected document and publication revisions; withdrawal clears that pointer in the same transaction.
+Public resolution checks the pointer and exact bytes again when returning a response, so delayed or paused indexing
+cannot preserve access after withdrawal. Unknown or non-current revisions are concealed.
+
+Search owns candidate ordering and its indexed association observations; Content owns exact publication bytes and
+currentness. A Search-facing useful-page source accepts a bounded candidate observation, checks each candidate
+against its current publication and Subject authority, and retains preparation over that fixed observation when
+sparse stale candidates prevent a useful page or proved exhaustion. Candidate rows are never read authority, exact
+totals are not returned, and missing Search or Subject authority is unavailable rather than an empty result or a
+scan of account homes. Direct public resolution is available as soon as the Content publication commits and does
+not wait for Search acknowledgement. The native first-loop proof selects and reads one exact publication, then
+withdraws it while derived indexing is paused.
+
+Decision: `GET /v1/subjects/:id/knowledgeDocuments` (`knowledge_document.discover`) supplies the native
+Subject candidate page under `gate:search`. Search indexes only explicit current publication identities through
+Content's native publication effect, with existing selected publications seeded at installation. Publication time
+(descending), document ID and publication ID fix ordering. A committed per-Subject receiving cut fixes membership
+for the visit. Post-cut rows spend the same bounded scan budget and are omitted; there is no SQL filter that can
+scan an unbounded newer population. This is coverage of the indexed association cut, not all native publications.
+
+Each step examines at most 128 candidates, retaining only nomination identities and its frontier until 20 permitted
+rows or exhaustion. Sparse steps return `202` and a confidential Search continuation bound to viewer, Subject and
+limit. No short successful intermediate page or total is returned. Prepared candidates are checked again through
+Content's metadata-only exact-current-publication seam and anonymous Subject authority on every continuation and
+before disclosure. Withdrawal/replacement closes an old row while receiving is paused. Missing source/index
+installation is unavailable; changed, expired or concurrently consumed progress restarts explicitly. Retention is
+15 minutes from initial capture, at most 256 active preparations per Subject; expiry cleanup is bounded to 100 rows
+per new retained chain. The index/preparation retain no body, account locator, private ancestry or permission result.
+
+At account-erasure time, private notebook structure, attachments, heads, unselected revisions and owner links are
+erased. An eligible current publication retains the immutable revisions selected in its current lifecycle generation
+and permitted public fields as a de-identified contribution, without its notebook ancestor chain or account identity. The existing publication
+record remains the source; no second publication store or writer is introduced. A publication already withdrawn at
+the erasure fence has no retained public selection. Moderation and later source withdrawal continue to govern the
+retained contribution.
+
+Decision: Knowledge create, revise, select and withdrawal commands commit registered domain events with native
+receipts; event data carries resource and revision identities only, and withdrawal without a current selection is a
+receipted no-effect command.
+
+Decision: Knowledge route metadata comes from the public Content adapter; imported schemas are memoized when routes mount.
+
+Decision: Web’s first public consumer is the localized `/knowledge/documents/$id` reader, with optional `revisionId`, over `knowledge_document.public_read`. Live and exact addresses stay distinct; null `authorId` is deidentified attribution; the primary Subject link uses the supplied id without a label lookup. Acceptance includes live/exact states, malformed HTTP, one-read/no-store, retry, replacement and copy feedback.
+An exact citation link also carries the immutable source digest and its optional block ID. The reader checks them
+against the disclosed exact response before rendering and opens the selected block in context.
+
+Decision: Web creates a private notebook only after the writer reviews and submits its title, then holds the acknowledged notebook receipt separately while creating a root document. Private bodies, drafts, command intents and receipts live only in the current page visit; exact private heads are read directly by the prepared viewer and revision writes compare against that observed head.
+
+Decision: Web reviews only a captured saved current head before explicit single-document publication or update;
+withdrawal reviews the observed current publication identity. Confirmation freezes the document, expected head,
+expected publication, selected revision and prepared-session credential with one idempotency key. A changed private
+observation retires confirmation; conflict requires reread and fresh review while retaining the draft. Uncertain
+commands permit explicit exact replay only, and a matching read never acknowledges them. Native receipts, private
+current-head readback and independently admitted public reading remain separate. Acknowledged live and exact links
+retain the selected revision through later private saves and retire on withdrawal or changed publication identity.
+Acceptance retains publish A, save B privately, update B, withdrawal, conflict, immutable replay and visit retirement.
+
+Decision: Web pins the first-public Knowledge loop with one native mounted witness through the existing private,
+publication, public reader and reuse pages. Content native first-loop and focused Web tests remain the source
+owners. Invoke `bun apps/web/scripts/check.ts --host tests/native/knowledge-journey.host.test.ts` after
+integration.
+
+Primary placements form a forest under one notebook root. A document has one primary placement there. Later reference
+placements can show the same document elsewhere without moving or copying it; they do not recursively acquire its
+children. Their placement IDs remain different. First-release reuse uses ordinary document references. A deep copy
+creates new document and block identities and keeps explicit provenance; it is a later bulk operation. The first
+release supports a one-document copy.
+
+A not-yet-public character or idea can start as an ordinary private root document. Publishing a topic is an explicit
+Semantic create/contribution journey followed by attaching the existing documents; it never turns all private
+documents into public catalogue facts. Duplicate-topic advice and identity resolution retain their Semantic owner.
+
+Definitions owns reusable vocabulary and schema validation. Content owns authored documents and local record state.
+Library Collections continue to organize their contracted subjects and occurrences; a notebook is not a disguised
+Collection with new membership semantics. Zones may present published documents through their existing composition
+contracts after that source is admitted. They do not become the content or permission owner.

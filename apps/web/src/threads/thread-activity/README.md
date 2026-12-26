@@ -44,9 +44,4 @@ Content supplies authoritative reply count and last conversation activity throug
 loaded reply length and first-post edit time cannot substitute for them. Home remains the sole feed assembler.
 Board, thread and Subject readers consume exact installed count-kind, cohort, contribution-time and freshness fields
 in their existing bounded page, preserving exact, lower-bound, zero and withheld meanings. Optional consumer fields
-and internal factories do not establish usable schema or transport. Readiness requires delivered generated types
-and reached native outcomes, followed by inspection of the existing interface; this adds no frontend owner.
-
-The [core-page audit](../../../../../docs/research/page-needs-api-render-audit.md) supplies supporting source evidence.
-Installed typing, prepared examples and this source contract do not establish native, rendered, accessibility or
-publication acceptance.
+Verify these fields in the generated response and the native result before checking what the reader sees.

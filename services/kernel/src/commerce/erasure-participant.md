@@ -159,57 +159,38 @@ retained Checkout record, not a whole-account disposition.
 
 ## Native fixture boundary
 
-Genuine purchase targets are published Content editions on Content's isolated native system. Access grants
-`board:create`/`offer:create` as account subjects on Global through the ordinary grant command after the governance
-account holds `board:create` via the native local-showcase bootstrap. Buyer `order:create` uses the same grant command
-after the governance account holds that action on the offer. Genuine-order editions live on a public Realm published
-board, the same buyer sale-capture composition acquisition uses. Realm minting keeps Access page ports
-through the derived extra-check adapter so Global `realm:create` and host `space:manage` share that
-typed parent path. Global showcase board current-role projection remains
-Accounts' Diagnostic7 repair. Protected source threads are not a public read floor;
-the native fixture seeds `thread:read` for each buyer on those exact threads, matching acquisition's sale-authority
-setup, because `grant.create` cannot admit that action. It also seeds `board:read` on that Realm board so buyer
-sale capture does not depend on the unrepaired showcase projection. Grants, publication and Commerce HTTP share one composed
-kernel. Content's native Access is already compiled from that complete catalogue, including Commerce, and
-authenticates through Score `nativeAuth.handler`. The composed kernel reuses that same Access instance and the
-ordinary Auth client (which omits `media:complete`). A second Access on the same pool is what produced
-Diagnostic7: published board, current `content.board.owner`, board/subject read scopes and ownerActions, with
-`boardAllowed=false` and `boardRead=null` because compiled role/resource/current-actor operands disagreed with
-the board projection. Shared-database board-read current-role projection repair stays with Accounts.
-`grant.create` re-authenticates the governance bearer on that Access so command admission binds the same actor
-snapshot; Content's `native.auth.issue` actor object is not admitted there.
-Order and Checkout sale capture use the same Auth consent reader as offer create.
-Paid genuine-order settlement for this fixture is applied through that same parent Access and
-Auth-database consent reader. The worker child compiles a second Access and cannot restore mechanical
-sale authority while Accounts' board current-role projection remains unrepaired; its webhook then
-replays the committed payment.
-`prepareNativeRetainedOrder` is the Accounts terminal-graph export. Fresh `POST /v1/offers` sends only
-`contentEditionId` and ordinary commercial terms; `targetSubjectId` is the historical-replay body and is rejected
-on the same object. Native `POST /v1/orders` binds `expectedOfferRevision` from public `GET /v1/offers/:offerId`;
-seller create and mutation DTOs stay revisionless. Acceptance is that one purchase/retention/expiry case on two
-quantity-one editions, so refund and late paid keep distinct genuine orders, plus unused-actor operator history.
-No extra stories: those two cases pin paid minimization, expiry purge, restricted readback and late paid/refund. A living buyer still acquires the
-paid edition after the deleted buyer's entitlement is gone; seller termination then refuses a new order.
+[Financial erasure coverage](../../test/commerce/erasure-participant.test.ts) uses two genuine quantity-one
+editions so late payment and refund operate on distinct purchases. Verify paid minimization, restricted
+readback and expiry. A living buyer can still purchase after deletion of the first buyer's entitlement.
+Seller termination must block new orders. A separate case covers acting-human and operator history without
+an order. Accounts uses `prepareNativeRetainedOrder` for terminal-graph coverage.
 
-The Auth/persona/fresh-deletion fixture stays in the test parent. Only kernel worker setup runs in a child using
-actual `startWorker`/`readWorkerConfig` against the same owned database and loopback Stripe endpoint. The child
-keeps live default composition (Content ambient and the Semantic domain) through startWorker's module decorator,
-not an eagerly composed `KERNEL_WORK_MODULES` list. That constant remains a registration-name pin only. The
-decorator unsubscribes every tombstone consumer except `commerce_erasure`, including Semantic's overflowing
-Subject-source page, so unfinished foreign participants cannot occupy the shared effects executor. Content
-collection schedules are removed after launch, as in the financial outcome driver. Readiness is the ready line,
-the existing 5ms queue poll, and an effects consumer that has ticked with no pending envelopes. Paid-order checks
-wait for committed entitlement and settlement rows, not a moving partition head. After concurrent late-pay and
-deletion release their Checkout and entitlement holds, the parent waits for that same catch-up before SIGKILL so an
-in-flight buyer-home envelope cannot occupy expiry restart. The parent reaps the child with
-SIGKILL because retention coordinators sleep. Seller Global grants are `board:create` and `offer:create` only:
-Content's native identities already install `subject:create`, `space:create` and `realm:create`. Positive purchase
-targets are real subjects created through the native API from released metadata on that public Realm board. One
-native journey plus unused-actor operator history pins paid minimization, expiry purge, restricted readback and late
-paid/refund; the independent terminal-benefit cases remain unchanged. Neither topology correction nor local pure
-settlement tests prove the missing custody outcome. The composed kernel uses the 30-second native test request
-deadline so Access parent-creation evidence stays live through sale-capture prepare; the production two-second default
-is not this fixture's admission budget.
+Use published editions of actual Subjects from released metadata on a public Realm board. Share Content’s
+native Access, complete mounted catalogue, Auth handler and current-consent reader across grants,
+publication, Commerce HTTP, Checkout capture and settlement. Use the ordinary Auth client without
+`media:complete` and reauthenticate the governance bearer through that Access for `grant.create`.
+Separate Access projections can disagree about the same board role. Apply paid settlement through the
+parent Access with Auth-database consent, then let the worker webhook replay the committed payment.
+The fixture uses a 30-second native request deadline for parent-creation evidence. Production defaults
+to two seconds.
+
+- Bootstrap governance `board:create` locally. Grant `board:create` and `offer:create` to the seller on
+  Global. Content already installs `subject:create`, `space:create` and `realm:create`. Preserve the
+  derived parent checks for Global `realm:create` and host `space:manage`.
+- After the governor holds `order:create` on the offer, grant that action to the buyer. Supply
+  `board:read` on the actual board and `thread:read` on each protected source thread. The ordinary grant
+  command cannot admit `thread:read`. None of these grants makes the source public.
+- Submit only `contentEditionId` and ordinary commercial terms for this new offer. A historical
+  `targetSubjectId` cannot accompany it. Read `expectedOfferRevision` from the public offer before
+  submitting the order. Seller mutation responses remain revisionless.
+
+Keep Auth, personas and fresh deletion in the parent. The child calls `startWorker` and `readWorkerConfig`
+with the same owned database and loopback Stripe fixture. Retain default Content and Semantic composition.
+Use the module decorator to isolate `commerce_erasure` from other tombstone consumers, and remove Content
+collection schedules after launch. `KERNEL_WORK_MODULES` pins registration names only. Wait for readiness,
+the 5 ms queue poll and effects catch-up. Require committed settlement and entitlement rows. After late
+payment and deletion release their holds, wait for that envelope to drain before stopping the child with
+SIGKILL and restarting for expiry. A moving partition head is not the completion signal.
 
 ## Cost
 

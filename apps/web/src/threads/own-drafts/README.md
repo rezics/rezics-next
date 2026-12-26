@@ -87,7 +87,7 @@ Keep the language and licence with the selected draft. Show reference groups onl
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.
 
-A new discussion, question or review can opt into the existing [browser recovery](../README.md#browser-only-writing-recovery).
+A new discussion, question or review can opt into the existing [browser recovery](../writing-recovery.md#browser-only-writing-recovery).
 Its storage key includes the account, explicit place, post kind, required Subject and up to 16 sorted, distinct
 additional Subject IDs. New publications have a separate identity from a selected native draft or reply. The
 existing 16-slot store and byte limits apply. More references leave the editor and export available without

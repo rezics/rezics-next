@@ -16,7 +16,13 @@ import {
   GLOBAL_CONTEXT,
   grantOrdinaryOwnerActions,
 } from '../../../services/importer/src/dev-fixtures/seed/ordinary-owner-grants.ts';
-import { parseEnv, readOrdinaryAuthSession, resolveFollowTarget, signup, websiteToken } from './accounts-goal-walk.ts';
+import {
+  parseEnv,
+  readOrdinaryAuthSession,
+  resolveFollowTarget,
+  signup,
+  websiteToken,
+} from './accounts-journey-walk.ts';
 import {
   createStaticZone,
   createSubject,
@@ -201,7 +207,7 @@ export async function checkpointWebFixturePersonas(
     return { owner, outsider };
   }
 
-  const directory = join(root, '.temp/goal/web/personas');
+  const directory = join(root, '.temp/web-walk/personas');
   await mkdir(directory, { recursive: true, mode: 0o700 });
   const checkpoint = join(await mkdtemp(join(directory, 'fixture-')), 'personas.json');
   const owner = await register('webowner');

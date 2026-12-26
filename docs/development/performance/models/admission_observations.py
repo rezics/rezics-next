@@ -2,11 +2,45 @@
 import csv
 import math
 import sys
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, namedtuple
 from pathlib import Path
 
-from listener_overlap import visits, reused, SEARCH, PIT
 from window_service import read, score
+
+
+Visit = namedtuple('Visit', 'listener kind at elapsed normal data calls status grants refusals rejection decisions')
+SEARCH = ('first', 'next', 'probe', 'rank')
+PIT = 'book_rank/first/pit_opened'
+
+
+def visits(trace, listeners):
+    fields = trace['fields']
+    if len(set(fields)) != len(fields):
+        raise ValueError('Duplicate field')
+    take = [fields.index(f) for f in Visit._fields]
+    counts, result = Counter(), []
+    for row in trace['rows']:
+        if len(row) != len(fields):
+            raise ValueError('Incomplete visit')
+        v = Visit(*(row[i] for i in take))
+        if (v.kind not in (*SEARCH, 'birth', 'detail', 'linked', 'other') or type(v.at) is not int or
+                type(v.listener) is not int or not 1 <= v.listener <= listeners or
+                not all(math.isfinite(t) and t >= 0 for t in (v.elapsed, v.normal, v.data)) or
+                v.at <= 0 or type(v.calls) is not int or v.calls < 0 or v.normal > v.elapsed + .001 or
+                any(type(n) is not int or n <= 0 for n in v.grants.values())):
+            raise ValueError('Invalid listener measurement')
+        counts[v.listener] += 1
+        result.append(v)
+    expected = [(i, counts[i]) for i in range(1, listeners + 1)]
+    if expected != [
+        (r['listener'], r['rows']) for r in trace['listeners']
+    ]:
+        raise ValueError('Incomplete listener trace')
+    return result
+
+
+def reused(v):
+    return any(d.endswith('/session_reused') for d in v.decisions or ())
 
 
 def tails(rows):
@@ -83,7 +117,7 @@ def search_grants(listener, room, arrivals):
     return result
 
 
-def rooms(records, arrivals=None):
+def rooms(records, arrivals):
     """Price capacity decisions only. A displaced job did not encounter a full queue on arrival."""
     keys = ('active', 'followers', 'waiting', 'continuing', 'other', 'returning')
     categories = ('write', 'read', 'search', 'unknown')
@@ -118,14 +152,13 @@ def rooms(records, arrivals=None):
                         sum(parts.get(k, 0) for k in SEARCH))
             for kind, n in zip(categories, (*observed, room[total] - sum(observed)), strict=True):
                 totals[bucket + '_' + kind] = n
-        if arrivals is not None:
-            totals.update(search_grants(visit.listener, room, arrivals))
+        totals.update(search_grants(visit.listener, room, arrivals))
         groups[role, reason, source, width, cap, normal].append(totals)
     for (role, reason, source, width, cap, normal), items in sorted(groups.items()):
         columns = [*keys, *(b + '_' + k for b in ('held', 'following') for k in categories)]
         yield dict(role=role, reason=reason, source=source, permits=width, capacity=cap, normal_capacity=normal,
                    visits=len(items), **{k: sum(row[k] for row in items) if width else '' for k in columns},
-                   **{k: sum(row.get(k, 0) for row in items) if width and arrivals is not None else '' for k in grants})
+                   **{k: sum(row.get(k, 0) for row in items) if width else '' for k in grants})
 
 
 def aggregate(label, root, mode):
@@ -138,14 +171,12 @@ def aggregate(label, root, mode):
     if mode == 'room':
         i = trace['fields'].index('room')
         records = [(v, r[i]) for v, r in zip(rows, trace['rows'], strict=True)]
-        arrivals = None
-        if 'arrival' in trace['fields']:
-            j = trace['fields'].index('arrival')
-            arrivals = {}
-            for v, r in zip(rows, trace['rows'], strict=True):
-                if type(r[j]) is not int or r[j] < 1 or (v.listener, r[j]) in arrivals:
-                    raise ValueError('Invalid local arrival')
-                arrivals[v.listener, r[j]] = v
+        j = trace['fields'].index('arrival')
+        arrivals = {}
+        for v, r in zip(rows, trace['rows'], strict=True):
+            if type(r[j]) is not int or r[j] < 1 or (v.listener, r[j]) in arrivals:
+                raise ValueError('Invalid local arrival')
+            arrivals[v.listener, r[j]] = v
     arms = sorted(score(label, p.parent) for p in root.glob('book-*/proof.json'))
     for n, (start, arm) in enumerate(arms):
         if arm['listeners'] != len(trace['listeners']):

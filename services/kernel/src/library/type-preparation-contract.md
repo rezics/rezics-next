@@ -8,10 +8,10 @@ Entry creation consumes these ports; durable pending rows are recovered by the r
 Native outcome, physical-cost and final maintenance activation proof remain with the integration checks.
 
 The owning rules are [exact identity, entry writes and source stamps](shelf-contract.md), the account/gate barriers in
-[shelf maintenance](../../../../docs/research/library-shelf-maintenance.md), and the adopted Recommendation in
-[native long-value staging](../../../../docs/research/native-long-value-staging.md). The latter's immutable EXTERNAL
-bytea copy and direct bounded byte slices are required for continuation; repeated full-text conversion/slicing is not
-a bounded implementation. This contract adds no per-type limit.
+[shelf maintenance](shelf-maintenance-ops-contract.md) and the requirements for
+[native long values](../../../../docs/research/engineering/long-values.md). Continuation requires
+an immutable `EXTERNAL` bytea copy and bounded byte slices. Converting the complete value on
+every step would repeat unbounded work. This contract adds no per-type limit.
 
 ## Observation and authority
 

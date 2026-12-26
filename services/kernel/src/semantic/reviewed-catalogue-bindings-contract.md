@@ -8,7 +8,7 @@ ordinary Importer/CLI consumes its current native proof through existing
 Source and local typing are the current delivery boundary; native acceptance is
 integration proof, not inferred from source completion.
 
-The [Definitions meanings](../../../../packages/definitions/README.md#public-classification-and-genuine-measurements)
+The [Definitions meanings](../../../../packages/definitions/docs/evidence.md#public-classification-and-genuine-measurements)
 and [source inventory rules](../../../../packages/definitions/sources/README.md)
 remain authoritative. The type file describes evidence, without manufacturing
 native subjects, receipts or readiness.
@@ -224,7 +224,7 @@ checks and search execution are not part of this minimal implementation attempt.
 
 ## Chapter type choices
 
-The operator seeds the [reviewed chapter types](../../../../packages/definitions/README.md#subject-reading-and-citations)
+The operator seeds the [reviewed chapter types](../../../../packages/definitions/docs/evidence.md#subject-reading-and-citations)
 through the same reviewed catalogue command. `GET /v1/subjects/chapter-kinds` reads the five possible
 Concepts in scheme order, using the exact reviewed claims for the scheme and members. Each choice
 carries the native ID, literal member and current public labels. Writing a type requires a native

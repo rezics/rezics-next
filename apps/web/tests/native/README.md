@@ -140,7 +140,7 @@ From `apps/web`, build the Worker before starting the native stack. Return the s
 
 ```sh
 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
-  bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
+  bun scripts/check-placement.ts --returns .temp/web-walk/community-native-host/evidence.json -- \
   bun scripts/check.ts --host --test-name-pattern '^CI-QA-01 ' tests/native/first-public-community.host.test.ts
 ```
 
@@ -165,7 +165,7 @@ From `apps/web`, select the case independently and return the community evidence
 
 ```sh
 NATIVE_WEB_BUNDLED_CLIENT=prebuild \
-  bun scripts/check-placement.ts --returns .temp/goal/web/community-native-host/evidence.json -- \
+  bun scripts/check-placement.ts --returns .temp/web-walk/community-native-host/evidence.json -- \
   bun scripts/check.ts --host --test-name-pattern '^CI-QA-02 ' tests/native/first-public-community.host.test.ts
 ```
 

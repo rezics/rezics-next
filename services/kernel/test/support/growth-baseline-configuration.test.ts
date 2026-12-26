@@ -67,11 +67,8 @@ test('listed checks reject both explicit rules even with the series environment 
   }
 });
 
-test('the shrinking baseline excludes harness tests and only records triage or verification reasons', () => {
-  for (const entry of GROWTH_BASELINE) {
-    expect(entry.file).not.toContain('/test/support/');
-    expect(entry.reason).toMatch(/^(?:[BT]: docs\/research\/growth-shadow-triage-[\w-]+\.md|verification run)$/);
-  }
+test('the shrinking baseline excludes harness tests', () => {
+  for (const entry of GROWTH_BASELINE) expect(entry.file).not.toContain('/test/support/');
 });
 
 test('baseline validation ignores names that remain only in comments or unrelated strings', () => {

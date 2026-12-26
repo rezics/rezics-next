@@ -55,7 +55,7 @@ and the stable facades `client.ts`, `registry.ts`, `retries.ts`, `queues.ts`, `s
 Adapters stay in `kernel-platform` so Work does not form a new module cycle with Command, History and Events.
 Contract leaves are literal-only so core and facades may read those values at load.
 
-# Installed queue controls and cleanup replay
+## Installed queue controls and cleanup replay
 
 `WorkIntent` forwards `queuePartitionKey`, `deduplicationID`, `priority` and `delaySeconds` to the installed
 `DBOSClient.enqueueInTransaction` on the source transaction. The effects, locator-effects, media and import queues
@@ -264,7 +264,7 @@ Current workflow custody, execution and recovery use their native IDs.
 unrelated workflow status, inputs, outputs and step history grow at 64, 512 and 4,096 units. It also checks an
 absent ID and the former alias against an existing history population.
 
-# Native workflow writer retirement
+## Native workflow writer retirement
 
 The pinned SDK extension declares `DBOSClient.retireWorkflow(actualWorkflowId)` and
 `getWorkflowWriterFence(actualWorkflowId)`, also available on `DBOS`. The Work wrappers are
@@ -486,7 +486,7 @@ run. A runtime without the actual bounded owner method refuses before retirement
 refusal/rollback and late-writer cases remain UNRUN pending integration. This additive method needs no SDK migration:
 it consumes the existing producer's permanent fence, restore domain and native functions. History's compatible
 forward migration owns only its own original association and receiving guards. The detailed default wiring and
-same-frame Source cost handoff are in [Access](../access/README.md#cost-complete-selected-identity-unit).
+same-frame Source cost handoff are in [Access](../access/identity-custody-contract.md#cost-complete-selected-identity-unit).
 
 ## Caller-funded SDK retirement
 

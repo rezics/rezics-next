@@ -19,6 +19,19 @@ site header to search from another page. On a phone, the search icon opens the f
 Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 [Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
 
+## Analyze this page
+
+Open **Analyze this page** above the submitted results when there are at least two catalogue
+entries. Expand a group to see its entries. For example, a search for a coastal town might turn
+up a novel, its film adaptation and music. Look for a shared credit, check the year on each
+entry, then open a work and use **Back** to return to it in the list.
+
+The numbers describe **this page**. Moving to another page changes the sample. A work can
+share an author with one result and a genre with another. The groups can overlap. **No year
+shown** says what the list displays. Open the entry to check whether a date is known.
+
+[Compare records and evidence](analytics.md) · [Check a citation](sources.md)
+
 ## Look up a copy
 
 **Title or ISBN** recognizes ISBN-10, ISBN-13 and Open Library ISBN links. A short numeric

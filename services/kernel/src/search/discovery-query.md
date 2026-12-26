@@ -1,8 +1,8 @@
 # Native mixed discovery query
 
 This page records the adopted second-scope mixed-query contract and what the retained source currently executes. The
-[universal search conditions](../../../../docs/search-conditions.md) document owns condition meaning, domain
-applicability, authorization and privacy rules. The [Search Goal](../../../../docs/goals/search.md) owns the Goal
+[universal search conditions](../../../../docs/search/conditions.md) document owns condition meaning, domain
+applicability, authorization and privacy rules. The [Search area](../../../../docs/areas/search.md) owns the Goal
 boundary. A source-level implementation does not prove native producer readiness or runtime acceptance.
 
 Decision: Search owns the shared hit and summary union, ready kind directory and strict document codec; producer owners
@@ -106,7 +106,7 @@ Only an exhaustive rank of at most 32 raw candidates qualifies. A Book published
 the first page can join a new search. It cannot move, remove or add a row in that sequence. Recheck all
 originals, the current request, reader, view and disclosure on every page. Refuse an unproved page without
 returning results or a successor. A changed original can force a restart even if the reader already passed
-it. [Retained rank checks](README.md#complete-book-continuations)
+it. [Retained rank checks](docs/book-continuation.md#complete-book-continuations)
 
 An anonymous public Book search can publish a complete two-page relevance result for at most
 five seconds from the start of its original HTTP read. The first request, both closing checks
@@ -124,7 +124,7 @@ the publication remains bound to the original authenticated rank and expiry. Oth
 including non-exhaustive results, keep their ordinary scoring and publication rules.
 If a visitor changes listeners, the signed continuation still names the original rank
 and carries its `as_of` and freshness. Replaying it checks current disclosure again.
-[Public Book rank publication](README.md#public-book-rank-publication)
+[Public Book rank publication](docs/book-publication.md#public-book-rank-publication)
 
 Kind counts are never inferred from a producer census, engine bucket, index row count or page length. The initial
 page may show only a certified positive lower bound from current returned witnesses; otherwise the count is

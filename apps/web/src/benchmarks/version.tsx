@@ -130,6 +130,7 @@ function Rating({ detail, index, send, locked, signIn }: Actions & { index: numb
 
 type Answers = {
   pair: ReturnType<typeof usePairedPage>;
+  restart: ReactNode;
   choice: AnswerChoice | undefined;
   remember: (choice: AnswerChoice) => void;
 };
@@ -146,6 +147,7 @@ function Results({ rows, selected, ...props }: Props & Answers & { rows: Benchma
     groups.every((group) => group.some((run) => run.task === index)) ? [index] : [],
   );
   const [index, choose] = useState(props.choice?.task ?? tasks[0]);
+  if (pair?.state === 'restart') return props.restart;
   if (pair?.state === 'pending') return <p role="status">{m.candidate_loading()}</p>;
   if (pair?.state === 'failed')
     return (
@@ -304,6 +306,7 @@ export function Version({
   providers,
   releaseId,
   pager,
+  restart,
   selection,
   cursor,
   send,
@@ -317,6 +320,7 @@ export function Version({
   providers: Providers;
   releaseId: string | undefined;
   pager: ReactNode;
+  restart: ReactNode;
   selection: ReturnType<typeof useResultSelection>;
   cursor: string | undefined;
 }) {
@@ -344,7 +348,7 @@ export function Version({
   const [initial] = useState(
     target !== undefined
       ? 'tasks'
-      : arena && detail.battles.length
+      : arena && (detail.battles.length || pager)
         ? 'evidence'
         : detail.rankings.length
           ? 'rankings'
@@ -625,6 +629,7 @@ export function Version({
                 choice={answers.get(windowKey)}
                 remember={remember}
                 pair={pair}
+                restart={restart}
                 key={JSON.stringify([cursor, selected, filters, pair?.state, submitted])}
                 {...common}
                 rows={rows}
@@ -632,7 +637,7 @@ export function Version({
               />
             </div>
           )}
-          {pager}
+          {pair?.state !== 'restart' && pager}
         </TabsContent>
         <TabsContent value="tasks" keepMounted={visited.includes('tasks')} className="min-w-0">
           <div id={intent ? taskAnchor + '-' + intent : taskAnchor} className="grid min-w-0 gap-5 scroll-mt-24">

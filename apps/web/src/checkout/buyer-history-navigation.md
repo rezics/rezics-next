@@ -3,7 +3,7 @@
 ## Review an offer and recover a purchase
 
 A buyer can identify the purchased edition, check a payment and try to read without treating any one of
-those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/commerce-ownership-entitlements-benefits.md)
+those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/membership-and-ownership/purchases.md)
 of 2026-10-31 explains why a receipt can survive loss of access and why Library membership cannot grant use.
 [Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
 
@@ -106,7 +106,7 @@ Existing receipt/Edition departure custody, current admission, no-store/noindex 
 by their existing readers. Synthetic typed consumer fixtures repair old recording shapes without amending recorded
 money evidence. Native, compiler, installed browser and original paired-journey acceptance remain integration work.
 
-Read before this decision: `docs/goals/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
+Read before this decision: `docs/areas/web.md` buyer return outcome; `docs/commerce.md` buyer receipts;
 `buyer-current-origin.tsx`; `orders-current.tsx`; `entitlements-current.tsx`; both list pages and route receivers;
 `order-history-address.tsx`; `entitlement-history-address.ts`; `purchase-return.ts`; `reader-origin.ts`;
 `reader/lifetime/index.ts`; and the main checkout's read-only `.reference/INDEX.md`. No legacy code is ported.

@@ -24,7 +24,7 @@ to the local profile or a complete copy can read them.
 
 ## Check recorded time
 
-When [Game Footprints](../footprint.md#local-game-capture) is already enabled and the installation
+When [Game Footprints](../library/footprint.md#local-game-capture) is already enabled and the installation
 has a linked Subject, choose **Check recorded time**. This adds up completed local sessions for that
 Subject across installations. An active session and time before recording began are outside this total.
 The journal never turns on recording, uploads history or reads footprints for Library cards. A failed

@@ -106,7 +106,7 @@ points pilot, reopening the exact auction, cancelling before the first bid and r
 `SellerCancellationRejected` covers the same pilot when the first valid bid arrives after the seller's read.
 `SealedBidReceipt` retains the established buyer story URL and covers interrupted receipt recovery in a separate
 scale-two test credit example with a 250 basis point fee.
-[Economy capability evidence](../goals/economy.capabilities.md) links the native settlement, mounted permissions and
+[Economy capability evidence](../areas/economy.capabilities.md) links the native settlement, mounted permissions and
 installed-client checks.
 
 ## Private wallet actions
@@ -115,7 +115,7 @@ At `/economy/wallet`, `apps/web/src/stories/commerce/economy/wallet-transfer.sto
 reviews a transfer, recovers a lost response and opens the debit receipt. `#ReadIncomingReceipt` opens the
 recipient's credit receipt with the wallet read scope. The Wallet funding section is illustrated by
 `apps/web/src/stories/commerce/economy/wallet-funding.stories.tsx#DepositReviewAndRetry`, `#ReviewWithdrawal`
-and `#ReopenWithdrawalReceipt`. The [Economy capability evidence](../goals/economy.capabilities.md) links the
+and `#ReopenWithdrawalReceipt`. The [Economy capability evidence](../areas/economy.capabilities.md) links the
 mounted API and scheduled worker scenarios.
 
 ## Installed Account, Search and Settings journeys
@@ -211,7 +211,7 @@ the iframe. The full sign-out redirect requires a product browser check.
 The Upstream updates region on the Global Subject Sources route is covered by the illustrative
 `apps/web/src/stories/subjects/sources/upstream-updates.stories.tsx` exports `RecentReports`, `ContributorFormOpen`
 and `UnavailableRead`. The stories use the same disclosure, contributor form and retry controls at desktop and
-phone widths. The [Imports acceptance inventory](../goals/imports.capabilities.md#on-demand-contribution-acceptance)
+phone widths. The [Imports acceptance inventory](../areas/imports.capabilities.md#on-demand-contribution-acceptance)
 links the installed Web and native checks.
 
 Follow the [catalogue](storybook.md#catalogue-and-ownership) for representative route and viewer states.

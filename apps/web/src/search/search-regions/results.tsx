@@ -391,6 +391,7 @@ export function SearchResultsRegion({
               (data?.discovery ? (
                 <DiscoveryResults
                   headingLevel={standalone ? 2 : 3}
+                  analysis={standalone && !invalid && !recovery && !unavailableOrder}
                   state={data.discovery}
                   renderPersonal={personal?.renderPersonal}
                   locale={locale}
@@ -406,6 +407,7 @@ export function SearchResultsRegion({
                 <ResultEmptyState headingLevel={standalone ? 2 : 3} locale={locale} actions={bookRecoveryAction} />
               ) : (
                 <ResultList
+                  analysis={standalone && !invalid && !recovery && !unavailableOrder}
                   hits={result?.subjects ?? []}
                   locale={locale}
                   hitTypes={data?.hitTypes ?? {}}

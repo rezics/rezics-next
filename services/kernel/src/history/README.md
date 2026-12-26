@@ -113,9 +113,9 @@ for the focused owner regression.
 
 Decision: register the ten Zone receipt kinds and eleven ID/revision events and keep the absent Zone durable-work
 family open until its native producer and closure owner land. The single cleanup policy is
-[Zones](../../../../docs/zones.md#deletion-restoration-withholding-and-durable-cleanup).
+[Zones](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup).
 
-Before calling History receiving, the [Zone lifecycle owner](../../../../docs/zones.md#deletion-restoration-withholding-and-durable-cleanup)
+Before calling History receiving, the [Zone lifecycle owner](../../../../docs/zones/lifecycle.md#deletion-restoration-withholding-and-durable-cleanup)
 must bind the committed barrier, original owner/transaction custody, lifecycle and protection revisions, and durable
 source/copy progress under the Zone parent lock. Keep original
 command source custody through native consumer release, then run the selected physical minimizers. History
@@ -203,7 +203,7 @@ cursors through a released native command. The command's real transaction identi
 registry generation and absolute five-second deadline are persisted before its private callback. The job lease
 only schedules this work. Durable original admission, one-shot entry, immutable allocations and recorded native
 progress provide its execution provenance; neither a UUID nor the lease supplies Source/Library funding.
-[Access's selected original contract](../access/README.md#selected-history-original-and-private-transfer) owns the
+[Access's selected original contract](../access/history-contract.md#transfer-original-and-private-history) owns the
 callable signatures and disjoint allocation/control declarations.
 
 `advanceSharedHistory` and nested `receiving.ts` readiness retain their operational transactions. Their query-only

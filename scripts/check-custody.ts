@@ -18,47 +18,6 @@ export const CHECK_HISTORY_VERSION = 1 as const;
 export const CHECK_CUSTODY_RECORD_MAX_CHARACTERS = 64 * 1024;
 export const CHECK_REMOTE_CUSTODY_INITIAL_RECORD_RESERVE_CHARACTERS = 12 * 1024;
 
-export type ControllerProofBindingV1 = Readonly<{
-  version: 1;
-  token: string;
-  checkId: string;
-  goal: string;
-  taskId: string;
-  attempt: number;
-  sourceCommit: string;
-  sourceTree: string;
-  argv: readonly string[];
-  cwd: string;
-}>;
-
-export type ControllerProofReservationV1 = Readonly<{
-  version: 1;
-  state: 'reserved' | 'revoked';
-  binding: ControllerProofBindingV1;
-}>;
-
-export type ControllerProofStartV1 =
-  | Readonly<{ version: 1; outcome: 'started' | 'replayed'; binding: ControllerProofBindingV1; resultPath: string }>
-  | Readonly<{ version: 1; outcome: 'refused-never-started'; binding: ControllerProofBindingV1; reason: string }>
-  | Readonly<{
-      version: 1;
-      outcome: 'unavailable';
-      binding: ControllerProofBindingV1;
-      custody: 'unknown';
-      reason: string;
-    }>;
-
-/** Monotonic producer custody, retained independently of runner PIDs and cleanup receipts. */
-export type ControllerProofState = {
-  version: 1;
-  binding: ControllerProofBindingV1;
-  registry: string;
-  registryIdentity: { dev: string; ino: string };
-  phase: 'prepared' | 'intent' | 'refused';
-  physical: Array<{ physicalRunId: string; argv: string[] }>;
-  reason?: string;
-};
-
 export type CheckOwnership = { taskId: string; attempt: number };
 export type RunnerIdentity = { pid: number; start: string; boot: string; group: number };
 
@@ -166,7 +125,6 @@ export type CheckRegistration = {
   runnerHost: string;
   runnerIdentity: RunnerIdentity;
   registeredAt: string;
-  controllerProof?: ControllerProofBindingV1;
 };
 
 function serializeCustodyJson(value: unknown): string {
@@ -183,231 +141,6 @@ export function remoteRunCustodyUpdateLimit(): number {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Closed JSON wire objects: no partial records or extra fields are accepted. */
-function closedObject(value: unknown, keys: readonly string[]): Record<string, unknown> {
-  if (
-    !value ||
-    typeof value !== 'object' ||
-    Array.isArray(value) ||
-    ![Object.prototype, null].includes(Object.getPrototypeOf(value)) ||
-    Reflect.ownKeys(value).length !== keys.length ||
-    keys.some((key) => !Object.hasOwn(value, key))
-  ) {
-    throw new Error('worker-check: invalid controller proof wire object');
-  }
-  return value as Record<string, unknown>;
-}
-
-export function validateControllerProofBinding(value: unknown): ControllerProofBindingV1 {
-  const item = closedObject(value, [
-    'version',
-    'token',
-    'checkId',
-    'goal',
-    'taskId',
-    'attempt',
-    'sourceCommit',
-    'sourceTree',
-    'argv',
-    'cwd',
-  ]);
-  const ownership = validateOwnership({ taskId: item.taskId, attempt: item.attempt });
-  if (
-    item.version !== 1 ||
-    !isCheckId(item.token) ||
-    !isCheckId(item.checkId) ||
-    typeof item.goal !== 'string' ||
-    !/^[a-z][a-z0-9-]{0,127}$/.test(item.goal) ||
-    typeof item.sourceCommit !== 'string' ||
-    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(item.sourceCommit) ||
-    typeof item.sourceTree !== 'string' ||
-    !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(item.sourceTree) ||
-    item.sourceCommit.length !== item.sourceTree.length ||
-    typeof item.cwd !== 'string' ||
-    !isAbsolute(item.cwd) ||
-    resolve(item.cwd) !== item.cwd ||
-    item.cwd.includes('\0') ||
-    item.cwd.length > 4096 ||
-    !Array.isArray(item.argv) ||
-    item.argv.length === 0 ||
-    item.argv.length > 1024 ||
-    Reflect.ownKeys(item.argv).length !== item.argv.length + 1 ||
-    Array.from(item.argv).some((arg) => typeof arg !== 'string' || arg.length > 4096 || arg.includes('\0')) ||
-    item.argv[0].length === 0 ||
-    Buffer.byteLength(JSON.stringify(item.argv)) > 16 * 1024
-  ) {
-    throw new Error('worker-check: invalid controller proof binding');
-  }
-  return Object.freeze({
-    version: 1,
-    token: item.token,
-    checkId: item.checkId,
-    goal: item.goal,
-    ...ownership,
-    sourceCommit: item.sourceCommit,
-    sourceTree: item.sourceTree,
-    argv: Object.freeze([...item.argv] as string[]),
-    cwd: item.cwd,
-  });
-}
-
-export function validateControllerProofReservation(value: unknown): ControllerProofReservationV1 {
-  const item = closedObject(value, ['version', 'state', 'binding']);
-  if (item.version !== 1 || (item.state !== 'reserved' && item.state !== 'revoked')) {
-    throw new Error('worker-check: invalid controller proof reservation');
-  }
-  return Object.freeze({ version: 1, state: item.state, binding: validateControllerProofBinding(item.binding) });
-}
-
-export function sameControllerProofBinding(left: unknown, right: ControllerProofBindingV1): boolean {
-  try {
-    return (
-      JSON.stringify(validateControllerProofBinding(left)) === JSON.stringify(validateControllerProofBinding(right))
-    );
-  } catch {
-    return false;
-  }
-}
-
-export function controllerProofStatePath(root: string, checkId: string): string {
-  if (!isCheckId(checkId)) throw new Error('worker-check: invalid controller proof check id');
-  return join(custodyDirectory(root), 'proofs', `${checkId.toLowerCase()}.json`);
-}
-
-export function controllerProofReservationPath(registry: string, token: string): string {
-  if (!isCheckId(token)) throw new Error('worker-check: invalid controller proof token');
-  const directory = validatedRegistryDirectory(registry);
-  if (!directory) throw new Error('worker-check: controller proof registry is unavailable');
-  return join(directory, 'proof-reservations', `${token.toLowerCase()}.json`);
-}
-
-/** Binding validation adds to runner custody; it does not itself admit or settle a check. */
-export function validControllerProofRegistration(value: unknown, binding: ControllerProofBindingV1): boolean {
-  try {
-    const expected = validateControllerProofBinding(binding);
-    const item = closedObject(value, [
-      'version',
-      'checkId',
-      'resultPath',
-      'ownership',
-      'physicalRunId',
-      'runnerHost',
-      'runnerIdentity',
-      'registeredAt',
-      'controllerProof',
-    ]);
-    closedObject(item.ownership, ['taskId', 'attempt']);
-    closedObject(item.runnerIdentity, ['pid', 'start', 'boot', 'group']);
-    const owner = validateOwnership(item.ownership);
-    validateRunnerIdentity(item.runnerIdentity);
-    if (
-      !(
-        item.version === 1 &&
-        item.checkId === expected.checkId &&
-        item.resultPath === join(expected.cwd, '.temp/goal/checks/results', `${expected.checkId}.json`) &&
-        isPhysicalRunId(item.physicalRunId) &&
-        typeof item.runnerHost === 'string' &&
-        item.runnerHost.length > 0 &&
-        typeof item.registeredAt === 'string' &&
-        Number.isFinite(Date.parse(item.registeredAt)) &&
-        owner.taskId === expected.taskId &&
-        owner.attempt === expected.attempt &&
-        sameControllerProofBinding(item.controllerProof, expected)
-      )
-    )
-      return false;
-    type Custody = {
-      id: string;
-      cwd: string;
-      argv: string[];
-      ownership: CheckOwnership;
-      controllerProof: unknown;
-      physicalRunId: string;
-      runnerHost: string;
-      runnerIdentity: RunnerIdentity;
-      runnerPid?: number;
-      version?: number;
-      custodyVersion?: number;
-      status: string;
-    };
-    const read = <T>(path: string): T | undefined =>
-      lstatSync(path).isFile() && realpathSync(path) === path ? readJsonFile<T>(path) : undefined;
-    const head = read<Custody>(String(item.resultPath));
-    const physical = read<Custody>(physicalHistoryPath(expected.cwd, expected.checkId, item.physicalRunId));
-    const state = read<ControllerProofState>(controllerProofStatePath(expected.cwd, expected.checkId));
-    if (
-      !head ||
-      !physical ||
-      !state ||
-      head.custodyVersion !== 1 ||
-      physical.version !== 1 ||
-      !['running', 'finished'].includes(head.status) ||
-      !['running', 'finished', 'unknown'].includes(physical.status) ||
-      state.version !== 1 ||
-      state.phase !== 'intent' ||
-      !sameControllerProofBinding(state.binding, expected) ||
-      !Array.isArray(state.physical) ||
-      state.physical.length === 0 ||
-      state.physical.length > 2 ||
-      !state.physical.some(
-        (run) => run.physicalRunId === item.physicalRunId && JSON.stringify(run.argv) === JSON.stringify(physical.argv),
-      )
-    )
-      return false;
-    for (const record of [head, physical]) {
-      if (
-        record.id !== expected.checkId ||
-        record.cwd !== expected.cwd ||
-        !sameControllerProofBinding(record.controllerProof, expected) ||
-        JSON.stringify(validateOwnership(record.ownership)) !== JSON.stringify(owner)
-      )
-        return false;
-    }
-    if (
-      JSON.stringify(head.argv) !== JSON.stringify(expected.argv) ||
-      physical.physicalRunId !== item.physicalRunId ||
-      physical.runnerHost !== item.runnerHost ||
-      JSON.stringify(validateRunnerIdentity(physical.runnerIdentity)) !==
-        JSON.stringify(validateRunnerIdentity(item.runnerIdentity)) ||
-      (head.physicalRunId === item.physicalRunId &&
-        (head.runnerHost !== item.runnerHost ||
-          head.runnerPid !== physical.runnerIdentity.pid ||
-          JSON.stringify(validateRunnerIdentity(head.runnerIdentity)) !==
-            JSON.stringify(validateRunnerIdentity(item.runnerIdentity))))
-    )
-      return false;
-    if (
-      head.physicalRunId === item.physicalRunId &&
-      head.status === 'running' &&
-      item.runnerHost === hostname() &&
-      !runnerCommandMatches(
-        physical.runnerIdentity,
-        join(import.meta.dir, 'worker-check.ts'),
-        expected.checkId,
-        item.physicalRunId,
-      )
-    ) {
-      return false;
-    }
-    const registry = validatedRegistryDirectory(state.registry);
-    if (!registry) return false;
-    const stats = lstatSync(registry, { bigint: true });
-    const claim = read(join(registry, 'proof-claims', `${expected.token.toLowerCase()}.json`));
-    const check = read<{ version: number; token: string }>(
-      join(registry, 'proof-claims', `check-${expected.checkId.toLowerCase()}.json`),
-    );
-    return (
-      state.registryIdentity?.dev === String(stats.dev) &&
-      state.registryIdentity.ino === String(stats.ino) &&
-      sameControllerProofBinding(claim, expected) &&
-      check?.version === 1 &&
-      check.token === expected.token
-    );
-  } catch {
-    return false;
-  }
-}
 
 export function isCheckId(value: unknown): value is string {
   return typeof value === 'string' && UUID.test(value);
@@ -460,20 +193,34 @@ export function validateRunnerIdentity(value: unknown): RunnerIdentity {
   };
 }
 
-export function processIdentity(pid = process.pid, procRoot = '/proc'): RunnerIdentity | null {
+/** A lease can reclaim a missing owner, but must stop if the host cannot prove its identity. */
+export function inspectProcessIdentity(pid = process.pid, procRoot = '/proc'): RunnerIdentity | null {
   if (!Number.isSafeInteger(pid) || pid < 1) return null;
+  let stat: string;
   try {
-    const stat = readFileSync(join(procRoot, String(pid), 'stat'), 'utf8');
-    const fields = stat
-      .slice(stat.lastIndexOf(')') + 2)
-      .trim()
-      .split(/\s+/);
-    if (fields[0] === 'Z' || fields[0] === 'X' || !fields[19]) return null;
-    const group = Number(fields[2]);
-    if (!Number.isSafeInteger(group) || group < 1) return null;
+    stat = readFileSync(join(procRoot, String(pid), 'stat'), 'utf8');
+  } catch (error) {
+    if (['ENOENT', 'ESRCH'].includes((error as NodeJS.ErrnoException).code ?? '')) return null;
+    throw new Error(`process visibility unknown for PID ${pid}`, { cause: error });
+  }
+  const end = stat.lastIndexOf(')');
+  const fields = stat
+    .slice(end + 2)
+    .trim()
+    .split(/\s+/);
+  try {
+    if (end < 0) throw new Error('malformed process stat');
     const boot = readFileSync(join(procRoot, 'sys/kernel/random/boot_id'), 'utf8').trim();
-    if (!UUID.test(boot)) return null;
-    return { pid, start: fields[19]!, boot, group };
+    const identity = validateRunnerIdentity({ pid, start: fields[19], boot, group: Number(fields[2]) });
+    return fields[0] === 'Z' || fields[0] === 'X' ? null : identity;
+  } catch (error) {
+    throw new Error(`process visibility unknown for PID ${pid}`, { cause: error });
+  }
+}
+
+export function processIdentity(pid = process.pid, procRoot = '/proc'): RunnerIdentity | null {
+  try {
+    return inspectProcessIdentity(pid, procRoot);
   } catch {
     return null;
   }
@@ -993,12 +740,7 @@ export function publishCheckRegistration(registry: string, registration: CheckRe
   if (validatedRegistryDirectory(registry) !== registry) {
     throw new Error('worker-check: check registry changed before registration');
   }
-  if (
-    registration.controllerProof !== undefined &&
-    !validControllerProofRegistration(registration, registration.controllerProof)
-  ) {
-    throw new Error('worker-check: invalid controller proof registration');
-  }
+  if ('controllerProof' in registration) throw new Error('worker-check: unsupported registration authority');
   validateOwnership(registration.ownership);
   validateRunnerIdentity(registration.runnerIdentity);
   const file = join(registry, `${registration.checkId}.${registration.physicalRunId}.json`);
@@ -1026,9 +768,8 @@ export function validRegistration(
       value.resultPath === expected.resultPath &&
       value.physicalRunId === expected.physicalRunId &&
       value.runnerHost === expected.runnerHost &&
-      (expected.controllerProof === undefined
-        ? value.controllerProof === undefined
-        : validControllerProofRegistration(value, expected.controllerProof)) &&
+      !('controllerProof' in value) &&
+      !('controllerProof' in expected) &&
       JSON.stringify(validateOwnership(value.ownership)) === JSON.stringify(expected.ownership) &&
       JSON.stringify(validateRunnerIdentity(value.runnerIdentity)) === JSON.stringify(expected.runnerIdentity)
     );

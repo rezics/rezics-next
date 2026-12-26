@@ -1,6 +1,6 @@
 # Selected Entry correction receiver
 
-The [owner](../../../../docs/library-entry-selected-correction.md) defines the native protocol and bounds.
+The [owner](../../../../docs/library/entry-selected-correction.md) defines the native protocol and bounds.
 `SelectedEntryCorrection` composes the existing Entries checkbox selection and source lifetime. Opening captures
 canonical Subject IDs, incarnations and Entry revisions from current loaded rows, capped at 16. Both field selectors
 start at preserve; set requires an explicit nonempty value, clear is explicit null semantics. The existing annotation

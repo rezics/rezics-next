@@ -3,8 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve, sep } from 'node:path';
-import { acquireDirectoryLease, acquireDirectoryLeaseWaiting, type DirectoryLease } from '../tools/goal/src/lease.ts';
-import { loadSettings } from '../tools/goal/src/settings.ts';
+import {
+  acquireDirectoryLease,
+  acquireDirectoryLeaseWaiting,
+  defaultLeases,
+  type DirectoryLease,
+} from './directory-lease.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
 const dev = 'refs/heads/dev';
@@ -48,7 +52,7 @@ for (const name of [
 ])
   delete env[name];
 
-// A stalled ref lookup can hold the dev train between local landing and publication.
+// A stalled ref lookup can hold the dev lock between local landing and publication.
 const refLookupTimeoutMs = 15_000;
 
 function gitResult(cwd: string, args: string[]) {
@@ -270,19 +274,61 @@ function advancePrimary(root: string, expected: string, target: string) {
   return target;
 }
 
+// Existing checkouts share this location and owner format. Ignore unrelated local settings.
+function closeoutSettings(root: string) {
+  const path = resolve(root, env.GOAL_LOCAL_CONFIG ?? '.temp/goal/local.json');
+  function record(value: unknown): Record<string, unknown> {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid local closeout settings');
+    return value as Record<string, unknown>;
+  }
+  function text(value: unknown) {
+    if (typeof value !== 'string' || !value.trim()) throw new Error('Invalid local closeout path or branch');
+    return value;
+  }
+  let local: Record<string, unknown> = {};
+  if (lstatSync(path, { throwIfNoEntry: false })) {
+    if (gitResult(root, ['ls-files', '--error-unmatch', '--', path]).status === 0)
+      throw new Error('Local closeout settings must be untracked');
+    try {
+      local = record(JSON.parse(readFileSync(path, 'utf8')));
+    } catch {
+      throw new Error('Cannot read local closeout settings');
+    }
+  }
+  const policy = local.policy === undefined ? {} : record(local.policy);
+  const overrides = policy.leases === undefined ? {} : record(policy.leases);
+  const leases = { ...defaultLeases };
+  for (const key of Object.keys(leases) as (keyof typeof leases)[]) {
+    const value = overrides[key];
+    if (value === undefined) continue;
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
+      throw new Error('Invalid local closeout lease setting');
+    leases[key] = value;
+  }
+  return {
+    leases,
+    stateDirectory: resolve(
+      root,
+      text(env.GOAL_STATE_DIRECTORY ?? (local.stateDirectory === undefined ? '.temp/goal' : local.stateDirectory)),
+    ),
+    branches: [local.mainBranch, local.integrationBranch, local.stabilizeBranch]
+      .filter((branch) => branch !== undefined)
+      .map(text),
+  };
+}
+
 function finishWorktree(name: string, retirementOnly: boolean) {
   const invocation = git(process.cwd(), 'rev-parse', '--show-toplevel').trimEnd();
   const root = worktrees(invocation)[0]!.path;
   const valid = gitResult(root, ['check-ref-format', '--branch', name]);
   if (valid.status !== 0 || valid.stdout.trimEnd() !== name || protectedPrefixes.has(name.split('/')[0]!))
     throw new Error('Expected an unprotected local task branch name');
-  const settings = loadSettings({ cwd: root, env: { ...env, GOAL_MAIN_CHECKOUT: root } });
-  if ([settings.mainBranch, settings.integrationBranch, settings.stabilizeBranch].includes(name))
-    throw new Error('Expected an unprotected local task branch name');
+  const settings = closeoutSettings(root);
+  if (settings.branches.includes(name)) throw new Error('Expected an unprotected local task branch name');
   const branch = 'refs/heads/' + name;
   const taskState = join(root, '.temp', 'finish-worktree', createHash('sha256').update(branch).digest('hex'));
-  const taskLease = acquireDirectoryLease(taskState + '.lease', settings.policy?.leases);
-  let trainLease: DirectoryLease | undefined;
+  const taskLease = acquireDirectoryLease(taskState + '.lease', settings.leases);
+  let devLease: DirectoryLease | undefined;
   try {
     if (invocation !== root && git(invocation, 'symbolic-ref', 'HEAD').trim() !== branch)
       throw new Error('Run finish-worktree from the primary checkout or the nominated task worktree');
@@ -297,11 +343,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     if (retirementOnly && !localRetirement)
       throw new Error('--no-update-primary only retires tasks already published on dev without a remote task branch');
     if (!localRetirement)
-      trainLease = acquireDirectoryLeaseWaiting(
-        join(settings.stateDirectory, 'train.lease'),
-        undefined,
-        settings.policy?.leases,
-      );
+      devLease = acquireDirectoryLeaseWaiting(join(settings.stateDirectory, 'train.lease'), undefined, settings.leases);
     let primaryTip = localRetirement ? undefined : requirePrimary(root);
     const live = localRetirement ?? fetchDev(root, branch);
     const approvedRemoteTip = pending?.remoteTip === undefined ? live.task : (pending.remoteTip ?? undefined);
@@ -380,7 +422,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     console.log('Published ' + approval.tip + ' on Origin dev ' + settled.dev + ' and retired ' + name);
   } finally {
     try {
-      trainLease?.release();
+      devLease?.release();
     } finally {
       taskLease.release();
     }

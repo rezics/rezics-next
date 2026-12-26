@@ -13,7 +13,7 @@ import {
   pinnedDumpArchivePaths,
   pinnedDumpExtractTargets,
 } from './cross-media-dump-cache.ts';
-import { BANGUMI_ARCHIVE_SHA256, BANGUMI_ARCHIVE_URL, DEVELOPMENT_VNDB_PIN } from './datasets/fetch-dumps.ts';
+import { BANGUMI_ARCHIVE_SHA256, BANGUMI_ARCHIVE_URL, DEVELOPMENT_VNDB_PIN } from './datasets/dump-pins.ts';
 import { repositoryBun, runScript } from './remote-check.ts';
 
 const repository = resolve(import.meta.dir, '..');
@@ -40,7 +40,7 @@ test('seeded walk and dump-fetch commands restore the host dump cache; ordinary 
       'walk',
       '--',
       'bun',
-      'apps/web/scripts/seeded-content-goal-walk.ts',
+      'apps/web/scripts/seeded-content-walk.ts',
     ]),
   ).toBe(true);
   expect(

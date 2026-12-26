@@ -17,7 +17,7 @@ Root is an independent operation. An application with the ID already knows where
 | Requested address | First lookup | Second lookup |
 | --- | --- | --- |
 | ID of the editor catalog plus `aurora/format` | Exact local name in that catalog | None |
-| `@aurora` or `u/aurora` | [Account handle](accounts.md#handles) | None |
+| `@aurora` or `u/aurora` | [Account handle](accounts/identity.md#handles) | None |
 | `r/aurora` | Realm address | None |
 | `npm` | Root name of a Namespace | None |
 | `npm/@aurora/ui` | Root name `npm` | Exact npm key `aurora/ui` |

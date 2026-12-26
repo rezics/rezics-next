@@ -140,7 +140,7 @@ Realm by ID. Confirmed metadata binds the Realm ID, title, head and current addr
 A resolved Realm becomes the feed scope after explicit selection. The same `realmId` travels with kind,
 rating question and the opaque frontier. Clear omits the selection. Identity and head changes retire the previous
 display, cursor and pending work. A 404 reports a missing Realm. Other failures preserve the current retry path.
-The [native feed contract](../../../../../services/kernel/src/content/feed-delivery.md#home-dimensions) owns authorization and cursor validation.
+The [native feed contract](../../../../../services/kernel/src/content/feed-publication.md#home-dimensions) owns authorization and cursor validation.
 
 ### Cost: selected mixed-feed page
 
@@ -173,7 +173,7 @@ level-two stream heading and level-three item titles. The first displayed Discov
 words in both the stream and the index. Give covers a narrow column. At 32rem of row width, keep
 actions under the text beside the cover. Below that, use the whole row for touch controls. Continue
 shows disclosed progress below the title. A personal book opens through the
-[reader destination](../../books/reader/README.md#chapter-contents-and-publication-selection).
+[reader destination](../../books/reader/reading.md#chapter-contents-and-publication-selection).
 Keep the public work address for sharing and item actions. For a completed-unit
 count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
 does not imply a current chapter, completion or a total. A conversation keeps

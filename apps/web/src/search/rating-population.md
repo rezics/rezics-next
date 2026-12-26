@@ -32,8 +32,8 @@ and do not enter public kind, card or index data. The Global standard-question a
 
 The protected producer and its disclosure boundary are defined by
 [the Realm rank source](../../../../services/kernel/src/rating/realm-rank.ts) and
-[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/README.md#protected-realm-rank-source).
-The installed [Search rating contract](../../../../services/kernel/src/search/README.md#global-rating-order) retains
+[Rating’s protected Realm rank contract](../../../../services/kernel/src/rating/docs/realm-order.md).
+The installed [Search rating contract](../../../../services/kernel/src/search/docs/rating-order.md) retains
 query/filter integration and native cursor ownership.
 
 Decision: Search uses the separate ratingPopulation field for the canonical Realm ID; blank or missing means

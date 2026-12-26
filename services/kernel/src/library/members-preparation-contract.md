@@ -18,14 +18,14 @@ and disclosure before returning a page. Missing authority is never an empty page
 Decision: recover retained immutable meaning independently of Source admission; definition recovery never grants
 execution, readiness or disclosure authority.
 
-# Members preparation
+## Members preparation
 
 The native reservation schema, request operations, exact step-admission boundary and bounded producer use their
 actual released Source and physical authority; reservation metadata never establishes a ready member result.
 Prepared-result readback rechecks current Source and disclosure after the producer commits. Native end-to-end and
 growth evidence remains owned by the receiving Semantic and Search walks after integration.
 [The interface](members-preparation.ts) implements private native episode reservation, read touch and exact step
-admission. The [runtime inventory](README.md#members-costs-and-unavailable-authority) distinguishes installed owned
+admission. The [runtime inventory](cost-preparation.md#members-costs-and-unavailable-authority) distinguishes installed owned
 bodies from missing foreign authority. Runtime admission (`runtime: true`) opens History from documented static
 bounds without a NativeCollectionWork parent; production Source and native authority declarations remain unavailable
 for useful prepared pages. Native metadata reservation and the request seam remain available. Duplicate admission, actual-read touch,
@@ -33,8 +33,8 @@ selected native association, bounded repair and independently fenced result read
 Neither source presence nor a compiler result is native product acceptance or a freeze. Existing positive native
 outcomes remain required when the complete producer topology fits the contract.
 
-The authorities are [owner predicates](../../../../docs/library-owner-queries.md), the [Members GET
-exception](../../../../docs/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
+The authorities are [owner predicates](../../../../docs/library/owner-queries.md), the [Members GET
+exception](../../../../docs/library/dynamic-collections.md#model-and-identity), [filtered lists](../../../../docs/filtered-lists.md)
 and [deletion](../../../../docs/deletion.md). Their numeric ceilings are authoritative; the numbers in acceptance
 examples instantiate them rather than introduce tunable constants. Reservation metadata establishes no owner-query
 execution, canonical readiness or partitioned identity.
@@ -53,7 +53,7 @@ APIs and real Access. Fresh deletion forwards once to the actual
 native Auth and real owner Persona. Its registered test client includes mounted-action and actual
 [LIFECYCLE_ACTIONS](../access/lifecycle.ts) scopes, so ordinary fixture people consent legitimately to account
 deletion. No local approval/deletion protocol or second Auth/kernel executor is introduced. Native authentication
-and suspension follow the [viewer admission authority](../../../../docs/library-owner-queries.md#viewer-self-binding-and-admission)
+and suspension follow the [viewer admission authority](../../../../docs/library/owner-queries.md#viewer-self-binding-and-admission)
 and [actual verifier](../access/authenticate.ts).
 
 ## Local API and authority
@@ -145,7 +145,7 @@ actual read's explicit touch moves last_read_at forward under trusted time. Repe
 the initial read plus one exact uniqueness probe, with no second enqueue, LRU rewrite or additional retirement.
 An owner with unrelated retired history must have the same examined neighbourhood. Owners do not share quota locks.
 
-Use the live-result quota and idle expiry from [Preparation cost](../../../../docs/filtered-lists.md#cost).
+Use the live-result quota and idle expiry from [Preparation cost](../../../../docs/search/filtered-list-cost.md#cost).
 At equality with the idle deadline an episode is expired. Expiry/touch serialize against the same owner control;
 a stale touch never extends or replaces an expired episode. The request retires only the required least-recently-read
 HEADERS, deleting no result row and performing no arbitrary result/history cascade. Needed cleanup locators belong
@@ -244,7 +244,7 @@ within the existing Members body allowance; it does not borrow a foreign child o
   preparation/finalization, SERIALIZABLE partition/account fences, owner control/LRU/uniqueness, retained intent and
   both DBOS enqueue statements on actual backends. No source input key is read by reservation.
 - Bound: the existing preparation-step statement allowance per ATTEMPT, in addition to the existing one-read or
-  composed read allowance in [the shared budgets](../../../../docs/filtered-lists.md#budgets). This grants no extra
+  composed read allowance in [the shared budgets](../../../../docs/search/filtered-list-cost.md#budgets). This grants no extra
   allowance. Retry is bounded by the [native request command deadline](../command/command.ts) (shorter request wins),
   not a count cap. No maxAttempts option, hidden rollback/control statement, local executor or subtraction. If the actual baseline
   exceeds the authority, send captures to Performance before freeze. Each backend has one total connection,

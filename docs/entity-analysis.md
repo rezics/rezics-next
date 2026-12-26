@@ -1,9 +1,89 @@
-# Entity analysis
+# Index & Analytics
 
-Analysis is a separately addressable view of an existing entity or authorized scope, not another
-entity. An index answers **which records**; analysis answers **what they contain, who interacts, or
-what changed**, with named populations and time windows. Keep the normal reading or participation
-entry lightweight. Do not add a universal database table, API or event stream just to share the UI.
+Every [indexed domain](product-model.md) should support a useful question about the records
+REZICS already holds. A contributor can cite a paper, import evidence, submit a measurement or
+identify a connection. Native execution and delivery add observations when available. The source
+of an observation determines its interpretation. It does not determine whether we can learn from it.
+
+## From an index to an answer
+
+Start with an admitted set of records and an operation the domain can justify.
+
+- **Compare.** Align editions by Chapter identity, recordings by performance or reports by
+  target release and method. Display differences and unmatched entries. Preserve the original
+  position, scale and precision. A pair can be informative even when a numerical difference is invalid.
+- **Trace.** Follow a selected value to the supporting reference and the publication it cites.
+  A second locator within one source helps a reader check a claim. It cannot establish independence.
+- **Summarize.** Name the population, unit and denominator. Three list positions pointing to two works
+  and three completed reading sessions answer different questions. A relationship can be counted
+  by occurrence or by distinct target. Label the choice.
+- **Track changes.** Compare compatible observations with known dates or revisions. Keep publication,
+  measurement, import and correction times distinct. A current total alone cannot show past growth.
+
+The [Catalogue](catalogue/sources.md#selected-fact-sources) owns which facts a viewer can inspect.
+[Benchmarks](benchmarks.md) owns measurement conditions and evidence. [Library](library/consumption-statistics.md)
+counts a reader’s completed sessions. [Operational insights](../apps/web/src/insights/README.md)
+applies its own activity windows. Each can expose the same interaction pattern without sharing
+a database, event log or aggregate formula.
+
+## Scope and evidence
+
+1. Identify the target, source, viewer, editorial Context, selected filters and observation time when
+   applicable. Disclose the selected unit and exactly which records contributed. A comparison of a
+   page can describe that page. A catalogue-wide result needs independent coverage from its owner.
+2. Keep the original observation, citation and attribution distinct. A report quoting a paper
+   can point to the same experiment. Preserve disagreements, corrections and unknown conditions.
+   Count independent experiments only with evidence of independence.
+3. Use compatible measures. Match the entity level, scale, direction, unit, sample and conditions.
+   Show incompatible values side by side with an explanation. Exclude missing values from unsupported
+   arithmetic. A withheld observation cannot reveal itself through a total, label, order or drill-down.
+4. Let people inspect an exact contributing record and return to the same comparison. Recheck access
+   on return. Withdrawn evidence can invalidate a conclusion. Keep a published analysis as its own
+   authored work with citations and declared scope, separate from a live view of current data.
+5. Bound each observation and continuation. Prefer a summary over already disclosed records or
+   an owner-provided projection. Follow [filtered lists](filtered-lists.md) for population claims and
+   [bounded work](architecture.md#scaling-the-index) for computation. A universal table or stream
+   would erase the different permission and retention rules.
+
+## Available readings of catalogue data
+
+### Compare a page of results
+
+[Search](search/README.md) supplies the admitted page. On standalone Search, **Analyze this page**
+groups its visible Subjects. The same rules apply to books, people, recordings, methods and
+other indexed kinds. Exclude Accounts, Collections, Reviews, Realms and templates returned as
+other resource kinds. Omit the control on previews, pending replacements, recovery and pages
+with fewer than two catalogue entries.
+
+Count a Subject once by identity. Use the disclosed type, first displayed date and ordinary
+row facts. Keep the date property with each year. A year without a month still counts, as
+does year zero. Keep entries with no displayed year separate. Hide the year comparison when
+several date properties lack distinct names. Group missing type labels as unknown.
+
+A shared link requires two distinct results with the same property and target identity.
+Count each result once per group. A book can share both its author and its genre. A shared
+name cannot merge two people. Keep author and director credits separate. Use only
+named fields already admitted to the row. The bar for each group uses the number of
+distinct Subjects on this page as its denominator. Order links by descending count,
+years by newest first and entries by search order.
+
+[Web](../apps/web/src/search/README.md#catalogue-presentation) recomputes this view from the
+present page. Opening a result keeps its ordinary destination. Back targets the matching
+ranked row even when several groups included it. A page change replaces the sample. No
+additional read, event collection, persistent aggregate or catalogue-wide count is required.
+[Facets](search/facets.md) retain their own contract for filtering.
+
+### Follow the evidence
+
+[Sources → Coverage](catalogue/sources.md#citation-coverage) starts from a selected Subject
+and maps whole displayed values to the bibliography entries that support them. Inspect the
+underlying statements before treating two references as independent. A contributor can correct
+a source without changing how Search groups a shared identity.
+
+[Benchmarks → Reports](benchmarks.md#reports) starts from a method or model release. A
+publication can supply an aggregate score directly. This view can answer a question about two
+measurements even when no tasks, answer keys, execution logs or model endpoints are available.
+Its comparison rules belong to Benchmarks.
 
 ## Entry and ownership
 
@@ -23,11 +103,11 @@ entry lightweight. Do not add a universal database table, API or event stream ju
 - Other subjects (e.g. Work, Collection, Tag) can register their own capabilities without requiring
   every metric to make sense for every target. A link does not grant access.
 
-## Initial metrics and source inventory
+## Other questions and available sources
 
 | Target            | Analysis that fits                                                                                              | Existing source and missing work                                                                                                                                                                                                                                                                                |
 | ----------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Zone              | Unique catalogue records by kind or language, qualifying changes, optionally separate cards for selected Realms | The [Zone Hero](zones.md#hero-statistics) can show a verified work or edition count. Other lists require [filtered-list](filtered-lists.md) evidence for their exact population. Mixed Realm cards require their own reads, not source authority inherited from the Zone.                                                                |
+| Zone              | Unique catalogue records by kind or language, qualifying changes, optionally separate cards for selected Realms | The [Zone Hero](zones/reading.md#hero-statistics) can show a verified work or edition count. Other lists require [filtered-list](filtered-lists.md) evidence for their exact population. Mixed Realm cards require their own reads, not source authority inherited from the Zone.                                                                |
 | Realm             | Membership snapshot, new members and published activity in a chosen window                                      | Existing Realm presentation publishes a member count with a version or an explicit unknown. Content owns eligible discussion activity; membership total alone cannot yield a growth trend.                                                                                                                      |
 | Post              | Reaction breakdown, eligible direct responses, later qualified reach                                            | The Content point read returns projected reaction counts but does not expose the per-target watermark needed to establish that an empty map is a measured zero. A thread-page watermark does not certify an individual post. Views, unique readers and conversion need their own event definitions and sources. |
 | Creator           | Published works and chapters, reactions and reading by work, authorized earnings                                | Existing authored contribution and private creator-statement reads cover different domains. Statements can support currency-specific accounting summaries, not traffic, audience, or attribution. Keep settlement separate from traffic and never add currencies directly.                                      |
@@ -49,8 +129,32 @@ A per-target request revalidates its target and current disclosure; don't carry 
 different entity/viewer or through revocation. Analytics events require explicit collection, retention
 and audience rules; operational logs are not automatically product analytics.
 
-First useful production slice: a dedicated private fixture for a list-first Zone, with one qualified
-scoped breakdown and one independently authorized Realm card. Verify both routes and the exact drill-down
-at phone and desktop, with overlapping IDs, hidden sources, permission changes and unavailable summaries.
-Then reuse the same view with native Realm and Post adapters, and only then add private creator portfolio
-aggregation and Commerce lineage. Source-free reader tests and preview fixtures are not production analytics.
+## Verification
+
+Start without content delivery or a provider. Compare records from two sources, including a repeated
+reference, a missing value and an incompatible unit. Open the evidence and return. Repeat after a
+correction and after one source is concealed. Check a second domain with a different unit.
+For a mixed Zone, check independently authorized Realm and catalogue panels, including overlapping
+IDs, unavailable summaries and exact drill-down. [Shared rendering examples](../apps/web/src/stories/content/analysis/entity-analysis.stories.tsx)
+demonstrate observation states. Production claims require the corresponding owner reads.
+
+## Worked example for a new field
+
+Suppose two sources describe the same model release. One reports 86% accuracy on a held-out set.
+The second repeats the published table. A third gives 84% on a different split. There are three
+reports. The copy adds a locator. The other split adds a measurement under different conditions.
+These records cannot establish a two-point improvement. If the split, method, metric and other
+conditions align, a difference in reported values can be meaningful. It still does not prove
+independence, statistical significance or causality.
+
+Apply the same reasoning to a translator credit. Count a person once to answer who translated a
+work. Count each supported placement to show where the translation appears. Count a source once to
+describe citation coverage even when it supports many placements. A missing credit means unknown
+coverage until a source establishes otherwise.
+
+These distinctions draw on the separation of observations, dimensions and measures in the
+[W3C Data Cube vocabulary](https://www.w3.org/TR/vocab-data-cube/) and of entities, agents and
+activities in [W3C PROV](https://www.w3.org/TR/prov-dm/). The [MLPerf submission guide](https://docs.mlcommons.org/inference/submission/)
+illustrates how scenario and division affect comparison. [Open Library search](https://openlibrary.org/dev/docs/api/search)
+illustrates the difference between finding a work and inspecting its editions. Each REZICS domain
+keeps its own storage and decides what the evidence warrants.

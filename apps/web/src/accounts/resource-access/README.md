@@ -30,12 +30,10 @@ Selecting one replacement permission replaces the set. Review shows both sides.
 Revocation shows the exact recipient, resource, acting authority, grant and validity before confirmation.
 The page cannot determine the last owner from a window of grants.
 
-The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md#who-manages-what)
-records SMF's independent moderation checks and XenForo's separate staff powers. Apply the same distinction to
-roster access, membership commands and grant review. The [2026-12-12 phone review](../../../../../ref/web/reference-structure.md#observed-pages)
-found stacked navigation pushing work off screen. Keep the return beside the scope and the filter beside
-the results. The [Community journey](../../stories/account/account-access/resource-access.stories.tsx)
-exercises a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
+Check roster access, membership commands and grant review independently. Keep the return
+beside the scope and the filter beside the results so navigation leaves room for the task on a phone.
+The [Community journey](../../stories/account/account-access/resource-access.stories.tsx) exercises
+a read-only group, delayed refresh, owner revocation cancellation and draft-protected return.
 
 ## Recognizable and exact identity
 
@@ -50,10 +48,6 @@ This presentation covers `identityName`, `subjectTitle`, `SubjectName`, the read
 `owner-transfer.tsx`. Shared presentation lives in `identity.tsx`. It consumes only the existing 20-grant/22-identity
 DTO, adds no identity lookup or I/O and preserves the explicit transfer lookup. Adapters, native/API authorization,
 session/credentials, mutations and uncertain retry retain their existing contracts.
-
-The [quality findings](../../../../../docs/research/quality-round3-backlog.md#resource-access-separate-recognizable-roles-from-exact-machine-identity)
-are supporting source/visual evidence with the report's capture limits; they do not establish this journey's native,
-browser or visual acceptance.
 
 Revocation and owner transfer use the [account confirmation dialog](../confirmation-dialog.tsx).
 Each view supplies the current grant and actor facts, and keeps the callback that validates and submits its exact
@@ -70,7 +64,7 @@ The mounted route keeps unresolved controllers under its QueryClient, resource a
 Return reattaches the original IO and reloads current disclosure without sending a command. Route IO captures
 the original CSRF header and checks the existing session observer before dispatch; caller replacement hides the
 old loader observations and starts a current read. Settled controllers are released. This implements the
-[Accounts decision](../../../../../docs/accounts.md#4-clients-consent-requests-and-permission) with the existing
+[Accounts decision](../../../../../docs/accounts/access.md#recover-an-uncertain-grant) with the existing
 controller, session observer, CSRF check and native replay, without a new transport or persisted command format.
 
 Decision: permission search filters only the current native response, keeps the selected choice visible, and shows

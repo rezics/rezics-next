@@ -1,3 +1,5 @@
+# Bangumi import samples
+
 The subject is synthetic, with inspectable multiline summary and privacy sentinels.
 No image is downloaded and no real account or user writing is included.
 

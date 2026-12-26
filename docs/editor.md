@@ -2,7 +2,7 @@
 
 The editor is one reusable product for chapters, knowledge documents, authored catalogue fields and discussions.
 It uses Tiptap 3 with the versioned [Document profiles](../packages/document/README.md). The research in
-[editor experience](research/editor-experience-gpt-6.md) informs the workflow and settings; the existing licensed
+[editor experience](research/reading-and-writing/editors.md) informs the workflow and settings; the existing licensed
 Reactjs Tiptap Editor control adaptation remains the implementation source where applicable. Docmost and Outline
 inform complete document workflows; AFFiNE and SiYuan inform user preferences. Source reuse follows the exact-file
 licence and notice requirements in [agent conduct](development/agent-conduct.md#external-source).
@@ -199,7 +199,7 @@ Native StepMaps, mirror identities and leaf recovery/deletion results remain unc
 private Mappable evaluator, not a new map representation. It must honor inverted input ranges, slice boundaries,
 append/copy-on-write views and the actual mirror-array identity; unknown or unindexable cases use native evaluation.
 The reached remap CPU failure and differential requirements are recorded in
-[native mapping research](research/editor-native-mapping-gpt-6.md).
+[native mapping research](research/reading-and-writing/position-mapping.md).
 
 Only a factory-proven topology/ID-preserving whole append batch may bypass redundant UniqueID step replay. Mixed
 or unknown batches follow normal identity repair. Content/profile validation and outgoing snapshot limits always
@@ -210,7 +210,7 @@ The implementation must establish native differential equivalence for step JSON,
 maps/deletion flags, selection, bookmarks, mixed fallback and partial non-history edits. Real dispatch, history
 application, undo and redo must meet measured memory/interaction bounds on dense, spaced and near-ceiling content.
 Forward construction alone does not satisfy this contract. The comparison and proof obligations are recorded in
-[bulk text research](research/editor-bulk-text-gpt-6.md).
+[bulk text research](research/reading-and-writing/bulk-text.md).
 
 ## User preferences
 

@@ -1,6 +1,6 @@
 version: '3'
 
-dotenv: ['.temp/goal/goal.env', '.temp/local-stack/seed.env']
+dotenv: ['.temp/local-stack/seed.env']
 env:
   PATH: '{{.ROOT_DIR}}/node_modules/.bin:{{.PATH}}'
 
@@ -194,23 +194,3 @@ tasks:
       - task: dev:persona
       # Reload the private seed.env written by persona before invoking the existing seed producer.
       - '{{.TASK_EXE | shellQuote}} seed:cross-media -- --dev'
-
-  goal:service:install:
-    desc: Install and start the Goal user systemd services
-    cmds: ['bun tools/goal/src/cli.ts service install {{.CLI_ARGS}}']
-
-  goal:service:status:
-    desc: Show Goal service and maintenance timer state
-    cmds: ['bun tools/goal/src/cli.ts service status {{.CLI_ARGS}}']
-
-  goal:service:restart:
-    desc: Restart the Goal user systemd services
-    cmds: ['bun tools/goal/src/cli.ts service restart {{.CLI_ARGS}}']
-
-  goal:service:logs:
-    desc: Read Goal service logs from the user journal
-    cmds: ['bun tools/goal/src/cli.ts service logs {{.CLI_ARGS}}']
-
-  goal:cp-sync:
-    desc: Publish dev control-plane code (pass --dry-run or --rollback after --)
-    cmds: ['bun tools/goal/scripts/cp-sync.ts {{.CLI_ARGS}}']

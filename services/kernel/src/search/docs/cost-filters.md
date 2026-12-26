@@ -1,0 +1,119 @@
+# Filter and scope costs
+
+[Kernel Search](../README.md)
+
+## Prepared public-filter generations
+
+New public-filter generations store every raw candidate and its checked owner witness in indexed rows keyed by the exact registration, build and generation; mixed Discovery removes a candidate from the output index only for an aligned definitive false from the shared current catalogue predicate. Unknown predicate evidence remains a candidate. Concept hierarchy, caller-specific Access and disclosure remain serving-time checks, and each bounded append atomically advances the raw/output frontiers.
+
+Let `N` be the global physical candidate population, `n` the raw candidates retained by one selected immutable build, `o` its output rows after owner, duplicate and definite public-predicate reduction, `b=100` the raw append batch, and `p<=200` one bounded output window. The skew `n/o` is retained explicitly: rejected and duplicate raw candidates still consume the `n<=1000` build ceiling. A mixed Discovery append checks at most `b` semantic candidates with the existing `currentDiscoveryFilter` and `checkHits` path; aligned three-valued results let preparation discard only definite false matches while serving still treats sensitive rejection as a stale-window signal. Relation probes use the same native `matchRelationFacets` authority as serving. An exact concept statement is reduced only by its public value and qualifiers; scheme and descendant membership remain request-bound and are checked while serving. Incomplete matcher evidence keeps the candidate in the output frontier. Each such Source read and relation-probe batch is charged to the existing Search meter. A build appends `b` engine candidates and at most `b` owner witnesses per step. The exact registration and target lookup plus one primary-key parent read, one shared admission lock and one parent-row lock are constant per step. Segment rows add one primary-key write each and selected outputs add one partial output-index write; one parent update advances counts, exhaustion and a cursor bounded to 4096 bytes. Request, parameter and result bytes, returned rows, affected writes, engine candidates and frontier writes use the existing Search/Custody meter. Thus cumulative append payload bytes are `O(n)` and indexed insert work is `O(n log n)` over complete consumption; appends never serialize the retained prefix.
+
+Generation publication has a separate private population. Its native job, physical incarnation, registration and sealed
+Source cut admit each segment after the first 1,000 raw candidates. The producer advances by at most 100 candidates and
+verifies at most 100 ordered raw and selected-output ordinals per turn. A Subject worker can checkpoint the exact
+checked prefix when the next Source projection is pending or the turn is nearly spent. On resume it reads at most
+99 retained terminal IDs from the same build and logical 100-candidate window, preserving duplicate reduction and
+the original sort cursor across retries. A multi-page Subject projection retains its Source-issued frontier with its
+unconsumed raw ordinal and Subject ID. A partially checked window cannot certify engine exhaustion.
+This population cannot supply a serving window.
+While materializing, the worker renews the same live PIT when half its lease remains. Search verifies its physical
+incarnation and saves the returned locator against the original observation revision. An expired materialization can restart after the original PIT has closed and the reconciled job still has no pinned
+bootstrap, execution, observation or publication fence. Cleanup retires that exact unadopted build in bounded batches.
+For an ordinary prepared request, expiry fences the original registration and materializing PIT after checking
+that neither a generation nor a private population owns the build. Search closes that PIT through custody.
+The Source aborts the build and releases the registration after its segments have drained. A worker retry can
+then retire its exact aborted locator, and a later capture receives a new bootstrap.
+
+An exact replay of a lost append reply performs one indexed raw-ordinal range seek and compares at most `b` stored payloads; the attempted request, read, bytes and lock stay charged. Failed attempts do not move the frontier. Finalization locks the exact observation and parent, scans at most `n` indexed raw keys once, proves raw and selected output ordinals each cover their exact contiguous range, then writes one completion state; it does not copy the payload. A page or mixed refill seeks the output index once and reads at most `p` rows, for `O(log n+p)` index work and response bytes proportional to that window. Retirement uses the existing admission/reference barrier and deletes at most 100 raw-key rows per invocation, including their output-index entries, before clearing the small parent counters and cursor. `N` remains global engine work, `n` is one selected build, `b` is append work, `p` is served work, and `n/o` captures filtering skew; these native bounds do not claim an OpenSearch latency bound.
+
+- Retained count-free facet pages touch prepared generation/value keys, current contributor/target Source and
+  shared privacy observations. [The composed derivation](../cost-retained-facets.md) separates ready pages from
+  preparation and identifies the population-dependent eligible-value refill; LIMIT does not bound the whole call.
+  [Dedicated native coverage](../../../test/search/growth-retained-facets.test.ts) isolates the missing guard;
+  complete three-scale composed growth acceptance remains pending.
+
+This inventory describes existing native components and their partial implementation bounds, not admission of a
+complete list plan. Old refill/drop behavior, sampled facets and counts described as current below do not satisfy
+[Filtered lists](../../../../../docs/filtered-lists.md). Production list admission must bind the actual internal cost
+object, shared harness counters, useful-page behavior and query-level privacy acknowledgement before acceptance.
+Native batch limits keep their units; there is no universal 256-key page allowance.
+
+These are derivations from `src/search/`, `src/events/`, the called Access SQL, `db/search/` and the core/semantic
+schema, not measurements or guaranteed PostgreSQL plans. Search owns the engine candidate and recheck contract.
+Semantic owns relation-facet witness selection, current statement and fence truth, durable repair metadata, rebuild
+work and its SQL cost derivation; the [semantic relation-facet design](../../semantic/relation-facets-design.md) is the
+authority for those details. Semantic source/worker composition and its final real-source claim remain pending.
+
+The criterion is a bounded anchor neighbourhood per query, hit or change, with about changes × index depth work;
+kernel enumeration and source reads are bounded as described below. OpenSearch query, sort and count work can grow
+with matching documents and shard merges; these request and candidate limits establish no O(1) engine-work or
+latency guarantee.
+`N` is total subjects, `P` rows in an anchor partition (including history and other consumers where relevant), `H`
+outbox rows in one partition, `b` event changes in a batch, `h` candidates examined on a page, `s` requested results,
+`d` page depth, `C` checkpoints for one consumer (at most 4,096), `k` rows/documents changed by an operation, and
+`M` the number of activated vertical manifests in the active release together with the bundled catalogue. `F` is
+facet-capable facts per indexed subject and `Q` qualifiers per fact. `ell` is the number of admitted filter leaves
+(`ell <= 32`); each `IN` has at most 64 values. A relation facet has at most 128 distinct sampled values per
+declared property. A source point call accepts at most 256 probes.
+
+Write `L(x) = O(log(2+x))`: a unique B-tree probe examines constant rows and logarithmic shared blocks; a range
+returning k rows costs `O(L(x)+k)` rows/index work and blocks on an indexed path. The partition map has 4,096
+entries, routes map by `route >>> 4`, and checkpoint/outbox keys are `(partition_no,consumer)` and
+`(partition_no,position,event_seq)` respectively.
+
+Search uses the default 64-envelope limit; commands cap events per envelope at 1,000, hence `b <= 64,000` for
+command-produced logs (the outbox DDL itself has no upper event-count check), and distinct changed subjects are at
+most b. Search validates `1 <= s <= 100` (default 20); a page makes at most three rounds of
+`min(200, 2 * remaining + 1)` hits, hence `h <= 600`; suggest returns at most 10 results from at most 20 candidates.
+Search groups source work by anchor partition, sends no more than 256 relation probes per call, admits at most 32
+leaves and 64 values per `IN`, and never scans relation degree or expands qualifier combinations per request.
+
+Unless stated otherwise, an operation writes nothing, and rows/blocks mean kernel SQL examinations/shared blocks,
+not merely returned rows; constant request counts exclude no hidden per-hit source SQL guarantee. Growth checks below
+separate existing call-count assertions from SQL row/block checks; grow the total by adding unrelated subjects, then
+grow the anchor partition independently while fixing its selected neighbourhood, payload sizes, consumer/generation
+count and other named inputs. Test references identify coverage and verification requirements; they are not claims of
+new measurements or passing tests.
+
+Relay discovery, freshness, reconciliation and retirement use cross-partition SQL on a shared pool. Their fixed
+4,096-partition cardinality does not make them executable on separately placed partition databases.
+
+## Scope direct and prepared plans
+
+- Touches: named indexed matching streams or ready unique result rows, generation/control/epoch and privacy safety
+  state, current source and disclosure dependencies, summaries, preparation frontier/result writes when needed.
+- Bound: derive page work for filter + source + order, then aggregate the composed page (16 distinct reads,
+  128 total output slots). Each page/step supplies the internal cost object and harness evidence specified by
+  [Filtered lists](../../../../../docs/search/filtered-list-cost.md#cost). Otherwise use admitted bounded preparation or reject
+  before enumeration. No raw candidate256 or fixed-home sweep requirement is carried forward.
+- Decision: execute compatible installed Book TypeLists through one native page request. Share the request's
+  authority and immutable publication inputs across the lists. Read each current Subject and summary key once per
+  phase, and keep the exact filter, examined frontier, cursor and withdrawal proof for every list.
+  New Subject generations sort segments by the mapped `name_sort` and `id` fields ascending, with missing keys
+  last. Direct type lists verify this physical order, request a bounded hit window with a total-hit threshold of
+  one, and serve without profiling. A plain type page binds its request's own PIT to the published population.
+  Its final privacy check reads the original homes from the publication's receiver pages or legacy baseline,
+  and the candidate check reads the current Type and descriptive terms together. First reads on older layouts use preparation. Native cost checks compare
+  a profiled replay on the same PIT with the actual serving response and report the two transport byte counts
+  separately.
+- Public lists for an exact type or type pair use a shared native Collection-count publication with a B-tree order over
+  descending Collection count, normalized name with missing last, and Subject ID. It includes zero-count Subjects.
+  Each request seeks the selected type streams under one published cut and merges at most one raw window per type.
+  Search's native Subject writer supplies the exact Semantic identity, type, name key and Library public count used
+  by the published document. The active native Subject publication admits backfill and shares its writer admission
+  lock with rank capture. Backfill seeks a bounded native writer page and checks exact visible engine versions.
+  Later settled writers retain the newest change on the owning home. A bounded publication turn commits those
+  changes and advances affected type revisions. Source acknowledgements remove only the consumed versions.
+  A continuation binds the target incarnation, release and selected type revisions. Current Source and disclosure
+  checks still govern every nominated Subject. Under its writer fence, erasure settles the affected rank copies
+  before acknowledging their removal. Other filter shapes use their admitted order paths and preparation bounds.
+- Book text relevance keeps prepared execution. Even two required terms with one common Book can have long,
+  interleaved posting lists. A short ranked window and a low total-hit threshold cannot bound that work.
+  Preparation and serving each read current original and terminal identity witnesses for their raw Book hits.
+  The opening query can reuse the immutable cut returned by native adoption after transfer to the observation.
+  The page still requires current text and type disclosure, the execution join, alias verification and final Source observation.
+- Growth check: [growth-query](../../../test/search/growth-query.test.ts), [growth-indexing](../../../test/search/growth-indexing.test.ts),
+  [growth-facets](../../../test/search/growth-facets.test.ts) and [growth-rating-query](../../../test/search/growth-rating-query.test.ts)
+  record the Cost counters at three scales. Filter+source+order pages measure native iterator steps on the existing
+  template-search path; matching-population rating iterator steps are recorded without a constant engine-work class.
+  Scope admission and reservation alone cannot establish native execution.

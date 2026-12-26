@@ -72,7 +72,7 @@ with the migrated databases, the exact deployment settings and a private JSON do
 input. Supply `key` (a fresh UUID), `handle`, `email` and `password`. Keep this document in private storage,
 never in an image, arguments or logs. The success receipt contains only `accountId`. Use the same input
 for a retry. Preserve the receipt and stop the provisioning container before starting the listener.
-This creates no grants. Use the explicitly named human for [first governance](../kernel/README.md#first-governance-grant)
+This creates no grants. Use the explicitly named human for [first governance](../kernel/docs/access.md#first-governance-grant)
 and grant Vault separately.
 
 The default public registration mode requires Turnstile and recovery delivery. A private installation

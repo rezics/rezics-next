@@ -3,7 +3,6 @@ import type { Meta } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { editions, zoneEditionDirectoryPath } from '../../../kernel/fake/zone-static-editions';
-import { exploreZonePreviewId } from '../../../kernel/fake/zone-explore';
 import {
   configuredStaticEmptyFake,
   configuredStaticZoneHomeFake,
@@ -244,19 +243,18 @@ export const SiltglassArchive = {
   },
 };
 
-function historicalSettings(id: string) {
+function readingRoomSettings(id: string) {
   return { ...settingsStory({ id }), tags: ['!dev', '!autodocs'] };
 }
 
-export const ExplorePrototype = historicalSettings(exploreZonePreviewId);
-export const ReadingRoom = historicalSettings(zoneEditionDirectoryPath.split('/').at(-1)!);
-export const ReadingRoomBooks = historicalSettings(editions.book.id);
-export const ReadingRoomGames = historicalSettings(editions.game.id);
-export const ReadingRoomAnime = historicalSettings(editions.anime.id);
-export const ReadingRoomManga = historicalSettings(editions.manga.id);
-export const ReadingRoomSeries = historicalSettings(editions.series.id);
-export const ReadingRoomCharacters = historicalSettings(editions.character.id);
-export const ReadingRoomVisualNovels = historicalSettings(editions.visualNovel.id);
-export const ReadingRoomRecipes = historicalSettings(editions.recipe.id);
+export const ReadingRoom = readingRoomSettings(zoneEditionDirectoryPath.split('/').at(-1)!);
+export const ReadingRoomBooks = readingRoomSettings(editions.book.id);
+export const ReadingRoomGames = readingRoomSettings(editions.game.id);
+export const ReadingRoomAnime = readingRoomSettings(editions.anime.id);
+export const ReadingRoomManga = readingRoomSettings(editions.manga.id);
+export const ReadingRoomSeries = readingRoomSettings(editions.series.id);
+export const ReadingRoomCharacters = readingRoomSettings(editions.character.id);
+export const ReadingRoomVisualNovels = readingRoomSettings(editions.visualNovel.id);
+export const ReadingRoomRecipes = readingRoomSettings(editions.recipe.id);
 
 export const TideglassSavedGuide = savedReaderJourney(tideglass, 'guide', 'Reading the atlas');

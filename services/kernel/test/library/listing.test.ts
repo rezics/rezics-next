@@ -129,6 +129,7 @@ async function state(subjectId: string) {
 async function assertCount(subjectId: string, count: number, eventCount: number) {
   const result = await state(subjectId);
   expect(result.listing[0]?.public_collection_count ?? 0).toBe(count);
+  expect(result.listing[0]?.revision ?? 0).toBe(eventCount);
   const events = result.events.filter((event) => event.type === listed);
   expect(events).toHaveLength(eventCount);
   for (const event of events) expect(event.data).toEqual({ subjectId });

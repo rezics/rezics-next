@@ -27,7 +27,7 @@ Reference batches should compare products in the same domain:
 | Software Zone | [Flathub](https://flathub.org/en), [Snap Store](https://snapcraft.io/store)                                                                      | Task categories, app, publisher, package or version. Do not invent verification or install actions.                  |
 | Realm         | [Reddit Explore](https://www.reddit.com/explore/), [Discourse](https://discourse.org/features)                                                   | Discovery, community home, boards, threads, rules and participation. Follow, member and moderator are not one state. |
 
-The [Realm directory return study](../research/realm-directory-return-astra.md) traces a second-window result
+The [Realm directory return study](../research/communities/directory-return.md) traces a second-window result
 through its canonical community and Back. The direct and configured Zone stories specify desktop and phone
 keyboard journeys. Mounted tests check current disclosure, expired cursors and keyboard focus.
 

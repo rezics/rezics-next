@@ -39,7 +39,7 @@ changes to another real caller. Open the changed page cold and look for anything
 Review the effect of a control in its caller. For a field, compare its initial label, the changed value and
 what the form submits or the route restores. For a command, check its target and what changes immediately.
 Dismiss it with the keyboard, follow focus and check that cancelling leaves the original state intact.
-For a shared change, check whether the next agent following the [same task](storybook.md#agent-access)
+For a shared change, check whether the next agent following the [same task](storybook/preview.md#agent-access)
 would find the example you would use again.
 
 ## Find the next journey

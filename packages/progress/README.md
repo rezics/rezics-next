@@ -4,7 +4,7 @@ Pure checks, drafts, and projections for one private Library progress session. I
 or `MAX_COMPLETED_UNITS` (`20_000`) and `MAX_PROGRESS_MEASURES` (`8`) from `@rezics/progress/limits`.
 The root exports those ceilings too. A pure helper result does not establish API authorization or a
 completed business operation. Policy stays with
-[Library and Collections](../../docs/library-and-collections.md).
+[Library and Collections](../../docs/library/README.md).
 
 Commands own the account and the stored rows. A reread is a new session. The calling adapter checks
 identity syntax and routing. No descriptor means the legacy unit set and the legacy percent cap. A

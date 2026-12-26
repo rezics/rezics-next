@@ -26,16 +26,13 @@ import {
 import {
   processTreeCpuTicks,
   readWorkerCheckHistory,
-  readWorkerCheckCleanupHistory,
   readWorkerCheckCleanupReceipt,
   readWorkerCheckRecord,
   runWorkerCheck,
   resolveRepositoryBun,
   scopeRootTypecheck,
   startWorkerCheck,
-  startControllerWorkerCheck,
   cancelWorkerCheck,
-  controllerProofExecutionArgv,
   stopWorkerCheck,
   waitWorkerCheck,
   summarizeFailureOutput,
@@ -43,14 +40,10 @@ import {
   workerCheckCancellation,
   workerCheckNeedsStack,
 } from './worker-check.ts';
-import { TYPING_RECOVERY_ENV, WORKER_CHECK_TESTS_AFTER_LANDING } from '../tools/goal/src/worker-check-budget.ts';
 import { checkClass, checkMemoryWeight, recordPeak } from './check-memory.ts';
 import {
-  controllerProofReservationPath,
-  controllerProofStatePath,
   processGroupMembers,
   processTreeMembers,
-  registrationPath,
   runnerCommandMatches,
   sameProcess,
   initializeRemoteRunCustody,
@@ -60,10 +53,7 @@ import {
   readRemoteRunEvidence,
   remoteRunCustodyPath,
   runnerReadyPath,
-  validControllerProofRegistration,
-  withCheckFence,
   writeAtomicJson,
-  type ControllerProofBindingV1,
 } from './check-custody.ts';
 
 import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
@@ -149,35 +139,28 @@ function workerDirectory(prefix: string): string {
   return directory;
 }
 
-test('an ordinary product attempt refuses a test, native, browser or growth command before any upload', () => {
-  const directory = workerDirectory('ordinary-product-');
-  const previousBudget = process.env.GOAL_WORKER_CHECK_BUDGET;
-  const previousDirectory = process.env.GOAL_WORKER_CHECK_BUDGET_DIR;
+test('retired managed requests fail before allocating a run or invoking the launcher', () => {
+  const root = workerDirectory('retired-request-');
+  let launched = false;
+  const launch = () => {
+    launched = true;
+  };
+  expect(() => startWorkerCheck(['--controller-proof', randomUUID(), '--', 'bun', 'test'], root, launch)).toThrow(
+    'unsupported managed check authority',
+  );
+  const old = process.env.GOAL_WORKER_CHECK_BUDGET;
   try {
-    mkdirSync(join(directory, 'scripts'), { recursive: true });
-    writeFileSync(join(directory, 'scripts/worker-check.ts'), '');
-    const budget = join(directory, 'runs', 'task', '1.check-host-runs');
-    mkdirSync(budget, { recursive: true });
     process.env.GOAL_WORKER_CHECK_BUDGET = '2';
-    process.env.GOAL_WORKER_CHECK_BUDGET_DIR = budget;
-    for (const command of [
-      ['bun', 'test', 'apps/web/tests/library.test.ts'],
-      ['bun', 'apps/auth/scripts/isolated.ts', 'bun', 'test'],
-      ['npx', 'playwright', 'test'],
-      ['env', 'GROWTH_PROFILE=profiles/x', 'bun', 'test', 'x.test.ts'],
-    ]) {
-      expect(() => startWorkerCheck(command, directory)).toThrow(WORKER_CHECK_TESTS_AFTER_LANDING);
-    }
-    expect(existsSync(join(directory, '.temp/goal/checks'))).toBe(false);
+    expect(() => startWorkerCheck(['bun', 'test'], root, launch)).toThrow('unsupported managed check authority');
   } finally {
-    if (previousBudget === undefined) delete process.env.GOAL_WORKER_CHECK_BUDGET;
-    else process.env.GOAL_WORKER_CHECK_BUDGET = previousBudget;
-    if (previousDirectory === undefined) delete process.env.GOAL_WORKER_CHECK_BUDGET_DIR;
-    else process.env.GOAL_WORKER_CHECK_BUDGET_DIR = previousDirectory;
+    if (old === undefined) delete process.env.GOAL_WORKER_CHECK_BUDGET;
+    else process.env.GOAL_WORKER_CHECK_BUDGET = old;
   }
+  expect(launched).toBe(false);
+  expect(existsSync(join(root, '.temp/goal/checks'))).toBe(false);
 });
 
-test('Kernel migration version and header failures refuse before budget admission and launch', () => {
+test('Kernel migration version and header failures refuse before launch', () => {
   const root = workerDirectory('worker-check-kernel-migrations-');
   const migrations = join(root, 'services/kernel/db/core/migrations');
   mkdirSync(migrations, { recursive: true });
@@ -200,77 +183,47 @@ test('Kernel migration version and header failures refuse before budget admissio
   git(root, 'add', '.');
   git(root, 'commit', '-m', 'fixture');
 
-  const budget = join(suiteRoot, 'worker-check-kernel-migration-budget');
   const command = ['bun', 'run', '--cwd', 'services/kernel', 'typecheck', '--emit-schema=core'];
   const launched: string[][] = [];
-  const environmentKeys = [
-    'GOAL_WORKER_CHECK_BUDGET',
-    'GOAL_WORKER_CHECK_BUDGET_DIR',
-    'GOAL_WORKER_CHECK_BUDGET_STAMP',
-    'GOAL_CHECK_REGISTRY',
-    'GOAL_TASK_ID',
-    'GOAL_ATTEMPT',
-    TYPING_RECOVERY_ENV,
-  ];
-  const oldEnvironment = Object.fromEntries(environmentKeys.map((key) => [key, process.env[key]]));
+  let migrationFailure: unknown;
   try {
-    process.env.GOAL_WORKER_CHECK_BUDGET = '2';
-    process.env.GOAL_WORKER_CHECK_BUDGET_DIR = budget;
-    for (const key of environmentKeys) {
-      if (key !== 'GOAL_WORKER_CHECK_BUDGET' && key !== 'GOAL_WORKER_CHECK_BUDGET_DIR') delete process.env[key];
-    }
-
-    let migrationFailure: unknown;
-    try {
-      startWorkerCheck(command, root, (record) => launched.push(record.argv));
-    } catch (error) {
-      migrationFailure = error;
-    }
-    expect(migrationFailure).toBeInstanceOf(Error);
-    expect((migrationFailure as Error).message).toContain(
-      'db/core/migrations/29991231235959_future.sql: migration version is later than the current UTC time plus five minutes',
-    );
-    expect((migrationFailure as Error).message).toContain('Name migrations with `date -u +%Y%m%d%H%M%S`.');
-    expect(launched).toEqual([]);
-    expect(existsSync(budget)).toBe(false);
-    expect(existsSync(join(root, '.temp/goal/checks'))).toBe(false);
-
-    rmSync(futureMigration);
-    const migration = join(migrations, '20200101000000_valid.sql');
-    writeFileSync(migration, '-- migrate:down\nselect 1;\n');
-    let headerFailure: unknown;
-    try {
-      startWorkerCheck(command, root, (record) => launched.push(record.argv));
-    } catch (error) {
-      headerFailure = error;
-    }
-    expect(headerFailure).toBeInstanceOf(Error);
-    expect((headerFailure as Error).message).toContain(
-      'db/core/migrations/20200101000000_valid.sql: missing dbmate up marker; add `-- migrate:up` before the up SQL',
-    );
-    expect(launched).toEqual([]);
-    expect(existsSync(budget)).toBe(false);
-    expect(existsSync(join(root, '.temp/goal/checks'))).toBe(false);
-
-    writeFileSync(migration, '-- migrate:up transaction:false\nselect 1;\n');
-    const id = startWorkerCheck(command, root, (record) => launched.push(record.argv));
-    expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(launched).toEqual([command]);
-    expect(readdirSync(budget).filter((name) => /^[1-9]\d*$/.test(name))).toEqual(['1']);
-  } finally {
-    rmSync(budget, { recursive: true, force: true });
-    for (const [key, value] of Object.entries(oldEnvironment)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
+    startWorkerCheck(command, root, (record) => launched.push(record.argv));
+  } catch (error) {
+    migrationFailure = error;
   }
+  expect(migrationFailure).toBeInstanceOf(Error);
+  expect((migrationFailure as Error).message).toContain(
+    'db/core/migrations/29991231235959_future.sql: migration version is later than the current UTC time plus five minutes',
+  );
+  expect((migrationFailure as Error).message).toContain('Name migrations with `date -u +%Y%m%d%H%M%S`.');
+  expect(launched).toEqual([]);
+  expect(existsSync(join(root, '.temp/goal/checks'))).toBe(false);
+
+  rmSync(futureMigration);
+  const migration = join(migrations, '20200101000000_valid.sql');
+  writeFileSync(migration, '-- migrate:down\nselect 1;\n');
+  let headerFailure: unknown;
+  try {
+    startWorkerCheck(command, root, (record) => launched.push(record.argv));
+  } catch (error) {
+    headerFailure = error;
+  }
+  expect(headerFailure).toBeInstanceOf(Error);
+  expect((headerFailure as Error).message).toContain(
+    'db/core/migrations/20200101000000_valid.sql: missing dbmate up marker; add `-- migrate:up` before the up SQL',
+  );
+  expect(launched).toEqual([]);
+  expect(existsSync(join(root, '.temp/goal/checks'))).toBe(false);
+
+  writeFileSync(migration, '-- migrate:up transaction:false\nselect 1;\n');
+  const id = startWorkerCheck(command, root, (record) => launched.push(record.argv));
+  expect(id).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(launched).toEqual([command]);
 });
 
-test('critical priority: worker-check rereads task-priority and overrides inherited priority each check', async () => {
+test('a task cannot inherit the operator landing priority', async () => {
   const { root: directory } = workerFixture();
   const command = unitCommand(directory, "console.log('priority=' + (process.env.REMOTE_CHECK_PRIORITY ?? 'normal'));");
-  mkdirSync(join(directory, '.temp/goal'), { recursive: true });
-  const file = join(directory, '.temp/goal/task-priority');
   const log = join(directory, 'check.log');
   const oldTask = process.env.GOAL_TASK_ID;
   const oldAttempt = process.env.GOAL_ATTEMPT;
@@ -283,59 +236,10 @@ test('critical priority: worker-check rereads task-priority and overrides inheri
   process.env.GOAL_CHECK_REGISTRY = registry;
   process.env.REMOTE_CHECK_PRIORITY = 'landing';
   try {
-    writeFileSync(file, 'critical\n');
-    expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
-    expect(readFileSync(log, 'utf8')).toContain('priority=critical');
-    writeFileSync(file, 'normal\n');
     writeFileSync(log, '');
     expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
     expect(readFileSync(log, 'utf8')).toContain('priority=normal');
   } finally {
-    if (oldTask === undefined) delete process.env.GOAL_TASK_ID;
-    else process.env.GOAL_TASK_ID = oldTask;
-    if (oldAttempt === undefined) delete process.env.GOAL_ATTEMPT;
-    else process.env.GOAL_ATTEMPT = oldAttempt;
-    if (oldRegistry === undefined) delete process.env.GOAL_CHECK_REGISTRY;
-    else process.env.GOAL_CHECK_REGISTRY = oldRegistry;
-    if (oldPriority === undefined) delete process.env.REMOTE_CHECK_PRIORITY;
-    else process.env.REMOTE_CHECK_PRIORITY = oldPriority;
-  }
-});
-
-test('critical priority: invalid task priority names its file and missing priority reports normal once', async () => {
-  const { root: directory } = workerFixture();
-  const command = unitCommand(directory, "console.log('priority=' + (process.env.REMOTE_CHECK_PRIORITY ?? 'normal'));");
-  mkdirSync(join(directory, '.temp/goal'), { recursive: true });
-  const file = join(directory, '.temp/goal/task-priority');
-  const log = join(directory, 'check.log');
-  const oldTask = process.env.GOAL_TASK_ID;
-  const oldAttempt = process.env.GOAL_ATTEMPT;
-  const oldRegistry = process.env.GOAL_CHECK_REGISTRY;
-  const oldPriority = process.env.REMOTE_CHECK_PRIORITY;
-  const registry = join(directory, 'registry');
-  mkdirSync(registry);
-  process.env.GOAL_TASK_ID = randomUUID();
-  process.env.GOAL_ATTEMPT = '1';
-  process.env.GOAL_CHECK_REGISTRY = registry;
-  process.env.REMOTE_CHECK_PRIORITY = 'critical';
-  const errors: string[] = [];
-  const originalError = process.stderr.write.bind(process.stderr);
-  process.stderr.write = ((chunk: string | Uint8Array) => {
-    errors.push(String(chunk));
-    return true;
-  }) as typeof process.stderr.write;
-  try {
-    writeFileSync(file, 'urgent\n');
-    await expect(runWorkerCheck(command, directory, false, log)).rejects.toThrow(file);
-    rmSync(file);
-    for (let attempt = 0; attempt < 2; attempt++) {
-      writeFileSync(log, '');
-      expect(await withQuietAdmission(() => runWorkerCheck(command, directory, false, log))).toBe(0);
-      expect(readFileSync(log, 'utf8')).toContain('priority=normal');
-    }
-    expect(errors.join('').split(`${file} unavailable; using normal priority`).length - 1).toBe(1);
-  } finally {
-    process.stderr.write = originalError;
     if (oldTask === undefined) delete process.env.GOAL_TASK_ID;
     else process.env.GOAL_TASK_ID = oldTask;
     if (oldAttempt === undefined) delete process.env.GOAL_ATTEMPT;
@@ -3626,669 +3530,6 @@ test('memory wait heartbeats keep a queued check alive across successive bounded
     await command;
     restoreWorkerEnvironment(old);
   }
-});
-
-function reserveControllerProof(root: string, argv: string[]): ControllerProofBindingV1 {
-  if (!existsSync(join(root, '.git'))) {
-    writeFileSync(join(root, '.gitignore'), '.temp/\n');
-    writeFileSync(join(root, 'source.txt'), 'captured source\n');
-    git(root, 'init', '-b', 'worker');
-    git(root, 'config', 'user.email', 'worker-check@example.test');
-    git(root, 'config', 'user.name', 'Worker Check');
-    git(root, 'add', '.');
-    git(root, 'commit', '-m', 'fixture source');
-  }
-  const registry = join(root, '.temp/registry');
-  mkdirSync(registry, { recursive: true });
-  const binding: ControllerProofBindingV1 = {
-    version: 1,
-    token: randomUUID(),
-    checkId: randomUUID(),
-    goal: 'performance',
-    taskId: randomUUID(),
-    attempt: 4,
-    sourceCommit: git(root, 'rev-parse', 'HEAD'),
-    sourceTree: git(root, 'rev-parse', 'HEAD^{tree}'),
-    cwd: root,
-    argv,
-  };
-  writeAtomicJson(controllerProofReservationPath(registry, binding.token), { version: 1, state: 'reserved', binding });
-  return binding;
-}
-
-test('controller proof execution derivation admits only the selected saved wrapper syntax and preserves plain argv', () => {
-  const binding = reserveControllerProof(overloadFixture(), [
-    'bun',
-    'scripts/worker-check.ts',
-    '--local',
-    '--',
-    'bun',
-    'test',
-    'tests/once.test.ts',
-  ]);
-  const execution = controllerProofExecutionArgv(binding);
-  expect(execution).toEqual(['--local', '--', 'bun', 'test', 'tests/once.test.ts']);
-  execution.push('changed.test.ts');
-  expect(binding.argv).toEqual([
-    'bun',
-    'scripts/worker-check.ts',
-    '--local',
-    '--',
-    'bun',
-    'test',
-    'tests/once.test.ts',
-  ]);
-  for (const argv of [
-    ['bun', 'test', 'tests/once.test.ts'],
-    ['bun', '-e', "console.log('scripts/worker-check.ts')", 'scripts/worker-check.ts'],
-    ['bun', '--cwd', 'services/kernel', '-e', "console.log('scripts/worker-check.ts')"],
-    ['bun', 'test', 'tests/worker-check.ts.test.ts'],
-    ['bun', 'run', '--cwd', 'services/kernel', 'check', 'test/once.test.ts'],
-    ['--local', process.execPath, '-e', 'process.exit(0)', '', '$literal; `text`'],
-  ]) {
-    const actual = controllerProofExecutionArgv({ ...binding, argv });
-    expect(actual).toEqual(argv);
-    expect(actual).not.toBe(argv);
-  }
-  for (const argv of [
-    ...[
-      './scripts/worker-check.ts',
-      '/foreign/scripts/worker-check.ts',
-      'scripts/../scripts/worker-check.ts',
-      'foreign/worker-check.ts',
-    ].map((path) => ['bun', path, ...binding.argv.slice(2)]),
-    ['bun', 'run', ...binding.argv.slice(1)],
-    ['env', ...binding.argv],
-    ['sh', '-c', binding.argv.join(' ')],
-    ['bun', 'alias.ts', ...binding.argv.slice(2)],
-    ['bun', '"scripts/worker-check.ts"', ...binding.argv.slice(2)],
-    ['bun', 'scripts/worker-check.ts&&echo', '--', 'bun', 'test', 'tests/once.test.ts'],
-    ['bun', 'scripts/worker-check.ts', '--', 'bun', 'test', 'tests/once.test.ts'],
-    ['bun', 'scripts/worker-check.ts', '--local', '--returns', 'out', '--', 'bun', 'test', 'tests/once.test.ts'],
-    ['bun', 'scripts/worker-check.ts', '--local', 'bun', 'test', 'tests/once.test.ts'],
-    binding.argv.slice(0, 6),
-    [...binding.argv, '--timeout', '1000'],
-    [...binding.argv.slice(0, 6), '../escape.test.ts'],
-    [...binding.argv.slice(0, 6), '/absolute.test.ts'],
-    [...binding.argv.slice(0, 6), '*.test.ts'],
-    [...binding.argv.slice(0, 6), 'tests/once.test.ts; echo wrong'],
-    [...binding.argv.slice(0, 4), ...binding.argv],
-  ])
-    expect(() => controllerProofExecutionArgv({ ...binding, argv })).toThrow('unsupported controller proof wrapper');
-  expect(() => controllerProofExecutionArgv({ ...binding, attempt: 0 })).toThrow();
-});
-
-async function withControllerProofEnvironment(
-  binding: ControllerProofBindingV1,
-  work: () => Promise<void>,
-): Promise<void> {
-  const old = { ...process.env };
-  const cwd = process.cwd();
-  const keys = [
-    'GOAL_TASK_ID',
-    'GOAL_ATTEMPT',
-    'GOAL_CHECK_REGISTRY',
-    'REZICS_CHECK_MEMORY',
-    'REZICS_CHECK_SCOPE',
-    'KERNEL_CHECK_REMOTE',
-    'KERNEL_CHECK_ON_REMOTE',
-    'REZICS_CHECK_MEMORY_LEASE',
-  ];
-  try {
-    process.chdir(binding.cwd);
-    process.env.GOAL_TASK_ID = binding.taskId;
-    process.env.GOAL_ATTEMPT = String(binding.attempt);
-    process.env.GOAL_CHECK_REGISTRY = join(binding.cwd, '.temp/registry');
-    process.env.REZICS_CHECK_MEMORY = 'off';
-    process.env.REZICS_CHECK_SCOPE = 'off';
-    delete process.env.KERNEL_CHECK_REMOTE;
-    delete process.env.KERNEL_CHECK_ON_REMOTE;
-    delete process.env.REZICS_CHECK_MEMORY_LEASE;
-    await work();
-  } finally {
-    stopOwnedWorkerCheck(binding.checkId, binding.cwd);
-    process.chdir(cwd);
-    for (const key of keys) {
-      if (old[key] === undefined) delete process.env[key];
-      else process.env[key] = old[key];
-    }
-  }
-}
-
-test('controller proof exact API and CLI replay uses the preallocated logical UUID and executes original argv once', async () => {
-  const root = overloadFixture();
-  const counter = join(root, '.temp/counter');
-  const binding = reserveControllerProof(root, [
-    '--local',
-    process.execPath,
-    '-e',
-    `require('node:fs').appendFileSync(${JSON.stringify(counter)},JSON.stringify(process.argv.slice(1))+'\\n')`,
-    '',
-    'two words',
-    '$literal; `text`',
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    const first = await startControllerWorkerCheck(binding);
-    expect(first).toMatchObject({ version: 1, outcome: 'started', binding });
-    expect(await waitWorkerCheck(binding.checkId, root, 5_000)).toBe(0);
-    const before = readWorkerCheckRecord(binding.checkId, root);
-    const replay = await startControllerWorkerCheck(binding);
-    expect(replay).toMatchObject({ outcome: 'replayed', binding });
-    expect(replay).toHaveProperty('resultPath', join(root, '.temp/goal/checks/results', binding.checkId + '.json'));
-    const cli = spawnSync(
-      process.execPath,
-      [join(repository, 'scripts/worker-check.ts'), '--controller-proof', binding.token, '--', ...binding.argv],
-      { cwd: root, env: process.env, encoding: 'utf8', timeout: 5_000 },
-    );
-    expect(cli.status, cli.stderr).toBe(0);
-    expect(JSON.parse(cli.stdout)).toMatchObject({ outcome: 'replayed', binding });
-    expect(readWorkerCheckRecord(binding.checkId, root).physicalRunId).toBe(before.physicalRunId);
-    expect(readFileSync(counter, 'utf8').trim().split('\n')).toEqual([
-      JSON.stringify(['', 'two words', '$literal; `text`']),
-    ]);
-    const registration = JSON.parse(
-      readFileSync(registrationPath(process.env.GOAL_CHECK_REGISTRY!, binding.checkId, before.physicalRunId!), 'utf8'),
-    );
-    expect(validControllerProofRegistration(registration, binding)).toBe(true);
-    for (const changed of [
-      { ...registration, checkId: randomUUID() },
-      { ...registration, physicalRunId: randomUUID() },
-      { ...registration, runnerHost: 'other-host' },
-      { ...registration, ownership: { taskId: binding.taskId, attempt: binding.attempt + 1 } },
-      { ...registration, runnerIdentity: { ...registration.runnerIdentity, start: '0' } },
-      { ...registration, controllerProof: { ...binding, goal: 'web' } },
-      { ...registration, extra: true },
-      { ...registration, controllerProof: undefined },
-    ])
-      expect(validControllerProofRegistration(changed, binding)).toBe(false);
-  });
-});
-
-test('controller proof concurrent exact starts cannot create a duplicate physical incarnation', async () => {
-  const root = overloadFixture();
-  const marker = join(root, '.temp/once');
-  const binding = reserveControllerProof(root, [
-    '--local',
-    process.execPath,
-    '-e',
-    `require('node:fs').appendFileSync(${JSON.stringify(marker)},'x')`,
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    const answers = await Promise.all([startControllerWorkerCheck(binding), startControllerWorkerCheck(binding)]);
-    expect(answers.filter((answer) => answer.outcome === 'started')).toHaveLength(1);
-    expect(answers.every((answer) => ['started', 'replayed', 'unavailable'].includes(answer.outcome))).toBe(true);
-    expect(await waitWorkerCheck(binding.checkId, root, 5_000)).toBe(0);
-    expect(readFileSync(marker, 'utf8')).toBe('x');
-  });
-});
-
-test('controller proof source, argv, cwd, task, attempt, Goal and logical ID mismatches are durable pre-intent refusals', async () => {
-  const root = overloadFixture();
-  const mutations: Array<(binding: ControllerProofBindingV1) => ControllerProofBindingV1> = [
-    (binding) => ({ ...binding, sourceCommit: '0'.repeat(40) }),
-    (binding) => ({ ...binding, sourceTree: '0'.repeat(40) }),
-    (binding) => ({ ...binding, argv: [...binding.argv, 'changed'] }),
-    (binding) => ({ ...binding, cwd: repository }),
-    (binding) => ({ ...binding, taskId: randomUUID() }),
-    (binding) => ({ ...binding, attempt: binding.attempt + 1 }),
-    (binding) => ({ ...binding, goal: 'web' }),
-    (binding) => ({ ...binding, checkId: randomUUID() }),
-  ];
-  for (const mutate of mutations) {
-    const binding = reserveControllerProof(root, ['--local', process.execPath, '-e', 'process.exit(99)']);
-    await withControllerProofEnvironment(binding, async () => {
-      expect(await startControllerWorkerCheck(mutate(binding))).toMatchObject({
-        outcome: 'refused-never-started',
-        binding,
-      });
-      expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'refused-never-started', binding });
-      const state = JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'));
-      expect(state).toMatchObject({ phase: 'refused', physical: [], binding });
-      expect(existsSync(join(root, '.temp/goal/checks/results', binding.checkId + '.json'))).toBe(false);
-    });
-  }
-});
-
-test('controller proof validates actual HEAD, tracked contents and initiating ownership rather than caller metadata', async () => {
-  const root = overloadFixture();
-  for (const fault of ['tracked', 'hidden-tracked', 'staged', 'head', 'tree', 'task', 'attempt', 'cwd']) {
-    const binding = reserveControllerProof(root, ['--local', process.execPath, '-e', 'process.exit(99)']);
-    await withControllerProofEnvironment(binding, async () => {
-      const reservation = controllerProofReservationPath(process.env.GOAL_CHECK_REGISTRY!, binding.token);
-      if (fault === 'tracked' || fault === 'hidden-tracked' || fault === 'staged') {
-        if (fault === 'hidden-tracked') git(root, 'update-index', '--assume-unchanged', 'source.txt');
-        writeFileSync(join(root, 'source.txt'), 'changed source\n');
-        if (fault === 'staged') git(root, 'add', 'source.txt');
-      } else if (fault === 'head' || fault === 'tree') {
-        const changed = { ...binding, [fault === 'head' ? 'sourceCommit' : 'sourceTree']: '0'.repeat(40) };
-        writeAtomicJson(reservation, { version: 1, state: 'reserved', binding: changed });
-        expect(await startControllerWorkerCheck(changed)).toHaveProperty('outcome', 'refused-never-started');
-        return;
-      } else if (fault === 'task') process.env.GOAL_TASK_ID = randomUUID();
-      else if (fault === 'attempt') process.env.GOAL_ATTEMPT = String(binding.attempt + 1);
-      else process.chdir(repository);
-      try {
-        expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'refused-never-started');
-      } finally {
-        if (fault === 'hidden-tracked') git(root, 'update-index', '--no-assume-unchanged', 'source.txt');
-        if (['tracked', 'hidden-tracked', 'staged'].includes(fault))
-          git(root, 'restore', '--staged', '--worktree', 'source.txt');
-        process.chdir(root);
-      }
-    });
-  }
-});
-
-test('controller proof revoked pre-intent reservations stay refused, while absent or changed tokens cannot borrow custody', async () => {
-  const root = overloadFixture();
-  const binding = reserveControllerProof(root, ['--local', process.execPath, '-e', 'process.exit(99)']);
-  await withControllerProofEnvironment(binding, async () => {
-    const path = controllerProofReservationPath(process.env.GOAL_CHECK_REGISTRY!, binding.token);
-    writeAtomicJson(path, { version: 1, state: 'revoked', binding });
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'refused-never-started');
-    writeAtomicJson(path, { version: 1, state: 'reserved', binding });
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'refused-never-started');
-    expect(await startControllerWorkerCheck({ ...binding, token: randomUUID() })).toMatchObject({
-      outcome: 'unavailable',
-      custody: 'unknown',
-    });
-    rmSync(path);
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-  });
-});
-
-test('controller proof post-intent input changes and missing registration, result or registry retain unknown custody', async () => {
-  const root = overloadFixture();
-  const marker = join(root, '.temp/once');
-  const binding = reserveControllerProof(root, [
-    '--local',
-    process.execPath,
-    '-e',
-    `require('node:fs').appendFileSync(${JSON.stringify(marker)},'x')`,
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    expect(await waitWorkerCheck(binding.checkId, root, 5_000)).toBe(0);
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    for (const changed of [
-      { ...binding, argv: [...binding.argv, 'changed'] },
-      { ...binding, sourceCommit: '0'.repeat(40) },
-      { ...binding, goal: 'web' },
-    ]) {
-      expect(await startControllerWorkerCheck(changed)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    }
-    writeFileSync(join(root, 'source.txt'), 'changed after native intent\n');
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    git(root, 'restore', 'source.txt');
-    const reservation = controllerProofReservationPath(process.env.GOAL_CHECK_REGISTRY!, binding.token);
-    const reused = { ...binding, checkId: randomUUID() };
-    await withCheckFence(root, binding.checkId, () =>
-      writeAtomicJson(reservation, { version: 1, state: 'reserved', binding: reused }),
-    );
-    expect(await startControllerWorkerCheck(reused)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    expect(existsSync(join(root, '.temp/goal/checks/results', reused.checkId + '.json'))).toBe(false);
-    writeAtomicJson(reservation, { version: 1, state: 'reserved', binding });
-    rmSync(registrationPath(process.env.GOAL_CHECK_REGISTRY!, binding.checkId, record.physicalRunId!));
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    rmSync(join(root, '.temp/goal/checks/results', binding.checkId + '.json'));
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    rmSync(process.env.GOAL_CHECK_REGISTRY!, { recursive: true });
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    mkdirSync(process.env.GOAL_CHECK_REGISTRY!);
-    writeAtomicJson(reservation, { version: 1, state: 'reserved', binding });
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    expect(readFileSync(marker, 'utf8')).toBe('x');
-  });
-});
-
-test('controller proof watchdog physical reruns preserve the same token, logical UUID, source and original argv', async () => {
-  const root = recoveryFixture();
-  const marker = join(root, '.temp/runs');
-  const binding = reserveControllerProof(root, [
-    '--local',
-    process.execPath,
-    '-e',
-    `const fs=require('node:fs');if(fs.existsSync(${JSON.stringify(marker)})){fs.appendFileSync(${JSON.stringify(marker)},'x');process.exit(0)};fs.writeFileSync(${JSON.stringify(marker)},'x');setInterval(()=>{},1000)`,
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    await untilRecorded(() => existsSync(marker));
-    const first = readWorkerCheckRecord(binding.checkId, root);
-    const stale = new Date(Date.now() - 100);
-    utimesSync(join(root, first.log), stale, stale);
-    expect(await waitWorkerCheck(binding.checkId, root, 10_000, { stallMs: 100, rerunStallMs: 2_000, pollMs: 5 })).toBe(
-      0,
-    );
-    const next = readWorkerCheckRecord(binding.checkId, root);
-    expect(next).toMatchObject({ controllerProof: binding, id: binding.checkId, argv: binding.argv, reruns: 1 });
-    expect(next.physicalRunId).not.toBe(first.physicalRunId);
-    expect(readWorkerCheckHistory(binding.checkId, first.physicalRunId!, root)).toMatchObject({
-      controllerProof: binding,
-      argv: binding.argv,
-    });
-    expect(readWorkerCheckHistory(binding.checkId, next.physicalRunId!, root)).toMatchObject({
-      controllerProof: binding,
-      argv: binding.argv,
-    });
-    const state = JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'));
-    expect(state).toMatchObject({ phase: 'intent', binding });
-    expect(state.physical.map((run: { physicalRunId: string }) => run.physicalRunId)).toEqual([
-      first.physicalRunId,
-      next.physicalRunId,
-    ]);
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'replayed');
-    expect(readFileSync(marker, 'utf8')).toBe('xx');
-  });
-});
-
-test('controller proof overload subset keeps original argv and distinct physical command histories', async () => {
-  const root = overloadFixture();
-  const healthy = join(root, '.temp/healthy');
-  const failed = join(root, '.temp/failed');
-  writeFileSync(
-    join(root, 'healthy.test.ts'),
-    `import {test} from 'bun:test';
-import {appendFileSync} from 'node:fs';
-test('healthy',()=>appendFileSync(${JSON.stringify(healthy)},'x'));`,
-  );
-  writeFileSync(
-    join(root, 'overloaded.test.ts'),
-    `import {test} from 'bun:test';
-import {existsSync,appendFileSync} from 'node:fs';
-test('transient',()=>{const first=!existsSync(${JSON.stringify(failed)});appendFileSync(${JSON.stringify(failed)},'x');if(first)throw new Error('HTTP 503 deadline_exceeded')});`,
-  );
-  const binding = reserveControllerProof(root, ['--local', 'bun', 'test', 'healthy.test.ts', 'overloaded.test.ts']);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    expect(await waitWorkerCheck(binding.checkId, root, 10_000)).toBe(0);
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    const state = JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'));
-    const firstId: string = state.physical[0].physicalRunId;
-    expect(state.physical).toHaveLength(2);
-    expect(record).toMatchObject({
-      controllerProof: binding,
-      argv: binding.argv,
-      reruns: 1,
-      physicalArgv: ['--local', 'bun', 'test', 'overloaded.test.ts'],
-    });
-    expect(readWorkerCheckHistory(binding.checkId, firstId, root)).toMatchObject({
-      controllerProof: binding,
-      argv: binding.argv,
-      exitCode: 1,
-    });
-    expect(readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root)).toMatchObject({
-      controllerProof: binding,
-      argv: ['--local', 'bun', 'test', 'overloaded.test.ts'],
-      exitCode: 0,
-    });
-    expect(readFileSync(healthy, 'utf8')).toBe('x');
-    expect(readFileSync(failed, 'utf8')).toBe('xx');
-    expect(await startControllerWorkerCheck({ ...binding, argv: record.physicalArgv! })).toMatchObject({
-      outcome: 'unavailable',
-      custody: 'unknown',
-    });
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'replayed');
-  });
-});
-
-test('controller proof lost durable intent cannot use an old cleanup receipt to claim never-started refusal', async () => {
-  const root = recoveryFixture();
-  const binding = reserveControllerProof(root, ['--local', process.execPath, '-e', 'process.exit(0)']);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    expect(await waitWorkerCheck(binding.checkId, root, 5_000)).toBe(0);
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    writeAtomicJson(
-      join(root, '.temp/goal/checks/custody/receipts', `${binding.checkId}.${record.physicalRunId}.json`),
-      {
-        version: 1,
-        checkId: binding.checkId,
-        physicalRunId: record.physicalRunId,
-        disposition: 'stopped',
-        localTerminal: true,
-        remoteTerminal: null,
-        resultTerminal: true,
-      },
-    );
-    rmSync(controllerProofStatePath(root, binding.checkId));
-    rmSync(join(root, '.temp/goal/checks/results', binding.checkId + '.json'));
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-  });
-});
-
-test('controller proof CLI rejects malformed tokens and missing separators without starting a command', () => {
-  const root = overloadFixture();
-  const marker = join(root, 'must-not-run');
-  for (const args of [
-    [
-      '--controller-proof',
-      '../token',
-      '--',
-      process.execPath,
-      '-e',
-      `require('node:fs').writeFileSync(${JSON.stringify(marker)},'x')`,
-    ],
-    ['--controller-proof', randomUUID(), process.execPath, '-e', 'process.exit(99)'],
-    ['--controller-proof', randomUUID(), '--'],
-  ]) {
-    const result = spawnSync(process.execPath, [join(repository, 'scripts/worker-check.ts'), ...args], {
-      cwd: root,
-      encoding: 'utf8',
-      timeout: 5_000,
-    });
-    expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('--controller-proof requires');
-    expect(existsSync(marker)).toBe(false);
-  }
-});
-
-test('A bound proof whose owned setup fails before command launch retains the exact failure and publishes only positively established immutable physical terminal custody', async () => {
-  const root = overloadFixture();
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ packageManager: 'bun@fixture-missing-pin' }));
-  const marker = join(root, '.temp/must-not-run');
-  const binding = reserveControllerProof(root, [
-    '--local',
-    'bun',
-    '-e',
-    `require('node:fs').writeFileSync(${JSON.stringify(marker)},'wrong')`,
-  ]);
-  let diagnostic = '';
-  try {
-    resolveRepositoryBun(['bun'], root);
-  } catch (error) {
-    diagnostic = (error as Error).message;
-  }
-  expect(diagnostic).toContain('ENOENT');
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'started', binding });
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    expect(record).toMatchObject({ status: 'finished', exitCode: 1, argv: binding.argv, controllerProof: binding });
-    expect(readFileSync(join(root, record.log), 'utf8')).toBe(diagnostic + '\n');
-    expect(existsSync(marker)).toBe(false);
-    expect(sameProcess(record.runnerIdentity!)).toBe(false);
-    expect(processGroupMembers(record.runnerIdentity!.group)).toEqual([]);
-    const history = readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root);
-    expect(history).toMatchObject({
-      status: 'finished',
-      exitCode: 1,
-      remoteExpected: false,
-      terminalProof: { local: true, remote: null, resultKnown: true },
-    });
-    expect(history?.terminalHistory).toHaveLength(1);
-    expect(readWorkerCheckCleanupHistory(binding.checkId, record.physicalRunId!, root)).toHaveLength(1);
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'replayed', binding });
-    expect(readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root)).toEqual(history);
-    const state = JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'));
-    expect(state).toMatchObject({ phase: 'intent', binding });
-    expect(state.physical).toEqual([{ physicalRunId: record.physicalRunId, argv: binding.argv }]);
-  });
-});
-
-test('a setup failure with lost registered physical custody remains unknown rather than becoming a never-started refusal', async () => {
-  const root = overloadFixture();
-  writeFileSync(join(root, 'package.json'), JSON.stringify({ packageManager: 'bun@fixture-missing-pin' }));
-  const binding = reserveControllerProof(root, ['--local', 'bun', 'test', 'unreached.test.ts']);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    const history = readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root);
-    const receipts = readWorkerCheckCleanupHistory(binding.checkId, record.physicalRunId!, root);
-    const log = readFileSync(join(root, record.log), 'utf8');
-    rmSync(registrationPath(process.env.GOAL_CHECK_REGISTRY!, binding.checkId, record.physicalRunId!));
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'unavailable', custody: 'unknown' });
-    expect(readWorkerCheckRecord(binding.checkId, root)).toEqual(record);
-    expect(readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root)).toEqual(history);
-    expect(readWorkerCheckCleanupHistory(binding.checkId, record.physicalRunId!, root)).toEqual(receipts);
-    expect(readFileSync(join(root, record.log), 'utf8')).toBe(log);
-  });
-});
-
-test('Exact saved repository wrapped originals execute once through the admitted logical invocation without changing original argv or minting a nested check', async () => {
-  const root = overloadFixture();
-  mkdirSync(join(root, 'scripts'));
-  writeFileSync(join(root, 'scripts/worker-check.ts'), "throw new Error('a nested wrapper must never execute');\n");
-  const counter = join(root, '.temp/counter');
-  writeFileSync(
-    join(root, 'once.test.ts'),
-    `import {test,expect} from 'bun:test';
-test('once',()=>{expect(process.env.REZICS_CHECK_LOCAL_ONLY).toBe('1');require('node:fs').appendFileSync(${JSON.stringify(counter)},'x')});`,
-  );
-  const binding = reserveControllerProof(root, [
-    'bun',
-    'scripts/worker-check.ts',
-    '--local',
-    '--',
-    'bun',
-    'test',
-    'once.test.ts',
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'started', binding });
-    expect(await waitWorkerCheck(binding.checkId, root, 5_000)).toBe(0);
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    expect(record).toMatchObject({ id: binding.checkId, argv: binding.argv, controllerProof: binding });
-    expect(record.physicalArgv).toBeUndefined();
-    expect(readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root)?.argv).toEqual([...binding.argv]);
-    expect(readdirSync(join(root, '.temp/goal/checks/results'))).toEqual([binding.checkId + '.json']);
-    const registration = JSON.parse(
-      readFileSync(registrationPath(process.env.GOAL_CHECK_REGISTRY!, binding.checkId, record.physicalRunId!), 'utf8'),
-    );
-    expect(registration.controllerProof).toEqual(binding);
-    expect(validControllerProofRegistration(registration, binding)).toBe(true);
-    expect(await startControllerWorkerCheck(binding)).toMatchObject({ outcome: 'replayed', binding });
-    expect(readWorkerCheckRecord(binding.checkId, root).physicalRunId).toBe(record.physicalRunId);
-    expect(readFileSync(counter, 'utf8')).toBe('x');
-    expect(JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8')).physical).toEqual([
-      { physicalRunId: record.physicalRunId, argv: binding.argv },
-    ]);
-  });
-});
-
-test('saved wrapper overload reruns derive the physical subset while replay retains the raw original', async () => {
-  const root = overloadFixture();
-  mkdirSync(join(root, 'scripts'));
-  writeFileSync(join(root, 'scripts/worker-check.ts'), "throw new Error('nested wrapper');\n");
-  const healthy = join(root, '.temp/healthy');
-  const transient = join(root, '.temp/transient');
-  writeFileSync(
-    join(root, 'healthy.test.ts'),
-    `import {test} from 'bun:test';
-test('healthy',()=>require('node:fs').appendFileSync(${JSON.stringify(healthy)},'x'));`,
-  );
-  writeFileSync(
-    join(root, 'transient.test.ts'),
-    `import {test} from 'bun:test';
-test('transient',()=>{const fs=require('node:fs');const first=!fs.existsSync(${JSON.stringify(transient)});fs.appendFileSync(${JSON.stringify(transient)},'x');if(first)throw new Error('HTTP 503 overloaded')});`,
-  );
-  const binding = reserveControllerProof(root, [
-    'bun',
-    'scripts/worker-check.ts',
-    '--local',
-    '--',
-    'bun',
-    'test',
-    'healthy.test.ts',
-    'transient.test.ts',
-  ]);
-  await withControllerProofEnvironment(binding, async () => {
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'started');
-    expect(await waitWorkerCheck(binding.checkId, root, 10_000)).toBe(0);
-    const record = readWorkerCheckRecord(binding.checkId, root);
-    expect(record).toMatchObject({
-      argv: binding.argv,
-      controllerProof: binding,
-      reruns: 1,
-      physicalArgv: ['--local', '--', 'bun', 'test', 'transient.test.ts'],
-    });
-    const state = JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'));
-    expect(state.physical).toHaveLength(2);
-    expect(state.physical[0].argv).toEqual(binding.argv);
-    expect(readWorkerCheckHistory(binding.checkId, record.physicalRunId!, root)?.argv).toEqual(record.physicalArgv);
-    expect(readFileSync(healthy, 'utf8')).toBe('x');
-    expect(readFileSync(transient, 'utf8')).toBe('xx');
-    expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'replayed');
-    expect(await startControllerWorkerCheck({ ...binding, argv: record.physicalArgv! })).toMatchObject({
-      outcome: 'unavailable',
-      custody: 'unknown',
-    });
-  });
-});
-
-test('unsupported wrapper originals and untracked wrapper sources are refused before physical intent', async () => {
-  for (const argv of [
-    ['bun', './scripts/worker-check.ts', '--local', '--', 'bun', 'test', 'once.test.ts'],
-    ['bun', 'scripts/worker-check.ts', '--', 'bun', 'test', 'once.test.ts'],
-    ['bun', 'scripts/worker-check.ts', '--local', '--', 'bun', 'test', 'once.test.ts'],
-  ]) {
-    const root = overloadFixture();
-    const binding = reserveControllerProof(root, argv);
-    await withControllerProofEnvironment(binding, async () => {
-      expect(await startControllerWorkerCheck(binding)).toHaveProperty('outcome', 'refused-never-started');
-      expect(JSON.parse(readFileSync(controllerProofStatePath(root, binding.checkId), 'utf8'))).toMatchObject({
-        phase: 'refused',
-        physical: [],
-      });
-      expect(existsSync(join(root, '.temp/goal/checks/results', binding.checkId + '.json'))).toBe(false);
-    });
-  }
-});
-
-test('fixed lifecycle argv preserves its original binding and cannot start through an unbound producer', async () => {
-  const { encodeLifecycleSpec, LIFECYCLE_CHILD } = await import('./check-lifecycle-child.ts');
-  const root = workerDirectory('rezics-worker-lifecycle-');
-  const fields = {
-    version: 1 as const,
-    token: randomUUID(),
-    checkId: randomUUID(),
-    goal: 'performance',
-    taskId: randomUUID(),
-    attempt: 1,
-    sourceCommit: 'a'.repeat(40),
-    sourceTree: 'b'.repeat(40),
-    cwd: root,
-  };
-  const spec = {
-    version: 1 as const,
-    checkId: fields.checkId,
-    taskId: fields.taskId,
-    attempt: fields.attempt,
-    sourceCommit: fields.sourceCommit,
-    sourceTree: fields.sourceTree,
-    nonce: 'c'.repeat(64),
-    exitCode: 7 as const,
-    lifetimeMs: 1_000,
-    runtime: { packageManager: 'bun@fixture', version: Bun.version, revision: Bun.revision },
-    childSha256: 'd'.repeat(64),
-  };
-  const binding: ControllerProofBindingV1 = {
-    ...fields,
-    argv: ['bun', LIFECYCLE_CHILD, '--probe', encodeLifecycleSpec(spec)],
-  };
-  expect(controllerProofExecutionArgv(binding)).toEqual(binding.argv);
-  expect(await needsStack(binding.argv, root)).toBe(true);
-  await expect(runWorkerCheck(binding.argv, root)).rejects.toThrow('controller-bound admission required');
-  expect(existsSync(join(root, '.temp/goal/checks/custody/remote'))).toBe(false);
-  expect(existsSync(join(root, '.temp/goal/checks/lifecycle'))).toBe(false);
 });
 
 test('a failed wrapper retains rejected producer bytes and manifest when the publication receipt is missing', async () => {
