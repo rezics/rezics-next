@@ -50,6 +50,9 @@ function project(realmId: string, row: NativeDiscussion) {
     title: row.title,
     ...(row.firstPost.availability === 'available' && row.question === true ? { question: true as const } : {}),
     authorId: row.authorId,
+    ...(row.firstPost.availability === 'available' && row.publishedByDelegate === true
+      ? { publishedByDelegate: true as const }
+      : {}),
     createdAt: row.createdAt,
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
   };

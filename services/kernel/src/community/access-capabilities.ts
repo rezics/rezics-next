@@ -6,3 +6,4 @@ export {
   type RealmClaimApprovalResult,
 } from './realm-claim-approval.ts';
 export { realmReadEligibility } from './realm.ts';
+export { realmParticipationAnchor } from './participation.ts';

@@ -2,6 +2,9 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { AUTH_MANAGEMENT_CLIENT_ID, AUTH_MANAGEMENT_SCOPES } from '@rezics/auth-contract';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
+import { setFixtureAccountState } from '../support/native-suspension-driver.ts';
+import { revokePublishingGrant } from '../../src/access/publishing-grants.ts';
+import { publishingFixture } from './publishing-fixture.ts';
 await import('reylo/register');
 const { cookies, nativeFixture, password, issuer } = await import('./native-account-bindings-fixture.ts');
 
@@ -198,3 +201,50 @@ test('serves a bounded viewer-bound roster, observes current actions and keeps c
   expect(removed.members.items.some((row: any) => row.accountId === target.accountId)).toBe(false);
   expect(removed.members.items.find((row: any) => row.accountId === owner.accountId).actions.remove).toBe('last-owner');
 }, 120000);
+
+test('a publishing invitation follows exactly one live organization role, including after removal', async () => {
+  const publishing = await publishingFixture(f);
+  const owner = await person('publisher_org_owner');
+  const member = await person('publisher_org_member');
+  const organizationId = newId(0x9431);
+  const held = await f.bindings.internalLifecycle.reserveCoordination({
+    accountId: owner.accountId,
+    relatedAccountId: organizationId,
+    purpose: 'membership',
+    key: key(),
+  });
+  await f.bindings.internalLifecycle.createOrganization({
+    organizationId,
+    ownerAccountId: owner.accountId,
+    ownerReservationId: held.value.reservationId,
+    key: key(),
+  });
+  const reservationId = await add(owner, member, organizationId, 'member');
+  const author = await person('publisher_org_author');
+  const grant = await publishing.issue(author.accountId, {
+    recipient: { kind: 'organization', id: organizationId, role: 'member' },
+  });
+  await expect(publishing.read(owner.accountId, grant)).rejects.toThrow();
+  expect((await publishing.read(member.accountId, grant)).status).toBe('active');
+  await f.bindings.lifecycle.setMembership(await context(owner), {
+    organizationId,
+    memberAccountId: member.accountId,
+    reservationId,
+    role: null,
+    key: key(),
+  });
+  await expect(publishing.read(member.accountId, grant)).rejects.toThrow();
+  expect((await publishing.read(author.accountId, grant)).status).toBe('active');
+}, 60_000);
+
+test('an owner can withdraw publishing permission while the contributor is suspended', async () => {
+  const publishing = await publishingFixture(f);
+  const author = await f.person('publisher_desk');
+  const editor = await f.person('publisher_editor');
+  const grant = await publishing.issue(author.accountId, { recipient: { kind: 'account', id: editor.accountId } });
+  await setFixtureAccountState(pool, editor.accountId, 'suspended');
+  expect((await publishing.read(author.accountId, grant)).status).toBe('active');
+  await revokePublishingGrant(publishing.dependencies, await publishing.as(author.accountId), { ...grant, key: key() });
+  await setFixtureAccountState(pool, editor.accountId, 'active');
+  expect((await publishing.read(editor.accountId, grant)).status).toBe('revoked');
+}, 60_000);

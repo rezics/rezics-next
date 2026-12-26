@@ -178,6 +178,9 @@ export declare function ACCESS_EVENTS(): {
         role: Type.TString;
         valid: Type.TString;
     }>;
+    readonly 'com.rezics.access.assignment.claim.v1': Type.TObject<{
+        requestedBy: Type.TString;
+    }>;
     readonly 'com.rezics.access.assignment.create.v1': Type.TObject<{
         requestedBy: Type.TString;
     }>;

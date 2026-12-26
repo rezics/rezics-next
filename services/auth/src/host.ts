@@ -22,6 +22,8 @@ import {
   AUTH_PAGE_OPERATION_CLIENT_ID,
   AUTH_PAGE_OPERATION_SCOPES,
   PLATFORM_ADMIN_PROFILE,
+  PUBLISHER_CLIENT_ID,
+  PUBLISHER_SCOPES,
   AUTH_READING_PREVIEW_CLIENT_ID,
   AUTH_READING_PREVIEW_SCOPES,
   credentialEffectNotAppliedStatuses,
@@ -447,6 +449,13 @@ export async function createAuthHost<Context = WorkflowContext>(options: AuthHos
               });
               assertNotStopping();
             }
+            await auth.internal.registerClient({
+              clientId: PUBLISHER_CLIENT_ID,
+              firstParty: true,
+              scopes: [...PUBLISHER_SCOPES],
+              mode: 'create-or-match',
+            });
+            assertNotStopping();
             await auth.internal.registerClient(authManagementClient);
             assertNotStopping();
             if (options.trustedAccess.platformAdmin) {

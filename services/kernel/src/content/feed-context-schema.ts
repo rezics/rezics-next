@@ -67,6 +67,7 @@ const parent = t.Union([
       id: uuid,
       revisionId: uuid,
       createdAt: t.String({ format: 'date-time' }),
+      publishedByDelegate: t.Optional(t.Literal(true)),
       author: t.Union([parentAuthor, t.Null()]),
       excerpt: t.Union([t.String({ maxLength: 160 }), t.Null()]),
       language: t.Union([t.String({ maxLength: 256 }), t.Null()]),

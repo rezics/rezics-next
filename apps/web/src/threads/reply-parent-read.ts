@@ -18,6 +18,7 @@ export type ReplyParentResult =
       licence: string;
       revisionId?: string;
       author?: PageAuthor;
+      publishedByDelegate?: true;
     };
 
 export function validateReplyParentInput(input: unknown): ReplyParentInput {
@@ -129,6 +130,7 @@ export async function loadReplyParent(
       licence: post.licence,
       ...(post.revisionId ? { revisionId: post.revisionId } : {}),
       ...(author ? { author } : {}),
+      ...(post.publishedByDelegate === true ? { publishedByDelegate: true as const } : {}),
     };
   } catch {
     return { state: 'unavailable' };

@@ -1,4 +1,5 @@
 import { AgentError, agentTopics, rezicsAgent, type Guide, type RezicsAgentOptions } from '@rezics/client/agent';
+import { createPublishingTokenProvider } from '@rezics/client/automation';
 import manifest from '../../apps/web/public/agents/index.json';
 import { errorText, run, session } from './stdio.ts';
 
@@ -29,6 +30,10 @@ function optionsFromEnvironment(): RezicsAgentOptions {
     REZICS_AGENT_ACCESS: access = 'read',
     REZICS_AGENT_ALLOW_DISCARD: discard,
     REZICS_AGENT_TOPICS: groups,
+    REZICS_AGENT_PUBLISHING_AS: selection,
+    REZICS_AGENT_PUBLISHER_KEY_FILE: accountKeyPath,
+    REZICS_AUTH_ORIGIN: authOrigin,
+    REZICS_ISSUER_ORIGIN: issuerOrigin,
   } = process.env;
   if (access !== 'read' && access !== 'draft' && access !== 'publish')
     throw new AgentError('Choose read, draft or publish access.');
@@ -37,13 +42,38 @@ function optionsFromEnvironment(): RezicsAgentOptions {
     if (!topic) throw new AgentError('Unknown tool topic. Choose from ' + agentTopics.join(', ') + '.');
     return topic;
   });
+  const [author, grantId, ...rest] = selection?.split('.') ?? [];
+  if (selection !== undefined && (!author || !grantId || rest.length || !accountId || author === accountId))
+    throw new AgentError('Choose an author and grant separate from the agent account.');
+  let credential: RezicsAgentOptions['token'] = token;
+  if (accountKeyPath !== undefined) {
+    if (
+      !accountKeyPath ||
+      token ||
+      !authOrigin ||
+      !accountId ||
+      !origin ||
+      !selection ||
+      (topics && (topics.length !== 1 || topics[0] !== 'publishing'))
+    )
+      throw new AgentError(
+        'Supply the publisher key, Auth and Kernel origins, account and grant for the publishing topic alone.',
+      );
+    const input = { accountKeyPath, account: accountId, authOrigin, ...(issuerOrigin ? { issuerOrigin } : {}) };
+    let provider: ReturnType<typeof createPublishingTokenProvider> | undefined;
+    credential = async () => {
+      provider ??= createPublishingTokenProvider(input);
+      return (await provider)();
+    };
+  }
   return {
     access,
+    ...(author && grantId ? { publishingAs: { accountId: author, grantId } } : {}),
     allowDiscard: discard === '1',
-    ...(topics ? { topics } : {}),
+    ...(accountKeyPath ? { topics: ['publishing'] as const } : topics ? { topics } : {}),
     ...(origin ? { origin } : {}),
     ...(accountId ? { accountId } : {}),
-    ...(token ? { token } : {}),
+    ...(credential ? { token: credential } : {}),
   };
 }
 

@@ -61,6 +61,7 @@ export function DiscussionRows({
         metadata={
           <>
             <Byline
+              publishedByDelegate={thread.publishedByDelegate}
               peers={page.authors}
               locale={locale}
               author={page.authors?.[thread.authorId]}

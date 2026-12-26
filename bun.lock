@@ -765,6 +765,16 @@
         "reylo": "0.13.0",
       },
     },
+    "services/bot": {
+      "name": "@rezics/bot",
+      "dependencies": {
+        "@rezics/client": "workspace:*",
+        "@rezics/document": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "1.5.0",
+      },
+    },
     "services/geo": {
       "name": "@rezics/geo",
       "version": "0.1.0",
@@ -1824,6 +1834,8 @@
     "@rezics/auth-contract": ["@rezics/auth-contract@workspace:packages/auth-contract"],
 
     "@rezics/auth-pages": ["@rezics/auth-pages@workspace:apps/auth"],
+
+    "@rezics/bot": ["@rezics/bot@workspace:services/bot"],
 
     "@rezics/bounds": ["@rezics/bounds@workspace:packages/bounds"],
 

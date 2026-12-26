@@ -1,3 +1,10 @@
+export type {
+  PublishingAction,
+  PublishingAs,
+  PublishingGrant,
+  PublishingGrantInput,
+  PublishingRecipient,
+} from './publishing.ts';
 export {
   VAULT_GATE,
   VAULT_GATE_ACTION,

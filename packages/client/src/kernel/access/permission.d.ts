@@ -73,6 +73,7 @@ export declare function authorizePreparedReadGate(handle: ReadDecisions, client:
 /** Internal evidence lifetime for separately anchored command proofs. This is
  * read from the opaque registry, never from caller-supplied authorization JSON.
  */
+export declare function hasPublishingPrincipal(evidence: unknown, accountId: string): boolean;
 export declare function permissionEvidenceDeadline(evidence: unknown): number | undefined;
 /** Exact native identity projection; reconstructed Actors and JSON have no entry. */
 export declare function permissionHistoryAccounts(evidence: unknown, actor: Actor, action: string, resource: Resource, page?: ResourcePage): readonly Readonly<{

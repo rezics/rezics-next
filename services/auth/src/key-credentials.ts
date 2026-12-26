@@ -1,4 +1,5 @@
-import { decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
+import { isPublisherKeyId, PUBLISHER_KEY_PREFIX } from '@rezics/auth-contract';
+import { calculateJwkThumbprint, decodeProtectedHeader, importJWK, jwtVerify } from 'jose';
 import type { JWK, JWTPayload } from 'jose';
 import type { Pool } from 'pg';
 
@@ -23,6 +24,11 @@ export async function publicCredential(jwk: JWK, kid: string): Promise<JWK> {
     throw new Error('Invalid credential');
   const publicJwk: JWK = { kty: 'EC', crv: 'P-256', x: jwk.x!, y: jwk.y!, kid, alg: 'ES256', use: 'sig' };
   await importJWK(publicJwk, 'ES256');
+  if (
+    kid.startsWith(PUBLISHER_KEY_PREFIX) &&
+    (!isPublisherKeyId(kid) || !kid.endsWith('-' + (await calculateJwkThumbprint(publicJwk))))
+  )
+    throw new Error('Invalid credential');
   return publicJwk;
 }
 
@@ -31,7 +37,7 @@ export async function verifyKeyAssertion(
   accountId: string,
   assertion: string,
   audience: string,
-): Promise<void> {
+): Promise<string> {
   let header;
   try {
     header = decodeProtectedHeader(assertion);
@@ -83,4 +89,5 @@ export async function verifyKeyAssertion(
       throw new InvalidKeyAssertion();
     throw error;
   }
+  return header.kid;
 }

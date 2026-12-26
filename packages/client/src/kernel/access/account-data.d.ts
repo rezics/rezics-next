@@ -8,7 +8,8 @@ export type { AccountLink, AccountPublicViews, AvatarSummary, DeletedPublicIdent
 type Queryable = Pick<Pool | PoolClient, 'query'>;
 type AccountRow = NonNullable<Awaited<ReturnType<typeof accountRead.run>>>;
 /** Private authoritative row, including lifecycle's fenced flag; never a public profile. */
-export type Account = Omit<AccountRow, 'minimumAuthnEpoch'> & {
+export type Account = Omit<AccountRow, 'minimumAuthnEpoch' | 'operatorVersion'> & {
+    operatorVersion?: string;
     minimumAuthnEpoch: bigint;
 };
 export type AccountKind = Account['kind'];

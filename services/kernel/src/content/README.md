@@ -2103,6 +2103,34 @@ Decision: mounted thread/post create and post revise commands evaluate the reque
 serializable command transaction before receipt lookup; released preparation checks remain useful for parent and
 container evidence but do not replace this current command-connection check.
 
+### Publishing for another account
+
+`thread.create` and `post.create` accept an optional `publishingAs` object containing `accountId` and
+`grantId`. Omit it to publish directly. These identifiers select a publishing grant. Access checks the
+authenticated executor, the named account, their current authority and the live grant for the requested
+action, publication place and any thread restriction. The executor retains their own credential, client
+scope, rate limit and receipt namespace. Both identities must be eligible to publish. A Realm requires
+current read and participation authority for each.
+
+Delegated creation supports published text discussions in Global or a public Realm. Content resolves a
+reply's place from its thread and checks the current discussion policy. The opening and every selected
+ancestor must be public, available and unrestricted. Fresh replies respect the thread's reply lock.
+Reviews, questions, polls, drafts, protected content, explicit Subject claims and uploads are outside the
+grant. A reply inherits its discussion's Subjects as usual. Content walks the validated document, including
+concealed blocks and embedded previews, to reject media even when the attachment list is empty.
+
+The selector participates in the command digest. Every retry requires current authority before receipt
+lookup, so revocation stops further creation and receipt replay. The named account remains the author
+and receives the ordinary resource owner roles. It can still edit and delete the work. Grant recipients
+gain no edit or deletion rights. Thread and Post creation events use the author for contribution lists,
+notifications, watches and account erasure. Their original transaction links the private command basis
+and receipt to the executor. The authorized grant reference stays in the private basis.
+
+Each Thread and Post retains its own immutable creation marker. Public author views expose
+`publishedByDelegate: true` only for delegated publication, including after an author edit or grant
+revocation. A direct reply to a delegated opening remains direct. Erased placeholders omit authorship.
+See [delegated publication coverage](../../test/content/delegated-publication.test.ts).
+
 ## Post revision provenance
 
 An ordinary discussion author can change the opening title in the existing `post.revise` command for a saved
@@ -4699,6 +4727,12 @@ Changing an interval advances the security episode, retiring stale preparations.
 interval change from overtaking its commit. No foreign checkout is held with the thread transaction and no
 application lock is introduced.
 
+Delegated creation applies this protocol separately to the executor and the author without moderator
+exemptions. Both tickets commit with the same revision. An admission failure recovers each outstanding
+permit independently. A successful delegated publication during slow mode advances both accounts'
+intervals, including for their subsequent direct posts. Each account's keyed activity follows that
+account's own erasure path.
+
 A rejected write leaves the key available for a corrected request only after its permit and target ticket
 are cancelled. Reusing that permit advances the generation. Activation and ticket claims require the matching
 generation and request digest, so a delayed attempt cannot activate or consume a replacement permit.
@@ -4721,6 +4755,10 @@ cannot be associated with an account after migration; they contain no identifier
 
 ### Cost: posting admission preparation
 
+- The permit and ticket bounds below apply once to direct creation and twice to delegated creation.
+  Delegation adds one current grant and a second account's Access evidence. The public reply check
+  selects one exact Thread and at most its opening and 32 ancestors by key. The policy and Realm or
+  Global lookup use the current place's own home.
 - Touches: one preflight authorization/receipt lookup, one fixed board Access explicit check, one board serializable
   reservation, one target-home ticket transaction and one board activation transaction. The legacy hash handoff
   adds at most one actor point read/update/delete. The normal command then uses its existing target-home Access,
@@ -4744,6 +4782,8 @@ cannot be associated with an account after migration; they contain no identifier
 
 ### Cost: post transaction and finalization
 
+- Direct writes use one ticket. Delegated writes use two tickets, each with the following finalization
+  bound and the same native revision witness.
 - Touches: the existing single-thread authorization, revision/post writes and command receipt/outbox, plus one
   local ticket update in the same thread-home transaction. Finalization reads that ticket/revision witness, then
   locks and updates one board mode, actor and permit row on a separate board checkout.

@@ -1,4 +1,5 @@
 import { OperatorChoice, OperatorName } from './operator-choice';
+import { PublisherKeys } from './publisher-keys';
 import { OperatedIdentity } from './operated-identity';
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -624,6 +625,9 @@ export function AutomatedAccountCreatePage({
                   <OperatorName operator={selectedOperator} personal={personal} />
                 </OperatedIdentity>
               </dl>
+              {selection && (
+                <PublisherKeys subjectId={created} operatorId={selection.operatorId} accountId={selection.accountId} />
+              )}
               <div className="flex flex-wrap gap-4 underline underline-offset-4">
                 <a href="/security">{m.auth_security_heading()}</a>
                 <a href="/">{m.auth_home_heading()}</a>

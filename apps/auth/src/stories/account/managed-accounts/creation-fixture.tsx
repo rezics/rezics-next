@@ -96,6 +96,35 @@ export function CreationFixture({ mode, children }: { mode: Mode; children?: Rea
           action: mode === 'authentication-needed' ? 'authenticate' : selected ? 'confirm' : 'select-operator',
         });
       }
+      if (path === '/account-management/operators/opening-page')
+        return Response.json({
+          stage: 'current',
+          viewer: { accountId: human },
+          subject: { id: openingIdentity.subject, kind: 'actor' },
+          operator: { id: operator.id, kind: 'organization' },
+          relation: { reservationId: openingIdentity.reservation, version: '7' },
+          disclosure: 'unavailable',
+          allowedActions: ['opening'],
+        });
+      if (path === '/credential-effects/stage') {
+        const { key, subjectId, credential } = JSON.parse(String(init?.body));
+        if (subjectId !== openingIdentity.subject || credential.kind !== 'key' || credential.publicJwk?.d)
+          return new Response(null, { status: 403 });
+        return Response.json({
+          effectRef: crypto.randomUUID(),
+          key,
+          subjectId,
+          purpose: credential.remove ? 'remove-key' : 'add-key',
+          digest: 'a'.repeat(64),
+        });
+      }
+      if (path === '/credential-effects/approve')
+        return Response.json({
+          reference: 'AAAA.' + 'A'.repeat(43),
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        });
+      if (path === '/credential-effects/apply')
+        return Response.json({ receiptId: crypto.randomUUID(), replayed: false });
       if (path === '/account-operations/approve')
         return Response.json({ reference: 'story-reference', expiresAt: new Date(Date.now() + 60_000).toISOString() });
       if (path === '/account-operations/execute' && mode === 'lost') throw new TypeError('Lost creation response');

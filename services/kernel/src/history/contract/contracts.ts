@@ -187,6 +187,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.access.agent-verification.reversing.v1': personal('subject', 'reviewer'),
   'com.rezics.access.agent-verification.verified.v1': personal('subject'),
   'com.rezics.access.agent-verification.withdrawn.v1': personal('subject'),
+  'com.rezics.access.assignment.claim.v1': personal('principal'),
   'com.rezics.access.assignment.create.v1': personal('principal'),
   'com.rezics.access.assignment.revoke.v1': personal('principal'),
   'com.rezics.access.authentication-established.v1': personal('subject'),

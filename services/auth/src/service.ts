@@ -16,6 +16,10 @@ import {
   CONSENT_PAGE_MAX_SCOPES,
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_READING_PREVIEW_CLIENT_ID,
+  PUBLISHER_CLIENT_ID,
+  PUBLISHER_SCOPES,
+  isPublisherKeyId,
+  publisherKeyVersion,
   PLATFORM_ADMIN_PROFILE,
   AUTH_READING_PREVIEW_SCOPES,
   validConnectReadingPreview,
@@ -194,6 +198,7 @@ class AuthenticatorDenied extends Denied {
 interface Binding {
   clientId: string;
   scopes: string[];
+  publisherVersion?: string;
   method?: 'pwd' | 'pop' | 'private_key_jwt' | 'operator' | 'pwd otp mfa' | 'pop otp mfa';
   primaryAttempt?: { connection: PoolClient; previousId: string | null; deadline: number };
   challenge?: string;
@@ -638,6 +643,10 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   async function allowed(accountId: string, selected: Binding): Promise<Client> {
     if (
       selected.scopes.includes('media:complete') ||
+      (selected.clientId === PUBLISHER_CLIENT_ID &&
+        (selected.opening ||
+          (selected.method !== undefined && selected.method !== 'private_key_jwt') ||
+          !sameScopeSet(selected.scopes, PUBLISHER_SCOPES))) ||
       (selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
         (!trustedAccess.platformAdmin ||
           selected.opening ||
@@ -881,6 +890,15 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
                   throw new Denied();
                 const method = selected.method ?? 'pwd';
                 if (
+                  selected.clientId === PUBLISHER_CLIENT_ID &&
+                  (!account.automated ||
+                    method !== 'private_key_jwt' ||
+                    selected.opening ||
+                    !selected.publisherVersion ||
+                    selected.publisherVersion !== account.operatorVersion)
+                )
+                  throw new Denied();
+                if (
                   selected.clientId === PLATFORM_ADMIN_PROFILE.client_id &&
                   method !== 'pop' &&
                   method !== 'pop otp mfa'
@@ -1008,6 +1026,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       session.expiresAt.getTime() <= Date.now() ||
       !Number.isSafeInteger(session.authnEpoch) ||
       session.authnEpoch < account.authnEpoch ||
+      (session.clientId === PUBLISHER_CLIENT_ID && (!account.automated || session.authMethods !== 'private_key_jwt')) ||
       !Number.isSafeInteger(session.authTime) ||
       session.authTime > trustedNowSeconds() ||
       (!isInteractiveAuthenticationMethods(session.authMethods.split(' ')) &&
@@ -2838,10 +2857,17 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       async stageCredentialEffect(input) {
         const human = await humanProof(input.headers);
         freshCredentialProof(human, input.subjectAccountId);
-        await activeActor(text(input.subjectAccountId));
+        const subject = await activeActor(text(input.subjectAccountId));
         if ((input.credential as { kind?: string })?.kind === 'passkey') throw new Denied(400);
         if (await policy(database, input.subjectAccountId)) throw new Denied(403);
         const { credential } = await credentials.normalize(input.credential);
+        if (
+          credential.kind === 'key' &&
+          isPublisherKeyId(credential.kid) &&
+          (!subject.automated ||
+            (!('remove' in credential) && publisherKeyVersion(credential.kid) !== subject.operatorVersion))
+        )
+          throw new Denied();
         if (credential.kind === 'password' && credential.password !== null) {
           const config = (await getContext()).password.config;
           if (
@@ -4401,7 +4427,18 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           if (typeof body.assertion !== 'string' || !body.assertion || body.assertion.length > 15000)
             throw new Denied(400);
           try {
-            await verifyKeyAssertion(database, account.accountId, body.assertion, `${options.issuer}/token`);
+            const kid = await verifyKeyAssertion(
+              database,
+              account.accountId,
+              body.assertion,
+              `${options.issuer}/token`,
+            );
+            if (isPublisherKeyId(kid) !== (selected.clientId === PUBLISHER_CLIENT_ID)) throw new Denied();
+            if (selected.clientId === PUBLISHER_CLIENT_ID) {
+              const version = publisherKeyVersion(kid);
+              if (!account.automated || !version || version !== account.operatorVersion) throw new Denied();
+              selected.publisherVersion = version;
+            }
           } catch (error) {
             if (error instanceof InvalidKeyAssertion) throw new Denied();
             throw error;
@@ -4470,6 +4507,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             await materialize(proof.account_id, proof.client_id, client.scopes, client.first_party);
             let requestedBy: string | undefined;
             if (Object.hasOwn(body, 'requested_by')) {
+              if (proof.client_id === PUBLISHER_CLIENT_ID) throw new Denied();
               const reference = body.requested_by;
               const match = typeof reference === 'string' ? assignmentReference.exec(reference) : null;
               if (!match || match[0] !== reference || !trustedAccess.readAssignment) throw new Denied();

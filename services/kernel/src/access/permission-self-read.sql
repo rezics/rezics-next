@@ -8,7 +8,7 @@ WITH input AS MATERIALIZED (
   UNION ALL
   SELECT 'active_accounts', '00000000-0000-0000-0000-000000000000'::uuid
 ), assignments AS (
-  SELECT route, principal_id, request_id, assigned_actor_id, valid FROM access.principal_assignment
+  SELECT route, principal_id, request_id, assigned_actor_id, valid FROM access.principal_assignment WHERE publishing_place_id IS NULL
 )
 SELECT i.live AND NOT EXISTS (SELECT FROM assignments WHERE false) AND NOT EXISTS (
   SELECT FROM access.resource_denial d

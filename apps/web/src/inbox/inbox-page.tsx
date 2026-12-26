@@ -315,7 +315,11 @@ export function InboxRows({
             ) : null;
           const options = reason || details;
           const actorLabel = actor.handle ? `${actor.label} @${actor.handle}` : actor.label;
-          const primaryLinkLabel = [text, context, actorLabel, kind, readState, date].filter(Boolean).join('. ');
+          const delegate =
+            item.target?.state === 'available' && item.target.publishedByDelegate && m.publishing_byline();
+          const primaryLinkLabel = [text, context, actorLabel, kind, delegate, readState, date]
+            .filter(Boolean)
+            .join('. ');
           const visual = (
             <InboxNoticeActorVisual
               presentation={actor}
@@ -372,6 +376,7 @@ export function InboxRows({
                         <InboxActorLabel actor={actor} />
                       </span>
                       {kind ? <span className="min-w-0 wrap-anywhere">{kind}</span> : null}
+                      {delegate && <span>{delegate}</span>}
                     </span>
                     <span aria-hidden="true" className="text-xs">
                       <RelativeTime value={item.createdAt} locale={locale} timeZone="UTC" />

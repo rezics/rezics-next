@@ -9,7 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { Route } from '../../../routes/automated.new';
-import { waitFor } from '../../support/auth-story';
+import { button, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
@@ -27,6 +27,15 @@ export const Unavailable = { render: () => <CreationFixture mode="offline" /> };
 export const Result = {
   render: () => <CreationFixture mode="result" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => confirm(canvasElement),
+};
+export const PublishingKey = {
+  render: () => <CreationFixture mode="result" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await confirm(canvasElement);
+    const trigger = await waitFor(() => button(canvasElement, m.auth_publisher_title()));
+    trigger.click();
+    await waitFor(() => document.getElementById('publisher-key'));
+  },
 };
 export const LostResponse = {
   render: () => <CreationFixture mode="lost" />,

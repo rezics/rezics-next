@@ -1,6 +1,6 @@
 WITH input AS NOT MATERIALIZED (SELECT :route::integer AS route)
 SELECT p.post_id, p.thread_id, p.reply_to_post_id, p.author_account_id, p.head_revision_id,
-       p.visibility, p.availability, p.security_revision::text, p.created_at::text,
+       p.visibility, p.availability, p.security_revision::text, p.created_at::text, p.published_by_delegate,
        p.recorded_transaction_id, p.xmin::text = pg_current_xact_id_if_assigned()::text AS inserted_here,
        r.licence, r.subject_ids, r.board_id, r.media_ids, r.vote_citation, r.review_tag_ids, r.platform_review_tag_ids, r.translations, r.availability AS revision_availability
 FROM content.post p CROSS JOIN input

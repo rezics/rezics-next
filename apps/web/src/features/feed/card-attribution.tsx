@@ -42,18 +42,22 @@ export function feedCardByline(item: FeedItem, locale: string) {
     'createdAt' in summary ? feedCardTime(summary.createdAt, locale, item.destination.kind === 'post') : null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
-  return { name, time, author };
+  const attribution =
+    'publishedByDelegate' in summary && summary.publishedByDelegate === true
+      ? m.publishing_byline({}, options)
+      : undefined;
+  return { name, time, author, attribution };
 }
 
 /** The thread headline is shared by every post. Keep the same byline on jumps, links and actions. */
 export function feedPostByline(item: FeedItem, locale: string) {
   if (item.destination.kind !== 'post') return;
-  const { name, time } = feedCardByline(item, locale);
-  return [feedCardKindLabel(feedCardKind(item), locale), name, time?.text].filter(Boolean).join(' · ');
+  const { name, time, attribution } = feedCardByline(item, locale);
+  return [feedCardKindLabel(feedCardKind(item), locale), name, time?.text, attribution].filter(Boolean).join(' · ');
 }
 
 export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
-  const { name, time, author } = feedCardByline(item, locale);
+  const { name, time, author, attribution } = feedCardByline(item, locale);
   const href = accountLookupHref(locale, author?.handle);
   const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const portrait =
@@ -95,6 +99,7 @@ export function FeedCardByline({ item, locale }: { item: FeedItem; locale: strin
           identity
         )}
       </span>
+      {attribution && <span>{attribution}</span>}
       {time ? (
         <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
           {time.text}
@@ -319,6 +324,7 @@ export function PublicReplyParent({
         ) : (
           <bdi>{authorName}</bdi>
         )}
+        {parent.publishedByDelegate === true && <span>{m.publishing_byline({}, options)}</span>}
         <LanguageTag lang={language} locale={locale} />
       </p>
       {excerpt ? (

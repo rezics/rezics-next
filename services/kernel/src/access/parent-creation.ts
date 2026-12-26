@@ -1,3 +1,9 @@
+import { recordCommandAssignment } from '../command/assignment.ts';
+import { realmReadEligibility, realmParticipationAnchor } from '../community/access-capabilities.ts';
+import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
+import { commandAccessContext } from './command-admission.ts';
+import { permissionReadClient } from './permission-read-connection.ts';
+import { withPublishingPrincipal, type Publication } from './publishing-principal.ts';
 import { bindSubjectAccount } from './subject-birth-admission.ts';
 import { accessEvidence } from './evidence.ts';
 import { requireAccessDeadline } from './unavailable.ts';
@@ -10,11 +16,11 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { type Access, type AccessClient, type AccessContext, type Actor, type Resource } from './check.ts';
-import { partitionOf } from '../route/route.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
 import { validResource } from './grant-command.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
 import { deriveAccess } from './derived-access.ts';
-import { permissionEvidenceDeadline } from './permission.ts';
+import { hasPublishingPrincipal, permissionEvidenceDeadline } from './permission.ts';
 import { resourceAuthorization, resourceAuthorizationPage } from './resource-authorization.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import {
@@ -195,9 +201,11 @@ export function parentCreationAuthorization(input: {
   actor: Actor;
   action: string;
   parent: ParentAnchor;
+  publishingAs?: Publication;
   context: ParentCreationContext;
 }): CommandAuthorization {
   const { access, actor, action } = input;
+  const publication = input.publishingAs && Object.freeze({ ...input.publishingAs });
   const parent = Object.freeze({ ...input.parent.resource });
   const manifest = input.context.manifest;
   const declared: readonly ResourceCreationEntry[] | undefined =
@@ -227,7 +235,7 @@ export function parentCreationAuthorization(input: {
       (!declared ||
         declared.every(
           (entry) =>
-            entry.creator === basis.actorAccountId &&
+            entry.creator === (publication?.accountId ?? basis.actorAccountId) &&
             entry.resource.id !== parent.id &&
             partitionOf(entry.resource.route) === attempt.partition,
         )) &&
@@ -248,11 +256,13 @@ export function parentCreationAuthorization(input: {
       const operand = deriveAccess(access, {
         async preparePage(...args: Parameters<NonNullable<Access['preparePage']>>) {
           const evidence = await access.preparePage?.(...args);
+          if (publication && !hasPublishingPrincipal(evidence, publication.accountId)) throw denied();
           proofDeadline = Math.min(deadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
           return evidence;
         },
         async prepare(...args: Parameters<NonNullable<Access['prepare']>>) {
           const evidence = await access.prepare?.(...args);
+          if (publication && !hasPublishingPrincipal(evidence, publication.accountId)) throw denied();
           proofDeadline = Math.min(deadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
           return evidence;
         },
@@ -269,7 +279,38 @@ export function parentCreationAuthorization(input: {
               anchor: { route: parent.route, resourceType: input.parent.resourceType, ids: [parent.id], validate },
               context,
             });
-      const proof = await authorization.prepare!(attempt);
+      const proof = publication
+        ? await withPublishingPrincipal(
+            { attempt, context, actor, action, parent, declared, publication },
+            async (expires) => {
+              if (publication.placeId !== PLATFORM_RESOURCE.id) {
+                const realm = { route: routeOf(publication.placeId)!, id: publication.placeId };
+                const read = { ...realm, eligibility: realmReadEligibility(realm) };
+                const participation = realmParticipationAnchor(realm);
+                const checks = [
+                  ['realm:read', read],
+                  ['realm:participate', participation.resource],
+                ] as const;
+                const source = permissionReadClient(context.pool, expires);
+                for (const [name, target] of checks) {
+                  const evidence = await access.prepare?.(
+                    actor,
+                    name,
+                    target,
+                    commandAccessContext({ ...context, deadline: expires }, attempt),
+                  );
+                  if (
+                    !hasPublishingPrincipal(evidence, publication.accountId) ||
+                    !(await access.authorize(source, actor, name, target, evidence, attempt.time))
+                  )
+                    throw denied();
+                }
+                if (participation.visibility() !== 'public') throw denied();
+              }
+              return authorization.prepare!(attempt);
+            },
+          )
+        : await authorization.prepare!(attempt);
       requireAccessDeadline(deadline);
       if (typeof proof !== 'object' || proof === null || !bound(attempt)) throw denied();
       proofs.set(proof, { authorization, deadline: proofDeadline });
@@ -286,6 +327,7 @@ export function parentCreationAuthorization(input: {
         'execute'
       )
         throw denied();
+      if (publication) recordCommandAssignment(attempt, publication.accountId, publication.grantId);
       creations.set(tx, {
         access,
         attempt,

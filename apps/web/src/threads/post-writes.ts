@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import type { KernelClient, PublishingAs } from '@rezics/client';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client.ts';
@@ -32,6 +32,7 @@ type ReviewFields = {
 };
 type DiscussionFields = {
   kind?: undefined;
+  publishingAs?: PublishingAs;
   question?: true;
   voteCitation?: undefined;
   licence?: string;
@@ -93,6 +94,7 @@ export async function startThreadRequest(
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
         ...(citations ?? (subjectIds?.length ? { subjectIds } : {})),
         ...poll,
+        ...(input.kind === undefined && input.publishingAs ? { publishingAs: input.publishingAs } : {}),
         ...(input.question ? { question: true as const } : {}),
         title: input.title,
         body: input.body,

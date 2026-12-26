@@ -17,7 +17,7 @@ viewer AS MATERIALIZED (
   UNION ALL
   SELECT 'active_accounts', '00000000-0000-0000-0000-000000000000'::uuid
 ), assignments AS (
-  SELECT route, principal_id, request_id, assigned_actor_id, valid FROM access.principal_assignment
+  SELECT route, principal_id, request_id, assigned_actor_id, valid FROM access.principal_assignment WHERE publishing_place_id IS NULL
 ), initialization AS (
   SELECT route, resource_id, ballot_role_at, ballot_role_revoked FROM access.resource_initialization
 ), facts AS MATERIALIZED (

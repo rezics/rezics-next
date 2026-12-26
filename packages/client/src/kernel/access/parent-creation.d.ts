@@ -1,3 +1,4 @@
+import { type Publication } from './publishing-principal.ts';
 import { type AuthoritativeTime, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
 import { type Access, type AccessClient, type AccessContext, type Actor, type Resource } from './check.ts';
 import { type ResourceCreationManifest } from './creation-manifest.ts';
@@ -60,5 +61,6 @@ export declare function parentCreationAuthorization(input: {
     actor: Actor;
     action: string;
     parent: ParentAnchor;
+    publishingAs?: Publication;
     context: ParentCreationContext;
 }): CommandAuthorization;
