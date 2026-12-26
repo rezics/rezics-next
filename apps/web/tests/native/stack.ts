@@ -2152,7 +2152,10 @@ async function startStack(): Promise<
         return auth.issuer;
       },
       async kernelAuthorization(persona) {
-        return `Bearer ${(await getAccount(persona)).bearer}`;
+        const account = await getAccount(persona);
+        // A long native journey can outlive the direct Kernel token independently of the website session.
+        await driver!.fixtures.renewCredential(account, 30_000);
+        return `Bearer ${account.bearer}`;
       },
       async credentials(persona) {
         const { bearer } = await getAccount(persona);
