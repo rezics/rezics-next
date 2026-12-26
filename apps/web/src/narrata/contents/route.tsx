@@ -2,7 +2,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUpRight, Check, ChevronDown, CornerUpLeft, GitFork, GitMerge } from 'lucide-react';
-import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { ContentsDisclosure, contentsPreviewSize } from '../../books/reader/contents-disclosure';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime';
 import { contentsCopy } from './copy';
@@ -44,7 +45,7 @@ function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
       className={cn(
         card,
         focus,
-        'border-teal-700/40 font-medium hover:bg-teal-700/10 disabled:opacity-60 dark:border-teal-300/40',
+        'gap-1.5 border-teal-700/40 font-medium hover:bg-teal-700/10 disabled:opacity-60 dark:border-teal-300/40',
         current &&
           'border-teal-700 bg-teal-50 font-semibold text-teal-900 dark:border-teal-300 dark:bg-teal-950 dark:text-teal-100',
       )}
@@ -61,7 +62,7 @@ function Visit({ visit, view }: { visit: StoryStep; view: RouteView }) {
       disabled={busy}
       onClick={() => onRevisit(visit.step)}
     >
-      <span className="text-xs text-teal-700 tabular-nums dark:text-teal-300">
+      <span className="shrink-0 text-xs text-teal-700 tabular-nums whitespace-nowrap dark:text-teal-300">
         {String(visit.step + 1).padStart(2, '0')}
       </span>
       <bdi className="min-w-0">{visit.title}</bdi>
@@ -97,43 +98,46 @@ function Preview({ node, view, root }: { node: StoryNode; view: RouteView; root?
     </span>
   );
   return (
-    <div className={cn(card, 'gap-0 p-0')}>
-      {node.href ? (
-        <a
-          href={node.href}
-          target="_blank"
-          rel="noopener"
-          title={copy.preview}
-          aria-description={m.revision_history_new_tab({}, { locale: view.locale })}
-          className={cn(
-            focus,
-            'flex min-h-12 min-w-0 grow items-center justify-center gap-1 self-stretch rounded-xl px-2 py-1.5 hover:bg-muted',
-          )}
-        >
-          {label}
-          <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="sr-only">{copy.preview}</span>
-        </a>
-      ) : (
-        <div className="grid min-w-0 grow gap-1 px-2 py-1.5">
-          {label}
-          <span className="text-xs text-muted-foreground">{copy.unavailable}</span>
-        </div>
-      )}
-      {!root && !loop && node.choices.length > 0 && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="ui-touch-target rounded-none rounded-e-xl border-s"
-          title={copy.explore}
-          aria-label={copy.explore + ' · ' + node.title}
-          disabled={view.busy}
-          onClick={() => view.explore(node.id)}
-        >
-          <GitFork aria-hidden className="rotate-180" />
-        </Button>
-      )}
+    <div className={cn(card, '@container/card gap-0 p-0')}>
+      <div className="flex w-full min-w-0 flex-wrap items-center justify-center @max-[10rem]/card:flex-col">
+        {node.href ? (
+          <a
+            href={node.href}
+            target="_blank"
+            rel="noopener"
+            title={copy.preview}
+            aria-description={m.revision_history_new_tab({}, { locale: view.locale })}
+            className={cn(
+              focus,
+              'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-1 self-stretch rounded-xl px-2 py-1.5 hover:bg-muted',
+            )}
+          >
+            {label}
+            <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+            <span className="sr-only">{copy.preview}</span>
+          </a>
+        ) : (
+          <div className="grid min-w-0 flex-1 gap-1 px-2 py-1.5">
+            {label}
+            <span className="text-xs text-muted-foreground">{copy.unavailable}</span>
+          </div>
+        )}
+        {!root && !loop && node.choices.length > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="ui-touch-target rounded-none rounded-e-xl border-0 border-s border-border text-muted-foreground @max-[10rem]/card:w-full @max-[10rem]/card:gap-1 @max-[10rem]/card:rounded-t-none @max-[10rem]/card:rounded-b-xl @max-[10rem]/card:border-t @max-[10rem]/card:border-s-0"
+            title={copy.explore}
+            aria-label={copy.explore + ' · ' + node.title}
+            disabled={view.busy}
+            onClick={() => view.explore(node.id)}
+          >
+            <GitFork aria-hidden className="rotate-180" />
+            <span className="text-xs @min-[10rem]/card:hidden">{copy.branches}</span>
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -141,25 +145,42 @@ function Preview({ node, view, root }: { node: StoryNode; view: RouteView; root?
 function Destination({ choice, view, past }: { choice: Choice; view: RouteView; past: boolean }) {
   const { copy, revealed, revealedNodes, onExpand, busy } = view;
   const target = choice.target;
+  const node = revealed && target ? revealedNodes.get(target) : undefined;
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!node || !slot.current?.matches(':focus')) return;
+    slot.current.querySelector<HTMLElement>('a,button')?.focus();
+  }, [node]);
   if (revealed && target) {
-    const node = revealedNodes.get(target);
-    if (node) return <Preview node={node} view={view} />;
     return (
-      <Button
-        type="button"
-        variant="outline"
-        className={cn(card, 'h-auto whitespace-normal')}
-        disabled={busy}
-        aria-label={copy.reveal + ' · ' + choice.label}
-        onClick={() => onExpand(target)}
+      <div
+        ref={slot}
+        tabIndex={-1}
+        className="flex w-full min-w-0 justify-center rounded-xl focus-visible:outline-ring"
       >
-        {copy.reveal}
-      </Button>
+        {node ? (
+          <Preview node={node} view={view} />
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(card, 'h-auto whitespace-normal')}
+            disabled={busy}
+            aria-label={copy.reveal + ' · ' + choice.label}
+            onClick={(event) => {
+              if (event.detail === 0) slot.current?.focus({ preventScroll: true });
+              onExpand(target);
+            }}
+          >
+            {copy.reveal}
+          </Button>
+        )}
+      </div>
     );
   }
   return (
     <div className={cn(card, 'border-dashed border-muted-foreground/50 bg-muted/40 text-muted-foreground')}>
-      {choice.disabled ? copy.disabled : past ? copy.unchosen : copy.unknown}
+      {choice.disabled ? copy.disabled : revealed ? copy.ending : past ? copy.unchosen : copy.unknown}
     </div>
   );
 }
@@ -185,127 +206,178 @@ function wire(from: number, to: number, taken: boolean) {
 }
 
 function branches(node: StoryNode, next: StoryStep | undefined) {
-  const chosen = next && node.choices.find((choice) => choice.taken);
-  const others = node.choices.filter((choice) => choice !== chosen);
-  // A missing option label must never make another option appear selected.
-  const taken: Choice | undefined = next && (chosen || { id: '', label: '' });
-  const first = others[0];
-  const main = taken
-    ? !first
-      ? [taken]
-      : node.choices[0] === chosen
-        ? [taken, first]
-        : [first, taken]
-    : others.slice(0, 2);
+  // A multi-select answer moves to one exact visit. A return can also advance without any option.
+  const taken = next && {
+    id: '',
+    label: node.choices
+      .filter((choice) => choice.taken)
+      .map((choice) => choice.label)
+      .join(' · '),
+  };
+  const others = node.choices.filter((choice) => !next || !choice.taken);
+  const main = others.slice(0, taken ? 1 : 2);
+  if (taken) main.splice(node.choices[0]?.taken ? 0 : 1, 0, taken);
   const extra = others.slice(taken ? 1 : 2);
-  const selected = taken ? main.indexOf(taken) : 0;
-  return { main, extra, taken, position: lane(main.length, selected) };
+  const position = lane(main.length, taken ? main.indexOf(taken) : 0);
+  return { main, extra, taken, position, next };
 }
 
-function Diagram({ view, nodes }: { view: RouteView; nodes: readonly StoryStep[] }) {
-  const { copy, revealed, revealedNodes, trail } = view;
-  const branch = revealed && trail.length ? revealedNodes.get(trail.at(-1)!) : undefined;
+function EdgeLabel({ choice, taken }: { choice: Choice; taken: boolean }) {
+  return (
+    <div
+      className={cn(
+        'relative flex w-full min-w-0 items-center justify-center px-1 pb-2 text-center text-xs wrap-anywhere',
+        taken ? 'font-medium text-teal-800 dark:text-teal-200' : 'text-muted-foreground',
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-y-0',
+          taken
+            ? 'border-s-2 border-teal-700 dark:border-teal-300'
+            : 'border-s border-dashed border-muted-foreground/60',
+        )}
+      />
+      {choice.label && <bdi className="relative bg-background px-2 py-1">{choice.label}</bdi>}
+    </div>
+  );
+}
+
+function MoreChoices({
+  choices,
+  view,
+  from,
+}: {
+  choices: readonly Choice[];
+  view: RouteView;
+  from: number | undefined;
+}) {
+  const [limit, setLimit] = useState(0);
+  const list = useId();
+  return (
+    <div className="relative grid w-full">
+      {from && (
+        <span
+          aria-hidden
+          className={cn(
+            'absolute inset-y-0 border-s-2 border-teal-700 dark:border-teal-300',
+            from === 25 ? 'start-1/4' : 'start-3/4',
+          )}
+        />
+      )}
+      <details
+        onToggle={(event) => setLimit(event.currentTarget.open ? contentsPreviewSize : 0)}
+        className={cn(
+          'group w-full min-w-0 px-1',
+          from && 'max-w-[50%]',
+          from && (from === 25 ? 'justify-self-end' : 'justify-self-start'),
+        )}
+      >
+        <summary
+          className={cn(
+            focus,
+            'flex min-h-11 cursor-pointer items-center justify-center gap-1 text-center text-xs text-muted-foreground hover:text-foreground',
+          )}
+        >
+          {view.copy.more} ({choices.length}){' '}
+          <ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
+        </summary>
+        <ul id={list} className="grid justify-items-center gap-2">
+          {choices.slice(0, limit).map((choice) => (
+            <li key={choice.id} className="grid w-full justify-items-center gap-1 text-center text-xs wrap-anywhere">
+              <bdi className="text-muted-foreground">{choice.label}</bdi>
+              <Destination choice={choice} view={view} past={!!from} />
+            </li>
+          ))}
+        </ul>
+        {limit > 0 && (
+          <ContentsDisclosure
+            locale={view.locale}
+            controls={list}
+            onMore={limit < choices.length ? () => setLimit(limit + contentsPreviewSize) : undefined}
+            onLess={limit > contentsPreviewSize ? () => setLimit(contentsPreviewSize) : undefined}
+          />
+        )}
+      </details>
+    </div>
+  );
+}
+
+function Diagram({
+  view,
+  nodes,
+  branch,
+}: {
+  view: RouteView;
+  nodes: readonly StoryStep[];
+  branch: StoryNode | undefined;
+}) {
+  const { revealed, revealedNodes } = view;
   const root = nodes[0];
-  const route = branch ? [branch] : nodes;
+  const route = branch ? [branches(branch, undefined)] : nodes.map((node, i) => branches(node, nodes[i + 1]));
   if (!root) return null;
   return (
     <div className="mx-auto grid w-full max-w-[34rem] grid-cols-1 justify-items-center px-1 py-4">
       {branch ? <Preview root node={branch} view={view} /> : <Visit visit={root} view={view} />}
-      {route.map((node, index) => {
-        const next = branch ? undefined : nodes[index + 1];
-        const { main, extra, taken } = branches(node, next);
+      {route.map(({ main, extra, taken, position, next }, index) => {
         if (!main.length) return null;
-        const parent = nodes[index - 1];
-        const previous = parent && branches(parent, nodes[index]);
+        const previous = route[index - 1];
         const from = previous?.position ?? 50;
         const other = previous?.main.find((choice) => choice !== previous.taken);
         const sibling = revealed && other?.target ? revealedNodes.get(other.target) : undefined;
-        const joins = next && sibling?.choices.some(({ target }) => target === next.id);
+        const join =
+          next &&
+          main.length === 1 &&
+          !previous?.extra.length &&
+          sibling?.choices.find(({ target }) => target === next.id);
         return (
           <Fragment key={branch ? branch.id : nodes[index]!.step}>
-            <svg aria-hidden className="h-7 w-full overflow-visible" viewBox="0 0 100 28" preserveAspectRatio="none">
-              {joins && wire(100 - from, lane(main.length, main.indexOf(taken!)), false)}
+            {join && taken && (
+              <div className="grid w-full grid-cols-2">
+                {(from === 25 ? [taken, join] : [join, taken]).map((choice, i) => (
+                  <EdgeLabel key={i} choice={choice} taken={choice === taken} />
+                ))}
+              </div>
+            )}
+            <svg
+              aria-hidden
+              className="h-7 w-full overflow-visible rtl:-scale-x-100"
+              viewBox="0 0 100 28"
+              preserveAspectRatio="none"
+            >
+              {join && wire(100 - from, 50, false)}
               {main.map(
                 (choice, i) =>
                   choice !== taken && <Fragment key={choice.id}>{wire(from, lane(main.length, i), false)}</Fragment>,
               )}
-              {taken && wire(from, lane(main.length, main.indexOf(taken)), true)}
+              {taken && wire(from, position, true)}
             </svg>
             <div
               className={cn(
-                'grid w-full items-stretch justify-items-center',
+                'grid w-full grid-rows-[auto_auto] items-stretch justify-items-center',
                 main.length > 1 ? 'grid-cols-2' : 'grid-cols-1',
               )}
             >
               {main.map((choice) => (
                 <div
                   key={choice.id}
-                  className={cn(
-                    'relative flex w-full min-w-0 items-center justify-center px-1 text-center text-xs wrap-anywhere',
-                    choice === taken ? 'font-medium text-teal-800 dark:text-teal-200' : 'text-muted-foreground',
-                  )}
+                  className="row-span-2 grid w-full min-w-0 grid-cols-1 grid-rows-subgrid justify-items-center"
+                  role="group"
+                  aria-label={choice.label || undefined}
                 >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'absolute inset-y-0',
-                      choice === taken
-                        ? 'border-s-2 border-teal-700 dark:border-teal-300'
-                        : 'border-s border-dashed border-muted-foreground/60',
+                  {!join && <EdgeLabel choice={choice} taken={choice === taken} />}
+                  <div className="row-start-2 flex min-w-0 w-full justify-center px-1">
+                    {choice === taken && next ? (
+                      <Visit visit={next} view={view} />
+                    ) : (
+                      <Destination choice={choice} view={view} past={!!next} />
                     )}
-                  />
-                  {choice.label && <bdi className="relative bg-background px-2 py-1">{choice.label}</bdi>}
-                </div>
-              ))}
-              {main.map((choice) => (
-                <div key={choice.id} className="flex min-w-0 w-full justify-center px-1 pt-2 relative">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'absolute top-0 h-2',
-                      choice === taken
-                        ? 'border-s-2 border-teal-700 dark:border-teal-300'
-                        : 'border-s border-dashed border-muted-foreground/60',
-                    )}
-                  />
-                  {choice === taken && next ? (
-                    <Visit visit={next} view={view} />
-                  ) : (
-                    <Destination choice={choice} view={view} past={!!next} />
-                  )}
+                  </div>
                 </div>
               ))}
             </div>
-            {extra.length > 0 && (
-              <details
-                className={cn(
-                  'group grid w-full min-w-0 px-1',
-                  next && 'max-w-[50%]',
-                  next && (main[0] === taken ? 'justify-self-end' : 'justify-self-start'),
-                )}
-              >
-                <summary
-                  className={cn(
-                    focus,
-                    'flex min-h-11 cursor-pointer items-center justify-center gap-1 text-center text-xs text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {copy.more} ({extra.length}){' '}
-                  <ChevronDown aria-hidden className="size-4 shrink-0 group-open:rotate-180" />
-                </summary>
-                <ul className="grid justify-items-center gap-2">
-                  {extra.map((choice) => (
-                    <li
-                      key={choice.id}
-                      className="grid w-full justify-items-center gap-1 text-center text-xs wrap-anywhere"
-                    >
-                      <bdi className="text-muted-foreground">{choice.label}</bdi>
-                      <Destination choice={choice} view={view} past={!!next} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+            {extra.length > 0 && <MoreChoices choices={extra} view={view} from={next ? position : undefined} />}
           </Fragment>
         );
       })}
@@ -325,13 +397,14 @@ export function StoryRoute(props: StoryRouteProps) {
     setTrail(path.slice(-8));
     diagram.current?.focus();
   };
-  const exploring = revealed && !!trail.length && props.revealedNodes.has(trail.at(-1)!);
+  const focus = trail.at(-1);
+  const branch = revealed && focus ? props.revealedNodes.get(focus) : undefined;
   const view = { ...props, copy, trail, explore: (target: string) => move([...trail, target]) };
   return (
     <section data-slot="story-route" aria-label={copy.route} className="grid min-w-0 grid-cols-1">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {actions}
-        <div className="ms-auto flex min-h-11 items-center gap-2 pe-2 text-sm text-muted-foreground">
+        <div className="ms-auto flex min-h-11 items-center gap-2 pe-2 text-sm text-muted-foreground max-[360px]:gap-1 max-[360px]:text-xs">
           <label className="cursor-pointer" htmlFor={id} id={id + '-label'}>
             {copy.show}
           </label>
@@ -346,8 +419,27 @@ export function StoryRoute(props: StoryRouteProps) {
           />
         </div>
       </div>
-      <div ref={diagram} tabIndex={-1} className="min-w-0 scroll-mt-24 outline-none" aria-busy={props.busy}>
-        {exploring ? (
+      {revealed && (
+        <p className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
+            {copy.preview}
+          </span>
+          <span className="flex items-center gap-1">
+            <GitFork aria-hidden className="size-3.5 shrink-0 rotate-180" />
+            {copy.explore}
+          </span>
+        </p>
+      )}
+      <div
+        ref={diagram}
+        tabIndex={-1}
+        role="group"
+        aria-label={branch?.title ?? copy.route}
+        className="min-w-0 scroll-mt-24 rounded-xl focus-visible:outline-ring"
+        aria-busy={props.busy}
+      >
+        {branch ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Button variant="ghost" className="ui-control" onClick={() => move(trail.slice(0, -1))}>
               <ArrowLeft aria-hidden />
@@ -374,7 +466,7 @@ export function StoryRoute(props: StoryRouteProps) {
             </div>
           )
         )}
-        <Diagram view={view} nodes={earlier ? steps : steps.slice(-3)} />
+        <Diagram view={view} nodes={earlier ? steps : steps.slice(-3)} branch={branch} />
       </div>
     </section>
   );

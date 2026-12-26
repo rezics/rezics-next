@@ -94,6 +94,8 @@ export type HostedBookReaderProps = {
   exit?: ReactNode;
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
+  /** Interactive publications can present the native outline and checkpoint as one tab. */
+  renderContents?: ((address: BookContentsAddress, chapters: ReactNode) => ReactNode) | undefined;
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
   currentPublicationLink?: ReactNode;
   /** Only an admitted older online chapter can request the same placement in another publication. */
@@ -280,6 +282,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'exit'
   | 'publicationActions'
+  | 'renderContents'
   | 'currentPublicationLink'
   | 'renderCurrentChapter'
   | 'renderRecovery'
@@ -313,6 +316,7 @@ function BookReaderView({
   contentsReturn,
   exit,
   publicationActions,
+  renderContents,
   currentPublicationLink,
   renderCurrentChapter,
   renderRecovery,
@@ -810,6 +814,13 @@ function BookReaderView({
       }}
     />
   );
+  const chapters = page?.kind === 'contents' && (
+    <>
+      {renderContents && checkpoint}
+      <Contents page={page} locale={locale} destination={destination} />
+      {outline}
+    </>
+  );
   return (
     <>
       {page?.kind !== 'chapter' && exit && <div className="mx-auto w-full max-w-3xl">{exit}</div>}
@@ -954,7 +965,7 @@ function BookReaderView({
                 </div>
               </details>
             </>
-          ) : (
+          ) : renderContents ? null : (
             checkpoint
           )
         }
@@ -1063,11 +1074,11 @@ function BookReaderView({
             </div>
           </>
         ) : page?.kind === 'contents' ? (
-          <>
-            <Contents page={page} locale={locale} destination={destination} />
-            {/* The contents page owns its outline; the global Menu must not gate rendering it. */}
-            {outline}
-          </>
+          renderContents ? (
+            renderContents(page.address, chapters)
+          ) : (
+            chapters
+          )
         ) : (
           <div className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 justify-items-start gap-4 border-y py-6 wrap-anywhere">
             {state.address.kind === 'contents' &&

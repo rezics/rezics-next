@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -23,6 +25,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, BookOpen, GitBranch, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
+import { GamebookContents } from '../../narrata/contents/tabs';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -61,6 +64,10 @@ import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
 import type { HostedBookVisit } from './visit';
+
+const GamebookRoutePanel = lazy(async () => ({
+  default: (await import('../../narrata/route-panel')).GamebookRoutePanel,
+}));
 
 export { readHostedBookVisit } from './native-visit';
 export {
@@ -120,6 +127,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
   const passage = createPassageReopen();
   // One ordinary in-book activation. Shared and new-tab opening links carry no return state.
   let opening: { href: string; origin: OpeningOrigin } | undefined;
+  let chaptersSelected = false;
   let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let focusScope: string | undefined;
@@ -157,6 +165,10 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     crossing,
     catalogues,
     passage,
+    chaptersSelected: () => chaptersSelected,
+    selectChapters(selected: boolean) {
+      chaptersSelected = selected;
+    },
     stageOpening(href: string, origin: OpeningOrigin) {
       opening = { href, origin };
     },
@@ -183,6 +195,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
       const languageChanged = scope !== null && !sameBookLanguagePreference(scope.preference, preference);
       scope = { identity, preference };
       if (replaced || languageChanged) {
+        chaptersSelected = false;
         contents.retire();
         if (replaced) cancelFocus();
         return contents.generation();
@@ -191,6 +204,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     retireReading() {
       crossing.clear();
       passage.cancel();
+      chaptersSelected = false;
       contents.retire();
       scope = null;
       if (pendingFocus && !pendingChooserOpen) cancelFocus();
@@ -200,6 +214,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
       crossing.clear();
       opening = undefined;
       passage.cancel();
+      chaptersSelected = false;
       contents.retire();
       catalogues.retire();
       scope = null;
@@ -473,7 +488,8 @@ export function HostedBookVisitView({
   const open = useCallback<BookReaderNavigation>(
     (address, contentsReturn, focus) => {
       const changesRelease =
-        visit.state === 'ready' && address.publication.releaseRevisionId !== visit.address.publication.releaseRevisionId;
+        visit.state === 'ready' &&
+        address.publication.releaseRevisionId !== visit.address.publication.releaseRevisionId;
       coordinates.captureFocus(focus, false, changesRelease ? headScope : undefined);
       const href = withBookCatalogueReturn(
         hostedBookAddressHref(
@@ -798,20 +814,36 @@ export function HostedBookVisitView({
   const viewer = visit.admission.viewer;
   // Only reading preferences and independent discovery returns cross releases.
   const bookId = visit.address.publication.id;
+  const release = visit.address.publication.releaseRevisionId;
+  const gamebook =
+    visit.address.kind === 'contents' && release && visit.gamebookEntryId && visit.narrataPlayHref
+      ? {
+          catalogueId: bookId,
+          release,
+          gamebookEntryId: visit.gamebookEntryId,
+          playHref: visit.narrataPlayHref,
+          locale,
+          preference,
+        }
+      : null;
   const { language, preferred } = hostedBookSearch(visit.address);
   const contentsHref = (release?: string) =>
     withBookCatalogueReturn(
-      hostedBookHref(bookId, locale, { view: 'contents', release, language, preferred, subject: subjectId, workReturn }),
+      hostedBookHref(bookId, locale, {
+        view: 'contents',
+        release,
+        language,
+        preferred,
+        subject: subjectId,
+        workReturn,
+      }),
       catalogueReturn,
     );
   const currentContentsHref = contentsHref();
   const openingHref = visit.hasPublicOpening ? hostedBookHref(bookId, locale, { view: 'opening' }) : null;
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
-  const action = cn(
-    buttonVariants({ variant: 'ghost' }),
-    'ui-control gap-2 px-2 text-start',
-  );
+  const action = cn(buttonVariants({ variant: 'ghost' }), 'ui-control gap-2 px-2 text-start');
   const publicationActions = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
@@ -850,7 +882,7 @@ export function HostedBookVisitView({
           {m.arc_reader_book_opening({}, options)}
         </a>
       ) : null}
-      {visit.narrataPlayHref ? (
+      {visit.narrataPlayHref && !gamebook ? (
         <a className={cn(action, 'bg-secondary text-secondary-foreground')} href={visit.narrataPlayHref}>
           <GitBranch aria-hidden="true" className="size-4 shrink-0" />
           {narrataPlayLabel(locale)}
@@ -904,6 +936,25 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        renderContents={
+          gamebook
+            ? (address, chapters) => (
+                <GamebookContents
+                  address={address}
+                  locale={locale}
+                  returnToChapters={coordinates.chaptersSelected()}
+                  onChapters={coordinates.selectChapters}
+                  route={
+                    <Suspense fallback={<p role="status">{m.book_reader_loading({}, options)}</p>}>
+                      <GamebookRoutePanel {...gamebook} />
+                    </Suspense>
+                  }
+                >
+                  {chapters}
+                </GamebookContents>
+              )
+            : undefined
+        }
         renderRecovery={renderRecovery}
         currentPublicationLink={
           <a
@@ -916,7 +967,9 @@ export function HostedBookVisitView({
               navigate(currentContentsHref);
             }}
           >
-            {visit.address.kind === 'chapter' ? m.book_reader_contents({}, options) : m.knowledge_current_open({}, options)}
+            {visit.address.kind === 'chapter'
+              ? m.book_reader_contents({}, options)
+              : m.knowledge_current_open({}, options)}
           </a>
         }
         renderCurrentChapter={(page, isCurrent) => (
