@@ -31,7 +31,6 @@ import {
 import {
   HOSTED_PUBLICATION_STAGING_BATCH_LIMIT,
   HOSTED_PUBLICATION_STAGING_STEP_LIMIT,
-  HostedPublicationStagingCheckpointUnavailableError,
   HostedPublicationStagingConflictError,
   HostedPublicationStagingExpiredError,
   HostedPublicationStagingNotFoundError,
@@ -106,7 +105,7 @@ type InputRow = QueryResultRow & { input_position: string; occurrence_id: string
 type PreparationAdvanceReceiptRow = QueryResultRow & {
   phase: HostedPublicationAdvancePhase;
   processed: number;
-  result_checkpoint: HostedPublicationStagingCheckpoint | null;
+  result_checkpoint: HostedPublicationStagingCheckpoint;
   result_preparation: unknown | null;
 };
 export type HostedPublicationAdvanceReplay =
@@ -129,11 +128,6 @@ export type HostedPublicationAdvanceReceipt = Readonly<{
   progress: HostedPublicationStagingCheckpoint;
   response: unknown;
 }>;
-
-function savedStepCheckpoint(receipt: PreparationAdvanceReceiptRow): HostedPublicationStagingCheckpoint {
-  if (receipt.result_checkpoint === null) throw new HostedPublicationStagingCheckpointUnavailableError();
-  return receipt.result_checkpoint;
-}
 
 type PinnedSourceRow = QueryResultRow & {
   generation_id: string;
@@ -283,7 +277,7 @@ export async function readHostedPublicationAdvanceReplay(
   if (!prior) return null;
   return prior.result_preparation !== null
     ? { kind: 'preparation', response: prior.result_preparation }
-    : { kind: 'staging', progress: savedStepCheckpoint(prior) };
+    : { kind: 'staging', progress: prior.result_checkpoint };
 }
 
 /** Retain one bounded immutable non-source response in the native step index. */
@@ -691,7 +685,7 @@ export async function advanceHostedPublicationStaging(
       replayed: true,
       phase: prior.phase,
       processed: prior.processed,
-      progress: savedStepCheckpoint(prior),
+      progress: prior.result_checkpoint,
     };
   }
   const live = await requireLiveStage(client, row);

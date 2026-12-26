@@ -10,7 +10,7 @@ import {
 } from './hosted-publication-ordered-source.ts';
 import { commitHostedDraftPointWrite, type HostedDraftPointRevisionWrite } from './hosted-version-draft-write.ts';
 
-/** Root append is a canonical path-local point write. Development data is maintained out of band. */
+/** Append after the last root sibling using the same ordered insert as a draft edit. */
 export async function appendHostedOrderedRootChapter(
   client: AccessClient,
   catalogueId: string,
