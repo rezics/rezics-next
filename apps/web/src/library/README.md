@@ -98,7 +98,8 @@ commits it against the displayed revision and incarnation. A changed account, Su
 controls. An uncertain write can retry only its original request.
 
 Use the shelf's State filter to change the list. The status on a row applies only to that work.
-A confirmed private status offers immediate choices and a link to the full editor. A public or unknown
+A confirmed private status offers immediate choices and a link to the full editor. Keep those actions
+together in the same submenu when opening an item from the cover. A public or unknown
 audience opens that editor for review before saving. When a successful change moves an entry out of a
 filtered list, keep the filter, name the work and explain its new status. Keep a conflict or unanswered
 write on the row for recovery. Selection review shows the audience beside each known status. Bulk

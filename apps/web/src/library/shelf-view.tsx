@@ -187,12 +187,14 @@ function useEntryStatusActions(row: ShelfRow, controls: Controls) {
           onValueChange: (value: string) => void apply(value),
         }
       : null;
-  return { manage, quick, opener };
+  const statusChoices: MenuEntry[] = quick ? [quick] : [];
+  if (quick && manage) statusChoices.push({ type: 'separator' }, manage);
+  return { manage, quick, statusChoices, opener };
 }
 
 function EntryStatus({ row, controls }: { row: ShelfRow; controls: Controls }) {
   const { entry } = row;
-  const { manage, quick, opener } = useEntryStatusActions(row, controls);
+  const { manage, quick, statusChoices, opener } = useEntryStatusActions(row, controls);
   const status = visibleStateLabel(entry);
   if (!status || (!quick && !manage)) return status;
   const title = titleOf(entry, controls.locale).text;
@@ -230,13 +232,7 @@ function EntryStatus({ row, controls }: { row: ShelfRow; controls: Controls }) {
   );
   if (!quick) return trigger;
   return (
-    <Menu
-      entries={manage ? [quick, { type: 'separator' }, manage] : [quick]}
-      title={title}
-      sheetDescription={quick.label}
-      closeOnNavigation
-      trigger={trigger}
-    />
+    <Menu entries={statusChoices} title={title} sheetDescription={quick.label} closeOnNavigation trigger={trigger} />
   );
 }
 function EntryMenu({
@@ -252,17 +248,24 @@ function EntryMenu({
 }) {
   const navigate = useNavigate();
   const deleteAdmitted = useOperation('library_entry.delete');
+  const copiesAdmitted = useOperation('copy.list');
   const progressAdmitted = useOperation('progress_session.list');
   const { entry } = row;
   const title = titleOf(entry, controls.locale).text;
   const subjectId = entry.subject?.id;
-  const { quick, manage, opener } = useEntryStatusActions(row, controls);
+  const { quick, manage, statusChoices, opener } = useEntryStatusActions(row, controls);
   const entries: MenuEntry[] = [];
+  if (subjectId) {
+    for (const target of controls.destination(entry, controls.locale).alternatives) {
+      entries.push({ type: 'link', ...target });
+    }
+  }
   if (controls.layout !== 'table') {
     const details = controls.readEntryMenu(row, () => opener.current);
     if (details) entries.push(details);
   }
-  if (quick) entries.push({ type: 'submenu', label: quick.label, entries: [quick] });
+  if (quick) entries.push({ type: 'submenu', label: quick.label, entries: statusChoices });
+  else if (manage) entries.push(manage);
   if (controls.canRetryState(entry.subjectId)) {
     entries.push({
       type: 'item',
@@ -270,19 +273,16 @@ function EntryMenu({
       onSelect: () => void controls.retryState(entry.subjectId),
     });
   }
-  if (manage) entries.push(manage);
   if (subjectId) {
-    for (const target of controls.destination(entry, controls.locale).alternatives) {
-      entries.push({ type: 'link', ...target });
-    }
-    entries.push({
-      type: 'item',
-      label: m.library_entry_copies(),
-      onSelect: () => {
-        if (controls.isCurrent() && controls.copiesAdmitted())
-          void navigate({ to: '/library/copies', search: { subjectId } });
-      },
-    });
+    if (copiesAdmitted)
+      entries.push({
+        type: 'item',
+        label: m.library_entry_copies(),
+        onSelect: () => {
+          if (controls.isCurrent() && controls.copiesAdmitted())
+            void navigate({ to: '/library/copies', search: { subjectId } });
+        },
+      });
     if (progressAdmitted)
       entries.push({
         type: 'item',

@@ -271,7 +271,13 @@ test('a reader chooses personal Library table columns on the actual page and ret
     const menu = document.querySelector('[role="menu"]')!;
     expect(menu.textContent).toContain(m.library_menu_status());
     expect(menu.textContent).toContain(m.library_remove_from_library());
-    const manage = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+    expect(menu.textContent).not.toContain(m.library_entry_management_reading());
+    await click(
+      Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((item) =>
+        item.textContent?.includes(m.library_menu_status()),
+      )!,
+    );
+    const manage = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
       (item) => item.textContent === m.library_entry_management_reading(),
     )!;
     await click(manage);
