@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type ComponentProps, type ReactNode } from 'react';
 import { cn } from '../utils';
 
 type NativeDisclosureProps = ComponentProps<'details'> & { label: ReactNode };
@@ -51,10 +51,19 @@ export function NativeTextDisclosure({
   onOpenChange,
   ...props
 }: NativeTextDisclosureProps) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const restoreOpen = useEffectEvent(() => {
+    if (open === undefined && details.current?.open) onOpenChange?.(true);
+  });
+  // The native summary may have been opened before React attached the toggle handler.
+  useEffect(() => {
+    restoreOpen();
+  }, []);
   return (
     <div data-slot="native-text-disclosure" {...props} className={cn('min-w-0', className)}>
       {preview == null ? null : <div data-disclosure-preview>{preview}</div>}
       <details
+        ref={details}
         className="mt-1"
         open={open}
         onToggle={onOpenChange ? (event) => onOpenChange(event.currentTarget.open) : undefined}

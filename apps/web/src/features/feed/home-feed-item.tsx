@@ -116,7 +116,8 @@ export function homeFeedItemPresentation(
           '@max-[32rem]/content-item:[&_[data-content-item-slot=metadata]]:mt-0 ' +
           '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:col-span-full ' +
           '@max-[32rem]/content-item:[&_[data-content-item-slot=preview]]:mt-0',
-      recommendation && '[&_[data-content-item-slot=context]]:mb-0',
+      recommendation && '[&_[data-content-item-slot=context]]:mb-0 [&_[data-content-item-slot=title]]:line-clamp-4',
+      recommendation && visual && '@max-[22rem]/content-item:[&_[data-content-item-slot=title]]:text-lg',
       leadWork && !recommendation
         ? 'sm:gap-x-5 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight @min-[32rem]/content-item:[&_[data-content-item-slot=title]]:text-[1.75rem]'
         : !conversation &&

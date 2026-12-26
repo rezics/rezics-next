@@ -329,7 +329,8 @@ the selected body once. Keep its discussion byline and revision tools on their o
 official body is absent, use the localized Summary once. Continue shows progress in its compact row.
 
 A supplied cover at least 5:4 wide goes below the text. Portraits and square covers sit beside the heading,
-leaving the entire next line for the body. Bound extreme art to frames between 1:2 and 3:1. Omit the visual
+leaving the full width for the body. A recommendation shows up to four title lines and keeps the complete
+title as its link name. Bound extreme art to frames between 1:2 and 3:1. Omit the visual
 column on a recommendation with no usable cover. The page banner stays independent of this choice.
 
 A Subject is labelled Work only when `creativeWork` is supplied. An unreadable destination stays unlinked.
