@@ -206,11 +206,17 @@ async function backupFor(profile: string, key: string, state: string | null) {
   return { checkpoint, pending, committed, prior, status: status() };
 }
 
-export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
-  checkLoaderScopes(access, selection.loader);
+// Launch recovery must never evaluate the loader script or parse its configuration.
+export async function recoverLoader(access: LoaderAccess, loader: string) {
+  checkLoaderScopes(access, loader);
   const directory = await modDirectory(access);
   const recovered = await recoverToggle(access, directory);
   const recovery = (await recoverImport(access, directory)) ?? recovered;
+  return { directory, recovery };
+}
+
+export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
+  const { directory, recovery } = await recoverLoader(access, selection.loader);
   const { loader, owner, targetRevision } = access;
   const { files, fingerprint, identities } = await scan(access);
   const roots = loaderRoots(loader);

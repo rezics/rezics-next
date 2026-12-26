@@ -1660,6 +1660,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
             .catch(() => {
               throw new LaunchFailure(launchIssues.saves);
             });
+          await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
           if (instance.kind === 'minecraft' && !instance.installation) {
             throw new LaunchFailure({
               ...launchIssues.installation,
@@ -1816,7 +1817,14 @@ export function createLauncher(options: LauncherOptions): Launcher {
       });
     },
     reviewProtectedGame(id, signal) {
-      return withLaunchLocks(id, (instance) => reviewProtectedGame(root, instances, instance, signal), signal);
+      return withLaunchLocks(
+        id,
+        async (instance) => {
+          await workbench.recoverModsForPlay(instance, () => instances.localGameLocations(signal), 'review');
+          return reviewProtectedGame(root, instances, instance, signal);
+        },
+        signal,
+      );
     },
     launchProtectedGame(id, revision, network) {
       if (typeof network !== 'boolean' || typeof revision !== 'string' || !/^[a-f0-9]{64}$/u.test(revision)) {
@@ -1834,6 +1842,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
             .catch(() => {
               throw new LaunchFailure(launchIssues.saves);
             });
+          await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
           const review = await confirmProtectedGame(root, instances, instance, revision);
           const plan = await prepareProtectedGame(review, network, sessionId);
           let observation: GameObservation;

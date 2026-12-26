@@ -1,4 +1,5 @@
 import {
+  extensionIdPattern,
   isPortableFilename,
   loaderDestination,
   loaderRoots,
@@ -10,7 +11,7 @@ import { link, lstat, mkdir, opendir, realpath, unlink, writeFile } from 'node:f
 import { dirname, join, relative } from 'node:path';
 import * as v from 'valibot';
 import { pathOverlaps } from '../instances.ts';
-import { checkLocalDirectory, fileInfo, isMissing, storagePath } from '../storage.ts';
+import { checkLocalDirectory, fileInfo, isMissing, pathnameId, storagePath } from '../storage.ts';
 import type { LoaderAccess } from './mods.ts';
 import { readBounded, revisionOf } from './registry.ts';
 
@@ -213,16 +214,39 @@ export async function importInfo(path: string) {
   }
 }
 
+// Discover the owning installation even when the extension has been disabled or removed.
+// IDs select a validated provider. Only its current manifest can supply game-relative paths.
+export async function pendingModChanges(profile: string) {
+  const pending = new Map<string, Set<string>>();
+  const folder = join(profile, 'workbench');
+  await checkLocalDirectory(profile, 'Launcher profile');
+  await checkLocalDirectory(folder, 'workbench');
+  if (!(await fileInfo(folder))) return pending;
+  for await (const { name } of await opendir(folder)) {
+    if (!/^mod-(import|toggle)-/iu.test(name) || !/\.json$/iu.test(name)) continue;
+    const parts = /^mod-(import|toggle)-([^.]+)\.([^.]+\.[^.]+)\.([^.]+)(?:\.(before|after))?\.json$/u.exec(name);
+    if (!parts || (parts[1] === 'import') !== !!parts[5] || !extensionIdPattern.test(parts[3]!))
+      throw new Error('Preserve the unrecognized mod receipt in the profile workbench folder.');
+    const id = pathnameId(parts[2]!);
+    const loaders = pending.get(id) ?? new Set<string>();
+    loaders.add(parts[3] + '/' + pathnameId(parts[4]!));
+    pending.set(id, loaders);
+  }
+  return pending;
+}
+
 export async function receiptPaths(access: LoaderAccess) {
   const { instance, owner, loader, profile } = access;
   const folder = join(profile, 'workbench');
   await checkLocalDirectory(profile, 'Launcher profile');
   await checkLocalDirectory(folder, 'workbench');
   const key = revisionOf(instance.id, owner.manifest.id, loader.id);
-  const path = join(folder, 'mod-import-' + key);
+  if (!extensionIdPattern.test(owner.manifest.id)) throw new Error(stale);
+  const name = [pathnameId(instance.id), owner.manifest.id, pathnameId(loader.id)].join('.');
+  const path = join(folder, 'mod-import-' + name);
   return {
     folder,
-    toggle: join(folder, 'mod-toggle-' + key + '.json'),
+    toggle: join(folder, 'mod-toggle-' + name + '.json'),
     before: path + '.before.json',
     after: path + '.after.json',
     key,
@@ -316,15 +340,13 @@ type ImportReceipt = NonNullable<Awaited<ReturnType<typeof readImport>>>;
 
 export async function commitImport(access: LoaderAccess, directory: string, receipt: ImportReceipt) {
   const { before, after } = await receiptPaths(access);
-  const current = await readImport(access, directory);
-  if (current?.identity !== receipt.identity || current.checksum !== receipt.checksum || current.committed) {
-    throw new Error(recoveryError);
-  }
+  const current = await verifyImportReceipt(access, directory, receipt);
+  if (current.committed) throw new Error(recoveryError);
   // The second name is the atomic commit point. Its creation never replaces a foreign receipt.
   await link(before, after);
 }
 
-export async function finishImport(access: LoaderAccess, directory: string, receipt: ImportReceipt) {
+export async function verifyImportReceipt(access: LoaderAccess, directory: string, receipt: ImportReceipt) {
   const current = await readImport(access, directory);
   if (
     current?.identity !== receipt.identity ||
@@ -333,6 +355,11 @@ export async function finishImport(access: LoaderAccess, directory: string, rece
   ) {
     throw new Error(recoveryError);
   }
+  return current;
+}
+
+export async function finishImport(access: LoaderAccess, directory: string, receipt: ImportReceipt) {
+  const current = await verifyImportReceipt(access, directory, receipt);
   const { before, after } = await receiptPaths(access);
   // Delete the commit marker last so another interruption cannot turn a commit into a rollback.
   for (const path of [...(current.pending ? [before] : []), ...(current.committed ? [after] : [])]) {
