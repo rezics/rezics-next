@@ -17,9 +17,14 @@ const labels = {
 
 function Variations({ text, variant, locale }: { text: string; variant: Variant; locale: Locale }) {
   const [open, setOpen] = useState(false);
+  // One authored block has several independently quotable passages. Leave a
+  // separator between them. Reader controls and locale do not occupy offsets.
+  let next = text.length + 1;
   return (
     <>
-      <div className="whitespace-pre-wrap">{text}</div>
+      <p className="whitespace-pre-wrap" data-quotation-start={0}>
+        {text}
+      </p>
       <details className="group my-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
         <summary className="ui-control inline-flex max-w-full cursor-pointer list-none items-center gap-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
           <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden />
@@ -27,11 +32,17 @@ function Variations({ text, variant, locale }: { text: string; variant: Variant;
         </summary>
         {open && (
           <ol className="mt-1 grid list-decimal gap-3 border-s ps-7">
-            {variant.alternatives.map((row) => (
-              <li className="whitespace-pre-wrap" key={row.id}>
-                {row.text}
-              </li>
-            ))}
+            {variant.alternatives.map((row) => {
+              const start = next;
+              next += row.text.length + 1;
+              return (
+                <li key={row.id}>
+                  <p className="m-0 whitespace-pre-wrap" data-quotation-start={start}>
+                    {row.text}
+                  </p>
+                </li>
+              );
+            })}
           </ol>
         )}
       </details>

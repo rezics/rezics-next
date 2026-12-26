@@ -20,7 +20,10 @@ the program. Chapter, language, catalogue and work return information restores t
 destination. **Read full chapter** opens the currently displayed chapter at its exact native body.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
 default passage and a [disclosure for alternative text](free-passage.tsx). Expanding the alternatives
-does not apply a rule. In play, changing the [chapter language](language.tsx) replaces the language in
+does not apply a rule. A passage bookmark retains the authored block. A device quotation also
+distinguishes matching words in different alternatives. Open the alternatives before finding or
+reopening a quotation in one. A hidden match never falls back to the default text.
+In play, changing the [chapter language](language.tsx) replaces the language in
 the reading address. Refresh preserves it without appending a visit.
 
 Each decision shows the applicable options. A disabled option may explain what is missing. Multiple
