@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { satteri, type SatteriResolvedOptions } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
@@ -26,6 +27,19 @@ export default defineConfig({
   devToolbar: { enabled: false },
   markdown: { processor: satteri({ hastPlugins: [productLinks] }) },
   integrations: [
+    {
+      name: 'handbook-canonical-urls',
+      hooks: {
+        // Keep permanent redirects for extensionless document links. Assets use their original URLs.
+        'astro:build:done': async ({ pages, dir }) => {
+          const redirects = pages
+            .map(({ pathname }) => pathname.replace(/^\/|\/$/g, ''))
+            .filter((path) => path && path !== '404' && !path.includes('.'))
+            .map((path) => `/${path} /${path}/ 308`);
+          await writeFile(new URL('_redirects', dir), redirects.join('\n') + '\n');
+        },
+      },
+    },
     starlight({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },

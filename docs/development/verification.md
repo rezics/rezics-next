@@ -604,8 +604,8 @@ final record for replay; the descriptor cannot start a second physical run.
 ## External integrations
 
 Prove deploys, provider configuration and integrations such as Cloudflare or Stripe through the real tool's validation
-with the real configuration and account. For example, use `wrangler deploy --dry-run` against the actual deployment
-configuration; a mock or weaker substitute cannot prove it. Include a first real deployment in task acceptance where
+with the real configuration and account. For example, use `cf deploy dist --dry-run` with the built files
+and actual static Worker configuration. Include a first real deployment in task acceptance where
 safe. Verify tooling fixes against the actual operating condition before reporting them fixed.
 
 ## Review
