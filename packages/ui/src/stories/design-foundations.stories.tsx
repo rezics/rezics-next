@@ -1,5 +1,6 @@
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
 import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
@@ -7,7 +8,7 @@ import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItem } from '@rezics/ui/content-item';
 import { ContentSectionHeader, ContentSectionTitleLink, ContentSectionDescription } from '@rezics/ui/content-section';
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, ShortIdentifier } from '@rezics/ui/short-identifier';
 import { DisclosureLabels, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -637,14 +638,15 @@ function Roster({ inline }: { inline: boolean }) {
 export const InlineReview: StoryObj<typeof meta> = { render: () => <Roster inline /> };
 export const RoleReview: StoryObj<typeof meta> = { render: () => <Roster inline={false} /> };
 
+const paperback = {
+  year: 2024,
+  title: 'The Three-Body Problem',
+  detail: 'Ken Liu · English · Paperback',
+  zh: '劉宇昆 譯 · 英文 · 平裝',
+};
 const editions = [
-  {
-    id: '00000000-0000-4000-8000-000000000c402',
-    year: 2024,
-    title: 'The Three-Body Problem',
-    detail: 'Ken Liu · English · Paperback',
-    zh: '劉宇昆 譯 · 英文 · 平裝',
-  },
+  { ...paperback, id: '00000000-0000-4000-8000-000000000c402' },
+  { ...paperback, id: '00000000-0000-4000-9000-000000000c402' },
   {
     id: '00000000-0000-4000-8000-000000000c403',
     year: 2014,
@@ -661,23 +663,22 @@ const editions = [
     zh: '簡體中文 · 平裝',
   },
 ];
-const editionIds = editions.map(({ id }) => id);
-
 function Editions({ chinese }: { chinese: boolean }) {
+  const matches = identityPeers(
+    editions,
+    (edition) => edition.id,
+    (edition) => [edition.title, edition.year, chinese ? edition.zh : edition.detail],
+  );
   const labels = chinese
     ? {
         copy: '複製完整識別碼',
         copied: '已複製',
         failed: '複製失敗，請手動複製。',
-        inspect: '顯示完整識別碼',
-        collapse: '收起識別碼',
       }
     : {
         copy: 'Copy full ID',
         copied: 'Copied',
         failed: 'Copy failed. Select the ID to copy it manually.',
-        inspect: 'Show full ID',
-        collapse: 'Hide full ID',
       };
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
@@ -697,17 +698,17 @@ function Editions({ chinese }: { chinese: boolean }) {
         {editions.map(({ id, title, year, detail, zh }) => (
           <li
             key={id}
-            id={`edition-${year}`}
+            id={year === 2014 ? 'edition-2014' : undefined}
             tabIndex={-1}
-            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_19rem] sm:gap-x-6 sm:py-4"
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 py-3 sm:gap-x-6 sm:py-4"
           >
             <span className="text-sm font-semibold text-muted-foreground tabular-nums">{year}</span>
-            <div>
-              <h2 className="text-base font-semibold">{title}</h2>
-              <p className="text-sm text-muted-foreground">{chinese ? zh : detail}</p>
-            </div>
-            <div className="col-start-2 min-w-0 sm:col-start-3 sm:self-start sm:text-end sm:pt-1">
-              <ShortIdentifier className="sm:items-end" value={id} peers={editionIds} labels={labels} />
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+              <div>
+                <h2 className="text-base font-semibold">{title}</h2>
+                <p className="text-sm text-muted-foreground">{chinese ? zh : detail}</p>
+              </div>
+              {matches.has(id) && <ShortIdentifier value={id} peers={matches.get(id)} labels={labels} />}
             </div>
           </li>
         ))}
@@ -737,4 +738,37 @@ function Editions({ chinese }: { chinese: boolean }) {
 
 export const EditionIdentifiers: StoryObj<typeof meta> = {
   render: (_, { globals }) => <Editions chinese={globals.locale === 'zh-Hant'} />,
+};
+
+export const CopyEditionReference: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  render: () => <Editions chinese={false} />,
+  async play({ canvasElement }) {
+    const rows = within(canvasElement).getAllByRole('listitem');
+    const second = within(rows[1]!);
+    const trigger = second.getByRole('button', { name: /Copy full ID/ });
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+      await userEvent.click(trigger);
+      await expect(await second.findByText(editions[1]!.id)).toBeVisible();
+      let copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: async (text: string) => {
+            copied = text;
+          },
+        },
+      });
+      trigger.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(await second.findByText('Copied')).toBeInTheDocument();
+      await expect(copied).toBe(editions[1]!.id);
+      await expect(second.queryByText(editions[1]!.id)).toBeNull();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  },
 };

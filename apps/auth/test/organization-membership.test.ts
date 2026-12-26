@@ -20,7 +20,8 @@ if (!runManagementTestsInChild(import.meta.path)) {
   const identity = { id: member, kind: 'actor', handle: 'reader', displayName: 'Rae Reader' };
   const detail = {
     organizationId: organization,
-    viewer: { accountId: human, role: 'owner', leave: 'unavailable' },
+    organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+    viewer: { handle: 'owner', accountId: human, role: 'owner', leave: 'unavailable' },
     members: {
       state: 'ready',
       items: [
@@ -37,7 +38,8 @@ if (!runManagementTestsInChild(import.meta.path)) {
     expect(page).toEqual({
       kind: 'ready',
       organizationId: organization,
-      viewer: { accountId: human, role: 'owner', leave: 'unavailable' },
+      organization: { handle: 'north-pier', displayName: 'North Pier Press' },
+      viewer: { handle: 'owner', accountId: human, role: 'owner', leave: 'unavailable' },
       members: {
         state: 'ready',
         holders: [
@@ -152,7 +154,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
     ).toBe('unavailable');
     expect(
       parseMembershipPage(
-        { ...detail, viewer: { accountId: human, role: 'member', leave: 'last-owner' } },
+        { ...detail, viewer: { ...detail.viewer, accountId: human, role: 'member', leave: 'last-owner' } },
         organization,
         human,
       ).kind,

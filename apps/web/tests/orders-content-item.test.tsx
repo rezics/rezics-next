@@ -59,9 +59,10 @@ test('Orders use shared items with captured historical money and distinct settle
       const placed = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(
         new Date(order.createdAt),
       );
-      expect(links[0]!.getAttribute('aria-label')).toBe(
-        `${order.title} · ${m.orders_status_paid()} · ${placed} · ${order.id.slice(0, 4)}…${order.id.slice(-6)} · ${m.order_receipt()}`,
-      );
+      const name = links[0]!.getAttribute('aria-label');
+      expect(name).toContain(`${order.title} · ${m.orders_status_paid()} · ${placed}`);
+      expect(name).toContain(m.order_receipt());
+      expect(row.querySelector('button')).toBeNull();
       expect(links[0]!.getAttribute('href')).toBe(`/${locale}/orders/${order.id}`);
       expect(row.querySelector('li, a a, a button, img')).toBeNull();
 
@@ -101,6 +102,7 @@ test('Orders use shared items with captured historical money and distinct settle
       link.getAttribute('aria-label'),
     );
     expect(new Set(labels).size).toBe(2);
+    expect(window.document.querySelectorAll('[data-order-row] button')).toHaveLength(2);
     for (const repeat of repeats) {
       expect(window.document.body.textContent).not.toContain(repeat.id);
       expect(labels.join(' ')).not.toContain(repeat.id);

@@ -212,7 +212,7 @@ test('unnamed applications keep their own permission, review target and focus th
   expect(document.activeElement).toBe(choice);
   expect(document.activeElement?.getAttribute('aria-label')).toContain('gate:any');
   await flush(() => click(m.auth_inventory_review_removal()));
-  expect([...draft.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
+  expect([...draft.querySelectorAll('ul code')].map((node) => node.textContent)).toEqual([
     'gate:any',
     'access:grant',
     'gate:vault',

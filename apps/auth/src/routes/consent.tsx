@@ -211,19 +211,11 @@ function ConsentRequest({
             <div className="grid gap-4 wrap-anywhere">
               <div className="flex items-center gap-3">
                 <AppMark id={consent.client_id} />
-                <div className="grid min-w-0 gap-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   <h2 className="text-xl font-semibold">
-                    {consent.display_name?.trim() ? (
-                      <bdi>{consent.display_name}</bdi>
-                    ) : (
-                      <ClientIdentifier id={consent.client_id} />
-                    )}
+                    <bdi>{consent.display_name?.trim() || m.auth_inventory_unnamed()}</bdi>
                   </h2>
-                  {consent.display_name?.trim() ? (
-                    <p className="text-sm text-muted-foreground">
-                      <ClientIdentifier id={consent.client_id} />
-                    </p>
-                  ) : null}
+                  <ClientIdentifier id={consent.client_id} />
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">

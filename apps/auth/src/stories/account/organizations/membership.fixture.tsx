@@ -163,8 +163,10 @@ function installRoster(role: Role, observation: Observation, scenario: Scenario)
       }
       return Response.json({
         organizationId,
+        organization: { handle: 'north-pier', displayName: 'North Pier Press' },
         viewer: {
           accountId: viewerId,
+          handle: role === 'owner' ? 'owner' : 'reader',
           role,
           leave: scenario === 'noLeave' ? 'unavailable' : role === 'owner' && !coOwner ? 'last-owner' : 'allowed',
         },

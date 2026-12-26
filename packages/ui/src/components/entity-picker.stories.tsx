@@ -83,7 +83,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'A subject picker on the shadcn combobox. It asks the site’s `search(text, signal)` as the person types, after a pause, and aborts a search a newer keystroke makes stale. Each result shows its cover, title, type and year, and the subject’s id is only passed back to the site. Several subjects can be picked when asked.',
+          'Search for a subject by title. Results show a cover, type and year. Namesakes with the same visible details get a short reference. Choosing a result keeps the complete subject for the form.',
       },
     },
   },
@@ -385,7 +385,34 @@ export const KeyboardRetry: Story = {
   },
 };
 
-export const NeverShowsAnId: Story = {
+const namesakes = [
+  subject('0192f3a1-7c1e-7b52-9d34-232880452204', 'Night Train', 'Novel', 1994, false),
+  subject('0192f3a1-7c1e-7b52-9d35-232880452204', 'Night Train', 'Film', 1994, false),
+  subject('0192f3a1-7c1e-7b52-9d36-232880452204', 'Night Train', 'Novel', 2018, false),
+  subject('0192f3a1-7c1e-7b52-9d37-232880452204', 'Night Train', 'Novel', 2018, false),
+];
+
+export const SameTitle: Story = {
+  name: 'Choose a particular edition of Night Train',
+  args: { search: fakeSearch({ pool: namesakes }) },
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const field = canvas.getByRole('combobox', { name: 'Subject' });
+    await userEvent.type(field, 'Night');
+    const results = await screen.findAllByRole('option');
+    await expect(results).toHaveLength(4);
+    for (const item of results.slice(0, 2)) await expect(item.querySelector('code')).toBeNull();
+    const first = results[2]!.querySelector('code')!.textContent;
+    const second = results[3]!.querySelector('code')!.textContent!;
+    await expect(first).not.toBe(second);
+    await userEvent.click(results[3]!);
+    await expect(field).toHaveValue('Night Train');
+    await expect(canvas.getByText(second)).toBeVisible();
+    await expect(canvas.queryByText(namesakes[3]!.id)).toBeNull();
+  },
+};
+
+export const DistinctResultsNeedNoReference: Story = {
   tags: ['!dev', '!autodocs', 'interaction'],
   args: { multiple: true },
   async play({ canvasElement }) {

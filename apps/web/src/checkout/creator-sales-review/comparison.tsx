@@ -1,12 +1,12 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { CreatorSale } from '../creator-sales';
 import type { CreatorSaleReading } from '../creator-sale-reading';
-import { creatorSaleSettlementLabel, SaleFact, SaleUnitDetails, settlementMeaning } from '../creator-sale-inspection';
-import { formatMinorAmount } from '../money';
+import { SaleFact, SaleUnitDetails, settlementMeaning } from '../creator-sale-inspection';
+import { saleSummaries } from './rows';
 import { CREATOR_SALE_COMPARISON_LIMIT, recordedUnitRelationship } from './model';
 
 type ComparisonReading = Pick<
@@ -14,38 +14,31 @@ type ComparisonReading = Pick<
   'comparisonSales' | 'closeComparison' | 'select' | 'toggleComparison'
 >;
 
-function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: string; reading: ComparisonReading }) {
-  const amount = formatMinorAmount(locale, sale.currency, sale.unitAmountMinor, sale.moneyUnit, 'summary');
+function ComparisonSale({
+  row,
+  reading,
+}: {
+  row: ReturnType<typeof saleSummaries>[number];
+  reading: ComparisonReading;
+}) {
+  const { sale, status, time, amount, tax, matches } = row;
   return (
     <article className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`comparison-${sale.orderId}`}>
-      <h3 id={`comparison-${sale.orderId}`} className="whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">
-        {sale.title}
-      </h3>
+      <div id={`comparison-${sale.orderId}`} className="flex flex-wrap items-baseline gap-x-3">
+        <h3 className="whitespace-pre-wrap font-semibold [overflow-wrap:anywhere]">{sale.title}</h3>
+        {matches && <ResourceIdentifier value={sale.orderId} label={m.creator_sales_reference()} peers={matches} />}
+      </div>
       <dl className="min-w-0 space-y-4">
-        <SaleFact label={m.creator_sales_reference()}>
-          <code dir="ltr" className="text-sm">
-            {shortenIdentifier(
-              sale.orderId,
-              reading.comparisonSales.map((row) => row.orderId),
-            )}
-          </code>
-        </SaleFact>
         <SaleFact label={m.order_ordered_at()}>
-          <time dateTime={sale.createdAt}>
-            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'long', timeZone: 'UTC' }).format(
-              new Date(sale.createdAt),
-            )}
-          </time>
+          <time dateTime={sale.createdAt}>{time}</time>
         </SaleFact>
         <SaleFact label={m.creator_sale_unit_price()}>
-          <span className="font-serif text-xl tabular-nums">{amount ?? m.statements_amount_unavailable()}</span>
+          <span className="font-serif text-xl tabular-nums">{amount}</span>
         </SaleFact>
         <SaleFact label={m.creator_sale_currency()}>{sale.currency.toUpperCase()}</SaleFact>
-        <SaleFact label={m.creator_sale_tax()}>
-          {sale.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-        </SaleFact>
+        <SaleFact label={m.creator_sale_tax()}>{tax}</SaleFact>
         <SaleFact label={m.creator_sale_settlement()}>
-          <span className="block font-medium">{creatorSaleSettlementLabel(sale.settlement)}</span>
+          <span className="block font-medium">{status}</span>
           <span className="block text-sm text-muted-foreground">{settlementMeaning(sale.settlement)}</span>
         </SaleFact>
       </dl>
@@ -149,8 +142,8 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
       </p>
       <ComparisonContext sales={reading.comparisonSales} />
       <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-4">
-        {reading.comparisonSales.map((sale) => (
-          <ComparisonSale key={sale.orderId} sale={sale} locale={locale} reading={reading} />
+        {saleSummaries(reading.comparisonSales, locale).map((row) => (
+          <ComparisonSale key={row.sale.orderId} row={row} reading={reading} />
         ))}
       </div>
     </section>
@@ -160,9 +153,11 @@ export function CreatorSalesComparison({ reading, locale }: { reading: Compariso
 export function CreatorSalesComparisonSelection({
   reading,
   visibleIds,
+  locale,
 }: {
   reading: CreatorSaleReading;
   visibleIds: ReadonlySet<string>;
+  locale: string;
 }) {
   const openButton = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -196,12 +191,22 @@ export function CreatorSalesComparisonSelection({
       </p>
       {!reading.comparisonOpen && reading.comparisonSales.length > 0 && (
         <ul className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
-          {reading.comparisonSales.map((sale) => (
+          {saleSummaries(reading.comparisonSales, locale).map(({ sale, status, time, amount, tax, matches }) => (
             <li key={sale.orderId} className="min-w-0 space-y-1 text-sm">
-              <span className="line-clamp-2 whitespace-pre-wrap wrap-anywhere">{sale.title}</span>
-              <code dir="ltr" className="block select-text text-muted-foreground [overflow-wrap:anywhere]">
-                {shortenIdentifier(sale.orderId, reading.comparisonIds)}
-              </code>
+              <div id={`selected-sale-${sale.orderId}`} className="space-y-1 wrap-anywhere">
+                <span className="line-clamp-2 whitespace-pre-wrap">{sale.title}</span>
+                <p className="text-muted-foreground">
+                  {status} · <time dateTime={sale.createdAt}>{time}</time>
+                </p>
+                <div className="flex flex-wrap items-baseline gap-x-2">
+                  <span>
+                    {amount} {sale.moneyUnit && sale.currency.toUpperCase()} · {tax}
+                  </span>
+                  {matches && (
+                    <ResourceIdentifier value={sale.orderId} label={m.creator_sales_reference()} peers={matches} />
+                  )}
+                </div>
+              </div>
               <Button
                 className="ui-control"
                 variant="ghost"
@@ -216,7 +221,7 @@ export function CreatorSalesComparisonSelection({
                     )
                     ?.focus();
                 }}
-                aria-label={`${m.creator_review_remove()}: ${sale.orderId}`}
+                aria-describedby={`selected-sale-${sale.orderId}`}
               >
                 {m.creator_review_remove()}
               </Button>

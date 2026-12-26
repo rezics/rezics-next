@@ -1,3 +1,4 @@
+import { AuthIdentifier } from './auth-identifier';
 import { directoryAppTarget, type DirectoryApp } from '@rezics/auth-contract';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { ArrowUpRight, Check, Globe, Info, Link2, Monitor, Smartphone } from 'lucide-react';
@@ -74,12 +75,7 @@ export function AppDetail({ app, locale, headingRef }: Listing & { headingRef: R
           {new URL(app.homepage).origin}
         </bdi>
         <AppPublisher organization={app.organization} locale={locale} />
-        <div className="grid gap-1 text-sm text-muted-foreground">
-          {developerMessages(locale).appId}
-          <code className="text-xs select-all" dir="ltr">
-            {app.app_id}
-          </code>
-        </div>
+        <AuthIdentifier value={app.app_id} label={developerMessages(locale).appId} />
         <CopyListing app={app} locale={locale} />
       </div>
       <section className="grid gap-3">
