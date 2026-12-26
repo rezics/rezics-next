@@ -74,7 +74,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Filters or Edit search. Try Journeys, Friendship and Deserts. The last tag has two schemes. This fixture returns a completed empty page for every combined search so each constraint can be removed independently.',
+          'Open Filters or Edit search. Enter 1000000 or paste 100 万字 in the character minimum. Try Journeys, Friendship and Deserts. The last tag has two schemes. This fixture returns a completed empty page for every combined search so each constraint can be removed independently.',
       },
     },
   },
@@ -99,6 +99,7 @@ const selected = new URLSearchParams({
   type: 'schema:Book',
   language: 'en',
   filter: JSON.stringify({ saved: 'book/before-2000' }),
+  'r.rezics:characterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '1000000' }),
   'r.rezics:chapterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '100' }),
   condition: JSON.stringify({
     and: [
@@ -141,7 +142,7 @@ export const RemoveOne: Story = {
     await userEvent.click(await canvas.findByText(excluded));
     await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
     const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
-    for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount'])
+    for (const key of ['q', 'type', 'language', 'filter', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
       await expect(remaining.get(key)).toBe(selected.get(key));
     await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!).and[0]);
     router.history.back();

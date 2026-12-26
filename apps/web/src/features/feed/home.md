@@ -80,8 +80,9 @@ head without a continuation. Compare membership, discard the reply and offer **S
 without shifting the list. On a deep visit without a known head, the first check establishes the
 comparison. Dismiss acknowledges those items. A transient failure is silent. After an unavailable
 response double the delay up to five minutes. Preparing sources keep the one-minute interval.
-Refusal retires the reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
-available across further checks and reloads.
+Refusal retires the reading. Refresh and the announcement both request a fresh head. **Back to my place**
+returns to one previous reading at a time, newest first. Show the remaining count when several places are
+available. Dismiss skips one place. Dismissing a new-items notice leaves every saved place intact.
 
 When a source is preparing or unavailable, continue the same head check. If the first page is
 still empty, a complete response can fill it while the reader is at the top with no control focused.
@@ -89,13 +90,15 @@ Keep existing rows in place and offer the notice for additions. A visibility cha
 second catalogue read. An unresolved session can recover the public stream without reading or
 writing anyone's stored place.
 
-[Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
-eight recently visited selections. Scope by reader, locale, tab and native selection. Persist
+[Tab storage](../../feeds/reading-place.ts) holds the current place and up to eight earlier places for
+each of eight recent selections. Repeated refreshes at the top preserve the deeper places. Revisiting
+the same row in the same order keeps its latest position. Scope by reader, locale, tab and native selection. Persist
 only opaque request positions, fingerprints, local order, viewport offset and which neighboring
 pages intersected the viewport. Never store content, source names, query text, viewer advice or
 credentials. Limit each trail to 160 earlier addresses and 320,000 characters. The entire store
-is capped at 1 MiB of UTF-8 JSON. Discard older selections first, then shorten the trails under
-quota pressure. If storage is unavailable, the mounted reader still offers a return.
+is capped at 1 MiB of UTF-8 JSON. Under quota pressure discard older selections, shorten the trails,
+then drop the oldest returns before the current place. If storage is unavailable, the mounted reader
+still offers the same returns.
 
 Reload the same history entry at its saved address. On another visit offer an explicit return.
 Revalidate each read under current authority. The first page may supply a replay cursor for its

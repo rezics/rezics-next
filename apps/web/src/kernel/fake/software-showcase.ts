@@ -36,6 +36,18 @@ export const fieldnotes = { id: id(1), label: 'Fieldnotes' };
 export const paperClock = { id: id(2), label: 'Paper Clock' };
 export const fieldnotesCurrent = { id: id(3), label: 'Fieldnotes Winter Notes', version: '2.4.0', date: '2026-11-19' };
 const olderRelease = { id: id(4), label: 'Fieldnotes Ridge Walk', version: '2.3.1', date: '2026-08-07' };
+export const fieldnotesNotes = { id: id(77), label: 'What changed in Fieldnotes 2.4', type: 'rezics:DocumentWork' };
+export const fieldnotesFile = { id: id(78), label: 'Fieldnotes-2.4.0-desktop.zip', type: 'schema:MediaObject' };
+export const fieldnotesPlatform = { id: id(79), label: 'Tidemark Catalogue', type: 'rezics:Platform' };
+const releaseTargets = [fieldnotesNotes, fieldnotesFile, fieldnotesPlatform];
+export const fieldnotesCursor = 'fieldnotes+/winter=2';
+const preview = { id: id(80), label: fieldnotesCurrent.label, version: '2.5.0-preview.1', date: '2026-11-20' };
+const builds = Array.from({ length: 12 }, (_, index) => ({
+  id: id(81 + index),
+  label: 'Fieldnotes · ' + ['Horizon', 'Solstice', 'Snowfall', 'Footpath'][Math.floor(index / 3)],
+  version: '2.5.0-preview.' + (13 - index),
+  date: '2026-12-' + String(16 - index).padStart(2, '0'),
+}));
 export const fieldnotesWebsite = 'https://fieldnotes.example/notebooks';
 export const fieldnotesIdentity = 'https://directory.example/software/fieldnotes';
 export const fieldnotesExternalLinks = [
@@ -90,7 +102,7 @@ const creditTargets = [walkthrough, fieldnotesDeveloper, ...maintainers, writer,
 type Item = typeof fieldnotes | typeof fieldnotesCurrent | (typeof creditTargets)[number];
 
 const creditSummaries = new Map(
-  creditTargets.map(({ id, type, label }) => [
+  [...creditTargets, ...releaseTargets].map(({ id, type, label }) => [
     id,
     {
       id,
@@ -135,6 +147,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
   const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
+  const build = release ? [preview, ...builds].indexOf(release) : -1;
+  const serial = build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50;
   const statements = rich
     ? [
         assertion(20, 'schema:image', fieldnotesIcon),
@@ -178,20 +192,17 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       ]
     : release && releaseSource
       ? [
-          assertion(release === fieldnotesCurrent ? 40 : 50, releaseOfSoftware, fieldnotes.id, {
+          assertion(serial, releaseOfSoftware, fieldnotes.id, {
             source: releaseSource,
           }),
-          assertion(release === fieldnotesCurrent ? 41 : 51, softwareVersion, release.version, {
+          assertion(serial + 1, softwareVersion, release.version, {
             source: releaseSource,
           }),
+          assertion(serial + 2, softwareLicense, release === fieldnotesCurrent ? 'MPL-2.0' : 'MIT', {
+            source: `${releaseSource}/license`,
+          }),
           assertion(
-            release === fieldnotesCurrent ? 42 : 52,
-            softwareLicense,
-            release === fieldnotesCurrent ? 'MPL-2.0' : 'MIT',
-            { source: `${releaseSource}/license` },
-          ),
-          assertion(
-            release === fieldnotesCurrent ? 43 : 53,
+            serial + 3,
             'schema:datePublished',
             {
               time: `+${release.date}T00:00:00Z`,
@@ -204,8 +215,18 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       : [];
   if (target === walkthrough)
     statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
+  if (target === fieldnotesFile) {
+    const source = base + '/releases/2.4.0/files';
+    statements.push(
+      assertion(201, 'schema:encodingFormat', 'application/zip', { source }),
+      assertion(202, 'wdt:P3575', { amount: '12582912', unit: 'wd:Q8799' }, { source }),
+    );
+  }
   if (release === fieldnotesCurrent) {
     statements.push(
+      assertion(203, 'rezics:releaseNotes', fieldnotesNotes.id, { source: base + '/releases/2.4.0' }),
+      assertion(204, 'rezics:hasFile', fieldnotesFile.id, { source: base + '/releases/2.4.0/files' }),
+      assertion(205, 'rezics:distributedOn', fieldnotesPlatform.id, { source: base + '/listings/winter' }),
       assertion(74, 'schema:translator', translator.id, { qualifiers: [snak('schema:inLanguage', 'zh-Hant')] }),
     );
   }
@@ -250,7 +271,13 @@ function subjectRead(target: Item, locale: string): SubjectRead {
               'zh-Hant':
                 'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
             }
-          : {},
+          : target === fieldnotesNotes
+            ? {
+                en: 'The new archive groups observations by season. Export keeps captions with photos. Fixed a problem that could hide notes made offline.',
+              }
+            : build >= 0 && release
+              ? { en: release.version + ' · Preview of the offline notebook editor.' }
+              : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
         Object.entries(grouped)
@@ -266,10 +293,11 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       ...Object.fromEntries(
         statements.map(({ property }) => [property.id, { labels: definitions.properties[property.id]!.labels }]),
       ),
-      ...(rich
+      ...(rich && currentMode !== 'withheld'
         ? { [fieldnotesCurrent.id]: { type: softwareReleaseType, labels: { en: fieldnotesCurrent.label } } }
         : {}),
       ...(release ? { [fieldnotes.id]: { type: softwareApplicationType, labels: { en: fieldnotes.label } } } : {}),
+      ...(target === fieldnotesFile ? { 'wd:Q8799': { type: 'schema:Thing', labels: { en: 'byte' } } } : {}),
     },
     summary: {
       id: target.id,
@@ -294,9 +322,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
 }
 
 const products = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
-const items: Item[] = [...products, ...creditTargets];
-const historyRows = () =>
-  [fieldnotesCurrent, olderRelease].map((target): SubjectLinksResponse['links'][number] => {
+const items: Item[] = [...products, ...creditTargets, ...releaseTargets, preview, ...builds];
+const historyRows = (targets: (typeof fieldnotesCurrent)[]) =>
+  targets.map((target): SubjectLinksResponse['links'][number] => {
     const release = subjectRead(target, 'en');
     const association = release.subject.statements[releaseOfSoftware]![0]!;
     return {
@@ -306,19 +334,37 @@ const historyRows = () =>
       assertion: association,
       type: release.subject.type,
       label: target.label,
-      summary: release.summary!,
+      summary: {
+        ...release.summary!,
+        description: {
+          language: 'en',
+          value:
+            target === fieldnotesCurrent
+              ? 'Stable release with the new notebook archive.'
+              : target === olderRelease
+                ? '2.3.1 · Map and location fixes.'
+                : release.subject.descriptions.en!,
+        },
+      },
     };
   });
 const empty = { count: { value: 0, exact: true }, next: null };
-const history = (target: Item) => {
-  const links =
+const history = (target: Item, cursor?: string) => {
+  const first = pagedHistory && !cursor;
+  const releases =
     target.id === fieldnotes.id
-      ? historyRows().filter((row) => currentMode !== 'withheld' || row.subject !== fieldnotesCurrent.id)
+      ? [...(pagedHistory ? [...builds, preview] : []), fieldnotesCurrent, olderRelease].filter(
+          (entry) => currentMode !== 'withheld' || entry !== fieldnotesCurrent,
+        )
       : [];
+  const links = historyRows(
+    first ? releases.slice(0, builds.length) : pagedHistory ? releases.slice(builds.length) : releases,
+  );
   return {
     ...empty,
     links,
-    count: { value: links.length, exact: true },
+    next: first && releases.length > links.length ? fieldnotesCursor : null,
+    count: { value: releases.length, exact: true },
     freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
   };
 };
@@ -390,7 +436,7 @@ export function softwareShowcasePage(
         const rows = creditRows(target, read.property, inverse, locale);
         body =
           inverse && read.property === releaseOfSoftware
-            ? history(target)
+            ? history(target, continuation?.cursor)
             : { ...empty, [read.kind]: rows, count: { value: rows.length, exact: true } };
         break;
       }
@@ -404,10 +450,21 @@ export function softwareShowcasePage(
     if (body !== undefined) reads[key] = { status: 200, body };
   }
   const softwareTypes = [
-    ...new Set([softwareApplicationType, softwareReleaseType, type, ...definitions.types[type]!.bases]),
+    ...new Set([
+      softwareApplicationType,
+      softwareReleaseType,
+      type,
+      ...definitions.types[type]!.bases,
+      ...releaseTargets.map((item) => item.type),
+    ]),
   ];
   const admittedTypes = softwareTypes.filter((id) => Object.hasOwn(definitions.types, id));
-  const propertyIds = new Set(admittedTypes.flatMap((id) => definitions.types[id]!.properties));
+  const propertyIds = new Set(definitions.types[type]!.properties);
+  if (type === softwareApplicationType) {
+    propertyIds.add(releaseOfSoftware);
+    propertyIds.add(softwareVersion);
+    propertyIds.add('schema:datePublished');
+  }
   for (const id of propertyIds)
     for (const qualifier of definitions.properties[id]!.qualifiers ?? []) propertyIds.add(qualifier);
   return {
@@ -433,24 +490,33 @@ export function softwareShowcasePage(
   };
 }
 
+let pagedHistory = false;
 let failArtwork = false;
 let longAbout = false;
 let currentMode: 'available' | 'withheld' | 'unavailable' = 'available';
 let suitability: 'show' | 'blur' | undefined;
+
+export function withdrawFieldnotesCurrent() {
+  currentMode = 'withheld';
+}
+
 export function prepareSoftwareShowcase(
   settings: {
     artworkRetry?: boolean;
     longAbout?: boolean;
+    pagedHistory?: boolean;
     current?: typeof currentMode;
     suitability?: 'show' | 'blur';
   } = {},
 ) {
+  pagedHistory = !!settings.pagedHistory;
   failArtwork = !!settings.artworkRetry;
   longAbout = !!settings.longAbout;
   currentMode = settings.current ?? 'available';
   suitability = settings.suitability;
   return () => {
     failArtwork = false;
+    pagedHistory = false;
     longAbout = false;
     currentMode = 'available';
     suitability = undefined;

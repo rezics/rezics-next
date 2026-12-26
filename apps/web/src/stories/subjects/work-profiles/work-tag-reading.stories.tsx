@@ -1,3 +1,8 @@
+import type { SubjectRead } from '@rezics/client';
+import {
+  disclosedConceptMeaning,
+  type ConceptMeaningReader,
+} from '../../../features/catalogue/source-concept-explorer';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { useState } from 'react';
 import { PatternStory } from '../../page';
@@ -8,7 +13,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Release } from '@rezics/definitions';
 import type { Related, Subject } from '../../../subject/types';
 import type { Stmt } from '../../../features/pages/shared';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectConceptTags } from '../../../features/pages/subject-slots';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
@@ -240,6 +245,44 @@ function exampleTransport(): ClassificationAssessmentTransport {
   };
 }
 
+const meanings = [
+  ['A character relives the same stretch of time, often remembering earlier attempts.', 'Plot devices'],
+  ['The story ends where it began. The characters may experience the events only once.', 'Narrative structure'],
+] as const;
+const exampleMeaning: ConceptMeaningReader = async (request) => {
+  const index = request.id === conceptId(0) ? 0 : request.id === conceptId(1) ? 1 : -1;
+  const meaning = meanings.at(index);
+  if (index < 0 || !meaning) return null;
+  if (index === 1) await new Promise((resolve) => setTimeout(resolve, 1600));
+  const scheme = conceptId(40 + index);
+  const restricted = conceptId(42);
+  function inScheme(target: string, level: string) {
+    return {
+      ...snak('skos:inScheme', 'wikibase-item', target),
+      rank: 'normal',
+      id: target,
+      qualifiers: [snak('rezics:spoilerLevel', 'quantity', { amount: level, unit: '1' })],
+      references: [],
+    };
+  }
+  return disclosedConceptMeaning(
+    {
+      subject: {
+        id: request.id,
+        type: 'skos:Concept',
+        context: PAGE_GLOBAL_CONTEXT,
+        descriptions: { en: meaning[0] },
+        statements: { 'skos:inScheme': [inScheme(restricted, '+2'), inScheme(scheme, '+0')] },
+      },
+      related: {
+        [scheme]: { type: 'skos:ConceptScheme', labels: { en: meaning[1] } },
+        [restricted]: { type: 'skos:ConceptScheme', labels: { en: 'Hidden endings' } },
+      },
+    } as unknown as SubjectRead,
+    request,
+  );
+};
+
 const homonyms = { ...related, [conceptId(1)]: { type: 'skos:Concept', labels: { en: 'Time loop' } } } as Related;
 function AssessmentReading({ args }: { args: Parameters<typeof SubjectConceptTags>[0] }) {
   const [transport] = useState(exampleTransport);
@@ -253,6 +296,7 @@ function AssessmentReading({ args }: { args: Parameters<typeof SubjectConceptTag
             csrfToken: 'example',
             transport,
             inventory: true,
+            meaning: exampleMeaning,
           }}
         >
           <SubjectConceptTags
@@ -272,6 +316,53 @@ export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
 };
 
+export const ChangeFlaggedVote: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[1]!);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.subject_classification_assessment_support() }));
+    const saved = canvasElement.querySelector('[data-assessment="saved"]');
+    const draft = canvasElement.querySelector('[data-assessment="draft"]');
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_oppose());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_support());
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_own_lie());
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await expect(draft).toHaveTextContent(m.subject_classification_assessment_no_flag());
+    await expect(saved).toHaveTextContent(m.subject_classification_assessment_own_lie());
+  },
+};
+
+export const CheckMeaningWhileEditing: Story = {
+  ...AssessTags,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    const choices = canvas.getAllByRole('button', { name: /Time loop/ });
+    await userEvent.click(choices[0]!);
+    const oppose = await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() });
+    await userEvent.click(oppose);
+    const opener = canvas.getByRole('button', { name: m.subject_classification_meaning() });
+    await userEvent.click(opener);
+    const dialog = within(await page.findByRole('dialog'));
+    await expect(await dialog.findByText(meanings[0][0])).toBeVisible();
+    await expect(dialog.getByText(meanings[0][1])).toBeVisible();
+    await expect(dialog.queryByText('Hidden endings')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(opener).toHaveFocus());
+    await expect(oppose).toBeChecked();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_discard() }));
+    await userEvent.click(choices[1]!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_meaning() }));
+    const second = within(await page.findByRole('dialog'));
+    await expect(await second.findByText(meanings[1][1], {}, { timeout: 4000 })).toBeVisible();
+    await expect(second.queryByText(meanings[0][0])).toBeNull();
+  },
+};
+
 export const AssessFromLaterPage: Story = {
   ...AssessTags,
   play: async ({ canvasElement }) => {
@@ -285,7 +376,10 @@ export const AssessFromLaterPage: Story = {
     await expect(oppose).not.toBeChecked();
     await userEvent.click(oppose);
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_submit() }));
-    await expect(await canvas.findByText(m.subject_classification_assessment_own_oppose())).toBeVisible();
+    await expect(await canvas.findByText(m.subject_classification_assessment_saved())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="saved"]')).toHaveTextContent(
+      m.subject_classification_assessment_oppose(),
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.subject_work_tag_previous() }));
     const choices = canvas.getAllByRole('button', { name: /Time loop/ });
     await userEvent.click(choices[1]!);

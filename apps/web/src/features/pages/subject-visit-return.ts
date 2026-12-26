@@ -1,4 +1,8 @@
-import { bookContentsChaptersFragment, bookContentsFragment } from '../../books/reader/book-link';
+import {
+  bookContentsChaptersFragment,
+  bookContentsFragment,
+  editionReadingFragment,
+} from '../../books/reader/book-link';
 import { characterReturn, gameItemReturn } from '../catalogue/game-content-visit';
 import { stepAt } from '../../subject/step-locator';
 import { arcReturn } from '../catalogue/story-arc-reader/navigation';
@@ -1065,6 +1069,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject?.[2] === 'works' && parseCreditReturn(fragment)) &&
       fragment !== '#literary-reader' &&
       !bookChaptersReturn &&
+      !(subject && !subject[2] && fragment === editionReadingFragment) &&
       !(subject?.[2] === 'contents' && fragment === bookContentsFragment) &&
       !(subject && !subject[2] && (fragment === '#work-franchise' || parseWorkFranchiseReturn(fragment))) &&
       !(subject?.[2] && (fragment === '#work-franchise' || franchiseReturn !== undefined) && finiteWorkRegion) &&

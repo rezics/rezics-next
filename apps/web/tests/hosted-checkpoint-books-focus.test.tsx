@@ -1,15 +1,13 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { act } from 'react';
+import { act, type ReactNode } from 'react';
 import { Window } from 'happy-dom';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
-import {
-  LibraryApplicationContext,
-  type LibraryApplication,
-  type RecoveryObservation,
-} from '../src/library/application';
+import * as start from '../.storybook/react-start';
+import { LibraryApplicationContext } from '../src/library/application';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { hostedBookHref } from '../src/books/reader/address';
 import type { HostedCheckpointRead, HostedCheckpointResult } from '../src/library/hosted-checkpoint-source';
 import { m } from '../src/paraglide/messages.js';
@@ -27,6 +25,10 @@ const restoreDomGlobals = installDomGlobals({
   IS_REACT_ACT_ENVIRONMENT: true,
 });
 afterAll(async () => {
+  mock.module('../src/library/hosted-checkpoint-read', () => actualRead);
+  mock.module('@tanstack/react-start/server', () => actualServer);
+  mock.module('@tanstack/react-start', () => actualStart);
+  mock.restore();
   await window.happyDOM.close();
   restoreDomGlobals();
 });
@@ -36,7 +38,13 @@ const reads: {
   signal: AbortSignal;
   complete: (result: HostedCheckpointResult) => void;
 }[] = [];
+const actualStart = { ...(await import('@tanstack/react-start')) };
+const actualServer = { ...(await import('@tanstack/react-start/server')) };
+mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
+mock.module('@tanstack/react-start/server', () => ({ ...actualServer, ...start }));
+const actualRead = { ...(await import('../src/library/hosted-checkpoint-read')) };
 mock.module('../src/library/hosted-checkpoint-read', () => ({
+  ...actualRead,
   checkLibraryHostedChapter: () => {
     throw new Error('Paging must never check a particular chapter');
   },
@@ -50,40 +58,35 @@ mock.module('../src/library/hosted-checkpoint-read', () => ({
 }));
 const { createRoot } = await import('react-dom/client');
 const { HostedCheckpointBooks } = await import('../src/library/hosted-checkpoint-books');
+const { libraryApplication } = await import('../src/session/library-application');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const page = (nextCursor: string | null): HostedCheckpointResult => ({ state: 'loaded', items: [], nextCursor });
 const next = m.library_next_page();
 const previous = m.library_continue_previous_window();
 const retry = m.library_hosted_retry();
 const newest = m.library_continue_address_newest();
 
-async function mount() {
+async function mount(preview = false) {
   reads.length = 0;
-  let observation: RecoveryObservation = { identity: {}, subject: 'reader-a', csrfToken: 'token' };
-  const listeners = new Set<() => void>();
-  const application = {
-    useSession: () => ({ state: 'signed-in', subject: observation.subject, csrfToken: observation.csrfToken }),
-    recoveryObservation: () => ({
-      read: () => observation,
-      subscribe: (notify) => {
-        listeners.add(notify);
-        return () => listeners.delete(notify);
-      },
-    }),
-  } satisfies Pick<LibraryApplication, 'useSession' | 'recoveryObservation'>;
-  const history = createMemoryHistory({ initialEntries: [address] });
+  const history = createMemoryHistory({ initialEntries: [preview ? '/en/library' : address] });
   const router = createRouter({ history, routeTree: createRootRoute() });
   const client = new QueryClient();
+  const setReader = (subject: string, csrfToken = 'token') =>
+    client.setQueryData(['session'], { state: 'signed-in', subject, csrfToken });
+  setReader('reader-a');
+  const lifetime = browserObservation(client);
   const host = window.document.createElement('main');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const user = userEvent.setup({ document: window.document as unknown as Document });
-  const render = (locale: Locale) =>
+  const render = (locale: Locale, sibling?: ReactNode) =>
     act(async () =>
       root.render(
         <RouterContextProvider router={router}>
           <QueryClientProvider client={client}>
-            <LibraryApplicationContext value={application as LibraryApplication}>
-              <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
+            <LibraryApplicationContext value={libraryApplication}>
+              {sibling}
+              <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} preview={preview} />
               <button type="button">Outside Books</button>
             </LibraryApplicationContext>
           </QueryClientProvider>
@@ -95,6 +98,8 @@ async function mount() {
     history,
     router,
     render,
+    lifetime,
+    setReader,
     section: host.querySelector('section')!,
     outside: host.querySelector('main > button')!,
     button(label: string) {
@@ -108,8 +113,7 @@ async function mount() {
       act(async () => user.click(button as unknown as Element)),
     replaceReader(subject: string) {
       return act(async () => {
-        observation = { ...observation, subject, identity: {} };
-        for (const notify of listeners) notify();
+        setReader(subject, 'replacement');
       });
     },
     takeRead(cursor?: string) {
@@ -130,6 +134,44 @@ async function mount() {
 async function finish(read: (typeof reads)[number], result: HostedCheckpointResult) {
   await act(async () => read.complete(result));
 }
+
+test('saved chapter preview waits for sibling viewer query creation to finish before publishing or reading', async () => {
+  const ui = await mount(true);
+  const errors = spyOn(console, 'error');
+  try {
+    const initial = ui.takeRead();
+    await act(async () => {
+      ui.setReader('reader-b');
+      ui.setReader('reader-a');
+      expect(initial.signal.aborted).toBe(true);
+      expect(reads).toHaveLength(0);
+    });
+    const returned = ui.takeRead();
+    expect(returned.data.viewer).toBe('reader-a');
+    expect(reads).toHaveLength(0);
+    const viewer = ui.lifetime.getSnapshot();
+    if (viewer.state !== 'signed-in') throw new Error('Expected a signed-in reader');
+    const exposure = viewerExposureQuery(viewer.observation);
+    function ViewerAdmission() {
+      useQuery({ ...exposure, enabled: false });
+      expect(returned.signal.aborted).toBe(true);
+      expect(reads).toHaveLength(0);
+      return null;
+    }
+    await ui.render('en', <ViewerAdmission />);
+    expect(errors.mock.calls.filter((args) => args.join(' ').includes('Cannot update a component'))).toEqual([]);
+    const latest = ui.takeRead();
+    expect(latest.data.viewer).toBe('reader-a');
+    expect(reads).toHaveLength(0);
+    await finish(returned, page('retired'));
+    expect(ui.section.getAttribute('aria-busy')).toBe('true');
+    await finish(latest, page('more'));
+    expect(ui.section.getAttribute('aria-busy')).toBe('false');
+  } finally {
+    errors.mockRestore();
+    await ui.close();
+  }
+});
 
 test('Continue uses the pinned localized link for a same-tab read and leaves modified activation native', async () => {
   const ui = await mount();

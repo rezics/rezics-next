@@ -1,6 +1,11 @@
 # Compare published asset versions
 
-Open **Compare published versions** under the title of an asset or a version.
+The [asset lead](asset-overview.tsx) groups the version action with the current item. For instance,
+**Versions of this illustration** reads the artwork. Follow a component link first to inspect
+the model used in it. The available number of versions is unknown until the reader opens the
+dialog. An empty, complete initial result identifies the item and reports no visible versions.
+A partial read, a later page and a failed request retain their own states.
+
 The [reader](asset-version-comparison-read.ts) starts with the current version when possible.
 The selectors offer a page of visible sibling versions and retain the selected pair across pages.
 Swap the columns, show only differences or follow a linked version to its evidence. The current
