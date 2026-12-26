@@ -105,7 +105,7 @@ The Web route installs [the catalogue binding](../apps/web/src/features/catalogu
 The page application owns disclosure, continuation, receipts and the work budget of the installed operation.
 
 Use these guides for the visible page. The underlying contracts belong to
-[composition](../packages/composition/README.md#subject-views),
+[composition](../packages/composition/profiles.md#subject-views),
 [shared covers](../packages/ui/README.md#cover), [Content covers](../services/kernel/src/content/media-contract.md#covers),
 [Semantic relations](../services/kernel/src/semantic/docs/relations.md) and
 [ratings](../services/kernel/src/rating/README.md).

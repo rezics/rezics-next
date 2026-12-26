@@ -170,7 +170,7 @@ installation. Its story can render the UI with fixtures for the host API. Use th
 actual filesystem, window and system integration.
 Find the Launcher installation review under `Launcher → Packages → Install Review`.
 Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
-[Vault](../../vault/README.md#explore-vault-in-storybook) owns the manager and simulated client in
+[Vault](../../vault/development.md#explore-vault-in-storybook) owns the manager and simulated client in
 `apps/vault/src/stories/`. Use fictional input only.
 [REZICS Browser](../../browser-extension/README.md#storybook) starts at **Workspace → New tab → Research Desk**.
 Use [New tab workspace](http://127.0.0.1:6006/?path=/story/browser_workspace-new-tab--research-desk) from Overview

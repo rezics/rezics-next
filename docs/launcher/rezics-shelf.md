@@ -56,7 +56,7 @@ Subject has its own button. **Request next page** keeps the account and uses its
 
 **Use browser only** opens the Web Library without authorizing a desktop session. In that mode or
 with a development mock, **Request access** starts a separate, short-lived shelf approval for one page.
-Each additional page needs its own code. The [headless host](../../apps/launcher/README.md#headless-launcher-host)
+Each additional page needs its own code. The [headless host](../../apps/launcher/host.md)
 also keeps its own one-command credential.
 
 **Cancel request** stops a pending read. **Clear shelf**, leaving the view, disconnecting or changing
