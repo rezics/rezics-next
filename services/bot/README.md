@@ -78,6 +78,11 @@ For a group that wants to let members post as its own automated Actor without a 
 3. Any member may now send `/relay Title | Text` or reply to a marked card with `/relay Text`. Each is one public post under the bot’s own identity, labeled “Shared from Telegram”. The group and sender are omitted. The bot never uses relay for `/thread`, `/reply`, plain messages or a failed personal grant.
 4. An admin can use `/settings relay off` to cancel queued relay writes. Removing `BOT_RELAY_CHAT` and restarting withdraws the operator’s approval. Neither step removes already published Posts.
 
+When Telegram [upgrades a group to a supergroup](https://core.telegram.org/bots/api#message), its ID changes.
+The migration service message retires the old group's pending posts, subscriptions, settings,
+mappings and message opt-ins. An admin must enable the new group. If using group relay, ask
+the operator to update the configured chat ID. Individual private account pairings are unchanged.
+
 ## Optional automatic publishing
 
 - `/replies on` allows **your** plain replies to marked REZICS discussion cards in this group or topic to publish publicly. `/replies off` stops this. A reply to an ordinary person or to a digest does not select a card.

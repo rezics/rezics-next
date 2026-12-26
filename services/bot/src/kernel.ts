@@ -165,23 +165,20 @@ export class KernelApi implements Kernel {
 
   // Even after a successful signed write, only a fresh guest Post can supply a Telegram preview.
   async read(address: Address): Promise<Card> {
-    let thread: Thread | undefined;
-    if (address.threadId) {
-      thread = (await this.call<{ thread: Thread }>(`/threads/${address.threadId}`)).thread;
-      if (!publicThread(thread) || thread.id !== address.threadId) refusal();
-    }
-    const id = address.postId ?? thread?.firstPost.id;
+    let page = address.threadId ? await this.discussion(address.threadId) : undefined;
+    const id = address.postId ?? page?.thread.firstPost.id;
     if (!resourceId(id)) refusal();
     const { post } = await this.call<{ post: ContributedPostEntry }>(`/posts/${id}`);
     if (!available(post) || post.id !== id || post.availability !== 'available' || !checkDocument(post.body)) refusal();
-    thread ??= (await this.call<{ thread: Thread }>(`/threads/${post.threadId}`)).thread;
-    if (!publicThread(thread) || post.threadId !== thread.id) refusal();
+    page ??= await this.discussion(post.threadId);
+    const { thread } = page;
+    if (post.threadId !== thread.id) refusal();
     return {
       postId: id,
       threadId: thread.id,
       placeId: thread.placeId,
       parentId: post.parentId,
-      discussion: thread.kind === 'discussion',
+      discussion: thread.kind === 'discussion' && !thread.question && !page.hasPoll,
       publishedByDelegate: 'publishedByDelegate' in post && post.publishedByDelegate === true,
       title: thread.title || 'Untitled discussion',
       author: post.attribution?.displayName ?? null,
@@ -189,13 +186,18 @@ export class KernelApi implements Kernel {
     };
   }
 
+  private async discussion(id: string, cursor?: string) {
+    if (!resourceId(id)) refusal();
+    const query = new URLSearchParams({ sort: 'new', ...(cursor ? { cursor } : {}) });
+    const result = await this.call<ReadingPageResponse>(`/threads/${id}/reading-page?${query}`);
+    if (result.viewer?.kind !== 'anonymous' || !publicThread(result.thread) || result.thread.id !== id) refusal();
+    return result;
+  }
+
   async page(source: Source, cursor?: string): Promise<Page> {
     const query = new URLSearchParams(cursor ? { cursor } : {});
     if (source.kind === 'thread') {
-      query.set('sort', 'new');
-      const result = await this.call<ReadingPageResponse>(`/threads/${source.id}/reading-page?${query}`);
-      if (result.viewer.kind !== 'anonymous' || !publicThread(result.thread) || result.thread.id !== source.id)
-        refusal();
+      const result = await this.discussion(source.id, cursor);
       return page(
         result.replies.items.flatMap((post) => (post.threadId === source.id ? item(post) : [])),
         result.replies.next,

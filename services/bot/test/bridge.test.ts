@@ -37,7 +37,7 @@ function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
   const claims: string[] = [];
   const writes: { body: string; key: string | null; path: string }[] = [];
   const auth: { path: string; token: string | null }[] = [];
-  const policy = { admin: false, forum: true, active: true, loseResponse: false };
+  const policy = { admin: false, forum: true, active: true, poll: false, loseResponse: false };
   const hidden = new Set<string>();
   const recent: string[] = [];
   const tg: Telegram = {
@@ -113,10 +113,14 @@ function fixture(file = ':memory:', relay = false, mergeModel?: MergeModel) {
       return Response.json({ thread: opening }, { status: 201 });
     }
     if (path.endsWith('/reading-page'))
-      return Response.json({ viewer: { kind: 'anonymous' }, thread, replies: { items: recent.map(post), next: null } });
+      return Response.json({
+        viewer: { kind: 'anonymous' },
+        thread,
+        hasPoll: policy.poll,
+        replies: { items: recent.map(post), next: null },
+      });
     if (path.endsWith('/threads'))
       return Response.json({ placeId: GLOBAL, threads: [], pinnedThreads: [], next: null });
-    if (path === `/v1/threads/${threadId}`) return Response.json({ thread });
     const postId = path.split('/').at(-1)!;
     if (path.startsWith('/v1/posts/') && !hidden.has(postId)) return Response.json({ post: post(postId) });
     return new Response(null, { status: 404 });
@@ -255,7 +259,7 @@ test('merged replies keep the exact Post and same wire bytes across a lost respo
     expect(f.sent.some((row) => row.text.includes(id(9)))).toBe(false);
     expect(
       f.auth
-        .filter((call) => call.path.includes('/posts/') || call.path.endsWith(threadId))
+        .filter((call) => call.path.includes('/posts/') || call.path.endsWith('/reading-page'))
         .every((call) => !call.token),
     ).toBe(true);
     expect(
@@ -435,6 +439,48 @@ test('smart merge receives only eligible opted-in text and can never rewrite or 
     await f.publish();
     expect(f.writes).toHaveLength(5);
     expect(seen).toHaveLength(2);
+  } finally {
+    f.close();
+  }
+});
+
+test('migration retires the old group and queue while leaving the private pairing intact', async () => {
+  const f = fixture();
+  try {
+    await f.pair();
+    await f.send(link(bot.web, shared));
+    await f.send('/thread Old room | Do not publish this after migration');
+    expect(f.state.one('SELECT id FROM watches')).toBeTruthy();
+    const next = { ...group, id: group.id - 1 };
+    await f.send('', { chat: next, migrate_from_chat_id: group.id });
+    expect(f.state.settings(group.id)).toBeNull();
+    expect(f.state.settings(next.id)).toBeNull();
+    expect(f.state.one('SELECT id FROM watches')).toBeNull();
+    expect(await f.publish()).toBe(false);
+    expect(f.state.binding(member.id)?.accountId).toBe(as.accountId);
+    await f.send('/settings on global', { chat: next });
+    await f.send('', { migrate_to_chat_id: next.id });
+    expect(f.state.settings(next.id)?.placeId).toBe(GLOBAL);
+  } finally {
+    f.close();
+  }
+});
+
+test('a guest-readable poll can be shared but never becomes a public auto-reply card', async () => {
+  const f = fixture();
+  try {
+    await f.pair();
+    f.policy.poll = true;
+    await f.send(link(bot.web, shared));
+    await f.deliver();
+    const card = f.sent.at(-1)!;
+    expect(f.state.anchor(target, card.message)?.card).toBe(-1);
+    await f.send('/replies on');
+    await f.send('Do not publish', {}, card.message);
+    expect(await f.publish()).toBe(false);
+    await f.send('/reply Also ineligible', {}, card.message);
+    await f.publish();
+    expect(f.writes).toHaveLength(0);
   } finally {
     f.close();
   }

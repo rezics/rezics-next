@@ -56,6 +56,8 @@ export type Message = {
   chat: Chat;
   from?: User;
   text?: string;
+  migrate_to_chat_id?: number;
+  migrate_from_chat_id?: number;
   is_topic_message?: boolean;
   message_thread_id?: number;
   reply_to_message?: { message_id: number; from?: User; chat: Chat; forum_topic_created?: unknown };

@@ -57,6 +57,7 @@ function parse(state: Store, bot: Deployment, msg: Message): Input | null {
     (chat.type === 'private' && chat.id !== from.id) ||
     !Number.isSafeInteger(chat.id) ||
     !Number.isSafeInteger(from.id) ||
+    !Number.isSafeInteger(msg.date) ||
     !Number.isSafeInteger(msg.message_id) ||
     msg.message_id <= 0
   )
@@ -130,7 +131,13 @@ export class Commands {
     if (!Number.isSafeInteger(update.update_id) || update.update_id < this.offset(now)) return;
     let effect: Effect = ignore;
     const changed = update.my_chat_member;
-    if (changed && ['kicked', 'left', 'restricted'].includes(changed.new_chat_member.status)) {
+    const msg = update.message;
+    const previous = msg?.migrate_from_chat_id ?? (msg?.migrate_to_chat_id ? msg.chat.id : undefined);
+    if (previous !== undefined && Number.isSafeInteger(previous) && previous < 0) {
+      // A Telegram upgrade is a new destination. Either delivery of the
+      // migration service message retires the previous room, without copying consent.
+      effect = () => this.state.reset(previous);
+    } else if (changed && ['kicked', 'left', 'restricted'].includes(changed.new_chat_member.status)) {
       effect = () => this.state.reset(changed.chat.id);
     } else if (update.message) {
       const input = parse(this.state, this.bot, update.message);
