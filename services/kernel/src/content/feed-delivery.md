@@ -21,18 +21,17 @@ grant. The smaller catalogue population remains available on its own authority. 
 have a separate catalogue and consume positions without supplying a Home card.
 
 Optional `focus` supplies up to eight comma-separated literal phrases, 48 characters each
-and 512 UTF-8 bytes together. Search combines them as alternatives. A focused read gets
-up to half the available places rounded up. The general read gets the other half.
-Both run concurrently. A sparse search has already spent its share. An exhausted position
-gives the other selection all the places on the following read.
-Each has its own ordered position and retained disclosure checks. Interleave results,
-deduplicate identities and finish both native reads. Neither an empty result nor a
-failure permits an unbounded refill. No negative rule, percentage or learned signal
-belongs in the query.
+and 512 UTF-8 bytes together. Search admits the positive alternatives once per read.
+Two concurrent windows split that population into matches and the remainder. Both use
+the same positive expression. Each can supply the full requested page if the other is
+quiet. Interleave their candidates, starting with a match, and advance each only through
+its consumed prefix. Keep separate positions and close both native disclosure checks.
+A phrase does not reserve a share within the matching window. No negative rule,
+percentage or learned signal belongs in the query.
 
-General discovery uses descending identifier order with ascending kind and identity
-ties. This order makes newly assigned time-ordered IDs reachable at the head. It makes
-no claim about a work's publication date. Focused results use Search relevance. The
+Signed Home uses descending identifier order with ascending kind and identity ties
+for both windows and for an unfocused read. Newly assigned time-ordered IDs can appear
+at the head. This makes no claim about a work's publication date. The
 Feed cursor binds the reader, resolved population, mix, focus fingerprint, language,
 page size and other selectors. It encloses the validated index tuple, release and
 registry identity for each active selection. Reopening an older position starts a
@@ -41,7 +40,7 @@ fresh authorized window. Ordinary Search retains its separate execution contract
 A signed first page returns `replay` for reopening the original window. It retains
 the original inbox boundary, rating question revision and the starting discovery keys
 when available. The initial key admits the original first ID and its tie-breakers.
-Changed records, relevance scores or access can change the window. Never return a
+Changed records or access can change the window. Never return a
 cached private card based on this address. A normal refresh starts at the current head.
 
 ## Public discovery variants
@@ -95,7 +94,7 @@ summary:subjectSummary, destination:{kind:'subject',id,title:null}, occurredAt:n
 id:'discovery:semantic:'+id}` or the corresponding `accounts/account` key, Account summary and
 `{kind:'account',id,title}` destination. Collection destinations carry their exact ID; Realm destinations
 carry the exact ID and an admitted canonical address when assigned. Their installed mappings retain exact kind/selection
-cursor binding, `6D+3` discovery work, B=160 and one bounded mixed round.
+cursor binding, the raw Discovery allowance below, B=160 and one bounded mixed round.
 
 ## Selection and native summaries
 
@@ -169,8 +168,7 @@ into an empty or unavailable lane.
 
 The existing `KernelDependencies.discovery` supplies DiscoverySearch unchanged, including
 its owner hydration, final disclosure and selected ordering. The feed does not create a
-second Search factory. Discovery's default is native name order, not recent activity or
-a personalized recommendation. Continue calls the existing owner reader with `limit:6`
+second Search factory. Anonymous catalogue pages keep their native name order. Continue calls the existing owner reader with `limit:6`
 and `view:'FULL'`, its native Access, pool, route key, tokens and optional Search service.
 A missing canonical owner Source remains preparing/unavailable. No state/session is
 manufactured. Every requested source independently reports `ready`, `preparing` or
@@ -209,16 +207,17 @@ then discovery for this page. Duplicate and rejected candidates consume their so
 positions. No all-follow, all-kind or partition scan runs in a request; no profile lookup
 is performed per row; Following resolves at most F distinct disclosed authors in one Accounts summary batch.
 
-The default native mix fetches Continue's six, discovery width
-`max(1,floor((P-6)/2))`, and Following width `max(1,P-6-discoveryWidth)`.
-Following alone reads P; anonymous home gives discovery P. The feed reserves the actual
-native owners' raw-work upper bounds: discovery `6D+3`, Continue 39 and inbox F. At P=20
-the mixed candidate bound is 91, anonymous 123, Following 20; all are below B=160. There is no
-additional refill round. `feed.ts` records the producer constants and derives this ceiling.
+The default signed mix reads Continue's six, Following width
+`F=max(1,ceil((P-6)/2))` and up to P Discovery candidates concurrently. Preserve
+the distinct private candidates before using spare places for discovery. A very small
+page still rotates the next turn. Following alone reads P and anonymous Home gives
+Discovery P. Reserve two raw windows of `2P+1` for mixed Discovery, `6P+3` for
+anonymous Discovery, 39 for Continue and F for the inbox. At P=20 the mixed
+candidate bound is 128, anonymous 123 and Following 20. No extra refill round runs.
 The author batch adds at most F identities (F≤20, below Accounts’ 100-key batch cap), each with at most
 one avatar and one verified-agent Subject, retaining the native initial/final Account and handle checks.
 This adds no feed candidates and no per-row reads. The composed candidate-plus-author-key ceiling (including those two optional references per identity) is
-112 for mixed Home, 123 anonymous and 80 Following, still within 160. Original owner readers retain their maximum three native
+149 for mixed Home, 123 anonymous and 80 Following, still within 160. Original owner readers retain their maximum three native
 continuation rounds and stricter native operation budgets. Owner point probes and
 batched semantic summary/reference reads are bounded by these candidates; merge work
 is O(B log B), and native indexed owner probes are O(B log R).
@@ -226,11 +225,16 @@ is O(B log B), and native indexed owner probes are O(B log R).
 Realm-selected Following adds initial and final current Realm reads
 and at most F distinct current board reads, cached only for this request. It adds no
 feed candidates or refill. The conservative candidate/author/Realm key reservation is
-123 for mixed Home and 104 for Following at P=20, below B=160. The native board and
+160 for mixed Home and 104 for Following at P=20, within B=160. The native board and
 Realm readers retain their own container, presentation and final disclosure work.
 
-Discovery/inbox pages wider than one fit completely in the response budget. Small pages
-may partially consume Continue's native six: the cursor retains the original owner
+When Discovery supplies more candidates than the page uses, resume after the last
+examined native key in each window. The encrypted position retains up to 64 recently
+delivered private object keys. A matching discovery must pass ordinary current
+disclosure before it can be skipped. A later inbox activity or Continue state still
+qualifies on its own authority. If known matches already delivered exhaust the scan
+allowance, return the remaining authorized prefix with a progressing position.
+Small pages may partially consume Continue's native six: the cursor retains the original owner
 cursor, the last examined native activity key and the page's key fingerprint. The next
 read rehydrates that same native page and resumes after that key. A changed owner page
 requires a stale-cursor restart instead of skipping data or caching private progress.
@@ -240,10 +244,10 @@ deduplication and output. No refill or additional candidate read runs for a sele
 The server never derives a frontier from visible output count.
 
 Explore reserves the full discovery page even when Following supplies items. At twenty
-places, two discovery selections reserve at most 126 raw candidates in total. Four
+places, two discovery selections reserve `3P+3` each, at most 126 raw candidates in total. Four
 inbox candidates, twelve author references and eight Realm keys bring the conservative
-reservation to 150, below the shared ceiling of 160. The single general selection saves
-one fixed allowance. The preview and learning work in the browser do not alter these
+reservation to 150, below the shared ceiling of 160. A single general selection reserves
+`6P+3` raw candidates. The preview and learning work in the browser do not alter these
 native bounds.
 
 The composite cursor binds the exact viewer/credential authority inputs, stream, page

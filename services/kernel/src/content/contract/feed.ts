@@ -13,6 +13,7 @@ import type {
 
 export const FEED_PAGE_LIMIT = 20;
 export const FEED_CANDIDATE_LIMIT = 160;
+export const FEED_RECENT_PRIVATE_LIMIT = 64;
 export const FEED_CONTINUE_WIDTH = 6;
 export const FEED_CONTINUE_CANDIDATES = 39;
 export const FEED_DISCOVERY_CANDIDATES_PER_RESULT = 6;
@@ -62,6 +63,8 @@ export type FeedPosition = Readonly<{
   following: string | null | false;
   continue: string | null | false;
   resume: Readonly<{ fingerprint: string; after: string }> | null;
+  /** Recent private objects can suppress rediscovery, never grant disclosure. */
+  recentPrivate?: readonly string[];
   /** Native Rating question revision admitted by this cursor, when selected. */
   ratingQuestionRevision?: number;
 }>;
@@ -441,7 +444,11 @@ export type FeedDiscoveryPort = Readonly<{
     cursor?: string;
     deadline: number;
     publishedHomeOrder?: true;
-    explore?: true;
+    /** Maximum raw keys in this native window, including every refill. */
+    candidateLimit: number;
+    recentPrivate?: readonly string[];
+    /** The complement of the same positive focus, inside the admitted population. */
+    outsideFocus?: string;
     global?: true;
     focus?: string;
   }): Promise<FeedLaneLoad>;

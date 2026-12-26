@@ -86,7 +86,16 @@ function fixture(withCandidate = false, bookPit = false, readBooks: SubjectSourc
           start: { observation: 'start' },
           result: {
             hits: withCandidate
-              ? [{ key, index: 'unit', sourcePosition: '7', revision: '3', matched: [], sort: [] }]
+              ? [
+                  {
+                    key,
+                    index: 'unit',
+                    sourcePosition: '7',
+                    revision: '3',
+                    matched: [],
+                    sort: [id, key.kind, 'accounts:' + id],
+                  },
+                ]
               : [],
           },
           window: { positions: withCandidate ? [0] : [], examined: withCandidate ? 1 : 0, exhausted: !mayContinue },
@@ -601,4 +610,32 @@ test('mixed Discovery carries its generation-bound current text checker into cur
   expect(page.hits).toHaveLength(1);
   expect(f.calls).toContain('text-check-bound');
   expect(f.calls).not.toContain('text-check-missing');
+});
+
+test('recent Home objects pass ordinary owner disclosure and consume only the bounded Discovery window', async () => {
+  const f = fixture(true);
+  f.keepContinuation();
+  const read = await createRetainedDiscoverySearch(f.config)(`account:${id}`, f.request, {
+    ...f.context,
+    actor: {
+      kind: 'account',
+      accountId: id,
+      clientId: 'home',
+      authnEpoch: 0,
+      requestedBy: null,
+      scopes: ['subject:search'],
+    },
+    feedWindow: { candidateLimit: 3, recentObjects: new Set(['accounts:' + id]) },
+  });
+  try {
+    const page = await read.search();
+    expect(page.hits).toEqual([]);
+    expect(page.next).toBeTruthy();
+    expect(f.calls.filter((call) => call === 'query')).toHaveLength(3);
+    expect(f.calls).toContain('hydrate');
+    await read.finish();
+  } finally {
+    await read.close();
+  }
+  expect(f.calls.slice(-3)).toEqual(['final', 'dispose', 'close-observation']);
 });

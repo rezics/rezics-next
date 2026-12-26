@@ -43,7 +43,7 @@ import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reac
 import { useFeedTuning, sessionFocus } from '../../feeds/use-tuning';
 import { positionKey } from '../../feeds/position-key';
 import { SidebarContext } from '../../shell/sidebar-controls';
-import { feedCardLabel, feedCardText } from '../feed/card-presentation';
+import { feedCardLabel, feedTuningText } from '../feed/card-presentation';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
 import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
@@ -530,7 +530,7 @@ export function HomeFeed({
         bylines,
         ...(bylines[0] && { topic: bylines[0] }),
         reason: [source, label, bylines[0]].filter(Boolean).join(' · '),
-        detail: (feedCardText(item) ?? '').slice(0, 500),
+        detail: (feedTuningText(item) ?? '').slice(0, 500),
       };
     },
   });

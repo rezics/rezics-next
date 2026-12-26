@@ -150,3 +150,16 @@ test('a hard limit survives partial windows and an exact model order, including 
     ).map((row) => row.id),
   ).toEqual(['1', '3']);
 });
+
+test('opt-in learning distinguishes the synopses of books with the same title and group', () => {
+  const books = ['二次元 Anime', '建筑 Architecture'].map((detail, i) => ({
+    ...items[i]!,
+    group: 'discovery:schema:Book',
+    title: 'Book',
+    detail,
+  }));
+  const interests = new Map<string, number>();
+  for (let i = 0; i < 3; i++) learn(interests, books[1]!);
+  expect(rank(books, describe, { ...defaults('home'), learning: 'off' }, interests)).toEqual(books);
+  expect(rank(books, describe, { ...defaults('home'), learning: 'private' }, interests)).toEqual(books.toReversed());
+});

@@ -327,3 +327,28 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(concealed).not.toContain('Current Parent');
   expect(concealed).not.toContain('Hidden parent spoiler');
 });
+
+test('a work opening keeps the separate disclosed synopsis available for tuning', async () => {
+  const { feedCardText, feedTuningText } = await import('../src/features/feed/card-presentation');
+  const id = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
+  const work: FeedItem = {
+    id: 'discovery:semantic:' + id,
+    source: 'discovery',
+    key: { owner: 'semantic', id, route: 417, kind: 'schema:Book' },
+    destination: { kind: 'subject', id, title: 'Book' },
+    occurredAt: null,
+    summary: {
+      id,
+      type: 'schema:Book',
+      types: ['schema:Book'],
+      creativeWork: true,
+      cover: null,
+      label: { language: 'zh', value: 'Book' },
+      description: { language: 'zh', value: '二次元' },
+      about: { language: 'zh', text: '编辑推荐' },
+    },
+  };
+  expect(feedCardText(work)).toBe('编辑推荐');
+  expect(feedTuningText(work)).toContain('二次元');
+  expect(feedTuningText(work)).toContain('编辑推荐');
+});
