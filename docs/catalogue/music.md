@@ -26,7 +26,7 @@ medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release.
 
 An album reader can choose an edition before reading the full credits. The
-[Discogs review](../research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+Give each pressing a destination of its own.
 The edition keeps its format and date beside its album relationship. Album contents and music releases share
 [listing rows](../../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
 in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary

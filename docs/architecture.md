@@ -53,9 +53,9 @@ explicit product reason and measured proof.
 Share coverage, progress and byte-limit contracts across owners. Each domain keeps authority over its state,
 transaction, completion and effects. Reuse execution machinery only when those invariants and lifecycle agree.
 
-The [scalability audit](research/universal-scalability-audit.md) and its
-[follow-up](research/universal-scalability-follow-up.md) distinguish per-step limits from supported
-data size. They identify work for owners to review. Check the relevant implementation for its current limits.
+A cap on one operation bounds a step. It says nothing about how many steps a complete
+read, repair or withdrawal can require. Measure [total work and the delivered result](development/performance/README.md)
+with the requested population and unrelated data varied independently.
 
 ## Shared capabilities
 
@@ -111,7 +111,7 @@ When extending a capability, trace the supported paths from a contribution throu
 [discovery](search/conditions.md#one-request-and-configured-kinds), correction and withdrawal.
 Check each supported kind alone and then together. A mixed query can succeed when only
 one kind supports a condition. Check [current disclosure](filtered-lists.md#meaning-and-indexed-observations)
-for results, counts and ordering, including private state. The [cross-kind audit](research/shared-index-capabilities-codex.md)
+for results, counts and ordering, including private state. The [cross-kind audit](research/index/shared-index.md)
 shows how to locate the first missing capability.
 
 ### Resource identity
@@ -215,7 +215,7 @@ affected delivery and any dependent disclosure. Independently supported knowledg
 its own evidence. A credit lookup must work during a delivery outage. Reading a released chapter
 by its exact identity should not require a working search index.
 
-Time [direct delivery](research/knowledge-serving-codex.md#providing-the-works)
+Time [direct delivery](research/reading-and-writing/shared-chapters.md#providing-the-works)
 separately. Use the combined path from discovery to first usable content and a return to the
 same location to judge a release. A successful metadata response only measures one step.
 
@@ -387,8 +387,7 @@ own the corresponding operation and routing contracts.
 Each capability has one authority. The [module manifest](architecture/modules.json) records its
 owner, files, public entries and dependencies. A product can compose capabilities without acquiring
 their data. See [how to locate or change a boundary](architecture/README.md), [worked examples](architecture/bindings.md)
-and the engineering modularity studies by [Opus](research/engineering-modularity-opus-5-5.md)
-and [Astra](research/engineering-modularity-gpt-6-astra.md).
+and [what happens when a capability disappears](research/index/product-boundaries.md).
 
 | Kind | Responsibility |
 | --- | --- |
@@ -438,8 +437,8 @@ behavior across languages. Kernel adapters acquire facts and implement temporal 
 fences and command admission. HTTP routing stays independent of the catalogue.
 
 Cedar is the formal reference. Revisit the engine choice if general recursion, host functions or a
-solver become necessary. The [access studies](research/access-model-opus-5-5.md) and
-[alternative model](research/access-model-gpt-6-astra.md) explain the tradeoff. A policy decision alone
+solver become necessary. Compare [permission engines](research/membership-and-ownership/permissions.md)
+for single decisions, list filtering and explanation. A policy decision alone
 cannot establish native execution cost or verify a browser journey.
 
 ## Data access

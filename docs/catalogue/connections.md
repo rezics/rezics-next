@@ -13,7 +13,7 @@ to the same window. Switching groups clears the previous evidence selection. A p
 full relations destination and retains the admitted opener on continuation and restart.
 
 The [graph interaction contract](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return)
-keeps a single selection across both presentations. As in the [October 31 cross-media comparison](../research/subject-page-ia-current.md#comparative-product-evidence),
+keeps a single selection across both presentations. As in the [October 31 cross-media comparison](../research/index/credits-and-relationships.md#comparative-product-evidence),
 separate destinations let readers follow related works without mixing credits into the Subject header.
 
 Ordinary relation readers and Subject history share one exact node, property, direction and cursor selection
@@ -40,8 +40,7 @@ groups, and are labelled with the Context they come from.
 
 Semantic must admit sourced work-specific Character identity and main-character linkage in an active Definition
 before Web presents it. An appearance role is not that identity, and generic relation transport admits no new
-vocabulary. The [core-page audit](../research/page-needs-api-render-audit.md) supplies supporting source evidence,
-without establishing native execution, rendered, accessibility or publication acceptance.
+vocabulary.
 
 ## Reading ownership and evidence
 

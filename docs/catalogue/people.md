@@ -101,7 +101,7 @@ public Subject read, with no per-field or per-assertion request.
 
 ### Reading a profile and reaching a correction
 
-The [2026-10-31 comparison](../research/subject-page-ia-current.md#comparative-product-evidence) shows Goodreads
+The [2026-10-31 comparison](../research/index/credits-and-relationships.md#comparative-product-evidence) shows Goodreads
 keeping prose and secondary details independently readable and Bangumi giving role-qualified credits their own
 destination. A Person reader can reach credits before a long biography. Occupations and languages sit alongside
 one another on wide screens and follow the biography on phones. Organization Works and Relations stay reachable

@@ -6,9 +6,8 @@ Check which Source the saved editor can select, what can be published and which 
 
 ## Saved queries and execution admission
 
-Decision: second-scope saved queries use the installed rule, Source, Members and explicit Publication contracts
-with `id` order; private meaning stays private, with no new grammar, sort family or publication engine. The
-[second-scope plan](../research/commerce-second-scope-plan.md) owns the delivery slices and their composition.
+Saved queries use the rule, Source, Members and explicit Publication contracts in `id` order.
+Private rules remain private.
 Decision: Search-origin catalogue saves retain an explicit catalogue Source descriptor alongside the shared filter
 and accepted release; Library-origin saves retain Commerce's native private OWNER Source. Source selection is stored
 separately from the predicate tree and must survive direct reads, retained preparation, replay and catalogue refresh.

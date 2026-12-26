@@ -56,7 +56,7 @@ Assign directly when the intended result is clear. Otherwise start with what som
 do and the moment that raised the question. Share the example, real constraints and what you suspect.
 Ask what the owner would change, if anything, and why. Leave room to overturn your interpretation.
 The owner investigates, replies and stops. Hold implementation and further delegation
-for that issue. [Parallel discussion cases](../research/parallel-discussions-codex.md)
+for that issue.
 
 Read each full reply as it arrives. If an assumption could change the decision, bring
 a concrete case back to the same owner. For example, “Can I share my progress on one book while

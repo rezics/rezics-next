@@ -3582,7 +3582,7 @@ existing behavior. This consumer does not establish cover, native or whole-sourc
 
 ## Realm presentation media
 
-Content adopts the native Realm asset slice of the [community presentation research](../../../../docs/research/content-community-presentation-contract.md).
+Content adopts the native Realm asset slice of the [community presentation research](../../../../docs/research/communities/community-cards.md).
 This section owns assets; Realm settings/revisions and presentation enrichment belong to Community and its consumers.
 Board overrides, rules and member counts are outside this producer.
 

@@ -9,9 +9,7 @@ viewer can read. A title can still be useful when artwork, a synopsis or a relat
 
 Subject reading starts from the current canonical identity, then exposes admitted facts and documents,
 traversable relations, editions, credits and original evidence. Work, edition and agent identities remain
-separate until their native identity authority relates them. Presentation follows released definitions. The
-adopted [subject design research](../research/web-subject-design.md) is background evidence; current owner
-contracts and native authorities govern behavior.
+separate until their native identity authority relates them. Presentation follows released definitions.
 
 One Subject composition owns the public reading. It places identity before specialist evidence, settles
 optional readings independently, renders Character text only from exact admitted document selections, and

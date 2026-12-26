@@ -103,7 +103,16 @@ Cross-asset postings balance each asset independently; a price does not let one 
 
 ## Bounded work and later extraction
 
-**Recommendation.** Offer and entitlement operations retain the account/subject/benefit bounds in [the research report](research/commerce-ownership-entitlements-benefits.md#cost-existing-reads-versus-proposed-mechanisms). Future ledger commands admit a fixed maximum posting count and exact account keys per transaction; balance/statement reads use account-leading keysets or bounded time windows. Item operations touch one item generation and named reservations. Market reads use item/listing keys or bounded instrument/time buckets. A matching command needs an explicit maximum fills/price levels and continuation; “match the whole book” is unbounded even if its response is short. Reconciliation must cap both candidate windows and external calls. No cross-home SQL join or Library-as-authority shortcut is allowed.
+Bound offer and entitlement operations by the named account, Subject and benefit.
+[Commerce](../services/kernel/src/commerce/README.md#privacy-lifecycle-and-cost) owns the native reads.
+For a ledger command, cap postings and name the account keys per transaction. Read balances and
+statements through account-leading keysets or bounded time windows.
+
+Item operations touch one item generation and named reservations. Market reads use item or listing
+keys, or bounded instrument and time buckets. A matching command needs an explicit maximum number of
+fills and price levels with continuation. Matching a whole order book can consume unbounded work even
+when the response is short. Cap both reconciliation windows and external calls. Keep joins inside one
+home and use the owner’s entitlement check for access.
 
 Future outcome/growth axes should hold requested neighborhood fixed while increasing unrelated offers/orders/items, account postings, expired holds, receipts and revocation history. Separately grow one hot instrument's admitted orders, fill fan-out and pending settlements to expose contention/backlog. Record native rows, blocks, lock time, effect lag and external latency, with conservation/no-double-effect outcomes. These are later measurement questions, not new harness work, experiments or performance claims here.
 

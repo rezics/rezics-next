@@ -435,10 +435,8 @@ change. Both keep the handle and current role in `ContentItem.metadata` and expl
 Include the distinguishing text in each trigger’s accessible name. These examples stop at review.
 The product owns the available actions, confirmation and recovery.
 
-The [quality review](../../docs/research/quality-round3-backlog.md#evidence-custody-and-limits) supplies historical
-supporting evidence. Source presence, integration, checks, native proof, visual review and publication remain
-separate. A matching page file alone does not prove equality of its renderer, shared UI, stories or deployed
-revision; stale publication cannot establish a current source defect.
+Compare the rendered page with its shared UI components, story inputs and deployed revision.
+Identical page source can still yield different results when a renderer or shared component changes.
 
 ## Deletion
 

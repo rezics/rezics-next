@@ -4,7 +4,7 @@
 
 A state, a label and a [copy](copies.md) describe different facts about the same
 Subject. Compare the owner with another reader at every change in visibility.
-For recovery from an external list use [personal import](personal-list-import.md).
+For recovery from an external list use [personal import](personal-list-import/review-and-retry.md).
 
 ## Record visibility
 

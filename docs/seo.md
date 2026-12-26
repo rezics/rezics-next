@@ -3,8 +3,6 @@
 How public pages are found, understood and shared. This document is the authority for URLs, indexing, metadata,
 structured data, sitemaps and HTTP status of public pages. Routing mechanics live in
 [apps/web](../apps/web/README.md#routing); subject page content lives in [subject pages](subject-pages.md).
-The [public discovery research](research/web-seo-design.md) supplies evidence for the adopted boundaries here;
-its checkout observations do not establish current native delivery.
 
 ## Principles
 
@@ -146,7 +144,7 @@ encoder uses the configured `PUBLIC_ORIGIN`. The renderer selects distinct Sourc
 faces by script and locale and reads CJK fonts through the Worker static assets binding. It bounds titles to 240
 code points and limits font inputs to six and 16 MiB. An SVG layout with embedded cover and glyph outlines may
 use up to 8 MiB. Both PNG export paths enforce a 4 MiB output limit and release raster allocations.
-[Sharing research](research/seo-sharing-posters-codex.md)
+[Sharing research](research/discovery/sharing-previews.md)
 
 ## Structured data
 
@@ -200,7 +198,7 @@ and unlisted head policy, and post-hydration curator state under
 
 The 24 concrete profile mappings and the explicit `schema_org_type` annotation
 rule are authoritative in the [definitions README](../packages/definitions/docs/presentation.md#schemaorg-subject-types), with
-[research evidence](research/catalogue-schema-org-mapping.md). The optional
+[research evidence](research/index/web-types.md). The optional
 `schemaOrgType` release field supplies a full Schema.org IRI. The web consumer
 resolves `@type` from `schemaOrgType`, then its existing `schema:` mapping, then
 `Thing`. Do not infer a class from a profile name, exact mapping, ancestor or
@@ -285,10 +283,9 @@ relay convergence and the next completed repair pass correct temporary omissions
 processing or rebuild time.
 
 Unknown, hidden, removed and unreadable ids remain indistinguishable 404s. A merged-source API response remains
-308, followed by the web's public 301. See the [publication research](research/subject-sitemap-publication.md) for
-evidence and [sitemap scale research](research/sitemaps-at-scale.md) for export constraints. The semantic feed
-source and default Web canonical projection are delivered; source registration and local typing do not establish
-the original native publication, lifecycle, growth or whole-feed acceptance.
+308, followed by the Web public 301. Use the [sitemap comparisons](research/discovery/sitemaps.md)
+to assess export constraints. Verify native publication, lifecycle, growth and whole-feed coverage
+independently of the default Web canonical URL.
 
 ## Status and change
 

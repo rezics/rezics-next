@@ -55,8 +55,7 @@ terminal empty pages. Public count Retry is localized, manual and independent of
 retry settles on its surviving action or current counts group, and reader movement or replacement retires
 focus intent.
 
-The [first-scope audit](../research/first-scope-remaining-backlog.md) is adopted for this Subject journey. The old
-all-siblings-or-null read and first-three-memberships comparison are superseded. Question, published public figure,
+The question, published public figure,
 Global aggregate/distribution and imported source statistics have independently settled serializable outcomes and
 separate public query keys. Each failed source has its own explicit retry, which reads that source once and keeps
 successful siblings and the personal vote draft intact. A focused Retry that is removed for idle or
@@ -200,4 +199,3 @@ No engine adapter is added; existing native engines stay producer-owned.
 
 Verify imported classifications separately from native ballots, provider statistics and enjoyment.
 Use the generated client to reach the native result and inspect the displayed provenance.
-The [core-page audit](../research/page-needs-api-render-audit.md) identifies the data needed for that check.

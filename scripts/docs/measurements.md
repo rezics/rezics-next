@@ -97,10 +97,8 @@ termination, delay slot release or start another command.
 
 ## Check cost
 
-The [check cost report](../../docs/research/check-cost.md) observed 141 check-hours in one
-24-hour window, led by Kernel checks and root typechecks. That total describes work
-performed. Overlapping savings estimates cannot be added. Browser parallelism can
-shorten elapsed time with unchanged check-hours.
+Measure elapsed time separately from the sum of all runner hours. Parallel browsers can finish
+sooner while consuming the same check-hours. Count overlapping savings only once.
 
 Compare cold and warm cases separately at controlled concurrency with equal diagnostics
 and test results. Report check-hours and measured memory GiB-hours from the ledger,

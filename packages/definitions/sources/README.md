@@ -59,7 +59,7 @@ source conditions on the affected columns.
 
 The owning [classification and measurement contract](../docs/evidence.md#public-classification-and-genuine-measurements)
 is the sole authority for count meanings and word-count discovery eligibility. The
-[mapping report](../../../docs/research/catalogue-filter-data-mappings.md) records
+[mapping report](../../../docs/research/index/metadata-filters.md) records
 revision/source evidence. Inventory statuses describe a pinned schema, not released
 property admission, native Concept adoption receipts, executable conversion, admitted
 producer inputs, complete projections or admitted indexed execution.

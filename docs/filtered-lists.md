@@ -108,8 +108,8 @@ enumerates and probes active XIDs even when no home changed; packing or retainin
 its work. An xmin scan can read many committed unchanged heads. Last-key-only change tracking loses an earlier
 relevant reduction, while key/history scans and per-definition summaries must prove their K/L read cost or
 registration fanout and atomic completion. A transactional global stamp would be a separate cross-home placement
-and serialization choice, not an adopted design. See the [current](research/public-filter-native-cut-current.md)
-and [deep](research/public-filter-native-cut-deep.md) native feasibility reports for the counterexamples and
+and serialization choice, not an adopted design. See the [current](research/discovery/concurrent-writes.md)
+and [deep](research/discovery/completeness.md) native feasibility reports for the counterexamples and
 evidence still required.
 
 An execution checks both its original covered cut and its retained start using the same canonical PIT or prepared

@@ -244,7 +244,7 @@ focus while the command is pending and suppresses repeat activation. On confirma
 the admitted destination, or to Back to Inbox with the original filters and cursor when the notice has no
 destination. The handoff requires the same button to still hold focus in the current detail. Pointer activation
 and moving focus while waiting leave the reader in control. Following the link takes a separate activation.
-[Interaction research](../../../../docs/research/inbox-notice-continuation-astra.md)
+[Interaction research](../../../../docs/research/communities/notifications.md)
 
 ## Scanning and filtering notices
 
@@ -266,7 +266,7 @@ link names the exact Settings switch in its accessible label. In Details, the sw
 Keep admitted discussion controls separate. Expanding Options does not read mute state. Returning from
 Settings reopens the group and Options before restoring focus.
 
-The [December 2 notification review](../../../../docs/research/inbox-notice-continuation-astra.md) distinguishes
+The [December 2 notification review](../../../../docs/research/communities/notifications.md) distinguishes
 GitHub's read and done actions and records Master UI's keyboard continuation at phone and desktop widths.
 Keep explicit acknowledgement and the next visible action in REZICS. Exercise the routed Mixed and Keyboard
 Return examples and the delayed Unread test. Check a withheld target and a report that can still open its status.

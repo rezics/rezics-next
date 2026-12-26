@@ -43,5 +43,5 @@ Definitions supply the differences between books, games and other works.
 personal list imports in the second scope. A mounted route or published client type alone cannot
 establish release qualification.
 
-The [Library design study](../research/library-abstraction.md) explains the common model.
+The [Library design study](../research/membership-and-ownership/personal-libraries.md) explains the common model.
 Use the [capability inventory](../areas/library.capabilities.md) for the scope of individual features.

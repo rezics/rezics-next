@@ -330,13 +330,8 @@ An explicit keyboard reload keeps its surviving focused header opener. If disabl
 to the completed same-selection arc, work, creation or failure boundary. Focus movement, pointer use, selection
 confirmation and editor or reader changes cancel that intent; other reads never move focus.
 
-The [catalogue quality follow-up](../research/catalogue-family-quality-followup.md) establishes source transitions and
-error-address mismatches. Retire refused StoryArc readings first, then complete Game creation recovery, followed by
-precise Album, Manga and Screen creation-error recovery as three separate pages. These five outcomes retain
-source-present family composition and Semantic's Character current-reading/reference ownership; they do not start
-another shared-editor rewrite. The
-research provides no passing browser, native, visual, accessibility or publication proof. Each complete owning journey
-still owes its original integration acceptance.
+Recover a rejected draft at the exact field on its owning page. Check Story Arc, Game, Album,
+Manga and Screen separately. Keep Character readings and their references with Semantic.
 
 ### Retire a reading and recover the draft
 

@@ -49,7 +49,7 @@ development capacity displaced by verification.
 - Check [scope](../scope.md) before starting work on a closed or deferred system. Preserve access,
   data integrity, financial controls and release evidence when simplifying a guard.
   For process checks, compare the defects actually caught with the delay they impose. Remove checks
-  that repeatedly stop work the owner can repair in place. [Investigation](../research/gpt-defensive-programming-opus-5-5.md)
+  that repeatedly stop work the owner can repair in place.
 - Keep account settings, host configuration and private records outside the repository.
 
 ## Incident method

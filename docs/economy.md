@@ -239,5 +239,5 @@ databases. The exercise restores an uncertain synthetic withdrawal, an escrowed 
 repair request. It fences the source before resuming the previously accepted operations, then verifies the original
 withdrawal identity, repair lease takeover, item delivery, seller proceeds and fee posting.
 
-The [engine and implementation research](research/economy-system-design-codex.md) records the alternatives and pinned
+The [engine and implementation research](research/membership-and-ownership/ledgers.md) records the alternatives and pinned
 reference source. Engine replacement or deployment separation must preserve the ledger and operating contract.

@@ -1,19 +1,17 @@
-# Research and decisions
+# Research by question
 
-Start with the [engineering reference](../reference.md) for current behavior.
-The [research registry](registry.json) records the question, author, decision status and
-owning section for each study. **Adopted** means the owner used the evidence in a decision.
-An **open** investigation can still change. A **rejected** proposal remains useful when
-checking why a particular design was ruled out. None of these states certifies a running release.
+Use these comparisons to see how a design behaves in another product, how to reproduce a measurement
+or which example would show a rule to be incomplete. Each study links to the **current contract** for the
+REZICS decision. [Engineering reference](../reference.md) · [How to contribute evidence](../development/documentation.md#research)
 
-## Where to look
+| If you want to understand | Start with |
+| --- | --- |
+| What a product can do with a shared index | [Removing a capability](index/product-boundaries.md) · [A release and a book](index/shared-index.md) · [Several views of an index](index/views.md) |
+| Why chapter order and readable text have distinct owners | [Reusing a chapter](reading-and-writing/shared-chapters.md) · [Language and version](reading-and-writing/language-and-version.md) |
+| How community tools preserve accountability | [Responsibilities](communities/responsibilities.md) · [Review queues](communities/review-queues.md) |
+| How a personal record relates to a public work | [Libraries across media](membership-and-ownership/personal-libraries.md) · [Progress](membership-and-ownership/progress.md) · [Purchase rights](membership-and-ownership/purchases.md) |
+| How a query can miss a concurrent change | [Write order](discovery/concurrent-writes.md) · [Completeness](discovery/completeness.md) |
+| What a second game installation can recover | [Reconstruction](launcher/reconstruction.md) · [Visual novels](launcher/visual-novels.md) |
+| How to interpret a growth measurement | [Noise and sensitivity](engineering/growth-calibration.md) |
 
-- [Shared index capabilities](shared-index-capabilities-codex.md) and [the current index rules](../architecture.md#reusing-the-common-index)
-- [Engineering modularity](engineering-modularity-gpt-6-astra.md) and [module boundaries](../architecture.md#modules-and-boundaries)
-- [Scalability audit](universal-scalability-audit.md) and [performance investigations](../development/performance/README.md)
-- [Interface studies](../../ref/README.md) and [design decisions](../development/feature-design.md)
-
-In the [handbook directory](https://docs.rezics.com/engineering/research/#reports), filter by
-title, topic, researcher or decision status. Follow **Owner decision** to see what changed.
-Use **View source on GitHub** for the original Markdown. Older reports can refer to retired
-commands, earlier checkouts and local evidence that is no longer available.
+[Browse all studies by topic](https://docs.rezics.com/engineering/research/#reports)

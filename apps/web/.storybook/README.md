@@ -199,7 +199,7 @@ under `Zones/Reader/Routed Pages`. Keep a source-specific denial as a hidden reg
 different source data or permissions. Review distinct configured sources under `Zones/Source Previews`.
 Use [scenario ownership](../../../docs/development/storybook.md#scenario-ownership) to decide which site,
 Subject or shared component should demonstrate a transition.
-[Browse index research](../../../docs/research/storybook-index-browse-codex.md).
+[Browse index research](../../../docs/research/engineering/storybook-browse.md).
 The interactive reader map lives under `Book/Reader/Interactive Map/Harbor Lights`.
 Discovery homes lead with an ordinary signed-in visit. Keep a separate Guest case for visitor actions.
 The Zones and Realms homes sit with Software in Discovery. Keep the public route, full catalogue and fallback cases together.
@@ -246,7 +246,7 @@ Zone both use the Web-specific adapter.
 
 Use tags for filters across folders, such as `interaction`. Record fixture provenance and gates in story guidance.
 A retired exhibit can keep its direct URL with `!dev`. Link it from the historical review and surface the current
-route in the normal sidebar. See the [catalogue research](../../../docs/research/storybook-catalogue-discovery-codex.md).
+route in the normal sidebar. See the [catalogue research](../../../docs/research/engineering/storybook-directory.md).
 [Storybook naming](https://storybook.js.org/docs/11/writing-stories/naming-components-and-hierarchy),
 [Storybook tags and filtering](https://storybook.js.org/blog/storybook-tags).
 

@@ -32,7 +32,7 @@ observation without substituting one for the other.
 
 ## Reading and correcting a timeline
 
-The [October 28 comparison](../research/library-abstraction.md) distinguishes Trakt history from saved lists and
+The [October 28 comparison](../research/membership-and-ownership/personal-libraries.md) distinguishes Trakt history from saved lists and
 aggregate observations from individual sessions. In Web, group the returned occurrences by UTC start or
 reported day, with undated records under Date unknown. Show the disclosed Subject and exact progress session
 where available. A withheld target has no link or edit action. Keep the owner's delete confirmation beside

@@ -115,7 +115,7 @@ group identifies the edition and location consulted.
 
 `rezics:AnimeRelease` (`https://rezics.com/vocab/AnimeRelease`) names an independently
 identifiable published anime version under `schema:CreativeWork`. The
-[release comparison](../../../docs/research/anime-release-profile-grain.md) explains the narrow
+[release comparison](../../../docs/research/index/anime-releases.md) explains the narrow
 ADR-0031 exception for this local term. No reviewed standard class matched this meaning. The
 release has no exact Wikidata mapping. Its Schema.org CreativeWork correspondence is for display.
 Movie, Book Edition and game release remain distinct and supply no inherited Library profile.

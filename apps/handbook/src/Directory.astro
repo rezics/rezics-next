@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import { archive, documentLink, reports, repository } from './documents';
+import { contracts, referenceKind } from './documents';
 
 interface Props {
   section: 'pages' | 'reports' | 'measurements';
@@ -8,17 +8,32 @@ interface Props {
 const { section } = Astro.props;
 const headings = {
   pages: 'Engineering pages by area',
-  reports: 'Reports by decision',
-  measurements: 'All performance studies',
+  reports: 'Research by topic',
+  measurements: 'Performance guides',
 };
 const areas: Record<string, string> = {
   apps: 'Applications',
   areas: 'Product areas and acceptance',
   scripts: 'Repository scripts',
 };
+function directoryGroup(id: string) {
+  const [, area, child, folder, module] = id.split('/');
+  if (area === 'research' && child) return child.replaceAll('-', ' ');
+  if (area === 'ref') return 'Interface studies';
+  if (area === 'apps' || area === 'packages' || area === 'services') {
+    if (folder === 'src' && (child === 'kernel' || child === 'web')) {
+      const workspace = child === 'kernel' ? 'Kernel' : 'Web';
+      return `${workspace} · ${module?.replaceAll('-', ' ') ?? 'modules'}`;
+    }
+    if (child && folder) return `${areas[area] ?? area} · ${child.replaceAll('-', ' ')}`;
+    return areas[area] ?? area;
+  }
+  if (id.startsWith('engineering/development/performance/')) return 'Performance';
+  return child ? (areas[area!] ?? area!.replaceAll('-', ' ')) : 'Contracts and directories';
+}
 const entries = (await getCollection('docs')).flatMap(({ id, data }) => {
   if (!id.startsWith('engineering/')) return [];
-  const kind = archive(id);
+  const kind = referenceKind(id);
   if (
     section === 'reports'
       ? kind !== 'research'
@@ -28,25 +43,14 @@ const entries = (await getCollection('docs')).flatMap(({ id, data }) => {
   )
     return [];
 
-  const report = kind === 'research' ? reports.get(id) : undefined;
-  const [, area, child] = id.split('/');
-  const group =
-    report?.state ??
-    (kind === 'research'
-      ? 'unregistered'
-      : section === 'measurements'
-        ? 'measurements'
-        : child
-          ? (areas[area!] ?? area!.replaceAll('-', ' '))
-          : 'Contracts and directories');
+  const group = directoryGroup(id);
   return [
     {
       group,
       href: '/' + id + '/',
       title: data.title,
-      author: report?.researcher !== 'unknown' && report?.researcher,
-      keywords: [id, report?.topic, report?.researcher, report?.state].filter(Boolean).join(' ').replaceAll('-', ' '),
-      decision: report?.decision && documentLink(report.decision, repository),
+      keywords: [id, group].join(' ').replaceAll(/[-/]/g, ' '),
+      decision: contracts.get(id),
     },
   ];
 });
@@ -58,7 +62,7 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
   <h2>{headings[section]}</h2>
   <div class="filter" hidden>
     <label for={section + '-query'}>
-      Filter {entries.length} {section}
+      Filter {entries.length} {section === 'reports' ? 'studies' : section === 'pages' ? 'pages' : 'guides'}
     </label>
     <output for={section + '-query'} aria-live="polite"></output>
     <input id={section + '-query'} type="search" placeholder="Title or topic" autocomplete="off" />
@@ -74,14 +78,11 @@ const groups = Object.groupBy(entries, (entry) => entry.group);
             <a class="entry" href={item.href}>
               {item.title}
             </a>
-            {(item.author || item.decision) && (
+            {item.decision && (
               <div class="entry-info">
-                {item.author && <span>{item.author}</span>}
-                {item.decision && (
-                  <a href={item.decision} aria-label={'Owner decision for ' + item.title}>
-                    Owner decision <span aria-hidden="true">→</span>
-                  </a>
-                )}
+                <a href={item.decision} aria-label={'Current contract for ' + item.title}>
+                  Current contract <span aria-hidden="true">→</span>
+                </a>
               </div>
             )}
           </li>

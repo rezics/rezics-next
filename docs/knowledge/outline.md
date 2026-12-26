@@ -116,11 +116,10 @@ rows/loops, WAL and retained bytes. Predecessor-history versus radix-directory c
 choice. Algorithm, point-publication and durable-preparation work start against the port; staged Book activation
 still waits for the owner proofs in the Book contract.
 
-The independent [model](../research/knowledge-workspaces-model-astra.md#physical-model-and-operation-costs) supports
-stable identities, serialized moves and bounded sequence maintenance; the [audit](../research/universal-scalability-audit.md)
-and [follow-up](../research/universal-scalability-follow-up.md#adopted-boundaries) separate total coverage from paging
-and reject whole-snapshot costs as the serial path. They remain the prior independent evidence; this decision supplies
-the missing generation/as-of, three-index and physical-accounting contract.
+Keep identities stable across serialized moves. Bound sequence maintenance and distinguish the
+cost of one page from the work needed to prove complete coverage. Record the generation, observation
+time and physical costs of all three indexes. A whole-snapshot read on every move would erase the
+benefit of paging.
 
 Removal tombstones membership/detaches one root; targets and old exact membership survive under current lifecycle.
 Book withdrawal does not erase retained releases; Knowledge restore never republishes. Erasure/moderation governs

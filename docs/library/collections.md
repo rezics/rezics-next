@@ -154,7 +154,7 @@ undisclosed anchor conceals the whole window. Any ranked publication reader need
 currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no
 occurrence IDs, so those addresses receive the same concealed result.
 
-The [occurrence-sharing study](../research/collection-occurrence-sharing-codex.md) examines this
+The [occurrence-sharing study](../research/membership-and-ownership/sharing-placements.md) examines this
 case from the reader’s side.
 
 ### Native occurrence boundary moves

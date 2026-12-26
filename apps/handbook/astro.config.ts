@@ -27,8 +27,7 @@ const documentLinks: SatteriResolvedOptions['hastPlugins'][number] = ({ fileURL 
       const href = node.properties.href;
       if (!fileURL || typeof href !== 'string') return;
       const url = documentLink(href, fileURL);
-      if (url === null) context.replaceNode(node, node.children.slice());
-      else if (url) context.setProperty(node, 'href', url);
+      if (url) context.setProperty(node, 'href', url);
     },
   },
 });
@@ -55,7 +54,7 @@ export default defineConfig({
       title: 'REZICS Handbook',
       logo: { src: '../../packages/ui/brand/rezics.svg' },
       customCss: ['./src/handbook.css'],
-      // Preserve example syntax from research that the bundled highlighter cannot tokenize.
+      // Display embedded document and query examples as plain text.
       expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt' } } },
       // Keep concise guides discoverable alongside long engineering contracts.
       pagefind: process.env.NODE_ENV === 'production' && { ranking: { pageLength: 0.65, termFrequency: 0.8 } },

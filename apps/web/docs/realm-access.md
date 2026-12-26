@@ -26,7 +26,7 @@ current owner, requested cursor and Realm ID for one return. Back rereads that w
 link if still disclosed. A missing row lands on the named results region, a failed read on Retry or Restart,
 and closure on the region. A reader who moves focus during the read keeps it. Modified link gestures use
 the native anchor. Reloads and new tabs start from the sort in the address.
-[Ranked directory return study](../../../docs/research/realm-directory-return-astra.md)
+[Ranked directory return study](../../../docs/research/communities/directory-return.md)
 
 The [Realm discovery results stories](../src/stories/realms/directory/discovery/realm-discovery.mdx) cover the section's
 returned rows, continuation, empty, loading, unavailable and closed outcomes with source-contract fixtures.

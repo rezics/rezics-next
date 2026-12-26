@@ -378,7 +378,7 @@ subject-wide protection. Transport gates retain pending barriers for delayed/fai
 changed dependent versions, late registration and competing native repair exercise the actual publication race.
 Tuple and consent cases require dependent SOURCE keys to disappear before a fresh observation is clean.
 
-Finite-scope witness choice: hide an author outside the admitted Book population, hold the real cross-home OpenSearch repair write, recheck the old page and retained continuation before and after ACK, and keep an unrelated language-filtered query useful; see the [research report](../../../../docs/research/public-filter-finite-scope-gpt-6-luna.md).
+Finite-scope witness choice: hide an author outside the admitted Book population, hold the real cross-home OpenSearch repair write, recheck the old page and retained continuation before and after ACK, and keep an unrelated language-filtered query useful; see the [research report](../../../../docs/research/discovery/delayed-delivery.md).
 
 One inclusive native capture surrounds the entire `query` and its final `readStatus`, including engine execution,
 immutable definition/execution/start/result bookkeeping, metadata, current own rows and every backend operation.
@@ -433,8 +433,8 @@ case still requires automatic FOREIGN repair with no unrelated subject edit, inj
 
 ## Native feasibility evidence and conditional growth measurement
 
-The [current native-cut report](../../../../docs/research/public-filter-native-cut-current.md) and
-[deep native-cut report](../../../../docs/research/public-filter-native-cut-deep.md) are integrated evidence for
+The [current native-cut report](../../../../docs/research/discovery/concurrent-writes.md) and
+[deep native-cut report](../../../../docs/research/discovery/completeness.md) are integrated evidence for
 this boundary. Both inspected pinned source and ran **no native experiment**. Source-inspected behavior is
 proven only at that scope; candidate layouts/schedules are proposed, and native plans, maintenance costs and
 runtime feasibility remain unknown. The deep report's table-whitespace formatting adds no substantive finding.

@@ -2144,7 +2144,7 @@ native intentions, seals a complete preview, awaits explicit confirmation and ex
 targets from the same immutable `bulk_target` manifest. This covers curated and built-in/state sources and permitted
 mounted use through shared Source/filter admission. Browser layout and page contents/cursors cannot redefine all
 matches; admitted source/filter/order and accepted profile meanings remain bound. See the owning
-[native bulk contract](bulk-contract.md) and its [research evidence](../../../../docs/research/library-bulk-bound-selection.md).
+[native bulk contract](bulk-contract.md) and its [research evidence](../../../../docs/research/membership-and-ownership/bulk-actions.md).
 
 Filtered selection now captures through the installed Collection descriptor and Members readers before creating a
 preview. The source ID/revision/membership/exposure, viewer authority, exact canonical filter/order and complete
@@ -2269,8 +2269,8 @@ These entry/shelf requirements are a compatibility surface, not the Everything o
 filters are not mandatory navigation tabs. The shared Collection page replaces this surface only at an explicit
 consumer cutover; profile consumers own retirement of the private type dictionary/trie/preparation machinery.
 
-The [shelf UI study](../../../../docs/research/library-shelves.md) and
-[backend activity report](../../../../docs/research/library-shelf-activity.md) support these module requirements.
+The [shelf UI study](../../../../docs/research/membership-and-ownership/shelves.md) and
+[backend activity report](../../../../docs/research/membership-and-ownership/shelf-activity.md) support these module requirements.
 [UI Shelves](../../../../packages/ui/README.md#shelves) owns controls and layouts. Adoption here establishes the
 kernel contract; implementation completion and growth evidence remain separate work.
 

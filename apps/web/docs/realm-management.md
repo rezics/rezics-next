@@ -154,7 +154,7 @@ denial and source changes in `tests/realm-home-header-interface.test.tsx` and `t
 `community/realm-presentation-settings.tsx` owns the reusable `RealmAppearanceSettings` Pattern, inserted into
 Realm management beside the existing bans region. Setup, membership, publication, lifecycle and the Context
 pointer retain their existing owners. This adopts the Web consumption decisions from
-[the presentation research](../../../docs/research/content-community-presentation-contract.md); that report is evidence,
+[the presentation research](../../../docs/research/communities/community-cards.md); that report is evidence,
 not a second interface authority. Realm title/summary and Board title/purpose remain distinct. Realm images and discussion
 overrides are outside this interface. There is no member-count editor or substitute membership authority.
 

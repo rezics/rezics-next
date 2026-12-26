@@ -4,7 +4,7 @@ This is a versioned native acceptance fixture contract, not a definition release
 claim. The [capability inventory](../../../docs/areas/semantic.capabilities.md) tracks consumer outcomes. Product
 meaning stays with [definitions](../docs/evidence.md#public-classification-and-genuine-measurements), [filtered lists](../../../docs/filtered-lists.md),
 [library profiles](library-profile-design.md) and their native owners. The reviewed
-[mapping report](../../../docs/research/catalogue-filter-data-mappings.md) supplies evidence, not a second authority.
+[mapping report](../../../docs/research/index/metadata-filters.md) supplies evidence, not a second authority.
 
 ## One builder
 

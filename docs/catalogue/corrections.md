@@ -15,7 +15,7 @@ addition. A recorded change never supplies a draft value. An incomplete or malfo
 entry. Both forms keep the canonical Subject identity and its current released Type. This workspace is catalogue
 data, separate from Puck presentation editing.
 
-Follow the [statement and reference study](../research/catalogue-editorial-journey-design.md#claims-references-ranks-and-collision-handling)
+Follow the [statement and reference study](../research/index/editing.md#claims-references-ranks-and-collision-handling)
 when moving between Sources, Why this value and correction. Keep each assertion beside its qualifiers and citations
 even when two assertions display the same text. Show selection and decision evidence separately. On wide screens
 compare original and proposed values side by side. On phones keep them together in reading order. The local field
@@ -70,7 +70,7 @@ inline candidate review remains available without leaving the workspace.
 
 ### Screen, game, add-on and file companions
 
-The [2026-10-31 product comparison](../research/subject-page-ia-current.md#comparative-product-evidence) informs
+The [2026-10-31 product comparison](../research/index/credits-and-relationships.md#comparative-product-evidence) informs
 the reading order. Bangumi gives episodes their own place alongside credits. Steam keeps key facts near the
 work identity. VNDB's API distinguishes the work from its releases. Here the Screen reader keeps each episode's
 native position with its title, and the release comparison previews disclosed platform, date and language beside the
@@ -263,7 +263,7 @@ the recipe's per-group evidence delta use their established contracts.
 
 ## Specialist reading and correction
 
-The [2026-10-31 comparison](../research/subject-page-ia-current.md#comparative-product-evidence) and
+The [2026-10-31 comparison](../research/index/credits-and-relationships.md#comparative-product-evidence) and
 [2026-12-12 browser review](../../ref/web/reference-structure.md#outside-references) inform these routes.
 Goodreads keeps the work identifiable while readers open separate details. Douban puts compact facts near
 the work and gives quotations their own destination. Keep the released title, type and way back in reach.

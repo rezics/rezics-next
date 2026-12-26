@@ -153,7 +153,7 @@ the existing recorded derivative asset, not native disclosure or visual approval
 
 ## Reply
 
-The thread page follows the adopted [targeted reply slice](../../../docs/research/content-threads-boards-design.md).
+The thread page follows the adopted [targeted reply slice](../../../docs/research/communities/discussions.md).
 Reply to this post selects its identity and focuses the existing composer. Cancel clears the target and keeps the
 draft. After a known refusal, selecting a different target, cancelling, or changing an attempted draft starts a new
 command intent; retrying an unchanged draft preserves its parent, body, media and idempotency key. An uncertain post

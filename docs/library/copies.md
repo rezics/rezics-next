@@ -101,7 +101,7 @@ historical labels. Each observation has a nullable JSONB column. SQL NULL repres
 field and JSON null an intentional clear. The [client Copy contract](../../packages/client/src/copy-contracts.ts)
 uses the published inventory and detail types. Media and packaging controls remain independent.
 
-The [Discogs audit](../research/api-first-platform-coverage.md#discogs) motivates grading media and
+The [Discogs audit](../research/index/recordings-and-copies.md#discogs) motivates grading media and
 packaging separately. An earlier loan-card layout identified editions by format and identity.
 It supplied no grading system or rendered comparison. Native, growth and browser evidence belongs
 with [area acceptance](../areas/library.md#dependencies-and-acceptance).

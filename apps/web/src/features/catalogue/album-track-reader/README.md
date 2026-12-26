@@ -1,7 +1,7 @@
 # Album contents reader
 
 The ordinary MusicAlbum overview offers bounded public album contents beside its current facts. The
-[platform coverage audit](../../../../../../docs/research/api-first-platform-coverage.md#musicbrainz) distinguishes
+[platform coverage audit](../../../../../../docs/research/index/recordings-and-copies.md#musicbrainz) distinguishes
 album, release, medium, track and recording identities; this reader preserves that distinction whenever the
 released vocabulary supplies it. The [Subject page contract](../../../../../../docs/catalogue/music.md#imported-albums-and-their-editions)
 owns composition. Native [relations](../../../../../../services/kernel/src/semantic/README.md#relations) own

@@ -65,5 +65,5 @@ Choose a [product area](areas/README.md) for the acceptance criteria, then follo
 
 [Research](research/README.md), [interface studies](../ref/README.md), [reference implementations](reference-code.md)
 and [performance investigations](development/performance/README.md) show how decisions were reached.
-Open the research directory to filter by topic or decision. Follow the owner link to check which findings
-became part of a contract. The performance directory keeps measurements separate from current capacity requirements.
+Filter studies by subject and follow **Current contract** to see the rule each one informs.
+The performance guides describe how to measure a workload and who sets the capacity requirement.

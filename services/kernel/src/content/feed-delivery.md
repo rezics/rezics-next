@@ -49,8 +49,7 @@ cached private card based on this address. A normal refresh starts at the curren
 
 ## Public discovery variants
 
-The [adopted second scope](../../../../docs/research/content-second-scope-plan.md#adopted-decisions) includes public
-Collection, review and Realm cards in this same discovery lane. Search owns the mixed key/summary union,
+Public Collection, review and Realm cards share this discovery lane. Search owns the mixed key and summary types,
 population, ranking, current owner hydration and final eligibility; Commerce owns selected-public-output
 Collection eligibility, Content owns review populations, and Community owns Realm populations. Feed composition consumes those native
 summaries without point-read enrichment, private membership or Collection query contents as fallback data.

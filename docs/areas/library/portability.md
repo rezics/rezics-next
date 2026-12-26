@@ -198,7 +198,7 @@ bun run --cwd services/kernel check test/library/list-import-vndb-http.test.ts \
   test/library/list-import-vndb-labels.test.ts test/library/import-consumption-dates.test.ts
 ```
 
-Review [personal import pages](../../../apps/web/src/library/personal-list-import.md) separately.
+Review [personal import pages](../../../apps/web/src/library/personal-list-import/review-and-retry.md) separately.
 Inspect persisted native results, retry and expiry, independent whole-caller measurements at 64,
 512 and 4,096 and end-to-end recovery. Include repeated document scans, dispatch, readback,
 cross-owner work, failed attempts and cleanup. Earlier typing or schema comparison failures before

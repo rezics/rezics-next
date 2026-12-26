@@ -79,8 +79,6 @@ cannot expand it. The initiating account, operation key and body and normal conf
 step-up and bind to fresh approval. The [client inventory](../../services/auth/README.md#security-and-deletion-preflight-inventory)
 and [developer console](../../apps/auth/developers.md) have dedicated transports. Other operations need
 their own adopted page transport. A native method or descriptor alone cannot establish a browser flow.
-The [Accounts and Auth study](../research/accounts-design-accounts-auth-deletion.md) records the gaps at
-the time of review.
 
 Auth runs bounded session, verification, key and consent-erasure maintenance in its own process and DBOS
 system schema. Kernel modules share the Kernel worker without receiving Auth database credentials or
@@ -133,7 +131,7 @@ Immediate refusal, native Auth proof, minimization of shared copies, closure acr
 and external or backup disposition are separate claims. Native consumer proof may retire after durable
 copy handoff before shared history’s global acknowledgement. Global completion still requires that
 acknowledgement and every applicable owner. Receipt-key, preference-copy and shared-history producers
-retain that dependency order. [Evidence and unresolved custody](../research/accounts-design-accounts-auth-deletion.md)
+retain that dependency order.
 
 Preserve the original source obligation, version, instant T, captured epoch floor, applicability and
 310-second consent due time across retry and restore. A new local receipt or restored timestamp cannot

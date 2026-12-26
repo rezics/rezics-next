@@ -50,7 +50,7 @@ and AssetVersion currently use 99 each, including work uses and both gallery rel
 Consider a search for light novels tagged 后宫 with more than one million words.
 Check each predicate independently. A work form, a source’s editorial category and a
 measurement have distinct evidence requirements. The
-[catalogue filter mapping report](../../../docs/research/catalogue-filter-data-mappings.md)
+[catalogue filter mapping report](../../../docs/research/index/metadata-filters.md)
 records the reviewed sources and revisions.
 
 ### Classify a work
@@ -169,9 +169,8 @@ Check vegetarian recipes at 25, 30 and 31 minutes, nonvegetarian and unknown-die
 controls and the difference between your own and another account’s completed cooking.
 Unknown time or diet stays unknown. Public reads and filtering cannot borrow private facts.
 
-The [API acceptance report](../../../docs/research/api-acceptance-gaps.md#definitions-and-fixtures-the-missing-cases-require)
-requires native released-data fixtures, API cases and a complete capability manifest
-before downstream implementation. Review and freeze the shared fixture output and
+Use native released-data fixtures, API cases and a capability manifest to establish coverage.
+Review and freeze the shared fixture output and
 register the actual producer. Commerce owns completed sessions, what “not cooked”
 means and how to query an owner’s records. Neither `state != cooked`, public negation
 nor private-index inference can answer that question.

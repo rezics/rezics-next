@@ -6,11 +6,9 @@ This is a physical design for evaluating private facts over an admitted populati
 
 ## Native candidate support and complete observations
 
-Adopt the independently compared [current investigation](../research/library-owner-index-observation-current.md) and
-[deep investigation](../research/library-owner-index-observation-deep.md) as evidence for this plan. Their earlier
-source inventories are historical, not API, database, query or native acceptance. The smaller structural directory
-below resolves their physical alternative; exact schema, indexes, transaction design and ABI require native
-specification and proof before costly runtime implementation. This adoption activates no plan or release.
+A candidate directory can identify which records to inspect. Only the native sources can establish
+a complete observation. Verify the schema, indexes, transaction boundaries and actual work of each
+reader and writer before relying on that observation.
 
 ### One structural directory over native truth
 

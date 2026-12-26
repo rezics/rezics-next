@@ -1,3 +1,5 @@
+# Presentation templates and profiles
+
 ## Platform profile
 
 `platformProfile` is the shipped presentation profile, loaded from

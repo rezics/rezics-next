@@ -3,7 +3,7 @@
 This document owns the first-public AnimeRelease acceptance scenarios. The
 [release guide](../docs/works.md#anime-publication-releases) defines catalogue meaning and adoption.
 [Library profiles](library-profile-design.md) own personal capability selection.
-The [grain research](../../../docs/research/anime-release-profile-grain.md) is evidence,
+The [grain research](../../../docs/research/index/anime-releases.md) is evidence,
 not a release or a competing authority. This specification freezes native cases before
 configuration implementation. An absent required definition is a red, not a scope exclusion.
 

@@ -7,8 +7,8 @@ select a destination by instance and loader. Two installations on the same versi
 
 Use the selected instance's [Mods](minecraft-mods.md), [Resources & shaders](minecraft-content.md) and
 [Mod resources](minecraft-models.md) for different kinds of content. The latter resolves the owning
-mod inside the selected installation before offering a file change. [Creation research](../research/launcher-minecraft-journey.md)
-and [account and content research](../research/launcher-minecraft-capabilities.md) cover PCL-CE, HMCL,
+mod inside the selected installation before offering a file change. [Creation research](../research/launcher/minecraft-creation.md)
+and [account and content research](../research/launcher/minecraft-installation.md) cover PCL-CE, HMCL,
 Prism, Modrinth App and XMCL.
 
 The Windows x64 maturity target is the complete common Java player journey. A player chooses and retains an
@@ -161,7 +161,7 @@ Qualify the current stable Vanilla lane, Fabric on 1.21.1, Forge on 1.20.1, and 
 releases. Record Windows packaged results for initial installation, authorized sign-in, world entry, failure
 recovery and second launch in each lane. Java requirements come from the game metadata and the supported
 loader combination.
-See the [maturity comparison](../research/minecraft-launcher-maturity-codex.md) for source and acceptance detail.
+See the [maturity comparison](../research/launcher/minecraft-repair.md) for source and acceptance detail.
 
 A [Modrinth archive](https://support.modrinth.com/en/articles/8802351-modrinth-modpack-format-mrpack) preview
 shows the game's exact version, loader and the client files that will be installed.

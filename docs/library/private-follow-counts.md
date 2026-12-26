@@ -5,7 +5,7 @@ account-state admission, health metadata and private count HTTP are installed in
 proof and full identity/custody integration remain pending; counts remain behind the existing platform gate.
 The native outcome suite remains red without its real driver. Existing follows and the existing own outgoing page
 remain the source contract.
-The adopted design uses the [simplification report](../research/follow-counts-simplest.md) as evidence; this document
+The adopted design uses the [simplification report](../research/communities/follower-counts.md) as evidence; this document
 owns the contract, including the maintained canonical aggregate and the kernel maintenance-readiness gate. The
 existing owner-only outgoing follow page keeps its signed cursor and writer; all follow reads and writes are
 `private, no-store`, while its optional FULL Realm destination/action contract is owned by
@@ -153,7 +153,7 @@ source/negative/never-positive cleanup before ordinary follow purge. Its real te
 oldest pending age and a payload-free source fence against late relay replay. It does not ACK the participant or minimize
 shared command/event/work copies. Terminal fences contain only physical partition and account identity.
 
-The [Semantic producer contract](../../services/kernel/src/semantic/identity-epoch-contract.md#producers-required-for-publication)
+The [Semantic producer contract](../../services/kernel/src/semantic/identity-epoch-contract.md#bounded-native-mapping-and-fixed-participants)
 assigns mapping to [`stepIdentityEpochMapping`](../../services/kernel/src/semantic/identity-epoch-mapping.ts).
 The [coordinator](../../services/kernel/src/semantic/identity-epoch-coordinator.ts) exposes `resumeIdentityEpochJob`
 and `waitIdentityEpochPublished`. Merged-original verification, reversal and delayed application across an epoch

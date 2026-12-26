@@ -1,7 +1,7 @@
 # Music release reader
 
 An ordinary Subject overview distinguishes one music edition from its album, media, recordings and files.
-The [coverage audit](../../../../../../docs/research/api-first-platform-coverage.md#musicbrainz) and
+The [coverage audit](../../../../../../docs/research/index/recordings-and-copies.md#musicbrainz) and
 [Subject contract](../../../../../../docs/catalogue/music.md#imported-albums-and-their-editions) own those identity
 boundaries. Album contents and Recording destination readers remain separate owners. Destinations use the current
 ordinary Subject composition, without adding a View or changing the existing release-fidelity release types.

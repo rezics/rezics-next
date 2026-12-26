@@ -131,7 +131,7 @@ command, including its retry. The public byline uses only the owner and the nati
 
 ## Follow controls
 
-The control placement from [follow research](../../../docs/research/accounts-design-follows.md) is adopted for existing
+Follow controls are available on
 Subject, linked agent Subject, Realm, curated/dynamic Collection and private Following pages. An agent page uses its
 actual catalogue Subject ID; there is no Account target or required handle navigation. Removal uses `follow.delete`
 independently of `follow.put`, edge-read or target-read availability. It retains the stored original edge ID,

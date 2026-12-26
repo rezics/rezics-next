@@ -394,15 +394,13 @@ reclaim rules above. The original label outcome and lifecycle suites remain acce
 
 The read-only reference sources consulted were BookWyrm's `bookwyrm/models/shelf.py` and Bangumi's
 `openapi/components/user_subject_collection.yaml` and `user_subject_collection_modify_payload.yaml`, at the commits
-listed in `/home/edge/projects/rezics/rezics-next/.reference/INDEX.md`. BookWyrm has owner-local shelves and enforces
+listed in [the source index](../../.reference/INDEX.md). BookWyrm has owner-local shelves and enforces
 one subject/shelf pair; Bangumi exposes tags independently alongside its exclusive collection type. Those examples
 inform the distinction only; their model and field limits are not copied.
 
-The live-cap reconciliation adopts [both](../research/library-label-cap-independent-current.md)
-[independent reports](../research/library-label-cap-independent-deep.md): same-row reservations, unchanged-claim parent
-undo and finite assignment identity with ID-bound CAS. Alternative revision allocators, extra visibility generations
-and duplicated source tables are not adopted. Native admission plan tests and HTTP source exist; complete
-source/HTTP/cleanup acceptance proof remains outstanding.
+Reconcile the live cap with same-row reservations, parent undo that preserves unchanged claims,
+and a finite assignment identity. Bind compare-and-swap to the assignment ID. Exercise source, HTTP
+and cleanup together before qualifying the lifecycle.
 
 **WEB DIRECTORY DECISION:** The directory opens the existing private Label shelf as its detail view, reusing member
 controls and exact returns. Directory and member counts describe only the received page; the native catalogue

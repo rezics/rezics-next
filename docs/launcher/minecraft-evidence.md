@@ -357,4 +357,4 @@ Restore kept the selected live world and its sibling and created no recovery sna
 portable folder. The same Save history restored an intact backup and its recovery snapshot while preserving
 the sibling world. The failure and recovery were exercised in the compact dark and desktop-width light layouts.
 
-The underlying comparisons and pinned reference sources are in the [research report](../research/launcher-overlay-codex.md).
+The underlying comparisons and pinned reference sources are in the [research report](../research/launcher/overlays.md).

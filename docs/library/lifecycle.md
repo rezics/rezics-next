@@ -42,8 +42,8 @@ Keep exact locators for each shared artifact under its actual store owner. Use t
 minimization process and Accounts’ coordinator. Fence late inputs, remove dependent children before
 parents and recover checkpoints after a crash. Drain the live and archived `owner_write_seq` fields
 and original-keyed `entry_clear` registers with the facts that depend on them, before owner counters
-and source heads. A later repair cannot recreate them. The [lifecycle review](../research/library-outcomes-quality.md)
-distinguishes local cleanup from shared Source and DBOS evidence.
+and source heads. A later repair cannot recreate them. Verify local cleanup separately from
+shared Source and DBOS cleanup.
 
 ## Native identity expected effects
 
@@ -133,15 +133,8 @@ identity effects.
 
 [Library acceptance](../areas/library.md#dependencies-and-acceptance) owns the outcome specifications,
 compiler and fixture requirements, native modules and default workers, mounted surfaces and promotion
-evidence. Preserve the source revisions, original runner commands and scope of the
-[capability inventory](../areas/library.capabilities.md) and its eight reviews.
-
-| Question | Evidence inventory |
-| --- | --- |
-| Are personal facts, independent profile rules and labels retained? | [Library outcomes](../research/library-outcomes-quality.md) and [profiles and labels](../research/profiles-labels-quality.md) |
-| Do curated and built-in pages return useful, authorized results? | [Collection outcomes](../research/collections-outcomes-quality.md) and [growth](../research/library-growth-quality.md) |
-| Which routes and stories need rendered review? | [Library route inventory](../research/library-page-review-quality.md#routed-surface-inventory) and [story families](../research/library-page-review-quality.md#complete-owned-story-family-inventory) |
-| Which costs and releases belong to Commerce? | [Commerce outcomes](../research/commerce-outcomes-quality.md), [pages](../research/commerce-page-review-quality.md) and [cost and lifecycle](../research/commerce-cost-lifecycle-quality.md) |
+evidence. Check the [capability inventory](../areas/library.capabilities.md) for fixtures and
+the [Commerce contracts](../commerce-modules.md) for purchases and entitlements.
 
 Source and recorded responses identify what needs verification. Keep native execution, reviewed
 pages, growth measurements and release qualification distinct. A missing fixture or looser
@@ -170,9 +163,8 @@ keyboard and touch.
 
 ### Bounds and measurements
 
-The [growth review](../research/library-growth-quality.md#three-scales-populations-and-physical-ceilings)
-preserves the original relation populations, same- and other-partition histories and repetitions,
-including filtering at 64, 512 and 4,096. Compare first and deep pages with duplicate history,
+Vary same- and other-partition history independently. Record the relation populations and
+repetitions at each scale, including filtering at 64, 512 and 4,096. Compare first and deep pages with duplicate history,
 stale labels and sparse filters under [three-scale checks](../search/filtered-list-cost.md#three-scale-checks).
 Include private indexes, native fact points, disclosure and catalogue checks, statements, rows,
 buffers, bytes and bounded background and epoch maintenance. Charge discarded and repeated work.

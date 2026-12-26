@@ -380,10 +380,8 @@ complete current cross-owner publication and whole-query privacy bindings; struc
 are not substitutes. The general source factory and all common callers retain the shared factory, writer, bootstrap,
 repair and release-pin contracts rather than a parallel runtime.
 
-The adopted [current](../research/library-scoped-title-plan-current.md) and
-[deep](../research/library-scoped-title-plan-deep.md) text-plan direction is finite retained evaluation over ONE
-structural owner directory with native facts as authority, without mandatory persistent owner text copies. It is
-conditional on actual complete source/provenance, seekable rank, writer-aware registration and current original AND
-terminal disclosure. Full `search_text` means labels, aliases AND descriptions using shared parser/analyzer/phrase,
-ranking and defaults; title-only narrowing is rejected. This delivery adds no text evaluator and does not close the
-full shared Search/owner-query capability, useful-page, cost or native acceptance obligations.
+Evaluate retained text over a single structural owner directory. Native facts remain authoritative.
+Require complete source and provenance, seekable rank, writer-aware registration and current disclosure
+for the original and terminal identities. `search_text` covers public labels, aliases and descriptions
+using the shared parser, analyzer, phrase semantics, ranking and defaults. See
+[owner search](owner-search.md) for the physical and acceptance requirements.

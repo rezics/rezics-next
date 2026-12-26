@@ -34,7 +34,7 @@ Actors and organizations share one case-insensitive namespace. [Handle policy][h
 new claims and renames to lowercase. Require 3–64 ASCII letters, digits, `_` or `-` with
 alphanumeric ends. Reject whitespace without trimming. Lookup still accepts existing 1–64-character
 handles, including earlier punctuation-ending names. Display names are independent.
-[Native rules][access-handles] · [Research on handle policy](../research/account-handles.md#proposed-policy-for-the-account-design-owner)
+[Native rules][access-handles] · [How services handle renames](../research/membership-and-ownership/names.md)
 
 Path resolves `u/name` and `@name` through the same public handle claim, including the forwarding window.
 Both return the stable Account ID and its current handle. An independent [Realm address](../../services/kernel/src/community/README.md)
@@ -55,7 +55,7 @@ For 30 days the former spelling redirects to the same account without alias chai
 while `formerUntil` is in the future. The public result is available only for the same active account
 and never for its current spelling. It supplies `movedTo` with the current handle. The
 [website BFF][web-agent-actions] supplies fallback forwarding. Page routes canonicalize the current
-spelling. Both preserve the view and query. [Profile evidence](../research/accounts-design-agents-profiles.md#actual-ui--api--storage-journeys)
+spelling. Both preserve the view and query.
 
 After forwarding expires, [reservation SQL][handle-reserve] still reserves the spelling for its owner.
 Expiry or cleanup cannot transfer the handle to someone else. Only the owner can reclaim it through
@@ -162,7 +162,7 @@ The Web reader preserves the server’s automation marker even when operator hyd
 unreadable operator gets the localized “Operator unavailable” label without an identifier or inferred
 name. Link only a readable public identity with a real operator address. The profile editor must return
 the actual Content avatar summary and every public-view choice without widening content access.
-[Profile study](../research/accounts-design-agents-profiles.md) · [Web reader][web-profile-reader] ·
+[Web reader][web-profile-reader] ·
 [Profile header][web-profile-header]
 
 ## Controllers and catalogue identity

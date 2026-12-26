@@ -44,7 +44,6 @@ covers per-game review and deletion independently of connection permissions.
 
 Content owns notification delivery and storage. Accounts owns preferences and Web owns Settings and
 the inbox. Web consumes the existing bounded GET and PATCH projection.
-[Notification design evidence](../research/accounts-design-notification-preferences.md)
 
 Optional in-app kinds include replies, mentions, `board_activity` and the default-on `thread_watch`.
 A thread watch is independent of Follow. Optional choices do not add email, backfill, quiet hours,

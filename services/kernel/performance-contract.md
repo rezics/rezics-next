@@ -231,7 +231,7 @@ inside aborted attempts do not count as successful work. Byte metrics have no pe
 byte violations remain inconclusive; incomplete attribution is explained in `GROWTH_REVIEW`. Every inconclusive
 verdict is in the report's `verdicts` and in one `GROWTH_REVIEW` stderr line, which performance reviews; it never blocks
 the change under test. A cost that grows with data the operation does not need still fails. The series classifier and
-shadow verdict use the [calibrated uncertainty](../../docs/research/growth-uncertainty-calibration.md). Rows allow max(22, 0%
+shadow verdict use the [calibrated uncertainty](../../docs/research/engineering/growth-calibration.md). Rows allow max(22, 0%
 of the median), blocks max(9, 3%), and statements are exact. `slack` applies only to the step rule; byte metrics keep
 their existing slack handling.
 

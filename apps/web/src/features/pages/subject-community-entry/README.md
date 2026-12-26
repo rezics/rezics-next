@@ -38,10 +38,6 @@ destinations stay shared across Subject kinds. Thread creation has its separate 
 [entry admission](#creation-entry), and a row cannot confer it. Missing authoritative activity fields remain
 unavailable rather than zero.
 
-The [core-page audit](../../../../../../docs/research/page-needs-api-render-audit.md) is supporting source evidence;
-these fields and mounted controls do not establish native execution or rendered, accessibility or publication
-acceptance.
-
 Decision: Subject pages receive Access public-identity through `pages.read` `readPublicAccountByAgent` and one shared accounts-ids batch, including native cards; live identity, null unknown and evidence-backed deletion stay distinct, card leftover fields are not identity, and attribution is not command authority. Native/browser acceptance stays with Threads.
 
 Decision: receive the existing `subjectHref` re-export from `load-subject` through ordinary Subject typing. Existing canonical, reader, disclosure and query/language assertions stay; no extra helper, story or walk.

@@ -3920,7 +3920,7 @@ Deletion is terminal. Before the deletion barrier, the person must confirm fresh
 consequences; native execute confirmation is the current handle after NFC and case-folding, and handleless
 accounts skip that field. After the barrier there is no cancellation window. A future reversible deactivation would be a
 separate state, never restoration of a deleted account. The sources discussed in the
-[deletion report, §1](../../../../docs/research/account-deletion.md#1-cooling-off-and-cancellation-matches-an-established-pattern)
+[deletion report, §1](../../../../docs/research/membership-and-ownership/closure.md#1-cooling-off-and-cancellation-matches-an-established-pattern)
 share no cooling-off rule. A committed continuation's expiry limits cleanup authority, not the person's choice.
 Expired cleanup leaves the account deleted; governance renewal continues the unfinished steps.
 The erasure protocol, participants and completion are defined in [Deletion](../../../../docs/deletion.md#account-erasure).

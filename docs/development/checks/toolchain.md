@@ -39,40 +39,17 @@ Declaration generation continues to use tsc.
 ### Formatting
 
 Use the repository's oxfmt pin for `bun run format`, `bun run format:check` and workspace gates.
-On a temporary copy of the base tree, oxfmt 0.74.0 formatted all 3,170 eligible files in the completed comparison. Then
-`bun fmt --check` used the same `.oxfmtrc.json` and reported exactly two differences:
-
-| File                                         | Difference from oxfmt output                                                              |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `docs/research/throughput-audit-high.md:546` | Bun escapes the leading `=` before a code span as `\=`.                                   |
-| `specs/imported-field-driver.ts:139`         | Bun puts `coverReference(key: string): Promise<{` on one line; oxfmt wraps the parameter. |
-
-The Markdown difference remains with the current pin and has a fixed regression
-fixture. Representative TS, TSX, JSON, CSS and Markdown fixtures match.
+The [formatter fixture](../../../scripts/toolchain.test.ts) includes a line that starts with an
+equals sign followed by a code span. A formatter that escapes that character changes the Markdown.
+Compare the output byte for byte when changing the pin.
 
 ### Type checks
 
 Workspaces without SQL content mappers use `bun check --no-script -p` with their
 declared project. `--no-script` selects the checker when the workspace defines a
-`check` script. Keep generation before checking the Auth website. Both checkers
-reported zero errors in the historical paired run below.
-The regression fixture also compares diagnostic locations, error codes and messages
-for incompatible imported types, exact optional properties and indexed access, and
-checks that the corrected source passes both tools.
-
-| Workspace                | tsc seconds | Bun seconds | Diagnostics            |
-| ------------------------ | ----------: | ----------: | ---------------------- |
-| `apps/auth`              |       2.429 |       6.346 | Identical: zero errors |
-| `apps/web`               |      13.259 |       6.975 | Identical: zero errors |
-| `packages/auth-contract` |       0.374 |       0.263 | Identical: zero errors |
-| `packages/client`        |      19.357 |       4.879 | Identical: zero errors |
-| `packages/composition`   |       0.966 |       0.684 | Identical: zero errors |
-| `packages/conversion`    |       3.784 |       8.238 | Identical: zero errors |
-| `packages/definitions`   |       3.307 |       1.725 | Identical: zero errors |
-| `packages/document`      |       0.611 |       0.350 | Identical: zero errors |
-| `packages/filter`        |       0.458 |       0.467 | Identical: zero errors |
-| `packages/ui`            |       5.786 |       2.663 | Identical: zero errors |
-| `services/importer`      |       3.240 |       1.539 | Identical: zero errors |
+`check` script. Keep generation before checking the Auth website. The diagnostic fixture compares
+locations, codes and messages for incompatible imported types, exact optional properties and
+indexed access, then checks that the corrected source passes both tools.
 
 For repeated local checks in a workspace without a mapper, append `--incremental --timing` to its
 typecheck script, for example `bun run --cwd packages/client typecheck --incremental --timing`.

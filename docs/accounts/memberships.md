@@ -63,8 +63,8 @@ Semantic owns Contexts and definitions. Web owns controls. A Space address or fo
 membership or resource authority. Realm participation can be public without membership. Direct owner
 and moderator resource roles are separate from membership. Creating a Realm creates no owner membership.
 
-The [Realms and Spaces study](../research/accounts-design-realms-spaces.md) supports public self-join
-and direct manager-add. Neither creates an implicit invitation, recipient approval or request to join.
+A person can join a public Realm or a manager can add them directly. Neither action creates
+an implicit invitation, recipient approval or request to join.
 HTTP 202 indicates acceptance while settlement is pending. Web can use existing membership and
 participation reads to check join or leave. An arbitrary participation denial cannot establish a ban.
 
@@ -133,7 +133,7 @@ participant, Realm state and claim requests. Only their joint Realm transaction 
 
 Commerce owns the [Library follow edge](../../services/kernel/src/library/README.md#follow), derived maintenance
 and Library erasure. Accounts supplies current actor, client and principal authority and membership and
-lifecycle boundaries. Web owns controls. [Research on follows](../research/accounts-design-follows.md)
+lifecycle boundaries. Web owns controls.
 
 Deleting an existing own follow requires the current own-account `follow:delete` client scope,
 actor grant and delegated principal authorization when applicable. Library can remove a stored edge

@@ -34,4 +34,4 @@ protocols, storage and cost bounds. [Deletion](deletion.md#account-erasure) owns
 services. A policy here can precede the corresponding implementation.
 
 [Area outcomes](areas/accounts.md) · [Capability acceptance and evidence](areas/accounts.capabilities.md) ·
-[Design research](research/design-status-accounts.md) · [Engineering reference](reference.md)
+[Engineering reference](reference.md)

@@ -195,8 +195,8 @@ fanout and disclosure behavior. A formula result cannot launder an unreadable in
 
 ## Research adoption
 
-The independent [model](research/knowledge-workspaces-model-astra.md) and
-[product](research/knowledge-workspaces-product-astra.md) investigations support separately owned authored documents,
+The independent [model](research/reading-and-writing/references.md) and
+[product](research/reading-and-writing/sharing.md) investigations support separately owned authored documents,
 explicit publication, exact references, viewer-aware composition and bounded navigation. Adopt the writer/public-reuse
 loop; database, collaboration and computation parity remain deferred. Cross-domain APIs use existing module contracts
 and composition roots, without a separate graph database, permissions engine, workspace CRDT, recursive publication

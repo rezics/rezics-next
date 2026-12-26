@@ -61,5 +61,4 @@ observed `后宫` member. Source code is AGPL-3.0-only; no code was copied or ru
 To replay, first verify the ZIP SHA256 above, then stream only the named member
 with a standard ZIP reader. Count physical lines from one, retain line 457 bytes
 including LF, check its hash, parse JSON, and select the four named fields.
-Do not extract arbitrary archive paths. The [investigation report](../../../../docs/research/imports-audit/bangumi-meta-tags-fixture.md)
-includes an offline consistency test for that retained raw row.
+Do not extract arbitrary archive paths. Compare the ordered result with the [retained projection](public-book-meta-tags.json).

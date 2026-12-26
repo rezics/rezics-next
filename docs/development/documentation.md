@@ -45,7 +45,7 @@ than one audience. Keep one copy of each rule.
 ### Owner documents
 
 Keep contracts, runbooks, module READMEs, skills and acceptance briefs tracked and current.
-If a topic moves, update Markdown links, the registry, budgets, scripts and consumers together.
+If a topic moves, update Markdown links, budgets, scripts and consumers together.
 Retain independent evidence and the original meaning of a recorded observation.
 
 After incident review, keep only lessons that change a future action. State the trigger, action and observable result
@@ -57,14 +57,18 @@ acceptance story and evidence limits. Link those contracts from adjacent owners.
 
 ### Research
 
-- Record a report at `docs/research/<topic>-<researcher>.md` and register its path, topic, researcher, state
-  (`open`, `adopted` or `rejected`) and owner section in `docs/research/registry.json`. Keep useful reports
-  verbatim and out of default context. [When to commission](agent-conduct.md#research)
-- Adopt a finding by recording the decision and linking its evidence in the owner document in the same change.
-  Move decisions from any report used as a living specification into the owner document and update briefs.
-- Delete obsolete reports when deciding the topic, preserving independent evidence. Compare existing research
-  variants by their findings and evidence.
-- Use structured files for bulk data. Existing reports keep their size. [Documentation budgets](../../docs/budgets.json)
+Keep a study when it supplies evidence that an owner cannot express as a rule alone. A useful study
+might compare how two publications identify an edition, reproduce a query with missing results or
+show a concurrent write that breaks a proposed invariant. [Research by question](../research/README.md)
+
+Write `docs/research/<topic>/<question>.md`. Follow the title with a standalone
+`[Current contract](../../owner.md#section)` link to the owning document. The directory reads
+that same link. Describe the source, conditions and limits of what it demonstrates.
+[When to commission research](agent-conduct.md#research)
+
+Adopt the decision in the owner document. Keep independent examples or measurements that can
+still change a future decision. Delete duplicate proposals, progress notes and obsolete cases,
+and update everyone linking to them. Keep raw runs in `.temp/`.
 
 ### Task notes and state
 
@@ -83,10 +87,10 @@ The enclosed content must match its source bytes.
 
 ### The documentation check
 
-`bun scripts/docs-check.ts [--changed <base>]` reports caps, registry validity, owner-document hygiene, relative
-links, generated text and tracked `.temp/` files. It is advisory for documentation changes.
-Owners decide which findings warrant a change. Baseline shrinkage, untracked reports and links unavailable in historical
-reports are informational. Keep original research evidence intact.
+`bun scripts/docs-check.ts [--changed <base>]` reports caps, owner links, relative targets,
+headings, generated text and tracked `.temp/` files. The changed check includes incoming
+links to edited documents. Research and measurement pages use the same link rules as other pages.
+A smaller size exception is informational until the next baseline update.
 
 Use [brief preflight](delivery.md#brief-preflight) for assignments. Keep temporary state,
 absolute checkout paths and claims of authority derived solely from research out of briefs.
@@ -96,8 +100,3 @@ absolute checkout paths and claims of authority derived solely from research out
 Keep session identities, active worktrees, credentials and raw runs out of owner documents.
 Start new assignments from current contracts and relevant evidence. Carry the next open
 decision in the [existing handoff](ownership.md#continuation-after-a-checkpoint).
-
-## Research behind this decision
-
-- [GPT-6 Astra report](../research/prompt-and-docs-architecture-gpt-6-astra.md)
-- [Claude Opus 5.5 report](../research/prompt-and-docs-architecture-opus-5-5.md)

@@ -18,7 +18,7 @@ and disclosure before returning a page. Missing authority is never an empty page
 Decision: recover retained immutable meaning independently of Source admission; definition recovery never grants
 execution, readiness or disclosure authority.
 
-# Members preparation
+## Members preparation
 
 The native reservation schema, request operations, exact step-admission boundary and bounded producer use their
 actual released Source and physical authority; reservation metadata never establishes a ready member result.

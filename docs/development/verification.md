@@ -67,7 +67,7 @@ Prove backend capabilities through the API before accepting their interfaces. Ex
 external input through native Access and production contracts. Cover promised lifecycle, replay and dependency failures.
 For scheduled acceptance, run each persona's user jobs on real-shaped released fixtures without a frontend or mocked
 owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture.md) and
-[API acceptance gap inventory](../research/api-acceptance-gaps.md).
+[area outcomes](../areas/README.md).
 
 For each capability in `docs/areas/<area>.capabilities.md`, record the user job, personas, released fixtures, native
 acceptance command and every surface cell with frozen scenarios or an explicit reason it does not apply. Completion

@@ -3,7 +3,7 @@
 ## Review an offer and recover a purchase
 
 A buyer can identify the purchased edition, check a payment and try to read without treating any one of
-those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/commerce-ownership-entitlements-benefits.md)
+those steps as proof of the next. The [Apple and Gumroad comparison](../../../../docs/research/membership-and-ownership/purchases.md)
 of 2026-10-31 explains why a receipt can survive loss of access and why Library membership cannot grant use.
 [Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
 

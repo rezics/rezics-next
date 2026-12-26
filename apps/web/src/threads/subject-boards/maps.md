@@ -53,7 +53,7 @@ no geographic location, canonical Subject relationship, catalogue membership or 
 versioned Frames. They keep their existing platform grant. [Narrata](../../narrata/README.md) owns story
 choices and the route already disclosed to each reader.
 
-The [reference survey](../../../../../docs/research/interactive-maps.md) compares map creation, navigation,
+The [reference survey](../../../../../docs/research/reading-and-writing/maps.md) compares map creation, navigation,
 progress and spoiler choices. The [Lantern Bay stories](../../stories/community/authoring/interactive-map.stories.tsx)
 cover reading, editing and a missing image.
 

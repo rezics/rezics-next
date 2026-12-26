@@ -80,13 +80,12 @@ without HTTP rewrite.
 
 ### Native text physical requirements
 
-Keep the ONE structural candidate/support directory, native fact/pin authority, selective dependency repair and
-full canonical Library participant/custody below. The adopted physical baseline from the
-[current](../research/library-scoped-title-plan-current.md) and [deep](../research/library-scoped-title-plan-deep.md)
-reports is finite retained evaluation over that ONE directory, with native facts as authority, rather than mandatory
-persistent owner text copies. This conditional direction establishes neither a native evaluator nor complete
-source/provenance, seekable rank or disclosure. Both reports' title-only narrowing is rejected: `search_text`
-includes public labels, aliases AND descriptions with the actual shared analyzer/parser/phrase/ranking/defaults.
+Keep a single structural directory for candidates, with native facts and pins as authority.
+Retain the evaluation for a finite interval. Changes must repair the affected dependencies and
+respect the Library participant’s custody of canonical identities. Require complete provenance,
+seekable rank and current disclosure. `search_text` covers public labels, aliases and descriptions
+with the shared analyzer, parser, phrase handling, ranking and defaults. A retained public text
+copy cannot authorize a later read.
 No second text evaluator is introduced. A copied public text derivative is neither native authority nor permission.
 Before runtime derive physical copies/indexes/bytes, inverse affected
 dependencies, retention/reclaim/source withdrawals, owner A5/shared-history custody and bootstrap/crash proof.

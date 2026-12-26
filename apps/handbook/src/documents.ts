@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import registry from '../../../docs/research/registry.json';
+import { readFileSync } from 'node:fs';
+import { researchContract } from '../../../scripts/docs-research';
 import { products } from './products';
 
 // Astro loads this module from both its source and a generated server chunk.
@@ -41,49 +42,74 @@ function route(file: string): string | undefined {
   if (file === 'docs/README.md') return 'engineering/overview';
   if (file === 'docs/reference.md') return 'engineering';
   if (file === 'docs/architecture/README.md') return 'engineering/architecture/modules';
-  const workspace = /^(?:(?:apps|services|packages)\/[^/]+|scripts)\/(?:README\.md|docs\/.+\.md)$/.test(file);
-  if (!workspace && !file.startsWith('docs/')) return;
-  const path = workspace ? file.replace('/docs/', '/') : file.slice(5);
-  return 'engineering/' + path.replace(/\/README\.md$|\.md$/, '').replaceAll('.', '-');
+  // Preserve the workspace path for source references, including nested modules.
+  let path: string;
+  if (file.startsWith('docs/')) path = file.slice(5);
+  else if (/^(?:apps|services|packages)\/[^/]+\//.test(file)) {
+    if (file.endsWith('/THIRD_PARTY_NOTICES.md') || file.includes('/project.inlang/') || file.includes('/public/'))
+      return;
+    path = file.replace(/^([^/]+\/[^/]+)\/docs\//, '$1/').replace('/.storybook/', '/storybook/configuration/');
+  } else if (/^(?:examples|ref|scripts|specs|tools)\//.test(file)) {
+    path = file.replace(/^scripts\/docs\//, 'scripts/');
+  } else return;
+  return (
+    'engineering/' +
+    path
+      .replace(/\/README\.md$|\.md$/, '')
+      .toLowerCase()
+      .replaceAll(/[._]/g, '-')
+  );
 }
 
 export const pages = new Map<string, string>();
-const slugs = new Set<string>();
+export const destinations = new Set<string>();
 for (const file of files) {
   const slug = route(file);
   if (!slug) continue;
-  if (slugs.has(slug)) throw new Error(`Duplicate handbook address /${slug}/ for ${file}`);
+  if (destinations.has(slug)) throw new Error(`Duplicate handbook address /${slug}/ for ${file}`);
   pages.set(file, slug);
-  slugs.add(slug);
+  destinations.add(slug);
 }
 
-export const reports = new Map(registry.reports.map((report) => [pages.get(report.path), report]));
+// Take the destination from the study itself. A second list can drift after a move.
+export const contracts = new Map<string, string>();
+for (const [file, slug] of pages) {
+  if (referenceKind(slug) !== 'research') continue;
+  const source = new URL(file, repository);
+  const link = researchContract(readFileSync(source, 'utf8'));
+  const owner = link && documentLink(link, source);
+  if (!owner) throw new Error(`Add a current contract to ${file}`);
+  contracts.set(slug, owner);
+}
 
 const productPages = new Set(['index', ...products.flatMap((group) => group.items)]);
 for (const [path, slug] of pages) {
   if (path.startsWith(productRoot) && !productPages.has(slug)) throw new Error(`Choose a navigation group for ${path}`);
 }
 
-export function archive(id: string) {
+export function referenceKind(id: string) {
+  if (id.startsWith('engineering/ref/')) return 'references';
   if (id.startsWith('engineering/research/')) return 'research';
   if (id.startsWith('engineering/development/performance/')) return 'measurements';
   if (id.startsWith('engineering/areas/') && (id.endsWith('-capabilities') || id.split('/').length > 3))
     return 'acceptance';
 }
 
-/** A null target is unavailable in Git. Preserve its label without sending the reader to a dead page. */
-export function documentLink(href: string, from: URL): string | undefined | null {
+/** Keep published navigation local and tie other files to the revision used for this build. */
+export function documentLink(href: string, from: URL): string | undefined {
   if (!href || href.startsWith('#') || href.startsWith('//')) return;
   if (/^(?:mailto|https?|tel):/i.test(href)) return;
-  if (href.startsWith('/') || /^[a-z][\w+.-]*:/i.test(href)) return null;
+  if (href.startsWith('/') || /^[a-z][\w+.-]*:/i.test(href))
+    throw new Error(`Use a relative repository link in ${from.pathname}: ${href}`);
   const target = new URL(href, from);
-  if (!target.href.startsWith(repository.href)) return null;
+  if (!target.href.startsWith(repository.href))
+    throw new Error(`Link leaves the repository in ${from.pathname}: ${href}`);
   const path = target.pathname.slice(repository.pathname.length).replace(/\/$/, '');
   const file = decodeURIComponent(path);
   const slug = pages.get(file) ?? pages.get(file + '/README.md');
   const suffix = target.search + target.hash;
   if (/^#L\d+(?:-L\d+)?$/.test(target.hash) && files.has(file)) return sourceURL(path) + suffix;
   if (slug) return (slug === 'index' ? '/' : `/${slug}/`) + suffix;
-  if (!files.has(file) && !folders.has(file)) return null;
+  if (!files.has(file) && !folders.has(file)) throw new Error(`Untracked target in ${from.pathname}: ${href}`);
   return sourceURL(path, folders.has(file)) + suffix;
 }

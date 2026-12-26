@@ -175,9 +175,7 @@ The directory, active Type choices, match search and generic initial terms and f
 Subject keeps its existing identity. Creation never merges identities or assigns a client-generated Subject ID.
 
 Use a server-rendered link for creation. Keep a 44px target on phones and coarse pointers,
-allow the full label to wrap and preserve visible focus throughout the journey. Apply the
-[entry geometry](../research/quality-round3-backlog.md#catalogue-entry-make-the-linked-creation-action-a-real-phone-control)
-at this caller without modifying generated button variants.
+allow the full label to wrap and preserve visible focus throughout the journey.
 
 The data-language tags on names, descriptions and aliases are independent of the interface language.
 One name is required per entered language. Descriptions and newline-separated aliases are optional.

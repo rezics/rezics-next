@@ -430,7 +430,7 @@ after a real source mutation is the decisive test for dynamic data.
 ## Design evidence
 
 The [Books reference study](../ref/zone/books/reference-structure.md) separates genre shortcuts,
-keyword discovery and chapter links. The [return study](research/book-discovery-return-astra.md)
+keyword discovery and chapter links. The [return study](research/reading-and-writing/book-discovery.md)
 shows why scope, ordering and position travel together. These observations establish navigation
 patterns only. Schema.org distinguishes [keywords](https://schema.org/keywords),
 [genre](https://schema.org/genre) and [status](https://schema.org/creativeWorkStatus).

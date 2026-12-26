@@ -72,10 +72,9 @@ The pinned inventories `packages/definitions/sources/bangumi.yaml` and `vndb.yam
   and language lists, even for an identified release, does not establish a finer platform/language assertion.
   Importers need explicit source association or a cited editorial assertion before producing the qualifier.
 
-[API acceptance gaps](../../../../docs/research/api-acceptance-gaps.md), especially the platform row and
-platform-qualifiers case, asks for actual released Concepts, release IDs and false Cartesian controls.
-[Catalogue filter mappings](../../../../docs/research/catalogue-filter-data-mappings.md) distinguishes reviewed
-source meaning from native producer evidence. Neither report supplies a platform Concept ID or proves a converter.
+Check the platform and its qualifiers together against actual released Concepts and release IDs.
+Use a false Cartesian match as a negative control. [Source field evidence](../../../../docs/research/index/metadata-filters.md)
+alone supplies neither a platform Concept ID nor a working converter.
 The controlled native fixture's existing citation is editorial fixture evidence, not an asserted provider import
 or an external identity binding for Nintendo Switch or PC.
 

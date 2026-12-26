@@ -9,7 +9,7 @@ cross-candidate qualifier donation follows. The same-holder simultaneously selec
 en/v1/1000000 and ja/v2/1000001 crossed-association proof remains required.
 
 This document owns the proposed association and native cases, not a release or a
-measurement pipeline. The [complete matrix](../../../../docs/research/catalogue-filter-data-mappings.md)
+measurement pipeline. The [complete matrix](../../../../docs/research/index/metadata-filters.md)
 is evidence. Exact native freeze and producer/query/consumer bindings remain open.
 
 ## Adopted whole-holder boundary and proposed native binding

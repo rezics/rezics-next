@@ -49,11 +49,10 @@ position on that site remain unverified.
   in place. The [GOV.UK design system](https://design-system.service.gov.uk/components/tabs/) discusses
   repeated tasks and content hidden behind tabs. REZICS owns the [placement rule](../../docs/development/feature-design.md#information-placement).
 
-The earlier [20-product comparison](../../docs/research/subject-page-ia-current.md#comparative-product-evidence)
-includes Douban Books, Bangumi, Bilibili, Qidian and Goodreads. It supports short previews with routes to deeper
-material. The [community comparison](../../docs/research/community-platform-comparison-codex.md#who-manages-what)
-distinguishes local authority from site staff. These studies cover different tasks and include access limits.
-They supply no usage percentages for the proposed navigation.
+The [catalogue comparison](../../docs/research/index/credits-and-relationships.md) includes
+Douban Books, Bangumi, Bilibili, Qidian and Goodreads. It supports short previews with routes
+to deeper material. The [community cases](../../docs/research/communities/responsibilities.md)
+illustrate how a reader can reach the right moderator. Neither study measured usage frequency.
 
 ## Source precedents
 

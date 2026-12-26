@@ -467,8 +467,8 @@ producer and Search's guarded ACK advancement are missing here; no fictitious de
 
 No complete finite-progress layout has been established by the source-only reports. They disprove specific
 shortcuts, not every native design; neither ran a native probe or captured rows, blocks, bytes, or served share.
-See the [current](../../../../docs/research/public-filter-native-cut-current.md) and
-[deep](../../../../docs/research/public-filter-native-cut-deep.md) reports for evidence and counterexamples.
+See the [current](../../../../docs/research/discovery/concurrent-writes.md) and
+[deep](../../../../docs/research/discovery/completeness.md) reports for evidence and counterexamples.
 
 Before a real public-filter producer is admitted, its owners need a concrete, commit-visible indexed NARROWED
 behind/change path, atomic registration and maintenance, and complete durable custody of old writers and retained
@@ -651,8 +651,8 @@ integration schedules remain required native acceptance obligations:
 
 ### Adopted feasibility evidence and remaining proof
 
-The [current native-cut report](../../../../docs/research/public-filter-native-cut-current.md) and
-[deep native-cut report](../../../../docs/research/public-filter-native-cut-deep.md) were read in full. Both are
+The [current native-cut report](../../../../docs/research/discovery/concurrent-writes.md) and
+[deep native-cut report](../../../../docs/research/discovery/completeness.md) were read in full. Both are
 source-inspected evidence and proposed schedules; neither ran native probes, proves a complete bounded layout,
 or proves impossibility of every layout. Their factual missing-invariant conclusions apply to this SAME canonical
 Source/Search boundary. No runtime producer, global counter, new store/engine, resolver/factory/ABI or larger

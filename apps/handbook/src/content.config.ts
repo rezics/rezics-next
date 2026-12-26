@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { docsSchema } from '@astrojs/starlight/schema';
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { archive, directory, pages, sourceURL } from './documents';
+import { referenceKind, directory, pages, sourceURL } from './documents';
 
 export const collections = {
   docs: defineCollection({
@@ -18,7 +18,8 @@ export const collections = {
           data.title = title.replaceAll('`', '').trim();
         }
         data.editUrl = sourceURL(entry);
-        if (archive(id)) {
+        const kind = referenceKind(id);
+        if (kind && kind !== 'measurements') {
           data.pagefind = false;
           data.head = [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, follow' } }];
         }

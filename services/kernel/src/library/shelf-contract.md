@@ -2,8 +2,8 @@
 
 The private shelf reads of one account: status tab counts, the per-tab sorted entry page with its active progress session,
 the type filter and the type facets. `shelf-contract.ts` holds the types and the stubs; this file holds the decisions.
-Evidence: [shelf layouts](../../../../docs/research/library-shelves.md) (3.1 structure, 3.3 controls, 3.4 selection),
-[shelf activity](../../../../docs/research/library-shelf-activity.md) (Recommended bounded design, Keyset precision, Authorization),
+Evidence: [shelf layouts](../../../../docs/research/membership-and-ownership/shelves.md) (3.1 structure, 3.3 controls, 3.4 selection),
+[shelf activity](../../../../docs/research/membership-and-ownership/shelf-activity.md) (Recommended bounded design, Keyset precision, Authorization),
 [type identity](../../../../docs/research/library-type-keys.md),
 and the Shelves section of [`packages/ui/README.md`](../../../../packages/ui/README.md). They are evidence, not code to copy.
 Bulk selection and execution are a separate contract; these reads do not wait for it.

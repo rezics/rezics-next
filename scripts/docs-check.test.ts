@@ -19,14 +19,13 @@ function commit(message = 'fixture base'): void {
   execFileSync('git', ['commit', '-qm', message], { cwd: root, stdio: 'ignore' });
 }
 
-function initRepo(options: { budgets?: unknown; baseline?: unknown; reports?: unknown[] } = {}): void {
+function initRepo(options: { budgets?: unknown; baseline?: unknown } = {}): void {
   root = mkdtempSync(path.join(os.tmpdir(), 'docs-check-'));
   execFileSync('git', ['init', '-q'], { cwd: root });
   execFileSync('git', ['config', 'user.email', 'docs-check@example.invalid'], { cwd: root });
   execFileSync('git', ['config', 'user.name', 'Docs Check'], { cwd: root });
   write('docs/budgets.json', `${JSON.stringify(options.budgets ?? { version: 1, budgets: [] }, null, 2)}\n`);
   write('docs/budgets-baseline.json', `${JSON.stringify(options.baseline ?? { version: 1, entries: [] }, null, 2)}\n`);
-  write('docs/research/registry.json', `${JSON.stringify({ reports: options.reports ?? [] }, null, 2)}\n`);
   write('README.md', '# Fixture\n');
   commit();
 }
@@ -43,7 +42,7 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('documentation budgets and registry', () => {
+describe('documentation budgets and research', () => {
   test('checks changed Markdown when the Git path list exceeds the default subprocess buffer', async () => {
     const blob = execFileSync('git', ['rev-parse', 'HEAD:README.md'], { cwd: root, encoding: 'utf8' }).trim();
     const prefix = `fixtures/${'long-component/'.repeat(160)}`;
@@ -113,57 +112,49 @@ describe('documentation budgets and registry', () => {
     );
   });
 
-  test('registers missing reports and refuses invalid research states', async () => {
-    write('docs/research/new-topic.md', '# New topic\n');
-    execFileSync('git', ['add', 'docs/research/new-topic.md'], { cwd: root });
-    write('docs/research/known.md', '# Known\n');
-    write(
-      'docs/research/registry.json',
-      JSON.stringify({
-        reports: [{ path: 'docs/research/known.md', topic: 'known', researcher: 'tester', state: 'pending' }],
-      }),
-    );
-    const result = await runDocsCheck(root);
-    expect(output(result)).toContain('research-unregistered | docs/research/new-topic.md');
-    expect(output(result)).toContain(
-      'research-state | docs/research/known.md | invalid state pending | remedy: use open, adopted or rejected',
-    );
-  });
-
-  test('a moved decision must still link to the owner section from the research directory', async () => {
-    const report = { path: 'docs/research/study.md', topic: 'study', researcher: 'tester', state: 'adopted' };
-    write(report.path, '# A study');
+  test('a study links directly to an active owner and follows moved headings', async () => {
+    const file = 'docs/research/reading/study.md';
+    write(file, '# A study\n\n[Current contract](../../library.md#personal-data)\n');
     write('docs/library.md', '# Library\n\n## Personal data');
-    write(
-      'docs/research/registry.json',
-      JSON.stringify({ reports: [{ ...report, decision: 'docs/library.md#personal-data' }] }),
-    );
     commit();
-    expect(output(await runDocsCheck(root))).not.toContain('research-decision');
+    const initial = await runDocsCheck(root);
+    expect(initial.exitCode, output(initial)).toBe(0);
     write('docs/library.md', '# Library');
-    expect(output(await runDocsCheck(root, ['--changed', 'HEAD']))).toContain(
-      'research-decision | docs/research/study.md',
-    );
+    expect(output(await runDocsCheck(root, ['--changed', 'HEAD']))).toContain(`link-anchor | ${file}`);
+    write(file, '# A study\n\n[Current contract](study.md)\n');
+    expect(output(await runDocsCheck(root))).toContain(`research-contract | ${file}`);
   });
 
-  test('requires real research articles even when a symlink points at another tracked file', async () => {
-    write('tools/research/original.md', '# Original report\n');
+  test('studies must be regular files even when the destination is tracked', async () => {
     mkdirSync(path.join(root, 'docs/research'), { recursive: true });
-    symlinkSync('../../tools/research/original.md', path.join(root, 'docs/research/alias.md'));
+    symlinkSync('../../README.md', path.join(root, 'docs/research/alias.md'));
     symlinkSync(process.execPath, path.join(root, 'docs/research/external.md'));
+    const result = output(await runDocsCheck(root));
+    expect(result).toContain('research-source | docs/research/alias.md');
+    expect(result).toContain('research-source | docs/research/external.md');
+  });
+
+  test('removes obsolete file and directory exceptions after growth inside the ordinary cap', async () => {
+    const entries = [
+      { path: 'docs/guide.md', bytes: 4 },
+      { path: 'docs/*.md', bytes: 4 },
+    ];
+    write('docs/guide.md', '12345');
     write(
-      'docs/research/registry.json',
+      'docs/budgets.json',
       JSON.stringify({
-        reports: [
-          { path: 'docs/research/alias.md', topic: 'alias', researcher: 'tester', state: 'open' },
-          { path: 'docs/research/external.md', topic: 'external', researcher: 'tester', state: 'open' },
+        version: 1,
+        budgets: [
+          { path: 'docs/guide.md', kind: 'file', bytes: 5 },
+          { path: 'docs/*.md', kind: 'directory', bytes: 6 },
         ],
       }),
     );
+    write('docs/budgets-baseline.json', JSON.stringify({ version: 1, entries }));
     commit();
-    const result = output(await runDocsCheck(root));
-    expect(result).toContain('research-missing | docs/research/alias.md');
-    expect(result).toContain('research-missing | docs/research/external.md');
+    const lowered = await runDocsCheck(root, ['--update-baseline']);
+    expect(lowered.exitCode, output(lowered)).toBe(0);
+    expect(JSON.parse(readFileSync(path.join(root, 'docs/budgets-baseline.json'), 'utf8')).entries).toEqual([]);
   });
 
   test('reports a shrink and lowers a baseline entry without raising it', async () => {
@@ -197,30 +188,13 @@ describe('documentation budgets and registry', () => {
 });
 
 describe('documentation links and owner rules', () => {
-  test('keeps unavailable historical references informational and current owner links actionable', async () => {
-    write('docs/research/old.md', '[old evidence](../../.temp/old.json)\n');
-    write(
-      'docs/research/registry.json',
-      JSON.stringify({
-        reports: [{ path: 'docs/research/old.md', topic: 'old', researcher: 'tester', state: 'open' }],
-      }),
-    );
-    const historical = await runDocsCheck(root);
-    expect(historical.exitCode, output(historical)).toBe(0);
-    expect(output(historical)).toContain('historical-link-target | docs/research/old.md');
-    write('docs/development/current.md', '[owner](./missing.md)\n');
-    const current = await runDocsCheck(root);
-    expect(current.exitCode).toBe(1);
-    expect(output(current)).toContain('link-target | docs/development/current.md');
-  });
-
-  test('leaves untracked report registration pending until its source is staged', async () => {
-    write('docs/research/draft.md', '# Draft\n');
-    const draft = await runDocsCheck(root);
-    expect(draft.exitCode, output(draft)).toBe(0);
-    expect(output(draft)).toContain('research-pending | docs/research/draft.md');
-    execFileSync('git', ['add', 'docs/research/draft.md'], { cwd: root });
-    expect(output(await runDocsCheck(root))).toContain('research-unregistered | docs/research/draft.md');
+  test('research and measurement guides must link to available evidence', async () => {
+    write('docs/research/study.md', '# Study\n\n[Current contract](../../README.md)\n\n[Evidence](missing.md)\n');
+    write('docs/development/performance/reading.md', '[Method](../missing.md)\n');
+    const result = await runDocsCheck(root);
+    expect(result.exitCode).toBe(1);
+    expect(output(result)).toContain('link-target | docs/research/study.md');
+    expect(output(result)).toContain('link-target | docs/development/performance/reading.md');
   });
 
   test('distinguishes terminology and runnable examples from live task and private-state references', async () => {

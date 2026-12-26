@@ -150,7 +150,7 @@ together. The two named recordings use the bundled release without a running sta
 ## Schema.org subject types
 
 Choose the narrowest Schema.org class true of the entire Type. The
-[Schema.org mapping report](../../../docs/research/catalogue-schema-org-mapping.md)
+[Schema.org mapping report](../../../docs/research/index/web-types.md)
 records the initial choices and reasons. Set `annotations.schema_org_type` explicitly
 to `https://schema.org/` followed by a single term of ASCII letters, digits,
 underscores or hyphens, including terms starting with a digit such as `3DModel`.

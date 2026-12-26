@@ -96,8 +96,7 @@ Access, language, deadline and route key, before the final Source/disclosure/ver
 sessions, absence, ordering and readiness remain the same for both views. No per-row hydration or header endpoint
 is required. View does not change the native cursor binding; BASIC and FULL may continue the same query.
 
-`realmId` retains Content's accepted [Home selection contract](../research/home-and-list-items.md#concrete-home-specification-for-adoption):
-selection is exact and conjunctive. The existing
+A `realmId` further restricts the results. The existing
 [`openRealmSubjectPopulation`](../../services/kernel/src/content/feed-subject-scope.ts) intersects the owner's eligible
 subjects with the selected current readable Realm's native publication population and rechecks that population
 before delivery. It grants no subject disclosure or owner readiness. Malformed or repeated `realmId` is rejected;

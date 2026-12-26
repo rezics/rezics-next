@@ -56,7 +56,7 @@ polling, suspension and publication. Retained HTTP200 does not deliver HTTP202 a
 
 Decision: paired evidence uses the existing native merge/original Subject read; preserve
 admission/publication and refuse unsupported coverage. Adopted evidence:
-[reviewed identity atomic boundary](../../../../docs/research/merge-reviewed-identity-atomic-boundary.md).
+[reviewed identity atomic boundary](../../../../docs/research/index/identity-merges.md).
 
 Optional expectedIdentity.endpoints is a strict pair bound to subjects BEFORE sorting/hashing. Endpoint has
 subject UUID, positive safe all-kind revision, canonical nonnegative decimal securityRevision (zero at birth),

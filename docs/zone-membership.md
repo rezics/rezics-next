@@ -134,10 +134,9 @@ Durable preparation remains ≤1,000 input keys and result writes, one frontier 
 
 Search provides an ordered Scope implementation through scope-source.ts and scope-ordered-native.ts. orderedPrefix restores or captures a complete retained observation, checks privacy-reduction coverage and currentness, reads bounded ordered rows, verifies native hits and revalidates before return. Collection input also requires complete bounded population and current membership. Missing complete population, privacy acknowledgement, source currentness or affordable work still returns readiness; implementation presence is not proof for every native case. Commerce must provide current curated, built-in, published and frozen source plans. Structural UUID work keeps the aggregate 256 raw-key cap. Name/count bounds are in [Filtered lists](search/filtered-list-cost.md#cost); other native batch, string, byte and cursor limits remain independent. See the [callable runtime inventory](../services/kernel/src/zones/README.md).
 
-The [integration audit](research/semantic-integration-audit-zone-composition.md) establishes the resource substrate,
-not membership/page/default execution or Zone withholding/purge/account/scheduler completion. Typed schemas,
-immutable release loading, pure cursor capacity and helper setup prove only their own boundaries. Preserve
-original resource/membership/lifecycle assertions and real native persona/API/default/growth requirements.
+Verify membership, real pages and the default execution path independently. Zone withholding,
+purge, account cleanup and scheduler completion each need their own native outcome. Exercise
+personas, API results and growth with real resource and membership changes.
 
 The [shared acceptance matrix](filtered-lists.md#shared-acceptance-matrix) requires harem light novels, Book
 wordCount > 1,000,000 (exact threshold/absent excluded) and combined, across public Zones/Collections and own library without

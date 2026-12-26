@@ -103,7 +103,7 @@ recordings or contract-shaped fixture data.
 
 ### Reading order and curation
 
-The [Collection research from 2026-10-31](../research/collections-and-covers.md) records how Bangumi groups
+The [Collection research from 2026-10-31](../research/membership-and-ownership/collection-covers.md) records how Bangumi groups
 sort, display and refinement controls by the results and how YouTube distinguishes temporary playback order
 from playlist edits. The curated reader keeps these controls with the items. Only the loaded page can be sorted
 by title. Equal titles keep their supplied order and missing titles stay last in either direction. Original order
