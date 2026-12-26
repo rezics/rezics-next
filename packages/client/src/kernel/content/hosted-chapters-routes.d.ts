@@ -13410,6 +13410,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                     post: {
                         body: {
                             stageId: string;
+                            gamebookEntryId?: string;
                             expectedRevisionId: string;
                             expectedPublicationId: string | null;
                             mode: "selection" | "whole";
@@ -13440,6 +13441,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     };
                                     state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                     mode: "selection" | "whole";
+                                    gamebookEntryId?: string;
                                     sourceRevisionId?: string;
                                     expectedHeadRevisionId?: string;
                                     expectedPublicationId?: string | null;
@@ -13482,6 +13484,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -13609,6 +13617,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13777,6 +13786,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13947,6 +13957,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -13989,6 +14000,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                         request_id: string;
                                         detail: unknown;
                                         errors: unknown;
+                                        readonly gamebook?: {
+                                            reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                            occurrenceId: string;
+                                            destinationId?: string;
+                                            language?: string;
+                                        };
                                     };
                                     401: Response | {
                                         type: unknown;
@@ -14115,6 +14132,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -14283,6 +14301,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -14451,6 +14470,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                             };
                                             state: "building" | "cancelled" | "closing" | "collecting" | "expired" | "failed" | "ready" | "sealed";
                                             mode: "selection" | "whole";
+                                            gamebookEntryId?: string;
                                             sourceRevisionId?: string;
                                             expectedHeadRevisionId?: string;
                                             expectedPublicationId?: string | null;
@@ -15184,6 +15204,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                         kind: "publication" | "structure";
                                         sourceRevisionId: string | null;
                                         title?: string;
+                                        gamebookEntryId?: string;
                                         occurrenceId: string;
                                         items: {
                                             language: string;
@@ -18013,6 +18034,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18153,6 +18180,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18256,6 +18289,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                 $publish: {
                     post: {
                         body: {
+                            gamebookEntryId?: string;
                             expectedRevisionId: string;
                             expectedPublicationId: string | null;
                             occurrenceIds: string[];
@@ -18282,6 +18316,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 request_id: string;
                                 detail: unknown;
                                 errors: unknown;
+                                readonly gamebook?: {
+                                    reason: "empty_entry" | "invalid_choice" | "missing_destination" | "missing_entry" | "translation_mismatch";
+                                    occurrenceId: string;
+                                    destinationId?: string;
+                                    language?: string;
+                                };
                             };
                             401: Response | {
                                 type: unknown;
@@ -18400,6 +18440,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             kind: "publication" | "structure";
                             sourceRevisionId: string | null;
                             title?: string;
+                            gamebookEntryId?: string;
                         };
                         400: Response | {
                             type: unknown;

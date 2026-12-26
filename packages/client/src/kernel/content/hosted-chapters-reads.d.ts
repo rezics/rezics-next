@@ -1,7 +1,7 @@
 import type { AccessClient } from '../request/access.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { type HostedPostConsents } from './hosted-book-revision-disclosure.ts';
-import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
+import type { HostedPublicationPointReads } from './hosted-publication-point.ts';
 import { type HostedBodyLanguageQuery } from './hosted-chapter-languages.ts';
 import { type HostedChapterTarget, type HostedDependencies, type HostedReadSelection, type HostedChildrenInput, type HostedNavigationInput, type HostedOccurrenceView, type OrderedHostedPlacement, type HostedPageView, type HostedResolutionView } from './hosted-chapters-model.ts';
 type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{
@@ -10,6 +10,7 @@ type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{
 export declare function selectHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedReadSelection, context: ReadContext, requireRevise?: boolean): Promise<{
     route: number;
     epoch: number;
+    gamebookEntryId: string | null;
     view: Readonly<{
         catalogueId: string;
         revisionId: string;
@@ -78,6 +79,7 @@ export declare function readHostedCatalogue(deps: HostedDependencies, catalogueI
         kind: 'structure' | 'publication';
         sourceRevisionId: string | null;
         title?: string;
+        gamebookEntryId?: string;
     };
     anchors: Readonly<{
         partition: import("../partition/partition.ts").Partition;
@@ -118,6 +120,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
     selected: {
         route: number;
         epoch: number;
+        gamebookEntryId: string | null;
         view: Readonly<{
             catalogueId: string;
             revisionId: string;
@@ -188,7 +191,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
 }>;
 /** Snapshot-bound readers for one publication point command. Each lookup names
  * only its expected immutable version and requested occurrence. */
-export declare function hostedPublicationPointSelectionReads(deps: HostedDependencies, catalogueId: string, context: ReadContext): HostedPointSelectionReads;
+export declare function hostedPublicationPointSelectionReads(deps: HostedDependencies, catalogueId: string, context: ReadContext): HostedPublicationPointReads;
 export declare function resolveHostedOccurrence(deps: HostedDependencies, catalogueId: string, occurrenceId: string, selection: HostedReadSelection & HostedBodyLanguageQuery, context: ReadContext): Promise<{
     value: HostedResolutionView;
     anchors: Readonly<{
