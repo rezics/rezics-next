@@ -141,6 +141,17 @@ export function catalogueIntakeFixture(
               summary: null,
             },
             {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72e',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [{ language: 'en', value: 'Red bean paste' }],
+              summary: {
+                description: { language: 'en', value: 'A coarse paste made with whole beans.' },
+                creativeWork: false,
+                types: [input.typeId],
+              },
+            },
+            {
               id: '76ee75d2-5cd6-4203-9a46-4187230ca72b',
               type: input.typeId,
               typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,

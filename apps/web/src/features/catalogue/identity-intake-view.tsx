@@ -238,9 +238,11 @@ export function IdentityIntakePanel({
     const grain = hit.summary?.creativeWork ? m.identity_intake_grain_work({}, options) : '';
     return {
       title: [...new Set([label, type, grain].filter(Boolean))].join(' · '),
-      context: [hit.summary?.label?.value ?? '', ...hit.labels.map((entry) => entry.value)].filter(
-        (text) => text !== label,
-      ),
+      context: [
+        hit.summary?.label?.value ?? '',
+        ...hit.labels.map((entry) => entry.value),
+        hit.summary?.description?.value ?? '',
+      ].filter((text) => text !== label),
       unlabelled: !hit.labels[0]?.value && !hit.summary?.label?.value,
     };
   });

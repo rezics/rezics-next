@@ -260,15 +260,19 @@ export const PossibleMatch: Story = {
     await userEvent.keyboard('{Enter}');
     const matches = await canvas.findByRole('region', { name: m.identity_intake_results() });
     const links = within(matches).getAllByRole('link');
-    await expect(links).toHaveLength(4);
+    await expect(links).toHaveLength(5);
     for (const link of links) await expect(link).toHaveAccessibleDescription(m.guide_new_tab());
-    for (const [index, cue] of ['Sweetened adzuki bean filling', 'こしあん'].entries()) {
+    for (const [index, cue] of [
+      'Sweetened adzuki bean filling',
+      'こしあん',
+      'A coarse paste made with whole beans',
+    ].entries()) {
       const link = links[index]!;
       await expect(link).toHaveAccessibleName(new RegExp(cue));
       await expect(link.closest('article')).toHaveAccessibleName(new RegExp(cue));
       await expect(link.closest('article')!.querySelector('code')).toBeNull();
     }
-    for (const link of links.slice(2)) {
+    for (const link of links.slice(3)) {
       const id = link.getAttribute('href')!.match(/[a-f0-9-]{36}/)![0];
       const short = shortenIdentifier(id);
       await expect(link).toHaveAccessibleName(new RegExp(short));
