@@ -116,6 +116,7 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
     <div ref={root} className="grid min-w-0 gap-1 text-sm">
       {!choice ? (
         <EntityPicker
+          inlineResults
           key={locale}
           label={m.condition_concept_interest_search()}
           placeholder={m.condition_concept_interest_search()}
