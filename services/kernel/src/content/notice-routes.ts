@@ -1,17 +1,15 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { withHeaders } from '@elysia/openapi';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../access/contract/authentication.ts';
 import type { Access, AccountActor, Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { createApp } from '../http/route-metadata.ts';
 import {
   acknowledgeNotice,
   assertCurrentInboxViewer,

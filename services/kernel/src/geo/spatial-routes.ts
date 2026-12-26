@@ -1,7 +1,6 @@
 import { t } from 'elysia';
-import type { createApp } from '../http/route-metadata.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf } from '../http/request.ts';
 import type { Actor } from '../request/access.ts';
 import type { SpatialAnnotations } from './spatial-application.ts';

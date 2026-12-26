@@ -4,7 +4,7 @@ import { deadlineClient, withDeadlineClientOrigin } from '../../src/access/deadl
 import { runCommand } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { cappedDeadlineFor, deadlineFor, withRequestDeadline } from '../../src/request/deadline.ts';
 
 const databaseUrl = process.env.DATABASE_URL;

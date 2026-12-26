@@ -1,5 +1,4 @@
-import { isReadOnlyOperation } from './route-metadata.ts';
-import { defineRateLimit, type RateLimitDeclaration } from './rate-limit.ts';
+import { defineRateLimit, isReadOnlyOperation, type RateLimitDeclaration } from './route-metadata.ts';
 
 const composedRates = new WeakMap<object, ReadonlyMap<string, RateLimitDeclaration>>();
 

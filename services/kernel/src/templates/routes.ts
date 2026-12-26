@@ -1,11 +1,9 @@
 import { t } from 'elysia';
 import type { TemplateCommand } from '@rezics/document/template-library';
 import { templateKind, templateSchema, templateInputSchema } from '@rezics/document/templates';
-import type { createApp } from '../http/route-metadata.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { activeTemplateKinds, templateMode } from './availability.ts';
 import { writeTemplate } from './commands.ts';
 import {

@@ -28,14 +28,13 @@ import { withConnection } from '../database/pool.ts';
 
 import { ProblemError } from '../http/problem-error.ts';
 
-import { defineRateLimit } from '../http/rate-limit.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 
 import { routeOf } from '../route/route.ts';
 
 import subjectExists from '../semantic/subject-exists.sql';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
-import type { createApp } from '../http/route-metadata.ts';
 
 import { createRealmRatingQuestion, QuestionDefinitionInvalidError } from './question-authoring.ts';
 import { ratingQuestionView, readVisibleRatingQuestion, readSelectedQuestionDirectory } from './question-directory.ts';

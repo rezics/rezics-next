@@ -6,9 +6,8 @@ import type { OpenAPIV3 } from 'openapi-types';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization } from '../../access/resource-authorization.ts';
 import { importedTupleRouteOf } from '../adapters/imported-route.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest, SESSION_HEADER } from '../../http/request.ts';
 import { AuthenticationError, type Access } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
@@ -33,7 +32,6 @@ import {
   REPORT_SOURCE_UPDATE,
   validSourceUpdateReport,
 } from '../source-update-reports.ts';
-import type { createApp } from '../../http/route-metadata.ts';
 
 const sourceUpdatesPath = '/v1/subjects/:id/source-updates';
 const reportInput = {

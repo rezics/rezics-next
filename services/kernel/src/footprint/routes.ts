@@ -9,11 +9,9 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { withBoundedReadOnlyTransaction, partitionReadClient } from '../database/pool.ts';
-import type { createApp } from '../http/route-metadata.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf, IDEMPOTENCY_HEADER } from '../http/request.ts';
 import { problemSchema, ProblemError } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { AuthenticationError, type AccessCheck, type AccountActor, type Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';

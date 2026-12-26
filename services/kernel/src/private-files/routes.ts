@@ -10,7 +10,7 @@ import {
   type CommandAuthorization,
 } from '../command/command.ts';
 import { partitionReadClient, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import type { createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import {
   IDEMPOTENCY_HEADER,
@@ -19,7 +19,6 @@ import {
   type Admission,
   type JobContext,
 } from '../http/request.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { SessionComponent } from '../tokens/session.ts';

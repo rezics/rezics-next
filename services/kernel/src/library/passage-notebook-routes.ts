@@ -6,10 +6,9 @@ import { GrantDeniedError } from '../access/contract/errors.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { defineRateLimit } from '../http/route-metadata.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Actor } from '../request/access.ts';
-import type { createApp } from '../http/route-metadata.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
 import type { HostedReadingRouteDependencies } from './hosted-reading-routes.ts';
 import {

@@ -5,7 +5,7 @@ import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createApp } from '../../src/http/app.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { readConfig } from '../../src/server.ts';
 import { testReceiptKeysEnv } from '../support/receipt-keys.ts';
 

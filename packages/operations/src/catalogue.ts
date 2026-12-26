@@ -4,8 +4,17 @@ export type OperationMethod = (typeof OPERATION_METHODS)[number];
 export type OperationSecurityScheme = 'anonymous' | 'bearerAuth';
 export type OperationSecurity = Readonly<{ scheme: OperationSecurityScheme }>;
 export type OperationAudience = 'account' | 'public';
+export const RATE_LIMIT_FAMILIES = Object.freeze([
+  'write',
+  'upload',
+  'report',
+  'correspondence',
+  'search',
+  'provider',
+  'address',
+] as const);
 export type OperationRateLimit = Readonly<{
-  family: 'write' | 'upload' | 'report' | 'correspondence' | 'search' | 'provider' | 'address';
+  family: (typeof RATE_LIMIT_FAMILIES)[number];
   units: 1 | 'commands';
 }>;
 
@@ -109,10 +118,7 @@ export function assertRateLimit(value: unknown): asserts value is OperationRateL
   if (!isRecord(value) || !hasOnlyKeys(value, ['family', 'units']))
     throw new TypeError('Rate limit declaration must be an object');
   const { family, units } = value;
-  if (
-    typeof family !== 'string' ||
-    !['write', 'upload', 'report', 'correspondence', 'search', 'provider', 'address'].includes(family)
-  )
+  if (typeof family !== 'string' || !RATE_LIMIT_FAMILIES.some((name) => name === family))
     throw new TypeError('Unknown rate limit family');
   if (units !== 1 && units !== 'commands') throw new TypeError('Unknown rate limit units');
 }

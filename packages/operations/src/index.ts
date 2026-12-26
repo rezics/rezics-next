@@ -4,6 +4,7 @@ export {
   defineOperationDescriptors,
   defineRateLimit,
   OPERATION_METHODS,
+  RATE_LIMIT_FAMILIES,
   type OperationAudience,
   type OperationAuthority,
   type OperationCatalogue,

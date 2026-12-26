@@ -3,7 +3,7 @@ import { Elysia, t } from 'elysia';
 import { createPool } from '../src/database/pool.ts';
 import { Admission } from '../src/http/admission.ts';
 import { createApp } from '../src/http/app.ts';
-import { defineRateLimit } from '../src/http/rate-limit.ts';
+import { defineRateLimit } from '../src/http/route-metadata.ts';
 import { actionCatalogue, requiresNativeAdmission, SESSION_HEADER } from '../src/http/request.ts';
 import {
   anonymousAccess,

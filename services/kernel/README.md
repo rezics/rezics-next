@@ -843,7 +843,7 @@ authorization are independent. Resolve local response references through `compon
 Full, index and exact-operation documents factor identical problems after viewer filtering.
 A document includes only the schema dependencies of its selected operations.
 
-Register AIP-136 custom methods with `customMethod(resourcePath, verb)` from `src/http/custom-method.ts`, then use
+Register AIP-136 custom methods with `customMethod(resourcePath, verb)` from `src/http/route-metadata.ts`, then use
 that path with `.post(...)`. The resource path must not end in `/` and the verb must match `^[a-z][A-Za-z0-9]*$`
 (lowerCamelCase). For example, `customMethod('/v1/media/:id', 'complete')` registers `/v1/media/:id/$complete`
 internally and serves `POST /v1/media/{id}:complete`; `customMethod('/v1/subjects', 'merge')` serves

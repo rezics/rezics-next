@@ -1,4 +1,4 @@
-import type { createApp } from '../../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { createTypeDirectory, TYPE_DIRECTORY_LOCALES } from '../definition-type-directory.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -27,9 +27,7 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { withReadTransaction } from '../read.ts';
-import { customMethod } from '../../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, requestDigest, SESSION_HEADER } from '../../http/request.ts';
 import { AuthenticationError, type Access, type AccessFactory } from '../../request/access.ts';
 import { globalReadEligibility } from '../eligibility.ts';

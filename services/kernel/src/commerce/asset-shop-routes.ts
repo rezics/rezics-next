@@ -2,10 +2,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
-import type { createApp } from '../http/route-metadata.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, type Admission, type JobContext } from '../http/request.ts';
-import { defineRateLimit } from '../http/route-metadata.ts';
 import { AuthenticationError, type AccessCheck, type Actor, type Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import {

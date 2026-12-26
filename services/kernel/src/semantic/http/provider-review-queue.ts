@@ -5,10 +5,9 @@ import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization } from '../../access/resource-authorization.ts';
-import { customMethod } from '../../http/custom-method.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { SESSION_HEADER } from '../../http/request.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
 import { accessCheck, AuthenticationError, type Access } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
@@ -26,7 +25,6 @@ import {
 } from '../provider-review-queue.ts';
 import { withReadTransaction } from '../read.ts';
 import { readStatementAs } from '../statement-disclosure.ts';
-import type { createApp } from '../../http/route-metadata.ts';
 
 function scope() {
   return memoizedValue(scope, () => ({

@@ -5,7 +5,7 @@ import {
   rateLimitUnits,
   type RateLimitDeclaration,
   type RateLimitFamily,
-} from '../src/http/rate-limit.ts';
+} from '../src/http/route-metadata.ts';
 
 test('trusted route metadata snapshots and freezes a serializable family and cost', () => {
   const input: { family: RateLimitFamily; units: 1 | 'commands' } = { family: 'write', units: 1 };

@@ -78,7 +78,7 @@ import {
 } from '../../access/subject-detail-permission-clock.ts';
 import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
-import { defineRateLimit } from '../../http/rate-limit.ts';
+import { customMethod, defineRateLimit } from '../../http/route-metadata.ts';
 import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
 import { isImportCatalogueWalk, ProblemError, problemSchema } from '../../http/problem.ts';
 import {
@@ -101,7 +101,6 @@ import { waitForRelatedSubjectLinks } from '../link-freshness.ts';
 import { listSubjectGraph } from '../graph.ts';
 import { readSubjectRelationCounts, type SubjectRelationCountResponse } from '../counts.ts';
 import { isNormalizedEditionIsbn, MAX_ISBN_EDITIONS, readIsbnEditions } from '../isbn-editions.ts';
-import { customMethod } from '../../http/custom-method.ts';
 import {
   moderateStatement,
   moderateSubject,
@@ -946,13 +945,9 @@ function subjectRoutes(
     },
   });
   // Match the missing-anchor error before the dynamic Subject route. This is not a callable operation.
-  app.get(
-    '/v1/subjects/graph',
-    { detail: { hide: true, ...{ 'x-exposure': 'public' } } },
-    () => {
-      throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
-    },
-  );
+  app.get('/v1/subjects/graph', { detail: { hide: true, ...{ 'x-exposure': 'public' } } }, () => {
+    throw new ProblemError('invalid_request', { errors: [{ pointer: '/id', code: 'required' }] });
+  });
   return app
     .post(
       '/v1/subjects',

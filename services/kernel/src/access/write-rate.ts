@@ -10,7 +10,7 @@ import { families, rateLimitBudgets } from './write-rate-budgets.ts';
 import { spendPoolWriteRateCounter } from './write-rate-counter.ts';
 import { rateIdentity } from './write-rate-identity.ts';
 
-export type WriteRateFamily = import('../http/rate-limit.ts').RateLimitFamily;
+export type WriteRateFamily = import('./write-rate-budgets.ts').RateLimitFamily;
 export type AccountRateClass = 'anonymous' | 'new-account' | 'member' | 'trusted' | 'service';
 export type WriteRateContext = { pool: Pool; actor: Actor; deadline: number };
 /** retryAfter is the delay in seconds before retrying a refused spend. */

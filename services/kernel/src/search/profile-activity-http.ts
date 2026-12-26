@@ -1,8 +1,7 @@
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
-import type { createApp } from '../http/route-metadata.ts';
-import { customMethod } from '../http/custom-method.ts';
+import { customMethod, type createApp } from '../http/route-metadata.ts';
 import { problemSchema } from '../http/problem.ts';
 import type { Access } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';

@@ -7,7 +7,7 @@ import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { createWriteRateStage } from '../../src/access/write-rate-stage.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { mountedRouteCatalogue } from '../../src/http/request.ts';

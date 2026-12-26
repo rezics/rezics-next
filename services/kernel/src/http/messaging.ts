@@ -26,7 +26,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { createApp } from './app.ts';
 import { idempotencyKeyOf } from './idempotency-key.ts';
 import { ProblemError, problemSchema } from './problem.ts';
-import { defineRateLimit } from './rate-limit.ts';
+import { defineRateLimit } from './route-metadata.ts';
 import type { Admission, AdmissionYield, JobContext } from './request.ts';
 
 const prefix = '/v1/messaging/conversations';

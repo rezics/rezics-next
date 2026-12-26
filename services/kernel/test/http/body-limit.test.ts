@@ -15,7 +15,7 @@ import { ProblemError } from '../../src/http/problem.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { ADMISSION_LIMITS } from '../../src/http/admission.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { parseReportBody } from '../../src/content/report-admission.ts';
 
 function streamed(chunks: Uint8Array[], extraHeaders: Record<string, string> = {}, path = '/probe') {
@@ -311,7 +311,9 @@ test('preparing a mounted write preserves the original JSON check before coercio
   const probe = nativeWriteProbe([writeDetail.operationId]);
   probe.app.compile();
   for (const text of ['{"value":"1"}', '{"value":1,"extra":true}', '{"value":null}']) {
-    const response = await probe.app.handle(streamed([encoder.encode(text)], { authorization: 'Bearer invalid' }).request);
+    const response = await probe.app.handle(
+      streamed([encoder.encode(text)], { authorization: 'Bearer invalid' }).request,
+    );
     expect(response.status).toBe(400);
     expect(response.headers.get('set-cookie')).toBeNull();
   }

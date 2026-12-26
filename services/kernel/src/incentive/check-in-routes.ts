@@ -20,9 +20,8 @@ import {
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
 } from '../database/pool.ts';
-import type { createApp } from '../http/route-metadata.ts';
+import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { requiresNativeAdmission, type Admission, type AdmissionYield, type JobContext } from '../http/request.ts';
 import { CHECK_IN_XP_HISTORY_LIMIT, readCheckInXpHistory } from '../progression/check-in-history.ts';
 import { awardCheckInXp, readAwardedCheckInCandidates, readCheckInXp } from '../progression/check-in-xp.ts';

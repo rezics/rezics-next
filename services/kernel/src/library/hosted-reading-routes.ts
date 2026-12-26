@@ -12,7 +12,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Pool } from 'pg';
 import { GrantDeniedError } from '../access/contract/errors.ts';
 import type { KernelClock } from '../clock.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
@@ -20,7 +20,6 @@ import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import type { createApp } from '../http/route-metadata.ts';
 import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_POSITION_BLOCK_MAX,

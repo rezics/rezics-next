@@ -10,7 +10,7 @@ import { editorCommandIds, type EditorPreferences, type EditorPreferencePatch } 
 import type { Pool } from 'pg';
 import type { Static, TSchema } from 'typebox';
 import { Compile } from 'typebox/compile';
-import type { createApp } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import {
@@ -31,9 +31,7 @@ import {
 import { sidebarSettingsSchema, type SidebarSettings } from './sidebar-settings.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { NOTIFICATION_KINDS, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
-import { customMethod } from '../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
-import { defineRateLimit } from '../http/rate-limit.ts';
 import { IDEMPOTENCY_HEADER, idempotencyKeyOf, SESSION_HEADER } from '../http/request.ts';
 import { accessCheck, AuthenticationError, type Access, type AccessRealmRoleReader } from './check.ts';
 import { HANDLE_LOOKUP_PATTERN } from './handle-policy.ts';

@@ -17,7 +17,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { createApp } from './app.ts';
 import { requireMessagingViewer } from './messaging.ts';
 import { ProblemError, problemSchema } from './problem.ts';
-import { defineRateLimit } from './rate-limit.ts';
+import { defineRateLimit } from './route-metadata.ts';
 import type { Admission, JobContext } from './request.ts';
 
 const strict = { additionalProperties: false } as const;

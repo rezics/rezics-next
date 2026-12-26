@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import { createApp } from '../../src/http/app.ts';
 import { customMethod } from '../../src/http/custom-method.ts';
 import { ProblemError } from '../../src/http/problem.ts';
-import { defineRateLimit } from '../../src/http/rate-limit.ts';
+import { defineRateLimit } from '../../src/http/route-metadata.ts';
 import { MountedRouteCatalogue, mountedRouteCatalogue, type MountedRoute } from '../../src/http/request.ts';
 import { createWriteRateStage } from '../../src/access/write-rate-stage.ts';
 import type { WriteRateFamily, WriteRateLimiter } from '../../src/access/write-rate.ts';

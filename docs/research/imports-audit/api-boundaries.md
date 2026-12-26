@@ -150,7 +150,7 @@ Main merge and a passing `bun scripts/gate.ts` remain **unverified** and necessa
 
 - **proved-by-current-code-and-tests — public command-weighted rate limiting and Retry-After.**
   Bulk declares write units=`commands` (`services/kernel/src/semantic/http/bulk.ts:158`);
-  `services/kernel/src/http/rate-limit.ts:29` charges the batch once. Real fixture governance sets service tier
+  `services/kernel/src/http/route-metadata.ts` charges the batch once. Real fixture governance sets service tier
   (`api-runtime.ts:335`). `specs/imports-api.test.ts:765` installs a small real limiter budget, observes 429/no receipt
   or ACK, then requires exact request replay no earlier than Retry-After and 17 unique committed subjects.
   Its `nowMs` is deliberately ignored; windows and waits are real (`specs/imports-api-driver.ts:268`).

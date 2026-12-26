@@ -7,7 +7,7 @@ const { gateFixture } = await import('./gate-fixture.ts');
 const { PLATFORM_RESOURCE } = await import('../../../src/access/bootstrap-governance.ts');
 const { withConnection } = await import('../../../src/database/pool.ts');
 const { ProblemError } = await import('../../../src/http/problem.ts');
-const { defineRateLimit } = await import('../../../src/http/rate-limit.ts');
+const { defineRateLimit } = await import('../../../src/http/route-metadata.ts');
 const { deriveAccess } = await import('../../../src/access/derived-access.ts');
 const { createGrantCommands } = await import('../../../src/access/grant-commands.ts');
 
