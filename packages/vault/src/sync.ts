@@ -352,7 +352,7 @@ async function upload(
     );
   }
   async function eligible(batch: Batch) {
-    if (!batch.revisions.every((v) => writable(d, profile.id, v.item)) || !prepare(d, batch)) return false;
+    if (!batch.revisions.every((v) => writable(d, profile.id, v.item))) return;
     if (
       batch.review &&
       (batch.review.epoch !== d.epoch ||
@@ -362,34 +362,32 @@ async function upload(
             batch.revisions.map((v) => v.item),
           )))
     )
-      return false;
-    if (!isolated.length) return true;
-    const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
-    return !(await reader.rows(dependencies.map((id) => blocked + id))).size;
-  }
-  async function publish(batches: Batch[]): Promise<void> {
-    if (failure) return reader.append(retained, batches);
-    const prepared: Batch[] = [];
-    for (const b of batches) {
-      const approved = prepare(d, b);
-      if (!approved) throw Error('Review the current readers before uploading.');
-      prepared.push(approved);
+      return;
+    if (isolated.length) {
+      const dependencies = batch.revisions.flatMap((v) => [...v.parents, ...(v.restoredFrom ? [v.restoredFrom] : [])]);
+      if ((await reader.rows(dependencies.map((id) => blocked + id))).size) return;
     }
+    return prepare(d, batch);
+  }
+  async function publish(prepared: Batch[]): Promise<void> {
+    if (failure) return reader.append(retained, prepared);
     let receipts: Receipt[];
     try {
       await uploadObjects(reader.objects, api, d.id, prepared, progress);
       receipts = await send(api, d, prepared);
     } catch (error) {
       if (!(error instanceof Refused) || ![400, 403, 410, 412, 413].includes(error.status)) throw error;
-      if (batches.length > 1) {
-        for (const b of batches) {
+      if (prepared.length > 1) {
+        // A refusal can isolate a parent inside the same push. Recheck its
+        // descendants as we split the rejected transaction.
+        for (const b of prepared) {
           if (failure || (await eligible(b))) await publish([b]);
           else await isolate(b);
         }
       } else if (error.status === 400) {
         failure = error;
-        await reader.append(retained, batches);
-      } else await isolate(batches[0]!);
+        await reader.append(retained, prepared);
+      } else await isolate(prepared[0]!);
       return;
     }
     if (!Array.isArray(receipts) || receipts.length !== prepared.length)
@@ -425,12 +423,14 @@ async function upload(
       continue;
     }
     const size = estimatedBytes(b);
-    if (group.length >= pushLimit || bytes + size > 256 * 1024 || !(await eligible(b))) await flush();
+    if (group.length >= pushLimit || bytes + size > 256 * 1024) await flush();
+    const prepared = unlocked && !failure ? await eligible(b) : undefined;
+    if (!prepared) await flush();
     completed++;
     if (!unlocked || failure) await reader.append(retained, [b]);
-    else if (!(await eligible(b))) await isolate(b);
+    else if (!prepared) await isolate(b);
     else {
-      group.push(b);
+      group.push(prepared);
       bytes += size;
     }
   }

@@ -824,7 +824,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
   function owned(id: string) {
     if (view(id).directory.owner !== active().id) throw Error('Only the vault owner can do that.');
     const r = store.state.replicas.find((r) => r.directory.id === id)!;
-    if (r.publishing || (r.published && r.pending.length)) throw Error('Sync pending changes first.');
+    if (r.publishing) throw Error('Finish publishing the vault first.');
     return r;
   }
   function releaseApproval(server: Remote) {
@@ -1452,10 +1452,18 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
       ]);
       const rows: Rows = [];
       const remove: string[] = [];
+      // Recovery can span several refused uploads. A registration deleted
+      // before it ever reached Sync must not become usable again here.
+      const superseded = new Set<string>();
+      for (const group of source.unsent)
+        for await (const batch of reader.batches(group.batches))
+          for (const row of batch.revisions)
+            for (const parent of row.parents) superseded.add(group.directory.id + '/' + parent);
       for (const group of source.unsent) {
         for await (const batch of reader.batches(group.batches)) {
           for (const row of batch.revisions) {
             const entry = await decrypt(host, p.id, group.directory, batch, row, true);
+            if (entry.value.passkey && superseded.has(group.directory.id + '/' + entry.id)) continue;
             let value: import('./client').Content = entry.deleted
               ? { kind: 'note' as const, title: 'Unpublished deletion', notes: entry.item }
               : entry.value.organization
@@ -1702,11 +1710,9 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         await confirmCurrent(password ?? '');
         if (vault) {
           const r = owned(vault);
-          if (!r.published || (await timeline(vault).invalid()))
-            throw Error('Sync and verify the vault before sharing.');
+          if (!r.published) throw Error('Sync and verify the vault before sharing.');
           grant = await makeGrant(
             host,
-            r,
             { ...peer, emergency: id, item: null, write: false, history: false },
             timeline(vault),
           );
@@ -1733,8 +1739,7 @@ export async function connect(host: Platform, browser?: BrowserAccount, scope = 
         if (rows.length !== 1 || rows[0]!.deleted || rows[0]!.redacted || rows[0]!.value.organization)
           throw Error('Choose one available item without unresolved changes.');
       }
-      if (await timeline(id).invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
-      const grant = await makeGrant(host, r, member, timeline(id));
+      const grant = await makeGrant(host, member, timeline(id));
       await remote().request(path(id) + '/grants', 'POST', grant);
       await synchronizeNow();
     },

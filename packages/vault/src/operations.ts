@@ -126,9 +126,23 @@ export async function encryptEdits(
   return batch;
 }
 
-export async function makeGrant(host: Platform, r: Replica, member: Member, timeline: Timeline): Promise<Grant> {
+export async function makeGrant(host: Platform, member: Member, timeline: Timeline): Promise<Grant> {
+  const r = timeline.replica;
   const { head, epoch, owner, id } = r.directory;
+  // The chooser shows local heads. Reboxing the last accepted head while a
+  // password change is pending would silently share the previous password.
+  if (r.pending.length) {
+    const pending = timeline.cache.get(r.pending.key);
+    if (
+      !member.item ||
+      pending?.checkpoint.length !== r.pending.length ||
+      Array.from(pending.heads.values()).some((e) => e.item === member.item)
+    )
+      throw Error('Sync the selected changes before sharing.');
+  }
+  if (await timeline.invalid(member.item ?? undefined)) throw Error('Cannot share unverified revisions.');
   await verifyPeer(owner, member);
+  timeline.check();
   const boxes = [];
   // The service accepts one atomic grant. Only the envelopes, never the complete
   // history, have to coexist in the request.
@@ -156,6 +170,7 @@ export async function makeGrant(host: Platform, r: Replica, member: Member, time
   }
   timeline.check();
   const proof = await host.attest(grantMessage(id, ownerOf(r.directory), member));
+  timeline.check();
   return { member: { ...member, proof }, head, epoch, boxes };
 }
 

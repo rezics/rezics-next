@@ -1,4 +1,5 @@
 import { ledger } from './ledger';
+import { makeGrant } from '../src/operations';
 import { audience, profileAddress } from '../src/protocol';
 import { expect, test } from 'bun:test';
 import type { Platform } from '../src/ports';
@@ -164,6 +165,25 @@ test('checking a backup requires the final verification, even with a matching pr
   for await (const part of backup(host, reader, () => {})) file += part;
   await expect(checkCopy(host, new Blob([file]), disk.profile!.id, () => true)).rejects.toThrow('Could not verify');
   expect(checked).toBe(true);
+});
+
+test('pending edits prevent releasing an older server head, without blocking unrelated grants', async () => {
+  const { timeline, write, host } = await ledger();
+  const item = crypto.randomUUID();
+  await write({ item, parents: [], value: { kind: 'password', title: 'Rotated', secret: 'replacement' } });
+  const t = timeline();
+  await t.project();
+  const member = {
+    id: await profileAddress('independent', 'peer', 'sign'),
+    publicKey: 'peer',
+    signingKey: 'sign',
+    item,
+    write: false,
+    history: false,
+  };
+  await expect(makeGrant(host, member, t)).rejects.toThrow('Sync the selected changes');
+  await expect(makeGrant(host, { ...member, item: null }, t)).rejects.toThrow('Sync the selected changes');
+  expect((await makeGrant(host, { ...member, item: crypto.randomUUID() }, t)).boxes).toEqual([]);
 });
 
 test('a changed audience isolates an offline restore and its descendants before rewrapping or upload', async () => {
