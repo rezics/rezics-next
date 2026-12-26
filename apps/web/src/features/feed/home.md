@@ -23,13 +23,27 @@ Keep current rows outside shared caches and SSR hydration. Preserve usable indep
 sources when another source is preparing. A missing grant, refusal or expired position
 has its own recovery. Restart retains the explicitly chosen filters.
 
+Name the request each retry repeats. A guest can retry Discover while the catalogue stays independent.
+After a failed continuation, name the direction and keep the current rows. A retained page has its own retry.
+When all requested catalogue sections share a failure, explain it once and keep each named list address
+and retry delay. Mixed outcomes keep their individual sections.
+
 [Personal rules](../../../../../docs/feeds.md#give-a-direction) filter and rank after
 deduplication. Apply the same hard limits to manual ordering, model ordering and the
 new-items check. [Limit checkpoints](../../feeds/cap-history.ts) retain up to 19 prior
 membership masks per address in this tab, keyed by a digest of the reader, selection,
 order and caps. Keep at most 192 addresses. No checkpoint contains an item or a phrase.
 
+**Review rules** beside the hidden count opens the current feed's editor, including a running trial.
+Preview the first affected batch even if the earlier ones had no hidden entries. Keep this action when
+all entries are hidden. Cancel leaves the list and trial intact.
+
 ## Feed browsing
+
+[Home tabs](../../feeds/navigation.tsx) keep the selected feed and its number visible when
+names repeat. All tabs shows full titles and opens the same destinations as the strip. A
+switch leaves preferences unchanged. Keep its Back target separate from the story opened
+inside the feed so each return restores the corresponding control.
 
 Home and Following share [one browser preference](browsing.ts) with other activity feeds. Choose
 **Continuous scrolling** (the default) or **Pagination** under Settings → Display. The account menu

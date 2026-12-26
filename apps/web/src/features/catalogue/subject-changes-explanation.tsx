@@ -86,9 +86,11 @@ function currentReviewHref(pageHref: string | undefined, address: CurrentCandida
   return `${pageHref.replace(/\/$/, '')}/edit?${query.toString()}`;
 }
 
-function CurrentReviewLink({
+function ProposalLink({
   locale,
   pageHref,
+  pending,
+  signIn,
   address,
   revision,
   onReviewCandidate,
@@ -96,20 +98,31 @@ function CurrentReviewLink({
   pageHref?: string | undefined;
   locale: string;
   address: CurrentCandidateAddress;
+  pending?: boolean;
+  signIn?: string | undefined;
   revision: number;
   onReviewCandidate?: ((address: CurrentCandidateAddress, href: string, revision: number) => boolean) | undefined;
 }) {
+  const o = { locale: locale as never };
+  const text = pending ? m.changes_review_current({}, o) : m.changes_view_proposal({}, o);
+  const linkClass = `${actionClassName} inline-flex items-center text-sm text-primary underline underline-offset-4`;
+  if (signIn)
+    return (
+      <a href={signIn} className={linkClass}>
+        {text}
+      </a>
+    );
   const href = currentReviewHref(pageHref, address);
   if (!href || !onReviewCandidate) return null;
   return (
     <Link
-      className={`${actionClassName} inline-flex items-center text-primary underline-offset-4 hover:underline`}
+      className={linkClass}
       to={href as never}
       onClick={(event) => {
         if (!onReviewCandidate(address, `${pageHref!.replace(/\/$/, '')}/changes`, revision)) event.preventDefault();
       }}
     >
-      {m.changes_review_current({}, { locale: locale as never })}
+      {text}
     </Link>
   );
 }
@@ -217,11 +230,46 @@ export function ChangeExplanation({
 }) {
   const o = { locale: locale as never };
   const summary = detail.summary;
-  const reading = summary.kind === 'candidate' || summary.kind === 'decision' ? summary.reading : undefined;
+  const proposal = summary.kind === 'candidate' || summary.kind === 'decision' ? summary : undefined;
+  const reading = proposal?.reading;
+  const decision = reading?.decision;
   const subject = currentEntry(detail, revision, locale, pageHref);
   const values = subject && detail.publicField;
-  const matched = values?.values.some((value) => value.matchedStatement);
-  const onlyProposal = matched && values?.values.length === 1;
+  const matched = values?.values.some((value) => value.proposed);
+  const isGlobal = proposal?.context === candidateContext;
+  const valueId = useId();
+  const selection = () => {
+    if (!isGlobal) return reading?.selected ? m.context_selected({}, o) : m.value_not_selected({}, o);
+    if (matched) return m.changes_proposal_live({}, o);
+    if (reading?.selected) return m.changes_proposal_selected({}, o);
+    return values?.values.some((value) => value.statement)
+      ? m.changes_proposal_other({}, o)
+      : m.changes_proposal_unselected({}, o);
+  };
+  const verdict =
+    decision && decision.revision !== revision
+      ? (decision.verdict === 'accept'
+          ? m.changes_proposal_accepted
+          : decision.verdict === 'reject'
+            ? m.changes_proposal_rejected
+            : m.changes_proposal_abstained)({ revision: String(decision.revision) }, o)
+      : undefined;
+  const visit = subject && proposal?.context && (signIn || onReviewCandidate) && (
+    <ProposalLink
+      locale={locale}
+      pageHref={pageHref}
+      pending={proposal.kind === 'candidate' && decision === null}
+      signIn={signIn}
+      address={{
+        subject: detail.id,
+        property: proposal.property,
+        candidate: proposal.candidate,
+        context: proposal.context,
+      }}
+      revision={revision}
+      onReviewCandidate={onReviewCandidate}
+    />
+  );
   const rank = (value: 'normal' | 'preferred' | 'deprecated') =>
     value === 'normal'
       ? m.candidate_rank_normal({}, o)
@@ -241,72 +289,23 @@ export function ChangeExplanation({
           {detail.propertyLabel.text}
         </p>
       )}
-      {pageHref && (values || summary.kind === 'candidate' || summary.kind === 'decision') && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
-          {!matched && (summary.kind === 'candidate' || summary.kind === 'decision') && (
-            <div className="min-w-0 flex-1 basis-36">
-              <span className="text-sm text-muted-foreground">{m.candidate_proposed({}, o)}</span>
-              <p className="text-sm">{m.changes_proposed_missing({}, o)}</p>
-            </div>
-          )}
-          {values && (
-            <div className="min-w-0 flex-1 basis-36">
-              <span className="text-sm text-muted-foreground">
-                {onlyProposal ? m.candidate_proposed({}, o) : m.candidate_current({}, o)}
-              </span>
-              {values.values.map(({ snak, matchedStatement }, index) => (
-                <div key={index} className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
-                  <SourceValue snak={snak} related={values.related} locale={locale} />
-                  {matchedStatement && !onlyProposal && (
-                    <span className="text-sm font-medium text-muted-foreground">{m.candidate_proposed({}, o)}</span>
-                  )}
-                  {matchedStatement && subject && (
-                    <a
-                      href={
-                        valueExplanationHref(
-                          {
-                            id: subject.id,
-                            title: subject.label,
-                            property: snak.property.id,
-                            statement: matchedStatement,
-                            context: candidateContext,
-                          },
-                          locale,
-                        ) + valueCitations
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-description={m.catalogue_context_new_tab({}, o)}
-                      className={`${actionClassName} inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4`}
-                    >
-                      {m.value_why({}, o)}
-                      <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+      {(summary.kind !== 'candidate' || !reading) && (
+        <p className="text-sm text-muted-foreground">
+          {summary.kind === 'limited'
+            ? m.changes_limited({}, o)
+            : summary.kind === 'terms'
+              ? m.changes_terms({}, o)
+              : summary.kind === 'candidate'
+                ? m.changes_proposal_detail({}, o)
+                : summary.kind === 'decision'
+                  ? summary.decision === 'accept'
+                    ? m.changes_accepted_detail({}, o)
+                    : summary.decision === 'reject'
+                      ? m.changes_rejected_detail({}, o)
+                      : m.changes_abstained_detail({}, o)
+                  : m.changes_adopted_detail({}, o)}
+        </p>
       )}
-      <p className="text-sm text-muted-foreground">
-        {summary.kind === 'limited'
-          ? m.changes_limited({}, o)
-          : summary.kind === 'terms'
-            ? m.changes_terms({}, o)
-            : summary.kind === 'candidate'
-              ? matched
-                ? m.changes_proposal_live({}, o)
-                : m.changes_proposal_detail({}, o)
-              : summary.kind === 'decision'
-                ? summary.decision === 'accept'
-                  ? m.changes_accepted_detail({}, o)
-                  : summary.decision === 'reject'
-                    ? m.changes_rejected_detail({}, o)
-                    : m.changes_abstained_detail({}, o)
-                : m.changes_adopted_detail({}, o)}
-      </p>
-
       {summary.kind === 'terms' && (
         <dl className="divide-y divide-border text-sm" aria-label={m.changes_fields({}, o)}>
           {summary.fields.map((entry, index) => (
@@ -327,53 +326,92 @@ export function ChangeExplanation({
           <dd>{summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}</dd>
         </dl>
       )}
-      {reading && (
-        <section
-          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-3 text-sm"
-          aria-label={m.changes_current({}, o)}
-        >
-          <h3 className="font-medium">{m.changes_current({}, o)}</h3>
-          {'context' in summary && summary.context && (
-            <span className="text-muted-foreground">
-              {summary.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
-            </span>
-          )}
-          {onReload && subject && 'context' in summary && summary.context === candidateContext && (
-            <Button variant="link" className="ui-control px-0 underline underline-offset-4" onClick={onReload}>
-              {m.candidate_reload({}, o)}
-            </Button>
-          )}
-          <div className="flex basis-full flex-wrap items-center gap-x-2">
-            {decisionHref && reading.decision && (
-              <a
-                href={decisionHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-description={m.books_catalogue_new_tab({}, o)}
-                className="inline-flex ui-touch-target items-center text-primary underline underline-offset-4"
-              >
-                {m.changes_revision({ revision: String(reading.decision.revision) }, o)}
-              </a>
-            )}
-            <span className="font-medium">
-              {reading.decision === null
-                ? m.candidate_unresolved({}, o)
-                : reading.decision.verdict === 'accept'
-                  ? m.relation_evidence_accepted({}, o)
-                  : reading.decision.verdict === 'reject'
-                    ? m.candidate_rejected_state({}, o)
-                    : m.changes_abstained_detail({}, o)}
-            </span>
+      {reading ? (
+        <section className="space-y-1" aria-label={m.changes_current({}, o)}>
+          <h3 className="sr-only">{m.changes_current({}, o)}</h3>
+          <div className="font-semibold">
+            {verdict &&
+              (decisionHref ? (
+                <a
+                  href={decisionHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-description={m.books_catalogue_new_tab({}, o)}
+                  className={`${actionClassName} inline-flex items-center gap-1 text-primary underline underline-offset-4`}
+                >
+                  {verdict}
+                  <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                </a>
+              ) : (
+                <span>{verdict}</span>
+              ))}
+            {decision === null && <span>{m.candidate_unresolved({}, o)}</span>}
           </div>
-          <p className="basis-full text-muted-foreground">
-            {reading.selected ? m.context_selected({}, o) : m.value_not_selected({}, o)}
-          </p>
-          {reading.rank !== null && (
-            <p>
-              {m.candidate_rank({}, o)}: {rank(reading.rank)}
-            </p>
-          )}
+          <div className="flex flex-wrap items-baseline gap-x-3 text-sm">
+            {proposal?.context && !isGlobal && (
+              <span className="text-muted-foreground">{m.context_unnamed({}, o)}</span>
+            )}
+            <p>{selection()}</p>
+            {reading.rank !== null && (
+              <span className="text-muted-foreground">
+                {m.candidate_rank({}, o)}: {rank(reading.rank)}
+              </span>
+            )}
+          </div>
+          {values && !matched && <p className="text-sm text-muted-foreground">{m.changes_proposed_missing({}, o)}</p>}
+          {visit}
         </section>
+      ) : (
+        visit
+      )}
+      {values && subject ? (
+        <div className="min-w-0 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">{m.candidate_current({}, o)}</p>
+          <span id={valueId} className="sr-only">
+            {m.catalogue_context_new_tab({}, o)}
+          </span>
+          {values.values.map(({ snak, statement, proposed }, index) => (
+            <div key={statement ?? index} className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold">
+              <div id={`${valueId}-${index}`} className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <SourceValue snak={snak} related={values.related} locale={locale} />
+                {proposed && values.values.length > 1 && (
+                  <span className="text-sm font-medium text-muted-foreground">{m.candidate_proposed({}, o)}</span>
+                )}
+              </div>
+              {statement && (
+                <a
+                  href={
+                    valueExplanationHref(
+                      {
+                        id: subject.id,
+                        title: subject.label,
+                        property: snak.property.id,
+                        statement,
+                        context: candidateContext,
+                      },
+                      locale,
+                    ) + valueCitations
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-describedby={`${valueId}-${index} ${valueId}`}
+                  className={`${actionClassName} inline-flex items-center gap-1 text-sm font-medium text-primary underline underline-offset-4`}
+                >
+                  {m.value_why({}, o)}
+                  <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+                </a>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        subject &&
+        isGlobal &&
+        reading && (
+          <p className="border-t border-border pt-3 text-sm text-muted-foreground">
+            {m.changes_current_missing({}, o)}
+          </p>
+        )
       )}
       {summary.kind === 'adoption' && (summary.mode || !!summary.selection?.length) && (
         <section className="space-y-2 text-sm" aria-label={m.changes_recorded({}, o)}>
@@ -394,7 +432,7 @@ export function ChangeExplanation({
                 <span className="block">
                   {m.facts_selected_value({ number: String(index + 1) }, o)} · {rank(entry.rank)}
                 </span>
-                <CurrentReviewLink
+                <ProposalLink
                   locale={locale}
                   pageHref={pageHref}
                   address={{
@@ -404,7 +442,7 @@ export function ChangeExplanation({
                     context: summary.context,
                   }}
                   revision={revision}
-                  onReviewCandidate={onReviewCandidate}
+                  onReviewCandidate={signIn ? undefined : onReviewCandidate}
                 />
               </li>
             ))}
@@ -412,37 +450,19 @@ export function ChangeExplanation({
         </section>
       )}
       <div className="flex flex-wrap items-center gap-x-5 text-sm">
-        {signIn &&
-          (summary.kind === 'candidate' ||
-            summary.kind === 'decision' ||
-            (summary.kind === 'adoption' && !!summary.selection?.length)) && (
-            <a
-              href={signIn}
-              className={actionClassName + ' inline-flex items-center text-primary underline underline-offset-4'}
-            >
-              {m.changes_review_current({}, o)}
-            </a>
-          )}
-        {pageHref &&
-          onReviewCandidate &&
-          (summary.kind === 'candidate' || summary.kind === 'decision') &&
-          summary.candidate &&
-          summary.property && (
-            <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
-              <CurrentReviewLink
-                locale={locale}
-                pageHref={pageHref}
-                address={{
-                  subject: detail.id,
-                  property: summary.property,
-                  candidate: summary.candidate,
-                  context: summary.context ?? candidateContext,
-                }}
-                revision={revision}
-                onReviewCandidate={onReviewCandidate}
-              />
-            </section>
-          )}
+        {signIn && summary.kind === 'adoption' && !!summary.selection?.length && (
+          <a
+            href={signIn}
+            className={actionClassName + ' inline-flex items-center text-primary underline underline-offset-4'}
+          >
+            {m.changes_view_proposal({}, o)}
+          </a>
+        )}
+        {onReload && subject && isGlobal && reading && (
+          <Button variant="link" className="ui-control px-0 underline underline-offset-4" onClick={onReload}>
+            {m.candidate_reload({}, o)}
+          </Button>
+        )}
         {pageHref && correctionAddress(detail) && (signIn || onCorrectCurrent) && (
           <section className="text-sm" aria-label={m.changes_correct_current({}, o)}>
             <CurrentCorrectionAction

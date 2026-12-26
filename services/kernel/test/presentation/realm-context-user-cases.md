@@ -20,6 +20,8 @@ The shared graph makes a mixed response visible. The Global Book has a URL, lang
 an edition linked by `schema:exampleOfWork`. Both editorial Contexts replace the URL.
 
 - **A** inherits language and suppresses the author and edition relation. Expect A’s URL and no edition.
+  Only its current URL and language have scalar decisions. Check replacement and inheritance respectively.
+  The Global control has no local decisions.
 - **B** inherits the Global author and edition. Check the standalone B links using the session from
   the edition read. A switch to B must change both the URL and the visible edition.
 - The publisher's pen name links to an account agent through a private candidate. Compare the
@@ -39,6 +41,9 @@ cannot decrease. Within an epoch the position cannot decrease. Strip cookies and
 Check the same reader at every Access observation, at least two Realm decisions, the selected Context
 decision and one shared deadline. Return the active profile digest and `private, no-store`. Keep
 internal binding evidence and lifecycle versions out of the response.
+
+The withdrawal case first claims a Realm address. Verify its presence on the selected page and its
+absence, together with the title and Realm identity, after withdrawal.
 
 ## Outcomes for a stable selection
 

@@ -11,6 +11,26 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
+## Keep the edition a friend sent you
+
+Check the language, format and translator on the edition page. A Web serial and a translated
+paperback can have the same title or ISBN. Choose **Add to library** on the one you want.
+
+If you sign in or create an account here, you return to that edition for review. Check the account
+beside **My Library**, choose **Want to read** and confirm the visibility. Signing in leaves your
+library unchanged. You can discard the choice or switch accounts before confirming.
+
+Open **My Library** to find the edition again. Look for its description and reading status under
+the cover. If two editions have the same details, compare the short ID with the one on the review.
+You can open **Shelf record** for more detail.
+
+If a save was interrupted, choose **Check my library again**. Wait for the current record before
+deciding whether to confirm. If the edition is unavailable, search again and check the new page yourself.
+
+A [saved link](saved.md) takes you back to a page. **Follow** adds a source for updates.
+An **In progress** status also follows the edition unless you previously unfollowed it.
+Use [Continue](progress.md) to resume actual reading. Adding an edition creates no reading position.
+
 ## Record something you have
 
 1. Find the work or its particular edition in the [Catalogue](../knowledge/catalogue.md).

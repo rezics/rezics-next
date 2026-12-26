@@ -60,24 +60,28 @@ export function BookStory({
   realm = false,
   reviewQuery,
   relatedCursor,
+  fragment = '',
 }: {
   state?: BookScenario;
   view?: View;
   member?: boolean;
-  subject?: 'book' | 'edition' | 'series';
+  subject?: 'book' | 'edition' | 'serial' | 'series';
   realm?: boolean;
   reviewQuery?: string;
   relatedCursor?: string;
+  fragment?: string;
 }) {
   const locale = getLocale();
   const prepareFixture = useCallback(() => prepareBookVisit(state, member && !realm), [state, member, realm]);
-  const identity =
-    subject === 'edition'
-      ? { id: bookEditions[2]!.id, label: bookEditions[2]!.labels.en! }
-      : subject === 'series'
-        ? bookSeries
-        : bookStorySubject(state);
-  const localized = { id: identity.id, label: bookSummary(identity.id, locale).label.value };
+  const id =
+    subject === 'serial'
+      ? atlasEditions[0].id
+      : subject === 'edition'
+        ? bookEditions[2]!.id
+        : subject === 'series'
+          ? bookSeries.id
+          : bookStorySubject(state).id;
+  const localized = { id, label: bookSummary(id, locale).label.value };
   const search = new URLSearchParams();
   if (realm) search.set('realm', bookRealm);
   if (view === 'relations' && relatedCursor) {
@@ -92,7 +96,7 @@ export function BookStory({
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
+      path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}${fragment}`}
       audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
       ratingsFixture={
         state === 'sparse' || state === 'short'

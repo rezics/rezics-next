@@ -66,6 +66,10 @@ export type Transport = {
 export const unavailable: Failure = { kind: 'failure', status: 503, code: 'dependency_unavailable' };
 export const validRevision = (value: string) => /^[1-9][0-9]*$/.test(value);
 
+export function narrowsVisibility(current: Visibility, selected: Visibility | undefined) {
+  return (selected === 'private' && current !== 'private') || (selected === 'unlisted' && current === 'public');
+}
+
 /** Navigation is derived from sorted configured routes; it has no second editable store. */
 export function configurationErrors(draft: ZoneConfigureInput, filters: ReadonlySet<string>): CompositionViolation[] {
   const errors = validateZoneConfiguration(platformRegistry, draft.configuration, { filters });
@@ -88,6 +92,7 @@ export function savedReaderHref(saved: ZoneConfigurationResponse, route: string,
 export type EditorState = {
   loaded: Loaded;
   saved?: ZoneConfigurationResponse | undefined;
+  pendingVisibility?: Visibility | undefined;
   draft?: ZoneConfigureInput | undefined;
   busy: boolean;
   failure?: Failure | undefined;
@@ -178,6 +183,17 @@ export class ZoneEditorSession {
       JSON.stringify(draft) !== JSON.stringify({ configuration: saved.configuration, mounts: saved.mounts })
     );
   }
+  selectVisibility(visibility: Visibility) {
+    const { saved, busy, conflict, loaded } = this.state;
+    if (!this.current() || !saved || busy || conflict) return;
+    const pendingVisibility = visibility === saved.zone.visibility ? undefined : visibility;
+    if (pendingVisibility && (!this.ownerCanWrite() || !loaded.permissions.publish)) return;
+    this.update({
+      pendingVisibility,
+      ...(this.attempt?.input.operation === 'publish' ? { failure: undefined } : {}),
+      notice: undefined,
+    });
+  }
   edit(draft: ZoneConfigureInput) {
     if (!this.current() || this.state.busy || this.state.conflict || !this.state.loaded.permissions.configure) return;
     this.update({
@@ -209,14 +225,20 @@ export class ZoneEditorSession {
       if (!this.current()) return;
       const loaded = await this.transport.load();
       if (!this.current() || !this.matchesOwner(loaded)) return;
+      const checkingPublication =
+        this.state.conflict?.resource.kind === 'failure' &&
+        this.attempt?.input.operation === 'publish' &&
+        this.state.failure?.status !== 412;
       if (
-        !this.state.conflict &&
+        (!this.state.conflict || checkingPublication) &&
         loaded.resource.kind === 'ready' &&
         loaded.resource.value.zone.revision === this.state.saved?.zone.revision
       ) {
         this.update({
           loaded,
           saved: loaded.resource.value,
+          conflict: undefined,
+          failure: undefined,
           preview: this.state.preview?.kind === 'changed' ? this.state.preview : undefined,
           busy: false,
           notice: 'refreshed',
@@ -236,6 +258,7 @@ export class ZoneEditorSession {
     this.update({
       loaded,
       saved,
+      pendingVisibility: undefined,
       draft: saved ? structuredClone({ configuration: saved.configuration, mounts: saved.mounts }) : undefined,
       conflict: undefined,
       failure: undefined,
@@ -253,9 +276,15 @@ export class ZoneEditorSession {
     if (choice === 'reload') this.accept(loaded);
     else {
       this.attempt = undefined;
+      const current = loaded.resource.value.zone.visibility;
+      // Keeping a draft across a concurrent change must not silently widen its audience.
+      const previous = this.state.saved?.zone.visibility;
+      const intended =
+        previous && narrowsVisibility(previous, this.state.pendingVisibility) ? this.state.pendingVisibility : previous;
       this.update({
         loaded,
         saved: loaded.resource.value,
+        pendingVisibility: narrowsVisibility(current, intended) ? intended : undefined,
         conflict: undefined,
         failure: undefined,
         violations: [],
@@ -266,8 +295,8 @@ export class ZoneEditorSession {
   async save() {
     await this.write('save');
   }
-  async publish(visibility: Visibility) {
-    await this.write('publish', visibility);
+  async publish() {
+    await this.write('publish');
   }
   async changeLifecycle(operation: 'delete' | 'restore') {
     await this.write(operation);
@@ -275,9 +304,9 @@ export class ZoneEditorSession {
   private lifecycleCommand(operation: string): operation is LifecycleMutation['operation'] {
     return operation === 'delete' || operation === 'restore';
   }
-  private async write(operation: Mutation['operation'] | LifecycleMutation['operation'], visibility?: Visibility) {
+  private async write(operation: Mutation['operation'] | LifecycleMutation['operation']) {
     if (!this.current() || !this.ownerCanWrite()) return;
-    const { saved, draft, loaded, busy, conflict } = this.state;
+    const { saved, draft, loaded, busy, conflict, pendingVisibility } = this.state;
     if (!saved || !draft || busy || conflict) return;
     const lifecycle = this.lifecycleCommand(operation);
     if (lifecycle) {
@@ -285,7 +314,9 @@ export class ZoneEditorSession {
       const csrf = this.ownerCsrf();
       if (this.ownerObservation && !hasValidOwnerCsrfToken(csrf)) return;
     } else if (!loaded.permissions[operation === 'save' ? 'configure' : 'publish']) return;
-    if (operation === 'publish' && this.dirty()) return;
+    const narrowing = narrowsVisibility(saved.zone.visibility, pendingVisibility);
+    if (operation === 'save' && narrowing) return;
+    if (operation === 'publish' && (!pendingVisibility || (this.dirty() && !narrowing))) return;
     if (this.attempt && this.lifecycleCommand(this.attempt.input.operation) !== lifecycle) return;
     const body = operation === 'save' ? pageLinksForSave(saved, draft) : draft;
     if (operation === 'save') {
@@ -309,7 +340,7 @@ export class ZoneEditorSession {
       ? ({ operation, csrf } as const)
       : operation === 'save'
         ? ({ operation, body } as const)
-        : ({ operation, body: { visibility: visibility! } } as const);
+        : ({ operation, body: { visibility: pendingVisibility! } } as const);
     const signature = JSON.stringify([saved.zone.id, saved.zone.revision, request]);
     if (this.attempt?.signature !== signature)
       this.attempt = {
@@ -329,6 +360,12 @@ export class ZoneEditorSession {
       received = false;
     }
     if (!this.current() || (received && !this.matchesOwner(result))) return;
+    if (
+      operation === 'publish' &&
+      result.kind === 'ready' &&
+      (result.value as ZoneOwned).visibility !== pendingVisibility
+    )
+      result = unavailable;
     if (result.kind === 'ready') {
       this.attempt = undefined;
       const zone = lifecycle
@@ -339,10 +376,12 @@ export class ZoneEditorSession {
             restoreUntil: operation === 'restore' ? null : (result.value.restoreUntil ?? saved.zone.restoreUntil),
           }
         : (result.value as ZoneOwned);
-      const next = { ...(lifecycle ? structuredClone(saved) : structuredClone(body)), zone };
+      // A visibility receipt covers only the saved configuration, even with a dirty draft.
+      const next = { ...(operation === 'save' ? structuredClone(body) : saved), zone };
       this.update({
         saved: next,
         ...(operation === 'save' ? { draft: body } : {}),
+        ...(operation === 'publish' ? { pendingVisibility: undefined } : {}),
         loaded: { ...loaded, resource: { kind: 'ready', value: next } },
         busy: false,
         notice: operation === 'save' ? 'saved' : operation === 'publish' ? 'published' : undefined,
@@ -362,6 +401,7 @@ export class ZoneEditorSession {
         busy: false,
         failure: result,
         ...(result.status === 412 ||
+        (operation === 'publish' && current?.resource.kind !== 'ready') ||
         (current?.resource.kind === 'ready' && current.resource.value.zone.revision !== saved.zone.revision)
           ? { conflict: current ?? { ...loaded, resource: unavailable } }
           : {}),

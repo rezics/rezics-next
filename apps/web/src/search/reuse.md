@@ -32,8 +32,9 @@ Following the suggestion opens the changed address. Back restores the submitted 
 ### Save as feed
 
 [Save as feed](../feeds/search-editor.tsx) stores a named search in private preferences. Offer
-it with the applied filters for an eligible standalone or fixed-scope page after a ready result
-and settled session. A matching saved search opens the existing Feed. Signed-out readers can
+it on an eligible standalone or fixed-scope page after a ready result and settled session.
+Follow the [result toolbar placement](results.md#catalogue-presentation).
+A matching saved search opens the existing Feed. Signed-out readers can
 sign in and return. A new Feed can be pinned or added to Home.
 
 [Feed serialization](../feeds/search-query.ts) removes the cursor and sorts parameter names while

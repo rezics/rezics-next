@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@rezics/u
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { feedLimitReached, removeFeedPreferences } from './model';
@@ -44,7 +44,12 @@ const fields = (rule: Signals) => ({
   variety: rule.variety,
 });
 
+function Direction({ review, children }: { review: boolean; children: ReactNode }) {
+  return review ? <NativeDisclosure label={m.feeds_tune_open()}>{children}</NativeDisclosure> : children;
+}
+
 export function TuneFeed({
+  review,
   rule,
   trial,
   items,
@@ -63,6 +68,7 @@ export function TuneFeed({
   close,
   apply,
 }: {
+  review: boolean;
   rule: Tuning;
   trial: 'active' | 'saved' | undefined;
   items: Candidate[];
@@ -199,6 +205,14 @@ export function TuneFeed({
     setError('');
     setModel(undefined);
   }
+  function phraseField(key: 'more' | 'less' | 'today' | 'keep' | 'exclude') {
+    return (
+      <label key={key} className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere">
+        <span>{labels[key]}</span>
+        <Input value={edit[key]} maxLength={800} onChange={(event) => change({ [key]: event.target.value })} />
+      </label>
+    );
+  }
   function feedback(key: Feedback, word: string) {
     const patch: Partial<typeof edit> = {};
     for (const field of ['more', 'less', 'today', 'exclude', 'homeOnly'] as const) {
@@ -277,8 +291,9 @@ export function TuneFeed({
     >
       <DialogContent className="max-h-[90dvh] overflow-y-auto scroll-pb-32 sm:max-w-xl">
         <DialogTitle>
-          {duplicate ? m.feeds_tune_new() : m.feeds_tune_open()}
+          {duplicate ? m.feeds_tune_new() : review ? m.feeds_tune_review() : m.feeds_tune_open()}
           {existing && !duplicate ? ' · ' + existing.title : ''}
+          {trial === 'active' && !duplicate ? ' · ' + m.feeds_tune_temporary() : ''}
         </DialogTitle>
         <DialogDescription>
           {m.feeds_tune_scope()} {home?.stream === 'home' && m.feeds_tune_home_scope()}
@@ -320,71 +335,62 @@ export function TuneFeed({
                   edit={edit}
                 />
               )}
-              <div className="grid gap-2">
-                <label className="grid gap-1 font-medium">
-                  {m.feeds_tune_intent()}
-                  <Textarea
-                    spellCheck={false}
-                    value={intent}
-                    maxLength={1000}
-                    rows={2}
-                    placeholder={m.feeds_tune_example()}
-                    onChange={(event) => {
-                      setIntent(event.target.value);
-                      setPendingIntent(!!event.target.value.trim());
-                      setError('');
-                      setModel(undefined);
-                    }}
-                  />
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => propose(parseDirection(intent))}
-                    disabled={!intent.trim()}
-                  >
-                    {m.feeds_tune_parse()}
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      const example = m.feeds_tune_example();
-                      setIntent(example);
-                      propose(parseDirection(example));
-                    }}
-                  >
-                    {m.feeds_tune_demo()}
-                  </Button>
-                </div>
-                {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
-                <ModelAssist
-                  draftKey={JSON.stringify([edit, locked])}
-                  intent={intent}
-                  items={items}
-                  onApply={(suggestion) => {
-                    propose(suggestion);
-                    setModel({ key: signature, order: suggestion.order });
-                  }}
-                />
-              </div>
-              <div className="grid gap-2">
-                {(['more', 'less', 'today', 'keep', 'exclude'] as const).map((key) => (
-                  <label
-                    key={key}
-                    className="grid grid-cols-[min(38%,9rem)_minmax(0,1fr)] items-center gap-2 wrap-anywhere"
-                  >
-                    <span>{labels[key]}</span>
-                    <Input
-                      value={edit[key]}
-                      maxLength={800}
-                      onChange={(event) => change({ [key]: event.target.value })}
+              <Direction review={review}>
+                <div className="grid gap-2">
+                  <label className="grid gap-1 font-medium">
+                    {m.feeds_tune_intent()}
+                    <Textarea
+                      spellCheck={false}
+                      value={intent}
+                      maxLength={1000}
+                      rows={2}
+                      placeholder={m.feeds_tune_example()}
+                      onChange={(event) => {
+                        setIntent(event.target.value);
+                        setPendingIntent(!!event.target.value.trim());
+                        setError('');
+                        setModel(undefined);
+                      }}
                     />
                   </label>
-                ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => propose(parseDirection(intent))}
+                      disabled={!intent.trim()}
+                    >
+                      {m.feeds_tune_parse()}
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        const example = m.feeds_tune_example();
+                        setIntent(example);
+                        propose(parseDirection(example));
+                      }}
+                    >
+                      {m.feeds_tune_demo()}
+                    </Button>
+                  </div>
+                  {pendingIntent && <p className="text-xs text-muted-foreground">{m.feeds_tune_pending()}</p>}
+                  <ModelAssist
+                    draftKey={JSON.stringify([edit, locked])}
+                    intent={intent}
+                    items={items}
+                    onApply={(suggestion) => {
+                      propose(suggestion);
+                      setModel({ key: signature, order: suggestion.order });
+                    }}
+                  />
+                </div>
+                <div className="grid gap-2">{(['more', 'less', 'today', 'keep'] as const).map(phraseField)}</div>
+              </Direction>
+              <div className="grid gap-2">
+                {phraseField('exclude')}
                 <p className="text-xs text-muted-foreground">{m.feeds_tune_phrases()}</p>
                 {recommendations && (
                   <>
@@ -401,6 +407,7 @@ export function TuneFeed({
                     {trial === 'saved' && !duplicate && <p role="status">{m.feeds_tune_only_edit_saved()}</p>}
                     <p className="text-xs text-muted-foreground">{m.feeds_tune_only_help()}</p>
                     <HomeReservations
+                      review={review}
                       current={draft.id}
                       title={name}
                       elsewhere={occupied}

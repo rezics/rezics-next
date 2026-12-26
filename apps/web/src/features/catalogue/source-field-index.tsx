@@ -8,18 +8,18 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { SourceField } from './subject-sources';
 
-export function focusEvidence(target: HTMLElement) {
+export function focusEvidence(target: HTMLElement, block: ScrollLogicalPosition = 'start') {
   target.focus({ preventScroll: true });
-  target.scrollIntoView?.({ block: 'start' });
+  target.scrollIntoView?.({ block });
 }
 
 /** A late reading must leave deliberate focus and the existing keyboard retry alone. */
-export function useEvidenceFocus(id: string | undefined) {
+export function useEvidenceFocus(id: string | undefined, block: ScrollLogicalPosition = 'start') {
   useEffect(() => {
     if (!id || document.activeElement !== document.body) return;
     const target = document.getElementById(id);
-    if (target) focusEvidence(target);
-  }, [id]);
+    if (target) focusEvidence(target, block);
+  }, [id, block]);
 }
 
 type Coverage = 'every' | 'partial' | 'none';

@@ -160,13 +160,14 @@ export function KnowledgeReferenceAuthoring({
   const alreadyCited =
     incomingFact && draft.references.some(({ target }) => target?.kind === 'fact' && factCitation(target) === citation);
   const issues = referenceIssues(draft);
-  const addingSource = editing?.kind === 'revision' && !draft.references.some((item) => item.id === editing.id);
+  const adding = !!editing && !draft.references.some((item) => item.id === editing.id);
+  const addingSource = editing?.kind === 'revision' && adding;
   const chapter =
     addingSource && inspect && typeof window !== 'undefined'
       ? pastedChapter(address, window.location.origin)
       : undefined;
   const blocks: { value: string; label: string; text: string }[] = [];
-  if (editing) {
+  if (editing || draft.references.some((item) => item.target?.kind === 'fact' && item.sourceBlockId)) {
     visitReferenceNodes(draft.body.doc, (node) => {
       if (!identifiableNodeNames.has(node.type) || referenceComponent(node)) return;
       let text = '';
@@ -467,9 +468,10 @@ export function KnowledgeReferenceAuthoring({
             type="button"
             className={referenceControl}
             disabled={disabled || draft.references.length >= referenceLimit || !!editing}
+            hidden={!!incomingFact && adding && !!editing?.fact}
             onClick={(event) => beginAdd(event, citation)}
           >
-            {incomingFact ? copy.factCheck : copy.cite}
+            {incomingFact ? copy.factReview : copy.cite}
           </Button>
         )}
         <Button
@@ -522,7 +524,7 @@ export function KnowledgeReferenceAuthoring({
           {editing ? (
             <fieldset className="min-w-0 space-y-4 border-t border-border pt-4" disabled={disabled}>
               <legend ref={entryLegendRef} tabIndex={-1} className="px-1 font-medium">
-                {copy.edit}
+                {adding && editing.fact ? copy.factReview : copy.edit}
               </legend>
               {editing.fact && (
                 <div
@@ -535,7 +537,7 @@ export function KnowledgeReferenceAuthoring({
                   ) : pasteState === 'loading' ? (
                     <p role="status">{copy.loading}</p>
                   ) : (
-                    <p role="alert">{copy.unavailable}</p>
+                    <p role="alert">{adding ? copy.factNotAdded : copy.unavailable}</p>
                   )}
                   {pasteState !== 'loading' && factReview?.state !== 'fact' && (
                     <Button
@@ -777,13 +779,7 @@ export function KnowledgeReferenceAuthoring({
                   <Button
                     type="button"
                     className={referenceControl}
-                    disabled={
-                      !!address ||
-                      choosingLocal ||
-                      (!!editing.fact &&
-                        factReview?.state !== 'fact' &&
-                        !draft.references.some((item) => item.id === editing.id))
-                    }
+                    disabled={!!address || choosingLocal || (!!editing.fact && factReview?.state !== 'fact' && adding)}
                     onClick={apply}
                   >
                     {copy.apply}
@@ -806,7 +802,11 @@ export function KnowledgeReferenceAuthoring({
             privateTargets={!!inspect}
             localNotebookId={localSource?.notebookId}
             embedded
-            actions={(reference) => (
+            inspectable={editing?.kind !== 'fact'}
+            factPassage={({ sourceBlockId }) =>
+              sourceBlockId ? blocks.find((block) => block.value === sourceBlockId)?.label : copy.whole
+            }
+            actions={(reference, passage) => (
               <>
                 <Button
                   ref={(button) => {
@@ -817,6 +817,7 @@ export function KnowledgeReferenceAuthoring({
                   variant="outline"
                   className={referenceControl}
                   disabled={disabled || !!editing}
+                  aria-describedby={passage}
                   onClick={(event) => beginEdit(event, reference)}
                 >
                   {copy.edit}
@@ -826,6 +827,7 @@ export function KnowledgeReferenceAuthoring({
                   variant="outline"
                   className={referenceControl}
                   disabled={disabled || !!editing}
+                  aria-describedby={passage}
                   onClick={(event) => remove(event, reference.id)}
                 >
                   {copy.remove}

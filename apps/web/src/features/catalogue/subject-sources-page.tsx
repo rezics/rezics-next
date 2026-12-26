@@ -14,7 +14,9 @@ import {
   type Ref,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { ContextNavigation, contextHref } from '../pages/context-navigation';
+import { ContextNavigation, contextHref, selectionLabel } from '../pages/context-navigation';
+import { SUMMARY_PROPERTY } from '../pages/subject-summary-reading/contract';
+import { isShelfRow, realmReadingSelection, subjectShelfReturn } from '../../community/realm-reading-return';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
@@ -35,7 +37,7 @@ import {
   type SourceObservationProvider,
 } from './source-observation/contract';
 import { NamesReturnAnchor } from './work-names/navigation';
-import { summaryReadingReturn } from '../pages/subject-visit-navigation';
+import { summaryReadingReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { SourceUpdateReports, type SourceUpdateReportsPort } from './source-update-reports';
 import { bibliographyIndex, SubjectBibliography } from './subject-bibliography';
 import { SubjectSourcesCoverage } from './subject-sources-coverage';
@@ -113,12 +115,27 @@ export function SubjectSourcesPage({
     from?: SourceOrigin & { factId: string };
   }>();
   const o = { locale: isLocale(locale) ? locale : getLocale() };
+  const shelf =
+    result.kind === 'ready'
+      ? subjectShelfReturn(
+          returnTo,
+          locale,
+          result.page.id,
+          result.page.realm,
+          result.page.context?.population.kind === 'realm' ? result.page.context.population.address : undefined,
+        )
+      : undefined;
   const evidence = useEvidenceReturn(
-    result.kind === 'ready' && !returnTo && !observation && !result.page.selectedSynopsis ? result.page : undefined,
+    result.kind === 'ready' && (!returnTo || shelf) && !observation && !result.page.selectedSynopsis
+      ? result.page
+      : undefined,
     locale,
+    shelf || (result.kind === 'ready' && result.page.realm) ? fragment : undefined,
   );
   const evidenceId = `${headingId}-value-evidence`;
-  useEvidenceFocus(evidence && !busy ? evidenceId : undefined);
+  const sourceShelf = realmReadingSelection(returnTo);
+  // Keep the title and community in view when the whole cited passage already fits.
+  useEvidenceFocus(evidence && !busy ? evidenceId : undefined, shelf ? 'nearest' : 'start');
   if (result.kind !== 'ready')
     return (
       <article className="space-y-4" aria-busy={busy || result.kind === 'loading'}>
@@ -144,16 +161,23 @@ export function SubjectSourcesPage({
                       ? m.sources_conflict({}, o)
                       : m.sources_unavailable({}, o)}
         </p>
-        {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
-          <Button variant="outline" className="ui-control" disabled={busy} onClick={onRetry}>
-            {m.sources_retry({}, o)}
-          </Button>
-        )}
-        {returnTo && (
-          <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
-            {m.subject_synopsis_return({}, o)}
-          </NamesReturnAnchor>
-        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 empty:hidden">
+          {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
+            <Button variant="outline" className="ui-control" disabled={busy} onClick={onRetry}>
+              {m.sources_retry({}, o)}
+            </Button>
+          )}
+          {returnTo && (
+            <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
+              {sourceShelf.node === 'works' ? m.rwreading_works({}, o) : m.subject_synopsis_return({}, o)}
+            </NamesReturnAnchor>
+          )}
+          {sourceShelf.compare && (
+            <a className={linkClassName} href={sourceShelf.compare}>
+              {m.rwreading_previous({}, o)}
+            </a>
+          )}
+        </div>
       </article>
     );
   const { page } = result;
@@ -245,6 +269,9 @@ export function SubjectSourcesPage({
       )}
       <SubjectFrame
         frame={{ id: page.id, type: '', title: page.title, summary: null }}
+        returnTo={shelf}
+        navigationOwnsReturn={Boolean(shelf)}
+        context={page.context?.id}
         locale={locale}
         realm={page.realm}
         unlabelled={unlabelled}
@@ -255,12 +282,19 @@ export function SubjectSourcesPage({
         navigation={
           <nav aria-label={m.subject_sources({}, o)} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {returnTo &&
+              !isShelfRow(returnTo) &&
               (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash)) && (
                 <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
                   {m.subject_synopsis_return({}, o)}
                 </NamesReturnAnchor>
               )}
-            <a className={linkClassName} href={contextHref(`${page.href.split('?', 1)[0]}/details`, page.realm)}>
+            <a
+              className={linkClassName}
+              href={contextHref(
+                withSubjectVisitReturn(`${page.href.split('?', 1)[0]}/details`, shelf ?? '', locale),
+                page.realm,
+              )}
+            >
               {m.subject_details({}, o)}
             </a>
             {!!records.length && (
@@ -308,7 +342,8 @@ export function SubjectSourcesPage({
       <ContextNavigation
         context={page.context}
         realm={page.realm}
-        href={page.sourcesHref.split('?', 1)[0]!}
+        shelf={shelf}
+        href={(shelf && page.context?.population.kind === 'realm' ? page.href : page.sourcesHref).split('?', 1)[0]!}
         locale={locale}
       />
       {observation && (
@@ -426,7 +461,9 @@ export function SubjectSourcesPage({
                   tabIndex={-1}
                   className="min-w-0 max-w-full scroll-mt-32 font-semibold [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
                 >
-                  {field.label.text || unlabelled}
+                  {shelf && field.property === SUMMARY_PROPERTY
+                    ? m.subject_about({}, o)
+                    : field.label.text || unlabelled}
                 </ContentItemHeading>
                 {!!records.length && picked?.visit === indexVisit && picked.index === index && (
                   <Button
@@ -461,14 +498,20 @@ export function SubjectSourcesPage({
               </div>
               <ul className="min-w-0 divide-y divide-border">
                 {field.facts.map((fact, factIndex) => (
-                  <li key={factIndex} className="min-w-0 first:[&>div]:pt-0">
+                  <li
+                    key={factIndex}
+                    {...(shelf && evidence?.match?.fact === fact
+                      ? { id: evidenceId, tabIndex: -1, 'aria-labelledby': factId(index, factIndex) }
+                      : {})}
+                    className="min-w-0 scroll-mt-40 scroll-mb-28 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring first:[&>div]:pt-0"
+                  >
                     <ContentItemFrame
                       as="div"
                       data-slot="source-statement"
                       className="min-w-0 py-2 @3xl/reader:grid @3xl/reader:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] @3xl/reader:items-start @3xl/reader:gap-x-6 [overflow-wrap:anywhere] [&>a]:ms-0 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:max-w-full [&_a]:items-center [&_a]:rounded-sm [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
                     >
                       <div className="min-w-0">
-                        {evidence?.match?.fact === fact && (
+                        {evidence?.match?.fact === fact && !shelf && (
                           <a
                             id={evidenceId}
                             className={`${linkClassName} scroll-mt-32 flex-wrap gap-x-2 text-sm font-medium text-primary`}
@@ -480,6 +523,11 @@ export function SubjectSourcesPage({
                             </bdi>
                           </a>
                         )}
+                        {fact.communityChoice && (
+                          <p className="mb-1 text-sm font-medium text-muted-foreground">
+                            {selectionLabel(fact.communityChoice, locale)}
+                          </p>
+                        )}
                         <ContentItemHeading
                           level={4}
                           id={factId(index, factIndex)}
@@ -488,7 +536,11 @@ export function SubjectSourcesPage({
                           aria-describedby={`${headingId}-source-field-${index}`}
                           className="min-w-0 scroll-mt-32 text-[17px] font-semibold leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring sm:text-lg md:text-xl"
                         >
-                          <SourceFactValue fact={fact} related={page.related} locale={locale} link={ContextLink} />
+                          {fact.synopsis ? (
+                            <bdi lang={fact.synopsis.language}>{fact.synopsis.text}</bdi>
+                          ) : (
+                            <SourceFactValue fact={fact} related={page.related} locale={locale} link={ContextLink} />
+                          )}
                         </ContentItemHeading>
                         {current?.from?.factId === factId(index, factIndex) && (
                           <Button
@@ -566,7 +618,7 @@ export function SubjectSourcesPage({
           </section>
         ))}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm empty:hidden">
-          {(page.realm || page.viewer?.state === 'signed-in') && (
+          {((page.realm && !shelf) || page.viewer?.state === 'signed-in') && (
             <p role="status" className="text-sm text-muted-foreground">
               {page.realm
                 ? m.sources_scope_unavailable({}, o)

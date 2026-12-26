@@ -200,6 +200,16 @@ export const BookFormCondition = {
   },
 };
 
+async function renameGuide(canvasElement: HTMLElement) {
+  const pages = within(await within(canvasElement).findByRole('region', { name: m.zone_editor_pages() }));
+  await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+  await userEvent.click(pages.getByText(m.zone_editor_paths(), { selector: 'summary' }));
+  const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
+  await userEvent.type(path, '-draft');
+  return path;
+}
+
 export const UnsavedPathReturn = {
   ...FieldNotes,
   globals: { locale: 'en' },
@@ -211,11 +221,7 @@ export const UnsavedPathReturn = {
     expect(pages.getByRole('textbox', { name: m.zone_editor_new_route() })).toHaveAccessibleDescription(
       m.zone_editor_route_help(),
     );
-    await userEvent.click(pages.getByRole('combobox', { name: m.zone_editor_page() }));
-    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
-    await userEvent.click(pages.getByText(m.zone_editor_paths(), { selector: 'summary' }));
-    const path = pages.getByRole('textbox', { name: m.zone_editor_route() });
-    await userEvent.type(path, '-draft');
+    const path = await renameGuide(canvasElement);
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
     const area = within(canvas.getByRole('region', { name: m.rwzonehandoff_review() }));
     expect(area.getByRole('heading', { name: m.rwzonehandoff_review() })).toHaveFocus();
@@ -229,6 +235,60 @@ export const UnsavedPathReturn = {
     expect(canvas.getByRole('button', { name: m.zone_editor_save() })).toBeEnabled();
   },
 };
+
+async function reviewGuide(canvasElement: HTMLElement) {
+  await renameGuide(canvasElement);
+  const canvas = within(canvasElement);
+  const shortcuts = within(canvas.getByRole('navigation', { name: m.rwzonespot_on_this_page() }));
+  await userEvent.click(shortcuts.getByRole('button', { name: m.zone_editor_changes() }));
+  return within(canvas.getByRole('region', { name: m.zone_editor_changes() }));
+}
+
+async function selectPrivate(canvasElement: HTMLElement) {
+  const review = await reviewGuide(canvasElement);
+  await chooseSelectValue(review.getByRole('combobox', { name: m.zone_editor_visibility() }), 'private');
+  return review;
+}
+
+export const PrivateBeforeSaving = {
+  ...FieldNotes,
+  name: 'Make the public Zone private before saving a renamed guide',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    expect(review.getByRole('button', { name: m.zone_editor_save() })).toBeDisabled();
+    expect(review.getByRole('button', { name: m.zone_editor_publish() })).toBeEnabled();
+  },
+};
+
+export const RetryVisibility = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'fail-once' }),
+  name: 'Retry a visibility change with a public guide still unsaved',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    await userEvent.click(review.getByRole('button', { name: m.zone_editor_publish() }));
+    await review.findByText(m.zone_editor_refreshed());
+    expect(review.getByRole('button', { name: m.zone_editor_save() })).toBeDisabled();
+  },
+};
+
+export const LostVisibilityResponse = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'lost-response' }),
+  name: 'Recover a guide after losing the visibility response',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const review = await selectPrivate(canvasElement);
+    await userEvent.click(review.getByRole('button', { name: m.zone_editor_publish() }));
+    await review.findByRole('button', { name: m.zone_editor_reapply() });
+  },
+};
+
+export const ConfigureOnly = {
+  ...settingsStory({ id: staticZoneHomeFake.zone.id, publish: 'denied' }),
+  name: 'Edit a public guide without permission to change visibility',
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await reviewGuide(canvasElement);
+  },
+};
+
 export const SiltglassArchive = {
   render: function ArchiveSettings() {
     const tabs = useZoneReaderTabs(siltglass);

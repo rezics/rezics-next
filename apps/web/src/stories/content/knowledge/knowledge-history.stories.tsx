@@ -416,8 +416,9 @@ export const Unavailable: Story = {
   args: { scenario: 'Unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
+    await expect(await canvas.findByText(m.knowledge_history_page_unavailable())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.knowledge_private_retry() })).toBeEnabled();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_history_restart() })).toBeNull();
   },
 };
 
@@ -450,16 +451,36 @@ export const CrossPageComparisonReturn: Story = {
     await expect(title).toHaveValue('My retained cross-page draft');
   },
 };
+async function failLaterPage(canvasElement: HTMLElement) {
+  const canvas = await open(canvasElement);
+  await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
+  canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
+  await userEvent.keyboard('[Enter]');
+  await expect(await canvas.findByText(m.knowledge_history_page_unavailable())).toBeVisible();
+  const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
+  await expect(history).toHaveFocus();
+  return { canvas, history };
+}
+
+export const FailedLaterPage: Story = {
+  args: { scenario: 'FailedExactRetry' },
+  play: async ({ canvasElement }) => {
+    const title = await within(canvasElement).findByLabelText(m.knowledge_private_document_title(), {
+      selector: 'input',
+    });
+    await userEvent.clear(title);
+    await userEvent.type(title, 'The promise at the ferry');
+    const { canvas } = await failLaterPage(canvasElement);
+    await expect(canvas.getByRole('button', { name: m.knowledge_history_restart() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_retry() })).toBeEnabled();
+    await expect(title).toHaveValue('The promise at the ferry');
+  },
+};
+
 export const FailedExactRetry: Story = {
   args: { scenario: 'FailedExactRetry' },
   play: async ({ canvasElement }) => {
-    const canvas = await open(canvasElement);
-    await revisionControl(canvasElement, m.knowledge_history_left(), revisionB);
-    canvas.getByRole('button', { name: m.knowledge_history_more() }).focus();
-    await userEvent.keyboard('[Enter]');
-    await expect(await canvas.findByText(m.knowledge_history_unavailable())).toBeVisible();
-    const history = canvas.getByRole('heading', { name: m.knowledge_history_heading(), level: 2 });
-    await expect(history).toHaveFocus();
+    const { canvas, history } = await failLaterPage(canvasElement);
     canvas.getByRole('button', { name: m.knowledge_private_retry() }).focus();
     await userEvent.keyboard('[Enter]');
     await expect(await revisionControl(canvasElement, m.knowledge_history_left(), revisionA)).toBeVisible();

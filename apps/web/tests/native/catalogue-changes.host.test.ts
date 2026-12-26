@@ -131,12 +131,18 @@ test('the served Changes route explains native terms and recorded adoption indep
     changes.getByText(`${m.facts_selected_value({ number: '1' })} · ${m.candidate_rank_normal()}`),
   ).toBeVisible();
   await pageExpect(changes.getByText(m.candidate_current())).toBeVisible();
-  await pageExpect(changes.getByText(m.context_selected())).toHaveCount(0);
+  await pageExpect(changes.getByText(m.changes_proposal_selected())).toHaveCount(0);
 
   await explain(page, fixture.firstProposal);
-  await pageExpect(changes.getByText(m.changes_proposal_detail())).toBeVisible();
-  await pageExpect(changes.getByText(m.value_not_selected())).toBeVisible();
-  await pageExpect(changes.getByRole('link', { name: m.value_why() })).toHaveCount(0);
+  await pageExpect(changes.getByText(m.changes_proposal_other())).toBeVisible();
+  await pageExpect(changes.getByRole('link', { name: m.value_why() })).toHaveAttribute(
+    'href',
+    new RegExp(`statement=${fixture.secondCandidate}&`),
+  );
+  await pageExpect(changes.getByRole('link', { name: m.changes_view_proposal() })).toHaveAttribute(
+    'href',
+    new RegExp(`candidate=${fixture.firstCandidate}&`),
+  );
 
   await explain(page, fixture.secondAdoption);
   await pageExpect(
@@ -213,8 +219,10 @@ test('the served Changes route explains native terms and recorded adoption indep
   expect(new URL(reading.url()).searchParams.get('statement')).toBe(fixture.secondCandidate);
   await pageExpect(why.getByRole('heading', { name: m.value_why(), exact: true })).toBeVisible();
   await pageExpect(why.getByText(selected.content)).toBeVisible();
-  await pageExpect(why.getByText(m.changes_proposal_detail())).toBeVisible();
-  await pageExpect(why.getByText(m.context_selected())).toBeVisible();
+  await pageExpect(
+    why.getByText(m.changes_proposal_accepted({ revision: String(fixture.secondDecision) })),
+  ).toBeVisible();
+  await pageExpect(why.getByText(m.changes_proposal_selected())).toBeVisible();
   await pageExpect(why.getByText(m.changes_terms())).toHaveCount(0);
   await pageExpect(why.getByRole('link', { name: m.changes_title(), exact: true })).toBeVisible();
   await reading.close();
