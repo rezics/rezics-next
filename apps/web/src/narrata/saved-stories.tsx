@@ -2,7 +2,7 @@ import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages';
 import type { Locale } from '../paraglide/runtime';
@@ -55,7 +55,7 @@ function SaveRow({
   const edition = releaseId.slice(-8);
   const href = narrataPlayHref(catalogueId, releaseId, locale, language ? { language } : {});
   return (
-    <li className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t py-3 wrap-anywhere">
+    <li className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 border-t py-2 wrap-anywhere sm:py-3">
       <div className="grid min-w-0 flex-1 basis-48 gap-1">
         {availability === 'ready' ? (
           <a
@@ -96,32 +96,36 @@ function SaveRow({
           </div>
         )}
       </div>
-      {!preview && latest && (
-        <a
-          className="ui-control text-sm text-destination hover:underline"
-          href={narrataPlayHref(catalogueId, latest, locale)}
-        >
-          {copy.latest}
-        </a>
-      )}
-      {!preview && availability === 'unavailable' && (
-        <Button variant="outline" className="ui-control" type="button" onClick={retry}>
-          {story.retry}
-        </Button>
-      )}
-      {remove && (
-        <Button
-          variant="ghost"
-          className="ui-control h-auto whitespace-normal text-destructive"
-          type="button"
-          onClick={(event) => remove(event.currentTarget)}
-        >
-          <Trash2 aria-hidden />
-          {copy.remove}
-          <span className="sr-only">
-            {item.title} · {edition}
-          </span>
-        </Button>
+      {!preview && (latest || remove || availability === 'unavailable') && (
+        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:basis-auto sm:justify-end">
+          {latest && (
+            <a
+              className="ui-control inline-flex items-center text-sm text-destination hover:underline"
+              href={narrataPlayHref(catalogueId, latest, locale)}
+            >
+              {copy.latest}
+            </a>
+          )}
+          {availability === 'unavailable' && (
+            <Button variant="outline" className="ui-control" type="button" onClick={retry}>
+              {story.retry}
+            </Button>
+          )}
+          {remove && (
+            <Button
+              variant="ghost"
+              className="ui-control ms-auto h-auto min-w-0 whitespace-normal text-destructive"
+              type="button"
+              onClick={(event) => remove(event.currentTarget)}
+            >
+              <Trash2 aria-hidden />
+              {copy.remove}
+              <span className="sr-only">
+                {item.title} · {edition}
+              </span>
+            </Button>
+          )}
+        </div>
       )}
     </li>
   );
@@ -191,6 +195,7 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
       if (!current() || controller.signal.aborted) return;
       confirm(undefined);
       trigger.current = null;
+      setManage(true);
       void load(newest, true);
     } catch (error) {
       if (!current() || controller.signal.aborted) return;
@@ -241,6 +246,7 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
             onClick={() => setManage(!showManagement)}
           >
             {account.manage}
+            <ChevronDown aria-hidden className={cn('size-4 shrink-0', showManagement && 'rotate-180')} />
           </Button>
         )}
       </div>
