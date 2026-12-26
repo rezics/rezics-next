@@ -1,5 +1,6 @@
 import variant from '@jitl/quickjs-singlefile-cjs-release-sync';
 import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { evaluateWasm } from './wasm-provider.ts';
 import { ProviderError, requestLimit, valueLimit, type ProviderRequest } from './provider-protocol.ts';
 
 // This module is a one-request executable. Only the parent selects the worker and controls its lifetime.
@@ -59,12 +60,21 @@ async function run() {
     !Array.isArray(scripts) ||
     !scripts.length ||
     scripts.length > (compileOnly ? 64 : 1) ||
-    scripts.some((script) => typeof script !== 'string' || script.length > 32768)
+    scripts.some((script) =>
+      typeof script === 'string' ? script.length > 32768 : !script || typeof script.wasm !== 'string',
+    )
   )
     throw new ProviderError('syntax');
-  const wasm = await newQuickJSWASMModuleFromVariant(variant);
+  let quickJS: QuickJSWASMModule | undefined;
   let output = '';
-  for (const script of scripts) output = evaluate(wasm, script, request);
+  for (const script of scripts) {
+    if (typeof script === 'string') {
+      quickJS ??= await newQuickJSWASMModuleFromVariant(variant);
+      output = evaluate(quickJS, script, request);
+    } else {
+      output = evaluateWasm(script.wasm, request);
+    }
+  }
   return 'ok\n' + output;
 }
 

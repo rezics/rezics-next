@@ -13,7 +13,7 @@ Use `launcher.workbench` for the [installable extension API](src/extensions/work
 The [registry](src/extensions/registry.ts) owns source identity, review and settings. The
 [loader implementation](src/extensions/mods.ts) resolves game-relative files and applies reviewed changes.
 The [script runtime](src/extensions/runtime.ts) exchanges bounded JSON with a separate
-[QuickJS worker](src/extensions/provider-child.ts). [Local history](src/extensions/activity.ts)
+[worker](src/extensions/provider-child.ts) running QuickJS or a [WebAssembly provider](../../docs/launcher/extension-sdk.md#webassembly-providers). [Local history](src/extensions/activity.ts)
 records [extension actions](../../docs/launcher/extension-trust.md#extension-activity) for the desktop.
 The [preference client](src/preference-sync.ts) keeps account credentials in the calling process.
 
