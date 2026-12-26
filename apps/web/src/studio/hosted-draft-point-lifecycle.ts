@@ -65,6 +65,11 @@ export type DraftCommandOptions<Request, Choice> = {
 /** Shared draft commands: exact replay, explicit fresh-head continuation and receipt-only acknowledgement. */
 export class HostedDraftCommandVisit<Request, Choice> {
   protected state: HostedDraftCommandState<Request, Choice>;
+  /** Only the opening title admitted for this owner visit. Keep the exact catalogue as the write address. */
+  get bookTitle() {
+    return this.options.owner.item.title;
+  }
+
   private readonly origin;
   private readonly unsubscribe: () => void;
   private readonly disconnectPicker: () => void;

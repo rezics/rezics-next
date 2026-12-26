@@ -1,3 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -25,6 +27,11 @@ export function HostedDraftPickerView({
   }, [disabled, state.kind]);
   const id = useId();
   const locale = getLocale();
+  const peers = identityPeers(
+    state.kind === 'page' ? state.page.rows : [],
+    (entry) => entry.id,
+    (entry) => [entry.title ?? m.own_drafts_no_title({}, { locale }), new Date(entry.savedAt).toLocaleString(locale)],
+  );
   const expanded = state.kind !== 'closed' && state.kind !== 'ended';
   const busy = state.kind === 'loading' || (state.kind === 'page' && state.selecting !== null);
   const error = state.kind === 'failed' || state.kind === 'page' ? state.error : null;
@@ -59,6 +66,8 @@ export function HostedDraftPickerView({
                   {state.page.rows.map((entry) => (
                     <DraftPickerRow
                       key={entry.id}
+                      postId={entry.id}
+                      peers={peers.get(entry.id)}
                       title={entry.title ?? m.own_drafts_no_title({}, { locale })}
                       status={
                         picker.canSelect(entry)
@@ -126,12 +135,16 @@ export function HostedDraftPickerView({
 }
 
 function DraftPickerRow({
+  postId,
+  peers,
   title,
   status,
   savedAt,
   disabled,
   onSelect,
 }: {
+  postId: string;
+  peers: readonly string[] | undefined;
   title: string;
   status: string;
   savedAt: string;
@@ -139,13 +152,14 @@ function DraftPickerRow({
   onSelect(): void;
 }) {
   const id = useId();
+  const locale = getLocale();
   return (
     <li className="min-w-0">
       <Button
         type="button"
         variant="ghost"
         className="ui-control min-w-0 text-start"
-        aria-describedby={`${id}-status ${id}-saved`}
+        aria-describedby={`${id}-status ${id}-saved${peers ? ' ' + id + '-reference' : ''}`}
         disabled={disabled}
         onClick={onSelect}
       >
@@ -155,8 +169,13 @@ function DraftPickerRow({
         {status}
       </span>
       <time id={`${id}-saved`} className="studio-help studio-break" dateTime={savedAt}>
-        {savedAt}
+        {new Date(savedAt).toLocaleString(locale)}
       </time>
+      {peers && (
+        <span id={id + '-reference'}>
+          <ResourceIdentifier value={postId} peers={peers} locale={locale} label={title} />
+        </span>
+      )}
     </li>
   );
 }

@@ -161,7 +161,7 @@ test('My Books opens the empty original workspace and returns with no discussion
     structure.mockResolvedValue({ ok: false, error: { kind: 'unavailable', message: 'Use a bounded outline' } });
     await act(async () => router.history.push(href));
     await waitFor(() => getByRole(host, 'button', { name: 'New chapter' }));
-    expect(getByRole(host, 'link', { name: 'Edit at outline anchors' }).getAttribute('href')).toBe(`${href}&points=1`);
+    expect(getByRole(host, 'link', { name: 'Edit outline' }).getAttribute('href')).toBe(`${href}&points=1`);
     expect(documents).not.toHaveBeenCalled();
     expect(opening).not.toHaveBeenCalled();
     expect(discussions).not.toHaveBeenCalled();
