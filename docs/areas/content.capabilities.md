@@ -1,425 +1,509 @@
 # Content capability acceptance
 
-This manifest covers the content-owned rows of [public scope](../scope.md) and the outcomes of
-[content and communities](content.md). Product rules remain with the
-[content](../../services/kernel/src/content/README.md),
-[community](../../services/kernel/src/community/README.md) and
-[rating](../../services/kernel/src/rating/README.md) owners. The
-[acceptance gap report](../research/api-acceptance-gaps.md) supplies fixture contract names and the missing user cases.
-
-Stages, in order, are **specified red**, **driver registered**, **implementation exposed**,
-**user-case acceptance passed**, and **promoted**. A registered native wrapper proves a binding exists; it does not
-establish a passing run or promotion. No passing revision or promotion evidence is claimed here. A capability with
-missing composed acceptance stays specified red even when its supporting APIs and bound suites exist.
-
-The shared `ratings/content` fixture is
-[content-user-cases.json](../../specs/fixtures/content-user-cases.json). It contains logical names, controlled titles,
-standard-question work targets, distinct-controller voters, fifty real Global prior votes, an extreme private Realm
-population, unpublished/ineligible votes, vote-citing reviews and paged discussions. Names map to HTTP-created IDs
-at runtime. The same person's vote counts in Global and each eligible Realm: the private Realm control changes
-membership, not the Global vote population. No fixture seeds votes, reviews, threads, aggregates or figures.
-
-The new [suite](../../specs/content-user-cases-outcomes.test.ts) and
-[driver contract](../../specs/content-user-cases-driver.ts) require an isolated migrated native kernel, real HTTP
-through production `createKernel.handle`, native Auth and Access, and production command, effect and relay
-boundaries. API responses alone supply assertions. Timing barriers never implement policy or redact results.
-
-## threads-and-boards
-
-[World atlases](../atlas.md) have publication, reading and exploration source. The composed journey
-remains **specified red** until the protected Realm, cross-Post, story, website account and packaged
-Launcher scenarios in [Atlas acceptance](../atlas.md#acceptance) have recorded evidence.
-
-Scope row: **Posts, threads and boards**. Stage: **specified red** for the complete capability.
-
-User job: readers, authors and moderators create, read, page and revise threads, posts, replies and immutable
-revisions in Global and Realm publication places, with current disclosure, licences, references and media claims.
-
-Personas: anonymous, author, Realm member, outsider and moderator. Fixtures: `ratings/content` for paged discussions
-and deterministic revocation; the bound thread/disclosure/media suites retain their own native fixtures. Media
-claims are covered here, including uploader identity, parent disclosure and lifecycle.
-
-Reading-card `placeId` identifies Global or a Realm. Subject discussion pages confirm the Subject and selected
-publication place on the disclosed thread.
-Subject and author list query limits stay decimal-digit strings on the HTTP schema so a mismatched continuation is
-`400`, not a missing route. Focused post-editing browser cases remain the fewest that pin the mounted edit/delete
-journey; they consume the composed reading-page rather than split thread and post lists. Conversation-row items are
-the post slots; nested presentation lists are not indexes. Journey navigation waits for DOMContentLoaded and
-hydration. Owner edit and erase use the reading-page viewer when that page was admitted for the account, otherwise
-the signed-in session subject after anonymous SSR. An unknown session withholds the overflow menu so a
-stranger copy/report menu cannot open in place of owner edit and delete. Inline revisions send the inherited
-native licence; a permanent
-author-erased slot shows “Removed by its author” without overflow, while a restorable deletion keeps its deleted
-tombstone and restore window. Edit discard confirms from live draft dirtiness, including capture-phase editor input, host text and a
-pending snapshot so Escape can confirm before the next paint. Revision and erase Idempotency-Key headers
-stay RFC 8941 quoted strings.
-
-| Surface cell             | Scope and scenarios                                                                                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | In: the subject's discussion list, `test/content/subject-threads-http.test.ts`; bound thread/disclosure scenarios and `late-board-revocation` subject-thread reads.   |
-| Curated                  | Out: threads are not catalogue subjects or Collection members.                                                                                                        |
-| Everything without state | Out: threads are not catalogue subjects or Collection members.                                                                                                        |
-| Own state                | In: author activity thread/reply reads, including current disclosure and `late-board-revocation` author-activity reads. This is authored activity, not library state. |
-| Mounted Zone             | Out: a Zone mounts saved scopes and Collections, not boards, under public scope.                                                                                      |
-| TypeList                 | Out: threads are not catalogue subjects or Collection members.                                                                                                        |
-
-Scenarios and evidence on this base:
-
-- `content-thread-outcomes`, `content-disclosure-outcomes` and `content-media-outcomes` are bound by native wrappers
-  under `services/kernel/test/content/`; retain their frozen scenarios and fixture rules. Native coverage on the current publication contract is tracked
-  by the owning suites.
-- Global discussion pages use the publication-place feed. Hot, active and newest windows retain the exact sort and
-  cursor. Author activity reads have the native `author-item-reads` and `author-item-public-views` suites.
-- `late-board-revocation-pages` is bound by `test/content/user-cases-outcomes.test.ts`. A signed-in reader
-  holds first and continuation pages for hot, active and newest discussions and for replies. Each page must
-  survive an unchanged release and conceal its contents after Realm removal or loss of the only read grant.
-  `test/content/late-board-revocation-pages.test.ts` also checks subsequent requests and disjoint pages.
-  The timing barriers test current disclosure. Runtime acceptance remains pending.
-
-Native publication acceptance commands, from the repository root:
-
-```sh
-bun run --cwd services/kernel check test/content/realm-subject-discussion.test.ts test/content/publication-place-controls.test.ts test/content/new-thread-media.test.ts
-```
-
-Community poll evidence covers authoring a question with exact catalogue Subject choices, guest tally, casting,
-replacement, withdrawal, closure, and author and voter erasure. See
-[`community-poll-http.test.ts`](../../services/kernel/test/content/community-poll-http.test.ts),
-[`community-poll-store.test.ts`](../../services/kernel/test/content/community-poll-store.test.ts),
-[`community-poll-erasure.test.ts`](../../services/kernel/test/content/community-poll-erasure.test.ts), and the
-[Web interaction cases](../../apps/web/tests/community-poll.test.tsx).
-
-Decision: the Content area seeded walk uses the existing thread-board driver, seed-journal cleanup and Performance
-`waitUntilWalkReady` hydration recovery. When Docker refuses a slot's published port (`port is already allocated`),
-the walk adds that index to Performance `admitWalkStack` blocked set, releases the slot and admits another;
-same-slot `database.ts up` retry remains for start timeouts. The fewest tests that pin the skip are
-`scripts/walk-stack.test.ts` and `scripts/stack-run.test.ts`; composed native/browser proof is the seeded walk.
-The first-scope table walked on one admitted stack is the 18 named journeys
-in `FIRST_SCOPE_ROWS`: threads-and-boards, exact-revisions, board-paging, container-disclosure, late-revocation,
-edit-history-return, watches-and-reactions, takedown-erasure, author-erasure, media, realms-and-spaces,
-ratings-and-reviews, work-to-review, moderation-reports-appeals, notices, home-discovery, independent-queues and
-persona-matrix. Hourly passing/total uses that table. The walk records live issuer/JWKS origins and does not write
-`AUTH_JWKS_URL`; the launcher publishes issuer-origin JWKS and fetches that exact URL from native Auth. ce33 remains the canonical producer. No extra stories. Suspended bearers keep 401/403 on taken-down thread GET; ranking JWT lifetime follows wall time; each mounted
-HTTP request starts its envelope from wall time so a held late-revocation request cannot shrink the next command;
-author-item
-growth captures stay on a one-item page after bootstrapping the bundled release, and large other-author
-neighbourhoods use cost-folded capture so Access nested plan notices stay inside the 32MiB telemetry cap.
-Author-item growth cases allow 180s. Authenticated thread count bodies may include the viewer's own
-`authorErasure.authorId`; reaction-privacy checks drop only that field before scanning for reactor IDs. Post-page
-count growth uses the same cost-folded capture and ANALYZE of the filler neighbourhood. Public-view index proofs
-ANALYZE a same-route neighbourhood first so a handful of fixture rows cannot seq-scan the primary-key lookup;
-existing native HTTP, growth, runtime and walk pins stay the fewest tests, with no extra stories.
-Subject discussion listing HTTP uses the shared 30s test request budget so Access evaluation under parallel
-check instrumentation cannot turn an empty 200 page into 503; production stays 2s. Command: `REZICS_WALK_DEFER_FRONTENDS=0 bun services/auth/scripts/dev-stack.ts walk -- bun apps/web/scripts/seeded-content-walk.ts`.
-Worker Vite resolves Elysia and Eden to their `exports.import` files and replaces TypeBox loaders with live ESM re-exports so workerd never evaluates CJS `module`. Focused test Vite skips the Home route crawl so edit journeys can start. Browser receiving waits for issuer `html[data-hydrated]` and the landed Sign in control. Seed token minting keeps issuer `AUTH_ORIGIN` so own-key assertions target `${issuer}/token`, and reaches native Auth through a loopback issuer proxy that uses `walkIssuerForward` because walk stacks defer Auth pages until after seed. The walk command restores the pinned Bangumi/VNDB dump cache onto the check host and extracts it before the run slice, the same way `vndb-seeded-journey` does, then points seed at `REZICS_DATASETS_DUMP_CACHE`. The dump-cache matcher also matches the Financial outer command `apps/web/tests/native/commerce-library-journeys.walk.ts` so that walk receives the same pinned archives. After journal cleanup the walk waits until identity-epoch topology remaining is zero before persona and seed, because `POST /v1/subjects:batchWrite` answered `503 semantic_not_ready` while 4096-home bootstrap was still open. VNDB release-fidelity seed scans admit the pinned 2026-11-04 dump (`entry_meta` 495184 rows, `releases` 160532). The fewest tests that pin that swap, crawl skip, walk inventory, dump-cache restore, Financial argv, remaining-zero wait and issuer-seed proxy are `vite-config.test.ts`, `scripts/cross-media-dump-cache.test.ts`, `scripts/walk-stack.test.ts` plus the walk unit tests; composed native/browser proof is the seeded walk; no extra stories.
-The sole walk receives Accounts published-post effects for reply, mention and moderation delivery, current access and
-preferences, replay, inbox and independent appeals. Ordinary HTTP grant receipts are the walk's authority proof, not
-seeded fixture rows. The frozen notification suite timeout stays 180 seconds; its assertions are unchanged.
-Catalogue CurrentPost attribution is received through existing `authoring-controls-family.test.tsx` and
-`own-drafts-native.test.tsx`, `own-drafts-resume.test.tsx` and `own-drafts-commands.test.tsx`. Live identity, null
-unknown and id-free deletion stay; exact revision, body, licence and viewer retirement stay. Ada fixtures are not
-native or visual proof; no extra stories or screenshots.
-
-Decision: a pre-seed identity-bootstrap timeout records the source revision, UTC, elapsed time and all eighteen rows
-as not reached in `setup-failure.json`, alongside the attempt's worker stack log in the returned Content walk
-evidence. It does not count setup as a product failure or infer a bootstrap cause from `remaining 4096`; Semantic
-receives the native trace through its existing bootstrap owner. Existing focused walk tests remain the regression
-check; no extra stories or duplicate acceptance suite.
-
-Decision: the Content walk explicitly selects `REZICS_WALK_DEFER_FRONTENDS=0`, retaining the real default worker,
-Search and standalone Kernel before identity bootstrap and seed. The walk launcher honors that existing mode while
-keeping its default lightweight Account mode and scoped names, ports and cleanup. The observed deferred launch had
-no worker and remained at 4096 bootstrap homes; this is launcher evidence, not a Semantic execution failure. Returned
-startup logs remove the native Auth `Password:` line's credential. The existing walk and startup tests pin these
-boundaries; no duplicate stories. The native membership registration fixture now expects the installed six named
-steps, including Realm finalize/cancel, while retaining all authority and compensation assertions.
-
-Decision: the isolated post-editing browser journey owns its issuer-bound server; the focused runner must not keep
-an unused default Vite/Worker graph beside it. Shared-server preparation remains per file for other journeys,
-including mixed selections. The existing runner fixture and server-selection tests pin this distinction; the shell
-regression stays at file scope and counts linked community icons independently of folding controls. No new stories.
-Reconciliation retains the shared wrapper's cancellation/descendant cleanup test and sticky host-wide admission
-assertions alongside the self-hosted editor selection and occupied-port recovery tests; neither replaces the other.
-Decision: the six original editing cases retain hydration and all interaction assertions. Their bounded diagnostic
-run exposes Worker-only imports in the browser graph through Settings profile helpers and the test binding
-transform; the existing Settings/Web and startup owners receive that complete boundary repair. Failed initial
-opens release their browser context. The same sole walk receives the integrated repair; no browser runtime shim,
-timeout increase, extra story or source-only acceptance replaces it.
-
-Decision: receive the integrated Library root boundary, Auth catalogue/lifetime and Boot receipt-key repairs on
-this handle, retaining Recent Search around the shell. Production-cache and walk Vite fixtures select and restore
-their runtime environment explicitly; the SSR fixture follows the installed include list for both React server
-entries. Existing tests retain their other assertions. Changed-workspace typing is worker completion; the sole dev
-verification retains native/browser/growth and promoted-revision closure under the current owner policy.
-The installed-root shell fixture mounts a document, supplies the application's router context and binds the DOM
-scroll API. Its anonymous rendering and admitted viewer-replacement assertions remain unchanged.
-The renewed Vite/root fixture pair belongs to the original dev verification, not intermediate worker acceptance;
-worker completion uses changed-workspace typing. The existing Accounts custody owner alone settles Bun leader
-completion and adopted descendants, preserving interrupted status, nonzero results and process-group absence.
-
-Decision: retain the coherent Auth deployment scope helper and catalogue/lifetime fixtures with the received
-Search native ports, Library/Recent Search root and Settings browser separation. Worker closure checks the changed
-Web, Auth, Kernel, Importer and UI workspaces sequentially in one typing invocation. The existing runner selection
-test also pins a mixed root-fixture/self-hosted-editor selection; all other assertions and stories stay unchanged.
-The sole eighteen-path dev verification retains native/browser/default-worker, growth, cleanup, installed root and
-promoted-revision proof; source integration and typing establish none of those runtime outcomes.
-The reconciled Web, Auth, Kernel, Importer and UI workspaces passed the combined typing command. Worker source
-completion preserves every original acceptance assertion; intermittent compiler database lifetime failures remain
-with the existing infrastructure owner and do not establish a runtime repair.
-
-## realms-and-spaces
-
-Scope row: **Realms and Spaces**. Stage: **specified red** for the complete capability.
-
-A creator can open a Realm, invite discussion and manage membership without choosing a Context. Test creation
-without catalogue access, a rejected explicit choice, a later authorized choice and replay of the first setup.
-Moderators can stop participation on ban. A retry removes only the implied follow from that membership episode.
-Keep an independently chosen follow and any new membership intact.
-
-Decision: one official-client publisher owns source compiler/construction/schema/module/bootstrap/dependency inputs,
-generation and named OpenAPI/client exports, and publishes independently of consumer completion. Web uses the
-installed Home and boardShelf callables without a local DTO, cast or native import. The connected visitor journey
-shows at most three newest admitted ordinary threads per Board in one receiver, preserves
-exact/lower-bound/unavailable reply counts and empty/unavailable state, and uses existing Realm-return and
-shelf-cursor navigation slots. Connected visit, membership, publication and space-page lifetime tests are the
-fewest that pin that journey, once-only completion and disposal; no extra stories.
-Space-page lifetime and membership-focus tests keep a closed space-actions mock because loading the actual module left the public hydrate empty and exhausted the check host. Web typecheck excludes scripts that import Kernel or Auth source so workers-types cannot type those services.
-
-Personas: anonymous, creator, manager, moderator, Realm member, banned member and outsider, including a banned
-member with an independent read grant. The community suite uses native Realms. The shared `ratings/content`
-fixture exercises protected Realm discussions and reviews. Ban controls include ordinary membership and
-independent direct, organization and delegated read grants.
-
-| Surface cell             | Scope and scenarios                                                                                                                |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | In: Realm subject publications through `community-outcomes`; `protected-ban-barrier` protects community-owned reads and admission. |
-| Curated                  | Out: Collection curation is owned by commerce; Realm publication does not define Collection membership.                            |
-| Everything without state | Out: library support unions are owned by commerce, not Realm membership.                                                           |
-| Own state                | Out: personal library state and inbox delivery are separate capabilities; Realm membership is community authority.                 |
-| Mounted Zone             | Out: Zone mount composition is owned by semantic; a Realm is not a mounted Collection.                                             |
-| TypeList                 | Out: configured subject lists are owned by semantic; Realm membership/publication is not a TypeList.                               |
-
-Scenarios:
-
-- `community-outcomes` is bound by `services/kernel/test/community/community-outcomes.test.ts`; stage
-  **driver registered**.
-- `protected-ban-barrier` has native bindings. `test/community/ban-protected-http.test.ts` checks protected
-  reads, participation and admission while membership removal is pending, plus public visibility and visibility
-  changes under an open ban. `test/access/ban-precedence-outcomes.test.ts` checks that independent grants remain
-  in place, the ban controls access and lifting it restores protected reads with the same credentials.
-  Both suites still require runtime acceptance.
-
-Native acceptance commands:
-
-```sh
-bun run --cwd services/kernel check test/community/community-outcomes.test.ts
-bun run --cwd services/kernel check test/community/ban-protected-http.test.ts test/access/ban-precedence-outcomes.test.ts
-```
-
-## ratings-and-reviews
-
-Scope row: **Ratings and reviews**. Stage: **specified red** for the complete capability.
-
-User job: readers privately rate a subject and publish a review that may cite their vote, then understand honest
-public figures on subject pages and search cards without leaking anyone's vote or private Realm context.
-
-Personas: anonymous, reader/review author, other independent voters, outsider, private Realm member and moderator;
-include an account whose vote becomes ineligible while delivery is paused. Fixtures: `ratings/content`, using the
-released standard question, five-vote work threshold, fifty real Global prior votes, ten extreme private Realm voters,
-unpublished votes, paged reviews, a different subject target, draft/protected/taken-down posts and two licences.
-
-| Surface cell             | Scope and scenarios                                                                                                                    |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Catalogue                | In: subject page figures and search cards, `subject-rating-context`; subject review list and continuations, `review-from-vote`.        |
-| Curated                  | Out: search owns rating sort and the public aggregate is its only rating input; no new Collection sorting contract is introduced here. |
-| Everything without state | Out: search owns rating sort and its only rating input is the public aggregate.                                                        |
-| Own state                | In: the reader's private vote, tested by `subject-rating-context` and by vote changes in `review-from-vote`.                           |
-| Mounted Zone             | Out: search owns rating sort and the public aggregate is its only input; Zone composition is owned by semantic.                        |
-| TypeList                 | Out: search owns rating sort and the public aggregate is its only rating input; configured TypeLists stay with semantic.               |
-
-Scenarios:
-
-- Existing native vote and aggregate cases in `test/rating/vote-http.test.ts` and `test/rating/aggregate-http.test.ts`
-  remain the producer acceptance; stage **implementation exposed**. They are reused, not duplicated.
-- Installed Rating identity repair uses Semantic `hold/complete` through ordinary module/host composition, with
-  independent counted-identity, outbox, receipt obligation/mapping-digest and checkpoint readback in
-  `test/rating/identity-repair-native.test.ts`; stage **implementation exposed**. Seam measurements stay in
-  `test/rating/identity-repair.test.ts` and `test/rating/growth-identity-repair.test.ts`. Performance owns nested-cost
-  review and 256/1024/4096 growth.
-- `review-from-vote`, stage **specified red**, has three literal cases in the new suite: PUT vote then POST review
-  and change vote while anonymous reads all relay continuations; publication-time citation survives vote changes;
-  hidden/protected posts stay out while immutable revisions and licences survive. All writes use the existing content
-  DTO, including `kind`, `subjectIds` and `voteCitation` with question, integer units and vote revision.
-- `subject-rating-context`, stage **specified red**, has four literal cases: subject page/search card agree on
-  standard question, Global population, units and count with a real prior; below-threshold/pending/ineligible votes
-  give honest insufficient-data/updating without a number; only the authenticated caller obtains their own vote; an extreme private
-  Realm population never substitutes for or moves Global, and unreadable Realm figures return 200 with zero count
-  and neutral freshness, indistinguishable from an empty population. Native vote, aggregate, prior and figure workers produce
-  every figure. Numeric count remains allowed below threshold; mean and score do not.
-
-Native acceptance commands:
-
-```sh
-bun run --cwd services/kernel check test/rating/vote-http.test.ts test/rating/aggregate-http.test.ts test/rating/identity-repair-native.test.ts
-CONTENT_USER_CASES_DRIVER=/absolute/path/to/native-driver.ts bun test specs/content-user-cases-outcomes.test.ts --test-name-pattern 'review-from-vote|subject-rating-context'
-```
-
-The second command awaits a real registered binding. Realm rating sorts remain deferred. Private Realm votes are
-not a separate copy of Global votes; changing only membership is the discriminating isolation control.
-
-## User-case contract audit
-
-This audit uses [OpenAPI](../../contracts/openapi.json) operation schemas and the owning README sections below.
-Success codes are exact; errors remain the original RFC 9457 response. Unwrapping an envelope or renaming a list
-array does not permit adding response fields. Request paths and fixture IDs may supply request inputs only.
-
-| Driver methods                  | Landed HTTP contract and source                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `putVote`, `ownVote`            | `rating.vote_put/get`: PUT/GET `/v1/subjects/{id}/ratings/{questionId}/vote`, PUT body `{ units }`, 200 `{ units, revision, at }`. GET selects the authenticated caller, with 401 for anonymous and 404 for the fixture outsider with no vote. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                                                                                                                                        |
-| `createThread` | `thread.create`: POST `/v1/threads`, 201 `{ thread }`. The request sends `placeId`, `title`, `kind`, `subjectIds`, `body`, `licence` and `visibility`. A review sends its primary `subjectId` and any admitted vote citation. [Content publication contract](../../services/kernel/src/content/README.md#realm-subject-discussion). |
-| `createPost`, `revise`          | `post.create/revise`: POST `/v1/threads/{id}/posts` (201 `{ post }`) and `/v1/posts/{id}/revisions` (200 `{ post }`). Send body/licence; thread/post IDs select the path, and omitted metadata is preserved. OpenAPI request/response schemas; [Content](../../services/kernel/src/content/README.md).                                                                                                                                                                                                                                                                 |
-| `readPost`, `readRevision`      | `post.get/revision`: GET `/v1/posts/{id}` or `/v1/posts/{id}/revisions/{revisionId}`, 200 `{ post }`. Returned id, threadId, revisionId, boardId, subjectIds, licence, body and voteCitation supply the asserted Post subset. Unreadable draft/protected/taken-down posts and exact revisions stay 404. [Content, Subject threads](../../services/kernel/src/content/README.md#subject-threads).                                                                                                                                                                       |
-| `subjectReviews`                | `subject_threads.list`: GET `/v1/subjects/{id}/threads?place=&kind=review&limit=&cursor=`, 200 `{ threads, next }`; map threads to items, preserve next. Current target/place/disclosure filtering, relays and replay remain required. [Content, Subject threads](../../services/kernel/src/content/README.md#subject-threads).                                                                                                                                                                                                                                        |
-| `realmFigure`                   | `rating.aggregate_get`: GET `/v1/subjects/{id}/ratings?question=&population=`, 200 `{ subject, question, figures }`; unwrap one entry with population, count, freshness and optional mean/histogram/remaining. Mean is stored units, so ten votes of 20 produce mean 20, not 10. No score or readiness state is returned. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                                                             |
-| `joinPrivateRealm`              | `realm.add_member`: POST `/v1/realms/{realmId}/members`, `{ accountId }`, 202 `{ workflowId }`, then native drain. The same vote counts in both populations; membership alone cannot change Global. [Community, Membership commands](../../services/kernel/src/community/README.md#realm-participation-and-following), [Rating, Voter Realm membership](../../services/kernel/src/rating/README.md#voter-realm-membership).                                                                                                                                                            |
-| `suspend`                       | `account.suspend`: POST `/v1/accounts/{accountId}:suspend`, `{ reason }`, 200 `{ suspension }`. Provision platform governance authority separately from Realm moderation; drain the native eligibility transition. [Access, suspension policy](../../services/kernel/src/access/README.md), [Rating, Voter eligibility](../../services/kernel/src/rating/README.md#voter-eligibility).                                                                                                                                                                                 |
-| Publication and reply pages | GET `/v1/publication-places/{placeId}/threads?kind=discussion&sort=&limit=&cursor=` or `/v1/threads/{id}/posts?limit=&cursor=` preserves the native continuation. A timing barrier belongs to the native binding. |
-| `provision`, `effects`, `close` | The native lifecycle provisions Subjects and Realms through their production creation APIs. Effects drain production events and workers. Cleanup joins held requests. |
-| `subjectFigure`, `searchCard`   | The subject consumer is GET `/v1/subjects/{id}/figure` (`rating.figure_get`), 200 `{ figure }` with the named `PublicFigure` DTO. `subject.get` stays without a figure: its ETag follows the subject head revision, so frequently changing figures stay outside it. POST `/v1/subjects:search` (`subject.search`) still needs the same DTO on search hits. [Rating, HTTP](../../services/kernel/src/rating/README.md#http).                                                                                                                                            |
-
-The suite composes vote target/question identifiers from its own request arguments solely for citations; the driver's
-Vote contains only units, revision and at. Citation comparisons and own-vote comparisons therefore use different
-shapes. Anonymous and outsider Realm reads assert the original envelope and exactly `{ population, count: 0, freshness: { asOf: null,
-updating: false } }` at 200, with no mean, histogram, remaining, score or actual update state. This is the neutral
-empty figure specified by Rating HTTP, not evidence about the hidden population. Moderator aggregate assertions,
-unchanged Global figures and absence of private Realm IDs from both public consumers remain intact.
-
-The remaining rating expectations keep the [public figure](../../services/kernel/src/rating/README.md#public-figure)
-contract: five work votes reveal display mean 4 for stored units 8; fifty real prior votes of stored units 12 yield
-a Bayesian score strictly between 4 and 6. Fifteen votes (five at 8, ten at 20) yield display mean 8. Four eligible
-votes disclose count but no mean/score; paused delivery never fabricates a published number; suspension removes
-ineligible votes on drain. Public figures and aggregate HTTP means use different units and must not be substituted.
-Fixture counts, independent controllers, document bodies, licences, page sizes, cursor progress/uniqueness and
-replay checks remain unchanged. No literal scenario or title is removed.
-
-Missing product behaviours retained by this suite:
-
-- **Rating and semantic/presentation:** the subject figure consumer is GET `/v1/subjects/{id}/figure`, with
-  standard-question Global identifiers, the question's stored-unit scale, count, published display mean/Bayesian
-  score and explicit `ready` / `insufficient_data` / `updating` states in the named OpenAPI `PublicFigure` component.
-  `subject.get` stays without a figure; its ETag follows the subject head revision, keeping frequently changing
-  figure publications out of that response. Native evidence is `test/rating/public-figure-http.test.ts`, using vote
-  HTTP writes and the default worker, including pending publication and private-Realm non-disclosure. The frozen
-  subject/search scenario still awaits search's matching consumer; the driver must not synthesize states from nulls
-  or rescale aggregate HTTP means.
-- **Search with rating:** `subject.search` has no figure on hits. `searchCard` still requires the same current public
-  figure and explicit readiness as the subject consumer, preserving private-vote and private-Realm non-disclosure.
-  [Search, Global rating order](../../services/kernel/src/search/README.md#global-rating-order) documents the public
-  producer boundary and pending runtime composition; indexed score alone cannot supply the asserted figure.
-
-Global discussions and reviews use the Global publication place. A review binds the exact primary Subject and
-retains the current checked vote citation. The Realm/Subject publication and controls suites exercise the mounted
-contract. The composed binding's Global review assertions remain required.
-
-Review vote citations are **not missing**: both `thread.create` and `post.revise` accept voteCitation, and post and
-revision responses expose it. Late-page disclosure/barrier acceptance remains the binding's concern, unchanged.
-
-## moderation-reports-appeals
-
-Scope row: **Moderation, reports and appeals**. Stage: **specified red**; the frozen notification suite is unbound.
-
-User job: reporters report harmful content, moderators take it down and resolve reports, and affected authors read
-the reason and appeal to an independent reviewer who can uphold or reverse the decision.
-
-Personas: reporter, author/appellant, moderator/decider, second moderator/reviewer, unrelated reader and anonymous.
-Fixtures: `ratings/content` real content targets and protected Realm controls, plus the frozen notification suite's
-native report/decision/appeal fixture contract. Reports, decisions, appeals and notices must be created through APIs,
-not seeded.
-
-| Surface cell             | Scope and scenarios                                                                                      |
-| ------------------------ | -------------------------------------------------------------------------------------------------------- |
-| Catalogue                | Out: decision and appeal records are participant/moderator workflows, not catalogue subjects.            |
-| Curated                  | Out: moderation records are not Collection members.                                                      |
-| Everything without state | Out: moderation records are not library support facts.                                                   |
-| Own state                | In: recipient's inbox for moderation outcomes, including `report-to-appeal` decision/resolution notices. |
-| Mounted Zone             | Out: private moderation workflows are not mounted saved scopes or Collections.                           |
-| TypeList                 | Out: moderation records are not configured catalogue subject lists.                                      |
-
-`report-to-appeal` is the moderation cases in frozen
-[content-notification-outcomes.test.ts](../../specs/content-notification-outcomes.test.ts): takedown decision,
-report resolution, appeal uphold or reverse, and refusal of the original decider. Decision deadlines, denied and
-replayed transitions and restoration eligibility remain covered by that suite. A later binding must execute those
-existing cases; this manifest does not replace or duplicate them.
-
-Native acceptance command, requiring the future native notification binding:
-
-```sh
-CONTENT_NOTIFICATION_DRIVER=/absolute/path/to/native-notification-driver.ts bun test specs/content-notification-outcomes.test.ts
-```
-
-## notices
-
-Scope row: **Notifications**. Stage: **specified red**; the frozen notification suite is unbound.
-
-User job: recipients receive eligible in-app reply, mention and moderation notices, page their inbox, see bounded
-unread state and mark a notice seen without revealing another person's inbox.
-
-Personas: recipient, author/replier, mentioned account, protected member, outsider, moderator, unrelated reader and
-anonymous; include deleted recipients and preference/access changes before delivery. Fixtures: `ratings/content`
-content and protected Realm personas plus the frozen notification suite's native recipient/preference and delivery
-fixtures. Effects start paused; replay redelivers committed production events, never synthetic notices.
-
-| Surface cell             | Scope and scenarios                                                       |
-| ------------------------ | ------------------------------------------------------------------------- |
-| Catalogue                | Out: personal notices are not catalogue subjects.                         |
-| Curated                  | Out: personal notices are not Collection members.                         |
-| Everything without state | Out: personal notices are not library support facts.                      |
-| Own state                | In: recipient's inbox, `notice-delivery` including unread and seen state. |
-| Mounted Zone             | Out: private inboxes are not mounted saved scopes or Collections.         |
-| TypeList                 | Out: notices are not configured catalogue subject lists.                  |
-
-`notice-delivery` is the notice cases in the same frozen
-[notification suite](../../specs/content-notification-outcomes.test.ts): reply, mention, send-time access,
-preferences, replay, inbox, unread and seen. Access loss after delivery still prevents sensitive disclosure. No email
-requirement is added. Native acceptance uses the same notification command above with its future real binding.
-
-## Closed scope and verification
-
-**Articles, hosted works and media** stays closed behind grants until polished under [public scope](../scope.md);
-media claims for Posts are covered by `threads-and-boards`.
-
-The [original Book journeys](../../services/kernel/test/content/support/manuscript-journey.md) cover three
-separate outcomes under the existing exposure rules.
-
-- An author with only manuscript permissions saves an opening and chapter, revises the draft and releases
-  the exact selected bytes without a Thread. A document from another Book in the same account is refused.
-- A Book can include a real private Post with exact source consent. A second Book needs its own consent.
-  Revocation withholds the Post without changing the manuscript chapters.
-- A reader finds the released Book by Subject and returns through Library. Withdrawal and moderation
-  take effect even when the discovery index still contains the old entry.
-
-These cases require mounted author, reader and moderator requests. Reader and Studio interactions remain
-separate Web acceptance work.
-
-Run the new native acceptance with a real binding as documented above. Until then the specification validation
-command is:
-
-```sh
-bunx oxfmt --check docs/areas/content.capabilities.md specs/content-user-cases-outcomes.test.ts specs/content-user-cases-driver.ts && bun specs/support/verify-outcome-suite.ts specs/content-user-cases-outcomes.test.ts CONTENT_USER_CASES_DRIVER 'Content user cases driver is required'
-```
-
-This checks every declared literal scenario fails with exactly the missing-driver error, with no skipped cases.
-It advances only **specified red**, never **user-case acceptance passed**. A future registered driver must pass the
-suite through real production boundaries before the capability advances; promotion needs recorded revision evidence.
+Follow [one Book](content/books.md) from a private draft to a published
+chapter, then [discuss it](#threads-and-boards), [review it](#ratings-and-reviews) and
+[check a decision](#moderation-reports-appeals). Use [the Content brief](content.md)
+to identify the owner and [public scope](../scope.md#public-systems) for availability.
+
+For every case record the actual publication, audience and revision. Check with another
+reader and repeat after permission changes. Keep the author’s receipt, the current head and
+the exact version a reader can open distinct.
+
+## Threads and boards
+
+Use one public discussion linked from two Subjects and another in a protected Realm.
+Start with an opening Post, a top-level response and a nested reply. Confirm the same
+publication place and exact authors through every entry point. A discussion can reference
+several Subjects. Each review has one primary target.
+
+### Write, quote and return
+
+- Create the Thread and opening in one partition command. Check subsequent replies and nested
+  references on the immutable route. A cross-thread parent, conflicting Board, invalid Subject
+  or licence cannot leave an orphan, partial media claim, receipt or event. Replaying an
+  authorized command produces the original IDs and one effect.
+- Compare the canonical RFC 8785 bytes with the independently stored `bytea`, SHA-256,
+  Unicode and authored whitespace under the [document contract](../../packages/document/README.md).
+  Verify the 2 MiB limit at the API and storage. Check SPDX licence identifiers,
+  the exact citation and the same author and place on each revision.
+- Quote a passage while replying to someone else. The quote points to its exact revision and
+  preserves the chosen reply target. Change metadata and then only the body. Compare old and
+  new wording, licence, Subject links and references. An exact old link cannot follow a newer
+  head. Check translated text against its own authored revision.
+- Open **Post details**, save a private position and mark another Post as next unread.
+  Resume in a second session. Neither choice marks an Inbox notice read. Reopen a private
+  draft with a conflicting local copy. Review before replacing either copy.
+- Check a scoped [publishing grant](../../services/kernel/src/content/README.md#publishing-for-another-account).
+  Distinguish the represented author from the acting account. Vary destination, action,
+  organization role, expiry and revocation. A moderator or caller-supplied author ID cannot
+  authorize a revision. Recheck the actual grant before returning a previous receipt.
+
+### Edit and remove
+
+Open a thread through its composed reading page. Count top-level conversation rows as Post
+slots, ignoring nested presentation lists. Wait for hydration before editing. Use the admitted
+viewer, or the signed-in viewer after anonymous server rendering. An unresolved session must
+withhold the action menu. A stranger’s report action cannot replace an author’s edit action.
+
+1. Type a change and press Escape before the next paint. Check dirty-state confirmation against
+   the live editor, including pending snapshots. Cancel leaves the draft intact. A stale edit
+   offers comparison. A successful edit keeps the original licence unless explicitly changed.
+   Use quoted idempotency keys for revision and erase requests.
+2. Check the exact historical revision and return to the same Post. Replace a live author
+   identity with unknown and then deleted identities. Preserve the permitted attribution.
+   A deleted identity exposes no account ID.
+3. Compare a restorable tombstone with permanent author removal. The latter reads **Removed by
+   its author** without an action menu. Check null revision bodies and erased availability
+   on exact references. Old receipts, search text and durable events cannot recover the prose.
+4. Erase the author’s contributions to a long thread. Resume bounded work under current per-Post
+   authority. Preserve other authors' contributions. Test interruption, retry, a held item and
+   loss of authority. Point erasure and takedown retain their synchronous outcomes.
+
+[Reading page](../../services/kernel/src/content/README.md#current-thread-reading-page) ·
+[Post history](../../services/kernel/src/content/README.md#native-post-history-selection) ·
+[Editing conflict](../../apps/web/tests/post-edit-conflict-recovery.test.tsx) ·
+[Author erasure](../../services/kernel/test/content/author-erasure-native-operation-http.test.ts) ·
+[Erasure workflow](../../services/kernel/test/content/erasure-workflow.test.ts)
+
+### Page through a changing discussion
+
+Publish five discussions with five replies each. Use a two-row page to force continuation.
+Check hot, active and newest order, equal timestamps, a newer insertion and a window filled
+with hidden candidates. Preserve sort, place and viewer. Continue without duplicates, skipped
+eligible rows or removal counts. Reject tampered, expired and mismatched cursors without
+returning result bytes. Use the native decimal limit in the URL. A mismatched continuation
+gets HTTP 400 while the route remains available.
+
+Hold first and later pages after initial disclosure, then remove the public Realm or revoke
+the viewer’s only protected read grant. Repeat with no change as a positive control. Inspect
+the Thread, direct Post, nested reply, exact revision, history, Subject discussions and
+author activity. Hidden, missing and taken-down targets must be indistinguishable to the
+unentitled visitor. A stale listing, public child, absent publication policy, moved partition
+or visible pin cannot restore the parent chain. Do not expose a count, summary or cursor
+that reveals the withdrawn page.
+
+With the applicable grants, pin a Thread and check that ordinary paging skips it while
+continuing through sparse candidates. Compare posting before and after the configured slow
+interval. Check reply locks separately from reading. Watch new openings in the selected
+place, react once and inspect the delivered count without reactor identities. An authenticated
+reader’s own erasure metadata is independent of the reaction count.
+
+[Page revocation](../../services/kernel/test/content/late-board-revocation-pages.test.ts) ·
+[Point revocation](../../services/kernel/test/content/late-board-revocation-point-reads.test.ts) ·
+[Author activity](../../services/kernel/test/content/author-item-reads.test.ts) ·
+[Board ranking](../../services/kernel/test/content/board-ranking-native-convergence-http.test.ts) ·
+[Watches](../../services/kernel/test/content/board-watch-page-journey.test.ts)
+
+### Attach an image
+
+Use the site upload transport and [Content media rules](../../services/kernel/src/content/README.md#media-claims).
+Keep the uploader, parent, partition, reservation request and actual bytes fixed during recovery.
+
+- Reserve once. Reject a missing parent, wrong purpose, oversize input, unsuitable type, wrong
+  length or malformed digest. Completion uses the uploader’s credentials. A moderator or a
+  second authorized uploader cannot impersonate them. Verify the actual digest even when
+  none was declared. Compare reserved, uploaded, available and rejected states. A retry cannot
+  move an accepted object backward.
+- Process real images. Apply orientation, strip GPS, EXIF and XMP, and inspect AVIF and WebP
+  derivatives at 320, 640, 960, 1,280, 1,920 and 2,560 pixels where source width allows.
+  Do not upscale. A 127-pixel image gets sanitized source-width variants. Reject malformed,
+  truncated and over-pixel inputs without retaining a sample.
+- Claim available media in the same transaction as the Post or revision. Mix valid and
+  unavailable references. Cross-container references fail even on the same partition.
+  Check complete rollback on refusal. Revoke the relevant reservation, completion or
+  publication grant before retrying a lost receipt.
+- Public downloads disclose only permitted sanitized derivatives. Keep originals restricted
+  to the uploader. Recheck parent access on conditional, range and HEAD requests. Verify
+  withholding, erasure, cache behavior and surviving attribution separately.
+- At exactly 24 hours collect eligible unclaimed objects in bounded partition steps.
+  Preserve younger, claimed and unrelated objects. Race a claim with collection. Simulate
+  storage failure and retry every unresolved key. Never commit a reference to deleted bytes.
+
+[Media specification](../../specs/content-media-outcomes.test.ts) ·
+[Thread attachments](../../services/kernel/test/content/new-thread-media.test.ts) ·
+[Storage cleanup](../../services/kernel/test/content/growth-media-native-collection.test.ts)
+
+### Polls and private saves
+
+Publish text and exact catalogue choices in a [poll](../../services/kernel/src/content/README.md#community-polls).
+Compare guest tally and eligible voting. Cast, replace and withdraw a ballot, then close
+the poll and try another change. Verify privacy and author and voter erasure independently.
+Check the [native poll](../../services/kernel/test/content/community-poll-http.test.ts),
+[cleanup](../../services/kernel/test/content/community-poll-erasure.test.ts) and
+[reader controls](../../apps/web/tests/community-poll.test.tsx).
+
+With the [Favorites grant](../../services/kernel/src/content/private-favorites.md#acceptance),
+save the same target twice, reorder the one save, edit its private note and open it on
+another signed-in device. Share the target without disclosing the private Collection.
+Source withdrawal hides the target while preserving the note. Unsave leaves separately
+curated occurrences intact. Repeat with another account and during account erasure.
+
+### Drawings and world atlases
+
+Compare [boards](../products/community/boards.md) with two appearances of the same Character.
+A different costume or placement remains a separate occurrence. **Rank my own** clears the
+other person’s placement and notes. **Edit a copy** retains them in an independent draft.
+Only compatible boards can be compared. A placement cannot change the Subject’s rating.
+
+Publish an [interactive map](../../apps/web/src/threads/subject-boards/maps.md) and locate
+a Subject in the drawing and list. Check spoiler layers, current links, original Post access
+and the exact selected drawing revision. For a [world atlas](../atlas.md#acceptance),
+combine two protected sources. Follow a building entrance and an event across Posts and a
+chapter, then revoke each source independently. Compare pinned and current links. Keep notes,
+goals, runs and personal choices out of public views. Include competing edits, offline return,
+lost acknowledgement and deletion across accounts and devices. A served browser alone does
+not cover packaged Launcher and Overlay links.
+
+## Realms and Spaces
+
+Use two book clubs discussing the same Work. One is public and the other protected.
+Include a creator, manager, moderator, member, former member, banned reader with independent
+grants, protected non-member and guest.
+
+1. Create a Realm with the Global creation grant and no Context. Open by ID, then claim and
+   change an address with the current revision. A stale revision fails with 412. Follow,
+   Join, publish, check in and report using the same Realm identity. Creating a Realm and
+   joining it are independent.
+2. Check the directory card, address, ID route, Home and sitemap before and after protection
+   or removal. A protected outsider receives the same 404 as for a missing Realm. A manager
+   can add a member. Follow alone supplies no read permission. Leave and rejoin while a
+   previous operation is retrying. Apply only the follow change owned by that episode.
+   Preserve an explicit follow and a newer membership.
+3. Exercise all six membership steps, including finalization, cancellation, replay and
+   compensation. Ban a member while removal is pending. Deny protected reads, join,
+   participation and replay immediately despite direct, organization or delegated grants.
+   Verify those grants still exist and can be used again after the ban is lifted. Public
+   reading stays public. A moderator’s authority in this Realm cannot act in the other.
+4. Verify discussion and moderation without a catalogue. Before choosing a Context there
+   are no category identities. Reject an unreadable choice. Select a readable Context both at
+   creation and later. Characters, Works and Concepts each receive a distinct stable identity
+   on first configuration, even when empty. Replay and change the Context. The same three
+   rows and IDs survive.
+5. Open a category member, read its local discussion, start one and follow the Subject.
+   Check the category’s current curated or configured population. A subscription receives
+   matching new discussions. A referenced Subject outside the selection does not join the
+   category automatically. Local withdrawal, rejection and republication use one publication
+   slot. A local decision leaves the Global identity and rights unchanged.
+6. Compare each Board shelf with at most three newest eligible ordinary threads. Check exact,
+   lower-bound and unavailable reply counts separately, including empty and unready shelves.
+   After membership or publication, require acknowledgement, current refresh and committed
+   rendering before focus returns to the supplying shelf. Preserve its cursor. A replaced
+   visitor, deleted target or pending command cannot complete another session’s visit.
+
+[Realm commands](../../services/kernel/src/community/README.md#realm-commands-and-reads) ·
+[Participation](../../services/kernel/src/community/README.md#realm-participation-and-following) ·
+[Protected ban](../../services/kernel/test/community/ban-protected-http.test.ts) ·
+[Independent grants](../../services/kernel/test/access/ban-precedence-outcomes.test.ts) ·
+[Subject discussion](../../services/kernel/test/content/realm-subject-discussion.test.ts) ·
+[Served Realms](../../apps/web/tests/native/native-realms-spaces.host.test.ts)
+
+## Home and discovery
+
+Compare a guest and an owner on [Home](../feeds.md). Check one bounded mixed stream with
+public discovery, eligible recent activity from Following and the person’s Continue rows.
+Kinds, Realms and Contexts select candidates. The reader should not receive one section per
+source. Compare a recently followed item, an older one outside 30 days and more than 2,000
+activity references for a person. Follow the source link to its own history.
+
+Change tuning for a session and then save a separate preset. A preference cannot silently
+change a follow, rating or Library entry. Switch readers during a refresh. No private
+continuation, recommendation setting or summary can survive into the next reader’s cache.
+If current authority is unavailable, expose the dependency failure. Check discovery of
+public Collections, reviews and Realms separately under their [Search grants](search.md#scope).
+
+[Home application](../../services/kernel/test/content/feed-application.test.ts) ·
+[Installed composition](../../services/kernel/test/content/feed-composition.test.ts) ·
+[Following retention](../../services/kernel/test/content/feed-retention.test.ts) ·
+[Served following](../../apps/web/tests/native/realm-following-feed.host.test.ts)
+
+## Ratings and reviews
+
+Use the [controlled population](../../specs/fixtures/content-user-cases.json) with real
+authenticated voters, published questions and independent controllers. Keep the standard
+question, Work, Global population and observation time fixed while varying one condition.
+A private answer can contribute anonymously to an eligible average. Quoting it in a review
+is a separate public choice.
+
+### Compare what the numbers mean
+
+| Change | What the reader can verify |
+| --- | --- |
+| Answer the standard Work question | The author can reread their own answer in **My ratings**. Try zero, change it and clear it. Five stored votes of 8 on a 0–20 scale give a display mean of 4 on a 0–10 scale with half-point steps. A cleared vote no longer counts. |
+| Supply a real prior | Cast 50 prior votes at 12 stored units across ten other works. For the five votes at 8, the published Bayesian score lies strictly between 4 and 6. It is distinct from the displayed mean. Without a published active prior an otherwise ready figure may have no score. |
+| Stop below threshold | With four eligible votes show the permitted count and no mean or score. Pause delivery of vote five, then suspend that voter and drain. No unpublished answer may invent a ready figure. A new eligible fifth vote makes the average available. A release also needs five votes, an episode or Character ten. |
+| Change Realm membership alone | Start with five votes at 8 and ten at 20. The 15 Global votes give a display mean of 8. Add the ten high voters to a protected Realm. Its authorized raw aggregate reports ten votes with mean 20 in stored units. The Global figure remains identical. |
+| Read without access | A guest or outsider requesting that protected population gets the neutral response below. No public response reveals its participation, identities, score or live update state. A concealed population supplies no evidence for a comparison. |
+| Change identity | After a merge preserve the original answers and resolve counted identity through the published mapping. Verify the hold, completion, receipt obligation, mapping digest, event and checkpoint independently. Repeat at 256, 1,024 and 4,096 unrelated items. |
+
+Read the Subject and the matching Search hit independently. Compare the same question ID,
+Global population, scale, count, state, mean and score. Distinguish `ready`,
+`insufficient_data` and `updating`. A pending first publication cannot supply a number.
+A previously ready figure may keep its published numbers while a replacement is pending.
+Check privacy after loss of eligibility and publication of the new figure. A provider statistic,
+an individual rating and a benchmark score cannot fill an absent public average.
+
+[Public figures](../../services/kernel/src/rating/README.md#public-figure) ·
+[Vote HTTP](../../services/kernel/test/rating/vote-http.test.ts) ·
+[Aggregate HTTP](../../services/kernel/test/rating/aggregate-http.test.ts) ·
+[Figure publication](../../services/kernel/test/rating/public-figure-http.test.ts) ·
+[Identity repair](../../services/kernel/test/rating/identity-repair-native.test.ts)
+
+### Publish a review
+
+1. Start from the exact Work. Verify the intended place, kind, target and current creation
+   authority before entering the editor. Try Global, a joined Realm and an unauthorized
+   destination. Keep the starting Subject for return. A successful write needs independent
+   acknowledgement, current list refresh and a committed page before restoring focus.
+2. Write one unscored review. For a second place choose **Show in review** and select the
+   current answer. Record its question, integer units and revision. Publication discloses
+   this quotation to readers even when the saved rating is private. A different reader
+   cannot retrieve the underlying private answer.
+3. Change the private score. Reopen the quoted revision. Only the author sees a permitted
+   current comparison. Use **Check current answer** to publish a replacement explicitly.
+   Omitting the citation choice preserves the previous selection. An empty selection removes
+   it. Test up to five distinct questions and loss of permission to read one of them.
+4. Exercise one live review per author, Subject and reviews Board. Resolve an existing review
+   without duplicating it. Deleting the opening frees the slot. Restoring after another live
+   review fills it must report conflict. A discussion Board cannot accept a review.
+5. On the other side of a real partition boundary, read five targeted reviews through every
+   two-item continuation. Check disjoint pages, exact exhaustion, retry and no duplicate
+   effects. Exclude a different Work, draft, private or taken-down Post and protected Realm
+   from unauthorized views. Compare the original body and licence across revisions, including
+   MIT and CC-BY-4.0 controls.
+
+[Review rules](../../services/kernel/src/content/README.md#reviews) ·
+[Lifecycle](../../services/kernel/test/content/review-native-lifecycle-http.test.ts) ·
+[Restore conflict](../../services/kernel/test/content/review-restore-conflict.test.ts) ·
+[Mounted review](../../apps/web/tests/native/book-review-journey.host.test.ts)
+
+### Check the native responses
+
+Use the [native binding](../../services/kernel/test/content/user-cases-driver.ts) and
+[declared cases](../../specs/content-user-cases-outcomes.test.ts). The driver can unwrap an
+envelope or present the returned array as items. It cannot synthesize a field, rescale the
+response, infer authority or derive readiness from missing numbers. Preserve the original
+HTTP problem and exact status. All paths below are relative to `/v1`.
+
+| Boundary | Required evidence |
+| --- | --- |
+| Own answer | `PUT` and `GET /subjects/{id}/ratings/{questionId}/vote` return 200 with units, revision and time. Only the caller’s vote is selectable. Anonymous reads get 401, no current vote gets 404 and a successful clear returns 204. |
+| Review and revision | `POST /threads` returns 201 with the Thread, `POST /threads/{id}/posts` returns 201 with the Post and `POST /posts/{id}/revisions` returns 200 with the Post. Bind the current revision on edit. Compare the current and exact revision GET independently. Unreadable versions remain 404. |
+| Subject reviews | `GET /subjects/{id}/threads` uses the exact place, review kind, limit and cursor. Preserve the returned threads, disclosed entry and native continuation. |
+| Public figure | `GET /subjects/{id}/figure` and the exact hit on `POST /subjects:search` supply the same `PublicFigure`. The ordinary Subject GET and its head validator remain separate. A score in an index alone cannot prove the figure reached the reader. |
+| Realm aggregate | `GET /subjects/{id}/ratings` with question and population returns the Subject, question and figures. In the protected control, guests and outsiders get 200 with one figure containing the requested population, count zero and `freshness: { asOf: null, updating: false }` only. No histogram, mean, remaining value or score. |
+| Eligibility change | `POST /realms/{realmId}/members` returns a workflow on 202. `POST /accounts/{accountId}:suspend` needs platform authority and returns the suspension on 200. Wait for actual membership and eligibility effects before comparing the resulting populations. |
+
+[Rating HTTP](../../services/kernel/src/rating/README.md#http) ·
+[Search hit](../../services/kernel/src/search/http/catalogue.ts) ·
+[API contract](../../contracts/openapi.json)
+
+## Moderation, reports, appeals
+
+Create a report on a specific reply. Keep a second revision of that reply, a different
+Post, the Thread and another Realm as controls. Use a reporter, author, deciding moderator,
+independent reviewer, unrelated reader and guest.
+
+1. Capture the exact target, revision, reason and submitted evidence. A report alone changes
+   no visibility. For an anonymous report require the trusted Turnstile result and a UUIDv4
+   possession key. Reject a caller’s verification flag or malformed key before effects.
+   Retry a lost acknowledgement with identical inputs. Different evidence must conflict.
+   Current target eligibility precedes returning a previous receipt.
+2. Inspect **My reports** after the response is lost. Check only this reporter’s history.
+   A retained evidence receipt can outlive the public target. Exercise pending, actioned,
+   dismissed and withdrawn states. A report receives at most one outcome and outcome notice.
+   A later appeal can change the item while preserving that recorded outcome.
+3. Restrict one exact revision. Mark only matching reports submitted by decision time as actioned.
+   Other versions and whole-resource reports remain independent. Compare public restriction
+   with hard restriction for a reader holding a direct grant. A whole-target takedown checks
+   the current revision, records previous visibility and changes the target security revision
+   atomically with its effect. A stale moderator or revoked grant cannot reuse an old receipt.
+4. Open the mandatory decision notice as the author. Verify reason, time and deadline without
+   exposing reviewer identity. The decision remains readable independently of the removed
+   text. An unrelated reader receives 404. An appeal allows up to 2,000 characters once per
+   decision through 183 days inclusive. Overlong input and the first late attempt get 422.
+   Invalid input does not spend the opportunity. A second appeal gets 409.
+5. The original decider and an unauthorized reviewer get 403. A different authorized reviewer
+   can uphold or reverse. Check a concurrent resolution, lost response and exact retry. A
+   superseded decision or conflicting live review cannot silently restore a target. Reversal
+   restores only the saved eligible state. Private drafts, protected parents, independent
+   holds, erased text and separate revision restrictions remain protected.
+6. Check the reporter history, author decision, moderator directory, manual report queue,
+   exact case and appeal queue independently. Missing authority evidence keeps the moderator
+   directory unavailable. It cannot widen a manual queue. Only the owner responsible for
+   the sanction handles the appeal.
+
+For a [manuscript](../../services/kernel/src/content/manuscript-protection.md), report the
+published opening or released chapter. Match the digest, Book, revision and, for a chapter,
+publication, occurrence and optional language. A private working head cannot qualify.
+A newer draft leaves the reportable release intact. Check the effect of withdrawing the opening,
+a whole-document decision and an exact restriction across placements.
+
+[Anonymous reports](../../services/kernel/test/content/report-anonymous-proof-http.test.ts) ·
+[Reporter history](../../services/kernel/test/content/reporter-history-http.test.ts) ·
+[Moderation directory](../../services/kernel/test/content/moderation-directory-journey.test.ts) ·
+[Decision rules](../../services/kernel/src/content/README.md#appeals) ·
+[Appeal HTTP](../../services/kernel/test/content/appeals-http.test.ts)
+
+## Notices
+
+Pause delivery before a reply, mention and moderator decision. Use actual publication and
+decision events. Repeat after changing preferences or withdrawing access.
+
+- A nested reply reaches the parent Post’s author. A top-level reply reaches the opening
+  author. No self-notice. Only the first published revision mentions up to ten distinct
+  accounts in document order. Repeats consume no additional slots. Drafts and later edits
+  send no mentions. A reply takes priority over a mention in the same Post.
+- At send time check access, preference and recipient eligibility. A deleted or ineligible
+  recipient gets no Post notice. Decisions remain mandatory. A report resolution goes to
+  the reporter and an appeal result to the appellant. Replay creates no duplicate.
+- Page the current recipient’s Inbox newest first, with kind and unread filters. Revoke source
+  access after delivery and check for a withheld title, link and underlying text. Never grant
+  access through a notice. Return from a permitted source to the exact Inbox page.
+- Opening a notice leaves it unread. Check one explicit mark and a monotone seen position.
+  The displayed unread count stops at 100. On the latest unfiltered page, marking all covers
+  the newest displayed item and older ones. A concurrent newer arrival remains unread.
+  A filtered visit marks individual notices only.
+
+[Delivery rules](../../services/kernel/src/content/README.md#notifications) ·
+[Native notices and appeals](../../services/kernel/test/content/notification-outcomes.test.ts) ·
+[Inbox detail](../../apps/web/tests/inbox-notice-detail.test.tsx) ·
+[Preferences](../../apps/web/tests/notice-preference-recovery.test.ts)
 
 ## Conversation publication
 
-The [native journey](../conversations.md) spans draft authority, model identity, excerpt review,
-discovery, exact citation, continuation and withdrawal. Source cases cover
-[imports](../../packages/document/tests/conversation-import.test.ts),
-[private projections](../../packages/document/tests/conversation.test.ts),
-[agent permissions](../../packages/client/tests/conversation-agent.test.ts),
-[Kernel publication](../../services/kernel/test/content/knowledge-first-loop.test.ts),
-[Knowledge disclosure](../../services/kernel/test/content/knowledge-publication-preview.test.ts)
-and [saved items](../../services/kernel/test/content/favorites-http.test.ts).
-Composed publisher and independent reader acceptance remains specified red.
+Use an [existing exchange](../conversations.md) with two speakers, two direct answers to the
+same prompt, one reply addressed to a different participant, an omitted turn and one model
+mentioned only as a topic. The reader should be able to compare the answers without sending
+a message or invoking a model.
+
+1. Import one exchange privately. Check missing turns, unsupported attachments and missing model
+   metadata. Preserve a supplied model label without guessing a catalogue identity. Keep raw tool
+   payloads and hidden reasoning out. Opening an archive cannot fetch remote media or run
+   instructions in its text.
+2. Attach the actual declared model, snapshot and application to the answer they describe.
+   Switch models on the second answer. A valid reference checks visibility and Type. It cannot
+   authenticate an export or establish who generated the text. Distinguish an imported claim
+   from one declared by the publisher.
+3. Select a branch or excerpt. Inspect the exact native anonymous preview as another reader
+   would see it. Speaker and message IDs change. Private identities, omitted participants,
+   source metadata, attachments, logs and ancestry cannot escape. Model, topic, language and
+   prose may remain identifying. Redact a name in the text and preview again.
+4. Require confirmation of permission for every selected contribution. Publish with the
+   reviewed selection, digest and expected revision. A changed draft gets a fresh review
+   after 412. An uncertain response retries with the original key and bytes. A later save
+   affects the private draft alone.
+5. Discover the public excerpt from the chosen model through `generatedBy`. Compare `about`,
+   `participant` and `application` independently. Continue until the native cursor is null,
+   including past an empty visible window. Local transcript search reaches the intended turn.
+   **Compare answers** follows direct branches. A directed reply alone cannot add a branch.
+6. Cite the public ID, publication revision and message in Knowledge. Select up to 240 UTF-16
+   units in one visible paragraph and recheck the block, offsets and digest on return. An
+   unsupported selection links to the whole turn. Fork privately and verify that only the
+   visible parent chain was copied. A saved Favorite follows the current accessible publication.
+7. Replace the public selection, change anonymity, withdraw and republish. Exact old citations
+   cannot resolve to replacement text. Anonymity change or publication after withdrawal uses
+   a new public ID. Check source and account loss, old discovery entries, another account’s
+   isolation and an independent copy already forked. The command receipt and event contain
+   no transcript.
+
+Check [native limits](../conversations.md#kernel-contract) of 2 MiB, 2,000 messages, 128
+participants and 64 distinct Subjects. A draft list examines at most 33 entries and a Subject
+list at most 13 candidates. Keep publisher, independent reader and agent observations separate.
+The [Knowledge acceptance cases](../knowledge-workspaces-acceptance.md#first-release-scenarios)
+own the wider private notebook and publication journey.
+
+[Import](../../packages/document/tests/conversation-import.test.ts) ·
+[Projection](../../packages/document/tests/conversation.test.ts) ·
+[Agent permissions](../../packages/client/tests/conversation-agent.test.ts) ·
+[Publication](../../services/kernel/test/content/knowledge-first-loop.test.ts) ·
+[Citation](../../services/kernel/test/content/knowledge-publication-preview.test.ts) ·
+[Saved item](../../services/kernel/test/content/favorites-http.test.ts) ·
+[Branches](../../apps/web/tests/12-conversation-branches.test.tsx)
+
+## Connected journeys
+
+The [seeded Content walk](../../apps/web/scripts/seeded-content-walk.ts) identifies these 18
+rows. Record what each row actually observed. Some rows capture only a response or destination.
+Follow the linked cases for an independent reader, changed authority, interruption and durable
+effects. A successful response alone cannot establish those outcomes.
+
+| Walk row | Decisive check |
+| --- | --- |
+| `threads-and-boards` | Match the opening, Post and reply to the correct home and actors. |
+| `exact-revisions` | Read the original revision after a newer head exists. |
+| `board-paging` | Keep hot, active and newest windows ordered and disjoint. |
+| `container-disclosure` | A protected parent prevents disclosure of children and history. |
+| `late-revocation` | Recheck current access on detail and continued pages after withdrawal. |
+| `edit-history-return` | Return from a precise revision to the intended Post. |
+| `watches-and-reactions` | Check authorized subscription delivery and disclosed reaction state. |
+| `takedown-erasure` | Compare reversible withholding with permanent removal. |
+| `author-erasure` | Confirm terminal progress without deleting another author’s contribution. |
+| `media` | Verify reservation, uploader, processing, permitted bytes and revocation separately. |
+| `realms-and-spaces` | Check creator, visitor and member access before and after lifecycle changes. |
+| `ratings-and-reviews` | Compare the author’s vote, selected citation and independent published figure. |
+| `work-to-review` | Confirm exact Work, place, admitted destination, acknowledgement and return. |
+| `moderation-reports-appeals` | Trace a receipt to a decision and independent appeal. |
+| `notices` | Recheck send-time eligibility, inbox access and replay. |
+| `home-discovery` | Identify an eligible public source in the rendered stream. |
+| `independent-queues` | Keep report, moderator and reviewer populations distinct. |
+| `persona-matrix` | Contrast active, suspended, banned, protected and anonymous outcomes. |
+
+Use actual Auth, issuer-bound verification keys, Search, Kernel and the default worker.
+Wait for the identity bootstrap before creating the catalogue population. One past launch
+omitted the worker and left 4,096 homes outstanding. That observation describes setup.
+It supplies no diagnosis of the Semantic worker or result for any of the 18 journeys.
+Record blocked steps as unreached, preserve completed observations, distinguish setup time
+from measured row duration and retain the first failing step and slowest measured failure
+in private evidence. Keep account identifiers, session data and raw traces out of articles.
+
+The served sample includes a guest Thread in English at widths of 1,440 pixels in light mode
+and 390 in dark mode. Check Traditional Chinese at 1,280 in light mode and Japanese at 1,440
+in dark mode, plus a signed-in Subject composer and the author’s Inbox. Wait for issuer and page hydration and verify actual destinations. A visit to the
+discussion composer cannot certify a review submission. The [mounted review](../../apps/web/tests/native/book-review-journey.host.test.ts)
+and [Book reader](content/books.md) require independent observations.
+
+## Evidence and receiving
+
+Use the established wrappers. They bind the specifications to the implementation. Require
+actual responses, independent readback and complete case counts on the revision being
+evaluated. [Verification](../development/verification.md) distinguishes a demonstrated
+failure, registered driver, exposed route, successful user case and promotion. A declaration,
+fixture or generated client cannot establish the next stage.
+
+| Specification | Native entry |
+| --- | --- |
+| [Threads](../../specs/content-thread-outcomes.test.ts) | [Creation, revision, replay and rollback](../../services/kernel/test/content/thread-outcomes.test.ts) |
+| [Disclosure](../../specs/content-disclosure-outcomes.test.ts) | [Current reads, reports and deletion](../../services/kernel/test/content/disclosure-outcomes.test.ts) |
+| [Media](../../specs/content-media-outcomes.test.ts) | [Claims, derivatives and collection](../../services/kernel/test/content/media-outcomes.test.ts) |
+| [Community](../../specs/community-outcomes.test.ts) | [Realm membership, bans and publication](../../services/kernel/test/community/community-outcomes.test.ts) |
+| [Ratings and protected pages](../../specs/content-user-cases-outcomes.test.ts) | [Native user cases](../../services/kernel/test/content/user-cases-outcomes.test.ts) |
+| [Notifications](../../specs/content-notification-outcomes.test.ts) | [Delivery, decisions and appeals](../../services/kernel/test/content/notification-outcomes.test.ts) |
+
+- **People and authority.** Use ordinary grants, a separate decision reviewer and actual
+  membership changes. Check a banned member with independent authority, suspended credentials,
+  a protected outsider and valid controls. A previously valid bearer cannot keep writing
+  after suspension. Reissue credentials at the current authorization floor after recovery.
+  Current parent authority comes before every receipt lookup.
+- **Runtime.** Exercise the registered command, relay and durable effects with real Access,
+  clock, receipt keys, original pool and deadlines. Preserve native setup, causal sessions
+  and the default worker. Distinguish point results from projection convergence. A timing
+  barrier may hold a real request but cannot choose what is disclosed. On failure, drain
+  held operations and release only the owned resources.
+- **Bounded work.** At the owner’s three scales vary unrelated authors, Posts, earlier
+  revisions, reports, voter histories and media separately. Keep the selected item, page
+  and authorization depth fixed. Check physical rows, index keys, statements, blocks, bytes,
+  effects, retries and cleanup. Include partial final pages, one-item author pages, denied
+  reads and a later access loss. Preserve [Book-specific bounds](content/books.md#release-a-large-serial).
+- **Interrupted reads.** For uploader inventory, reports, moderation, Realm directories
+  and source statistics, expire the deadline before checkout and during the snapshot.
+  A late checkout issues no SQL. Discard unsettled work without queuing a late rollback.
+  Keep draft and source inventory progress unchanged until delivery and acknowledgement
+  finish in key order. A maintenance read without an active request has a fresh five-second
+  budget where the census owner specifies it.
+- **Installed consumers.** Compare clean and incremental official-client generation,
+  declarations, package resolution, named OpenAPI operations and installed callables.
+  Observe the installed Home and shelf readers, anonymous render and authenticated replacement.
+  A standalone list must retain independent navigation and reject an incompatible cursor.
+  A selection change retires its continuation. Keep preparation, activation and serving
+  evidence separate even when a route factory exists. Verify the mounted product and
+  promoted revision independently from package construction.
