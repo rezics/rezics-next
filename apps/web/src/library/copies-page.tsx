@@ -1,5 +1,5 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
-import { identityPeers } from './identity-peers';
 import { ResultEmptyState } from '../search/result-empty-state';
 import type { CoverRatio } from '@rezics/ui/cover';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';

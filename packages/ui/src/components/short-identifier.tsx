@@ -5,6 +5,30 @@ import { Button } from '../shadcn/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../shadcn/tooltip';
 import { cn } from '../utils';
 
+/** Compare only what a person can see together. Hidden IDs, revisions and private facts cannot break a tie. */
+export function identityPeers<T>(
+  items: readonly T[],
+  id: (item: T) => string,
+  visible: (item: T, index: number) => readonly (string | number | boolean | null | undefined)[],
+) {
+  const groups = new Map<string, string[]>();
+  const peers = new Map<string, readonly string[]>();
+  for (const [index, item] of items.entries()) {
+    const key = JSON.stringify(
+      visible(item, index).map((value) =>
+        typeof value === 'string' ? value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase() : value,
+      ),
+    );
+    const group = groups.get(key);
+    if (group) group.push(id(item));
+    else groups.set(key, [id(item)]);
+  }
+  for (const group of groups.values()) {
+    if (group.length > 1) for (const value of group) peers.set(value, group);
+  }
+  return peers;
+}
+
 /** Keep readable slugs intact. Only compare identities already disclosed together. */
 export function shortenIdentifier(value: string, peers: readonly string[] = []): string {
   if (value.length <= 16 || !/^[\w.:-]+$/.test(value)) return value;

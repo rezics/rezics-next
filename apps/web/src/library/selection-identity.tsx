@@ -1,6 +1,6 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
-import { identityPeers } from './identity-peers';
 import type { ShelfWorkContext } from './shelf-work-context/context';
 
 type Item = Readonly<{ subjectId: string; title: string; context?: ShelfWorkContext | null | undefined }>;

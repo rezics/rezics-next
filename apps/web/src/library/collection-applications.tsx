@@ -1,4 +1,4 @@
-import { identityPeers } from './identity-peers';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';

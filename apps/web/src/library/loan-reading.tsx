@@ -1,6 +1,6 @@
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { LibraryDisclosureSummary } from './disclosure-summary';
-import { identityPeers } from './identity-peers';
 import type { CopyItem } from './copies-read';
 import { HoldingDetails } from './loan-holding';
 import { displayLibraryTitle } from './title';
