@@ -216,7 +216,8 @@ test('a released work and labelled role become exact operands and a current type
   const roles = await searchConditionEntities('主', metadata.roleTargets.people, context, signal);
   expect(roles.map((item) => item.id)).toEqual([role, roleTwin]);
   expect(roles[0]!.title).toContain('主角');
-  expect(roles[0]!.title).not.toBe(roles[1]!.title);
+  expect(roles[0]!.title).not.toContain(role);
+  expect(roles[1]!.title).not.toContain(roleTwin);
   expect(calls[0]!.searchParams.getAll('language')).toEqual(['zh-Hant', 'ja']);
   expect(calls[0]!.searchParams.get('release')).toBe('current-release');
   let selection = editCharacterPersonSelection({ works: [], role: '' }, { kind: 'work', id: works[1]!.id });

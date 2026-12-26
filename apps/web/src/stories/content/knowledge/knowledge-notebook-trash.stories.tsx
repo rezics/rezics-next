@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { useMemo } from 'react';
 import {
   KnowledgeNotebookTrashPanel,
@@ -59,7 +65,12 @@ function NotebookTrash() {
     const root = createRootRoute({
       component: () => (
         <main className="mx-auto min-w-0 max-w-3xl px-4 py-6">
-          <KnowledgeNotebookTrashPanel binding="sample" notebookId={notebookId} locale={locale} operations={operations} />
+          <KnowledgeNotebookTrashPanel
+            binding="sample"
+            notebookId={notebookId}
+            locale={locale}
+            operations={operations}
+          />
         </main>
       ),
     });
@@ -96,8 +107,9 @@ export const ExactDocumentAfterRetry: StoryObj<typeof meta> = {
     await userEvent.keyboard('{Enter}');
     const links = await view.findAllByRole('link', { name: title });
     await expect(links).toHaveLength(2);
-    await expect(links[0]).toHaveAccessibleDescription(new RegExp(earlier));
-    await expect(links[1]).toHaveAccessibleDescription(new RegExp(later));
+    await expect(links[0]).toHaveAccessibleDescription(new RegExp(m.knowledge_lifecycle_expired({}, options)));
+    await expect(links[1]).not.toHaveAccessibleDescription(new RegExp(m.knowledge_lifecycle_expired({}, options)));
+    await expect(links[0]).toHaveAttribute('href', `/knowledge/notebooks/${notebookId}/documents/${earlier}`);
     await expect(links[1]).toHaveAttribute('href', `/knowledge/notebooks/${notebookId}/documents/${later}`);
     await expect(links[1]).toHaveFocus();
     await expect(view.getByText(m.knowledge_lifecycle_expired({}, options))).toBeVisible();

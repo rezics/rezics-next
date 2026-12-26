@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, StrictMode, useState } from 'react';
 import * as start from '../.storybook/react-start';
@@ -225,7 +226,7 @@ for (const destination of ['nested', 'same-parent', 'root'] as const)
       const before = f.requests.length;
       await view.click('Read current root');
       expect(f.requests).toHaveLength(before + 1);
-      expect(view.host.textContent).toContain(id(5));
+      expect(view.host.textContent).toContain(shortenIdentifier(id(5)));
       const editor = view.host.querySelector<HTMLAnchorElement>(
         `a[href="/knowledge/notebooks/${notebookId}/documents/${documentId}"]`,
       );

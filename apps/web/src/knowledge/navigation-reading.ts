@@ -1,3 +1,4 @@
+import { placementLabels } from './placement-labels';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { KnowledgeNavigationFrontier, KnowledgeNavigationReader } from './navigation-model';
 import type {
@@ -226,7 +227,13 @@ export class KnowledgeOutlineReading {
               notebookId: branch.frontier.request.notebookId,
               parentPlacementId: row.placementId,
             },
-            breadcrumbs: [...branch.frontier.breadcrumbs, { placementId: row.placementId, title: row.title }],
+            breadcrumbs: [
+              ...branch.frontier.breadcrumbs,
+              {
+                placementId: row.placementId,
+                title: placementLabels(branch.rows.map(({ placement }) => placement))(row),
+              },
+            ],
             structureRevisionId: branch.frontier.structureRevisionId!,
           },
           rows: [],

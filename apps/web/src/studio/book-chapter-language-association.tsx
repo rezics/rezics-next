@@ -1,3 +1,4 @@
+import { RevisionReference } from './version-reference';
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -185,7 +186,13 @@ function ChapterDraftVersions({
           />
           <h4>{m.knowledge_private_native_version({}, options)}</h4>
           <p>{inspection.head.title}</p>
-          <p>{m.studio_book_history_version_value({ revision: inspection.head.revisionId }, options)}</p>
+          <p>
+            <RevisionReference
+              message={m.studio_book_history_version_value}
+              value={inspection.head.revisionId}
+              locale={options.locale}
+            />
+          </p>
           {inspection.source.revisionId !== inspection.head.revisionId ? (
             <>
               <ExactVersionDetails exact={inspection.head} />
@@ -236,13 +243,17 @@ function ChapterDraftVersions({
                 <time className="studio-help" dateTime={updatedAt}>
                   {new Date(updatedAt).toLocaleString(locale)}
                 </time>
-                <p className="studio-help">
-                  {pinned && sameHostedTarget(pinned, { catalogueId, documentId: id, revisionId, sha256 })
-                    ? m.studio_book_pinned_version({ revision: revisionId }, options)
-                    : m.studio_book_history_version_value({ revision: revisionId }, options)}
-                </p>
+                {pinned && sameHostedTarget(pinned, { catalogueId, documentId: id, revisionId, sha256 }) ? (
+                  <p className="studio-help">{m.studio_book_history_pinned({}, options)}</p>
+                ) : null}
                 {!documentId && pinned?.documentId === id && pinned.revisionId !== revisionId ? (
-                  <p>{m.studio_book_pinned_version({ revision: pinned.revisionId }, options)}</p>
+                  <p>
+                    <RevisionReference
+                      message={m.studio_book_pinned_version}
+                      value={pinned.revisionId}
+                      locale={options.locale}
+                    />
+                  </p>
                 ) : null}
                 <ExactVersionDetails exact={{ catalogueId, documentId: id, revisionId, sha256 }} />
               </div>
@@ -333,7 +344,13 @@ function LanguageChangeSummary({ change }: { change: LanguageChange }) {
       {change.kind === 'bind-language' ? (
         <>
           <p>{change.title}</p>
-          <p>{m.studio_book_history_version_value({ revision: change.document.revisionId }, options)}</p>
+          <p>
+            <RevisionReference
+              message={m.studio_book_history_version_value}
+              value={change.document.revisionId}
+              locale={options.locale}
+            />
+          </p>
           <ExactVersionDetails exact={change.document} />
           {change.makeDefault ? <p>{m.studio_book_language_default({}, options)}</p> : null}
         </>
@@ -392,7 +409,10 @@ function DraftLanguageInspection({
     }
     void read().catch(() => {
       if (current())
-        setResult({ ok: false, error: { kind: 'unavailable', message: m.studio_workspace_unavailable({}, { locale }) } });
+        setResult({
+          ok: false,
+          error: { kind: 'unavailable', message: m.studio_workspace_unavailable({}, { locale }) },
+        });
     });
     return () => request.abort();
   }, [controller, catalogueId, revision, occurrenceId, owner, query, locale]);
@@ -442,9 +462,6 @@ function DraftLanguageInspection({
               <bdi>{item.language}</bdi> · {item.title}
             </Button>
             {item.isDefault ? <p>{releaseSelectionCopy[locale].defaultLanguage}</p> : null}
-            <p className="studio-help">
-              {m.studio_book_history_version_value({ revision: item.target.revisionId }, options)}
-            </p>
             <ExactVersionDetails exact={item.target} />
           </div>
         ))}
@@ -489,7 +506,13 @@ function DraftLanguageInspection({
             {m.studio_book_history_current_draft({}, options)} · <bdi>{selectedLanguage}</bdi>
           </h4>
           <p>{title}</p>
-          <p>{m.studio_book_history_version_value({ revision: target.revisionId }, options)}</p>
+          <p>
+            <RevisionReference
+              message={m.studio_book_history_version_value}
+              value={target.revisionId}
+              locale={options.locale}
+            />
+          </p>
           <ExactVersionDetails exact={target} />
         </div>
       ) : (
@@ -902,7 +925,13 @@ export function BookChapterLanguageAssociation({
             {m.studio_book_history_current_draft({}, options)} · <bdi>{observed.language}</bdi>
           </h4>
           <p>{observed.title}</p>
-          <p>{m.studio_book_pinned_version({ revision: observed.target.revisionId }, options)}</p>
+          <p>
+            <RevisionReference
+              message={m.studio_book_pinned_version}
+              value={observed.target.revisionId}
+              locale={options.locale}
+            />
+          </p>
           <ExactVersionDetails exact={observed.target} />
           {attachedPost ? permission : null}
           {pinned && choice !== 'browse' ? (
@@ -970,7 +999,11 @@ export function BookChapterLanguageAssociation({
           <p>{source.title}</p>
           {original ? (
             <p className="wrap-anywhere">
-              {m.studio_book_history_version_value({ revision: original.exact.revisionId }, options)}
+              <RevisionReference
+                message={m.studio_book_history_version_value}
+                value={original.exact.revisionId}
+                locale={options.locale}
+              />
             </p>
           ) : null}
           {original?.historical || (post && state.historical && sameExact(state.historical.exact, post.exact)) ? (
@@ -982,7 +1015,13 @@ export function BookChapterLanguageAssociation({
         </section>
       ) : retainedPost ? (
         <section className="studio-stack wrap-anywhere">
-          <p>{m.studio_book_history_version_value({ revision: retainedPost.revisionId }, options)}</p>
+          <p>
+            <RevisionReference
+              message={m.studio_book_history_version_value}
+              value={retainedPost.revisionId}
+              locale={options.locale}
+            />
+          </p>
           <ExactVersionDetails exact={retainedPost} />
         </section>
       ) : !choice && !availablePost && !attachedPost ? (

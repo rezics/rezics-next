@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -314,7 +315,7 @@ export const StructureChanged: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_place_here() }));
     const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
     await userEvent.click(review.getByText(m.knowledge_workspace_notebook_details()));
-    await expect(review.getByText(nextStructureRevisionId)).toBeVisible();
+    await expect(review.getByText(shortenIdentifier(nextStructureRevisionId))).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
   },

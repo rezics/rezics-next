@@ -416,7 +416,8 @@ export const AcknowledgedPublication: Story = {
     await userEvent.click(confirmation);
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_publish_article() }));
     const acknowledged = within(await canvas.findByRole('region', { name: m.studio_article_acknowledged() }));
-    await expect(acknowledged.getByRole('status')).toHaveTextContent(m.studio_account_published());
+    const article = within(acknowledged.getByRole('article', { name: 'A private opening' }));
+    await expect(article.getByRole('status')).toHaveTextContent(m.studio_account_published());
   },
 };
 
