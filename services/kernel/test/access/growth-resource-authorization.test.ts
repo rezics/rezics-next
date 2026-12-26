@@ -30,7 +30,7 @@ for (const axis of ['combined', 'grants', 'unrelated groups', 'history'] as cons
   for (const mode of ['stable tuple', 'creation'] as const) {
     const suffix = axis === 'combined' ? '' : ` [${axis}]`;
     test(
-      `${mode} authorization composes bounded actor proofs, authority validation and target execution` + suffix,
+      `${mode} authorization composes bounded actor proofs, authority validation and target execution${suffix}`,
       async () => {
         // Each path starts with the same population; prior runs must not flatten
         // the first growth step by leaving a larger authority index behind.
