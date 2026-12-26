@@ -2,7 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { EditionPublicationExample, editionId, fixedText, imageAlt, subjectId } from './edition-publication-fixtures';
+import {
+  EditionPublicationExample,
+  editionId,
+  fixedText,
+  imageAlt,
+  otherSubjectId,
+  subjectId,
+} from './edition-publication-fixtures';
+import { openResourceDetails } from '../../support/resource-details';
+import { closeEditionDetails } from './close-edition-details';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
@@ -15,6 +24,30 @@ const meta = {
 } satisfies Meta<typeof EditionPublicationExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const SameTitle: Story = {
+  name: 'Choose between two works with the same name',
+  args: { state: 'namesakes' },
+  tags: ['interaction'],
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const field = await canvas.findByRole('combobox', { name: m.edition_publication_subject() });
+    await userEvent.click(field);
+    const options = await within(canvasElement.ownerDocument.body).findAllByRole('option', { name: /夜の航路/ });
+    await expect(options).toHaveLength(2);
+    await expect(options[0]!.textContent).not.toBe(options[1]!.textContent);
+    const selected = options[1]!.textContent!;
+    await userEvent.click(options[1]!);
+    await expect(field).toHaveTextContent(selected);
+    await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_create() }));
+    const confirmation = await canvas.findByRole('checkbox');
+    await expect(confirmation).toHaveAccessibleName(expect.stringContaining(selected));
+    const draft = canvas.getByRole('region', { name: m.edition_publication_draft_heading() });
+    const details = await openResourceDetails(draft, m.edition_identity_details());
+    await expect(details.getByText(otherSubjectId)).toBeVisible();
+    await closeEditionDetails(canvasElement, m.edition_identity_details());
+  },
+};
 
 export const Selection: Story = {
   tags: ['interaction'],
