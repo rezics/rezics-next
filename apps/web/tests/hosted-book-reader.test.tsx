@@ -1576,7 +1576,7 @@ test('the default production route reads native contents and exact chapters, the
       expect(anchor).toBeDefined();
       return anchor!;
     };
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
     await click(button(m.book_reader_more()));
@@ -1589,7 +1589,7 @@ test('the default production route reads native contents and exact chapters, the
     expect(new URL(chapterLink.href).searchParams.get('workReturn')).toBe(workReturn);
     await click(chapterLink);
     await waitForChapter('The keeper opened the eastern shutters.');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
     await waitForHeadingFocus();
     const beforeBack = sourceReads.length;
@@ -1616,7 +1616,7 @@ test('the default production route reads native contents and exact chapters, the
       selection: (await book.chapter(true)).selection,
     });
     expect(document.activeElement?.getAttribute('aria-current')).toBe('location');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(hostReads).toHaveLength(sourceReads.length - 4); // Branch reads never replace route admission.
     expect(pointReads).toHaveLength(hostReads.length);
     expect(

@@ -1417,6 +1417,7 @@
   "book_filter_remove_genre": "Genrefilter {position} entfernen",
   "book_filter_remove_tag": "Schlagwortfilter {position} entfernen",
   "book_filter_reset_view": "Filter und Tabs zurücksetzen",
+  "book_reader_back_to_edition": "Zurück zur Ausgabe",
   "book_reader_bookmark_saved": "Lesezeichen „{name}“ gespeichert",
   "book_reader_bookmark_uncertain": "Die Änderung am Lesezeichen „{name}“ ist noch nicht bestätigt.",
   "book_reader_bookmark_unconfirmed": "Wir konnten für diese Textstelle kein Lesezeichen mit diesem Namen bestätigen. Prüfe die Liste, bevor du es erneut versuchst.",
