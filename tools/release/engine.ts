@@ -1,4 +1,4 @@
-// Shared artifact mechanics. Entrypoints supply the environment and admissible builds.
+// The hosted release engine verifies both the workflow and the selected artifact.
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -30,7 +30,17 @@ function download(p: Profile, name: Target, id: string, dir: string) {
     job.run_attempt < 1
   )
     throw Error('Expected a completed product build from an approved branch');
-  p.checkBuild(job.head_branch, job.head_sha);
+  if (p.environment === 'production') {
+    if (job.head_branch !== 'main') throw Error('Production requires a main build');
+    const comparison = run([
+      'gh',
+      'api',
+      'repos/' + repository + '/compare/' + job.head_sha + '...main',
+      '--jq',
+      '.status',
+    ]);
+    if (comparison !== 'identical' && comparison !== 'ahead') throw Error('Candidate has not landed on main');
+  }
   run([
     'gh',
     'run',
@@ -196,8 +206,8 @@ export type Operation = 'migrate' | 'status' | 'plan' | 'deploy' | 'rollback';
 // The caller owns the environment lock for the entire transaction.
 export async function execute(p: Profile, action: Operation, name?: Target, id?: string) {
   if (!['status', 'plan', 'migrate', 'deploy', 'rollback'].includes(action)) throw Error('Unknown release action');
-  if (p.environment === 'production' && (!p.dockerHost || !p.workerZone || !p.invokeCF))
-    throw Error('Use the private rezics/ops production operator');
+  if (p.environment === 'production' && !p.dockerHost?.startsWith('unix:///'))
+    throw Error('Missing production Docker transport');
   if (action === 'migrate' && (!name || !migrationTargets.includes(name))) throw Error('Unsupported migration target');
   const dir = mkdtempSync(join(p.root, 'prepare-'));
   try {

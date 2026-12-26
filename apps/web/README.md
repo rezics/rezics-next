@@ -409,7 +409,7 @@ Generation retries a Lix timeout twice in a new process.
 
 Test runs through `scripts/isolated.ts` or `check.ts` create `.dev.vars` from the committed development values in `.dev.vars.example` when it is absent, leaving existing local configuration untouched.
 
-Publish the qualified Web artifact through [production operations](https://github.com/rezics/ops/blob/main/docs/deployment.md).
+Publish the qualified Web artifact through [the hosted release tool](../../tools/release/README.md).
 
 Set the `TURNSTILE_SITE_KEY` text binding to the public Turnstile site key for the site's hostname.
 Thread and post reports work for signed-in and anonymous readers. The explicit Turnstile script loads once per

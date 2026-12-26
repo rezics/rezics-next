@@ -1,5 +1,6 @@
 # Temporary files at any depth, including workspace-local .temp directories.
 .temp/
+.secrets/
 .codex-attachments/
 node_modules/
 *.bun-check.tsbuildinfo

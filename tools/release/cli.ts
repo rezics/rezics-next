@@ -1,23 +1,29 @@
+import { mkdtempSync, rmSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { spawnSync } from 'node:child_process';
 import { initialize } from './init.ts';
 import { applications, applicationUsage } from './application.ts';
 import { products, type Product } from '../../packages/updater/src/index.ts';
-import { names, target } from './catalogue.ts';
+import { migrationTargets, names, target } from './catalogue.ts';
 import { profile, repository, run } from './runtime.ts';
 import { execute, workflow, type Operation } from './engine.ts';
+import { acquireLock, productionRoot, requirePublishedTool, withDocker } from './operator.ts';
+import { updates } from './updates.ts';
 
-const usage = `bun run release init [--domain staging.rezics.com]
-bun run release migrate <account-api|platform|main-api|main-worker> <run-id>
+const usage = `bun run release init [--domain staging.rezics.com] [--env staging|production]
+bun run release migrate <account-api|platform|main-api|main-worker> <run-id> [--env staging|production]
 bun run release build <component> [--ref main|dev]
-bun run release status
-bun run release plan <component> <run-id>
-bun run release deploy <component> <run-id>
-bun run release rollback <component>
+bun run release status [--env staging|production]
+bun run release plan <component> <run-id> [--env staging|production]
+bun run release deploy <component> <run-id> [--env staging|production]
+bun run release rollback <component> [--env staging|production]
 
-Hosted commands operate on staging only. Production and channel publication belong to rezics/ops.
+Hosted commands default to staging. Production accepts successful main builds only.
 Components: ${names.join(', ')}
+
+bun run release plan updates <output> --env production
+bun run release deploy updates <output> <sha256> --env production
+bun run release rollback updates <version-id> --env production
 
 ${applicationUsage}`;
 const options = {
@@ -31,12 +37,12 @@ async function main() {
   process.umask(0o077);
   if (products.includes(process.argv[3] as Product)) return applications(process.argv.slice(2));
   const { values, positionals } = parseArgs({ options, allowPositionals: true, args: process.argv.slice(2) });
-  const [action, component, id] = positionals;
+  const [action, component, id, digest] = positionals;
   if (!action || values.help) return console.log(usage);
-  if (action !== 'init' && values.domain) throw Error(usage);
+  if (action !== 'init' && values.domain !== undefined) throw Error(usage);
   if (action === 'build') {
     const ref = values.ref ?? 'main';
-    if (positionals.length !== 2 || !['main', 'dev'].includes(ref) || values.env) throw Error(usage);
+    if (positionals.length !== 2 || !['main', 'dev'].includes(ref) || values.env !== undefined) throw Error(usage);
     run(
       ['gh', 'workflow', 'run', workflow, '--repo', repository, '--ref', ref, '-f', 'component=' + target(component!)],
       undefined,
@@ -44,40 +50,60 @@ async function main() {
     );
     return;
   }
-  if (values.env !== undefined && values.env !== 'staging')
-    throw Error('Use rezics/ops for production. This CLI manages staging only.');
-  const environment = 'staging';
+  const environment = values.env ?? 'staging';
+  const production = environment === 'production';
+  if (values.ref !== undefined || (!production && environment !== 'staging')) throw Error(usage);
+  if (component === 'updates') {
+    if (
+      !production ||
+      !id ||
+      !['plan', 'deploy', 'rollback'].includes(action) ||
+      positionals.length !== (action === 'deploy' ? 4 : 3) ||
+      (action === 'deploy' && !/^sha256:[a-f0-9]{64}$/.test(digest!))
+    )
+      throw Error(usage);
+    const root = productionRoot();
+    if (!acquireLock(root, true)) return;
+    if (action !== 'plan') requirePublishedTool();
+    const dir = mkdtempSync(join(root, 'prepare-'));
+    try {
+      await updates(action, id, dir, digest);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    return;
+  }
   if (
-    values.ref ||
     !['init', 'migrate', 'plan', 'deploy', 'rollback', 'status'].includes(action) ||
-    positionals.length !== (action === 'status' || action === 'init' ? 1 : action === 'rollback' ? 2 : 3)
+    positionals.length !== (action === 'status' || action === 'init' ? 1 : action === 'rollback' ? 2 : 3) ||
+    (id !== undefined && !/^[1-9][0-9]{0,19}$/.test(id))
   )
     throw Error(usage);
   const name = component ? target(component) : undefined;
-  const root = resolve(
-    process.env.REZICS_RELEASE_HOME ?? join(import.meta.dir, '../../.temp/.vault/releases'),
-    environment,
-  );
-  if (action === 'init') return initialize(root, environment, values.domain ?? 'staging.rezics.com');
-  const p = profile(environment, root, () => {
-    /* Staging accepts both approved build branches. */
-  });
-  if (p.context === 'rezics-production') throw Error('Use a dedicated staging context');
-  // One operator host. The OS releases the environment lock even on an interrupted process.
-  if (process.env.REZICS_RELEASE_LOCK !== root) {
-    const result = spawnSync(
-      'flock',
-      ['--nonblock', join(root, 'release.lock'), process.execPath, import.meta.path, ...process.argv.slice(2)],
-      { stdio: 'inherit', env: { ...process.env, REZICS_RELEASE_LOCK: root } },
+  if (action === 'migrate' && (!name || !migrationTargets.includes(name))) throw Error('Unsupported migration target');
+  const root = production
+    ? productionRoot()
+    : resolve(process.env.REZICS_RELEASE_HOME ?? join(import.meta.dir, '../../.temp/.vault/releases'), 'staging');
+  if (action === 'init') {
+    if (production) requirePublishedTool();
+    return initialize(
+      root,
+      environment,
+      values.domain ?? (production ? 'rezics.com' : 'staging.rezics.com'),
+      production ? 'rezics-production' : 'default',
     );
-    if (result.error) throw result.error;
-    process.exitCode = result.status ?? 1;
-    return;
+  }
+  if (!acquireLock(root, production)) return;
+  const p = profile(environment, root);
+  if (production) {
+    if (action !== 'status' && action !== 'plan') requirePublishedTool();
+    return withDocker(root, (dockerHost) => execute({ ...p, dockerHost }, action as Operation, name, id));
   }
   await execute(p, action as Operation, name, id);
 }
+
 if (import.meta.main)
   main().catch((error) => {
-    console.error(error.message);
+    console.error(error instanceof SyntaxError ? 'Invalid release configuration' : error.message);
     process.exitCode = 1;
   });

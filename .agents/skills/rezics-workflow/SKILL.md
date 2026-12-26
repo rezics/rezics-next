@@ -5,10 +5,13 @@ description: Use when designing a REZICS feature, adopting a Goal, assigning acc
 
 # REZICS workflow
 
-- For production, switch to [rezics/ops](https://github.com/rezics/ops), read its AGENTS.md and follow
-  [rezics-ops](https://github.com/rezics/ops/blob/main/.agents/skills/rezics-ops/SKILL.md). Locate it from the primary
-  checkout or clone the private repository. Do not fall back to a product command or direct host access.
-  This repository owns artifact builds, staging and the development Storybook.
+- Use [hosted releases](../../../tools/release/README.md) for product status, staging, deployment, schema
+  jobs and rollback. Use [application releases](../../../tools/release/applications.md) for Browser, Vault
+  and the update Worker. Use [static Worker releases](../../../docs/development/README.md#static-worker-releases)
+  for Handbook and Storybook. Follow [restore admission](../../../docs/development/database-restore.md) before
+  returning a restored database to service.
+- For host changes, network administration, mail, shared services, backups or physical restores, follow
+  [rezics/ops](https://github.com/rezics/ops/blob/main/AGENTS.md). A product release needs no ops checkout.
 
 - For visible journeys use [frontend design](../rezics-frontend-design/SKILL.md).
 - Define behaviour in the owner document. [Feature design](../../../docs/development/feature-design.md)
