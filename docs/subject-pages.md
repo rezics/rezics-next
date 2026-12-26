@@ -99,12 +99,18 @@ Releasing the press never submits a choice. The status menu also links directly 
 [management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
-On a global work with Library states, show a compact sample of
-[public statuses from people the visitor follows](library-and-collections.md#public-statuses-from-people-you-follow)
-near the work's status and facts. Pair each linked name with that person's own status on this Subject.
-Back returns to the name if still admitted, or to the remaining group. Omit the group for visitors who are
-signed out, unsupported profiles and unavailable or empty reads. Keep the selection out of the public page
-response. A public total would require a separately disclosed aggregate for the exact Subject and population.
+On a global work with Library states, place the two [public status counts](library-and-collections.md#public-statuses-on-a-work)
+after the publication and details links, or directly below a game's gallery. Keep them side by side.
+Show up to three overlapping account portraits per group, above the count on narrow screens. A visitor
+can open either group and page through the public profiles. Each person has a linked name, their own
+status on this exact Subject and a Follow action when the account has an available target.
+
+For signed-in visitors, show followed people first in the preview. **Following** narrows the open list
+and keeps the public total. The first filtered page also offers a separate sample of
+[other public statuses from people you follow](library-and-collections.md#public-statuses-from-people-you-follow).
+If both counts are zero, show only that sample when available. Keep the selection, identities and cursor
+out of shared page responses and addresses. Back from a profile rereads the same window and returns to
+the name when available. Closing the list returns to the group. Omit an unavailable preview.
 
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right
@@ -120,7 +126,7 @@ response. A public total would require a separately disclosed aggregate for the 
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
 - **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
   and publication facts in the narrow left column. Pair Library state with progress above Collections.
-  Put the mixed gallery on the right, with playing and wish-list counts in one strip directly beneath it.
+  Put the mixed gallery on the right, with playing and want-to-play counts in one strip directly beneath it.
   Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
   review in the shared community section. Below the tabs, preview the contents and show the long introduction
   with platform, language and player facts on the right. Contents owns Play, Buy and Download.
