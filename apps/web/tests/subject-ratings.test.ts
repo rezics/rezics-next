@@ -421,7 +421,7 @@ test('five supplied comparisons mount initially and local reveal/collapse mounts
   }
 });
 
-test('a vote write quotes its command key and treats 503 atomic_guard_unavailable as an exact retry', async () => {
+test('a vote write quotes its key and leaves lost replies unresolved even when the current answer matches', async () => {
   const calls: { method: string; headers: Record<string, string>; body?: unknown }[] = [];
   const key = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
   const voteClient = (status: number, error?: { code: string; retryable: boolean }) =>
@@ -429,6 +429,12 @@ test('a vote write quotes its command key and treats 503 atomic_guard_unavailabl
       subjects: () => ({
         ratings: () => ({
           vote: {
+            get: async (options: { headers: Record<string, string> }) => {
+              calls.push({ method: 'GET', headers: options.headers });
+              return status === 0
+                ? { status: 404 }
+                : { status: 200, data: { units: 8, audience: 'private', revision: 2 } };
+            },
             put: async (body: unknown, options: { headers: Record<string, string> }) => {
               calls.push({ method: 'PUT', headers: options.headers, body });
               return {
@@ -439,6 +445,7 @@ test('a vote write quotes its command key and treats 503 atomic_guard_unavailabl
             },
             delete: async (_: unknown, options: { headers: Record<string, string> }) => {
               calls.push({ method: 'DELETE', headers: options.headers });
+              if (status === 0) throw new TypeError('Response lost');
               return { status, error };
             },
           },
@@ -464,6 +471,15 @@ test('a vote write quotes its command key and treats 503 atomic_guard_unavailabl
     }),
   ).toBe('uncertain');
   expect(
+    await writeRatingVote(voteClient(0), {
+      subjectId,
+      questionId: QUESTION,
+      authorization: 'Bearer reader',
+      units: null,
+      idempotencyKey: key,
+    }),
+  ).toBe('uncertain');
+  expect(
     await writeRatingVote(voteClient(409, { code: 'vote_review_stale', retryable: false }), {
       subjectId,
       questionId: QUESTION,
@@ -475,6 +491,7 @@ test('a vote write quotes its command key and treats 503 atomic_guard_unavailabl
   expect(calls.map(({ method, headers }) => [method, headers['idempotency-key']])).toEqual([
     ['PUT', '"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"'],
     ['PUT', '"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"'],
+    ['DELETE', '"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"'],
     ['DELETE', '"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"'],
   ]);
 });

@@ -66,10 +66,10 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 
 Decision: lead each row with its supplied Subject identity and exact original question, show the question’s display score including
 zero, and keep saved visibility and time together. Mark retired and read-only answers before opening the editor.
-Keep unsaved edits separate from the saved score. Repeat the work, question and saved value inside clear
-confirmation so a narrow screen does not hide the affected answer. Show the scale once and
-place original identifiers in a dialog opened from More in the editor. Selection mounts a fresh editor, so confirmation never moves to another
-pair. Show order guidance below populated pages with a frontier. Reviewing the selected answer again
+Keep unsaved edits separate from the saved score. Repeat the work, question, saved value and audience
+inside clear confirmation. Show the range and step beside the score input. Outside editing, keep them in
+the original answer details alongside the original pair. Selection mounts a fresh editor, so confirmation
+never moves to another pair. Show order guidance below populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries
 remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.
@@ -78,7 +78,12 @@ Selected work answers also show their vote revision and score in the original an
 Only the admitted private answer supplies this value. Neither a draft nor a review link supplies a historical
 score or scale. Exact readback outside the question scale, older than the displayed vote or inconsistent with
 the same revision follows the unavailable path. Pending, failed and missing reads omit the comparison.
-A current read during an uncertain command can supply a comparison without acknowledging the command.
+A current read during an uncertain command can supply a comparison only if it describes the displayed answer.
+
+My ratings and the work editor share the [rating recovery panel](../answer-recovery.tsx). Show the attempted
+score and audience from the original command, or the clear request. Put checking the current rating first.
+A separate observation has its own value and audience. Keep the original retry available even when the
+observed score matches. Acknowledged writes with unavailable readback offer only a new check.
 
 Inspect describes the exact work, question and current value to assistive technology. Editing focuses the
 score field. The standard answer uses 0–10 and half-point steps in the list, editor, verification and clear confirmation.

@@ -12,8 +12,8 @@ import type { SubjectPersonalLease, SubjectRatingWriteOperation } from '../src/f
 import type { RatingControlState } from '../src/features/pages/rating-control';
 
 const { GLOBAL, QUESTION, preparedRatingReader, readOwnRating } = await import('../src/features/pages/subject-ratings');
-const { applyOptimisticRatingChange, RatingControlView, RatingRecoveryView } =
-  await import('../src/features/pages/rating-control');
+const { applyOptimisticRatingChange, RatingControlView } = await import('../src/features/pages/rating-control');
+const { RatingRecoveryView } = await import('../src/ratings/answer-recovery');
 const { RatingsSection, RatingsContext, RatingControlContext } =
   await import('../src/features/pages/subject-ratings-view');
 const { WorkRatings } = await import('../src/features/pages/work-ratings');
@@ -406,12 +406,10 @@ test('matching current readback keeps original-command recovery separate from or
   );
   const actions = [...fragment(html).querySelectorAll('button')];
   expect(actions).toHaveLength(2);
-  expect(new Set(actions.map((button) => button.textContent))).toEqual(
-    new Set([
-      m.subject_rating_control_retry_save({}, { locale: 'en' }),
-      m.subject_rating_control_read_current({}, { locale: 'en' }),
-    ]),
-  );
+  expect(actions.map((button) => button.textContent)).toEqual([
+    m.subject_rating_control_read_current({}, { locale: 'en' }),
+    m.subject_rating_control_retry_save({}, { locale: 'en' }),
+  ]);
   expect(html).toContain(m.subject_rating_control_uncertain({}, { locale: 'en' }));
   expect(html).toContain(m.subject_rating_control_read_separate({}, { locale: 'en' }));
 });

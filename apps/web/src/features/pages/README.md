@@ -120,8 +120,9 @@ The [personal reader](subject-personal-reader.tsx) owns the private answer and i
 unavailable answer from the current reader offers a retry on the work. Retry refetches that observation once,
 independently of public sources and preferences. Withdrawal of `rating.vote_get` retires the lease and the
 retry. A missing session or denied read never offers it. An uncertain write keeps its separate recovery.
-Original intent, sender,
-key and CSRF stay captured; even matching current readback does not confirm delivery. Source, reader, credential,
+Keep the original intent, sender, key and CSRF together. A failed write never triggers a GET to infer delivery.
+The shared [rating recovery panel](../../ratings/answer-recovery.tsx) separates a deliberate check of the current
+rating from resending the original save or clear. Even a matching read cannot confirm delivery. Source, reader, credential,
 exposure and locale retirement keep their existing authority; question/scale changes never rewrite original intent.
 The [rating-control tests](../../../tests/rating-control.test.ts) assert visible availability and independent public
 figures while retaining native zero/null assertions. The [form-identity regression](../../../tests/rating-control-form-identity.test.tsx)
