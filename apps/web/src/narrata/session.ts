@@ -380,6 +380,22 @@ export class GamebookSession {
       acknowledged = true;
       this.pending = undefined;
       if (this.disposed) return false;
+      // A tab can reopen after the server committed its transfer but before the response arrived.
+      // An exact receipt for the head we just read needs no second import or conflict prompt.
+      if (
+        retry &&
+        change.kind === 'import' &&
+        generation === input.generation &&
+        revision === input.expectedRevision + 1 &&
+        page.generation === generation &&
+        page.revision === revision &&
+        page.count === origin.timeline.page.count &&
+        page.cursor === origin.timeline.page.cursor
+      ) {
+        const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
+        this.show({ reading: await readStop(timeline, read, preference, this.mode === 'play') });
+        return !this.disposed;
+      }
       if (
         !expected ||
         page.revision !== revision + 1 ||
@@ -394,6 +410,11 @@ export class GamebookSession {
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
+      if (kind === 'denied' && (acknowledged || this.pending)) {
+        this.pending = undefined;
+        this.show({ problem: kind, refresh: true });
+        return false;
+      }
       if (kind !== 'uncertain') this.pending = undefined;
       if (kind === 'conflict' && !this.disposed) {
         try {

@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
 import { useSession } from '../session/query';
 import type { ReaderScope } from './contract';
 import { narrataReaderClient, type Viewer } from './reader-client';
@@ -47,9 +48,15 @@ export function BrowserSession({ scope, children, contents = false }: Props) {
 function Mounted({ scope, viewer, contents, children }: Props & { viewer: Viewer | undefined }) {
   const [initial] = useState(() => ({ scope, viewer, contents }));
   const [controller, setController] = useState<GamebookSession>();
+  const [denied, setDenied] = useState(false);
   useEffect(() => {
     const lifetime = new AbortController();
-    const source = narrataReaderClient(initial.scope, initial.viewer, lifetime.signal);
+    const source = narrataReaderClient(initial.scope, initial.viewer, lifetime.signal, () => {
+      if (lifetime.signal.aborted) return;
+      session.dispose();
+      lifetime.abort();
+      setDenied(true);
+    });
     const session = new GamebookSession(
       initial.scope,
       withTrial(source, initial.scope, initial.viewer?.subject),
@@ -62,5 +69,16 @@ function Mounted({ scope, viewer, contents, children }: Props & { viewer: Viewer
       lifetime.abort();
     };
   }, [initial]);
+  if (denied) {
+    const copy = narrataReaderCopy(scope.locale);
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3">
+        <span>{copy.denied}</span>
+        <Button type="button" variant="outline" className="ui-control" onClick={() => window.location.reload()}>
+          {copy.reload}
+        </Button>
+      </div>
+    );
+  }
   return controller ? children(controller) : <p role="status">{narrataReaderCopy(scope.locale).loading}</p>;
 }

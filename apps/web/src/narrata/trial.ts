@@ -1,13 +1,31 @@
 import { firstOnPage, isGuestRoute, reviseStory, saveLimits, type GuestRoute, type SavePage } from '@rezics/narrata';
 import * as v from 'valibot';
-import { ReaderFailure, saveRequest, type Edition, type GamebookSource, type TrialOffer } from './contract';
+import {
+  ReaderFailure,
+  saveRequest,
+  type Edition,
+  type GamebookSource,
+  type SaveRequest,
+  type TrialOffer,
+} from './contract';
 
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const serial = v.pipe(v.number(), v.integer(), v.minValue(0));
 const record = v.strictObject({
-  revision: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  id: v.pipe(v.string(), v.uuid()),
+  revision: serial,
   route: v.custom<GuestRoute>(isGuestRoute),
-  pending: v.optional(saveRequest),
+  // Keep the route only once. The receipt key and original preconditions reproduce the exact command.
+  pending: v.optional(
+    v.strictObject({
+      key: v.pipe(v.string(), v.uuid()),
+      generation: serial,
+      expectedRevision: serial,
+      language: v.optional(v.string()),
+    }),
+  ),
 });
+type Trial = v.InferOutput<typeof record>;
 
 function tab(): StoragePort | undefined {
   try {
@@ -17,43 +35,53 @@ function tab(): StoragePort | undefined {
   }
 }
 
-function load(storage: StoragePort, key: string) {
+function load(storage: StoragePort, key: string): Trial[] {
   const raw = storage.getItem(key);
-  if (!raw) return;
+  if (!raw) return [];
   try {
-    const parsed = v.safeParse(record, JSON.parse(raw));
+    const parsed = v.safeParse(v.array(record), JSON.parse(raw));
     if (parsed.success) return parsed.output;
   } catch {
     // Invalid local data grants neither a choice nor access to a chapter.
   }
+  return [];
+}
+
+function store(storage: StoragePort, key: string, trials: Trial[]) {
+  if (trials.length) storage.setItem(key, JSON.stringify(trials));
+  else storage.removeItem(key);
 }
 
 function guest(source: GamebookSource, storage: StoragePort | undefined, key: string): GamebookSource {
   const { anchorKey, chapter, program, languages } = source;
-  let revision = 0;
-  let route: GuestRoute = { cursor: 0, visits: [] };
+  let current: Trial = { id: crypto.randomUUID(), revision: 0, route: { cursor: 0, visits: [] } };
   if (storage) {
     try {
-      const current = load(storage, key);
-      if (current) ({ revision, route } = current);
+      const [saved] = load(storage, key);
+      if (saved) current = saved;
       else {
         // An empty or quota-restricted tab may support reads but reject the very first write.
         if (anchorKey) storage.removeItem(anchorKey);
-        storage.setItem(key, JSON.stringify({ revision, route }));
+        store(storage, key, [current]);
       }
     } catch {
       storage = undefined;
     }
   }
-  async function read(step = route.cursor): Promise<SavePage> {
-    const { visits, ...rest } = route;
-    const first = firstOnPage(step);
+  async function read(step?: number): Promise<SavePage> {
+    if (storage) {
+      const [fresh] = load(storage, key);
+      if (!fresh || fresh.id !== current.id) throw new ReaderFailure('denied');
+      current = fresh;
+    }
+    const { visits, ...rest } = current.route;
+    const first = firstOnPage(step ?? rest.cursor);
     return {
       ...rest,
       count: visits.length,
       first,
       generation: 0,
-      revision,
+      revision: current.revision,
       writable: true,
       lastRelease: null,
       visits: first ? visits.slice(first - 1, first - 1 + saveLimits.page) : [],
@@ -67,6 +95,7 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
     read,
     trial: storage ? 'tab' : 'page',
     async save({ input }) {
+      const { id, revision, route } = current;
       if (
         input.expectedRevision !== revision ||
         input.generation ||
@@ -81,20 +110,30 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
       } = reviseStory({ ...head, count: visits.length }, input);
       const candidate = { ...next, visits: visits.concat(appended) };
       if (count > saveLimits.trialVisits || !isGuestRoute(candidate)) throw new ReaderFailure('limit');
-      try {
-        storage?.setItem(key, JSON.stringify({ route: candidate, revision: revision + 1 }));
-      } catch {
-        throw new ReaderFailure('limit');
+      const updated = { id, route: candidate, revision: revision + 1 };
+      if (storage) {
+        const [fresh] = load(storage, key);
+        if (!fresh || fresh.id !== id || fresh.revision !== revision) throw new ReaderFailure('conflict');
+        try {
+          store(storage, key, [updated]);
+        } catch {
+          throw new ReaderFailure('limit');
+        }
       }
-      route = candidate;
-      revision++;
+      current = updated;
       return read();
     },
   };
 }
 
-/** Only unsigned progress lives here. The first signed-in reader in this tab can accept or discard it.
- * Never put credentials, chapter bodies or an account's private visits in the transfer record. */
+function command({ route, pending }: Trial): SaveRequest | undefined {
+  if (!pending) return;
+  const { key, ...input } = pending;
+  return v.parse(saveRequest, { key, input: { ...input, change: { kind: 'import', trial: route } } });
+}
+
+/** Only unsigned progress lives here. A new trial can arrive before an earlier transfer is confirmed.
+ * Keep each reader's offers separate. Never put credentials, chapter bodies or private visits here. */
 export function withTrial(
   source: GamebookSource,
   { catalogueId, release }: Edition,
@@ -105,51 +144,84 @@ export function withTrial(
   if (!subject) return guest(source, storage, key);
   if (!storage) return source;
   const owned = key + '/' + subject;
+  const port = storage;
   let offer: TrialOffer | undefined;
-  try {
-    const incoming = load(storage, key);
-    if (incoming?.route.visits.length) {
-      storage.setItem(owned, JSON.stringify(incoming));
-      storage.removeItem(key);
-    }
-    const saved = load(storage, owned);
-    if (!saved?.route.visits.length) return source;
-    const { route, revision, pending } = saved;
-    function dismiss() {
+
+  function present() {
+    const [first] = load(port, owned);
+    if (!first) {
       offer = undefined;
-      storage?.removeItem(owned);
+      return;
     }
-    offer = { route, ...(pending?.input.change.kind === 'import' && { pending }), dismiss };
-    return {
-      ...source,
-      get offer() {
-        return offer;
-      },
-      async save(request) {
-        if (request.input.change.kind !== 'import' || !offer) return source.save(request);
-        // Save the exact operation before sending. Reopening this tab must reuse its original precondition.
+    const pending = command(first);
+    offer = {
+      id: first.id,
+      route: first.route,
+      ...(pending && { pending }),
+      dismiss() {
         try {
-          storage.setItem(owned, JSON.stringify({ route, revision, pending: request }));
-          offer.pending = request;
+          store(
+            port,
+            owned,
+            load(port, owned).filter((other) => other.id !== first.id),
+          );
+          present();
         } catch {
-          throw new ReaderFailure('limit');
-        }
-        try {
-          const page = await source.save(request);
-          dismiss();
-          return page;
-        } catch (error) {
-          if (error instanceof ReaderFailure && error.applied) dismiss();
-          else if (error instanceof ReaderFailure && error.kind !== 'uncertain' && error.kind !== 'denied') {
-            delete offer.pending;
-            storage.setItem(owned, JSON.stringify({ route, revision }));
-          }
-          throw error;
+          // A subsequent verification with the same key is safe if storage went away after a commit.
+          offer = undefined;
         }
       },
     };
+  }
+  try {
+    const [incoming] = load(port, key);
+    if (incoming?.route.visits.length) {
+      const queue = load(port, owned);
+      if (!queue.some((saved) => saved.id === incoming.id)) store(port, owned, [...queue, incoming]);
+      port.removeItem(key);
+    }
+    present();
+    if (!offer) return source;
   } catch {
-    // A storage restriction never prevents a signed-in reader from opening their own save.
     return source;
   }
+  return {
+    ...source,
+    get offer() {
+      return offer;
+    },
+    async save(request) {
+      const active = offer;
+      if (request.input.change.kind !== 'import') return source.save(request);
+      if (!active || (active.pending && active.pending.key !== request.key)) throw new ReaderFailure('conflict');
+      const { generation, expectedRevision, language } = request.input;
+      const queue = load(port, owned);
+      const first = queue[0];
+      if (!first || first.id !== active.id || first.pending?.key !== active.pending?.key)
+        throw new ReaderFailure('conflict');
+      first.pending = { key: request.key, generation, expectedRevision, ...(language && { language }) };
+      try {
+        store(port, owned, queue);
+        active.pending = request;
+      } catch {
+        throw new ReaderFailure('limit');
+      }
+      try {
+        const page = await source.save(request);
+        active.dismiss();
+        return page;
+      } catch (error) {
+        if (error instanceof ReaderFailure && error.applied) active.dismiss();
+        else if (error instanceof ReaderFailure && error.kind !== 'uncertain' && error.kind !== 'denied') {
+          const fresh = load(port, owned);
+          if (fresh[0]?.pending?.key === request.key) {
+            delete fresh[0].pending;
+            store(port, owned, fresh);
+            delete active.pending;
+          }
+        }
+        throw error;
+      }
+    },
+  };
 }

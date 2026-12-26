@@ -18,7 +18,13 @@ export type Viewer = { subject: string; csrfToken: string };
 function storyAnchor(subject: string, catalogueId: string, releaseId: string) {
   return ['rezics.story', subject, catalogueId, releaseId].join('/');
 }
-function transport(base: string, locale: Locale, viewer: Viewer | undefined, signal: AbortSignal) {
+function transport(
+  base: string,
+  locale: Locale,
+  viewer: Viewer | undefined,
+  signal: AbortSignal,
+  onDenied?: () => void,
+) {
   return async function request(
     action: string,
     params: Record<string, string>,
@@ -45,7 +51,10 @@ function transport(base: string, locale: Locale, viewer: Viewer | undefined, sig
       }
       if (response.status === 410 || response.status === 422) throw new ReaderFailure('conflict');
       if (response.status === 413) throw new ReaderFailure('limit');
-      if ([401, 403, 404].includes(response.status)) throw new ReaderFailure('denied');
+      if ([401, 403, 404].includes(response.status)) {
+        if (response.status !== 404 || action === 'progress' || action === 'hints') onDenied?.();
+        throw new ReaderFailure('denied');
+      }
       if (response.status === 400) throw new ReaderFailure('unavailable');
       if (!response.ok) throw new ReaderFailure(command ? 'uncertain' : 'unavailable');
       return await response.json();
@@ -85,9 +94,10 @@ export function narrataReaderClient(
   { catalogueId, release, locale }: ReaderScope,
   viewer: Viewer | undefined,
   signal: AbortSignal,
+  onDenied?: () => void,
 ): GamebookSource {
   const base = narrataApiPrefix + catalogueId + '/' + release + '/';
-  const request = transport(base, locale, viewer, signal);
+  const request = transport(base, locale, viewer, signal, onDenied);
   async function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
     const data = await request(action, {
       occurrence,

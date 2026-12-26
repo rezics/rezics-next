@@ -139,6 +139,7 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
   const [deletion, confirm] = useState<Deletion>();
   const [manage, setManage] = useState<boolean>();
   const section = useRef<HTMLElement>(null);
+  const followedLink = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const operation = useRef<AbortController>(null);
 
@@ -169,6 +170,12 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
   }, [load, onRetire]);
 
   const { page, busy, failure, position } = state;
+  useEffect(() => {
+    if (preview || followedLink.current || busy || !section.current || location.hash !== '#interactive-reading') return;
+    followedLink.current = true;
+    section.current.focus({ preventScroll: true });
+    section.current.scrollIntoView({ block: 'start' });
+  }, [preview, busy]);
   function move(to: Position) {
     section.current?.focus({ preventScroll: true });
     void load(to);
@@ -187,6 +194,12 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
       void load(newest, true);
     } catch (error) {
       if (!current() || controller.signal.aborted) return;
+      if (error instanceof ReaderFailure && error.kind === 'denied') {
+        confirm(undefined);
+        trigger.current = null;
+        set({ position: newest, failure: 'denied' });
+        return;
+      }
       confirm({ item, key, error: error instanceof ReaderFailure ? error.kind : 'uncertain' });
     }
   }

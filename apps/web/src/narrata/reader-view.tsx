@@ -42,7 +42,7 @@ export function NarrataReaderView({ session, preview = false }: { session: Gameb
         <ReadingLanguage key={key} session={session} reading={reading} disabled={disabled} />
         <BookDisplaySettings {...display} locale={locale} />
       </div>
-      <StoryAccountActions session={session} />
+      <StoryAccountActions session={session} onDiscard={() => heading.current?.focus()} />
       <div
         className={cn(
           'book-reading-display mx-auto grid w-full min-w-0 grid-cols-1 gap-6 wrap-anywhere sm:gap-8',

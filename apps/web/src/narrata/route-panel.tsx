@@ -32,6 +32,7 @@ export function ContentsRoute({
   enter?: () => void;
 }) {
   const { reading, busy, refresh, unavailableStep } = useReading(session);
+  const play = useRef<HTMLAnchorElement>(null);
   const copy = narrataReaderCopy(session.scope.locale);
   const navigation = useContentsView(!!reading?.timeline.page.count || !!reading?.timeline.page.markers?.length);
   if (navigation?.view === 'chapters') return null;
@@ -40,7 +41,7 @@ export function ContentsRoute({
   };
   const actions = (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <a href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
+      <a ref={play} href={playHref} className={cn(buttonVariants(), 'ui-control h-auto whitespace-normal')}>
         {reading?.timeline.page.count ? copy.resume : copy.start}
         <ArrowRight aria-hidden className="rtl:rotate-180" />
       </a>
@@ -49,7 +50,7 @@ export function ContentsRoute({
   );
   return (
     <div className="grid min-w-0 grid-cols-1 gap-3">
-      <StoryAccountActions session={session} />
+      <StoryAccountActions session={session} onDiscard={() => play.current?.focus()} />
       <Recovery session={session} onSaved={enter} />
       {reading && !reading.timeline.page.writable && reading.timeline.page.count > 0 && (
         <p className="text-sm text-muted-foreground">{copy.readOnly}</p>

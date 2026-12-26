@@ -8,16 +8,17 @@ import { storyAccountCopy } from './account-copy';
 import { narrataReaderCopy } from './reader-copy';
 import type { GamebookSession } from './session';
 
-export function StoryAccountActions({ session }: { session: GamebookSession }) {
+export function StoryAccountActions({ session, onDiscard }: { session: GamebookSession; onDiscard?: () => void }) {
   const [discard, setDiscard] = useState(false);
   const { reading, busy, problem, refresh } = useReading(session);
   const { trial, offer } = session.source;
   const panel = useRef<HTMLElement>(null);
-  const [trialTitle, setTrialTitle] = useState<string>();
-  const presented = useRef(false);
+  const [title, setTitle] = useState<{ id: string; title: string }>();
+  const trialTitle = title && offer?.id === title.id ? title.title : undefined;
+  const presented = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!panel.current || presented.current) return;
-    presented.current = true;
+    if (!panel.current || !offer || presented.current === offer.id) return;
+    presented.current = offer.id;
     panel.current.focus({ preventScroll: true });
     panel.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }, [reading, offer]);
@@ -28,7 +29,7 @@ export function StoryAccountActions({ session }: { session: GamebookSession }) {
     const chapter = cursor ? visits[cursor - 1]!.position.occurrenceId : session.scope.gamebookEntryId;
     void session.source.program(chapter, language ? { language, preferredLanguages: [] } : undefined).then(
       (item) => {
-        if (active) setTrialTitle(item.title);
+        if (active) setTitle({ id: offer.id, title: item.title });
       },
       () => {},
     );
@@ -104,6 +105,7 @@ export function StoryAccountActions({ session }: { session: GamebookSession }) {
               if (!discard) return setDiscard(true);
               offer.dismiss();
               setDiscard(false);
+              if (!session.source.offer) onDiscard?.();
             }}
           >
             {copy.discard}

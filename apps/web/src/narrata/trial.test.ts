@@ -1,0 +1,94 @@
+import { expect, test } from 'bun:test';
+import { ReaderFailure, type GamebookSource, type SaveRequest } from './contract';
+import { GamebookSession } from './session';
+import { openStormLedger } from './storm-ledger-reader-fixture';
+import { withTrial } from './trial';
+
+function tab() {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem(key: string, value: string) {
+      values.set(key, value);
+    },
+    removeItem(key: string) {
+      values.delete(key);
+    },
+  };
+}
+
+const pick = (session: GamebookSession, index: number) =>
+  session.choose([session.snapshot().reading!.passage.options[index]!.id]);
+
+test('the original transfer receipt survives a lost response, a tab reload and a second guest trial', async () => {
+  const { source, scope } = await openStormLedger('en');
+  const storage = tab();
+  const commands: SaveRequest[] = [];
+  const network: GamebookSource = {
+    ...source,
+    async save(request) {
+      commands.push(request);
+      const saved = await source.save(request);
+      if (commands.length === 1) throw new ReaderFailure('uncertain');
+      return saved;
+    },
+  };
+  const mount = async (owner?: string) => {
+    const reader = new GamebookSession(scope, withTrial(network, scope, owner, storage));
+    await reader.open();
+    return reader;
+  };
+  const first = await mount();
+  expect(await pick(first, 0)).toBe(true);
+  const signed = await mount('reader');
+  expect(signed.snapshot().reading!.step).toBe(0);
+  expect(await signed.importTrial(signed.source.offer!.route)).toBe(false);
+  expect(signed.snapshot().problem).toBe('uncertain');
+  signed.dispose();
+  // A previous document cannot put the transferred guest history back after sign-in.
+  expect(await pick(first, 0)).toBe(false);
+  expect(first.snapshot().reading).toBeUndefined();
+  expect(withTrial(source, scope, 'someone-else', storage).offer).toBeUndefined();
+
+  const second = await mount();
+  expect(await pick(second, 1)).toBe(true);
+  const back = await mount('reader');
+  expect(back.snapshot().reading!.step).toBe(1);
+  expect(back.source.offer?.pending).toEqual(commands[0]!);
+  expect(await back.importTrial(back.source.offer!.route)).toBe(true);
+  expect(commands[1]).toEqual(commands[0]!);
+  expect(back.snapshot().problem).toBeUndefined();
+  expect(back.snapshot().reading!.timeline.page.count).toBe(1);
+  expect(back.source.offer?.pending).toBeUndefined();
+  expect(await back.importTrial(back.source.offer!.route)).toBe(true);
+  expect(back.source.offer).toBeUndefined();
+  const saved = (await source.read()).visits;
+  expect(saved.map((visit) => visit.parent)).toEqual([0, 0]);
+  expect(saved[0]!.selected).not.toEqual(saved[1]!.selected);
+  expect((await mount('reader')).source.offer).toBeUndefined();
+});
+
+test('a stale writer must opt in to rewind and cannot carry private text through a denied save', async () => {
+  const { source, scope } = await openStormLedger('en');
+  const phone = new GamebookSession(scope, source);
+  const desktop = new GamebookSession(scope, source);
+  await Promise.all([phone.open(), desktop.open()]);
+  expect(await pick(phone, 0)).toBe(true);
+  expect(await pick(desktop, 1)).toBe(false);
+  expect(desktop.snapshot().conflict?.server.cursor).toBe(1);
+  expect((await source.read()).cursor).toBe(1);
+  expect(await desktop.restoreLocal()).toBe(true);
+  expect(await pick(desktop, 1)).toBe(true);
+  expect((await source.read()).visits.map((v) => v.parent)).toEqual([0, 0]);
+  const denied = new GamebookSession(scope, {
+    ...source,
+    async save() {
+      throw new ReaderFailure('denied');
+    },
+  });
+  await denied.open();
+  expect(await denied.revisit(1)).toBe(false);
+  expect(denied.snapshot().reading).toBeUndefined();
+  expect(denied.snapshot().problem).toBe('denied');
+  expect((await source.read()).cursor).toBe(2);
+});
