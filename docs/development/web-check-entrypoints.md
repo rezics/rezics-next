@@ -53,7 +53,7 @@ Semantic strings and newlines survive JSON; argv is never joined into shell text
 desktop/debug settings and host-absolute paths are omitted; explicitly requested unsupported host-local settings and
 host-absolute environment assignments are refused. Web omits every inherited `KERNEL_CHECK_` variable, including
 `KERNEL_CHECK_AFFECTED`. Direct kernel `--affected` and an intentionally supplied driver `--env-file` may still
-select affected tests. Host runtime/cache settings, Goal/session credentials, publication credentials and placement bypass
+select affected tests. Host runtime/cache settings, session credentials, publication credentials and placement bypass
 controls are excluded from the native overlay.
 `STORYBOOK_OUTPUT_DIR`, `GROWTH_PROFILE`, `WEB_TEST_STATE_DIR` and `WEB_CHECK_EVENTS` are explicitly relocated from
 contained workspace paths relative to the native cwd. Growth profiles, named test state and event outputs are also
@@ -163,7 +163,7 @@ fixtures retain their existing independent server/browser cleanup.
 cleanup aggregation, cancellation and callable/supplied-browser regressions. It starts no browser/build/server.
 This source slice does not supply physical proof. The original native acceptance, six-smoke execution, artifact
 round trips, authenticated receipts and cancellation cases require normal integration receiving.
-No claim of runtime release, all-launcher closure, or whole-Goal completion follows from compiler success.
+No claim of runtime release, all-launcher closure, or overall acceptance follows from compiler success.
 
 The integrated producer CLI, prepared-input/return verification and physical host admission remain Performance/CP
 receiving obligations. The verifier's durable pre-spawn acquire/bind/release interface is not the existing post-spawn

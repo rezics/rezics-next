@@ -24,7 +24,7 @@ publish safe page compositions without adding a page implementation for each ver
 - The real default worker proves convergence, freshness, generation recovery and public rating-sort consumption.
 
 Completion requires the scoped outcomes on main with recorded checks covering the promoted commit. Specified,
-implemented, exposed, tested and promoted are separate states; a passing local check alone does not complete a Goal.
+implemented, exposed, tested and promoted are separate states; a passing local check alone does not complete an area.
 
 ## Scope
 

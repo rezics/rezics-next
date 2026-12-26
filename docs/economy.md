@@ -3,7 +3,7 @@
 Economy is a later, private Kernel capability with a PostgreSQL ledger. Marketplace, asset issuance, wallets and
 creator settlement use one ledger contract. Commerce owns offers, orders, provider purchase evidence and purchase
 entitlements. The [Commerce module map](commerce-modules.md) defines the owner seams for checkout, item custody and
-external evidence. The [Economy Goal](areas/economy.md) owns delivery and acceptance.
+external evidence. The [Economy area](areas/economy.md) owns delivery and acceptance.
 
 ## Private admission
 

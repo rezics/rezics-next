@@ -1391,7 +1391,7 @@ to Library account erasure. This source does not provide live synchronization, c
 an explicitly selected native consumption occurrence. Exact profile-admitted units only are adopted; counts never
 create canonical Episode facts or infer dates, completion, holdings or publication.
 
-# Native personal archive recovery
+## Native personal archive recovery
 
 [Native archive recovery](copy-archive-recovery.md) owns the admitted v1 format, private holding evidence,
 and reviewed progress recovery. Holdings never restore an Entry, entitlement, or financial fact. Progress recovery

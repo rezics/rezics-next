@@ -8,7 +8,7 @@ notebooks. The same viewer-aware page/API may combine public content with that v
 
 The [product contract](../knowledge-workspaces.md) owns the model and release sequence;
 [delivery and acceptance](../knowledge-workspaces-acceptance.md) owns the scenarios, baseline and native growth proof.
-Both are adopted requirements; none of this Goal is claimed implemented by documentation alone.
+Both are adopted requirements; none of this area is claimed implemented by documentation alone.
 
 ## Done when
 
@@ -71,9 +71,9 @@ implementation work assigned to its owner, not evidence that a mock API supplies
 ## Acceptance
 
 Run the scenario suites and growth checks defined by the acceptance owner after their implementation paths exist.
-The supermanager freezes actual commands and fixture paths in coherent briefs; this design does not invent tests
-that currently pass. Record the exact integrated/promoted revision, persona, public exposure and native/browser
-outcomes. A successful save, enqueue, build or screenshot alone does not complete this Goal.
+Record the commands, fixtures, exact integrated or promoted revision, persona, public exposure
+and native and browser outcomes. A successful save, enqueue, build or screenshot alone
+cannot establish acceptance.
 
 ## External conditions
 

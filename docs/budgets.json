@@ -77,41 +77,6 @@
       "bytes": 40000
     },
     {
-      "path": "tools/goal/README.md",
-      "kind": "file",
-      "bytes": 80000
-    },
-    {
-      "path": "tools/goal/prompts/worker.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/unit.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/research.md",
-      "kind": "file",
-      "bytes": 2500
-    },
-    {
-      "path": "tools/goal/prompts/supermanager.md",
-      "kind": "file",
-      "bytes": 8000
-    },
-    {
-      "path": "tools/goal/prompts/goal-author.md",
-      "kind": "file",
-      "bytes": 3500
-    },
-    {
-      "path": "tools/goal/prompts/**/*.md",
-      "kind": "directory",
-      "bytes": 30000
-    },
-    {
       "path": ".agents/skills/**/SKILL.md",
       "kind": "file",
       "bytes": 5000

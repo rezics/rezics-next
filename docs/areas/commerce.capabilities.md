@@ -1,16 +1,16 @@
 # Commerce capability acceptance inventory
 
 Retained [Commerce](commerce.md) checklist: [Closed; inactive by default](../scope.md).
-Commerce cases do not authorize work; Library cases retain the [Library Goal](library.md)'s scope.
+Commerce cases do not authorize work; Library cases retain the [Library area](library.md)'s scope.
 Its historical inspection was at revision `6557c8ae6379cb0f5f9dbcbd849339530bc87bbb`.
 Shared fixture delivery, credential reachability, profile writers and ordinary entry deletion are reconciled below
 against integration base `21a2c4bbb75a3d17f3d25666a61cfd6c0eb0f679`; unrelated capability evidence remains historical.
 The current quality adoption corrects the named Commerce/Library source inventories below against retained base
 `9af617622e95add1ffa390e110f4e7168726ea13`. It does not rebind earlier reports or refresh unrelated Search,
-Content or Accounts guidance. The [Commerce](commerce.md#dependencies-and-acceptance) and [Library](library.md#dependencies-and-acceptance) Goals
+Content or Accounts guidance. The [Commerce](commerce.md#dependencies-and-acceptance) and [Library](library.md#dependencies-and-acceptance) areas
 link all eight source-bound reports and their exact original commands. Commerce Done-when 1–6, Library 1–7 and
 interface evidence remain unmeasured; no current failure exit or passing stage is inferred from source inspection.
-It does not validate product completion, execute native cases, or replace the full Goal with a smaller test list.
+It does not validate product completion, execute native cases, or replace the full area with a smaller test list.
 Product authority remains in the linked owning specifications; the audit's suggested transports are not adopted APIs.
 The existing per-capability Markdown format is used; no manifest schema or validator is introduced.
 
@@ -828,7 +828,7 @@ and dependency revocation settle only that manifest through existing native writ
 
 **User job:** Discover operations actually allowed now and execute them under current actor AND principal grants, consent and containing authority.
 
-**Source authority:** [Commerce Goal](commerce.md); [Private follow counts](../library/private-follow-counts.md); Accounts viewer-action contract.
+**Source authority:** [Commerce area](commerce.md); [Private follow counts](../library/private-follow-counts.md); Accounts viewer-action contract.
 
 **Personas:** P; curator and noncurator delegated editor have equivalent allowed operations; principal/actor/assignment/consent revocation and protected ban independently deny.
 
@@ -859,7 +859,7 @@ and dependency revocation settle only that manifest through existing native writ
 
 **User job:** Discover an offer from a readable subject, understand target/price/benefit, check out, and identify usable owned access while retaining refund privacy.
 
-**Source authority:** [Commerce native boundary](../../services/kernel/src/commerce/README.md); [Commerce Goal](commerce.md).
+**Source authority:** [Commerce native boundary](../../services/kernel/src/commerce/README.md); [Commerce area](commerce.md).
 
 **Personas:** M; anonymous discovers eligible public offer, buyer uses benefit, other/refunded buyer have distinct owned access, seller/creator do not read buyer-private history.
 
@@ -1047,7 +1047,7 @@ and dependency revocation settle only that manifest through existing native writ
 
 **User job:** Discover every eligible public Collection URL through native feeds and served Web XML/cache while excluding private/unlisted/taken-down output and viewer personalization.
 
-**Source authority:** [Commerce Goal](commerce.md); [Public scope](../scope.md); [Audit Web publication](../research/api-acceptance-gaps.md).
+**Source authority:** [Commerce area](commerce.md); [Public scope](../scope.md); [Audit Web publication](../research/api-acceptance-gaps.md).
 
 **Personas:** P; Alice warms public cache, anonymous/Bob read it, current private hydration reauthorizes; terminal curator retains only eligible de-identified output.
 

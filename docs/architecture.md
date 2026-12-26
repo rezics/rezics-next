@@ -381,9 +381,9 @@ own the corresponding operation and routing contracts.
 
 ## Modules and boundaries
 
-Decision: a dev candidate that adds boundary violations lands; the architecture check does not hold it. The train
-records each Goal's net-new violations, and the same day an urgent repair brief per Goal, owned by its manager, removes
-them as one batch. Development continues while the boundary baseline cannot drift.
+The integrating manager routes new boundary violations to the responsible area for immediate
+repair. The architecture baseline may only shrink. [Source integration](development/delivery.md#direct-source-integration)
+and [release qualification](development/release.md) remain separate.
 
 Decision: Hosted Reading uses Semantic's type-only DefinitionRoutes contract and Platform's route-metadata entry;
 Kernel Platform resolves Zone labels through the Zones public entry; Hosted Subject schema factories memoize the
@@ -394,7 +394,7 @@ convention. The evidence is in [engineering modularity (Opus 5.5)](research/engi
 [(GPT-6 Astra)](research/engineering-modularity-gpt-6-astra.md).
 
 **The module manifest.** Every production file belongs to one module of one kind, recorded in a machine-readable
-manifest. The manifest gives each module's paths, owner Goal, public entries, allowed dependencies and the
+manifest. The manifest gives each module's paths, owning area, public entries, allowed dependencies and the
 capabilities it registers. The kinds are:
 
 - **contract:** vocabulary, schemas and values;

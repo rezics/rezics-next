@@ -333,7 +333,7 @@ a reader approves for selected sites. [Write a script](../packages/browser-sdk/R
 
 ## For contributors
 
-- [First release scope](scope.md#public-systems) and [Goals](areas/README.md) explain which work is in scope and how it is verified.
+- [First release scope](scope.md#public-systems) and [Product areas](areas/README.md) explain which work is in scope and how it is verified.
 - [Architecture](architecture.md) and [module boundaries](architecture/README.md) explain how responsibilities are divided.
 - [Development workflow](development/README.md) covers setup, contributions, and verification.
 - [Page and workspace design](development/feature-design.md#information-placement) guides navigation decisions.

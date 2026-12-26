@@ -2,7 +2,7 @@
 
 Status: [Closed; inactive by default](../scope.md). The [Commerce boundary](../commerce.md#system-boundary-and-release-status)
 governs its APIs and journeys. The outcomes below are retained for explicitly requested future work; they are not
-first-public release gates. The separately scoped [Library Goal](library.md) continues under its own release scope.
+first-public release gates. The separately scoped [Library area](library.md) continues under its own release scope.
 
 ## Outcome
 
@@ -26,7 +26,7 @@ distinguish attributed earnings from an actually attested external payment.
 - Creator offers, sales and statements distinguish historical payment, present entitlement, provider bank payout,
   attributed earnings, reserves/payability and actual external payment attestation. Unknown financial meaning stays
   visible, with recorded units, currency, exponent, sign and tax evidence retaining their captured meaning.
-- The linked [Library Goal](library.md) owns its independent personal-fact outcomes and acceptance. Neither its
+- The linked [Library area](library.md) owns its independent personal-fact outcomes and acceptance. Neither its
   delivery nor ordinary Library use depends on Commerce activation. Private state, payment and source mappings
   confer no publication or protected-use authority.
 - Owner, other-account, anonymous, suspended/revoked/terminal and repair personas have their specified outcomes
@@ -41,7 +41,7 @@ distinguish attributed earnings from an actually attested external payment.
 
 Direct licensed sales on one US Stripe account through hosted Checkout/Managed Payments. Commerce owns native offers,
 Post-scope and fixed-edition benefits, orders, payment evidence, entitlements, sales, statements and their journey pages, together
-with the linked Library Goal under this same manager. No processor catalogue, bundles, gifts, subscriptions,
+with the linked Library area under this same manager. No processor catalogue, bundles, gifts, subscriptions,
 consumables, points/wallet/tokens, market/exchange or new ledger. Creator payouts remain outside Stripe.
 [Commerce modules](../commerce-modules.md) owns future scope. Dynamic definitions retain adopted Source requirements.
 
@@ -58,7 +58,7 @@ bounds/accounting; Kernel owns shared runtime. No authority is duplicated.
 ## Dependencies and acceptance
 
 Link the [native Commerce contract](../../services/kernel/src/commerce/README.md), [recorded-money and journey
-owners](../commerce.md), [Library Goal](library.md), [Commerce capabilities](commerce.capabilities.md),
+owners](../commerce.md), [Library area](library.md), [Commerce capabilities](commerce.capabilities.md),
 [Library capabilities](library.capabilities.md), [scope](../scope.md) and
 [verification](../development/verification.md). Retain [Commerce outcomes](../../specs/commerce-outcomes.test.ts),
 the original Library, labels, profiles, dynamic Collection and shelf outcomes, native suites, currentness/privacy/

@@ -93,9 +93,8 @@ function json<T>(text: string, file: string): T {
 function ownerDocument(file: string): boolean {
   if (file === 'AGENTS.md' || file === 'docs/architecture.md' || file === 'docs/scope.md') return true;
   if (file.startsWith('docs/development/') && file.endsWith('.md')) return true;
-  if (file.startsWith('docs/areas/') && file.endsWith('.md')) return true;
+  if (/^docs\/(areas|catalogue|library|search|architecture)\/.+\.md$/.test(file)) return true;
   if (file.startsWith('docs/') && file.endsWith('.md') && file.split('/').length === 2) return true;
-  if (file === 'tools/goal/README.md' || file.startsWith('tools/goal/prompts/')) return true;
   if (/^(apps|packages|services)\/.+\/README\.md$/.test(file)) return true;
   if (/^(apps|packages|services)\/.+\/src\/.+-contract\.md$/.test(file)) return true;
   if (file.startsWith('.agents/skills/') && (file.endsWith('/SKILL.md') || file.includes('/references/'))) return true;
@@ -739,7 +738,11 @@ export async function runDocsCheck(
   }
 
   const researchFiles = allFiles.filter(
-    (file) => file.startsWith('docs/research/') && file.endsWith('.md') && sizes.has(file),
+    (file) =>
+      file.startsWith('docs/research/') &&
+      file !== 'docs/research/README.md' &&
+      file.endsWith('.md') &&
+      sizes.has(file),
   );
   const registryRows = Array.isArray(registry.reports) ? registry.reports : [];
   const registryPaths = new Map<string, (typeof registryRows)[number]>();
@@ -908,8 +911,7 @@ export async function runDocsCheck(
   for (const source of sourceSet) {
     const parsed = await parsedMarkdown(root, source, markdownMemory, io.markdownStat);
     const inboundOnly = changedMode && !changedMarkdown.has(source) ? linkSources.get(source) : undefined;
-    const linkRule = (rule: string) =>
-      source.startsWith('docs/research/') || source.startsWith('tools/goal/reports/') ? `historical-${rule}` : rule;
+    const linkRule = (rule: string) => (source.startsWith('docs/research/') ? `historical-${rule}` : rule);
     for (const link of parsed.links) {
       if (inboundOnly && !inboundOnly.has(link.target)) continue;
       const resolved = linkTarget(root, source, link.target);

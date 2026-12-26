@@ -1,6 +1,6 @@
 # Semantic capability acceptance inventory
 
-[Scope](../scope.md) and the [Semantic Goal](semantic.md) own inclusion. This inventory links observable user jobs
+[Scope](../scope.md) and the [Semantic area](semantic.md) own inclusion. This inventory links observable user jobs
 to released data, personas, every list surface and native acceptance. It is not a new policy, release or completion
 claim. [Filtered lists](../filtered-lists.md), [definitions](../../packages/definitions/README.md),
 [semantic](../../services/kernel/src/semantic/README.md), [Zones](../zones.md), [membership](../zone-membership.md),
@@ -58,7 +58,7 @@ Web owns rendering/navigation; Imports owns connected provider-review UI; Semant
 The finishing denominator excludes custom definition publication, advanced identity mutations, reviewed vocabulary
 seeds, measured-input expansion, advanced Search/facets and personal dynamic queries. Zones count configured static
 routes without source reads; saved-scope/mounted-Collection unions, direct catalogue targets and retained preparation
-remain grant-closed. These scope boundaries do not erase the broader Goal's retained acceptance obligations below.
+remain grant-closed. These scope boundaries do not erase the broader area’s retained acceptance obligations below.
 
 Decision: fewest tests pin the 31 user-visible first-public paths: one kernel native suite over bundled Types, proposals,
 Contexts and static Zones, plus one admitted walk that executes every row with independent native readback and

@@ -89,7 +89,7 @@ replacement, withdrawal, closure, and author and voter erasure. See
 [`community-poll-erasure.test.ts`](../../services/kernel/test/content/community-poll-erasure.test.ts), and the
 [Web interaction cases](../../apps/web/tests/community-poll.test.tsx).
 
-Decision: the Content Goal seeded walk uses the existing thread-board driver, seed-journal cleanup and Performance
+Decision: the Content area seeded walk uses the existing thread-board driver, seed-journal cleanup and Performance
 `waitUntilWalkReady` hydration recovery. When Docker refuses a slot's published port (`port is already allocated`),
 the walk adds that index to Performance `admitWalkStack` blocked set, releases the slot and admits another;
 same-slot `database.ts up` retry remains for start timeouts. The fewest tests that pin the skip are

@@ -1,6 +1,6 @@
 # Agent conduct
 
-These rules apply to Goal authors, owners, execution units and native subagents. [Direct ownership](ownership.md)
+These rules apply to managers, owners and subagents. [Direct ownership](ownership.md)
 
 ## Assigned work
 
@@ -18,9 +18,8 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Blockers and handoff
 
-- Report blockers through Goal. Lead with both conflicting requirements, the first error after configured retries
-  or the operation missing authorization. Ask the evidence owner through the native inbox. Route tool or environment
-  incidents you did not cause only to the controller's configured receiver. Unattended sessions use Goal for questions.
+- Route blockers through the [dispatching manager](delivery.md#worker-questions). Identify conflicting
+  requirements, the first failing operation or missing authorization. Continue independent work.
 - Committed dev source can land during shared check infrastructure failure. Name unreached checks and their errors.
   Missing receipts remain pending. Report cancellation, physical cleanup and authorization separately.
 - Summarize changes, decisions and outstanding verification in the existing channel. Flag edits outside declared paths.
@@ -33,7 +32,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
   decisions and dependencies needed to act. Name a specific check when it would resolve an open question.
   [Delivery](delivery.md) · [Limits](#limits)
 - Rewrite a retry brief around the new fact. Change the approach or split the work after two attempts with the same failure.
-- Freeze files only for cross-Goal contracts. Leave tests writable when the brief changes their asserted behaviour.
+- Freeze files only for cross-area contracts. Leave tests writable when the brief changes their asserted behaviour.
 - Brief a guard only with its prevented defect, untrusted input boundary and the reason repair in place is impossible.
   Otherwise brief the repair.
 
@@ -46,7 +45,7 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Research
 
-- Research before designing abstractions shared by two or more Goals, security, identity, money, data integrity,
+- Research before designing abstractions shared by two or more areas, security, identity, money, data integrity,
   public contracts and formats, performance-critical structures and hard-to-reverse changes.
 - Owners inspect their references. Use one researcher from the authorized Codex pool for a named decision by default.
   Justify additional research. Native subagents share the unit worktree.
@@ -67,5 +66,5 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Limits
 
-Use the configured `policy.prompt`, `policy.brief`, `policy.guidance` and `policy.manager` limits for rendered prompts,
-briefs, summaries, blocker reports, retries, handoffs and continuations. [Goal defaults](../../tools/goal/defaults.json)
+Link the relevant owner sections. Keep worker instructions short and task-specific.
+Use the [documentation budgets](../budgets.json) for tracked instructions.

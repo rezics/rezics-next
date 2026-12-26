@@ -151,7 +151,7 @@ installs activity, current review context, exact document-media and bounded ment
 reading adapters. Explicit optional outcomes preserve unknown/deleted identities, historical citations, exact
 revision anchors and partial sibling presentation. Existing closed reading/history shapes and final native
 authorization remain; HTTP mapping stays at the compatibility boundary. Focused application/composition tests pin
-these states without new stories. Runtime/growth acceptance stays with sole Goal walks. Platform defineModule
+these states without new stories. Runtime/growth acceptance stays with the designated release walks. Platform defineModule
 is undelivered, so contentDeclaration()/contentHttpDeclaration() remain. Work registrations compose in
 composition/work-modules.ts; startWorker binds Content and shares the original database pool with WorkClient and
 composeWork. Native queue registration refuses a stub; edition consent stays explicit with no pool WeakMap.
@@ -184,7 +184,7 @@ credit obligations stay the CC literals. Existing feed tests keep their assertio
 Decision: compose Realm community, exact disclosure and Subject scope as one Content application over
 consumer-owned ports; bind independent Community/Semantic evidence and Search execution at existing roots.
 Focused identity, unavailable-authority and final-currentness tests preserve existing outcome assertions; no extra
-stories or positive default-journey claim. Typing is implementation acceptance; the Goal walk owns runtime acceptance.
+stories or positive default-journey claim. Typing is implementation acceptance; the release walk owns runtime acceptance.
 
 Decision: Own Realm directory snapshots carry one request deadline through checkout and every transaction statement;
 in-flight timeouts discard the connection, and cleanup never queues rollback after expiry.
@@ -192,7 +192,7 @@ in-flight timeouts discard the connection, and cleanup never queues rollback aft
 Decision: Rating counted preparation/read/finish and vote admission consume required Rating application ports;
 Semantic supplies native adapters through composition. Rating owns exact readback and vote events; Semantic owns
 immutable review operands. Extend vote-review for original actor/Pool/deadline/transaction handoff, receive installed
-repair/default-worker acceptance, and leave native/browser/growth receiving to sole Goal walks. See the [Rating boundary](../../services/kernel/src/rating/README.md#vote-and-semantic-application-boundary).
+repair/default-worker acceptance, and leave native/browser/growth receiving to the designated release walks. See the [Rating boundary](../../services/kernel/src/rating/README.md#vote-and-semantic-application-boundary).
 
 Decision: source-statistic and source-observation reads carry the request deadline through checkout, repeatable-read
 fence snapshots, queries and cleanup; late or uncertain native work discards its connection, while settled snapshot

@@ -1,6 +1,6 @@
 # Performance capability acceptance
 
-This manifest maps the [Performance Goal](performance.md) to user cases across [public scope](../scope.md).
+This manifest maps the [Performance area](performance.md) to user cases across [public scope](../scope.md).
 The [acceptance-gap report](../research/api-acceptance-gaps.md#definitions-and-fixtures-the-missing-cases-require)
 owns the fixture contract names; [filtered-list Cost](../filtered-lists.md#cost) owns list budgets and scales.
 This file owns acceptance scenarios and evidence limits, not durable bounds or product recovery rules. See the
@@ -8,7 +8,7 @@ This file owns acceptance scenarios and evidence limits, not durable bounds or p
 [Library performance contract](../../services/kernel/src/library/performance-contract.md),
 [architecture](../architecture.md#modules-and-boundaries) and
 [verification](../development/verification.md#native-growth-evidence) for those authorities. The Settings, Inbox
-and Profile owners are linked from the [Performance Goal](performance.md). This is an acceptance specification,
+and Profile owners are linked from the [Performance area](performance.md). This is an acceptance specification,
 not evidence that the capabilities have passed.
 
 ## One Subject before and after community adoption
@@ -86,7 +86,7 @@ not copy the host-scope `catalogue_only` URL into `process.env`, so Reylo keeps 
 
 Decision: pin the 17 first-public journey path IDs in one focused walk-source test; add no extra stories. A row can
 pass only when its source is integrated into current dev; candidate runs remain failures. Record full source/dev
-revisions and a per-row evidence JSON reference. Native, browser and growth evidence is the sole Goal walk
+revisions and a per-row evidence JSON reference. Native, browser and growth evidence is the designated release walk
 `bun services/auth/scripts/dev-stack.ts walk -- bun apps/web/scripts/first-public-journeys-walk.ts`.
 The walk records actual integrated-dev results in this file; typing, local units and source integration alone cannot
 pass a row. Content ce33 integrated `ea7dc5fe59`: signed-in paths resume on a stack that contains it. Issuer, JWKS
@@ -299,7 +299,7 @@ replacement; genuine empty and sparse continuation. Nested examined rows/buffers
 
 ## growth-harness
 
-**User job and persona:** an owner Goal contributor measures engine work at three seeded scales independently of
+**User job and persona:** a contributor measures engine work at three seeded scales independently of
 machine speed, growing unrelated data/history separately from the selected neighbourhood.
 **Released fixtures:** none of the report's vertical fixtures is needed by test support; use the harness's
 production-shaped seeded populations and isolated native resources. Composed consumers supply the released fixtures
@@ -332,7 +332,7 @@ inventoried below, not treated as a substitute.
 
 ## hot-path-bounds
 
-**User job and personas:** contributors and owner Goals can audit every merged read, write, Access, validation,
+**User job and personas:** contributors and area owners can audit every merged read, write, Access, validation,
 projection, cleanup and job operation against a derived bound and an existing growth check. API callers, including
 hidden/denied/empty cases, receive bounded native work even on deep pages and resumable jobs.
 **Released fixtures:** no additional report fixture contract is introduced for the audit; each operation uses its
@@ -517,29 +517,6 @@ null upper key issues none. The installed plain `pg.Pool` adds no application re
 loop. Charge failed dispatch and any outer Auth/DBOS re-execution to the real operation;
 connection acquisition and elapsed time remain unbounded. Selection uses the received
 scan producer; no Auth-owned SDK SQL or synthetic fence is supplied here.
-
-### Control-plane operation coverage
-
-[Delivery](../../tools/goal/README.md) retains implementation and process/container cleanup authority. Its current
-Cost derivations approve the following mappings. Each operation keeps one Cost-compatible native mapping.
-Do not infer a new runtime feature from missing measurement.
-
-| Operation and owner derivation                                                                                                                                                                            | Exact existing check                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Evidence limit and required owner scenario                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Running-attempt count](../../tools/goal/README.md#cost-running-attempt-count): one indexed count, proportional to running entries rather than settled history                                            | `tools/goal/src/capacity-wait.test.ts`: `a start waiting for host capacity counts running attempts with one indexed query, without reading every attempt body`                                                                                                                                                                                                                                                                                                                     | Fixed running sets 0/1/10/100 cross settled histories 10/100/1000 and payloads 128/1024/8192 bytes. Captures actual store executions, aggregate counts, zero body decoding and index/schema evidence; native captured-SQL replay bounds VM steps and zero fullscan steps independently of history. Indexed rows examined and physical page/byte work are unavailable; aggregate rows are not examined rows. Delivery submits the integrated check through shared admission and reuses the exact successful result. |
-| [Backlog run](../../tools/goal/README.md#cost-backlog-run): indexed active counts, stopped-task/latest-event reads and directory entries; at most four dispatches and twenty cancellations per Goal       | `tools/goal/src/backlog.test.ts`: `an uncommitted interrupted claim returns to the ready backlog and dispatches once`; `an interrupted claim whose dispatch already committed archives onto the existing task once`; `stopped tasks are cancelled at most twenty per Goal per run, oldest first, with one event per owner`. `tools/goal/src/backlog-growth.test.ts`: `backlog growth tracks indexed history, input-proportional directory entries, and dispatch/cancellation caps` | The native scenario scales settled task/event history at 100/1,000/5,000 with fixed selected work, stopped tasks at 1/10/30, and ready entries at 4/8/12. It records SQLite executions, returned rows, decoded JSON bytes, directory enumerations and returned entries; query plans and returned rows do not measure physical scans. Empty backlog and duplicate-free cap continuation are included. Stopped work follows stopped population; directory work follows returned entries.                             |
-| [Manager-host reads](../../tools/goal/README.md#cost-active-reads-snapshots-and-orphan-recovery): active state ranges, full task/attempt event keys, versioned decoding and current-attempt orphan probes | `tools/goal/src/host-db-reads.test.ts`: host sweep, snapshot reuse/external invalidation and empty/repeated active reads; `tools/goal/src/orphan-sweep-growth.test.ts`: command/host growth and settled recovery replay                                                                                                                                                                                                                                                            | Adopted three-scale mappings retain byte/returned-row evidence separately from actual Bun SQLite statement runs, VM instructions, fullscan steps and sorts. Index-row visits remain explicitly unavailable. Raw engine/SQL diagnostics accompany the two-file owning group; successful bound-revision acceptance is still required through normal shared admission.                                                                                                                                                |
-| [Attempt container cleanup](../../tools/goal/README.md#worker-container-cleanup): exact-label listing and removal of returned attempt-owned IDs                                                           | `tools/goal/src/worker-containers.test.ts`: exact-label fixture; `tools/goal/src/worker-containers-native-growth.test.ts`: native fixture and lifecycle observations                                                                                                                                                                                                                                                                                                               | Foreign attempts grow from 1/10/100 with two selected containers fixed; selected counts separately vary across 1/4/16. The scenario checks exact identities, empty and replayed cleanup, and partial removal resumed by the same attempt. It records Docker CLI requests and returned/removal IDs; daemon-internal examined work is unavailable, so the Cost bound covers selected removals and makes no daemon scan or index claim. Acceptance requires zero skips.                                               |
-
-The host-read owning group also retains native diagnostics for an existing all-task host maintenance scan outside
-the mapped candidate/event reads; Delivery owns that outstanding bound. Bounded mapped reads do not prove a
-constant-work complete host sweep.
-
-The existing supporting group is `bun test tools/goal/src/capacity-wait.test.ts tools/goal/src/backlog.test.ts
-tools/goal/src/host-db-reads.test.ts tools/goal/src/orphan-sweep-growth.test.ts tools/goal/src/worker-containers.test.ts`.
-Delivery must submit applicable evidence through its owning runner and normal shared admission. This group does not
-establish a successful run. The owner must identify any conditional skips;
-complete capability acceptance requires zero skips and honest unavailable-counter attribution.
 
 ### Existing tracked Cost-table and growth inventory
 

@@ -132,7 +132,7 @@ Run the six smoke scenarios, interaction, accessibility, visual and native journ
 their exact source or deployed revision. Retain their existing owners and report failures into the next repair;
 do not wait for the complete browser matrix, all fixtures or native activation to publish a useful review snapshot.
 Unfinished verification remains explicit. Development Storybook publication is not product release approval or
-completion of the Goal's acceptance. Private data and money authorization retain their existing boundaries.
+completion of the area’s acceptance. Private data and money authorization retain their existing boundaries.
 
 ## Preview navigation
 

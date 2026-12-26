@@ -378,7 +378,7 @@ candidate. Selection, public readback and dependent freshness are separate.
 | M23, O16, O19 | Provider converters, alias registration and dump acquisition have separate input limits. The [registry](../../../services/importer/src/providers/source-registry.ts) selects Bangumi, VNDB, Wikidata or Open Library. A cited edit does not execute the dump reader. Its 256 KiB default and 1 MiB maximum chunks cannot establish the cost of that edit. |
 | O14, O15, O20, O27 | The operator's comparison truncates after 4,096 parts per record. Preview and comparison stores default to configurable 256 MiB quotas. Batch manifests admit 16 jobs and 64 KiB. Progress clamps at the largest safe integer. These are operator limits. Keep [imports](../../areas/imports.md) and public request capacity separate. |
 | O17 | The development Bangumi episode planner retains a gap for each otherwise valid row above 64. This grows linearly with fixture size. It is outside the [ordinary contributor path](../../../services/importer/tests/on-demand.test.ts). |
-| O28, O29 | [Goal operator defaults](../../../tools/goal/README.md) and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
+| O28, O29 | The retired scheduler defaults and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
 
 No reviewed input bound proves constant end-to-end work. Measure externally
 rejected, renewed, proposed, approved and withdrawn edits separately with

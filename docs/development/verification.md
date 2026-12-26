@@ -69,7 +69,7 @@ For scheduled acceptance, run each persona's user jobs on real-shaped released f
 owner modules. Freeze missing cases when scheduling their evidence. See the [architecture](../architecture.md) and
 [API acceptance gap inventory](../research/api-acceptance-gaps.md).
 
-For each capability in `docs/areas/<goal>.capabilities.md`, record the user job, personas, released fixtures, native
+For each capability in `docs/areas/<area>.capabilities.md`, record the user job, personas, released fixtures, native
 acceptance command and every surface cell with frozen scenarios or an explicit reason it does not apply. Completion
 and promotion require complete manifests and passing native bindings.
 
@@ -100,8 +100,7 @@ visitor. [Page data checker](../../scripts/README.md#page-data-check) ·
 ## Continuous development checks
 
 For a blocking failure, reuse existing evidence and assign one owner to the failing operation on the affected
-revision. If using the [dev verifier](../../tools/goal/README.md#development-verification), keep scheduled checks
-serial with `policy.verifier.concurrency` set to `1`. Independent source landings continue during repair.
+revision. Independent source landings continue during repair.
 
 ## Web release qualification
 
@@ -129,8 +128,8 @@ seeded store for subsequent Web fixes.
   source, public contracts, generated output, migrations, configuration and fixtures to their consumers using
   repository dependency and capability records. Cover both ends of changed APIs and events, relevant composed safety
   cases for shared runtime, authorization, data integrity and money, and wider coverage for unknown inputs.
-- Run the full workspace check for workspace-wide changes, the full Kernel check for shared Kernel runtime contracts
-  and the control-plane gate for executable changes there. Documentation-only changes require neither gate.
+- Run the full workspace check for workspace-wide changes, the full Kernel check for shared Kernel runtime contracts.
+  Documentation-only changes require neither gate.
 - Keep interface, scale and recovery work separate from required [release checks](release.md). Exercise those conditions
   on the candidate when behavior depends on them. Preserve actual safety and performance bounds and report failed
   setup as unavailable evidence.
@@ -242,26 +241,28 @@ Decision: Web message readiness follows the generated `messages/_index.js` expor
 
 Minimal worker-check mode requires changed-workspace typing and changed payment, payout, settlement, points or
 balance tests. Other test, native, browser and growth commands are deferred before upload. These are check-result
-rules, not prerequisites for [source integration](delivery.md#direct-source-integration). In the dev verifier, type
-and money-path failures retain revert handling; boot failures dispatch urgent repair, and other test failures create
-or update an owner repair without reverting.
-
-Use at most one active broad seeded dev walk per Goal. Dispatch and retry refuse a second while one is ready,
-running, held or landing. Put native and browser requirements in acceptance briefs.
+rules, not prerequisites for [source integration](delivery.md#direct-source-integration). Put native and browser requirements in
+acceptance briefs. Coordinate broad seeded walks so owners can reuse a current observation.
 Apply [maximum efficiency mode](delivery.md#maximum-efficiency-mode) to development work. A walk repairs what it needs to continue and routes independent failures to their owners.
 
-Decision: remote run custody admission and updates use the reader's 64 KiB serialized JSON character limit; initial admission reserves 12 KiB for host and terminal transitions. Generated typing commands retain their existing 3,000-character argv chunks and exact argument boundaries. Tests separately pin per-argument binding rejection, aggregate serialized-record rejection, and terminal retention of the canonical binding, including compressed argv, hosts file and returns.
+### Remote evidence
 
-Decision: per-physical remote checks publish native receipts and settlement details once as immutable evidence artifacts keyed by logical check, physical generation, host/run and SHA-256; bounded custody and result records retain byte-counted references and verify identity and content before accepting a verdict. Settlement references omit the native receipt and terminal cleanup remains separately recorded. Version-1 inline records remain readable.
+The remote check runner limits custody records to 64 KiB of serialized JSON. Leave 12 KiB
+available for host and terminal transitions on admission. Keep generated typing commands in
+3,000-character argument chunks and preserve argument boundaries. Check the individual binding,
+the serialized record and the final binding, including compressed arguments, host selection and returns.
 
-Decision: placed Kernel boot checks may emit an opt-in schema-1 `runner`/`phases` receipt over the caller's nonce-bound fd 3 channel. Remote queue is host slot wait; preparation and execution use one host boot-monotonic clock, and settlement uses the caller's monotonic clock through verified cleanup. Goal binds the receipt to its execution ID and command hash and owns its outer queue. Only an observed `command-started` marker can report live execution; absent live authority keeps the existing deadline and is reported as unavailable.
+Each physical run records its native receipt and settlement details once. Evidence references include
+the logical check, generation, host, run, byte count and SHA-256. Validate identity and content before
+accepting a verdict. Terminal cleanup remains separate. Version 1 inline records remain readable.
 
-Decision: the worker owns and completes the private-follow host fixture, Auth-persona served journey, and 64/512/4096
-fixed-neighborhood growth measurement case in the feature worktree. Capability promotion still waits for the installed
-controller-owned native/browser run after integration; the worker's minimal check covers changed-workspace typing
-and selected outcome tests. Typed transport, FULL withhold, frozen command frame and list-frontier return remain
-ordinary clean-workspace checks. Private follow native/browser/growth capability stays open until that installed
-controller-owned driver and Auth-persona walk pass after integration.
+A placed Kernel boot check can send a schema-1 receipt with `runner` and `phases` over the
+caller’s nonce-bound file descriptor 3. Queue time covers host slot wait. Preparation and execution
+use the host’s boot clock. The caller’s monotonic clock measures settlement through verified cleanup.
+Only a `command-started` marker establishes live execution. A missing marker leaves the deadline
+unchanged and the execution state unknown.
+
+### Focused checks
 
 Decision: Web's focused runner (`apps/web/scripts/focused.ts`) canonicalizes explicit test-file selectors to the child
 `apps/web` working directory before isolated per-file execution. Repository-relative (`apps/web/tests/foo.test.ts`),
@@ -299,7 +300,6 @@ Grow unrelated data and history independently while holding the selected neighbo
 
 Include authorization, denied and empty paths, deep pages, projections and cleanup. Charge rereads, lookahead and
 discarded work to the shared budget. A bounded returned array or request count does not prove bounded engine work.
-The control plane follows the same rule.
 
 Do not weaken a growth bound to fit a failure. Distinguish an algorithm defect, a fixture defect and a classifier
 question; route each to its owner. A counted `limits` ceiling applies to every repetition at every scale and reports
@@ -374,11 +374,6 @@ assertions or weaken a check. Follow the bounded escalation in [maintenance](mai
 check must pass without manual preparation of generated output, Vite pre-bundles or test-only Worker variables;
 check runners own that preparation. Once a remote command starts, its recorded exit status remains the result.
 
-When a required whole `tools/goal` suite fails under host load, rerun each failing file alone. A file that passes
-alone is load evidence, as in the landing check; a reproducible assertion remains a defect. Report completion once
-acceptance, root typecheck and the applicable individual reruns pass. This exception does not excuse transport,
-setup or cleanup failures and does not authorize a discretionary whole-suite run.
-
 Check-host dependency garbage is reclaimed by a continuous systemd service, independent of routed runs. Inspect
 physical bytes, alarm, deletion progress and observation validity using the exact commands in
 [dependency garbage maintenance operations](../../scripts/README.md#dependency-garbage-maintenance-operations).
@@ -391,20 +386,19 @@ account custody.
 
 ## Temporary files
 
-Workers use `.temp/worker-tmp` in their task worktree; deleting the worktree deletes their scratch files. Each gate,
-local check and test invocation gets a separate directory in its checkout's `.temp`. Remote checks use
-`.temp/tmp` inside their disposable run. Child processes inherit `TMPDIR`, `TMP` and `TEMP`. Node's compile cache is
-disabled in these environments, including tools such as Vite that enable it programmatically.
-`tools/goal` fixture helpers register teardown after every test, including failed tests, and make read-only
-directories writable before removing them. Fixture process teardown precedes directory deletion.
+Local check workers use `.temp/check-tmp-*`. [Bun test setup](../../scripts/test-environment.ts)
+creates `.temp/tests/run-*` and cleans it up after the suite or at process exit.
+Remote checks and Gate use `.temp/tmp` in their disposable checkout. Child processes inherit
+`TMPDIR`, `TMP` and `TEMP`. Disable the Node compile cache in these environments, including
+tools such as Vite that can enable it programmatically.
+Stop fixture processes before removing their directories.
 These use Bun's [temp environment](https://bun.sh/docs/runtime/environment-variables) and
 [global test teardown](https://bun.sh/docs/test/lifecycle) interfaces.
 
 Decision: keep the pinned runtime, confine markers, expire inactive `.hm` entries after one hour and other recognized
 entries after 24 hours, and run maintenance with permission to inspect every process's `/proc` references.
 
-The control plane's maintenance timer should invoke `bun scripts/tmp-janitor.ts` hourly once available; use
-`--dry-run` to preview. The service needs permission to inspect `/proc`, including nondumpable user daemons; a
+Preview cleanup with `bun scripts/tmp-janitor.ts --dry-run`. The process needs permission to inspect `/proc`, including nondumpable user daemons; a
 privileged service selects the owner's numeric UID with `--owner-uid=<uid>`. An unprivileged invocation cannot select
 another UID. It examines only entries belonging to the selected UID with the patterns in
 `scripts/tmp-janitor.ts`. It checks both modification and metadata age, including descendants. It preserves
@@ -417,10 +411,10 @@ with active users remains protected; new check and worker processes do not refil
 
 - Touches: one `/tmp` directory listing, one process reference snapshot, and each eligible stale tree once.
 - Bound: linear in process references plus recognized entries and their descendants; active processes reserve
-  ancestor paths in a set, so each marker needs a constant-time lookup. Normal teardown removes run scratch and
-  an hourly pass bounds inactive recognized host leftovers to their retention period plus one hour.
+  ancestor paths in a set, so each marker needs a constant-time lookup. Normal teardown removes run scratch.
+  The next maintenance pass can collect recognized leftovers after their retention period.
 - Growth check: `scripts/tmp-janitor.test.ts` covers retention, ownership boundaries, live references, failed tests
-  and read-only teardown. A full day of workstation load and timer integration remain integration checks.
+  and read-only teardown. A dry run lists eligible paths without removing them.
 
 ## Check placement
 
@@ -430,11 +424,6 @@ has at most 12 explicit test files; each file and its statically imported relati
 64 files total, and has no browser, server, database or native-stack dependency. Discovery, globs, preloads, shell
 commands, full Kernel checks, browser work, database/container work and commands the classifier cannot prove local
 go to a performance-approved check host. Package-script, `--cwd` and ordinary `env` prefixes use the same classification.
-
-The dev train's serial prelanding root typecheck is a bounded placement exception: the train runs it on its local
-landing host, after selecting the changed workspace dependency closure. The landing host binds both
-commit IDs and reports the batch duration and workspace count. It reuses the Reylo SQL analysis cache and
-does not require a TypeScript build-info file.
 
 Root typecheck outcomes distinguish compiler diagnostics from infrastructure. Database setup or cleanup failures,
 host loss, timeout and compiler startup without file/line diagnostics produce an infrastructure result; a type failure
@@ -458,7 +447,7 @@ typechecks on 2026-11-04 used revision
 330–1375s. A passing 2026-11-02 Kernel typecheck had command 223s and wrapper 1591s at slot wait 4.6s. File-cache
 pressure remains a correlation until a like-class b-host receipt records nested compiler phases, live producer hash,
 host, concurrency, slice memory/IO and compiler outcome. Available receipts do not establish the deployed
-remote-check transport hash or whether the supermanager's reclaim stopgap remains active. The handoff needs those two
+remote-check transport hash or whether a prior reclaim workaround remains active. The handoff needs those two
 facts and a comparable b-host receipt with command/source identity, concurrency, readable slice anon/file/inactive_file
 and IO pressure, nested phase durations and compiler outcome. The one-run Kernel compiler database uses a labelled
 volume in the run slice, matching kernel check storage.
@@ -558,8 +547,7 @@ after successful physical cleanup. A returned FD 3 writer callback records `deli
 durable receiver admission is recorded separately as `received`. The invocation phase is never `settled` while aggregate
 custody is pending or unknown.
 This metadata is status-only: the prepared descriptor and normal `native-terminal`/`final-settlement` FD 3 schemas
-remain unchanged. Consumer handling belongs at the ordinary result/status boundary; this producer work does not claim a
-Web or control-plane bridge.
+remain unchanged. Consumers read the ordinary result and status boundary.
 
 `registerCheckRunInvocation`, `getCheckRunStatus`, `cancelCheckRunInvocation`, and
 `reconcileCheckRunInvocation` are the supported API. The `check-run-settlement.ts` CLI provides `status <id>`,
@@ -579,8 +567,7 @@ before registration with `reconcile --descriptor <absolute-private-json>`; after
 reconciles only the registered invocation. The descriptor remains the private replay-resistant caller handle; the
 sidecar contains paths and input names, not environment values. The producer pins the exact final durably before FD 3
 emission and records delivery afterward, so a failed or interrupted write leaves a pending/unknown non-green record
-that rejects any contradictory final. This producer protocol does not claim that a consumer's
-`RemoteGateCustody` or verifier `NativeReceiptBridge` is installed.
+that rejects any contradictory final. A producer receipt alone cannot establish that a consumer persisted it.
 
 Check-run snapshot inventories allow 50,000 paths. Invocation records remain bounded to 8 MiB; their JSON parser
 allows arrays up to that inventory size and 400,000 values, rejects depth beyond 64 and duplicate object keys, and
@@ -615,14 +602,13 @@ required gates; it does not gain repeated model review rounds. For implementatio
 independent review with the configured reviewer profile. Consolidate duplicate findings and investigate the defect
 class across the change. A blocking finding needs a failing outcome test on the reviewed head or a concrete,
 reproducible contract violation; record other observations for follow-up. Distinguish setup failures from reached
-outcome assertions before charging a repair round. The controller's [retry and consultation
-procedure](../../tools/goal/README.md#integration-promotion-culprit-isolation-and-attempt-fencing) owns escalation.
+outcome assertions before charging a repair round. Escalate unresolved trade-offs through the [manager](delivery.md#worker-questions).
 
 Review interface evidence in addition to automated checks. Record the reviewed revision, scenarios, screenshots,
 findings and remaining limits. Integration is not promotion: confirm recorded checks cover the promoted commit
-before declaring the Goal complete.
+before declaring a release verified.
 
-# Verification toolchain
+## Verification toolchain
 
 Use the exact `bun@1.5.0` npm distribution pinned in the root
 `packageManager`, development dependencies and lockfile. Its Linux x64 binary reports
@@ -705,7 +691,7 @@ The shared arguments in [bun-check.ts](../../scripts/bun-check.ts) preserve all 
 and request `--timing` for mapped programs. Use the workspace typecheck entrypoint to see load time,
 check time and slow files on the check host.
 [Bun disables incremental checking](https://bun.com/docs/runtime/check) for content mappers. SQL analysis
-has its own schema and query cache. Use Bun for the root fallback and Goal tooling too. Keep tsc for
+has its own schema and query cache. Use Bun for the root fallback too. Keep tsc for
 declaration emit, configuration inspection and the diagnostic comparison fixture.
 
 ### Lint

@@ -59,7 +59,7 @@ retain their native backends.
 
 ## Dependencies
 
-Native owner operations and realistic fixtures with isolated resources are required. Other Goals own their local
+Native owner operations and realistic fixtures with isolated resources are required. Other areas own their local
 derivations and consume the common harness. Semantic supplies disclosure dependencies; Search and Commerce expose
 concrete admitted plans. Performance derives and verifies their budgets without reproducing owner logic in a
 benchmark.

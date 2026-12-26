@@ -1,63 +1,55 @@
 # Instructions and documentation
 
-Give each instruction one owner. Keep session openings small and load the owner section needed for the current decision.
+Use one authoritative source for each decision. Put the rule where the person changing it
+can also find the affected code. Other readers need a route to that rule and an example
+appropriate to their task. [Engineering reference](../reference.md)
 
 ## Instruction layers
 
-| Layer       | Content and authority                                                                       | When used                                        |
-| ----------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Global      | Repository-wide rules in [AGENTS.md](../../AGENTS.md)                                       | Loaded natively by Codex, Claude Code and Cursor |
-| Role        | Role templates and [direct ownership](ownership.md)                                         | Only the assigned role                           |
-| Condition   | One mode per fragment under `tools/goal/prompts/conditions/`                                | Only when the condition holds                    |
-| Goal        | Outcome, Done when, scope, owner and decisions in `docs/areas/<goal>.md`                    | Goal authoring and native units                  |
-| Goal state  | Progress and next actions in the active session, remaining outcomes in the task index       | Active work and handoff                                  |
-| Task        | Outcome, paths, acceptance, task decisions and owner sections in the brief                  | Worker opening                                   |
-| Reference   | Tracked owner documents, module READMEs, runbooks and skills                                | On demand, by section                            |
-| Local state | Private runtime configuration and operating facts                                           | Only for the assigned operation                  |
+| Change | Owner | What belongs there |
+| --- | --- | --- |
+| Always applicable instruction | [AGENTS.md](../../AGENTS.md) | Short defaults and links |
+| Procedure selected by task | [Workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) and this directory | How to deliver, verify and release |
+| Product intent and common meaning | [Product model](../product-model.md), [architecture](../architecture.md), [scope](../scope.md) | Boundaries, shared invariants and exposure |
+| Area outcome | [Area brief](../areas/README.md) and its capabilities | Acceptance and dependencies |
+| Open assignment | [Task index](tasks/README.md) | Current remaining outcome and next evidence |
+| Temporary progress | Active conversation or local notes | Worktree, revision, observations and return path |
 
-Use the rendered limits in [Goal defaults](../../tools/goal/defaults.json) and the checked-in [documentation budgets](../../docs/budgets.json).
-[Prompt policy](../../tools/goal/README.md#prompts)
-
-### Rules
-
-- Link the instruction owner. Keep durable rules separate from assignment data so the prompt prefix stays reusable.
-  Specify the outcome, constraints and evidence. Leave the approach to the owner.
-- When models change, test removing one general instruction at a time on [matched work](#measuring-instruction-changes).
-  Keep guidance for recurring failures only where it improves results. Preserve project contracts, permissions,
-  resource limits and acceptance criteria across models. [OpenAI prompting guidance](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices)
-- Resolve instruction conflicts before dispatch. The typed task check plan owns required and deferred checks and their
-  placement. Condition fragments follow the brief.
-- Replace obsolete rules and references in the same change. Keep Done when in the Goal and live progress in the
-  native session or short continuation. A unit reads its Goal and linked owner sections on demand.
-- When the violation and recovery are deterministic, enforce the rule at dispatch, launch or landing and remove duplicate
-  prose. An optional hook can provide earlier feedback.
-- A long-lived process reports its active prompt and configuration revisions. Verify rollout separately from editing files.
-
-### Measuring instruction changes
-
-Record each layer's source path, hash and rendered size, plus model, effort and tier in the attempt manifest. Test
-rendered prompts. Compare old and new on matched work using the same profile:
-
-- Accepted attempts per attempt, time to first useful source and landed product lines per allowance.
-- Opening bytes, on-demand reads and total model usage.
-- Questions answered by supplied context and failures involving stale authority, conflicting check plans, lost
-  requirements or false completion.
-
-Roll back when acceptance falls by more than five percentage points or landed lines per allowance fall by more than 10%.
+Use the maintainer’s current instruction first. Keep the opening context small. Load only
+the relevant owner sections and examples. Retire obsolete rules and references in the same
+change. Where a constraint has one deterministic remedy, enforce it once at the boundary.
 
 ## Documents
 
+Choose a home by the question the reader needs answered. A single feature can have more
+than one audience. Keep one copy of each rule.
+
+- **How do I use it?** Put a complete journey in [products](../products/index.md). Use a
+  guide to connect steps that already have their own article. Keep interface labels, consequences,
+  available alternatives and actual release limits close to the decision.
+- **How does it fit together?** Use [How REZICS works](../README.md) and the
+  [product model](../product-model.md). Explain what remains possible when one service
+  goes away. For a new indexed domain name a comparison that works from existing data.
+- **What is the contract?** Use the domain document or module README. Group a large family
+  under its own directory with a short entry page, as in [Library](../library/README.md).
+  Keep proposals separate from adopted behavior, as in [Search](../search/README.md).
+  Refer to code for signatures. Preserve identifiers and anchors consumed by tooling.
+- **How do I operate it?** Keep commands with the application, service or [release owner](../../tools/release/README.md).
+  Share only safe examples. Keep machine state, credentials and recovery files off the site and out of Git.
+- **Why this decision?** Link the evidence from the adopted rule. Keep research and measured
+  observations identifiable as such. The [handbook](../../apps/handbook/README.md)
+  explains what appears in navigation, search and linked archives.
+
 ### Owner documents
 
-Owner documents are `AGENTS.md`, architecture and scope, product and development contracts, Goal definitions, role
-prompts, the Goal runbook, module READMEs and the workflow skill. Keep them tracked, budgeted and current. Keep dated
-history, private working state and live task identities outside them. Research and reports are evidence. A brief
-cites the owner as authority. Runbooks may use temporary paths in command examples.
+Keep contracts, runbooks, module READMEs, skills and acceptance briefs tracked and current.
+If a topic moves, update Markdown links, the registry, budgets, scripts and consumers together.
+Retain independent evidence and the original meaning of a recorded observation.
 
 After incident review, keep only lessons that change a future action. State the trigger, action and observable result
 in the existing owner document. Preserve useful evidence separately and replace superseded instructions.
 
-Use the conversion README for source mapping and value fidelity. The importer README owns acquisition, native
+Use the [conversion README](../../packages/conversion/README.md) for source mapping and value fidelity. The [importer README](../../services/importer/README.md) owns acquisition, native
 proposals, vocabulary publication, independent native reads and their costs. The capability owner document owns the
 acceptance story and evidence limits. Link those contracts from adjacent owners.
 
@@ -81,7 +73,7 @@ Give workers the owning section or required facts in their brief. Store reusable
 
 File and directory caps come from [documentation budgets](../../docs/budgets.json). The baseline records over-cap
 paths or globs. Lower the baseline as files shrink. A baseline increase requires a `Budget-Raise:` commit trailer giving
-the reason. The combined condition limit applies to each rendered prompt and is covered by prompt tests.
+the reason.
 
 Mark generated text with standalone `<!-- generated: path -->` and `<!-- /generated -->` lines outside examples.
 The enclosed content must match its source bytes.
@@ -89,18 +81,18 @@ The enclosed content must match its source bytes.
 ### The documentation check
 
 `bun scripts/docs-check.ts [--changed <base>]` reports caps, registry validity, owner-document hygiene, relative
-links, generated text and tracked `.temp/` files. It is advisory for Markdown, prompt and Goal-default changes.
+links, generated text and tracked `.temp/` files. It is advisory for documentation changes.
 Owners decide which findings warrant a change. Baseline shrinkage, untracked reports and links unavailable in historical
 reports are informational. Keep original research evidence intact.
 
-Dispatch uses the same policy to check brief size, references to private Goal state or absolute main-checkout paths,
-and research presented as authority.
+Use `bun scripts/docs-check.ts --brief <file>` for a standalone brief. Keep temporary
+state, absolute checkout paths and any claim of authority derived only from research out of briefs.
 
 ### Local operating state
 
-Keep sessions, panes, worktrees, allowance and account configuration in untracked controller state. Native unit
-identities and managed tasks are distinct. Keep only facts needed for the current operation. Start new assignments
-from current contracts and selected evidence. Put durable policy and decisions in their existing owner documents.
+Keep session identities, active worktrees, credentials and raw runs out of owner documents.
+Start new assignments from current contracts and relevant evidence. Carry the next open
+decision in the [existing handoff](ownership.md#continuation-after-a-checkpoint).
 
 ## Research behind this decision
 

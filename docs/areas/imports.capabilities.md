@@ -1,6 +1,6 @@
 # Imports capability acceptance
 
-Acceptance for the [Imports Goal](imports.md). [Conversion](../../packages/conversion/README.md) owns external mappings. [Importer](../../services/importer/README.md) owns acquisition, submission and operator tooling. Shared contracts remain with [their owners](imports.md#ownership).
+Acceptance for the [Imports area](imports.md). [Conversion](../../packages/conversion/README.md) owns external mappings. [Importer](../../services/importer/README.md) owns acquisition, submission and operator tooling. Shared contracts remain with [their owners](imports.md#ownership).
 
 ## On-demand contribution acceptance
 

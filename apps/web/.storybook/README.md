@@ -148,7 +148,7 @@ keeps its own example because the reader cannot change the selection's status th
 
 The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
 reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens
-the references and their trees. The [Storybook patch](../../../patches/storybook@11.0.7.patch) handles both
+the references and their trees. The [Storybook patch](../../../patches/storybook@11.1.0.patch) handles both
 commands for the menu and keyboard shortcuts.
 
 Use the Web product areas to browse a page, site or workflow. Browse domain-specific shared components in the

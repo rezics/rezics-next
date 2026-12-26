@@ -38,11 +38,11 @@ growth and promotion obligations are not replaced by specification, source, typi
 
 ## Scope
 
-This Goal covers the personal Library, common Collections, independent labels, follows, progress, copies/holdings,
-publication, filtering, imports and lifecycle under Commerce ownership. It creates no control-plane Goal and defers none of
-the original native or main completion requirements. Saved personal dynamic definitions, private ALL-leaf admission,
+This area covers the personal Library, common Collections, independent labels, follows, progress, copies/holdings,
+publication, filtering, imports and lifecycle under Commerce ownership. Native and integrated release
+requirements still apply. Saved personal dynamic definitions, private ALL-leaf admission,
 stored meaning and native CAS are included; execution obeys the common Source contract. Points and Library legal
-holds remain deferred. Buying a benefit is governed by the [Commerce Goal](commerce.md); Library presence grants no
+holds remain deferred. Buying a benefit is governed by the [Commerce area](commerce.md); Library presence grants no
 protected-use authority.
 
 ## Ownership
@@ -91,7 +91,7 @@ Page acceptance uses real APIs and recorded responses across the original route/
 light/dark themes, phone/desktop, fine/coarse pointer, keyboard and touch. Verify truthful Continue/counts, occurrence
 identity/order/notes, publication uncertainty and intent, private labels, target sizing, progress, focus recovery and
 covers. Use the Web runner and [verification workflow](../development/verification.md); screenshot inventory,
-typing or a local integrated task is not review or Goal completion.
+typing or a local integrated task is not review or area acceptance.
 
 Decision: Hosted Reading cursors keep the owner account, caller, limit and owner partition epoch binding while keyset-paging Subject UUIDs from any home route.
 

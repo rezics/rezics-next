@@ -45,6 +45,6 @@ go-task test:kernel -- --tests-only test/economy/access.test.ts test/economy/acc
 bun apps/web/scripts/check.ts --host tests/native/economy-wallet-spot.host.test.ts
 ```
 
-The complete Goal still requires integrated and pinned acceptance, including served user journeys, wallet and statement
+The complete journey still requires integrated and pinned acceptance, including served user journeys, wallet and statement
 growth, hot-book load, restore of the pending obligations and synthetic external funding qualification. The owner
 queue retains the current source revision and check receipts for these opening scenarios.

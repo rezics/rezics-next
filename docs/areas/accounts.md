@@ -32,11 +32,11 @@ exercise only the permissions they hold. Operators can open product capabilities
 - Preferences and account deletion satisfy their lifecycle contracts across consumers, including erasure handoff.
 
 Completion requires the scoped outcomes on main with recorded checks covering the promoted commit. Specified,
-implemented, exposed, tested and promoted are separate states; a passing local check alone does not complete a Goal.
+implemented, exposed, tested and promoted are separate states; a passing local check alone does not complete an area.
 
 ## Scope
 
-The Goal covers native Auth and Access, including native profile, verification, preferences and identity-publication
+The area covers native Auth and Access, including native profile, verification, preferences and identity-publication
 semantics. Follow [public scope](../scope.md); future adapters are not required merely because operation discovery
 supports them.
 

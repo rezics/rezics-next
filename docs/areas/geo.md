@@ -19,7 +19,7 @@ correct and retire them. People can use admitted spatial annotations, saved quer
 
 ## Scope
 
-Deliver the [Geo contract](../geo.md) behind independently granted platform groups. This Goal targets development
+Deliver the [Geo contract](../geo.md) behind independently granted platform groups. This area targets development
 source and managed acceptance. [Public scope](../scope.md) owns activation.
 
 ## Ownership

@@ -148,7 +148,7 @@ owns startup, and Auth/Access own demonstrated service defects. Read-only refere
 Auth implementation or permission exception.
 
 Focused fixtures, source integration and preflight records do not complete these API journeys. Actual API capture,
-original browser receiving, whole Auth acceptance and whole-Goal completion remain distinct evidence stages.
+original browser receiving, whole Auth acceptance and overall acceptance remain distinct evidence stages.
 
 Decision: reuse the existing actual Auth/Access recovery fixture and its assertions,
 including private initial fencing and actual delivery. Measure its named setup,

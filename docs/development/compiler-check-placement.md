@@ -165,7 +165,7 @@ ID. No original stopped consumer was started or retried, and neither compiler wa
 These are actual direct-workspace typing receipts, separate from the authored acceptance. They do not prove root
 selected-workspace relocation on a physical host, schema/client output transport, the existing live relation
 acceptance, historical consumer failures or full native/browser behavior. Original acceptance/native/browser
-verification, stopped consumer retries and Goal closure remain deferred. The final receipt-only documentation commit
+verification, stopped consumer retries and area acceptance remain deferred. The final receipt-only documentation commit
 does not change the typed source.
 
 ## Scope decisions and source reading
@@ -178,7 +178,7 @@ plane/release files were changed.
 
 Read the manager's performance instruction and approved-run-recognition normal-result decision, the receiving
 predicate and stack-run/remote producer interfaces, root compiler/database code, both direct wrappers and workspace
-commands, repository workflow and Goal definitions. The reference index was inspected; no cited upstream reference
+commands, repository workflow and area briefs. The reference index was inspected; no cited upstream reference
 source governs this entrypoint repair and no new external research was required.
 
 Outside the seven declared paths, services/kernel/README.md and services/auth/README.md change only their command

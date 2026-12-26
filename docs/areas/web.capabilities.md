@@ -1,7 +1,7 @@
 # Web capability acceptance
 
 This manifest covers every In row web owns or surfaces in [public scope](../scope.md).
-[Web](web.md) owns served pages and transport; the linked Goals retain their kernel contracts.
+[Web](web.md) owns served pages and transport; the linked areas retain their kernel contracts.
 These are executable specifications, not claims of implementation, passing native acceptance or visual review.
 Served publication metadata, overlays and sitemap consumption live in the web app. Native and browser publication
 remaining run after integration against the composed driver. Personal suite names below are reserved by the

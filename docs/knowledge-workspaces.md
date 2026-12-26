@@ -2,7 +2,7 @@
 
 Owner: Content coordinates this capability across Semantic, Accounts, Web, Search and Performance. This document
 owns its product model and release priorities. [Acceptance](knowledge-workspaces-acceptance.md) owns scenario and
-growth evidence; the [Goal](areas/knowledge-workspaces.md) is the implementation handoff. These are required
+growth evidence; the [area brief](areas/knowledge-workspaces.md) is the implementation handoff. These are required
 outcomes, not a claim of existing implementation. Existing module contracts remain authoritative for their primitives.
 
 ## Product decision

@@ -293,11 +293,11 @@ in browser storage or a shared query.
 
 Decision: require saved edits and explicit confirmation for subtree trash and restore; show durable native counts
 with explicit refresh, retain exact uncertain commands, and reopen editing only after fresh active lifecycle and
-private document reads. Mounted/native/browser acceptance is deferred to the dev verifier.
+private document reads. Mounted, native and browser acceptance remains separate.
 
 The native [lifecycle owner](../../../../services/kernel/src/content/README.md#trash-and-restore-lifecycle),
 [implementation](../../../../services/kernel/src/content/knowledge-lifecycle.ts), installed generated
-[client declaration](../../../../packages/client/src/kernel/content/knowledge-routes.d.ts) and
+[client declaration](../../../../packages/client/src/kernel/http/kernel.d.ts) and
 [access and lifecycle contract](../../../../docs/knowledge-workspaces.md#access-and-lifecycle) were read before this
 adapter design. The native [routes](../../../../services/kernel/src/content/knowledge-routes.ts) and
 [schemas](../../../../services/kernel/src/content/knowledge-schemas.ts) own the HTTP contract.
@@ -431,7 +431,7 @@ Both panels clear retained private values on visit retirement.
 
 Sources read before design: `workspace-navigation.tsx`, `private-page.tsx`, `navigation-page.tsx`, this README,
 `navigation-read.ts`, `navigation-model.ts`, return/focus seams and their tests, the installed private outline DTO in
-`packages/client/src/kernel/content/knowledge-routes.d.ts`, the organization consumer/model, Shell's installed
+`packages/client/src/kernel/http/kernel.d.ts`, the organization consumer/model, Shell's installed
 contextual-navigation seam and pattern, Book reader's owner document and the main checkout's read-only reference
 index. `navigation-reading.ts` is introduced by this migration; it was absent on the base.
 

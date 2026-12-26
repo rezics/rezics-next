@@ -6,8 +6,8 @@ hosted novels. Readers can discover a book, read an available chapter in REZICS 
 to the same work from their Library. [Gamebooks](products/applications/reader.md#play-an-interactive-book)
 also support choices, saved routes and free chapter reading within the same Book. Interactive film
 and visual novel production are outside this release.
-The [system inventory](research/system-inventory.md) records the evidence. The owning Goal dispatches
-the work. Collaborators own their own modules.
+The [system inventory](research/system-inventory.md) records the evidence. The [area briefs](areas/README.md)
+identify the owners and acceptance criteria.
 
 ## What a release promises
 
@@ -30,8 +30,8 @@ Reuse the shared capability, update its owner contract and verify the new outcom
 
 **Closed; inactive by default** marks every system or portion kept behind platform grants. It is excluded from
 the first public release and receives no proactive research, implementation, polishing, acceptance expansion or
-activation unless the maintainer explicitly requests that work. Existing code, a retained Goal checklist or an
-unfinished contract does not authorize continuation. Collaborating Goals apply the same status to dependent work;
+activation unless the maintainer explicitly requests that work. Existing code, an existing checklist or an
+unfinished contract does not authorize continuation. Other owners apply the same status to dependent work;
 released portions of a mixed system retain their own scope. Opening a gate requires a separate explicit decision.
 
 ## Standalone deployment

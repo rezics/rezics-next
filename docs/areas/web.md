@@ -29,11 +29,9 @@ controls operation visibility. Semantic and Content retain their own write and d
 
 ## Delivery constraints
 
-Deliver complete independent frontend outcomes through Goal; confirm worker process and first product source, and
-refill while workers write. Preserve original attempts and singular owners. The campaign target is 50,000 useful
-added product lines/hour under [efficiency](../development/efficiency.md#output-and-flow); never manufacture volume.
-During the authorized source-only window, optional checks/review do not hold unrelated coding. Keep strict product,
-authorization and money contracts. Source, installation, checks, visual review, publication and promotion are distinct.
+Assign each [complete journey](../development/delivery.md#parallel-ownership) to one owner.
+Preserve product, authorization and money contracts. Distinguish source, installation, checks,
+visual review, publication and promotion when reporting progress.
 
 ## Done when
 
@@ -219,7 +217,7 @@ quality. Auth capture filenames keep existing desktop names and the light-login 
 use `<state>.<locale>.<theme>.phone.png`. A full Web check is required only when the task contract names it.
 
 Completion requires the scoped outcomes on main with recorded checks covering the promoted commit; local passes,
-source delivery and publication alone do not complete this Goal.
+source delivery and publication alone do not complete this area.
 
 ## External conditions
 

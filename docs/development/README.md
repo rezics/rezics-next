@@ -3,16 +3,15 @@
 Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and use the
 [workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) to find the procedure for your assignment.
 
-- [Discuss open outcomes](delivery.md#before-assigning-work) at assignment and as new questions emerge during a Goal.
-  [Goal definitions](../areas/README.md) · [Direct ownership](ownership.md)
+- [Discuss open outcomes](delivery.md#before-assigning-work) at assignment and as new questions emerge during the work.
+  [Product areas](../areas/README.md) · [Direct ownership](ownership.md)
 - [Design the feature](feature-design.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
   [Qualify and publish a pinned candidate](release.md) separately.
-- [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)
+- [Assess costly work](efficiency.md#costly-work), [investigate delays](efficiency.md#incident-method)
   and [maintain shared tools](maintenance.md).
 - Choose [new tasks](tasks/README.md) and check [prior acceptance](continuous-improvement.md) before assignment.
 - Follow [agent conduct](agent-conduct.md) and the [documentation rules](documentation.md) for research and instructions.
-- Use [Goal tooling](../../tools/goal/README.md) for dispatch, routing, task state, integration and promotion.
-  Follow [Goal coordination](supermanager.md) for fresh native registrations.
+- Follow [Web check entrypoints](web-check-entrypoints.md) and [remote input custody](remote-check-input-custody.md) for placed work.
 - For isolated recovery, proof-key rotation and erasure replay before traffic, follow the [database restore procedure](database-restore.md).
 
 ## Static Worker releases
@@ -56,9 +55,8 @@ cf workers deployments create --worker "$WORKER" --strategy percentage --version
 
 Follow [local stack setup](local-stack.md), then run `task --list` at the repository root with `node_modules/.bin`
 on `PATH`. [Taskfile.yml](../../Taskfile.yml) wraps scripts that own setup, placement, cleanup and validation.
-Tasks use the pinned Bun and read Goal's private systemd environment file when present.
-Keep workspace settings in `.env` and Worker configuration. Install Goal services from the main checkout with
-`task goal:service:install` under the [Goal runbook](../../tools/goal/README.md).
+Use the pinned Bun. Keep workspace settings in `.env` and Worker configuration.
+The [worktree procedure](../../CONTRIBUTING.md#worktree-lifecycle) handles integration and closeout.
 
 ```sh
 export PATH="$PWD/node_modules/.bin:$PATH"
@@ -76,10 +74,6 @@ task test -- tests/check-lanes.test.ts
 task test:kernel -- test/application-data/contract.test.ts test/application-data/native.test.ts
 task test:auth -- test/account-deletion-page.test.ts
 task seed:cross-media -- --help
-task goal:service:status
-task goal:service:restart
-task goal:service:logs
-task goal:cp-sync -- --dry-run
 ```
 
 Arguments after `--` pass through, including repeated screenshot selectors, locales, themes and widths.
@@ -97,8 +91,6 @@ and leaves persistent containers available. Focused tests require explicit files
 Group related files in one invocation to share setup. For groups of test files, `test:kernel` and `test:auth` select
 `--tests-only` and keep native setup and required database checks. They leave compiler, lint and format results
 unverified. Mixed paths and explicit modes pass through. Use the workspace `check` script for full checks.
-
-For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal runbook](../../tools/goal/README.md).
 
 ## Interactive browser
 

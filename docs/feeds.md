@@ -973,10 +973,8 @@ Replacement resets disclosure and retires earlier callbacks.
 An available parent carries both the current exact post destination and an exact revision destination. Removed and
 withheld parents disclose only their respective admitted fields.
 
-Kernel generation owns declarations and OpenAPI. `tools/goal/defaults.json` already lists
-`packages/client/src/kernel/**` and `contracts/openapi.json` as promotion outputs of
-`bun run --cwd services/kernel derived`, with `services/kernel/**` as inputs. Home receives the generated response
-directly; no Web DTO is added.
+Kernel owns generated client declarations and OpenAPI. Run `bun run --cwd services/kernel derived`
+when those contracts change. Home consumes the generated response directly.
 
 Home receiving now renders the current review target and citation, including question and question revision,
 recorded units and vote revision. It renders only a disclosed immediate parent, its current author and exact post and

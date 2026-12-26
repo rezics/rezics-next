@@ -1,15 +1,11 @@
-# REZICS continuous improvement queue
+# Earlier acceptance results
 
-The Supermanager and module owners rank work by user impact, reproducible evidence, dependencies and verification cost.
-Use the [task index](tasks/README.md) for new assignments. Prioritize first-public correctness, accessibility and
-recovery. [Public scope](../scope.md) governs release and activation.
+These records describe the revisions and environments named in each entry. A successful local
+observation, installed result and public deployment answer different questions. Check the
+[task index](tasks/README.md) for open work and [release scope](../scope.md) for what can ship.
+Keep the current contract and verification procedure with the owning module.
 
-Confirm the gap on current `dev` and claim a disjoint write boundary. Land coherent increments through the
-[delivery workflow](delivery.md#direct-source-integration). Close a row with published source and matching acceptance.
-Record dependencies that need an owner decision. Keep chat, worktree and check identities in the local owner record.
-Coordinate any overlap with the standing Performance owner before changing its boundary.
-
-## Active and ready increments
+## Observations by journey
 
 ### CI-MOD-01 · Board signal disposition · verified
 
@@ -254,7 +250,7 @@ separately. Source and cleanup were verified.
 
 ### CI-VERIFY-01 · Hosted Book browser admission · verified
 
-Supermanager owns the check-runner repair. Fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
+Check runner fix `0cecd49aa6ba` is published with 54 focused tests passed. Host B
 `mx6sk93m-e361d3fb` verified 51,655 prepared files and settled cleanup. Host A `mx6t32em-88f9e440` verified
 51,657 prepared files and settled cleanup. B `mx6v86i7-d85806dd` verified 51,692 files, built the production
 Web Worker and ran the three selected Playwright fixtures. Source, remote cleanup and transport reaping verified.

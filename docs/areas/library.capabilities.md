@@ -53,7 +53,7 @@ Broader acceptance and Web interface validation remain deferred to integration.
 
 This inventory maps the seven Library Done-when clauses to their existing native acceptance, persona denials,
 owned routes and current page-story source exports. Product behavior remains in the linked owner documents and the
-[Library Goal](library.md). This file records evidence status; it does not replace frozen outcomes or establish
+[Library area](library.md). This file records evidence status; it does not replace frozen outcomes or establish
 completion.
 
 ## Personal feeds

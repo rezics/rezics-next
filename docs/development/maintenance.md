@@ -26,13 +26,9 @@ Scheduled automation may detect work; it does not silently perform the upgrade. 
 example.
 
 Keep hosts, credentials, accounts, allowances, contacts and local process configuration outside Git. Document supported
-configuration interfaces without private values. Preserve the shared `.temp/goal` config format for older
-worktrees and check it with their CLI after changing the config or parser.
-
-Before retiring local Goal data, check Git hooks and active service dependencies for paths under the state
-directory. Preserve publication guards, live configuration, check custody and cited evidence. Test both the
-allowed and refused updates of any affected push guard locally. Distill unfinished outcomes into the
-[task index](tasks/README.md) before removing the old registry and queues.
+configuration interfaces without private values. When retiring a tool, identify real callers and active checkouts.
+Preserve publication guards, shared lock paths, live check configuration and cited evidence.
+Keep private state and credentials outside source cleanup.
 
 Stop processes through owned task handles or a verified PID and start identity. Do not kill pattern matches or other
 tasks' containers. A lost tool handle is not proof that a process ended.
@@ -41,5 +37,5 @@ Escalate a repeated infrastructure signature: two attempts, or one attempt plus 
 within an hour. Include the exact error and affected environment through the private operating channel. Product work
 integrating into dev is retried without waiting for that escalation; other work waits for it before further retries.
 
-Functional Goals deliver the repository's complete scoped behaviour. Record external launch conditions without
+Product teams deliver the repository's complete scoped behaviour. Record external launch conditions without
 scheduling private provisioning or account work. Product safety, disclosure and erasure remain functional requirements.
