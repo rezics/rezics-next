@@ -164,10 +164,19 @@ export function stormChapter(placement: StormScene, { occurrence, language, atla
       return chapter(
         'The storm ledger',
         '风暴日志',
-        paragraph(
-          'entry',
-          'Sixteen names in black ink. Underneath, a child has pressed a pencil hard enough to leave a dent in the next page. Tilt the paper and you can read it. Lin. Fare paid in shells.',
-          '黑墨水写了十六个名字。底下有个孩子拿铅笔写得很用力，下一页也留下了压痕。把纸侧过来，能读出一行小字。阿林。已用贝壳付清船费。',
+        variant(
+          7,
+          t(
+            'Sixteen names in black ink. Underneath, a child has pressed a pencil hard enough to leave a dent in the next page. Tilt the paper and you can read it. Lin. Fare paid in shells.',
+            '黑墨水写了十六个名字。底下有个孩子拿铅笔写得很用力，下一页也留下了压痕。把纸侧过来，能读出一行小字。阿林。已用贝壳付清船费。',
+          ),
+          [
+            [picked('office', 29)],
+            t(
+              'The ferryman tilts the ledger. “Lin. Fare paid in shells.” He wipes his thumb on his coat and takes the pen. “I saw her step ashore.”',
+              '船夫把名册斜过来，念道：“阿林。已用贝壳付清船费。”他在衣襟上擦净拇指，接过笔。“我亲眼看见她上岸的。”',
+            ),
+          ],
         ),
         paragraph(
           'order',
@@ -409,7 +418,7 @@ export function stormChapter(placement: StormScene, { occurrence, language, atla
           '“找到启航时的证人，”书记员说，“还得有人看见她靠岸。”船夫摊开沾满机油的手掌。你把日志转给他。',
         ),
         point(14, [
-          option(29, 'Let the ferryman read the register', '让船夫再看一遍名册', 'registerAgain'),
+          option(29, 'Let the ferryman read the register', '让船夫看一眼名册', 'registerAgain', { remember: true }),
           option(30, 'Close the book', '合上日志', 'continue'),
         ]),
         variant(6, t('There is still a space beside Lin’s name.', '阿林的名字旁还有一处空白。'), [
