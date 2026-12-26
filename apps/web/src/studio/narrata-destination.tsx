@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Combobox,
@@ -129,12 +129,36 @@ export function ChapterDestination({
   const copy = choiceCopy[locale];
   const { chapters, pending, more, failed, next } = destinations;
   const [query, setQuery] = useState<string>();
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement | null>(null);
   const selected = chapters.find((item) => item.id === value) ?? null;
 
+  const pageControls = (
+    <>
+      {pending ? <p role="status">{m.studio_draft_point_loading({}, { locale })}</p> : null}
+      {failed ? <p role="alert">{copy.failed}</p> : null}
+      {!pending && (failed || more) ? (
+        <Button
+          type="button"
+          variant="link"
+          size="sm"
+          className="ui-control-sm h-auto min-w-0 justify-self-start px-0 whitespace-normal wrap-anywhere"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            input.current?.focus();
+            next(query);
+          }}
+        >
+          {failed ? m.own_drafts_retry({}, { locale }) : query?.trim() ? authorCopy[locale].search : copy.more}
+        </Button>
+      ) : null}
+    </>
+  );
   return (
     <div className="grid min-w-0 gap-1">
       <Combobox<Destination>
         items={chapters}
+        onOpenChange={setOpen}
         value={selected}
         inputValue={query ?? (selected ? label(selected) : '')}
         itemToStringLabel={label}
@@ -144,12 +168,14 @@ export function ChapterDestination({
           onChange(item?.id ?? '');
         }}
         onInputValueChange={(text, detail) => {
-          if (detail.reason !== 'input-change' && detail.reason !== 'input-clear') return;
+          // Closing the list on Tab clears Base UI's filter. Keep the user's query for the page action.
+          if (detail.reason !== 'input-change') return;
           setQuery(text);
           onChange('');
         }}
       >
         <ComboboxInput
+          ref={input}
           data-option-target
           className="w-full min-w-0"
           aria-label={copy.destination}
@@ -157,8 +183,8 @@ export function ChapterDestination({
           showClear={Boolean(selected)}
           disabled={!chapters.length && !more}
         />
-        <ComboboxContent>
-          <ComboboxEmpty>{copy.noResults}</ComboboxEmpty>
+        <ComboboxContent className="flex flex-col">
+          <ComboboxEmpty>{pending || failed ? null : copy.noResults}</ComboboxEmpty>
           <ComboboxList aria-label={copy.destination}>
             {(chapter: Destination) => (
               <ComboboxItem key={chapter.id} value={chapter}>
@@ -169,25 +195,16 @@ export function ChapterDestination({
               </ComboboxItem>
             )}
           </ComboboxList>
+          {pending || failed || more ? (
+            <div className="grid shrink-0 justify-center px-3 text-sm">{pageControls}</div>
+          ) : null}
         </ComboboxContent>
       </Combobox>
       {selected?.path ? <p className="text-xs text-muted-foreground wrap-anywhere">{selected.path}</p> : null}
-      {pending ? <p role="status">{m.studio_draft_point_loading({}, { locale })}</p> : null}
-      {failed ? <p role="alert">{copy.failed}</p> : null}
       {!pending && !failed && !selected && (value || (!more && !chapters.length)) ? (
         <p role="status">{value ? (more ? copy.unknown : copy.missing) : copy.empty}</p>
       ) : null}
-      {!pending && (failed || more) ? (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="ui-control-sm justify-self-start px-0"
-          onClick={() => next(query)}
-        >
-          {failed ? m.own_drafts_retry({}, { locale }) : query?.trim() ? authorCopy[locale].search : copy.more}
-        </Button>
-      ) : null}
+      {!open ? pageControls : null}
     </div>
   );
 }

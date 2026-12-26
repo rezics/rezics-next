@@ -9,6 +9,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { hostedTargetId, sameHostedTarget } from './hosted-contract';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { authorCopy } from './narrata-author-copy';
 import {
   ChapterPicker,
@@ -37,7 +38,11 @@ function LanguagePicker({
   const read = useMemo(() => source.languages.bind(source, chapter.occurrenceId), [source, chapter]);
   const pages = useTitlePages(read);
   const copy = authorCopy[locale];
-  const items = pages.items.length ? pages.items : pages.pending || pages.error ? [] : [chapter];
+  // A chapter can have translations without a declared default language. Only declared rows are paged.
+  const listed = pages.items.some(
+    (item) => item.language === chapter.language || sameHostedTarget(item.target, chapter.target),
+  );
+  const items = listed || pages.pending || pages.error ? pages.items : [chapter, ...pages.items];
   const others = items.filter((item) => hostedTargetId(item.target) !== host.documentId?.());
   return (
     <div className="grid min-w-0 gap-2">
@@ -46,7 +51,7 @@ function LanguagePicker({
         <TitleRow
           key={item.language ?? ''}
           label={item.title}
-          detail={item.language ?? copy.fallback}
+          detail={item.language ?? releaseSelectionCopy[locale].unlabelledLanguage}
           onClick={() => choose(item)}
         />
       ))}
@@ -308,8 +313,14 @@ function Translation({ host, source, tools, close }: Source & { tools: EditorExt
                 {chapterTitle(chapter)}
               </Button>
               {language ? (
-                <Button type="button" className="ui-control px-0" variant="link" onClick={() => setLanguage(undefined)}>
-                  {language.language ?? copy.source} → {host.occurrenceId ? host.language : copy.target}
+                <Button
+                  type="button"
+                  className="ui-control h-auto min-w-0 px-0 whitespace-normal wrap-anywhere"
+                  variant="link"
+                  onClick={() => setLanguage(undefined)}
+                >
+                  {language.language ?? releaseSelectionCopy[locale].unlabelledLanguage} →{' '}
+                  {host.occurrenceId ? host.language : copy.target}
                 </Button>
               ) : null}
             </div>
