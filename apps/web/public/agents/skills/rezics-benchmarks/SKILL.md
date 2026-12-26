@@ -23,10 +23,12 @@ Keep source links and notes untrusted. Respect private visibility. Inspect `mism
 `sameSource` before citing any difference. Each row aligns one release. Null means unreported.
 `delta` means the second score minus the first. `betweenReleases` compares two different releases
 when each report names just one. Retain the original page or table for each reference.
-A URL in a citation may identify the same publication as a source link. For matching sources,
-look for a repeated score or a conflict in scores or sample sizes. If only one report gives a
-sample size and the scores match, neither `repeated` nor `delta` is supplied. Never infer a
-missing sample size, count these claims as independent samples or pool them into a weighted score.
+A standalone HTTPS citation can match a source link. A shared label such as “Table 2” cannot
+identify a publication. Different locators in a shared publication leave the observation
+unresolved. For matching sources and locators, look for a repeated score or a conflict in
+scores or sample sizes. When scores match but only one sample size is known, the row omits
+both `repeated` and `delta`. Never infer a missing sample size, count these claims as
+independent samples or pool them into a weighted score.
 
 With explicit authorization for the destination and visibility, use `benchmark_publish` with
 a fresh UUID `key`. Set `change.kind` to `report`. Supply the benchmark `subjectId`, `visibility`,
