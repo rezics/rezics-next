@@ -50,15 +50,44 @@ rows and statements stay constant and indexed blocks grow logarithmically with u
 - Bound: One candidate mutation with fixed fanout; unrelated candidate history is not hydrated.
 - Growth check: `test/semantic/revision-history-growth.test.ts` measures one-candidate disclosure at scales `[1, 8, 64]`, asserting constant rows/statements and logarithmic blocks.
 
+### Current Book and Edition counts
+
+`PATCH /v1/subjects/:id/counts` (`subject.edit_count`) edits one Global Wiki field on an existing
+`schema:Book` or `bf:Instance`. The required body has `property` (one of `rezics:characterCount`,
+`schema:wordCount`, `rezics:chapterCount`), `expectedCandidate` and `statement`. Use the selected
+statement ID from the current reading, or null for an empty selection. A quantity assertion for that
+property uses an exact nonnegative integer and unit `1`. References are optional. Supplying a null
+statement with the selected ID clears that field. Zero is a value.
+
+The command checks Global `statement:propose`, current Subject read access and selection disclosure
+before consulting the receipt. A linked Studio original, author credit or source URL confers no
+authority over this Wiki address. Each assertion creates a candidate, acceptance and Global replacement
+in one native revision. Explicitly asserting the same value also records a new candidate. Clearing
+records an empty replacement with a new head and preserves the previous contribution and decisions.
+A service cannot infer an untouched slot from an empty selection. Separate proposals and review,
+including batch proposals, retain their existing permissions and selection semantics.
+
+On 200 the receipt contains `subject`, `property`, `candidate` (null on clear) and `revision`. Replay
+with the same idempotency key returns that edit. Read the Subject again with the session token for
+its current selection. A changed candidate gives 412. Compare against a fresh reading before submitting
+another edit. The server may rebuild its own revision declaration after an unrelated change but keeps
+the caller's expected ID. A concealed selection gives 404 even when the caller supplies null.
+
+Work is bounded to one selected slot, one previous candidate and at most one new candidate, with the
+existing 512 current fact limit and normal statement and reference bounds. The native cases in
+`test/semantic/ordinary-count-correction.test.ts` cover compact and expanded slots, simultaneous
+corrections, visibility, revocation and replay. No scan of other fields or revision history is needed.
+
 ### Current correction-action projection
 
-`readSubjectCorrectionActions` uses the mounted `subject.propose` and `subject.terms` references with the shared
+`readSubjectCorrectionActions` uses the mounted `subject.propose` and `subject.terms` references, plus
+`subject.edit_count` for Books and Editions, with the shared
 `readViewerActions` reader. It checks current public Subject visibility, type and revision against the exact Global
 Context authority read. A stale revision, concealed Subject or failed authority read produces no positive operation.
 
 - Touches: One current Subject state, one current revision point and the deduplicated mounted Global Context action references, including native Access and failed, stale or concealed branches.
-- Bound: One Subject and one Global Context per request, with at most the two correction operation identities. It does not hydrate actions for historical revisions, scan revision history or enumerate an actor's grants.
-- Growth check: `test/semantic/viewer-actions.test.ts` exercises both mounted operation identities against current Global Access, including revocation. `test/semantic/revision-history-growth.test.ts` retains the three-scale history/disclosure captures; also measure strict plans and examined rows for the action point reader as unrelated history and grants grow.
+- Bound: One Subject and one Global Context per request, with at most three correction operation identities. It does not hydrate actions for historical revisions, scan revision history or enumerate an actor's grants.
+- Growth check: `test/semantic/viewer-actions.test.ts` exercises the mounted proposal and terms operations against current Global Access, including revocation. `test/semantic/revision-history-growth.test.ts` retains the three-scale history/disclosure captures; also measure strict plans and examined rows for the action point reader as unrelated history and grants grow.
 
 ## Adopted contribution evidence
 

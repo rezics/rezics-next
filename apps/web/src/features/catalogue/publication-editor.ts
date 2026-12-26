@@ -13,7 +13,13 @@ import {
   type TermDraft,
 } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
-import { creationStatement, editableScalar, emptyCreationStatement, type StatementInput } from './statement-editor';
+import {
+  bookCountProperties,
+  creationStatement,
+  editableScalar,
+  emptyCreationStatement,
+  type StatementInput,
+} from './statement-editor';
 import { definitionText } from './definition-guide';
 import { publicationUuid } from './publication-editor-address';
 
@@ -46,7 +52,7 @@ const fields = [
   'schema:publisher',
   'schema:inLanguage',
   'schema:numberOfPages',
-  'rezics:chapterCount',
+  ...bookCountProperties,
 ];
 const videoWorks = ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode'];
 

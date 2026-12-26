@@ -235,7 +235,9 @@ export function FactsChangedReview({
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
       <FactReviewIdentity read={read} locale={locale} />
-      <p className="text-sm text-muted-foreground">{m.facts_review_independent({}, o)}</p>
+      <p className="text-sm text-muted-foreground">
+        {items.some((item) => item.countChange) ? m.book_count_intro({}, o) : m.facts_review_independent({}, o)}
+      </p>
       {stale && (
         <p role="status" className="text-sm">
           {m.facts_review_stale({}, o)}
@@ -248,8 +250,13 @@ export function FactsChangedReview({
           const label = pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o);
           const selected = read.public.subject.statements[item.property] ?? [];
           // A correction compares one exact statement. An addition leaves every current value in place.
-          const existing = item.source ? selected.filter((statement) => statement.id === item.source) : selected;
-          const proposed = !item.source && existing.length ? m.facts_addition({}, o) : m.facts_review_proposed({}, o);
+          const existing =
+            item.source && !item.countChange ? selected.filter((statement) => statement.id === item.source) : selected;
+          const proposed = item.countChange
+            ? m.book_count_after({}, o)
+            : !item.source && existing.length
+              ? m.facts_addition({}, o)
+              : m.facts_review_proposed({}, o);
           return (
             <li key={item.holder}>
               <ContentItemFrame as="div" className="min-w-0 space-y-2 border-t border-border py-2 sm:space-y-3 sm:py-4">
@@ -280,14 +287,18 @@ export function FactsChangedReview({
                     ))}
                     {!existing.length && (
                       <p className="text-sm text-muted-foreground">
-                        {item.source ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
+                        {item.source && !item.countChange ? m.facts_source_unavailable({}, o) : m.facts_no_value({}, o)}
                       </p>
                     )}
                   </section>
                   <section aria-label={proposed} className="min-w-0 space-y-2 border-s-2 border-primary ps-4">
                     <h4 className="text-sm font-semibold">{proposed}</h4>
                     <StatementReadingProvider port={proposedReading ?? reading}>
-                      <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
+                      {item.countChange === 'clear' ? (
+                        <p>{m.book_count_removal({}, o)}</p>
+                      ) : (
+                        <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
+                      )}
                     </StatementReadingProvider>
                   </section>
                 </div>
