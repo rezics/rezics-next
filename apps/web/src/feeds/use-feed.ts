@@ -1,5 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { savedFeedPosition, type FeedPlace } from './reading-place';
+import { previousPosition } from './feed-trail';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
 import { getLocale } from '../paraglide/runtime.js';
 import { assertReaderCurrent, useReaderCurrentOrigin } from '../session/reader';
@@ -9,6 +11,7 @@ import {
   appendActivity,
   firstPosition,
   offered,
+  prependActivity,
   targetPosition,
   type Batch,
   type Movement,
@@ -29,17 +32,16 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
   const indexes = [0, ...(feed.collectionId ? [1] : []), ...(feed.sources.includes('collections') ? [2] : [])];
   const active = () => indexes.every((i) => origin.current(i));
   const enabled = origin.hydrated && !!subject && indexes.every((i) => origin.allowed[i]) && !!origin.session.csrfToken;
-  const scope = JSON.stringify([
-    indexes.map((i) => origin.admissionKey(i)),
-    locale,
-    feed.id,
-    feed.sources,
-    feed.events,
-    feed.collectionId,
-    feed.collectionSources,
-  ]);
+  const definition = [locale, feed.id, feed.sources, feed.events, feed.collectionId, feed.collectionSources];
+  const scope = JSON.stringify([indexes.map((i) => origin.admissionKey(i)), definition]);
   const preview = mode === 'sources' || mode === 'shortcuts';
-  const start = resume?.scope === scope ? resume : undefined;
+  const placeScope = enabled && !preview ? JSON.stringify(['personal', subject, definition]) : undefined;
+  const saved = useMemo(() => savedFeedPosition(placeScope), [placeScope]);
+  function neighbors(position: FeedPlace): ReadingOrigin {
+    const before = position.before && previousPosition(position);
+    return { scope, position, ...(before && { before }), ...(position.after && { after: true }) };
+  }
+  const start = resume?.scope === scope ? resume : saved && neighbors(saved);
   const queryKey = [
     ...shellFollowingQueryKey(subject),
     'feeds',
@@ -54,7 +56,13 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     const token = origin.credential(0);
     assertReaderCurrent(active, signal);
     if (!subject || !token) throw new Error('Feed session unavailable');
-    let cursor: Frontier = position.cursor ? JSON.parse(position.cursor) : {};
+    let cursor: Frontier;
+    try {
+      cursor = position.cursor ? JSON.parse(position.cursor) : {};
+      if (!cursor || typeof cursor !== 'object' || Array.isArray(cursor)) return 'stale';
+    } catch {
+      return 'stale';
+    }
     const examined: FeedPage[] = [];
     const seen = new Set(position.trail.prior);
     for (;;) {
@@ -92,38 +100,37 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
         const previous = cached === 'stale' ? null : cached;
         const pending = intent.current;
         intent.current = null;
-        if (pending) {
-          const { movement, guard } = pending;
-          let page: Batch | Refusal;
-          try {
-            page = await read(movement.target, signal);
-          } catch (error) {
-            assertReaderCurrent(active, signal);
-            if (!previous) throw error;
-            return { ...previous, failed: movement.target };
-          }
-          if (!page || page === 'stale') return page;
-          if (previous && guard && !guard()) return previous;
-          return movement.append && previous ? appendActivity(previous, page) : { pages: [page] };
+        const movement = pending?.movement;
+        const first = movement?.target ?? previous?.pages[0]?.position ?? start?.position ?? firstPosition();
+        let current: Batch | Refusal;
+        try {
+          current = await read(first, signal);
+        } catch (error) {
+          assertReaderCurrent(active, signal);
+          if (!previous || !movement) throw error;
+          if (movement.prepend) return { ...previous, previousFailed: first };
+          if (movement.append) return { ...previous, failed: first };
+          return { ...previous, replaceFailed: first };
         }
-
-        const first = previous?.pages[0]?.position ?? start?.position ?? firstPosition();
-        const current = await read(first, signal);
         if (!current || current === 'stale') return current;
+        if (previous && pending?.guard && !pending.guard()) return previous;
+        if (previous && movement?.prepend) return prependActivity(previous, current);
+        if (previous && movement?.append) return appendActivity(previous, current);
+        const restore = movement ? neighbors(first) : !previous ? start : undefined;
         const pages = [current];
         if (mode === 'continuous') {
           // Rebuild just the edge crossed by the returning viewport. A missing neighbor
           // cannot erase the confirmed opener. Refresh follows the newly supplied cursors.
-          if (!previous && start?.before) {
+          if (restore?.before) {
             try {
-              const before = await read(start.before, signal);
+              const before = await read(restore.before, signal);
               if (!before || before === 'stale') return before;
               if (offered(before) === first.cursor) pages.unshift(before);
             } catch {
               assertReaderCurrent(active, signal);
             }
           }
-          const count = previous ? previous.pages.length - 1 : start?.after ? 1 : 0;
+          const count = previous && !movement ? previous.pages.length - 1 : restore?.after ? 1 : 0;
           for (let i = 0; i < count; i++) {
             const last = pages.at(-1)!;
             const next = offered(last);
@@ -158,6 +165,21 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     return true;
   }
 
+  const resumeDocument = useEffectEvent(() => {
+    if (!active()) return;
+    const target = savedFeedPosition(placeScope) ?? data?.pages[0]?.position ?? firstPosition();
+    intent.current = { movement: { target, append: false } };
+    void client.resetQueries({ queryKey, exact: true });
+  });
+  useEffect(() => {
+    if (!enabled || mode === 'shortcuts') return;
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) resumeDocument();
+    };
+    window.addEventListener('pageshow', show);
+    return () => window.removeEventListener('pageshow', show);
+  }, [enabled, mode]);
+
   function keepPage(page: Batch) {
     if (!active() || !data || client.getQueryData(queryKey) !== data) return;
     // Keep the read timestamp. Only the last batch offered the failed continuation.
@@ -173,7 +195,18 @@ export function useFeed(feed: FeedDefinition, mode: Mode, resume?: ReadingOrigin
     query,
     enabled: current,
     unavailable: query.isError || query.data === null || stale,
+    denied: query.data === null,
     stale,
+    placeScope,
+    async readHead(signal: AbortSignal) {
+      const page = await read(firstPosition(), signal);
+      if (!active() || client.getQueryData(queryKey) !== data) return;
+      if (page === null) return 'denied' as const;
+      if (page !== 'stale' && !page.partial) return page.entries.map((item) => item.id);
+    },
+    onRefused() {
+      if (active() && client.getQueryData(queryKey) === data) client.setQueryData(queryKey, null);
+    },
     scope,
     active,
     data,

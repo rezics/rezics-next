@@ -72,8 +72,9 @@ extra read. A short page can limit how far the viewport can scroll.
 Use [VisitedPageNavigation](../../search/visited-page-navigation.tsx) near the first result and again
 after a long page. Read the chosen position into one page. Keep the last successful page visible on
 a transient failure and retry the requested page. Count from the first page only when the position is
-known. Remember up to eight earlier addresses in memory. A fresh return with an opaque cursor offers a
-restart and any supplied next position. Never infer totals or walk the whole feed to satisfy a jump.
+known. Offer recent addresses from the same visited trail as continuous reading. A fresh return with
+an opaque cursor and no trail offers a restart and any supplied next position. Never infer totals or
+walk the whole feed to satisfy a jump.
 
 ### Continuous scrolling
 
@@ -83,20 +84,46 @@ keyboard and touch. A failed continuation leaves the original rows and offers re
 An expired or repeated frontier offers Start again with the same filters. An authority refusal retires
 the reading. Selection and reader changes cancel outstanding work and reject late responses.
 
-Use the shared `useContinuousList` hook. Require fresh downward movement after each read. Stop on a sparse or
-duplicate-only response, partial sources, an open filter panel, active interactions or a failed read.
-The explicit control stays available, including for readers who pause to reach the footer.
+Use the shared `useContinuousList` hook. After each read require fresh movement toward the next
+edge. Scrolling up to an evicted batch reads only its known input address. Stop automatic movement on
+a sparse or duplicate-only response, partial sources, an open filter panel, active interactions or a
+failed read. Leave the controls available for keyboard and touch at both edges. Offer a restart if
+the earlier address is unknown or expired.
 
-Keep at most four responses of twenty cards each. Release the oldest response only when continuing.
-Before automatic release, check again that the outgoing cards are above the viewport and have no
-focus. Preserve the position of the first visible surviving card. Never move focus on automatic
-continuation. Offer Start again above the remaining list. Explicit continuation focuses the first
-new row and Tab reaches its primary link without first covering its neighbors with a preview.
+Keep at most four responses of twenty cards each. Before automatically releasing the opposite
+response, check again that all outgoing cards are outside the viewport and have no focus. Hold the
+first visible surviving card at the same offset. Automatic continuation leaves focus alone.
+Explicit continuation focuses the first new row and Tab reaches its primary link without first
+covering its neighbors with a preview.
 
 [The feed window](../pages/home-feed-read.ts) serializes the reads. Keep the first occurrence of each
 item ID for display. [Each response](../pages/home-feed-batch.tsx) retains its own original Library,
 Follow, reaction and freshness evidence. Refresh the issuing response after an action. Never join viewer
 facts across responses. The native examined-candidate bound remains 160 per request.
+
+### New items and return
+
+[Reading continuity](../../feeds/continuity.tsx) is shared by Home tabs, personal activity and
+saved topic pages. At most once a minute while visible and ready, read the current selection's
+head without a continuation. Compare membership, discard the reply and offer **Show new items**
+without shifting the list. On a deep visit without a known head, the first check establishes the
+comparison. Dismiss acknowledges those items. A transient failure is silent. Refusal retires the
+reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
+available across further checks and reloads.
+
+[Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
+eight recently visited selections. Scope by reader, locale, tab and native selection. Persist
+only opaque request positions, fingerprints, local order, viewport offset and which neighboring
+pages intersected the viewport. Never store content, source names, query text, viewer advice or
+credentials. Limit each trail to 160 earlier addresses and 320,000 characters. The entire store
+is capped at 1 MiB of UTF-8 JSON. Discard older selections first, then shorten the trails under
+quota pressure. If storage is unavailable, the mounted reader still offers a return.
+
+Reload the same history entry at its saved address. On another visit offer an explicit return.
+Revalidate each read under current authority. The first page may supply a replay cursor for its
+original boundary. If that cursor expires, retry once at the live head with the same selection.
+For a displaced anchor in continuous mode, look at most one page further. If the card is gone,
+show the current reading and explain the missing place. Never follow an unbounded cursor chain.
 
 Back/Forward and owner-destination return use the bounded same-origin descriptor defined by the
 [feed return contract](../../../../../services/kernel/src/content/feed-delivery.md#selection-and-native-summaries). It retains exact selector IDs and

@@ -1,4 +1,6 @@
-import { advanceTrail, startTrail, type PageTrail } from '../../search/visited-pages';
+import { positionKey } from '../../feeds/position-key';
+import { advanceFeedTrail, previousPosition } from '../../feeds/feed-trail';
+import { startTrail, type PageTrail } from '../../search/visited-pages';
 import { hashKey, QueryClient } from '@tanstack/react-query';
 import type { FeedPage as InstalledFeedPage, KernelClient } from '@rezics/client';
 import { parseDiscoveryFilter } from '@rezics/filter';
@@ -119,7 +121,7 @@ export function loadPublicHomeFeed(
 }
 
 /** Re-read the selected page on return. Continuous reading may span two adjacent responses. */
-export type FeedPosition = { before?: FeedInput; after?: boolean; trail?: PageTrail };
+export type FeedPosition = { before?: FeedInput; after?: boolean; trail?: PageTrail; find?: string; replay?: string };
 export type FeedBatch = {
   result: Extract<HomeFeedResult, { state: 'ready' }>;
   input: FeedInput;
@@ -130,8 +132,12 @@ export const HOME_FEED_BATCHES = 4;
 export type FeedWindow = {
   trail?: PageTrail;
   requestedTrail?: PageTrail;
+  /** Revalidate the logical first page against its original boundary, even after it rolls off. */
+  replay?: string;
   earlier?: readonly FeedBatch[];
   appending?: true;
+  prepending?: true;
+  prependFailure?: { state: FeedFailure; code: string };
   refreshing?: FeedBatch;
   retryBatches?: readonly FeedBatch[];
   appendFailure?: { state: FeedFailure; code: string };
@@ -146,6 +152,14 @@ export type FeedWindow = {
   refreshFailure?: { state: 'unavailable' | 'deadline'; code: string };
 };
 
+export function homeReplay(result: HomeFeedResult) {
+  if (result.state !== 'ready' || !('replay' in result.page)) return;
+  const replay = result.page.replay;
+  return typeof replay === 'string' && replay.length && replay.length <= HOME_FEED_HISTORY_CURSOR_LIMIT
+    ? replay
+    : undefined;
+}
+
 const loading: HomeFeedResult = { state: 'loading', code: 'loading' };
 const head: FeedInput = { stream: 'home' };
 
@@ -158,6 +172,20 @@ function refreshFailure(result: HomeFeedResult): FeedWindow['refreshFailure'] {
     return { state: result.state, code: result.code };
 }
 
+/** The native cursor never moves backwards. Revisit only a previously admitted request. */
+export function previousFeedPage(window: FeedWindow) {
+  const first = window.earlier?.[0]?.input ?? window.input;
+  if (!window.trail || !first.cursor) return;
+  const trail =
+    first === window.input
+      ? window.trail
+      : advanceFeedTrail(window.trail, window.input.cursor, first.cursor, 'previous');
+  const previous = previousPosition({ cursor: first.cursor, trail });
+  if (!previous) return;
+  const { cursor: _cursor, ...selection } = first;
+  return previous.cursor ? { ...selection, cursor: previous.cursor } : selection;
+}
+
 /** The route cache is dehydrated. Private reads belong only to this mounted reader and credential epoch. */
 export function createHomeFeedWindow(
   initial: HomeFeedResult,
@@ -167,12 +195,14 @@ export function createHomeFeedWindow(
   let seed = initial;
   let snapshot: FeedWindow = { result: initial, busy: false, input: head };
   let completion: Promise<void> | undefined;
+  let requestedPosition: FeedPosition | undefined;
   const listeners = new Set<() => void>();
   const publish = (next: FeedWindow) => {
     snapshot = next;
     for (const listener of listeners) listener();
   };
   const replace = (result: HomeFeedResult, input: FeedInput) => {
+    requestedPosition = undefined;
     requests.clear();
     publish({ result, busy: false, input });
   };
@@ -186,6 +216,14 @@ export function createHomeFeedWindow(
         gcTime: 0,
       })
       .catch((): HomeFeedResult => ({ state: 'unavailable', code: 'dependency_unavailable' }));
+  const revisit = async (owner: FeedWindow, input: FeedInput, replay?: string) => {
+    if (input.cursor || !replay) return request(input);
+    const page = await request({ ...input, cursor: replay });
+    if (page.state === 'ready' && !homeReplay(page)) return { ...page, page: { ...page.page, replay } };
+    // A first-page replay can expire earlier than its bookmark. Re-read the same live
+    // selection once, without ever using a private page or starting an unbounded scan.
+    return page.state === 'cursor' && snapshot === owner ? request(input) : page;
+  };
   const refused = (result: HomeFeedResult) =>
     result.state !== 'ready' &&
     (result.state === 'auth' || result.state === 'denied' || result.state === 'closed' || result.code === 'not_found');
@@ -212,11 +250,12 @@ export function createHomeFeedWindow(
       const trail = before.trail ?? startTrail(before.input.cursor);
       publish({
         ...batch,
+        ...(before.replay && { replay: before.replay }),
         busy: false,
         trail:
           before.result === batch.result
             ? trail
-            : advanceTrail(trail, before.input.cursor, batch.input.cursor, 'previous'),
+            : advanceFeedTrail(trail, before.input.cursor, batch.input.cursor, 'previous'),
       });
       return true;
     },
@@ -249,11 +288,16 @@ export function createHomeFeedWindow(
           return;
         }
         const next = result.page.next;
-        const stalled = next && (next === cursor || batches.some((batch) => batch.input.cursor === next));
+        const stalled =
+          next &&
+          (next === cursor ||
+            before.trail?.prior.includes(next) ||
+            batches.some((batch) => batch.input.cursor === next));
         // Keep the exact response for each batch's admissions. Empty scans need no private facts.
         const populated = batches.filter((batch) => batch.result.page.feedItems.length);
         if (beforeAutomaticCommit && !beforeAutomaticCommit()) return publish(before);
         const earlier = populated.slice(1 - HOME_FEED_BATCHES);
+        const replay = before.replay ?? (!before.input.cursor && homeReplay(before.result));
         const retired = new Set(before.omitted);
         if (earlier.length < populated.length)
           for (const item of populated[0]!.result.page.feedItems) retired.add(item.id);
@@ -265,7 +309,8 @@ export function createHomeFeedWindow(
           result,
           busy: false,
           earlier,
-          trail: advanceTrail(before.trail ?? startTrail(before.input.cursor), before.input.cursor, cursor, 'next'),
+          ...(replay && { replay }),
+          trail: advanceFeedTrail(before.trail ?? startTrail(before.input.cursor), before.input.cursor, cursor, 'next'),
           ...(omitted.length ? { omitted } : {}),
           ...(stalled ? { appendFailure: { state: 'cursor', code: 'stalled_cursor' } } : {}),
         });
@@ -273,6 +318,55 @@ export function createHomeFeedWindow(
       completion = done;
       publish(pending);
       return done;
+    },
+    async prepend(beforeAutomaticCommit?: () => boolean) {
+      const before = snapshot;
+      const input = previousFeedPage(before);
+      if (
+        !input ||
+        before.busy ||
+        before.appending ||
+        before.refreshing ||
+        before.retryBatches?.length ||
+        before.refreshFailure ||
+        before.result.state !== 'ready' ||
+        (beforeAutomaticCommit && before.prependFailure)
+      )
+        return;
+      const pending: FeedWindow = { ...before, appending: true, prepending: true };
+      const batches = [...(before.earlier ?? []), { input: before.input, result: before.result }];
+      const done = revisit(pending, input, before.replay).then((result) => {
+        if (snapshot !== pending) return;
+        if (result.state !== 'ready') {
+          if (refused(result)) return replace(result, input);
+          return publish({
+            ...before,
+            prependFailure: { state: result.state === 'loading' ? 'unavailable' : result.state, code: result.code },
+          });
+        }
+        if (beforeAutomaticCommit && !beforeAutomaticCommit()) return publish(before);
+        const retained = [{ input, result }, ...batches.slice(0, HOME_FEED_BATCHES - 1)];
+        const last = retained.pop()!;
+        const restored = new Set(result.page.feedItems.map((item) => item.id));
+        const omitted = before.omitted?.filter((id) => !restored.has(id));
+        const trail = before.trail!;
+        const replay = input.cursor ? before.replay : homeReplay(result);
+        publish({
+          ...last,
+          busy: false,
+          earlier: retained,
+          ...(replay && { replay }),
+          trail:
+            last.result === before.result
+              ? trail
+              : advanceFeedTrail(trail, before.input.cursor, last.input.cursor, 'previous'),
+          ...(omitted?.length ? { omitted } : {}),
+          ...(last.result === before.result && before.appendFailure ? { appendFailure: before.appendFailure } : {}),
+        });
+      });
+      completion = done;
+      publish(pending);
+      await done;
     },
     async refreshBatch(batch: FeedBatch) {
       // A write can settle while a continuation is in flight. Only the issuing response can refresh its facts.
@@ -288,7 +382,7 @@ export function createHomeFeedWindow(
       const retryBatches = (before.retryBatches ?? []).filter((retry) => retry.result !== batch.result);
       const rest = { ...before, retryBatches };
       const pending: FeedWindow = { ...rest, refreshing: batch };
-      completion = request(batch.input).then((result) => {
+      completion = revisit(pending, batch.input, before.replay ?? homeReplay(batch.result)).then((result) => {
         if (snapshot !== pending) return;
         if (result.state !== 'ready') {
           if (refused(result) || result.state === 'cursor') return replace(result, batch.input);
@@ -308,6 +402,9 @@ export function createHomeFeedWindow(
     adoptSeed(result: HomeFeedResult) {
       seed = result;
       if (hashKey([snapshot.input]) !== hashKey([head])) return false;
+      // A public route revalidation can update the next seed. A reader already on this
+      // page chooses when to admit newer rows through the same notice as private feeds.
+      if (snapshot.result.state === 'ready' && result.state === 'ready') return false;
       const failure = refreshFailure(result);
       if (failure && snapshot.result.state === 'ready') {
         if (!snapshot.busy && !snapshot.appending && !snapshot.refreshing)
@@ -328,6 +425,9 @@ export function createHomeFeedWindow(
       if (snapshot.busy && sameRequest) return completion!;
       // Discard the superseded request, even if its transport ignores the query signal.
       requests.clear();
+      if (!neighbors && sameRequest && (snapshot.refreshFailure || snapshot.result.state !== 'ready'))
+        neighbors = requestedPosition;
+      requestedPosition = neighbors;
       const applied = snapshot.applied ?? snapshot.input;
       const retain =
         snapshot.result.state === 'ready' &&
@@ -335,6 +435,7 @@ export function createHomeFeedWindow(
         applied.ratingQuestionId === input.ratingQuestionId;
       const trail = neighbors?.trail ?? (sameRequest ? (snapshot.requestedTrail ?? snapshot.trail) : undefined);
       const pending: FeedWindow = {
+        ...(retain && snapshot.replay && { replay: snapshot.replay }),
         ...(retain && snapshot.trail ? { trail: snapshot.trail } : {}),
         ...(trail ? { requestedTrail: trail } : {}),
         result: retain ? snapshot.result : loading,
@@ -346,23 +447,29 @@ export function createHomeFeedWindow(
         ...(sameRequest && snapshot.refreshFailure ? { refreshFailure: snapshot.refreshFailure } : {}),
         ...(retain && hashKey([applied]) !== hashKey([input]) ? { applied } : {}),
       };
-      const done = request(input).then(async (result) => {
+      const done = revisit(pending, input, neighbors?.replay).then(async (result) => {
         if (snapshot !== pending) return;
         const failure = refreshFailure(result);
         if (retain && failure) return publish({ ...pending, busy: false, refreshFailure: failure });
         if (result.state !== 'ready') return publish({ result, busy: false, input });
-        if (!neighbors?.before && !neighbors?.after)
-          return publish({ result, busy: false, input, ...(trail ? { trail } : {}) });
+        // The head has no request cursor. A new arrival may have displaced the anchor just
+        // past its end. Check at most one adjacent page, never replay the whole stream.
+        const replay = !input.cursor ? homeReplay(result) : neighbors?.replay;
+        const boundary = replay ? { replay } : {};
+        const find = neighbors?.find;
+        const displaced = find && !result.page.feedItems.some((item) => positionKey(item.id) === find);
+        if (!neighbors || (!neighbors.before && !neighbors.after && !displaced))
+          return publish({ result, busy: false, input, ...boundary, ...(trail ? { trail } : {}) });
         // No stored rows or traversal from the head. A refused neighbor retires the whole reading.
         const earlier: FeedBatch[] = [];
         if (neighbors.before) {
-          const prior = await request(neighbors.before);
+          const prior = await revisit(pending, neighbors.before, replay);
           if (snapshot !== pending) return;
           if (refused(prior)) return replace(prior, input);
           if (prior.state === 'ready' && prior.page.feedItems.length)
             earlier.push({ input: neighbors.before, result: prior });
         }
-        if (neighbors.after && result.page.next && result.page.next !== input.cursor) {
+        if ((neighbors.after || displaced) && result.page.next && result.page.next !== input.cursor) {
           const after = { ...input, cursor: result.page.next };
           const following = await request(after);
           if (snapshot !== pending) return;
@@ -371,14 +478,15 @@ export function createHomeFeedWindow(
             earlier.push({ input, result });
             return publish({
               result: following,
+              ...boundary,
               input: after,
               earlier,
               busy: false,
-              trail: advanceTrail(trail ?? startTrail(input.cursor), input.cursor, after.cursor, 'next'),
+              trail: advanceFeedTrail(trail ?? startTrail(input.cursor), input.cursor, after.cursor, 'next'),
             });
           }
         }
-        publish({ result, input, earlier, busy: false, ...(trail ? { trail } : {}) });
+        publish({ result, input, earlier, ...boundary, busy: false, ...(trail ? { trail } : {}) });
       });
       // Subscribers can synchronously join a pending read.
       completion = done;
@@ -530,11 +638,12 @@ export function followingEntryForReader(browser: Window, reader: string | null, 
     const validKey = (value: unknown): value is string =>
       typeof value === 'string' && value.length > 0 && value.length <= 64;
     if (!validKey(key) || reader.length > 256) return false;
+    const owner = positionKey(reader);
     const raw = storage.getItem(followingEntriesKey);
     const saved: unknown = raw && raw.length <= 8192 ? JSON.parse(raw) : null;
     const entries: string[] =
       record(saved) &&
-      saved.reader === reader &&
+      saved.reader === owner &&
       Array.isArray(saved.keys) &&
       saved.keys.length <= maxFollowingEntries &&
       saved.keys.every(validKey)
@@ -542,7 +651,7 @@ export function followingEntryForReader(browser: Window, reader: string | null, 
         : [];
     if (remember) {
       const keys = [...entries.filter((entry) => entry !== key), key].slice(-maxFollowingEntries);
-      storage.setItem(followingEntriesKey, JSON.stringify({ reader, keys }));
+      storage.setItem(followingEntriesKey, JSON.stringify({ reader: owner, keys }));
       return true;
     }
     if (!entries.length) storage.removeItem(followingEntriesKey);

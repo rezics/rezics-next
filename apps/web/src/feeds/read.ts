@@ -1,3 +1,4 @@
+import { positionKey } from './position-key';
 import type { KernelClient } from '@rezics/client';
 import { realmHomePath } from '../community/realm-destination';
 import { accountOf } from '../features/pages/account-profile-reading';
@@ -228,9 +229,14 @@ export async function readFeedPage(
     next[key] = result.value.next;
     const unique = new Map(result.value.sources.map((source) => [source.kind + ':' + source.id, source]));
     const pending = key === books ? cursor.books : undefined;
-    if (pending && pending.some(({ source }) => !unique.has('subject:' + source))) throw new StaleCursorError();
+    if (pending) {
+      const admitted = new Set(
+        [...unique.values()].filter((item) => item.kind === 'subject').map((item) => positionKey(item.id)),
+      );
+      if (pending.some(({ source }) => !admitted.has(source))) throw new StaleCursorError();
+    }
     for (const source of unique.values()) {
-      const position = pending?.find((item) => source.kind === 'subject' && source.id === item.source);
+      const position = pending?.find((item) => source.kind === 'subject' && positionKey(source.id) === item.source);
       if (pending && !position) continue;
       work.push({
         source: { ...source, via: [key === 'members' ? 'collection' : 'following'] },

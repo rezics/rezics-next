@@ -55,7 +55,7 @@ export function Books({
       />
     );
     return preview ? card : (
-      <div key={id} data-feed-id={id} className="min-w-0">
+      <div key={id} data-feed-id={id} tabIndex={-1} className="min-w-0">
         {card}
       </div>
     );
