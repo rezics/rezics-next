@@ -84,9 +84,8 @@ from its metadata editor. Use `parentCreationAuthorization` on the owner's accou
 and scope; update uses `collection:update`. No `collection:read` override, `account:manage`, `account:suspend`, `gate:any`, fake actor, grant SQL, extra Access port, or eager account/state fanout is allowed. Restrict writes to Everything and proven
 in-use state tuples. A logical-only source evaluates current owner facts and native authority; it never manufactures a row, grant, or ready empty result.
 
-**DECIDED:** `Everything` contains unique subjects with at least one live personal library fact: a non-null optional entry state, one or more independent labels, a retained progress session/history record, or a retained holding. Clearing a state removes only its state-view membership; another live fact preserves Everything.
-A cleared empty entry shell, follow, curated Collection occurrence, catalogue fact, rating, or published-log snapshot alone do not create presence. No additional presence flag is introduced. Removing the last live fact removes membership; soft-deleted facts never count,
-even while restorable.
+[Everything](collections.md#built-in-membership) lists each qualifying Subject once. A label assignment,
+private note, priority or reviewed provider observation can keep it there after a state clear.
 
 **DECIDED:** readable subjects need no profile for generic labels or curated occurrence add/remove; label-only subjects get no default state or state Collection. Missing/retired profiles block only NEW state/progress/holding values; historic own facts stay readable/clearable. Real visibility, scopes, CAS, deletion fences and authorization-before-receipt apply; no default/legacy fallback.
 
@@ -169,7 +168,7 @@ candidates. A private or unknown Collection has the same not-found response for 
 visibility continue to use the existing direct-read and listing rules. A pending saved Publication supplies no
 shared members until complete output exists, including on the curator's ordinary shared read.
 
-The [live audience views](README.md#public-and-private-records) on a built-in read current facts,
+The [live audience views](visibility.md#public-and-private-records) on a built-in read current facts,
 even when the curator has explicitly published the Collection. Public Everything contains the accessible Subjects
 with a public state. Private Everything also includes Subjects supported only by private non-state facts. A public
 state does not expose the supporting facts. Liked opens the current Like records separately from its private
@@ -734,8 +733,8 @@ The eight ordered owner groups keep each landing slice within eight files. Confi
 
 ## Decisions fixed by this specification
 
-- Empty accounts have one private Everything identity and no state views. Everything presence includes state, labels,
-  sessions, or holdings, so clearing a state alone does not erase remaining library presence.
+- Empty accounts have one private Everything identity and no state views. Clearing a state preserves all
+  other qualifying personal facts.
 - Built-in state identities use the canonical profile/state registry and stored accepting release pins, never a global vocabulary or
   localized labels. Old pins survive activation and retirement without reinterpretation.
 - Browsing returns unique canonical subjects. Curated editing preserves duplicate occurrences, their notes and order.

@@ -1,6 +1,6 @@
 ## Live Library records
 
-[Record audiences](../../../../docs/library/README.md#public-and-private-records) live with each producer.
+[Record audiences](../../../../docs/library/visibility.md#public-and-private-records) live with each producer.
 `GET /v1/libraryRecords` selects owner entries by state and audience. Owner Everything uses the native member index
 when other facts can support membership. `GET /v1/accounts/:accountId/libraryRecords` always selects public
 entries. Both readers bind the selector and reader to a sealed cursor, present a bounded window, then compare
@@ -8,7 +8,7 @@ a fresh source observation before returning. Membership grants no Subject access
 entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
 under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
 
-[`GET /v1/workAudience?subjectId=…`](../../../../docs/library/README.md#public-statuses-on-a-work)
+[`GET /v1/workAudience?subjectId=…`](../../../../docs/library/visibility.md#public-statuses-on-a-work)
 uses the Collections read gate and returns a private, non-cacheable response even for an anonymous request.
 Omit `role` for both totals with up to three people each. Select `active` or `planned` for pages of twenty.
 A signed-in reader with personal Library access and `follow:list` can add `following=true` to a selected
@@ -25,7 +25,7 @@ the population, Subject and private Follow admission
 before returning. The two-person preview below has a separate purpose and never supplies a total.
 
 `GET /v1/followedLibraryRecords?subjectId=…` returns a private, non-cacheable preview of
-[public states on one exact Subject](../../../../docs/library/README.md#public-statuses-from-people-you-follow).
+[followed readers](../../../../docs/library/visibility.md#public-statuses-from-people-you-follow).
 It requires `personal_library` with `follow:list` and `collections` with `collection:read`. Take at most twenty
 actor edges in the caller's existing Follow order. Verify exact Subject access, current account binding,
 profile visibility and public state. Probe the full Library entry primary key per person, grouped by active
@@ -1396,7 +1396,7 @@ Frozen refusal, positive reversal, and six-driver custody and growth acceptance 
 
 ### Native owner state-write sequencing
 
-[Owner state-write order](../../../../docs/library/README.md#owner-state-write-order) owns the rule. Entry
+[Owner state-write order](../../../../docs/library/records.md#owner-state-write-order) owns the rule. Entry
 create/update, physical clear and Undo restore must increment one per-account counter in the owner's partition,
 using `UPDATE ... SET seq=seq+1 RETURNING seq` in the same authorized transaction as the fact, receipt, source hooks
 and outbox. Initialization is part of the first authorized write, never GET. Live entries store the result as private

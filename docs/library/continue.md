@@ -1,11 +1,11 @@
 # Continue
 
-The shared [Library visit contract](README.md#destinations-and-actions) owns cross-destination
+The shared [Library visit contract](visits.md#destinations-and-actions) owns cross-destination
 admission, stale display retirement and command custody. This document owns Continue's address, page and Progress
 handoff.
 
 This is the owner contract for the private Library Continue row. It adopts the bounded native read required by
-[Library and Collections](README.md#destinations-and-actions) and the
+[Tracked entries](visits.md#tracked-entries-and-continue) and the
 [Library module](../../services/kernel/src/library/README.md#required-built-ins-and-personal-space).
 [Profile consumers](profile-consumers.md) own accepted meaning and independent facts;
 [filtered lists](../filtered-lists.md) own canonical identity, disclosure, admission, readiness and useful pages.

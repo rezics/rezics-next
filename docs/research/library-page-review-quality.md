@@ -29,7 +29,7 @@ The following are exact owner clauses. Later references to their keys retain the
 | OW  | [Collection presentation, Ownership and required proof](../library/collection-presentation.md#ownership-and-required-proof): “Web owns one actual Collection browse/editor, the independent renderer, screenshots and visual review.”                                                |
 
 The [sole behavior authorities](../areas/library.md#ownership-and-sole-behavior-authorities) remain in force:
-personal facts/destinations in [Library and Collections](../library/README.md#destinations-and-actions),
+personal facts/destinations in [Library and Collections](../library/visits.md#destinations-and-actions),
 common curated/dynamic behavior in [Dynamic Collections](../library/dynamic-collections.md#one-collection-page),
 labels in [Privacy and disclosure](../library/labels.md#privacy-and-disclosure), Continue in
 [Membership and independence](../library/continue.md#membership-and-independence), and counts in

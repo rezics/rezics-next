@@ -9,7 +9,7 @@ The adopted design uses the [simplification report](../research/follow-counts-si
 owns the contract, including the maintained canonical aggregate and the kernel maintenance-readiness gate. The
 existing owner-only outgoing follow page keeps its signed cursor and writer; all follow reads and writes are
 `private, no-store`, while its optional FULL Realm destination/action contract is owned by
-[Library and Collections](README.md#destinations-and-actions).
+[Following](visits.md#following-and-private-counts).
 
 The Web report pairs outgoing and target outcomes on wide screens and stacks them in that order on phones.
 Only a ready count can show zero. Only a ready target exposes the exact reference in a disclosure. Invalid

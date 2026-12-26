@@ -41,7 +41,7 @@ state and state chronology; annotation and source writes do not change them. Exi
 these facts under the same currentness and terminal-erasure fences.
 
 Terminal account fact deletion removes annotation and source rows together. Ordinary state removal does not clear
-them. The [Library and Collections owner contract](README.md#private-rich-personal-entries) owns the
+them. The [Library and Collections owner contract](records.md#private-rich-personal-entries) owns the
 combined behavior.
 
 ## Web private editor

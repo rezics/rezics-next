@@ -10,7 +10,7 @@ affects the inventory of both accounts without moving personal records.
 | Question | Owner |
 | --- | --- |
 | Which work or version does this refer to? | Catalogue and the exact release source |
-| Which copies do I say I have? | [Library](library/README.md#platform-holdings), including personal imports |
+| Which copies do I say I have? | [Library](library/copies.md#platform-holdings), including personal imports |
 | Who holds this specific issued item, and is it reserved? | [Economy item custody](economy.md#external-funds-and-trading) |
 | How many issued units are held or available? | [Economy ledger](economy.md#book-and-wallet) |
 | Can I use a benefit now? | [Commerce](commerce.md), Access and the resource owner |

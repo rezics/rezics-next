@@ -1537,7 +1537,7 @@ The [seeded reviewed Person journey](../../test/semantic/journey-identity-merge-
 currently reaches committed mapping and Search acknowledgments. The installed Library participant refuses
 the unresolved owner handoff. Personal originals remain intact. A public redirect and survivor read can
 already succeed, while the authorized operation remains pending and other callers lack the result.
-Successful publication still requires the [Library effects seal](../../../../docs/library/README.md#native-foreign-listing-delivery).
+Successful publication still requires the [Library seal](../../../../docs/library/lifecycle.md#native-identity-expected-effects).
 
 The SAME version-1 `library-private-follow-counts` identity participant covers ALL six member/entry/label/session/
 copy/output canonical drivers, directory/candidates/support, first apply, follows/totals, OLD withdrawal/NEW add,

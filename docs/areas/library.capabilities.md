@@ -1,6 +1,6 @@
 # Library capability acceptance inventory
 
-LIB-DUAL-01 through LIB-DUAL-05 integrate [simultaneous public and private records](../library/README.md#public-and-private-records).
+LIB-DUAL-01 through LIB-DUAL-05 integrate [public and private records](../library/visibility.md#public-and-private-records).
 Source review covers owner filters, independent actions, default choices and the public account projection.
 The Library FULL view case covers coexisting audiences, inherited state visibility, withdrawal, stale writes
 and profile suppression. Producer cases cover Likes and votes, Ratings, Follows and Favorites. Runtime and

@@ -1,6 +1,6 @@
 # Manage personal and organization assets
 
-Start in [Library](library/README.md#personal-asset-library) at `/{locale}/library?assets=1`.
+Start in [Library](library/copies.md#personal-asset-library) at `/{locale}/library?assets=1`.
 Use the ordinary shelf for saved Catalogue Subjects, wishes, labels and Copies. Open a Subject
 to see the reviews, ratings and questions about that exact asset or release. Use the shop view to
 check the buyer's current licenses and the [Wallet](asset-shop.md) to review the final price.
