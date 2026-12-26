@@ -14199,6 +14199,7 @@
   "search_book_exclude": "除外",
   "search_book_find_tag": "タグを検索",
   "search_book_invalid_count": "0 以上の整数を入力してください。最小値は最大値以下にしてください。",
+  "search_book_length_tags": "長さとタグ",
   "search_book_max": "最大値",
   "search_book_min": "最小値",
   "search_book_other_filters": "その他の絞り込み",

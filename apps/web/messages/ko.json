@@ -14199,6 +14199,7 @@
   "search_book_exclude": "제외",
   "search_book_find_tag": "태그 검색",
   "search_book_invalid_count": "0 이상의 정수를 입력하세요. 최솟값은 최댓값보다 클 수 없습니다.",
+  "search_book_length_tags": "분량 및 태그",
   "search_book_max": "최댓값",
   "search_book_min": "최솟값",
   "search_book_other_filters": "필터 더 보기",

@@ -14199,6 +14199,7 @@
   "search_book_exclude": "Ausschließen",
   "search_book_find_tag": "Tag suchen",
   "search_book_invalid_count": "Geben Sie ganze Zahlen ab 0 ein. Das Minimum darf das Maximum nicht überschreiten.",
+  "search_book_length_tags": "Länge und Tags",
   "search_book_max": "Maximum",
   "search_book_min": "Minimum",
   "search_book_other_filters": "Weitere Filter",

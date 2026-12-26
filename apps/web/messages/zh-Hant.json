@@ -14199,6 +14199,7 @@
   "search_book_exclude": "排除",
   "search_book_find_tag": "尋找標籤",
   "search_book_invalid_count": "請輸入大於或等於 0 的整數。最小值不能超過最大值。",
+  "search_book_length_tags": "篇幅與標籤",
   "search_book_max": "最大值",
   "search_book_min": "最小值",
   "search_book_other_filters": "更多篩選條件",
