@@ -4,9 +4,9 @@ import { catalogue, entryById } from '../fixtures/zone-catalogue';
 import { matches, searchHit } from '../fixtures/zone-catalogue-read';
 import { isRecord, languageList } from './languages';
 
-let visit: symbol | undefined;
-export function prepareBookTopics() {
-  const owner = (visit = Symbol());
+let visit: { plain: boolean } | undefined;
+export function prepareBookTopics(plain = false) {
+  const owner = (visit = { plain });
   return () => {
     if (visit === owner) visit = undefined;
   };
@@ -23,7 +23,7 @@ export const routes: FakeRoute[] = [
       const input: unknown = await request.json();
       if (!isRecord(input) || !Array.isArray(input.facets) || !isRecord(input.filter)) return;
       const filter = parsePublicPageFilter(input.filter);
-      const entries = works.filter((entry) => matches(entry, filter));
+      const entries = visit?.plain ? [] : works.filter((entry) => matches(entry, filter));
       return {
         status: 200,
         facets: input.facets.map(({ property, size = 10 }) => {
@@ -41,6 +41,40 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       if (!visit) return;
       const input: unknown = await request.json();
+      if (
+        visit?.plain &&
+        isRecord(input) &&
+        isRecord(input.filter) &&
+        JSON.stringify(input.filter).includes('"schema:Book"')
+      ) {
+        // This public catalogue admits only a direct Type lookup and optional literal text.
+        if (input.representation || input.spoilerThreshold !== undefined) return { status: 403 };
+        const { classicBooks, classicSummary } = await import('../fixtures/classic-books');
+        const { seriesVolumes, bookSummary } = await import('../fixtures/book-showcase');
+        const locale = languageList(input.languages)[0] ?? 'en';
+        const query = typeof input.text === 'string' ? input.text.toLowerCase() : '';
+        const results = [
+          ...classicBooks.map(({ id }) => classicSummary(id, locale)),
+          ...seriesVolumes.map(({ id }) => bookSummary(id, locale)),
+        ]
+          .filter(({ label, description }) =>
+            [label.value, description?.value].some((value) => value?.toLowerCase().includes(query)),
+          )
+          .sort((a, b) =>
+            input.sort === 'id' ? a.id.localeCompare(b.id) : a.label.value.localeCompare(b.label.value, locale),
+          );
+        return {
+          status: 200,
+          subjects: results.map((summary) => ({
+            id: summary.id,
+            type: summary.type,
+            summary,
+            labels: { [summary.label.language]: summary.label.value },
+          })),
+          next: null,
+          as_of: '2026-12-01T00:00:00.000Z',
+        };
+      }
       if (
         !isRecord(input) ||
         input.text ||

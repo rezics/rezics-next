@@ -3628,9 +3628,10 @@ records. Each record has its own revision and uses dedicated application permiss
     4096 characters. Queries must be distinct. A continuation cannot be part of the saved predicate.
   - Optional `bookShelfPins` contains up to two distinct saved feed UUIDs in display order. Each
     references a topic feed or a catalogue search admitted by [`bookShelfSearch`](sidebar-settings.ts).
-    A catalogue pin requires the Book type and one display language. It can also include either native
-    rating order or a single tag or genre Concept. A shelf pin is independent of sidebar pins and Home
-    tabs. Removing the underlying feed requires removing its reference in the same update.
+    A catalogue pin requires the Book type and one display language. It can also include one literal
+    Search phrase of up to 48 characters, a rating sort or a single tag or genre Concept. Saving
+    this reference does not grant native Search eligibility. A shelf pin is independent of sidebar
+    pins and Home tabs. Removing the feed requires removing its reference in the same update.
   - Named Home or Following variants in `feedMixes` have a UUID, a title and an optional sidebar pin.
     Across `feeds`, `feedMixes`, `topicFeeds`, `zoneFeeds` and `searchFeeds`, up to 32 definitions can be saved.
     All IDs must be distinct.

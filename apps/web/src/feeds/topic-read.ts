@@ -211,13 +211,16 @@ export async function readCataloguePreview(
   reader: Reader,
   query: CatalogueQuery,
   language = reader.locale,
+  cursor?: string,
 ): Promise<TopicPage> {
   const { client, locale, signal } = reader;
   const state = catalogueSearch(query, language);
-  if (query.kind !== 'all') return readFilteredBooks(reader, state);
-  const request = bookCatalogueSearchRequest(state, [locale])!;
+  if (query.kind !== 'all' && query.kind !== 'text') return readFilteredBooks(reader, state);
+  const request = bookCatalogueSearchRequest({ ...state, cursor }, [locale])!;
+  // An exact Type has no statement or spoiler predicate. Keep the same public shape as Catalogue.
+  // The broad preview samples ID order. Search keeps its ordinary title order.
   const outcome = await readSearchOutcome(
-    { ...request, spoilerThreshold: 0 },
+    query.kind === 'all' ? { ...request, sort: 'id' } : request,
     (body) =>
       client.subjects.$search.post(body, {
         fetch: { signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' },
@@ -227,11 +230,17 @@ export async function readCataloguePreview(
   if (!outcome.result) {
     const status = outcome.recovery.status;
     if (status === 'closed' || status === 'denied') return { state: 'denied' };
+    if (
+      cursor &&
+      (status === 'restart' || status === 'invalid-cursor' || status === 'exhausted' || status === 'sparse')
+    )
+      return { state: 'restart' };
     return { state: status === 'index-not-ready' || status === 'source-not-ready' ? 'preparing' : 'unavailable' };
   }
   const books: TopicBook[] = [];
   for (const { id, type, summary, facts } of outcome.result.subjects) {
-    if (type !== 'schema:Book') return { state: 'unavailable' };
+    if (type !== 'schema:Book' || (summary && (summary.id !== id || summary.type !== type)))
+      return { state: 'unavailable' };
     if (!summary) continue;
     books.push({
       id,
