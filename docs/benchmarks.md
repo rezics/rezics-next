@@ -1,11 +1,61 @@
 # Benchmarks
 
 A Benchmark Subject describes a method independently of any particular implementation or score.
-An account can publish a version of a benchmark with immutable tasks and scoring rules. Track the publisher as well as the version. New data or methods require a new version. A model result records its specific release, provider, settings, origin and measurement. Compare like cohorts and disclose missing coverage. Keep external claims distinguishable from measurements.
+A contributor can record the results in a paper, compare published scores or share their own evaluation
+without sending any data to a model. A task-based version lets a publisher specify the exact inputs
+and scoring rules. These paths share the benchmark and model release identities.
 
 REZICS Judgment asks a model to predict audience response using only work content and a common instruction. Associate predictions and reader ratings with the same revision. Allow one work at a time, before or after ratings arrive. Never include rating history, author, popularity, reviewer information or retrieval in the generated request.
 
 Arena lets a voter compare two outputs on the same input and reveal their origins after voting. Identified comparisons are separate from blind preferences. A published score should lead back to its conditions, sample sizes and available evidence.
+
+## Reports
+
+From **Benchmarks**, a Benchmark Subject or a model release, choose **Reports**. Switching to
+**Versions** keeps the chosen Subject or release. A release filter finds reports containing that
+release. The directory highlights its score. Open the report to see the complete table.
+
+Use **Add a report** for aggregate results. A report ties one method or version, metric and unit
+to one to eight distinct model releases under common conditions. Enter the actual numeric value,
+including zero or a negative value where applicable. Record a positive sample count per release
+only when known. Specify whether higher or lower values are better when the method defines it.
+Describe the data split, settings and any tools used. Leave undisclosed conditions blank. Use
+separate reports for different protocols. No task, prompt, model answer, provider or run is needed.
+
+A publication citation, an HTTPS source or both identify an external claim. Include the page or
+table so someone else can check the transcription. The contributor is the account that added it.
+A citation conveys no verification by REZICS. Leave both fields empty for a self-reported result.
+**Save report** defaults to private. Only the contributing account can read a private report or
+withdraw its own report. Withdraw and replace a mistaken report. No votes or charges are involved.
+
+Choose **Compare** on a report, then **Compare reports** on a second one, including on another
+directory page. Open either report for its source. Where the same release appears in both,
+the difference is the second value minus the first, in the original unit. A change from 84% to 86%
+is two percentage points. With one distinct release in each report the difference compares the two
+releases. A missing score stays missing. There is
+no interpolation, rescaling, weighting or pooled sample count.
+
+- Match the benchmark identity, method, metric, unit, direction, conditions and evidence origin.
+  Names and conditions compare exactly after trimming and collapsing whitespace. Missing direction
+  or conditions prevent subtraction. The original claims remain visible for inspection.
+- A matching source address ignoring the fragment, a matching citation or the same account's own
+  declarations may repeat an observation. For the same release and method, show repeated or
+  conflicting values instead of calculating a difference. Inconsistent known sample counts also
+  signal a conflict. Different links alone cannot establish that studies are independent.
+- Share a comparison link only when both reports are public. Every read rechecks the contributor
+  and all referenced Subjects. If a release is hidden, withhold the whole report because the
+  citation or conditions can also name it. An unavailable report prevents a partial comparison.
+  Account erasure removes the contributor's reports.
+
+Use the same [wire contract](../packages/document/src/benchmarks.ts) and account authorization as
+versions below. Send `kind: "report"` with `subjectId`, `visibility`, `method`, `metric`, `unit` and
+`results`. Each result has `releaseId`, `score` and optional `samples`. Optional report fields are
+`lowerIsBetter`, `conditions`, `source` and `citation`. The server derives origin and contributor.
+List with `GET /v1/benchmarks?view=reports` and optional `subjectId`, `releaseId` or `cursor`.
+Use `view=reports&id=…` for one report and append `&against=…` for a second report. The response
+orders `reports` as requested, followed by `comparison` with mismatches, shared provenance,
+per-release rows and any supported difference. Withdrawal takes `kind: "withdrawReport"` and
+the report ID. Retry uncertain commands with the original key and identical payload.
 
 ## Catalogue and versions
 
@@ -63,7 +113,8 @@ The result estimates that audience's reactions, with no claim that it represents
   and provider input. A score can reveal a correct guess. Do not use secrets as answer keys.
 - **Rubric** runs a text judge separately on the prompt, answer and published rubric. Inspect its
   explanation, score and consumption separately from the evaluated model.
-- **Reported** records a numeric observation in the publisher's stated units and direction. Cite the
+- **Reported metric** records a numeric observation for a specific task and its submitted answer
+  in the publisher's stated units and direction. Use [Reports](#reports) for aggregate evidence. Cite the
   source using HTTPS. A cited submission is an external claim. An uncited one is a declaration.
   Neither can acquire the platform execution label by including timings or prices.
 - **Arena** compares two answers to the same task. Publish a pair, run a named pair, or request
@@ -87,8 +138,9 @@ Keep release, provider, origin and generation settings separate. Compare cost in
 milliseconds per run, and output tokens per elapsed second where known. Repeated runs first contribute
 to a task mean. Each scored task has equal weight. Always read coverage beside a score. For a weighted
 comparison, select up to five versions and assign positive weights. Only complete cohorts receive an
-index. Reported metrics have arbitrary scales and are excluded. For a historical view inspect versions
-in date order and keep changes in method separate from changes in model performance.
+index. Per-task reported metrics and aggregate reports have independent scales and are excluded.
+For a historical view inspect versions in date order and keep changes in method separate from
+changes in model performance.
 
 Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
 The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs

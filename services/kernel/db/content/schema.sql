@@ -2368,6 +2368,23 @@ CREATE TABLE content.benchmark_entry (
 
 
 --
+-- Name: benchmark_report; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.benchmark_report (
+    route integer NOT NULL,
+    id uuid NOT NULL,
+    owner_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    public boolean NOT NULL,
+    evidence jsonb NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT benchmark_report_check CHECK ((route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))),
+    CONSTRAINT benchmark_report_evidence_check CHECK (((evidence ? 'results'::text) AND ((jsonb_array_length((evidence -> 'results'::text)) >= 1) AND (jsonb_array_length((evidence -> 'results'::text)) <= 8))))
+);
+
+
+--
 -- Name: benchmark_response; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6229,6 +6246,14 @@ ALTER TABLE ONLY content.benchmark_entry
 
 
 --
+-- Name: benchmark_report benchmark_report_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.benchmark_report
+    ADD CONSTRAINT benchmark_report_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: benchmark_response benchmark_response_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -7898,6 +7923,34 @@ CREATE INDEX benchmark_owner ON content.benchmark_version USING btree (owner_id,
 --
 
 CREATE INDEX benchmark_public ON content.benchmark_version USING btree (id DESC) WHERE public;
+
+
+--
+-- Name: benchmark_report_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_owner ON content.benchmark_report USING btree (owner_id, id DESC);
+
+
+--
+-- Name: benchmark_report_public; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_public ON content.benchmark_report USING btree (id DESC) WHERE public;
+
+
+--
+-- Name: benchmark_report_releases; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_releases ON content.benchmark_report USING gin (((evidence -> 'results'::text)) jsonb_path_ops);
+
+
+--
+-- Name: benchmark_report_subject; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX benchmark_report_subject ON content.benchmark_report USING btree (subject_id, id DESC);
 
 
 --

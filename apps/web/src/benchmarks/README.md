@@ -2,7 +2,7 @@
 
 [Product contract](../../../../docs/benchmarks.md) · [Shared data](../../../../packages/document/src/benchmarks.ts)
 
-Open **Browse by type → Benchmarks** or **More → Benchmarks**. The **Versions** scope in the site
+Open a benchmark through **Browse by type** or use **More → Benchmarks**. The **Versions** scope in the site
 header filters the current directory page by title, version, publisher or category. Remove the scope
 to search the site. **Search · Benchmark subject / Model release** accepts a name, subject link or exact ID.
 Choose a matching entry to open it. Model release fields restrict results to releases, including
@@ -13,6 +13,17 @@ filter selects the evidence stream for that release. Kernel still returns the co
 also scopes the displayed ranking and the directory index to the release. Arena comparisons always
 use the unfiltered version.
 
+- **Reports** opens aggregate evidence at `/benchmarks?view=reports`. Switch between **Reports**
+  and **Versions** without losing the Subject or release filter. **Add a report** opens a private
+  draft with that filter preselected. Record a score for each distinct release and include a
+  citation or HTTPS link for an external claim. A saved report opens its sources and results.
+  Only the contributing account can withdraw the report.
+- Use **Compare** to select A, then **Compare reports** to select B on this or a later page.
+  A public comparison link includes `id` and `against`. Both reports require fresh access.
+  The comparison keeps each source and missing score visible. Differences require matching
+  methods and conditions. A percentage difference is expressed in percentage points.
+  Reports sharing a source flag repeated and conflicting claims for the same release.
+  Returning to the directory restores the selected report, page and comparison link.
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -81,7 +92,12 @@ file preserves the common input as a parent turn, each reply's release and avail
 measurements. Review the import in Studio before sharing it. Ballots, reader responses, answer keys
 and private execution settings stay out of the file.
 
-Storybook **Pages / Discover / Benchmarks** uses fictional examples. **Submitted Answer** accepts
+Storybook **Pages / Discover / Benchmarks** uses fictional examples.
+**Reports** includes a second page for comparison. **Compared Reports** shows two sources with
+partial overlap. **Compared Releases** pairs two single-release reports. **Repeated Evidence**
+and **Missing Conditions** explain withheld differences.
+**Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
+**Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.
 **Long Rankings** and **Long Index** show 76 conditions over seven pages. Compare the last
