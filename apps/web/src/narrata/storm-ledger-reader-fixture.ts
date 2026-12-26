@@ -18,7 +18,14 @@ import {
   illustrativeBookIds as ids,
   illustrativePublication as publication,
 } from '../books/reader/illustrative-source';
-import type { BookChapterAddress, BookContentsAddress, HostedBookSource, BookNavigation } from '../books/reader/source';
+import {
+  sameSelection,
+  type BookSelection,
+  type BookChapterAddress,
+  type BookContentsAddress,
+  type HostedBookSource,
+  type BookNavigation,
+} from '../books/reader/source';
 import type { Locale } from '../paraglide/runtime';
 import { ReaderFailure, type GamebookSource } from './contract';
 
@@ -374,5 +381,8 @@ export async function openIllustratedStory(
       };
     },
   };
-  return { scope, source, book, contents, origin: translations[initial][0]!.address };
+  const chapterTitle = (selection: BookSelection) =>
+    translations[languageOf(selection.bodyLanguage)].find((row) => sameSelection(row.address.selection, selection))
+      ?.title;
+  return { scope, source, book, contents, chapterTitle, origin: translations[initial][0]!.address };
 }

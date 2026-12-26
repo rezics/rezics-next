@@ -17,7 +17,10 @@ A guest can try publicly readable chapters in one tab. When tab storage is unava
 the page ends the trial. Signing in offers a choice to add the trial to the account and continue it
 or keep the account route. The play URL contains only public reader coordinates. The release selects
 the program. Chapter, language, catalogue and work return information restores the original reader
-destination through sign-in. **Read full chapter** opens the currently displayed chapter at its exact
+destination through sign-in. When a reader enters play from a specific chapter, the back link names
+that chapter using the admitted placement, body and language. The title stays out of the URL and
+disappears on an account change. If the placement no longer resolves, the link retains the original
+address and play can still admit the edition. **Read full chapter** opens the currently displayed chapter at its exact
 native body. It returns to the original Contents window only for the same placement. A different
 chapter or edition retains the work and catalogue returns independently.
 The interactive save and the Library chapter checkpoint are independent. Ordinary reading displays the
@@ -86,7 +89,8 @@ Book reader addresses. Route windows, prior replies and visit lists request the 
 program without its prose. The save carries no chapter prose or translated captions.
 
 The [session](session.ts) confirms an admitted destination before writing. If that read times out,
-the reader can retry the same options at the same visit or make a different choice. A refused
+the reader can retry the same options at the same visit or make a different choice. Retry describes
+the attempted options from the current passage even after the reader changes the checked set. A refused
 destination leaves the current visit intact. If a return from a detour has been saved, a delayed reply leaves the destination
 readable. Reloading checks the previous choice again without resending the decision. A withdrawn
 detour supplies neither its label nor its reply. Loss of the reader's session retires its private

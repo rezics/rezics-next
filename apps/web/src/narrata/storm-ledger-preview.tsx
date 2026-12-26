@@ -102,8 +102,14 @@ export function StormLedgerPreview({
       validateSearch: parsePlaySearch,
       component: function Play(): ReactElement {
         const search = play.useSearch();
+        const chapter = exactChapter(search);
         return (
-          <PlaybackFrame locale={locale} links={playReadingLinks(catalogueId, locale, search)}>
+          <PlaybackFrame
+            locale={locale}
+            links={playReadingLinks(catalogueId, locale, search)}
+            chapterTitle={chapter && reader.chapterTitle(chapter.selection)}
+            chapterLanguage={search.bodyLanguage}
+          >
             <PreviewSession reader={reader} mode="play">
               {(session) => <NarrataReaderView session={session} preview />}
             </PreviewSession>

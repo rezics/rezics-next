@@ -11,10 +11,14 @@ const back =
 export function PlaybackFrame({
   links,
   locale,
+  chapterTitle,
+  chapterLanguage,
   children,
 }: {
   links: ReturnType<typeof playReadingLinks>;
   locale: Locale;
+  chapterTitle?: string | undefined;
+  chapterLanguage?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -24,15 +28,22 @@ export function PlaybackFrame({
     >
       <nav
         aria-label={m.book_reader_navigation({}, { locale })}
-        className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center justify-between gap-x-4 border-b pb-1"
+        className="mx-auto flex w-full min-w-0 max-w-3xl items-center justify-between gap-x-4 border-b pb-1"
       >
         {links.chapter ? (
-          <ReadingLink href={links.chapter} className={back}>
+          <ReadingLink href={links.chapter} className={back} title={chapterTitle}>
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-            {m.book_reader_return_chapter({}, { locale })}
+            <span className={chapterTitle ? 'sr-only' : 'min-w-0 wrap-anywhere'}>
+              {m.book_reader_return_chapter({}, { locale })}
+            </span>
+            {chapterTitle && (
+              <bdi lang={chapterLanguage} className="min-w-0 line-clamp-2 wrap-anywhere text-foreground">
+                {chapterTitle}
+              </bdi>
+            )}
           </ReadingLink>
         ) : null}
-        <ReadingLink href={links.contents} className={back}>
+        <ReadingLink href={links.contents} className={back + ' shrink-0'}>
           <List aria-hidden="true" className="size-4 shrink-0" />
           {m.book_reader_contents({}, { locale })}
         </ReadingLink>

@@ -103,7 +103,9 @@ export const IndependentReading: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: narrataPlayLabel(locale) }));
     await expect(await canvas.findByRole('heading', { name: detour })).toBeVisible();
     await expect(canvas.getByText(copy.visit + ' 02')).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', { name: m.book_reader_return_chapter({}, { locale }) }));
+    const back = canvas.getByRole('link', { name: ending });
+    await expect(back).toHaveTextContent(m.book_reader_return_chapter({}, { locale }));
+    await userEvent.click(back);
     await expect(await canvas.findByRole('heading', { name: ending })).toBeVisible();
   },
 };

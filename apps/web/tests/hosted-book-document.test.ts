@@ -133,6 +133,7 @@ function fixture() {
     if (result.state !== 'ready' || result.address.kind !== 'chapter') throw new Error('Expected a released chapter');
     return {
       request: { address: result.address, locale: 'en', limit: 40, ancestorLimit: 24 } as const,
+      chapterTitle: result.selectedChapterTitle,
       contents: result.contentsReturn,
     };
   };
@@ -154,7 +155,8 @@ test('a document opens from a threadless catalogue and keeps its exact address t
     state: 'ready',
     value: { items: [{ catalogueId, threadId: null }] },
   });
-  const { request, contents } = await open();
+  const { request, chapterTitle, contents } = await open();
+  expect(chapterTitle).toBe(chapter.title);
   expect(calls.some(({ pathname }) => pathname.endsWith('/body'))).toBe(false);
   const images: unknown[] = [];
   const result = await readHostedBook(
