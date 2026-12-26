@@ -23,9 +23,9 @@ typeDescriptions:
 libraryProfiles:
   book.reading:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想读'
+      in_progress: '正在读'
+      completed: '已读'
       paused: '暂停'
       dropped: '放弃'
     units:
@@ -45,9 +45,9 @@ libraryProfiles:
         owned: '拥有'
   book.edition:
     states:
-      planned: '计划'
-      in_progress: '进行中'
-      completed: '已完成'
+      planned: '想读'
+      in_progress: '正在读'
+      completed: '已读'
       paused: '暂停'
       dropped: '放弃'
     units:

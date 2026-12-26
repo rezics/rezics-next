@@ -33,9 +33,9 @@ typeDescriptions:
 libraryProfiles:
   anime.series:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '보고 싶음'
+      in_progress: '보는 중'
+      completed: '봤음'
       paused: '일시 중지'
       dropped: '중단'
     units:
@@ -55,9 +55,9 @@ libraryProfiles:
         owned: '소장'
   anime.season:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '보고 싶음'
+      in_progress: '보는 중'
+      completed: '봤음'
       paused: '일시 중지'
       dropped: '중단'
     units:
@@ -77,9 +77,9 @@ libraryProfiles:
         owned: '소장'
   anime.episode:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '보고 싶음'
+      in_progress: '보는 중'
+      completed: '봤음'
       paused: '일시 중지'
       dropped: '중단'
     units:
@@ -99,9 +99,9 @@ libraryProfiles:
         owned: '소장'
   anime.film:
     states:
-      planned: '예정'
-      in_progress: '진행 중'
-      completed: '완료'
+      planned: '보고 싶음'
+      in_progress: '보는 중'
+      completed: '봤음'
       paused: '일시 중지'
       dropped: '중단'
     units:

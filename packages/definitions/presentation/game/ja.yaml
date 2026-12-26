@@ -40,9 +40,9 @@ typeDescriptions:
 libraryProfiles:
   game.playing:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '遊びたい'
+      in_progress: 'プレイ中'
+      completed: 'プレイ済み'
       paused: '中断'
       dropped: '断念'
     units:
@@ -62,9 +62,9 @@ libraryProfiles:
         owned: '所持'
   game.release:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '遊びたい'
+      in_progress: 'プレイ中'
+      completed: 'プレイ済み'
       paused: '中断'
       dropped: '断念'
     units:
@@ -84,9 +84,9 @@ libraryProfiles:
         owned: '所持'
   game.addon:
     states:
-      planned: '予定'
-      in_progress: '進行中'
-      completed: '完了'
+      planned: '遊びたい'
+      in_progress: 'プレイ中'
+      completed: 'プレイ済み'
       paused: '中断'
       dropped: '断念'
     units:

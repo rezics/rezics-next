@@ -410,6 +410,7 @@ export function PersonalLibraryPage({
           locale={locale}
           view={firstPage}
           stateLabel={page.stateLabel}
+          filterLabels={page.filterLabels}
         />
       ) : null}
       <ShelfTypes

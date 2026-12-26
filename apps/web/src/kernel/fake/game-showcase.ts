@@ -72,7 +72,7 @@ export type GameShowcaseState =
   | 'gallery-correction';
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
-const entries = new Map<string, { state: string; revision: number }>();
+const entries = new Map<string, { state: string; revision: number; audience: 'private' | 'public' }>();
 let publishedReview: ReturnType<typeof communityThread> | undefined;
 let publishedTags: string[] = [];
 let reviewRevision = 0;
@@ -89,6 +89,10 @@ const reactionSummary = (id: string) => {
   });
   return { counts, watermark: null };
 };
+export function gameStoryEntry(id: string) {
+  return entries.get(id);
+}
+
 export const gameEntryState = (index: number) =>
   gameDefinitions.libraryProfiles!['game.playing']!.entryStateSet!.states[index]!.id;
 
@@ -103,7 +107,7 @@ export function selectGameShowcase(state: GameShowcaseState = 'rich') {
   reviewRevision = 0;
   reactions.clear();
   if (state !== 'sparse') {
-    entries.set(game.id, { state: gameEntryState(1), revision: 1 });
+    entries.set(game.id, { state: gameEntryState(1), audience: 'private', revision: 1 });
     votes.set(voteKey(game.id, reviewQuestions[1].id), { units: 13, audience: 'private', revision: 2 });
     votes.set(voteKey(game.id, QUESTION), { units: 17, audience: 'private', revision: 1 });
   }
@@ -508,8 +512,8 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
       : { status: 404, code: 'not_found' };
   const revision = (entries.get(id)?.revision ?? 0) + 1;
   if (request.method === 'PUT') {
-    const { state } = (await request.json()) as { state: string };
-    entries.set(id, { state, revision });
+    const { state, audience } = (await request.json()) as { state: string; audience?: 'private' | 'public' };
+    entries.set(id, { state, revision, audience: audience ?? entries.get(id)?.audience ?? 'private' });
     return { status: 200, libraryEntry: entry(id, language(request)) };
   }
   entries.delete(id);

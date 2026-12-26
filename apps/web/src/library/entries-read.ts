@@ -22,7 +22,13 @@ import { isPlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
 import { nativeProgressPresentation, type NativeProgressPresentation } from './progress-reads';
 import type { ProgressLabelInput } from './progress-label';
-import { libraryAnyStateLabel, libraryStateLabel, libraryStateOptions, type LibraryStateChoice } from './profiles';
+import {
+  libraryAnyStateLabel,
+  libraryStateLabel,
+  libraryStateOptions,
+  shelfFilterLabels,
+  type LibraryStateChoice,
+} from './profiles';
 import type { Release } from '../subject/definitions.ts';
 import { prepareExpectedReader, type ExpectedReader } from '../session/expected-reader';
 import { prepareSession, viewerCredential } from '../session/request';
@@ -73,6 +79,7 @@ export type PersonalLibraryView =
       typeLabel?: string;
       state?: LibraryEntryStateWrite;
       stateLabel?: string;
+      filterLabels?: Record<string, string>;
       sort?: ShelfSort;
       sortExplicit?: boolean;
       cursorReset?: boolean;
@@ -355,11 +362,16 @@ export function presentLibraryStateLabels(
 ): PersonalLibraryView {
   if (!view.signedIn) return view;
   const other = m.library_other({}, { locale: locale as Locale });
+  const stateLabel =
+    release && view.state
+      ? view.type
+        ? libraryStateLabel(release, view.type, view.state, locale)
+        : libraryAnyStateLabel(release, view.state, locale)
+      : undefined;
   return {
     ...view,
-    ...(view.state
-      ? { stateLabel: release ? (libraryAnyStateLabel(release, view.state, locale)?.text ?? other) : other }
-      : {}),
+    ...(release && { filterLabels: shelfFilterLabels(release, view.type, locale) }),
+    ...(view.state && { stateLabel: stateLabel?.text ?? other }),
     entries: view.entries.map((entry) => {
       const type = entry.subject?.type;
       const stateLabel = release && type ? libraryStateLabel(release, type, entry.state, locale)?.text : undefined;

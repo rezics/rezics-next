@@ -16,6 +16,7 @@ import { CoverSources } from '../../../shell/cover-credit';
 import { CollectionHeader } from '../../../library/collection-header';
 import { copyCollectionMemberReference } from '../../../library/collection-member-details';
 import { m } from '../../../paraglide/messages.js';
+import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { QUESTION } from '../../../ratings/question-ids';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -157,7 +158,7 @@ export const ReaderReplacement: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const facts = canvas.getByRole('region', { name: m.collection_viewer_heading() });
-    await expect(facts).toHaveTextContent(m.library_state_in_progress());
+    await expect(facts).toHaveTextContent(readerStateText('schema:Book', 'in_progress', getLocale())!);
     await userEvent.click(canvas.getByRole('button', { name: 'Replace reader' }));
     await expect(facts).not.toBeInTheDocument();
     await expect(canvas.getByText(startHere)).toBeVisible();

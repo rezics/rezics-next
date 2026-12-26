@@ -15,6 +15,7 @@ import type { ContinueView } from '../../../library/continue-source';
 import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
+import { readerStateText } from '../../../shell/reader-facts';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { libraryShortcuts, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
@@ -211,7 +212,9 @@ export const ChronologicalOrder: Story = {
       {
         subjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
         state: 'completed',
-        stateLabel: 'Completed',
+        get stateLabel() {
+          return readerStateText('schema:Book', 'completed', getLocale())!;
+        },
         revision: 2,
         createdAt: '2026-01-01T00:00:00.123456Z',
         updatedAt: '2026-01-02T00:00:00.123456Z',
