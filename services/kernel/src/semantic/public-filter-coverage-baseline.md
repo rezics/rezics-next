@@ -166,15 +166,26 @@ A plain visitor, a Subject-only visitor and a mixed visitor cannot borrow each o
 Content resolves the selected post, language, revision and authorization on every live read.
 These rules [leave Book views and terminal search unchanged](../../test/semantic/public-filter-source-binding.test.ts).
 
-### Empty mixed Book projections
+### Empty Book projections
 
-A mixed Discovery repair may prove up to 128 consecutive original Books in one home have no public
-filter records to write. [Source](public-filter-unselected-books.sql) reads the raw route and ID
-range with one lookahead. It checks the release, active owner, enrollment and privacy cut, visible
-first revision, ready selection state, no active selections or redirects, a local self-mapping with
-no pending identity job, and no earlier mutable projection. The query reserves six ranges of 129
-rows, 128 keyed privacy probes and 16 controls. An unknown, withdrawn or changed original returns
-the first key to ordinary repair.
+Mixed Discovery and the original Subject publication with ordinary enrollment and acknowledgement
+can prove up to 128 consecutive Books in a home have no public filter records to write. The
+[Source query](public-filter-unselected-books.sql) starts at the first raw route and ID with one
+lookahead. It requires the active release, owner, enrollment and privacy cut, a visible first
+revision, ready selection, no active selections or redirects and a direct local identity with no
+pending job. At the first unproved key, retain only the preceding verified prefix. The independent
+reader requests that exact width and checks the lookahead again. Held and manifest publications
+keep their own proofs.
+
+An existing projection can stay in place when its route, release, revisions, terminal, owner,
+source position and sole local privacy head agree with this observation. Reclamation or another
+dependency requires ordinary projection. Bind the build ID, generation and source position to
+the original receipt. A scan-only continuation has no allowance to open a new Book proof.
+
+Reserve six ranges of 129 rows, 16 controls, 128 privacy probes and up to eight pairs of head
+and reclamation checks. An incomplete home sample or more than eight relevant builds selects a
+24-key page with exact identity-job and build lookups. Each original then costs at most six points
+across five indexed probes. Both paths fit 942 points and 162 input keys per observation.
 
 [Privacy baselines](public-filter-unselected-baselines.sql) are keyed by the original Subject. A
 fresh write locks the same owner position and privacy head, then checks the original enrollment

@@ -2076,7 +2076,9 @@ export function createNativePublicFilterSourceBinding(
                   release: bookRelease,
                   receipt: first.receipt,
                   privacy: first.privacy,
-                  keys: books.map((b) => [b.route, b.id]),
+                  keys: books.map((b) =>
+                    b.build ? [b.route, b.id, b.build, b.generation, b.source_position] : [b.route, b.id],
+                  ),
                   more,
                 }),
               ),
