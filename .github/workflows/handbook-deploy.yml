@@ -34,7 +34,7 @@ jobs:
           package-manager-cache: false
       - uses: ./.github/actions/setup-rezics-bun
       - name: Install locked handbook and deployment dependencies
-        run: bun install --frozen-lockfile --filter @rezics/handbook
+        run: bun install --frozen-lockfile --filter rezics --filter @rezics/handbook
       - name: Build the product guide and search index
         working-directory: apps/handbook
         run: |

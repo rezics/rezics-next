@@ -17,8 +17,10 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 
 ## Static Worker releases
 
-Use the workspace-pinned Cloudflare CLI (`cf`) with Node.js for deployment. Install the locked dependencies
-with Bun. Use [Cloudflare profiles](https://developers.cloudflare.com/cf/get-started/) for interactive work.
+Pin the Cloudflare CLI (`cf`) once in the [root devDependencies](../../package.json). Run
+`bun install --frozen-lockfile` at the repository root. Filtered installs for deployment must include
+`--filter rezics`. Both sites run the root CLI with Node.js from their own project directories.
+Use [Cloudflare profiles](https://developers.cloudflare.com/cf/get-started/) for interactive work.
 Keep credentials in the primary checkout's private vault. Bind the operations profile to the checkout and
 select the token issuer explicitly only for provisioning. An exported `CLOUDFLARE_API_TOKEN` overrides profiles.
 Check the active identity with `cf auth whoami` and the requested scope with `cf auth scopes`.

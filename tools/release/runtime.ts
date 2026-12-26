@@ -263,7 +263,8 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   writeFileSync(path, JSON.stringify(config));
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
-  const args = ['cf', 'deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
+  const cli = join(import.meta.dir, '../../node_modules/.bin/cf');
+  const args = ['node', cli, 'deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
   run([...args, '--dry-run'], dir, true);
   return {
     pull() {},

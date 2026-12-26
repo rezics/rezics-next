@@ -3,22 +3,22 @@ import { stripVTControlCharacters } from 'node:util';
 import handbook from '../apps/handbook/cloudflare.config.ts';
 import storybook from '../apps/web/.storybook/cloudflare.config.ts';
 
-// Resolve each CLI from its own workspace. Storybook must never load the Web server config.
+const cli = resolve(import.meta.dir, '../node_modules/.bin/cf');
+
+// Keep Storybook in its own project so cf never loads the Web server config.
 const sites = {
-  handbook: { app: 'handbook', project: '.', directory: 'dist', name: handbook.worker.name },
-  storybook: { app: 'web', project: '.storybook', directory: '../storybook-static', name: storybook.worker.name },
+  handbook: { project: 'apps/handbook', directory: 'dist', name: handbook.worker.name },
+  storybook: { project: 'apps/web/.storybook', directory: '../storybook-static', name: storybook.worker.name },
 };
 
 type Site = keyof typeof sites;
 export type CloudflareCommand = (args: string[]) => Promise<string>;
 
 function commandFor(site: Site): CloudflareCommand {
-  const { app, project } = sites[site];
-  const workspace = resolve(import.meta.dir, '../apps', app);
+  const cwd = resolve(import.meta.dir, '..', sites[site].project);
   return async (args) => {
-    const cli = resolve(workspace, 'node_modules/.bin/cf');
     const child = Bun.spawn(['node', cli, ...args], {
-      cwd: resolve(workspace, project),
+      cwd,
       stdout: 'pipe',
       stderr: 'pipe',
     });

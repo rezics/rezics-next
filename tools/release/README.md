@@ -10,7 +10,8 @@ It has no deployment credentials. A push never deploys these products. Keep the 
 
 Run the release tool from the repository root on one trusted Linux operator host. Use the pinned Bun,
 GitHub CLI with Actions read and dispatch permission, Docker with Compose supporting raw env files,
-GNU tar and flock. For Workers use Node and Cloudflare CLI with [prebuilt deploy support](https://developers.cloudflare.com/cf/ci/).
+GNU tar and flock. For Workers, install Node and run `bun install --frozen-lockfile --filter rezics` at the
+repository root to install the pinned [Cloudflare CLI](https://developers.cloudflare.com/cf/ci/).
 Authenticate to GHCR for private pulls and to the intended Cloudflare account. Use separate operator
 credentials for staging and production. Protect main, dev, workflow dispatch and package write access.
 A workflow run is a supply chain input. Do not deploy untrusted branch code.
