@@ -1,5 +1,12 @@
 import { parseCanonicalStoredDocument } from '@rezics/document';
-import { compileChapter, sameChoices, type Choice } from '@rezics/narrata';
+import {
+  compileChapter,
+  InvalidStoryBlock,
+  storyMismatch,
+  type StoryLocation,
+  type StoryProgram,
+  type Choice,
+} from '@rezics/narrata';
 import { routeOf } from '../route/route.ts';
 import type { HostedLanguageSnapshotRow } from './hosted-chapter-languages.ts';
 import { prepareHostedTarget } from './hosted-chapters-disclosure.ts';
@@ -8,12 +15,14 @@ import { sameHostedTarget } from './hosted-target.ts';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 
-export type GamebookProblem = Readonly<{
-  reason: 'missing_entry' | 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'translation_mismatch';
-  occurrenceId: string;
-  destinationId?: string;
-  language?: string;
-}>;
+export type GamebookProblem = Readonly<
+  StoryLocation & {
+    reason: 'missing_entry' | 'empty_entry' | 'invalid_choice' | 'missing_destination' | 'translation_mismatch';
+    occurrenceId: string;
+    destinationId?: string;
+    language?: string;
+  }
+>;
 
 export class InvalidGamebookError extends Error {
   constructor(readonly problem: GamebookProblem) {
@@ -25,12 +34,12 @@ export class InvalidGamebookError extends Error {
 export type GamebookChapter = Readonly<{ occurrenceId: string; target: HostedChapterTarget }>;
 export type GamebookMembership = (ids: string[]) => Promise<ReadonlySet<string>>;
 
-async function readChoices(
+async function readProgram(
   deps: HostedDependencies,
   context: ReadContext,
   chapter: GamebookChapter,
   language?: string,
-): Promise<Choice[]> {
+): Promise<StoryProgram> {
   // This path is opt-in. Use the author's exact body disclosure, including the closing
   // native authority check. Never substitute a draft head, a title or a linked Post.
   const retained = await prepareHostedTarget(deps, chapter.target, context);
@@ -39,10 +48,13 @@ async function readChoices(
   const document = parseCanonicalStoredDocument(Buffer.from(body.canonicalBytes, 'base64').toString('utf8'));
   if (!document) throw new ContentNotFoundError();
   try {
-    return compileChapter(document).choices;
-  } catch {
+    const { choices, variants } = compileChapter(document);
+    return { choices, variants };
+  } catch (error) {
+    if (!(error instanceof InvalidStoryBlock)) throw error;
     throw new InvalidGamebookError({
       reason: 'invalid_choice',
+      ...error.location,
       occurrenceId: chapter.occurrenceId,
       ...(language ? { language } : {}),
     });
@@ -55,26 +67,33 @@ export async function requireGamebookEntry(entryId: string, membership: Gamebook
 }
 
 async function checkDestinations(choices: readonly Choice[], occurrenceId: string, membership: GamebookMembership) {
-  const destinations = new Set<string>();
+  const destinations = new Map<string, StoryLocation>();
   for (const choice of choices) {
-    for (const { outcome } of choice.options) {
+    for (const { outcome, id: optionId } of choice.options) {
       if (outcome.kind !== 'goto' && outcome.kind !== 'call') continue;
+      const location = { choicePointId: choice.choicePointId, optionId };
       if (routeOf(outcome.occurrenceId) !== routeOf(occurrenceId))
         throw new InvalidGamebookError({
           reason: 'missing_destination',
           occurrenceId,
           destinationId: outcome.occurrenceId,
+          ...location,
         });
-      destinations.add(outcome.occurrenceId);
+      if (!destinations.has(outcome.occurrenceId)) destinations.set(outcome.occurrenceId, location);
     }
   }
-  const ids = [...destinations];
+  const ids = [...destinations.keys()];
   for (let offset = 0; offset < ids.length; offset += HOSTED_PLACEMENT_LIMIT) {
     const batch = ids.slice(offset, offset + HOSTED_PLACEMENT_LIMIT);
     const admitted = await membership(batch);
     for (const destinationId of batch)
       if (!admitted.has(destinationId))
-        throw new InvalidGamebookError({ reason: 'missing_destination', occurrenceId, destinationId });
+        throw new InvalidGamebookError({
+          reason: 'missing_destination',
+          occurrenceId,
+          destinationId,
+          ...destinations.get(destinationId),
+        });
   }
 }
 
@@ -99,7 +118,8 @@ export async function validateGamebookChapters(
     const others = alternatives.get(occurrenceId) ?? [];
     alternatives.delete(occurrenceId);
     if (!canonical && !others.length) continue;
-    const choices = await readChoices(deps, context, chapter);
+    const program = await readProgram(deps, context, chapter);
+    const { choices } = program;
     if (canonical) {
       if (occurrenceId === canonical.entryId && !choices.length)
         throw new InvalidGamebookError({ reason: 'empty_entry', occurrenceId });
@@ -107,8 +127,14 @@ export async function validateGamebookChapters(
     }
     for (const row of others) {
       if (sameHostedTarget(chapter.target, row.target)) continue;
-      if (!sameChoices(choices, await readChoices(deps, context, row, row.language)))
-        throw new InvalidGamebookError({ reason: 'translation_mismatch', occurrenceId, language: row.language });
+      const mismatch = storyMismatch(program, await readProgram(deps, context, row, row.language));
+      if (mismatch)
+        throw new InvalidGamebookError({
+          reason: 'translation_mismatch',
+          occurrenceId,
+          language: row.language,
+          ...mismatch,
+        });
     }
   }
   if (alternatives.size) throw new ContentNotFoundError();
