@@ -14447,6 +14447,7 @@
   "search_share_select": "링크 선택",
   "search_share_unavailable": "공유할 수 없습니다. 검색은 유지됩니다. 다시 시도하세요.",
   "search_share_unsupported": "이 검색에는 링크로 공유할 수 없는 조건이 있습니다. 검색을 편집하고 실행한 후 다시 시도하세요.",
+  "search_shelf_options": "라이브러리 옵션",
   "search_sort_distance": "거리",
   "software_compatibility_unknown": "이 릴리스의 호환 시스템 정보가 없습니다.",
   "software_current_unavailable": "현재 릴리스를 불러오지 못했습니다.",

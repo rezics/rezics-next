@@ -47,6 +47,11 @@ in the accessible names of same-title links and shelf actions. Use the descripti
 facts leave a tie, then a short reference only for Books that remain indistinguishable.
 Keep the same choice in the sign-in prompt. A named Books scope already supplies the type.
 
+When a Work and an Edition share a displayed title, name the target on each signed-in shelf
+action. Keep **Manage shelf status** for a confirmed entry and **Choose shelf status** for
+confirmed absence. Missing or unavailable entry facts warrant only **Shelf options**.
+Opening these options keeps the exact result’s `slot=collections` destination and writes nothing.
+
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
 explanations below the summary. [Mixed results](discovery-results.tsx) retain full native
@@ -160,7 +165,8 @@ the named discovery region. Passive reads never take focus.
 
 [Same-tab return](search-window/result-return.ts) retains one identity and viewport position
 in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
-read focus the unique surviving link once. For linked facts combine the result, property and
+read focus the unique surviving link once. Keep the shelf action distinct from the same Subject’s
+title and visible when personal rows appear. For linked facts combine the result, property and
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.

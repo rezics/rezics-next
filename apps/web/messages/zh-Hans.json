@@ -14447,6 +14447,7 @@
   "search_share_select": "选择链接",
   "search_share_unavailable": "无法分享。你的查询已保留，请重试。",
   "search_share_unsupported": "此查询含有无法通过链接分享的条件。请编辑并运行此查询，然后再试。",
+  "search_shelf_options": "书架选项",
   "search_sort_distance": "距离",
   "software_compatibility_unknown": "此发行版未列出兼容的系统。",
   "software_current_unavailable": "暂时无法加载当前发行版。",

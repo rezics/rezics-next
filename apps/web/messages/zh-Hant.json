@@ -14447,6 +14447,7 @@
   "search_share_select": "選取連結",
   "search_share_unavailable": "無法分享。你的查詢已保留，請再試一次。",
   "search_share_unsupported": "此查詢含有無法透過連結分享的條件。請編輯查詢、執行搜尋，然後再試一次。",
+  "search_shelf_options": "書架選項",
   "search_sort_distance": "距離",
   "software_compatibility_unknown": "此發行版未列出相容的系統。",
   "software_current_unavailable": "目前無法載入這個發行版。",

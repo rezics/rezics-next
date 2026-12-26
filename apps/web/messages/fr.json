@@ -14447,6 +14447,7 @@
   "search_share_select": "Sélectionner le lien",
   "search_share_unavailable": "Le partage est indisponible. Votre recherche est conservée ; réessayez.",
   "search_share_unsupported": "Cette requête contient des conditions qui ne peuvent pas être partagées dans un lien. Modifiez la requête, lancez-la, puis réessayez.",
+  "search_shelf_options": "Options de bibliothèque",
   "search_sort_distance": "Distance",
   "software_compatibility_unknown": "Les systèmes compatibles avec cette version ne sont pas précisés.",
   "software_current_unavailable": "Impossible de charger la version actuelle.",
