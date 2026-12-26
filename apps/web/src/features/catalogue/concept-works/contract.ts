@@ -27,4 +27,4 @@ export type ConceptWorksRoutePatch = {
       | 'cursor'
       | 'tagQualifiersText'
   ]?: ConceptWorksRouteState[Key] | undefined;
-} & { condition?: FilterDocument | undefined };
+} & { condition?: FilterDocument | undefined; hierarchy?: string | undefined };

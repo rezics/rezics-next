@@ -1,9 +1,15 @@
 import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from '../../catalogue/concept-works/contract';
 import { conceptVisitPosition, encodeConceptHierarchyAddress, type ConceptVisitDescriptor } from './navigation';
 
+// Keep the two serialized clauses under their wire names until the router has written the URL.
+type WorksSearch = Omit<ConceptWorksRouteState, 'conditionText' | 'tagQualifiersText'> & {
+  condition?: string | undefined;
+  tagQualifiers?: string | undefined;
+};
+
 /** URL selections override the saved visit; an absent selection resumes the original operand. */
 export function conceptWorksRouteFor(
-  route: ConceptWorksRouteState,
+  { condition, tagQualifiers, ...route }: WorksSearch,
   visit: ConceptVisitDescriptor | undefined,
 ): ConceptWorksRouteState {
   const saved = visit?.works;
@@ -15,14 +21,14 @@ export function conceptWorksRouteFor(
     sort: route.sort ?? saved?.sort,
     includeChildren: route.includeChildren ?? saved?.includeChildren,
     spoilerThreshold: route.spoilerThreshold ?? saved?.spoilerThreshold,
-    conditionText: route.conditionText ?? saved?.conditionText,
-    tagQualifiersText: route.tagQualifiersText ?? saved?.tagQualifiersText,
+    conditionText: condition ?? saved?.conditionText,
+    tagQualifiersText: tagQualifiers ?? saved?.tagQualifiersText,
   };
 }
 
 /** Materialize one complete selection before retiring saved works, so cleared controls stay cleared. */
 export function patchConceptWorksSearch<Search extends Record<string, unknown>>(
-  previous: Search & ConceptWorksRouteState,
+  previous: Search & WorksSearch,
   patch: ConceptWorksRoutePatch,
   visit: ConceptVisitDescriptor | undefined,
 ): Search {
@@ -44,7 +50,8 @@ export function patchConceptWorksSearch<Search extends Record<string, unknown>>(
 
   // The hierarchy receipt and exact page survive editing, independently of the old works selection.
   if (visit) delete next.conceptVisit;
-  if (visit && !next.hierarchy) next.hierarchy = encodeConceptHierarchyAddress(conceptVisitPosition(visit));
+  if (patch.hierarchy) next.hierarchy = patch.hierarchy;
+  else if (visit && !next.hierarchy) next.hierarchy = encodeConceptHierarchyAddress(conceptVisitPosition(visit));
   if (visit?.role && !next.role) next.role = visit.role;
   const set = (key: string, value: string | undefined) => {
     if (value === undefined || value === '') delete next[key];

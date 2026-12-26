@@ -126,8 +126,10 @@ stores references. Current scope names and actions come from native admission.
 - A [retry deadline](recent-retry-admission.ts) blocks sync, refresh and retry for that
   adapter in memory. No polling or persisted deadline. Local remember, remove and clear
   remain available. A deliberate retry after the deadline resends the attempted command.
-- [Keyboard removal](history-removal-focus.ts) prefers the next action, including a newly
-  revealed row, then the previous action and finally the named region. Clear focuses
+- [Single removal](history-row.tsx) uses the same disclosed name and context on the action
+  and in its completion message. History briefly shows the message below the list. Recent
+  announces it in place. [Keyboard removal](history-removal-focus.ts) prefers the next
+  action, including a newly revealed row, then the previous action and finally the named region. Clear focuses
   that region and announces completion. [Reload](history-retry-focus.ts) stays while
   failure persists, even during sync. Restore it or the region only for the same owner.
   Replacement, unmount, a newer retry or reader movement retires the request.

@@ -20,8 +20,13 @@ Review sorts selected occurrences by archived order and source occurrence ID. Th
 each row when its title is unknown. For non-Subjects the exact uploaded identity is checked by Kernel and the
 review marks unavailable occurrences before confirmation. Only current readback can supply a live resource title.
 
-For each distinct selected source Subject with supported order, the person explicitly searches the current disclosed Subject suggestions
-and chooses a target. Native review checks current canonical identity again. An archived Subject ID, title, pin,
+Work searches follow the first eligible occurrence of each source Subject in the ordered selection. Each search
+shows the positions and note excerpts it affects. Repeated occurrences share one choice keyed by source Subject.
+An occurrence without supported order never inherits that choice. The selection limit is independent of Collection size.
+
+The person chooses from current disclosed suggestions. Review shows each match beside the affected notes.
+Changing a match from any of them returns to the shared search, keeps other choices and retires the entire
+review and its approval. Native review checks current canonical identity again. An archived Subject ID, title, pin,
 revision, timestamp or receipt never grants current access. Missing, inaccessible, changed or unsupported targets
 remain unresolved in native outcomes.
 

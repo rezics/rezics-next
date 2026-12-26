@@ -1351,29 +1351,40 @@ export function HomeFeedConsumer({
   const outcome = snapshot.refreshFailure ?? snapshot.result;
   const questionRefused =
     Boolean(questionSnapshot.selected) && outcome.state === 'unavailable' && outcome.code === 'dependency_unavailable';
+  const questionMessage = {
+    none: undefined,
+    ready: questionRefused ? m.home_question_feed_unavailable : undefined,
+    loading: m.home_question_checking,
+    unavailable: m.home_question_unavailable,
+    auth: m.home_feed_auth,
+    denied: m.home_question_denied,
+    closed: m.home_feed_closed,
+    restart: m.home_question_unavailable,
+    invalid: m.home_questions_invalid,
+    lost: m.home_questions_lost,
+  }[questionSnapshot.selection]?.({}, options);
+  function refreshQuestion() {
+    const { input } = window.snapshot();
+    const current = questions.snapshot();
+    if (!input.ratingQuestionId || current.selection === 'loading') return;
+    if (current.selected?.id === input.ratingQuestionId) void questions.refresh();
+    else void restoreSelection(input);
+  }
   if (snapshot.input.ratingQuestionId) {
     const selected = questionSnapshot.selected;
-    const states = {
-      loading: m.home_questions_loading,
-      unavailable: m.home_questions_unavailable,
-      auth: m.home_feed_auth,
-      denied: m.home_questions_denied,
-      closed: m.home_feed_closed,
-      restart: m.home_questions_restart,
-      invalid: m.home_questions_invalid,
-      lost: m.home_questions_lost,
-    };
     // Grain, scale and revision stay in the question control's closed information disclosure.
     filterSelections.push({
       key: 'question',
       label: m.home_question_label({}, options),
       value: selected?.label ?? m.home_filter_metadata_unavailable({}, options),
-      state:
-        questionSnapshot.selection !== 'none' && questionSnapshot.selection !== 'ready'
-          ? states[questionSnapshot.selection]({}, options)
-          : questionRefused
-            ? states.unavailable({}, options)
-            : undefined,
+      state: questionMessage,
+      recovery: questionMessage
+        ? {
+            label: m.home_question_refresh({}, options),
+            busy: questionSnapshot.selection === 'loading',
+            run: refreshQuestion,
+          }
+        : undefined,
       onRemove: () => void questions.select(undefined),
     });
   }
@@ -1385,8 +1396,10 @@ export function HomeFeedConsumer({
     currentResult.state === 'unavailable' &&
     currentResult.code === 'realm_unavailable';
   const questionFailure = questionSnapshot.failure ? questionFeedFailure(questionSnapshot.failure) : undefined;
+  // Keep the result's sign-in action when a session expires during a question read.
   const questionOwnsResultMessage =
-    Boolean(questionSnapshot.selected) &&
+    Boolean(snapshot.input.ratingQuestionId) &&
+    currentResult.state !== 'auth' &&
     ((questionSnapshot.selection === 'loading' && currentResult.state === 'loading') ||
       questionRefused ||
       (questionFailure !== undefined &&
@@ -1609,9 +1622,10 @@ export function HomeFeedConsumer({
         <HomeFeedQuestionControl
           choices={questions}
           snapshot={questionSnapshot}
+          selectionMessage={questionMessage}
           locale={locale}
           selectedId={snapshot.input.ratingQuestionId}
-          onRestore={() => void restoreSelection(window.snapshot().input)}
+          onRefresh={refreshQuestion}
         />
       }
       kindControl={
