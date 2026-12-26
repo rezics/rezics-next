@@ -46,7 +46,7 @@ import {
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { useMemberRefreshBlock, type SelectedRealmMember } from './members/selected-account';
-import { ManagementField, ManagementReference, ManagementRow, ManagementReview } from './members/management-ui';
+import { ManagementField, MemberReviewTarget, ManagementRow, ManagementReview } from './members/management-ui';
 
 export type RealmBansControlProps = {
   realmId: string;
@@ -1215,7 +1215,14 @@ function RealmBansVisit({
                   realm: selectedMember.realmLabel,
                 })}
               </h3>
-              <RealmBanIdentity accountId={selectedMember.accountId} peers={peers} />
+              {selectedMember.reference !== selectedMember.accountId ? (
+                <bdi className="text-sm text-muted-foreground">
+                  {selectedMember.accountKind ? '@' : ''}
+                  {selectedMember.reference}
+                </bdi>
+              ) : (
+                <RealmBanIdentity accountId={selectedMember.accountId} peers={peers} fallbackLabel={false} />
+              )}
               {selectedMember.advice.ban === 'available' ? (
                 <>
                   {banFields}
@@ -1273,24 +1280,11 @@ function RealmBansVisit({
                   <h4 id={`${id}-selected-review`} className="font-medium">
                     {selectedReview === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban_confirm()}
                   </h4>
-                  <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
-                    <ManagementField label={m.realm_bans_details_account()}>
-                      <p className="flex flex-wrap gap-x-2">
-                        <bdi>{selectedMember.label}</bdi>
-                        {selectedMember.reference !== selectedMember.accountId &&
-                        selectedMember.reference !== selectedMember.label ? (
-                          <bdi>{selectedMember.reference}</bdi>
-                        ) : null}
-                      </p>
-                      <ManagementReference>{selectedMember.accountId}</ManagementReference>
-                    </ManagementField>
-                    <ManagementField label={m.realm_review_realm()}>
-                      <p>
-                        <bdi>{selectedMember.realmLabel}</bdi>
-                      </p>
-                      <ManagementReference>{realmId}</ManagementReference>
-                    </ManagementField>
-                  </dl>
+                  <MemberReviewTarget
+                    account={selectedMember}
+                    realmId={realmId}
+                    realmLabel={selectedMember.realmLabel}
+                  />
                   {selectedReview === 'ban' ? (
                     <>
                       <dl className="space-y-2 text-sm">
@@ -1491,12 +1485,9 @@ function RealmBansVisit({
                         </ContentItemHeading>
                         <TargetPreview target={selected} headingLevel={4} />
                         <dl className="min-w-0 text-sm">
-                          <div>
-                            <dt className="font-medium">{m.realm_bans_details_account()}</dt>
-                            <dd className="wrap-anywhere">
-                              <bdi>{selected.account.id}</bdi>
-                            </dd>
-                          </div>
+                          <ManagementField label={m.realm_bans_details_account()}>
+                            <RealmBanIdentity accountId={selected.account.id} peers={peers} fallbackLabel={false} />
+                          </ManagementField>
                         </dl>
                         <p className="whitespace-pre-wrap wrap-anywhere text-sm">
                           {reason || m.realm_bans_no_reason()}
@@ -1552,6 +1543,7 @@ function RealmBansVisit({
                   key={renderGeneration}
                   realmId={realmId}
                   inspect={inspect}
+                  resolve={resolve}
                   inspectAccount={inspectAccount}
                   peers={peers}
                   cursor={pageRead.current.cursor}

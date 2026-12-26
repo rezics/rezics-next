@@ -56,9 +56,11 @@ Open **Cloud saves** and choose **Show all backups**. The list also covers inter
 unfinished deletions and games no longer installed. A player with private file access can finish
 deleting a backup without first recreating its profile. Removing a cloud copy leaves local saves intact.
 
-To keep a backup, copy its profile ID. Select the correct installation and **Game profiles** →
-**Recover a profile from a cloud backup**. If an existing link survived the clear, check its prefilled
-ID against the backup. Otherwise paste the ID. Review the name, edition and patch before confirming.
+Select the correct installation and open **Game profiles** → **Recover a profile from a cloud backup**.
+Choose **Show eligible backups**. A surviving link limits the list to that profile. Otherwise, the list
+shows backups for the same game type whose profiles are missing and free to link. Filter by date or
+exact reference. Open **Verify backup** to check the profile, backup and checksum before choosing.
+Confirm the edition matches this installation and review the new profile name, edition and patch.
 Check the game type and the save branch again before importing and restoring. Recovery does not bring
 back deleted journals or settings. New uploads require read access to the current profile and a fresh
 review when the profile changes.

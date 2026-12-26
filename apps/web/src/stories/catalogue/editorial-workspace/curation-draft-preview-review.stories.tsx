@@ -104,6 +104,7 @@ export const CapturedSubject: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.presentation_preview_exact() }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
     await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));
     await expect(await canvas.findByRole('heading', { name: 'A captured reading view' })).toBeVisible();
@@ -151,6 +152,7 @@ export const UnavailableRetryVersusRecapture: Story = {
     const canvas = within(canvasElement);
     unavailableInputs.length = 0;
     const panel = canvas.getByRole('region', { name: m.draft_preview_title() });
+    await userEvent.click(canvas.getByRole('button', { name: m.presentation_preview_exact() }));
     const subject = canvas.getByRole('textbox', { name: m.draft_preview_subject_id() });
     await userEvent.type(subject, recorded.subject.id);
     await userEvent.click(canvas.getByRole('button', { name: m.draft_preview_capture() }));

@@ -206,7 +206,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   }
   async function lookup() {
     edit(text);
-    const query = parse(text, location.origin);
+    const query = parse(text, window.location.origin);
     if (!query) return report(messages.invalid);
     const request = new AbortController();
     pending.current = request;

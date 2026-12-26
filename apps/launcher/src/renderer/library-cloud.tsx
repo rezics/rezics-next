@@ -1,3 +1,6 @@
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Identifier } from './identifier';
+import { editionNames } from './library-model';
 import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
 import { PlatformPicker } from './platform-picker';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -26,11 +29,28 @@ const problems: Record<SourceProblem, string> = {
   unavailable: 'Could not read this source. Check the connection and retry.',
 };
 
-function SourceName({ choice }: { choice: SourceChoice }) {
+function sourcePeers(choices: SourceChoice[]) {
+  return identityPeers(
+    choices,
+    (choice) => choice.source.id,
+    (choice) => [choice.title, choice.source.kind, choice.membership],
+  );
+}
+
+function sourceTitle(choice: SourceChoice, peers?: readonly string[]) {
+  const id = choice.source.id;
+  if (choice.title === id) return 'Unnamed collection ' + shortenIdentifier(id, peers);
+  return peers ? choice.title + ' ' + shortenIdentifier(id, peers) : choice.title;
+}
+
+function SourceName({ choice, peers }: { choice: SourceChoice; peers: readonly string[] | undefined }) {
   return (
     <div className="row-text">
       <strong className="wrap-anywhere">
-        <bdi>{choice.title}</bdi>
+        <bdi>{choice.title === choice.source.id ? 'Unnamed collection' : choice.title}</bdi>{' '}
+        {(peers || choice.title === choice.source.id) && (
+          <Identifier value={choice.source.id} peers={peers} label="Collection" />
+        )}
       </strong>
       <span className="muted wrap-anywhere">
         {choice.source.kind === 'shelf'
@@ -40,7 +60,6 @@ function SourceName({ choice }: { choice: SourceChoice }) {
             : choice.membership === 'dynamic'
               ? 'Dynamic Collection'
               : 'Collection'}
-        {choice.source.kind === 'collection' && choice.title !== choice.source.id && ' · ' + choice.source.id}
       </span>
     </div>
   );
@@ -56,17 +75,7 @@ type MatchesProps = Pick<CloudProps, 'instances' | 'openGame'> & {
   setInstalled(value: InstallationFilter): void;
 };
 
-function Matches({
-  instances,
-  openGame,
-  page,
-  title,
-  owned,
-  pending,
-  next,
-  installed,
-  setInstalled,
-}: MatchesProps) {
+function Matches({ instances, openGame, page, title, owned, pending, next, installed, setInstalled }: MatchesProps) {
   const bySubject = useMemo(() => {
     const index = new Map<string, CloudProps['instances'][number][]>();
     for (const instance of instances) {
@@ -85,6 +94,12 @@ function Matches({
     matches: bySubject.get(subjectId.toLowerCase()) ?? [],
   }));
   const visible = installed !== 'all' ? entries.filter(({ matches }) => matches.length) : entries;
+  const editions = editionNames(instances);
+  const peers = identityPeers(
+    visible,
+    (row) => row.subjectId,
+    (row) => [row.title, ...row.matches.map((game) => [game.name, editions.get(game.id)].filter(Boolean).join(' · '))],
+  );
   return (
     <section aria-label={title} className="grid min-w-0 gap-2 border-l-2 border-border pl-3">
       <div className="section-heading">
@@ -97,7 +112,7 @@ function Matches({
         <p className="muted">
           {owned
             ? 'Some copies could not be classified as games. This page may be incomplete.'
-            : 'Titles are temporarily unavailable. Showing Subject IDs.'}
+            : 'Some catalogue titles are temporarily unavailable.'}
         </p>
       )}
       {!visible.length && (
@@ -108,9 +123,11 @@ function Matches({
           <li key={index} className="row-item row-content">
             <div className="row-text">
               <strong className="wrap-anywhere">
-                <bdi>{title ?? 'Subject ' + subjectId}</bdi>
+                <bdi>{title || matches[0]?.name || 'Title unavailable'}</bdi>{' '}
+                {((!title && !matches.length) || peers.has(subjectId)) && (
+                  <Identifier value={subjectId} peers={peers.get(subjectId)} label="Catalogue game" />
+                )}
               </strong>
-              {owned && title && <span className="muted select-all wrap-anywhere">Subject {subjectId}</span>}
               {!matches.length && <span className="muted">No linked installation</span>}
             </div>
             <div className="actions">
@@ -122,7 +139,7 @@ function Matches({
                   onClick={() => openGame(id)}
                   className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
                 >
-                  Open <bdi>{name}</bdi>
+                  Open <bdi>{[name, editions.get(id)].filter(Boolean).join(' · ')}</bdi>
                 </Button>
               ))}
             </div>
@@ -177,6 +194,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   }
 
   const selected = review?.selected ?? [];
+  const inUse = sourcePeers(selected);
+  const available = sourcePeers(directory?.status === 'ready' ? directory.choices : []);
   const ids = selected.map(({ source }) => source.id);
   const saved = review?.saved;
   const changed = saved && (ids.length !== saved.ids.length || ids.some((id, i) => saved.ids[i] !== id));
@@ -251,7 +270,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
         size="sm"
         variant="outline"
         disabled={pending || included || ids.length >= 32 || !!receipt}
-        aria-label={(included ? 'Selected ' : 'Add ') + choice.title}
+        aria-label={(included ? 'Selected ' : 'Add ') + sourceTitle(choice, available.get(choice.source.id))}
         onClick={() => select([...ids, id])}
       >
         {included ? 'Selected' : 'Add'} {choice.source.kind === 'shelf' && choice.title}
@@ -288,7 +307,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
           <section className="grid min-w-0 gap-2" aria-label="Games I own">
             <h3>Games I own</h3>
             <p className="muted">
-              Search for a platform to see games marked Owned in your private Library, including games you haven’t installed.
+              Search for a platform to see games marked Owned in your private Library, including games you haven’t
+              installed.
             </p>
             <PlatformPicker
               disabled={pending}
@@ -303,7 +323,9 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
             />
             {owned && (
               <>
-                <h4>Owned on <bdi>{owned.platform.title}</bdi></h4>
+                <h4>
+                  Owned on <bdi>{owned.platform.title}</bdi>
+                </h4>
                 {owned.result.status === 'ready' ? (
                   <Matches
                     title={'Owned on ' + owned.platform.title}
@@ -315,7 +337,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                     installed={installed}
                     setInstalled={setInstalled}
                     next={() => {
-                      if (owned.result.status === 'ready') readOwned(owned.platform, owned.result.page.next ?? undefined);
+                      if (owned.result.status === 'ready')
+                        readOwned(owned.platform, owned.result.page.next ?? undefined);
                     }}
                   />
                 ) : (
@@ -346,7 +369,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                     <ul className="rows" aria-label="Available Collections">
                       {directory.choices.map((choice) => (
                         <li key={choice.source.id} className="row-item row-content">
-                          <SourceName choice={choice} />
+                          <SourceName choice={choice} peers={available.get(choice.source.id)} />
                           {add(choice)}
                         </li>
                       ))}
@@ -379,10 +402,11 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
             {selected.map((choice, index) => {
               const { id } = choice.source;
               const current = page?.choice.source.id === id;
+              const title = sourceTitle(choice, inUse.get(id));
               return (
                 <li key={id} className="grid min-w-0 gap-2">
                   <div className="row-item row-content">
-                    <SourceName choice={choice} />
+                    <SourceName choice={choice} peers={inUse.get(id)} />
                     <div className="actions">
                       {!receipt && (
                         <>
@@ -390,7 +414,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                             size="icon-sm"
                             variant="ghost"
                             disabled={pending || index === 0}
-                            aria-label={'Move ' + choice.title + ' up'}
+                            aria-label={'Move ' + title + ' up'}
                             onClick={() => move(index, -1)}
                           >
                             <ArrowUp />
@@ -399,7 +423,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                             size="icon-sm"
                             variant="ghost"
                             disabled={pending || index === ids.length - 1}
-                            aria-label={'Move ' + choice.title + ' down'}
+                            aria-label={'Move ' + title + ' down'}
                             onClick={() => move(index, 1)}
                           >
                             <ArrowDown />
@@ -408,7 +432,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                             size="icon-sm"
                             variant="ghost"
                             disabled={pending}
-                            aria-label={'Remove ' + choice.title}
+                            aria-label={'Remove ' + title}
                             onClick={() => select(ids.filter((item) => item !== id))}
                           >
                             <X />
@@ -420,7 +444,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                         variant="outline"
                         disabled={pending}
                         onClick={() => read(id)}
-                        aria-label={(current ? 'First page of ' : choice.problem ? 'Retry ' : 'Read ') + choice.title}
+                        aria-label={(current ? 'First page of ' : choice.problem ? 'Retry ' : 'Read ') + title}
                       >
                         {current ? 'First page' : choice.problem ? 'Retry' : 'Read'}
                       </Button>
@@ -429,7 +453,7 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
                   <Failure error={choice.problem && problems[choice.problem]} />
                   {current && page && (
                     <Matches
-                      title={page.choice.title}
+                      title={title}
                       instances={instances}
                       openGame={openGame}
                       page={page}
@@ -456,8 +480,8 @@ function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
           ) : (
             <div className="grid gap-2">
               <p className="muted">
-                Revision {saved.revision} · Save only the selected IDs and their order to this account. Interrupted
-                uploads stay in the sync queue.
+                Revision {saved.revision} · Save these sources in this order to this account. Interrupted uploads stay
+                in the sync queue.
               </p>
               {changed && !!saved.ids.length && (
                 <details>

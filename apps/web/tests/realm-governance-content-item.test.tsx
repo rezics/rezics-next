@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 import { expect, test } from 'bun:test';
@@ -181,7 +182,7 @@ test('Realm governance views compose shared rows and case frames without truncat
   expect(bans).toContain('<h2');
   expect(bans).toMatch(/<h3\b[^>]*>Current bans<\/h3>/u);
   expect(bans).toMatch(/<ul\b[^>]*aria-label="Current bans"[^>]*><li\b[^>]*>[\s\S]*?<h4\b[^>]*>/u);
-  expect(bans).toContain(previousAccountId);
+  expect(bans).toContain(shortenIdentifier(previousAccountId));
   expect(bans).toContain(longBanReason);
   expect(bans).toContain(`dateTime="${previousBan.at}"`);
   expect(bans).toContain('UTC</time>');
@@ -209,7 +210,7 @@ test('Realm governance views compose shared rows and case frames without truncat
     }),
   );
   expect(withheldBans).toContain(m.realm_bans_forbidden());
-  expect(withheldBans).not.toContain(previousAccountId);
+  expect(withheldBans).not.toContain(shortenIdentifier(previousAccountId));
   expect(withheldBans).not.toContain(longBanReason);
 });
 
@@ -423,7 +424,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
 
     for (const details of host.querySelectorAll('details')) details.open = false;
     const disclosedAccount = [...host.querySelectorAll('ul > li h4 [dir="ltr"]')].find(
-      (candidate) => candidate.textContent === previousAccountId,
+      (candidate) => candidate.textContent === shortenIdentifier(previousAccountId),
     );
     const previousRow = disclosedAccount?.closest('li');
     expect(previousRow?.parentElement?.getAttribute('aria-label')).toBe(m.realm_bans_current());
@@ -436,7 +437,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     await flush();
     const unbanReview = () => previousRow?.querySelector('[role="group"] h4');
     expect(unbanReview()?.textContent).toBe(m.realm_bans_unban_confirm());
-    expect(unbanReview()?.closest('[role="group"]')?.textContent).toContain(previousAccountId);
+    expect(unbanReview()?.closest('[role="group"]')?.textContent).toContain(shortenIdentifier(previousAccountId));
     expect(button(m.realm_bans_confirm())).toBeTruthy();
     expect(button(m.realm_bans_cancel())).toBeTruthy();
     expect(writeCalls).toHaveLength(0);

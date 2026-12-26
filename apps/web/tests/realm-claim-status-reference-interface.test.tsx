@@ -178,7 +178,7 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     await tab();
     expect(document.activeElement).toBe(summary);
     const details = await openResourceDetails(host, m.community_management_details_claim_summary());
-    const reference = details.querySelector('dd span')!;
+    const reference = details.querySelector('dd button code')!;
     expect(reference.textContent).toBe(receipt.requestId);
     expect(reference.getAttribute('dir')).toBe('ltr');
     expect(details.textContent).toContain(orphan.realmId);
