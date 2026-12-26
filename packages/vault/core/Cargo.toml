@@ -9,24 +9,25 @@ description = "Offline REZICS Vault key custody and authenticated revision encry
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-argon2 = { version = "0.5.3", default-features = false, features = ["zeroize"] }
-base64 = "0.22.1"
-chacha20poly1305 = "0.10.1"
+argon2 = { version = "0.6.0", default-features = false, features = ["zeroize"] }
+base64 = "0.23.1"
+chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
 crypto_box = { version = "0.9.1", features = ["seal"] }
-ed25519-dalek = "2.2.0"
-hkdf = "0.12.4"
-hmac = "0.12.1"
-rand_core = { version = "0.6.4", features = ["getrandom"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.10.9"
-totp-rs = { version = "5.7.2", features = ["zeroize"] }
-x25519-dalek = "2.0.1"
-zeroize = { version = "1", features = ["serde"] }
+ed25519-dalek = "3.0.0"
+hkdf = "0.13.0"
+hmac = "0.13.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+totp-rs = { version = "6.0.0", default-features = false, features = ["alloc", "zeroize"] }
+x25519-dalek = { version = "3.0.0", features = ["getrandom"] }
+zeroize = { version = "1.9.2", features = ["serde"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.2.17", features = ["js"] }
-wasm-bindgen = "=0.2.127"
+# crypto_box's sealed-box API uses rand_core 0.6 and its getrandom 0.2 backend.
+getrandom02 = { package = "getrandom", version = "0.2.17", features = ["js"] }
+getrandom = { version = "0.4.4", features = ["wasm_js"] }
+wasm-bindgen = "=0.2.131"
 
 [profile.release]
 lto = true

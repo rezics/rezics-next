@@ -3,7 +3,7 @@
 // independent installation secret in Secret Service. No PIN goes through JS.
 use super::{Response, UNAVAILABLE};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
