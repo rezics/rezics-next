@@ -680,8 +680,7 @@ Question lookup failure leaves the feed usable. Only Content supplies a matching
 The query matches titles and the current opening's unspoiled text.
 The standard work distribution spans the available width and links ten ranges to Reviews through `stars=1..10`.
 Each range ends at its whole point. The first includes 0, 0.5 and 1. The last includes 9.5 and 10.
-The editor offers all 21 values. Clearing a rating removes the answer. It never records a zero. Activating the
-selected bar again clears the score range and starts a new window with the current text and rating criterion.
+Activating the selected bar again clears the range and starts a new window with the current text and rating criterion.
 Selection and search share the same native cursor scope and preserve each other. During a same-Book Global
 review update, keep the admitted title, ratings, count and rows visible until the next window arrives. Mark the
 review region busy and suspend row actions that need current advice during the update. The chart keeps its Global
@@ -725,7 +724,7 @@ Closing that dialog returns focus to More.
 
 Show the public average beside a single star with the rating count and any exact review total for the
 same unfiltered Global read. Link this row to Reviews and its distribution. Label the reader’s own rating
-separately. Keep both scores at two decimal places, including half-points.
+separately. Keep both saved scores at two decimal places, including half-points.
 
 Open the personal rating from the cover actions. A reader reviews the score and its audience together,
 saves or clears the rating, then returns to the same action. Closing discards unsubmitted changes.
@@ -2900,6 +2899,11 @@ growth evidence; the directed-credit native growth acceptance remains separate.
 For one complete visit, the mounted controller retains only the selected current page (at most 100 original rows, 256 related summaries and 1,600 pair references) plus at most 16 cursor strings; encoded cursor history is capped at 16 KiB, and the full validated return remains under the existing 32 KiB address bound. Target return and Previous each resolve one selected page from the current native reader; More requests only its one next cursor. Original inspection reads the exact holder/property/statement through the existing value reader, and Sources uses its current selected statement; no prior authorized payload is retained in navigation.
 
 ## Scores on pages
+
+Edit the standard work rating with five stars. A quarter-star is half a point on the visible 0–10
+scale. Hover or drag to preview. Release to choose a draft, then save it with the selected audience.
+The step buttons and arrow keys move one quarter-star at a time. Keep all 21 values available,
+including zero. Clearing the answer leaves the work unrated. Custom questions retain their own scales.
 
 Decision: an uncertain personal score or clear retains one immutable original question/Subject/units/key envelope,
 sender, credential and owning mounted reader lease. Explicit replay uses that command even after question or answer

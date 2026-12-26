@@ -211,11 +211,12 @@ nativeTest(
 
     const rating = page.locator('[data-slot="subject-primary-actions"] [data-slot="rating-control-reserved"]');
     const editor = page.getByRole('dialog');
-    const star = editor.getByRole('button', { name: '8', exact: true });
+    const star = editor.getByRole('slider');
     const ownRating = rating.getByText('Your rating: 8.00 / 10', { exact: true });
     await rating.locator('[data-slot="personal-rating-trigger"]').click();
-    await star.click();
-    await check(star).toHaveAttribute('aria-pressed', 'true');
+    await star.press('End');
+    for (let step = 0; step < 4; step++) await star.press('ArrowLeft');
+    await check(star).toHaveAttribute('aria-valuetext', '8 / 10');
     await editor.getByRole('button', { name: 'Save rating', exact: true }).click();
     await check(ownRating).toBeVisible();
     const saved = await stack.kernel(votePath, {}, 'alice');

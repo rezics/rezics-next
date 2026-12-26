@@ -322,9 +322,7 @@ async function clickIntent(harness: Harness, intent: 'set' | 'change' | 'clear',
 }
 
 async function clickControlSave(harness: Harness, label = 'panel-1') {
-  const button = panel(harness, label).querySelector(
-    '[data-slot="rating-control-reserved"] button',
-  )! as unknown as HTMLButtonElement;
+  const button = panel(harness, label).querySelector('[data-slot="rating-save"]')! as unknown as HTMLButtonElement;
   await act(async () => {
     button.click();
     await Promise.resolve();

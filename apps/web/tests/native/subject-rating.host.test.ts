@@ -174,13 +174,17 @@ async function rateSubject() {
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
   const rating = page.locator('[data-slot="book-cover-rail"] [data-slot="personal-rating-trigger"]');
   const editor = page.getByRole('dialog');
-  const point = editor.getByRole('button', { name: '8', exact: true });
+  const point = editor.getByRole('slider');
   const score = 'Your rating: 8.00 / 10';
   await rating.press('Enter');
-  await browserExpect(point).toHaveAttribute('aria-pressed', 'false');
+  await browserExpect(point).toHaveAttribute('aria-valuetext', 'Not rated');
   const saveOffset = (await stack.sampleKernelRequests()).length;
-  await point.press('Enter');
-  await browserExpect(point).toHaveAttribute('aria-pressed', 'true');
+  const box = (await point.boundingBox())!;
+  // The first quarter of the fifth star is 8.5. Leave room on either side of its boundary.
+  await point.click({ position: { x: (box.width * 16.5) / 20, y: box.height / 2 } });
+  await browserExpect(point).toHaveAttribute('aria-valuetext', '8.5 / 10');
+  await point.press('ArrowLeft');
+  await browserExpect(point).toHaveAttribute('aria-valuetext', '8 / 10');
   await editor.getByRole('button', { name: 'Save rating', exact: true }).click();
   await browserExpect(rating).toContainText(score);
   await expectBrowserRatingCommand(votePath, 'PUT', saveOffset, rating);
@@ -193,7 +197,7 @@ async function rateSubject() {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await browserExpect(rating).toContainText(score);
   await rating.press('Enter');
-  await browserExpect(point).toHaveAttribute('aria-pressed', 'true');
+  await browserExpect(point).toHaveAttribute('aria-valuetext', '8 / 10');
 
   const clearOffset = (await stack.sampleKernelRequests()).length;
   await editor.getByRole('button', { name: 'Clear your rating', exact: true }).click();

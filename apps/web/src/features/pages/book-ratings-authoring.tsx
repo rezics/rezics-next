@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { BookRatingStars, CoverRatingContext } from './book-rating-stars';
+import { m } from '../../paraglide/messages.js';
+import { CoverRatingContext } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { suppliedRatingSources } from './subject-ratings';
 import {
@@ -16,12 +17,10 @@ export const SubjectRatingContext = createContext<ReactNode>(null);
 export function BookRatingProvider({
   subjectId,
   locale,
-  returnTo,
   children,
 }: {
   subjectId: string;
   locale: string;
-  returnTo: string;
   children: ReactNode;
 }) {
   const native = useContext(RatingsContext);
@@ -34,12 +33,12 @@ export function BookRatingProvider({
   if (data === undefined) return <SubjectRatingContext.Provider value={null}>{children}</SubjectRatingContext.Provider>;
   const question = data ? ('figures' in data ? suppliedRatingSources(data) : data).question : undefined;
   const render = (rating: ReactNode) => {
-    const stars = rating ?? (
-      <BookRatingStars
-        state={{ kind: question?.kind === 'idle' ? 'unknown' : 'unavailable' }}
-        locale={locale}
-        returnTo={returnTo}
-      />
+    const editor = rating ?? (
+      <p className="text-center text-sm text-muted-foreground wrap-anywhere" role="status">
+        {question?.kind === 'idle'
+          ? m.subject_rating_control_preparing({}, { locale: locale as never })
+          : m.subject_rating_control_unavailable({}, { locale: locale as never })}
+      </p>
     );
     const content =
       question && question.kind !== 'idle' ? (
@@ -51,17 +50,17 @@ export function BookRatingProvider({
           owner={{ subject: subjectId }}
           retry={recover ? () => recover('question') : undefined}
         >
-          {stars}
+          {editor}
         </RatingSourceStatus>
       ) : (
-        stars
+        editor
       );
     return <SubjectRatingContext.Provider value={content}>{children}</SubjectRatingContext.Provider>;
   };
   if (!personal) return render(null);
   return (
     <SubjectRatingControl
-      bookStars
+      inDialog
       hideQuestionLabel
       question={question?.kind === 'ready' ? question.value : undefined}
       locale={locale}

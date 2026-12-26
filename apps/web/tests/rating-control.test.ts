@@ -126,7 +126,7 @@ test.each([
     expect(control.querySelectorAll('input[type="range"], [role="slider"]')).toHaveLength(1);
     expect(range.getAttribute('aria-label')).toBe(ratingQuestion.label);
     expect(range.getAttribute('aria-valuetext')).toBe(value);
-    expect(range.getAttribute('aria-valuenow')).toBe(String(rangeValue));
+    expect(range.getAttribute('aria-valuenow')).toBe(String(units ?? 0));
     expect(range.disabled).toBe(pending);
     expect(range.getAttribute('tabindex')).not.toBe('-1');
     expect(control.querySelector('output')?.textContent).toBe(value);
@@ -137,7 +137,14 @@ test.each([
     const actions = [...control.querySelectorAll('button')];
     const save = m.subject_rating_control_save({}, options);
     const clear = m.subject_rating_control_clear({}, options);
-    expect(actions).toHaveLength(2);
+    const lower = units === null ? '0 / 10' : m.subject_rating_control_decrease({}, options);
+    expect(actions.find((button) => button.getAttribute('aria-label') === lower)?.disabled).toBe(
+      pending || units === 0,
+    );
+    expect(
+      actions.find((button) => button.getAttribute('aria-label') === m.subject_rating_control_increase({}, options))
+        ?.disabled,
+    ).toBe(pending || units === 20);
     expect(actions.find((button) => button.textContent === save)?.disabled).toBe(true);
     expect(actions.find((button) => button.textContent === clear)?.disabled).toBe(pending || units === null);
     for (const action of actions) expect(action.type).toBe('button');
@@ -147,7 +154,12 @@ test.each([
     expect(native.getAttribute('action')).toBe(returnTo);
     for (const input of [range, native.querySelector<HTMLInputElement>('input[type="range"]')!]) {
       expect(input.name).toBe('units');
-      expect([input.min, input.max, input.step, input.value]).toEqual(['0', '20', '1', String(rangeValue)]);
+      expect([input.min, input.max, input.step, input.value]).toEqual([
+        '0',
+        '20',
+        '1',
+        String(input === range ? (units ?? 0) : rangeValue),
+      ]);
     }
     const intents = [...native.querySelectorAll('button')];
     expect(intents).toHaveLength(units === null ? 1 : 2);

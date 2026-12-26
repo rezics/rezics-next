@@ -127,7 +127,7 @@ test('signed-in voters rate a work and read the same current score in Library, L
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
   const rating = page.locator('[data-slot="subject-primary-actions"] [data-slot="rating-control-reserved"]');
   const editor = page.getByRole('dialog');
-  const star = editor.getByRole('button', { name: '8', exact: true });
+  const star = editor.getByRole('slider');
   await browserExpect(rating).toContainText('Your rating: 0.00 / 10');
   const zeroVote = await vote(stack, subject.id, 'alice');
   expect(zeroVote.status, await zeroVote.clone().text()).toBe(200);
@@ -180,7 +180,8 @@ test('signed-in voters rate a work and read the same current score in Library, L
     }),
   });
   await rating.locator('[data-slot="personal-rating-trigger"]').click();
-  await star.click();
+  await star.press('End');
+  for (let step = 0; step < 4; step++) await star.press('ArrowLeft');
   await editor.getByRole('button', { name: 'Save rating', exact: true }).click();
   const retrySave = editor.getByRole('button', { name: 'Retry original save', exact: true });
   await browserExpect(retrySave).toBeEnabled();

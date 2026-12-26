@@ -138,8 +138,13 @@ export const decisions: Decision[] = [
         example: 'forms-rating--headline-shows-population-and-count',
       },
       {
+        name: 'StarRating',
+        use: 'Edit a standard work rating on five stars before saving.',
+        example: 'forms-rating--quarter-stars',
+      },
+      {
         name: 'RatingInput',
-        use: 'Let one person set or clear their own vote.',
+        use: 'Set or clear a vote immediately with a slider.',
         example: 'forms-rating--rate-with-one-control',
       },
     ],
@@ -207,6 +212,7 @@ export const decisions: Decision[] = [
 export const shownIn: Readonly<Record<string, string>> = {
   '@rezics/ui/short-identifier': 'design-foundations-overview--edition-identifiers',
   '@rezics/ui/choice-controls': 'design-foundations-overview--foundations',
+  '@rezics/ui/star-rating': 'forms-rating--quarter-stars',
   '@rezics/ui/rating-bands': 'forms-rating--at-threshold-shows-distribution',
   '@rezics/ui/cover-viewer': 'media-cover--credit-viewer',
   '@rezics/ui/cover-credit': 'media-cover--credit-viewer',

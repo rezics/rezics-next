@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import { withSurface } from '../stories/support.tsx';
+import { StarRating } from './star-rating.tsx';
 import { metaText } from './meta-line.tsx';
 import {
   RatingInput,
@@ -370,8 +371,29 @@ function RatingInputDemo({
   );
 }
 
-/** The input stories render `RatingInput`; the meta's required args stay satisfied by an unused summary. */
+/** Input examples supply the required summary args but render only the editor. */
 const inputArgs = { headline: aggregate(rezics, empty()), scale, locale: 'en' } as const;
+
+function StarRatingDemo() {
+  const [units, setUnits] = useState(17);
+  return (
+    <StarRating
+      id={useId()}
+      label="Your rating"
+      units={units}
+      locale="en"
+      unrated="Not rated"
+      decrease="Decrease rating by 0.5"
+      increase="Increase rating by 0.5"
+      onChange={setUnits}
+    />
+  );
+}
+
+export const QuarterStars: Story = {
+  args: inputArgs,
+  render: () => <StarRatingDemo />,
+};
 
 const saved = fn();
 const cleared = fn();

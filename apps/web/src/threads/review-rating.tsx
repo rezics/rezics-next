@@ -12,7 +12,7 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { useSubjectPersonalReader } from '../features/pages/subject-personal-reader';
 import { subjectRatingQuery } from '../features/pages/subject-queries';
 import { SubjectRatingControl } from '../features/pages/rating-control';
-import { bookStarUnits } from '../features/pages/book-rating-stars';
+import { isStarRating } from '../features/pages/book-rating-stars';
 
 export function ReviewRating({
   subjectId,
@@ -43,7 +43,7 @@ export function ReviewRating({
   const query = useQuery({ ...subjectRatingQuery(subjectId, locale, 'question'), enabled });
   const source = query.data?.question;
   const question =
-    source?.kind === 'ready' && source.value.grain === 'work' && bookStarUnits(source.value) ? source.value : undefined;
+    source?.kind === 'ready' && source.value.grain === 'work' && isStarRating(source.value) ? source.value : undefined;
   const {
     binding,
     ownRating: own,
@@ -91,7 +91,7 @@ export function ReviewRating({
           own={own}
           ownRatingRetry={ownRatingRetry}
           {...(binding ? { binding } : {})}
-          bookStars
+          inDialog
           hideQuestionLabel
           reviewComposer={{ isEditable: visit.isEditable, onPendingChange }}
         />

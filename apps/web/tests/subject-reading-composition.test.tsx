@@ -106,7 +106,7 @@ test('a Realm-only Book does not show a site-wide rating under the cover or in r
   expect(read.querySelector('[data-slot=book-cover-rail]')).not.toBeNull();
   expect(read.querySelector('[data-slot=review-list]')).not.toBeNull();
   expect(read.getElementById('book-ratings-and-reviews')).toBeNull();
-  expect(read.querySelector('[data-slot=work-rating-headline], [data-slot=book-rating-stars]')).toBeNull();
+  expect(read.querySelector('[data-slot=work-rating-headline], [data-slot=star-rating]')).toBeNull();
 });
 
 test('the Book overview offers review creation once, while retaining denied advice by the list', async () => {

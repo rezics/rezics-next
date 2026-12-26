@@ -175,7 +175,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(offered).toContain('contents');
       expect(header.querySelectorAll('[data-slot=book-more-actions] button')).toHaveLength(1);
       expect(header.querySelector('[data-slot=book-cover-rail] [data-slot=book-more-actions]')).toBeNull();
-      expect(document.querySelector('#book-ratings-and-reviews [data-slot=book-rating-stars]')).toBeNull();
+      expect(document.querySelector('#book-ratings-and-reviews [data-slot=star-rating]')).toBeNull();
       expect(
         header
           .querySelector('[data-slot=book-more-actions] [data-slot=resource-details]')

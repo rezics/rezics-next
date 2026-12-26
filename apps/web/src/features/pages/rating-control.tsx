@@ -1,5 +1,6 @@
 import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../../library/record-audience';
 import { Button } from '@rezics/ui/shadcn/button';
+import { StarRating } from '@rezics/ui/star-rating';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
 import { useQueryClient } from '@tanstack/react-query';
@@ -17,7 +18,7 @@ import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
 import { CoverRating } from './cover-rating';
-import { BookRatingStars, bookStarUnits, CoverRatingContext, GuestRatingLink } from './book-rating-stars';
+import { isStarRating, CoverRatingContext, GuestRatingLink } from './book-rating-stars';
 import { sessionQueryKey, type BrowserSession } from '../../session';
 import {
   personalScoreWriteCommand,
@@ -155,7 +156,7 @@ export function RatingControlView({
   hideValue = false,
   preserveDraft = false,
   hideQuestionLabel = false,
-  bookStars = false,
+  inDialog = false,
 }: {
   question: RatingQuestion;
   subjectId: string;
@@ -172,22 +173,23 @@ export function RatingControlView({
   hideValue?: boolean;
   preserveDraft?: boolean;
   hideQuestionLabel?: boolean;
-  bookStars?: boolean;
+  inDialog?: boolean;
 }) {
   const options = { locale: locale as never };
   const formId = useId();
   const labelId = `${formId}-label`;
   const scaleId = `${formId}-scale`;
+  const inputId = `${formId}-units`;
   const [draft, setDraft] = useState<number | null>(state.kind === 'ready' ? state.units : null);
   const editing = useRef(false);
   const cover = useContext(CoverRatingContext);
-  const starChoices = bookStars ? bookStarUnits(question) : undefined;
+  const stars = isStarRating(question);
   const defaultAudience = useRecordDefault('rating');
   const [initialAudience] = useState(defaultAudience);
   const savedAudience =
     state.kind === 'ready' && state.units !== null
       ? (state.audience ?? 'private')
-      : bookStars
+      : inDialog
         ? initialAudience
         : defaultAudience;
   const [choice, setChoice] = useState<RecordAudience | null>(null);
@@ -214,10 +216,7 @@ export function RatingControlView({
     state.kind === 'ready' ? state.units : null,
   ]);
   const fallback =
-    nativeFallback &&
-    !cover &&
-    state.kind !== 'signed-out' &&
-    !(bookStars && (state.kind === 'ready' || recovering)) ? (
+    nativeFallback && !cover && state.kind !== 'signed-out' && !(inDialog && (state.kind === 'ready' || recovering)) ? (
       <NoScriptForm
         question={question}
         subjectId={subjectId}
@@ -231,65 +230,6 @@ export function RatingControlView({
   useEffect(() => {
     if (!editing.current && !pending && !preserveDraft) setDraft(state.kind === 'ready' ? state.units : null);
   }, [pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
-
-  if (starChoices) {
-    const staged = state.kind === 'ready' && !recovering;
-    return (
-      <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
-        <BookRatingStars
-          choices={starChoices}
-          scale={question.scale}
-          state={staged ? { ...state, units: draft } : state}
-          locked={pending || recovering}
-          uncertain={recovering}
-          saving={pending && !recovering}
-          locale={locale}
-          returnTo={returnTo}
-          onSet={(units) => {
-            if (!staged || pending) return;
-            editing.current = true;
-            setChoice(audience);
-            setDraft(units);
-          }}
-        />
-        {visibility && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
-            {m.rating_visibility({}, options)}
-            {visibility}
-          </div>
-        )}
-        {staged && (
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
-            {allowClear && state.units !== null && (
-              <Button type="button" variant="ghost" disabled={pending} onClick={onClear} className="min-h-11">
-                {m.subject_rating_control_clear({}, options)}
-              </Button>
-            )}
-            <Button
-              type="button"
-              disabled={pending || draft === null || (state.units === draft && audience === savedAudience)}
-              onClick={() => {
-                if (draft === null || pending || recovering) return;
-                editing.current = false;
-                onSet(draft, audience);
-              }}
-              className="h-auto min-h-11 grow whitespace-normal"
-            >
-              {audience === 'public'
-                ? m.subject_rating_control_save_public({}, options)
-                : m.subject_rating_control_save({}, options)}
-            </Button>
-          </div>
-        )}
-        {failure !== null && (
-          <p className="text-sm" role="status">
-            {failure}
-          </p>
-        )}
-        {state.kind !== 'unavailable' && fallback}
-      </div>
-    );
-  }
 
   if (state.kind !== 'ready')
     return (
@@ -318,8 +258,14 @@ export function RatingControlView({
     );
 
   const value = hideValue ? null : draft;
-  const unchanged = value === state.units && audience === savedAudience;
   const locked = pending || recovering;
+  const choose = (units: number) => {
+    if (locked) return;
+    setChoice(audience);
+    editing.current = true;
+    setDraft(units);
+  };
+  const unchanged = value === state.units && audience === savedAudience;
   const scale = question.scale;
   const sliderValue =
     value ?? scale.min + Math.floor((scale.max - scale.min) / scale.displayStep / 2) * scale.displayStep;
@@ -331,12 +277,14 @@ export function RatingControlView({
   const valueText = display(value);
   const clearOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'range') return;
-    if (event.key === 'Home' && !locked) {
-      setChoice(audience);
-      editing.current = true;
-      setDraft(scale.min);
-    }
-    if ((event.key === 'Delete' || event.key === 'Backspace') && !locked && state.units !== null) {
+    if (!stars && event.key === 'Home') choose(scale.min);
+    if (
+      !inDialog &&
+      allowClear &&
+      (event.key === 'Delete' || event.key === 'Backspace') &&
+      !locked &&
+      state.units !== null
+    ) {
       event.preventDefault();
       editing.current = false;
       setDraft(null);
@@ -361,6 +309,7 @@ export function RatingControlView({
             method="post"
             onSubmit={(event) => {
               event.preventDefault();
+              if (inDialog) event.stopPropagation();
               if (locked || value === null || unchanged) return;
               editing.current = false;
               onSet(value, audience);
@@ -369,103 +318,134 @@ export function RatingControlView({
         }
       >
         <RatingFormIdentity question={question} subjectId={subjectId} returnTo={returnTo} />
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <Field.Label
-            className={hideQuestionLabel ? 'sr-only' : 'min-w-0 wrap-anywhere font-medium text-sm'}
-            id={labelId}
-          >
-            {question.label}
-          </Field.Label>
-          <output
-            aria-live="polite"
-            className={`font-semibold tabular-nums ${hideQuestionLabel ? 'text-2xl' : ''}`}
-            data-slot="rating-control-value"
-          >
-            {valueText}
-          </output>
-        </div>
-        <Slider.Root
-          data-slot="slider"
-          disabled={nativeFallback && locked}
-          aria-disabled={locked}
-          locale={locale}
-          name="units"
-          thumbAlignment="edge"
-          max={question.scale.max}
-          min={question.scale.min}
-          onValueChange={(next) => {
-            const units = Array.isArray(next) ? next[0] : next;
-            if (!locked && typeof units === 'number') {
-              setChoice(audience);
-              editing.current = true;
-              setDraft(
-                Math.min(
-                  scale.max,
-                  Math.max(
-                    scale.min,
-                    scale.min + Math.round((units - scale.min) / scale.displayStep) * scale.displayStep,
-                  ),
-                ),
-              );
-            }
-          }}
-          step={question.scale.displayStep}
-          value={[sliderValue]}
-        >
-          <Slider.Control className="relative flex min-h-11 w-full touch-none items-center select-none data-disabled:opacity-50">
-            <Slider.Track
-              data-slot="slider-track"
-              className="relative h-1 w-full grow overflow-hidden rounded-md bg-muted select-none"
+        {stars ? (
+          <>
+            <label
+              id={labelId}
+              htmlFor={inputId}
+              className={hideQuestionLabel ? 'sr-only' : 'block text-sm font-medium wrap-anywhere'}
             >
-              <Slider.Indicator data-slot="slider-range" className="h-full bg-primary" />
-            </Slider.Track>
-            <Slider.Thumb
-              aria-label={question.label}
-              aria-valuetext={valueText}
-              aria-describedby={scaleId}
-              data-slot="slider-thumb"
-              className="relative block size-3 shrink-0 rounded-md border border-ring bg-white ring-ring/30 transition-[color,box-shadow] select-none after:absolute after:-inset-4 hover:ring-2 focus-visible:ring-2 focus-visible:outline-hidden active:ring-2 disabled:pointer-events-none disabled:opacity-50"
+              {question.label}
+            </label>
+            <StarRating
+              id={inputId}
+              label={question.label}
+              units={value}
+              disabled={locked}
+              locale={locale}
+              unrated={m.subject_rating_control_unrated({}, options)}
+              decrease={m.subject_rating_control_decrease({}, options)}
+              increase={m.subject_rating_control_increase({}, options)}
+              onChange={choose}
             />
-          </Slider.Control>
-        </Slider.Root>
-        <p id={scaleId} className="text-xs text-muted-foreground tabular-nums">
-          {m.rating_native_scale({ min: displayNumber.min, max: displayNumber.max, step: displayNumber.step }, options)}
-        </p>
+          </>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <Field.Label
+                className={hideQuestionLabel ? 'sr-only' : 'min-w-0 wrap-anywhere font-medium text-sm'}
+                id={labelId}
+              >
+                {question.label}
+              </Field.Label>
+              <output
+                aria-live="polite"
+                className={`font-semibold tabular-nums ${hideQuestionLabel ? 'text-2xl' : ''}`}
+                data-slot="rating-control-value"
+              >
+                {valueText}
+              </output>
+            </div>
+            <Slider.Root
+              data-slot="slider"
+              disabled={nativeFallback && locked}
+              aria-disabled={locked}
+              locale={locale}
+              name="units"
+              thumbAlignment="edge"
+              max={question.scale.max}
+              min={question.scale.min}
+              onValueChange={(next) => {
+                const units = Array.isArray(next) ? next[0] : next;
+                if (typeof units === 'number')
+                  choose(
+                    Math.min(
+                      scale.max,
+                      Math.max(
+                        scale.min,
+                        scale.min + Math.round((units - scale.min) / scale.displayStep) * scale.displayStep,
+                      ),
+                    ),
+                  );
+              }}
+              step={question.scale.displayStep}
+              value={[sliderValue]}
+            >
+              <Slider.Control className="relative flex min-h-11 w-full touch-none items-center select-none data-disabled:opacity-50">
+                <Slider.Track
+                  data-slot="slider-track"
+                  className="relative h-1 w-full grow overflow-hidden rounded-md bg-muted select-none"
+                >
+                  <Slider.Indicator data-slot="slider-range" className="h-full bg-primary" />
+                </Slider.Track>
+                <Slider.Thumb
+                  aria-label={question.label}
+                  aria-valuetext={valueText}
+                  aria-describedby={scaleId}
+                  data-slot="slider-thumb"
+                  className="relative block size-3 shrink-0 rounded-md border border-ring bg-white ring-ring/30 transition-[color,box-shadow] select-none after:absolute after:-inset-4 hover:ring-2 focus-visible:ring-2 focus-visible:outline-hidden active:ring-2 disabled:pointer-events-none disabled:opacity-50"
+                />
+              </Slider.Control>
+            </Slider.Root>
+            <p id={scaleId} className="text-xs text-muted-foreground tabular-nums">
+              {m.rating_native_scale(
+                { min: displayNumber.min, max: displayNumber.max, step: displayNumber.step },
+                options,
+              )}
+            </p>
+          </>
+        )}
         {visibility && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
             {m.rating_visibility({}, options)}
             {visibility}
           </div>
         )}
-        <div className="flex flex-wrap gap-5">
+        <div className="flex flex-wrap gap-2 pt-3">
+          {allowClear && (!inDialog || state.units !== null) && (
+            <Button
+              data-slot="rating-clear"
+              className={actionClassName}
+              disabled={locked || state.units === null}
+              focusableWhenDisabled={!nativeFallback && !inDialog}
+              onClick={() => {
+                if (locked || state.units === null) return;
+                editing.current = false;
+                setDraft(null);
+                onClear();
+              }}
+              type="button"
+              variant="ghost"
+            >
+              {m.subject_rating_control_clear({}, options)}
+            </Button>
+          )}
           <Button
-            className={actionClassName}
-            disabled={nativeFallback && (locked || value === null || unchanged)}
-            aria-disabled={locked || value === null || unchanged}
+            data-slot="rating-save"
+            className={actionClassName + ' grow'}
+            disabled={locked || value === null || unchanged}
+            focusableWhenDisabled={!nativeFallback && !inDialog}
             onClick={() => {
               editing.current = false;
               if (!locked && value !== null && !unchanged) onSet(value, audience);
             }}
             type="button"
           >
-            {audience === 'public'
-              ? m.subject_rating_control_save_public({}, options)
-              : m.subject_rating_control_save({}, options)}
-          </Button>
-          <Button
-            className={actionClassName}
-            disabled={nativeFallback && (locked || state.units === null)}
-            aria-disabled={locked || state.units === null}
-            onClick={() => {
-              if (locked || state.units === null) return;
-              editing.current = false;
-              setDraft(null);
-              onClear();
-            }}
-            type="button"
-            variant="outline"
-          >
-            {m.subject_rating_control_clear({}, options)}
+            {pending && inDialog && !recovering
+              ? m.subject_rating_control_saving({}, options)
+              : audience === 'public'
+                ? m.subject_rating_control_save_public({}, options)
+                : m.subject_rating_control_save({}, options)}
           </Button>
         </div>
         {failure === null ? null : (
@@ -705,7 +685,7 @@ type SubjectRatingControlProps = {
   initialResult?: SubjectRatingFormHint;
   initialFailure?: boolean;
   hideQuestionLabel?: boolean;
-  bookStars?: boolean;
+  inDialog?: boolean;
   write?: RatingWrite;
   /** Embedded in the review writer. Only revision-checked saves are offered here. */
   reviewComposer?: { isEditable: () => boolean; onPendingChange: (pending: boolean) => void };
@@ -742,7 +722,7 @@ function MountedSubjectRatingControl({
   initialResult,
   initialFailure = false,
   hideQuestionLabel = false,
-  bookStars = false,
+  inDialog = false,
   write,
   reviewComposer,
   render,
@@ -921,7 +901,7 @@ function MountedSubjectRatingControl({
   const control = (
     <CoverRating
       saved={savedCount}
-      bookStars={bookStars}
+      inDialog={inDialog}
       state={state}
       question={question}
       locale={locale}
@@ -947,7 +927,7 @@ function MountedSubjectRatingControl({
           key={JSON.stringify([question.id, question.revision])}
           question={question}
           hideQuestionLabel={hideQuestionLabel}
-          bookStars={bookStars}
+          inDialog={inDialog}
           nativeFallback={!reviewComposer}
           allowClear={!reviewComposer}
           failure={original ? null : failure}

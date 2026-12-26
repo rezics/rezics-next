@@ -9,7 +9,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const { BookRatingProvider, BookPersonalRating } = await import('../src/features/pages/book-ratings-authoring');
 const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
-const { bookStarUnits } = await import('../src/features/pages/book-rating-stars');
+const { isStarRating } = await import('../src/features/pages/book-rating-stars');
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
 const { RatingControlContext, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
@@ -77,7 +77,7 @@ function renderAuthoring(
             }}
           >
             <SubjectCommunityContext.Provider value={community}>
-              <BookRatingProvider subjectId={subjectId} locale="en" returnTo={returnTo}>
+              <BookRatingProvider subjectId={subjectId} locale="en">
                 <ReadingDomainContext value="book">
                   <BookPersonalRating />
                   <ReviewSection
@@ -160,10 +160,10 @@ test('Book review invitations target the current place directly and preserve the
 });
 
 test('half-point scores represent valid native choices and retain an exact current rating and clear action', () => {
-  expect(bookStarUnits(question)).toEqual(Array.from({ length: 21 }, (_, i) => i));
-  expect(bookStarUnits({ ...question, scale: { min: 1, max: 11, displayStep: 2 } })).toBeUndefined();
-  expect(bookStarUnits({ ...question, scale: { min: 0, max: 24, displayStep: 2 } })).toBeUndefined();
-  expect(bookStarUnits({ ...question, id: boardId })).toBeUndefined();
+  expect(isStarRating(question)).toBe(true);
+  expect(isStarRating({ ...question, scale: { min: 1, max: 11, displayStep: 2 } })).toBe(false);
+  expect(isStarRating({ ...question, scale: { min: 0, max: 24, displayStep: 2 } })).toBe(false);
+  expect(isStarRating({ ...question, id: boardId })).toBe(false);
   const html = renderToStaticMarkup(
     <RatingControlView
       question={question}
@@ -175,11 +175,11 @@ test('half-point scores represent valid native choices and retain an exact curre
       failure={null}
       onSet={() => {}}
       onClear={() => {}}
-      bookStars
+      inDialog
     />,
   );
   const document = renderedDocument(html);
-  expect(document.querySelectorAll('button[data-slot=book-rating-star]')).toHaveLength(21);
-  expect(document.body.textContent).toContain('Your rating: 7.50 / 10');
+  const slider = document.querySelector('[data-slot=star-rating] input[type=range]')!;
+  expect(slider.getAttribute('aria-valuetext')).toBe('7.5 / 10');
   expect(document.body.textContent).toContain('Clear your rating');
 });

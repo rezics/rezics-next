@@ -188,6 +188,8 @@ export const SaveClearZero: Story = {
     await expect(slider).toHaveAttribute('aria-valuetext', `${new Intl.NumberFormat(getLocale()).format(0.5)} / 10`);
     await userEvent.keyboard('{Home}');
     await userEvent.tab();
+    await expect(view.getByRole('button', { name: m.subject_rating_control_increase() })).toHaveFocus();
+    await userEvent.tab();
     const audience = view.getByRole('combobox', { name: m.rating_visibility() });
     await expect(audience).toHaveFocus();
     await userEvent.tab();
@@ -198,8 +200,7 @@ export const SaveClearZero: Story = {
     await expect(slider).toHaveAttribute('aria-valuenow', '0');
     await expect(save).toBeDisabled();
     // Simulated Tab needs a starting node after the browser blurs the disabled Save button.
-    slider.focus();
-    await userEvent.tab();
+    audience.focus();
     await expect(audience).toHaveFocus();
     await userEvent.keyboard('{Backspace}');
     await expect(clear).toBeEnabled();
@@ -258,10 +259,10 @@ export const SaveFailure: Story = {
   render: () => <Vote failed />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('slider'));
+    view.getByRole('slider').focus();
     await userEvent.keyboard('{Home}');
     await userEvent.click(view.getByRole('button', { name: m.subject_rating_control_save() }));
-    await expect(view.getByRole('status')).toHaveTextContent(m.subject_rating_control_error());
+    await expect(view.getByText(m.subject_rating_control_error())).toHaveAttribute('role', 'status');
     await expect(view.getByRole('button', { name: m.subject_rating_control_clear() })).toBeDisabled();
   },
 };
@@ -330,7 +331,7 @@ export const UncertainSave: Story = {
   render: () => <UncertainVote />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(view.getByRole('status')).toHaveTextContent(m.subject_rating_control_uncertain());
+    await expect(view.getByText(m.subject_rating_control_uncertain())).toHaveAttribute('role', 'status');
     const retry = view.getByRole('button', { name: m.subject_rating_control_retry_save() });
     const read = view.getByRole('button', { name: m.subject_rating_control_read_current() });
     await expectComfortableAction(retry);
@@ -341,7 +342,7 @@ export const UncertainSave: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(view.getByText(m.subject_rating_control_read_separate())).toBeVisible();
     await expect(retry).toBeEnabled();
-    await expect(view.getByRole('status')).toHaveTextContent(m.subject_rating_control_uncertain());
+    await expect(view.getByText(m.subject_rating_control_uncertain())).toHaveAttribute('role', 'status');
   },
 };
 export const UncertainClear: Story = {

@@ -347,8 +347,8 @@ check can still contribute one item to another component. Avoid a second section
 
 Group facts with the content they describe. Place a count or state beside an action when it describes that
 action, such as a reply count on a discussion link. Keep progress with the work. Distinguish personal judgments
-from public totals. When stars show the rating scale, display the score in star units and keep the maximum
-in its accessible name. Without a visible scale, show the maximum beside the score.
+from public totals. Keep the numeric score and its maximum in the question’s display units, including
+when [stars select a work rating](../subject-pages.md#scores-on-pages).
 Give supporting details a destination or disclosure only when readers need them.
 
 Keep reading, verification and contribution distinct. Give a reader the value and the context needed to

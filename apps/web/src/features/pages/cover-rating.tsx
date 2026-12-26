@@ -6,7 +6,7 @@ import { useContext, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import {
   bookRatingText,
-  bookStarUnits,
+  isStarRating,
   CoverRatingContext,
   GuestRatingLink,
   ratingTriggerClass,
@@ -20,7 +20,7 @@ import { displayRating, validRatingUnits, type RatingQuestion } from './subject-
 /** Open the personal score without placing an editable draft in the public review list. */
 export function CoverRating({
   saved,
-  bookStars,
+  inDialog,
   state,
   question,
   locale,
@@ -32,7 +32,7 @@ export function CoverRating({
   fallback,
 }: {
   saved: number;
-  bookStars: boolean;
+  inDialog: boolean;
   state: RatingControlState;
   question: RatingQuestion;
   locale: string;
@@ -55,7 +55,7 @@ export function CoverRating({
   const label = book ? m.subject_book_rate_label({}, options) : m.work_rating_rate({}, options);
   const edit = () => setOpenedAt(saved);
   const secondary = useSecondaryAction(edit, pending);
-  if (!cover && (!bookStars || (state.kind !== 'ready' && !recovering))) return children;
+  if (!cover && (!inDialog || (state.kind !== 'ready' && !recovering))) return children;
   if (state.kind === 'signed-out')
     return (
       <div data-slot="rating-control-reserved">
@@ -74,7 +74,7 @@ export function CoverRating({
     ? m.subject_rating_control_saving({}, options)
     : recovering
       ? m.subject_rating_control_label({}, options)
-      : units !== null && bookStarUnits(question) && validRatingUnits(units, question.scale)
+      : units !== null && isStarRating(question) && validRatingUnits(units, question.scale)
         ? bookRatingText(displayRating(units, question.scale), locale)
         : label;
   return (

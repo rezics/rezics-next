@@ -74,12 +74,12 @@ test('composed rating controls label and submit their own question, value and re
         form
           .querySelector('[role=combobox]')!
           .dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
-        if (index === 0) form.querySelector('button:not([role=combobox])')!.click();
+        if (index === 0) form.querySelector('button[data-slot=rating-save]')!.click();
         else form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       });
       expect(saved[index]).toEqual([units]);
       expect(saved[1 - index]).toEqual(index === 0 ? [] : [1, null]);
-      await act(async () => form.querySelectorAll('button:not([role=combobox])')[1]!.click());
+      await act(async () => form.querySelector('button[data-slot=rating-clear]')!.click());
       expect(saved[index]).toEqual([units, null]);
     }
     // Parse the server's fallback as active HTML, as a reader with scripting disabled receives it.
@@ -167,7 +167,7 @@ test('composed rating controls label and submit their own question, value and re
         ),
       );
     await renderRecovery();
-    await act(async () => host.querySelector('form')!.querySelectorAll('button:not([role=combobox])')[1]!.click());
+    await act(async () => host.querySelector('form')!.querySelector('button[data-slot=rating-clear]')!.click());
     expect(commands).toHaveLength(1);
     expect(commands[0]).toMatchObject({
       units: null,
@@ -180,11 +180,11 @@ test('composed rating controls label and submit their own question, value and re
     const lockedSlider = lockedForm.querySelector<HTMLInputElement>('input[type="range"]')!;
     const lockedButtons = [...lockedForm.querySelectorAll<HTMLButtonElement>('button')];
     expect(lockedSlider.disabled).toBe(true);
-    expect(lockedButtons).toHaveLength(3);
+    expect(lockedForm.querySelector('[data-slot=rating-save]')).not.toBeNull();
     expect(lockedButtons.every((button) => button.disabled)).toBe(true);
     await act(async () => {
       lockedSlider.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
-      lockedButtons[1]!.click();
+      for (const button of lockedButtons) button.click();
       lockedForm.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
     expect(commands).toHaveLength(1);
@@ -220,7 +220,7 @@ test('composed rating controls label and submit their own question, value and re
     await renderRecovery(questions[0]!, undefined, { ...binding });
     expect(host.querySelector('[data-slot="rating-recovery"]')).toBeNull();
     expect(host.querySelector('form')!.getAttribute('action')).toBe('/en/original#rating');
-    await act(async () => host.querySelector('form')!.querySelectorAll('button:not([role=combobox])')[1]!.click());
+    await act(async () => host.querySelector('form')!.querySelector('button[data-slot=rating-clear]')!.click());
     await renderRecovery(questions[0]!, unavailable, binding, 'ja');
     expect(host.querySelector('[data-slot="rating-recovery"]')).toBeNull();
     expect(host.textContent).toContain(m.subject_rating_control_unavailable({}, { locale: 'ja' }));
