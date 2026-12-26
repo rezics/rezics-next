@@ -149,7 +149,7 @@ test('unchanged interrupted publications restore every original and remove only 
   expect(await storage.fileInfo(log)).toBeUndefined();
 });
 
-test('older identity-only journals preserve unverified incoming saves outside the restored target', async () => {
+test('unsupported journals leave displaced originals, live saves and the journal in place', async () => {
   const { first, log, saves } = await fixture();
   const operation = randomUUID();
   const stage = restoreStage(first, operation, 0);
@@ -162,16 +162,17 @@ test('older identity-only journals preserve unverified incoming saves outside th
   const incoming = await restoreDirectory(first);
   const parent = await restoreDirectory(join(first, '..'));
   if (!before || !incoming || !parent) throw new Error('Missing fixture directories');
-  await storage.writeJson(log, {
-    version: 2,
-    phase: 'moving',
-    operation,
-    items: [{ target: first, rootId: 'game', before, parent, incoming }],
-  } satisfies SaveRestoreJournal);
-  await saves.recoverRestore();
-  expect(await readFile(join(first, 'slot'), 'utf8')).toBe('live before');
-  expect(await readFile(join(stage + '.preserved', 'next', 'extra'), 'utf8')).toBe('later save');
-  expect(await storage.fileInfo(log)).toBeUndefined();
+  for (const journal of [
+    { phase: 'moving', items: [{ target: first, rootId: 'game', stage, existed: true }] },
+    { version: 2, phase: 'moving', operation, items: [{ target: first, rootId: 'game', before, parent, incoming }] },
+  ]) {
+    await storage.writeJson(log, journal);
+    const contents = await readFile(log, 'utf8');
+    await expect(saves.recover()).rejects.toThrow('could not be verified');
+    expect(await readFile(join(previous, 'slot'), 'utf8')).toBe('live before');
+    expect(await readFile(join(first, 'extra'), 'utf8')).toBe('later save');
+    expect(await readFile(log, 'utf8')).toBe(contents);
+  }
 });
 
 test('a partially applied restore checks even roots whose originals have not yet moved', async () => {

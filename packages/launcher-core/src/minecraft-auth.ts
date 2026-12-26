@@ -24,23 +24,17 @@ import {
 import { fileInfo, Locks, readJson, writeJson } from './storage.ts';
 
 const expiry = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
-const savedProfile = v.object({
-  profile: minecraftIdentity,
+const savedProfile = v.strictObject({
+  profile: v.strictObject(minecraftIdentity.entries),
   token: v.optional(privateToken),
   expiresAt: v.optional(expiry),
   refresh: v.optional(privateToken),
 });
-const currentVault = v.object({
+const currentVault = v.strictObject({
   version: v.literal(2),
   clientId: v.nullable(v.string()),
   activeId: v.nullable(v.string()),
   profiles: v.array(savedProfile),
-});
-const legacyVault = v.object({
-  ...savedProfile.entries,
-  clientId: v.string(),
-  token: privateToken,
-  expiresAt: expiry,
 });
 const envelope = v.strictObject({ encrypted: v.pipe(v.string(), v.nonEmpty()) });
 
@@ -113,27 +107,16 @@ export class MinecraftAuth {
     }
 
     const current = v.safeParse(currentVault, plain);
-    if (current.success) {
-      const { activeId, profiles, clientId } = current.output;
-      const entries = new Map(
-        profiles.map((entry) => [entry.profile.id, clientId === this.clientId ? entry : { profile: entry.profile }]),
-      );
-      this.protectedFile = { storage, encrypted };
-      return (this.vault = { activeId: activeId && entries.has(activeId) ? activeId : null, profiles: entries });
-    }
-
-    const legacy = v.safeParse(legacyVault, plain);
-    if (!legacy.success) return empty;
-    const { clientId, ...entry } = legacy.output;
+    // Do not grant write access to an unsupported record or collapse credentials with duplicate IDs.
+    if (!current.success) return empty;
+    const { activeId, profiles, clientId } = current.output;
     const compatible = clientId === this.clientId;
-    const migrated = {
-      activeId: entry.profile.id,
-      profiles: new Map([[entry.profile.id, compatible ? entry : { profile: entry.profile }]]),
-    };
-    this.protectedFile = { storage, encrypted };
-    this.vault = migrated;
-    if (compatible) await this.store(migrated).catch(() => {});
-    return migrated;
+    const entries = new Map(
+      profiles.map((entry) => [entry.profile.id, compatible ? entry : { profile: entry.profile }]),
+    );
+    if (entries.size !== profiles.length || (activeId !== null && !entries.has(activeId))) return empty;
+    if (compatible) this.protectedFile = { storage, encrypted };
+    return (this.vault = { activeId, profiles: entries });
   }
 
   private async store(vault: Vault) {

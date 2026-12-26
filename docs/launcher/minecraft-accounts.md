@@ -63,7 +63,9 @@ and [Secret Portal](https://github.com/chromium/chromium/blob/156.0.8078.109/com
 If the keyring is locked or the protected file cannot be read, local players remain available.
 Unlock the keyring and reopen Accounts to retry. A new Microsoft sign-in completed while the store
 is inaccessible stays in memory until Launcher closes. Restart after unlocking to use the original
-profiles again. Launcher preserves the unreadable file. If storage fails during a protected update
+profiles again. Launcher preserves the unreadable file. It also keeps unsupported account records
+and stores belonging to a different Microsoft application untouched. Only a version 2 store with unique
+profile IDs and a matching client ID can be updated. If storage fails during a protected update
 or the file has changed, the update fails and the previous account selection remains in memory.
 
 ## Recover an unreadable offline profile list
