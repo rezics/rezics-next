@@ -1,3 +1,4 @@
+import { TextContentPreview } from '../features/feed/content-preview';
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -408,11 +409,14 @@ function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: bo
           {paths.slice(2)}
         </details>
       )}
-      {item.detail && (
-        <p className="line-clamp-3 text-sm leading-relaxed" dir="auto">
-          {item.detail}
-        </p>
-      )}
+      {item.detail &&
+        (item.event === 'posts' || item.event === 'replies' || item.event === 'discussions' ? (
+          <TextContentPreview text={item.detail} locale={getLocale()} />
+        ) : (
+          <p className="line-clamp-3 text-sm leading-relaxed" dir="auto">
+            {item.detail}
+          </p>
+        ))}
     </li>
   );
 }

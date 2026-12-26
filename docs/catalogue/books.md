@@ -60,8 +60,8 @@ content, lead with the shelf-state control. Keep the progress link beside the se
 
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first three admitted community reviews in
-native order. The reviewer appears beside the text on desktop and above it on phone. Long reviews start with a six-line
-excerpt. The compact public score and the link after the review window open the canonical Reviews view.
+native order. The reviewer appears beside the text on desktop and above it on phone. Reviews use the shared five-line opening. Keep the same photo strip below the text while the reader
+expands or collapses a review. The compact public score and the link after the review window open the canonical Reviews view.
 Keep the distribution, review text search and filters on that view. Search starts a fresh window in the current place.
 Filters offers published Global work questions in native directory order, one page on demand,
 alongside the admitted page criterion. These are possible filters, with no claim about prevalence or sentiment.

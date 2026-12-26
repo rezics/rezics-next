@@ -15,7 +15,7 @@ import type {
   HomeFeedResult,
 } from './home-feed-read';
 import { homeFeedItemPresentation } from '../feed/home-feed-item';
-import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
+import { HomeFeedActions, HomeFeedMenu } from '../feed/home-feed-actions';
 import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
 import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
 import type {
@@ -37,7 +37,6 @@ type BatchProps = {
   tuning: (id: string) => import('@rezics/ui/menu').MenuEntry[];
   batch: FeedBatch;
   items: readonly FeedItem[];
-  lead: FeedItem | undefined;
   stale: boolean;
   signedIn: boolean;
   signedOut: boolean;
@@ -144,7 +143,6 @@ function BatchRows({
   tuning,
   batch,
   items,
-  lead,
   signedIn,
   signedOut,
   stale,
@@ -174,9 +172,18 @@ function BatchRows({
 
   return items.map((item) => {
     const presentation = homeFeedItemPresentation(item, locale, reactions.origin, {
-      leadWork: item === lead,
       now: page.asOf,
-      mixed: signedIn && stream === 'home',
+      menu: (
+        <HomeFeedMenu
+          tuning={tuning(item.id)}
+          item={item}
+          locale={locale}
+          signedIn={signedIn}
+          verification={verification}
+          origin={reactions.origin}
+          sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
+        />
+      ),
     });
     const card: FeedItemPresentation = {
       ...presentation,
@@ -185,19 +192,6 @@ function BatchRows({
       onClick(event: MouseEvent<HTMLLIElement>) {
         if (currentMenuWindow.current === menuWindow) open(event, item, presentation.href, batch);
       },
-      context: (
-        <HomeFeedHeader
-          tuning={tuning(item.id)}
-          item={item}
-          locale={locale}
-          signedIn={signedIn}
-          verification={verification}
-          origin={reactions.origin}
-          sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
-        >
-          {presentation.context}
-        </HomeFeedHeader>
-      ),
       // The primary card link already opens its destination. Only give the row a second action when it can do something else.
       actions:
         item.destination.kind === 'realm' || item.destination.kind === 'collection' ? (

@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { fromPlainText } from '@rezics/document';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -19,7 +20,7 @@ import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { discoveryGenerations } from '../../src/search/generations.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import type { FeedItem, FeedPage } from '../../src/content/feed-contract.ts';
-import { createSemanticDriver } from '../semantic/outcome-driver.ts';
+import { createSemanticDriver, type SemanticOutcomeDriver } from '../semantic/outcome-driver.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
 import { readOutcomeDiscoveryFinalization, startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
 import { createKernel, type KernelDependencies } from '../../src/http/kernel.ts';
@@ -117,6 +118,71 @@ async function readMixedDiscoveryProgress(databaseUrl: string, prefix: string) {
   }
 }
 
+async function introduce(
+  driver: SemanticOutcomeDriver,
+  author: Awaited<ReturnType<SemanticOutcomeDriver['fixtures']['person']>>,
+  subjectId: string,
+  text: string,
+) {
+  const key = () => ({ 'Idempotency-Key': `"${randomUUID()}"` });
+  const created = await driver.fixtures.send(
+    author,
+    'POST',
+    '/v1/threads',
+    {
+      title: 'Visiting the harbour',
+      body: fromPlainText(text),
+      licence: 'CC-BY-4.0',
+      placeId: GLOBAL_CONTEXT,
+      subjectIds: [subjectId],
+      visibility: 'published',
+    },
+    key(),
+  );
+  expect(created.status, JSON.stringify(created.body)).toBe(201);
+  const { firstPost: post } = created.body.thread as { firstPost: { id: string; revisionId: string } };
+  const path = `/v1/subjects/${subjectId}`;
+  const target = `/posts/${post.id}/revisions/${post.revisionId}`;
+  const proposal = await driver.request(
+    'editor',
+    'POST',
+    path + '/candidates',
+    {
+      statement: {
+        property: { id: ABOUT_POST },
+        value: { type: 'value', content: { language: 'en', text: target } },
+        references: [
+          {
+            parts: [
+              { property: { id: 'schema:url' }, value: { type: 'value', content: 'https://content.test/en' + target } },
+            ],
+          },
+        ],
+      },
+    },
+    key(),
+  );
+  expect(proposal.status, JSON.stringify(proposal.body)).toBe(201);
+  const candidate = proposal.body.candidate as string;
+  const intent = { context: GLOBAL_CONTEXT, expected_head: null };
+  const accepted = await driver.request('acceptor', 'POST', `${path}/candidates/${candidate}:accept`, intent, key());
+  expect(accepted.status, JSON.stringify(accepted.body)).toBe(200);
+  const adopted = await driver.request(
+    'acceptor',
+    'POST',
+    path + ':adopt',
+    {
+      ...intent,
+      property: ABOUT_POST,
+      mode: 'replace',
+      selection: [{ candidate, rank: 'normal' }],
+    },
+    key(),
+  );
+  expect(adopted.status, JSON.stringify(adopted.body)).toBe(200);
+  return { text, language: 'en', revision: { postId: post.id, revisionId: post.revisionId } };
+}
+
 async function runMixedHomeJourney() {
   const startedAt = Date.now();
   const endpoint = process.env.OPENSEARCH_URL;
@@ -166,6 +232,8 @@ async function runMixedHomeJourney() {
     );
     expect(series.status, JSON.stringify(series.body)).toBe(201);
     const seriesId = (series.body.subject as { id: string }).id;
+    await introduce(driver, curator, book, 'The map on the endpaper shows a hidden footpath.');
+    await introduce(driver, curator, seriesId, 'Each volume begins at a different harbour.');
     const followedSubject = await driver.fixtures.send(viewer, 'PUT', `/v1/follows/${book}`, undefined, key());
     expect(followedSubject.status, JSON.stringify(followedSubject.body)).toBe(200);
     const nativeReaction = await driver.fixtures.send(
@@ -512,7 +580,21 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
     expect(refused.body.code).toBe('forbidden');
     const key = () => ({ 'Idempotency-Key': `"${randomUUID()}"` });
     const subjects: Record<string, string> = {};
-    for (const type of [...BOOK_CATALOGUE_TYPES, 'schema:Movie']) {
+    const unplaced = await driver.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      {
+        type: 'schema:Book',
+        labels: { en: '000 A catalogue entry before the introductions' },
+        descriptions: { en: 'This catalogue description has no selected Post.' },
+      },
+      key(),
+    );
+    expect(unplaced.status, JSON.stringify(unplaced.body)).toBe(201);
+    const unplacedId = (unplaced.body.subject as { id: string }).id;
+    const openings = new Map<string, Awaited<ReturnType<typeof introduce>>>();
+    for (const type of [...BOOK_CATALOGUE_TYPES, 'schema:Movie', 'schema:Organization']) {
       const created = await driver.request(
         'editor',
         'POST',
@@ -526,6 +608,7 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       expect(created.status, JSON.stringify(created.body)).toBe(201);
       const id = (created.body.subject as { id: string }).id;
       subjects[type] = id;
+      openings.set(id, await introduce(driver, curator, id, 'On the quay the first boat leaves at dawn.'));
       if (type !== 'schema:Book' && type !== 'schema:Movie') continue;
       const metadata = bundledRelease.types[type]!.library!;
       const active = bundledRelease.libraryProfiles![metadata.profileId]!.entryStateSet!.states.find(
@@ -648,6 +731,13 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
     );
     expect(anonymous.sources).toEqual({ discovery: 'ready', following: 'not_requested', continue: 'not_requested' });
 
+    const introductions = await page(undefined, 'home', 20, undefined, false);
+    const publisher = subjects['schema:Organization']!;
+    expect(introductions.feedItems.find((item) => item.key.id === publisher)).toMatchObject({
+      source: 'discovery',
+      summary: { about: openings.get(publisher) },
+    });
+    expect(introductions.feedItems.some((item) => item.key.id === unplacedId)).toBe(false);
     for (const kind of BOOK_CATALOGUE_TYPES) {
       const selected = await page(kind, 'home', 1, undefined, false);
       expect(selected.feedItems.map(({ key }) => key.id)).toEqual([subjects[kind]!]);
@@ -680,7 +770,8 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       expect(new Set([...publicFirst.feedItems, ...publicSecond.feedItems].map(({ key }) => key.id)).size).toBe(2);
       for (const item of [...publicFirst.feedItems, ...publicSecond.feedItems]) {
         expect(item.source).toBe('discovery');
-        expect(BOOK_CATALOGUE_TYPES).toContain(item.key.kind as (typeof BOOK_CATALOGUE_TYPES)[number]);
+        expect(item.key.id).toBe(subjects[item.key.kind]);
+        expect(item.summary).toMatchObject({ about: openings.get(item.key.id) });
       }
       const {
         rows: [publication],
@@ -750,7 +841,8 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
     expect(new Set([...publicFirst.feedItems, ...publicSecond.feedItems].map(({ key }) => key.id)).size).toBe(2);
     for (const item of [...publicFirst.feedItems, ...publicSecond.feedItems]) {
       expect(item.source).toBe('discovery');
-      expect(BOOK_CATALOGUE_TYPES).toContain(item.key.kind as (typeof BOOK_CATALOGUE_TYPES)[number]);
+      expect(item.key.id).toBe(subjects[item.key.kind]);
+      expect(item.summary).toMatchObject({ about: openings.get(item.key.id) });
     }
     let mixedSources: FeedPage['sources'] | undefined;
     const mixed = await eventually(
@@ -973,6 +1065,7 @@ async function runFirstPublicHomeCase(orderedView: boolean) {
       );
       expect(result.status, JSON.stringify(result.body)).toBe(201);
       const id = (result.body.subject as { id: string }).id;
+      await introduce(driver, curator, id, 'The next boat sails with the tide.');
       expect(
         (await driver.fixtures.send(viewer, 'PUT', `/v1/libraryEntries/${id}`, { state: activeBook }, key())).status,
       ).toBe(201);

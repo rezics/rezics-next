@@ -76,6 +76,8 @@ image zoom and HTML video playback. A caller can supply an admitted image or vid
 reader or provider frame as the current slide. Other positions carry no addresses. The host owns disclosure,
 attribution, failure recovery and selection. Use transparent `MediaButton` targets for media actions. Expanded
 images use a black canvas, edge arrows and an upper toolbar. Keep image information and credits near the lower edge.
+Set `finite` on the stage and dialog to stop at the first and last item, as in
+[post photo previews](../../../apps/web/src/threads/reading.md#post-photo-previews).
 
 The [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) binds to the selected
 privacy-enhanced frame. Its custom controls follow the separate control bar pattern in

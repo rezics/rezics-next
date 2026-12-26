@@ -19,14 +19,15 @@ import {
   staleFeedActivityThreads,
 } from '../feed-conversation-activity.ts';
 import { decodeFeedCursor, encodeFeedCursor, feedBinding, fingerprint } from '../feed-cursor.ts';
-import { readDocumentMediaPresentations } from '../media-presentation.ts';
-import { feedExcerpt, feedAuthor } from '../feed-summary.ts';
+import { createFeedPhotoRead } from './feed-photos.ts';
+import { feedAuthor, projectFeedPostProse, readFeedProse } from '../feed-summary.ts';
 import type { FeedContentContextReference } from '../feed-context.ts';
 import { projectFeedReactions } from '../feed-reactions.ts';
 import { prepareFeedReactionAdvice } from '../feed-reaction-advice.ts';
 import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
-import { prepareFeedRecommendations } from './feed-recommendations.ts';
+import { prepareFeedRecommendations, readFeedIntroductionPins } from './feed-recommendations.ts';
+import type { SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
@@ -264,13 +265,15 @@ export function createNativeFeedPorts(
         postAt = post.createdAt;
         entry = post;
       }
-      const excerpt = feedExcerpt(entry);
+      // Keep the exact revision in the source witness. Project prose only for the selected page.
+      const revision = { postId: entry.id, revisionId: entry.revisionId };
       authors.set(activity.id, entry.authorId);
       const summary = {
-        ...(excerpt === undefined ? {} : { excerpt }),
+        revision,
         ...(thread.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
         id: thread.id,
         kind: thread.kind,
+        ...(thread.question ? { question: true as const } : {}),
         title: thread.title,
         createdAt: thread.createdAt,
       };
@@ -290,7 +293,7 @@ export function createNativeFeedPorts(
               key: { owner: 'content', kind: 'post', route: object.route, id: object.id },
               occurredAt: activity.occurredAt,
               summary: {
-                ...(excerpt === undefined ? {} : { excerpt }),
+                revision,
                 ...(entry.publishedByDelegate ? { publishedByDelegate: true as const } : {}),
                 id: object.id,
                 threadId: thread.id,
@@ -359,20 +362,22 @@ export function createNativeFeedPorts(
   };
   const presentation: FeedPresentationPort = { present: producers.present };
 
+  // A retained read may exclude a changed placement, but can never substitute a new revision.
+  const introductions = new Map<string, SubjectIntroduction>();
   const discovery: FeedDiscoveryPort | undefined =
     deps.feedDiscovery || deps.discovery
       ? {
           async page(input) {
             const actor = asPlatformActor(input.actor, liveActor());
             const principal = actor.kind === 'account' ? (`account:${actor.accountId}` as const) : 'anonymous';
-            const { kinds, filter, publicCatalogue } = homeDiscoverySelection(input.kind);
+            const { filter, publicCatalogue } = homeDiscoverySelection(input.kind);
             const signed = actor.kind === 'account';
             const focus = input.focus ?? input.outsideFocus;
             const request = {
               representation: 'discovery-v1' as const,
               limit: input.limit,
               languages: [...input.languages],
-              ...(!input.global && { filter }),
+              ...(!input.global && filter && { filter }),
               ...(input.realmId === undefined ? {} : { realmId: input.realmId }),
               ...(signed && { descriptions: true, sort: 'id' as const }),
               ...(focus && { text: readFeedFocus(focus) }),
@@ -384,6 +389,36 @@ export function createNativeFeedPorts(
               access: deps.access,
               actor,
               deadline: input.deadline,
+              feedIntroductions: {
+                scope: !input.global && publicCatalogue ? ('subjects' as const) : ('mixed' as const),
+                async select(ids: readonly string[]) {
+                  const eligible = new Set<string>();
+                  // Discovery may present 200 candidates. Each placement read is bounded to 100.
+                  for (let start = 0; start < ids.length; start += 100) {
+                    const pins = await readFeedIntroductionPins(
+                      deps,
+                      capabilities,
+                      ids.slice(start, start + 100),
+                      actor,
+                      input.languages,
+                      input.deadline,
+                    );
+                    for (const [id, pin] of pins) {
+                      const previous = introductions.get(id);
+                      if (
+                        previous &&
+                        (previous.language !== pin.language ||
+                          previous.postId !== pin.postId ||
+                          previous.revisionId !== pin.revisionId)
+                      )
+                        continue;
+                      introductions.set(id, pin);
+                      eligible.add(id);
+                    }
+                  }
+                  return eligible;
+                },
+              },
               ...(signed && {
                 feedWindow: {
                   candidateLimit: input.candidateLimit,
@@ -410,8 +445,8 @@ export function createNativeFeedPorts(
                 const item = feedDiscoveryItem(hit);
                 if (
                   !input.global &&
-                  publicCatalogue &&
-                  (item.key.owner !== 'semantic' || !kinds.includes(item.key.kind))
+                  ((publicCatalogue && item.key.owner !== 'semantic') ||
+                    (input.kind !== undefined && input.kind !== item.key.kind))
                 )
                   throw new ProblemError('dependency_unavailable');
                 return { item, ...discoveryQuestionWitness(hit) };
@@ -732,23 +767,14 @@ export function createNativeFeedPorts(
             contextReferences,
             { actor: live, deadline },
             languages,
-            {
-              readPhotos: (ids) => {
-                // Reserve the rest of the request for the required final content and disclosure reads.
-                const now = deps.deadlineNow();
-                const mediaDeadline = now + Math.max(0, Math.floor((deadline - now) / 2));
-                return readDocumentMediaPresentations(content, live, ids, {
-                  deadline: mediaDeadline,
-                  routeKey: deps.routeKey,
-                });
-              },
-            },
+            { readPhotos: createFeedPhotoRead(deps, live, deadline) },
           );
           const composed = await composition.finish();
           const visibleSubjects = discussionSubjects.size
             ? await publicSummary.read(actor, [...new Set(discussionSubjects.values())], languages, deadline)
             : null;
           const concealed = new Set<string>();
+          const selectedPosts: Parameters<typeof projectFeedPostProse>[] = [];
           for (const reference of contextReferences) {
             const item = items.find((candidate) => candidate.id === reference.key);
             const context = composed.contexts.get(reference.key);
@@ -772,15 +798,13 @@ export function createNativeFeedPorts(
               concealed.add(reference.key);
               continue;
             }
-            const excerpt = feedExcerpt(thread.firstPost);
             const reviewContext = context.reviewContext;
             if (isDiscoveryReview(item)) {
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
               summary.title = thread.title;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor)
                 summary.author = {
                   displayName: context.threadAuthor.displayName,
@@ -803,12 +827,13 @@ export function createNativeFeedPorts(
               else delete summary.photos;
               summary.id = thread.id;
               summary.kind = thread.kind;
+              if (thread.question) summary.question = true;
+              else delete summary.question;
               summary.title = thread.title;
               summary.createdAt = thread.createdAt;
               if (thread.publishedByDelegate) summary.publishedByDelegate = true;
               else delete summary.publishedByDelegate;
-              if (excerpt) summary.excerpt = excerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, thread.firstPost]);
               if (context.threadAuthor) summary.author = context.threadAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -821,7 +846,6 @@ export function createNativeFeedPorts(
                 concealed.add(reference.key);
                 continue;
               }
-              const postExcerpt = feedExcerpt(post);
               const summary = { ...item.summary };
               if (context.photos) summary.photos = context.photos;
               else delete summary.photos;
@@ -830,8 +854,7 @@ export function createNativeFeedPorts(
               summary.createdAt = post.createdAt;
               if (post.publishedByDelegate) summary.publishedByDelegate = true;
               else delete summary.publishedByDelegate;
-              if (postExcerpt) summary.excerpt = postExcerpt;
-              else delete summary.excerpt;
+              selectedPosts.push([summary, post]);
               if (context.postAuthor) summary.author = context.postAuthor;
               else delete summary.author;
               if (reviewContext) summary.reviewContext = reviewContext;
@@ -842,9 +865,19 @@ export function createNativeFeedPorts(
               item.destination = { ...item.destination, title: thread.title };
             }
           }
-          return {
-            items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items,
-          };
+          const prose = await readFeedProse(
+            selectedPosts.map(([, post]) => post.body),
+            async (ids) => {
+              try {
+                return await publicSummary.read(actor, ids, languages, deadline);
+              } catch (error) {
+                // A failed optional reference must not hide the post. Propagate request-wide refusals.
+                sourceState(error, capabilities);
+              }
+            },
+          );
+          for (const [summary, post] of selectedPosts) projectFeedPostProse(summary, post, prose.get(post.body));
+          return { items: concealed.size ? items.filter((item) => !concealed.has(item.id)) : items };
         } catch (error) {
           return {
             items,
@@ -904,8 +937,9 @@ export function createNativeFeedPorts(
             (await advice.finish(current as Parameters<typeof advice.finish>[0])) as FeedItem[],
         };
       },
-      prepareRecommendations(items, actor, languages, deadline) {
-        return prepareFeedRecommendations(
+      async prepareRecommendations(items, actor, languages, deadline) {
+        let failure: { error: unknown } | undefined;
+        const publish = await prepareFeedRecommendations(
           deps,
           capabilities,
           items,
@@ -913,7 +947,32 @@ export function createNativeFeedPorts(
           languages,
           deadline,
           (error) => sourceState(error, capabilities),
+          (error) => {
+            failure = { error };
+          },
         );
+        if (!publish && !items.some((item) => item.source === 'discovery' && item.destination.kind === 'subject'))
+          return;
+        return async (admitted: FeedItem[]) => {
+          const current = publish ? await publish(admitted) : admitted;
+          const released = current.filter((item) => {
+            if (item.source !== 'discovery' || item.destination.kind !== 'subject') return true;
+            const pin = introductions.get(item.key.id);
+            const about = 'about' in item.summary ? item.summary.about : undefined;
+            return (
+              pin &&
+              about &&
+              pin.language === about.language &&
+              pin.postId === about.revision.postId &&
+              pin.revisionId === about.revision.revisionId
+            );
+          });
+          return {
+            items: released,
+            ...(failure &&
+              released.length < current.length && { rewind: new Set<FeedLane>(['discovery']), error: failure.error }),
+          };
+        };
       },
       async subjectReactions(items, actor, deadline) {
         const subjectLanes = new Set(

@@ -10,10 +10,11 @@ Subject express different relationships.
 [Review summaries](../../../docs/catalogue/community.md#editorial-review-summaries) belong to the Content
 review place and are independent of the Subject Type.
 
-For a reviewed introduction, check whether the Type admits `rezics:aboutPost`.
-Examples include Book works and editions, chapters, animated series, games and applications. Its monolingual text is the exact path `/posts/{postId}/revisions/{revisionId}`
-with a canonical article language. [Long introductions](../../../docs/catalogue/text.md#long-introductions)
-require an existing Subject and a reviewed selection. The path carries no host, display locale or visit state.
+Release 1.0.38 admits `rezics:aboutPost` on every Subject type. Types inherit the property from
+`schema:Thing`. Video Game Release (`wd:Q20631656`) declares it directly because it has no base type.
+The value pairs the exact path `/posts/{postId}/revisions/{revisionId}` with a canonical article language.
+[Long introductions](../../../docs/catalogue/text.md#long-introductions) require an existing Subject and a
+reviewed selection. The path carries no host, display locale or visit state.
 
 Profiles that admit further reading also allow three independent longer accounts.
 Use `rezics:background` for origins or creation, `rezics:history` for developments over time and

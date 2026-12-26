@@ -1,4 +1,4 @@
-import { documentExcerpt } from '../../features/pages/document-excerpt';
+import { discussionOpening } from '../../features/pages/document-excerpt';
 import type { KernelClient } from '@rezics/client';
 import type { BoardOpeningCard } from '../../threads/board-opening';
 import { validBoardPinId, validBoardPinRevision } from '../../threads/board-pins/contract';
@@ -12,6 +12,7 @@ export type RealmBoardRecentThread = {
   title: string | null;
   createdAt?: string;
   preview?: string;
+  continuation?: { postId: string; revisionId: string };
   pinned?: true;
   sourceRevisionId?: string;
   comments: { state: 'current'; kind: 'exact' | 'lower-bound'; value: number } | { state: 'unavailable' };
@@ -54,17 +55,25 @@ export function presentRealmBoardRecent(
       item.interaction?.target.kind === 'thread' && item.interaction.target.id === item.thread.id && item.actions
         ? { interaction: item.interaction, actions: item.actions }
         : undefined;
-    const preview =
-      firstPost?.availability === 'available' && firstPost.body ? documentExcerpt(firstPost.body, 280).text : '';
+    const opening =
+      firstPost?.availability === 'available' && firstPost.body ? discussionOpening(firstPost.body) : undefined;
+    const revision =
+      firstPost?.availability === 'available' && 'revisionId' in firstPost && validBoardPinId(firstPost.revisionId)
+        ? firstPost.revisionId
+        : undefined;
     threads.push({
       id: item.thread.id,
       title: item.thread.title,
       ...(createdAt ? { createdAt } : {}),
-      ...(preview ? { preview } : {}),
+      ...(opening?.text && { preview: opening.text }),
+      ...(opening &&
+        !opening.complete &&
+        revision &&
+        validBoardPinId(firstPost.id) && {
+          continuation: { postId: firstPost.id, revisionId: revision },
+        }),
       ...('pinned' in item && item.pinned === true ? { pinned: true as const } : {}),
-      ...(firstPost?.availability === 'available' && 'revisionId' in firstPost && validBoardPinId(firstPost.revisionId)
-        ? { sourceRevisionId: firstPost.revisionId }
-        : {}),
+      ...(revision ? { sourceRevisionId: revision } : {}),
       comments: publicComments(item.comments),
       ...(engagement ? { engagement } : {}),
     });

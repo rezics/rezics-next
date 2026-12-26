@@ -1,56 +1,151 @@
 import {
-  documentText,
+  documentProse,
   documentTextWithoutSpoilers,
-  hasDocumentContent,
+  type DocumentProseRun,
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
-import type { FeedWorkIntroduction } from './contract/feed.ts';
+import {
+  FEED_PAGE_LIMIT,
+  FEED_PROSE_LIMIT,
+  FEED_SUBJECT_MENTION_LIMIT,
+  type FeedContentSummary,
+  type FeedSubjectMention,
+  type FeedSubjectIntroduction,
+} from './contract/feed.ts';
 import type { PostEntry } from './reads.ts';
+import { routeOf } from '../route/contract.ts';
 import type { AccountDiscoverySummary } from '../search/index.ts';
 import type { FeedAuthor } from './feed-contract.ts';
 
 export const FEED_EXCERPT_LIMIT = 160;
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
-function boundedText(source: string): string | undefined {
-  const text = source.replace(/\s+/gu, ' ').trim();
+function graphemePrefix(text: string, limit: number): string {
+  if (text.length <= limit) return text;
   let excerpt = '';
   let length = 0;
   for (const { segment } of graphemes.segment(text)) {
     const width = [...segment].length;
-    if (length + width > FEED_EXCERPT_LIMIT) break;
+    if (length + width > limit) break;
     excerpt += segment;
     length += width;
   }
-  return excerpt || undefined;
+  return excerpt;
 }
 
-/** Ordinary feed text has no disclosure control. Keep marked writing and concealed image descriptions out. */
+function boundedText(source: string): string | undefined {
+  return graphemePrefix(source.replace(/\s+/gu, ' ').trim(), FEED_EXCERPT_LIMIT) || undefined;
+}
+
+/** Search and reading progress use a compact, single-line excerpt. */
 export function feedExcerpt(entry: Pick<PostEntry, 'availability' | 'body'>): string | undefined {
   if (entry.availability !== 'available' || !entry.body) return;
   return boundedText(documentTextWithoutSpoilers(entry.body));
 }
 
-/** The same spoiler-free Post text powers the collapsed state. Only a plain paragraph can be complete here. */
+type ProseSubjects = ReadonlyMap<string, { id: string; label: { value: string } | null } | null>;
+type Opening = Pick<FeedSubjectIntroduction, 'text' | 'truncated' | 'subjectMentions'>;
+
+/** Keep an omission visible between phrases. A wholly concealed post has no teaser to display. */
+function opening(runs: readonly DocumentProseRun[], subjects?: ProseSubjects): Opening {
+  const mentions: FeedSubjectMention[] = [];
+  let source = '';
+  let visible = false;
+  let concealed = false;
+  let references = 0;
+  for (const run of runs) {
+    if (run.spoiler) {
+      source += '…';
+      concealed = true;
+    } else if (run.subjectId) {
+      if (++references > FEED_SUBJECT_MENTION_LIMIT) {
+        concealed = true;
+        break;
+      }
+      const subject = subjects?.get(run.subjectId);
+      const label = subject?.id === run.subjectId && (run.text || subject.label?.value.trim());
+      if (!label) {
+        source += '…';
+        continue;
+      }
+      mentions.push({ subjectId: run.subjectId, offset: source.length, label });
+      source += label;
+      visible = true;
+    } else {
+      source += run.text;
+      visible ||= !!run.text.trim();
+    }
+  }
+  if (!visible) source = '';
+  const text = graphemePrefix(source, FEED_PROSE_LIMIT).trimEnd();
+  const links = mentions.filter(({ offset, label }) => offset + label.length <= text.length);
+  return {
+    ...(text ? { text } : {}),
+    ...(concealed || text !== source ? { truncated: true } : {}),
+    ...(links.length ? { subjectMentions: links } : {}),
+  };
+}
+
+/** Resolve visible inline mentions in one bounded page. Never look up an image, quote, or concealed Subject. */
+export async function readFeedProse(
+  documents: Iterable<DocumentSnapshot>,
+  read: (ids: readonly string[]) => Promise<ProseSubjects | undefined>,
+) {
+  const selected = new Map<DocumentSnapshot, DocumentProseRun[]>();
+  const ids = new Set<string>();
+  for (const body of documents) {
+    if (selected.has(body)) continue;
+    if (selected.size === FEED_PAGE_LIMIT) throw new RangeError('Too many feed posts');
+    const runs = documentProse(body);
+    selected.set(body, runs);
+    let remaining = FEED_PROSE_LIMIT;
+    let mentions = 0;
+    for (const run of runs) {
+      if (remaining <= 0 || mentions === FEED_SUBJECT_MENTION_LIMIT) break;
+      if (run.spoiler) {
+        remaining--;
+        continue;
+      }
+      if (run.subjectId) {
+        if (routeOf(run.subjectId) !== null) ids.add(run.subjectId);
+        mentions++;
+        // The live disclosure can reduce even a long authored label to a single omission.
+        remaining--;
+        continue;
+      }
+      remaining -= [...run.text.slice(0, remaining * 2)].length;
+    }
+  }
+  const subjects = ids.size ? await read([...ids]) : undefined;
+  const result = new Map<DocumentSnapshot, Opening>();
+  for (const [body, runs] of selected) result.set(body, opening(runs, subjects));
+  return result;
+}
+
+/** Replace even a previously readable Search excerpt when the selected revision is now photos alone. */
+export function projectFeedPostProse(
+  summary: Pick<FeedContentSummary, 'excerpt' | 'revision' | 'truncated' | 'subjectMentions'>,
+  entry: Pick<Extract<PostEntry, { availability: 'available' }>, 'body' | 'id' | 'revisionId'>,
+  prose = opening(documentProse(entry.body)),
+) {
+  summary.revision = { postId: entry.id, revisionId: entry.revisionId };
+  if (prose.text) summary.excerpt = prose.text;
+  else delete summary.excerpt;
+  if (prose.truncated) summary.truncated = true;
+  else delete summary.truncated;
+  if (prose.subjectMentions) summary.subjectMentions = prose.subjectMentions;
+  else delete summary.subjectMentions;
+}
+
 export function feedIntroduction(
   body: DocumentSnapshot,
   pin: { language: string; postId: string; revisionId: string },
-): FeedWorkIntroduction | undefined {
-  const first = body.doc.content?.[0];
-  // Alt text belongs to the illustration. An image-led post opens from the work Summary.
-  const source = first?.type === 'image' ? '' : documentTextWithoutSpoilers(body);
-  const text = boundedText(source.trim().split('\n', 1)[0] ?? '');
-  if (!text && !hasDocumentContent(body)) return;
-  const complete =
-    body.doc.content?.length === 1 &&
-    first?.type === 'paragraph' &&
-    first.content?.every((node) => node.type === 'text' && !node.marks?.length) &&
-    source.trim() === text;
-  if (complete && text) return { language: pin.language, text };
+  prose = opening(documentProse(body)),
+): FeedSubjectIntroduction {
   return {
     language: pin.language,
-    ...(text ? { text } : {}),
+    ...prose,
     revision: { postId: pin.postId, revisionId: pin.revisionId },
   };
 }
@@ -72,7 +167,10 @@ export function feedPresentation(body: DocumentSnapshot) {
 
 /** Only the immediate parent carries an explicitly revealable excerpt alongside its disclosure flag. */
 export function feedParentPresentation(body: DocumentSnapshot) {
-  return { ...feedPresentation(body), excerpt: boundedText(documentText(body)) ?? null };
+  const text = documentProse(body)
+    .map((run) => (run.subjectId ? '…' : run.text))
+    .join('');
+  return { ...feedPresentation(body), excerpt: boundedText(text) ?? null };
 }
 
 /** Account IDs and absent owner summaries never become identity labels. */

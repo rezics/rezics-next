@@ -20,8 +20,8 @@ type Story = StoryObj<typeof meta>;
 export const AvailableCredit: Story = {
   render: () => (
     <div className="mx-auto max-w-xl">
-      <PostImageGallery images={photos} href="#post" locale="en" />
-      <article id="post">
+      <PostImageGallery images={photos} locale="en" />
+      <article>
         <PostImageSources locale="en" enabled>
           {photos.map(({ image, alt }) => (
             <NativeDocumentImage
@@ -45,16 +45,30 @@ export const AvailableCredit: Story = {
       </article>
     </div>
   ),
+};
+
+export const PreviewAndDocumentInspection: Story = {
+  ...AvailableCredit,
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const gallery = canvas.getByRole('group');
-    await expect(within(gallery).getAllByRole('link')).toHaveLength(photos.length);
-    await expect(gallery).not.toHaveTextContent(image.credit.rightsHolder);
-    await userEvent.click(within(gallery).getByRole('link', { name: alt }));
+    const group = canvas.getByRole('group', { name: 'Post photos' });
+    const gallery = within(group);
+    const second = photos[1]!;
+    await expect(group).not.toHaveTextContent(image.credit.rightsHolder);
+    const opener = gallery.getByRole('button', { name: `Inspect image 2 / 3 — ${second.alt}` });
+    await userEvent.click(opener);
+    const preview = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await waitFor(() => expect(within(preview).getByRole('img', { name: second.alt })).toBeVisible());
+    await expect(preview).toHaveTextContent(second.image.credit.rightsHolder);
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    await waitFor(() => expect(within(preview).getByRole('img', { name: alt })).toBeVisible());
+    await expect(preview).toHaveTextContent(image.credit.rightsHolder);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(gallery.getByRole('button', { name: `Inspect image 1 / 3 — ${alt}` })).toHaveFocus());
     const post = within(canvas.getByRole('article'));
     const sources = post.getByRole('list', { name: 'Image credit' });
     await expect(within(sources).getAllByRole('link')[0]).toHaveAttribute('href', image.credit.via.url);
-    const second = photos[1]!;
     await post.findByRole('button', { name: `Inspect image — ${alt}` });
     const inspect = await post.findByRole('button', { name: `Inspect image — ${second.alt}` });
     await userEvent.click(within(inspect).getByRole('img', { name: second.alt }));
