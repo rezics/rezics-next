@@ -1,6 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
+import type { createApp } from '../http/route-metadata.ts';
 import type { AccountActor } from '../request/access.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import {
@@ -14,7 +15,6 @@ import {
   sessionComponent,
   writeRate,
   writeSecurity,
-  type knowledgeRoutes,
 } from './knowledge-routes.ts';
 import {
   knowledgeCollaborationCheck,
@@ -142,7 +142,7 @@ function managementDetail(operationId: string, write = false) {
   };
 }
 
-export function knowledgeCollaborationRoutes(app: ReturnType<typeof knowledgeRoutes>, deps: KnowledgeDependencies) {
+export function knowledgeCollaborationRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   const schema = collaborationSchemas();
   return app
     .get(

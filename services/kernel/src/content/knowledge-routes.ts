@@ -24,10 +24,9 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
-import type { hostedChapterRoutes } from './hosted-chapters-routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { ContentForbiddenError, RevisionPreconditionError } from './commands.ts';
 import { ContentNotFoundError as ReadNotFoundError } from './reads.ts';
@@ -229,7 +228,7 @@ function knowledgeOutlinePageInput(
 }
 
 /** Native private authoring and exact public document reads. Search candidates never grant current disclosure. */
-export function knowledgeRoutes(app: ReturnType<typeof hostedChapterRoutes>, deps: KnowledgeDependencies) {
+export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   app.wrap((handle) => async (request) => {
     const response = await handle(request);
     const path = new URL(request.url).pathname;
