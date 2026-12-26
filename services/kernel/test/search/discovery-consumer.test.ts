@@ -269,3 +269,12 @@ test('rejected text has a bounded operation diagnostic and deliberate repair pre
   expect(repaired.filter).toEqual(request.filter);
   expect(repaired.languages).toEqual(['zh-Hant', 'ja']);
 });
+
+test('Home takes the complement of the admitted focus without admitting ordinary negative-only Search', () => {
+  const focus = { kind: 'term' as const, value: 'architecture' };
+  const feed = { representation: 'discovery-v1' as const, sort: 'id' as const, text: focus, limit: 20 };
+  const other = { kind: 'not' as const, child: focus };
+  expect(admitDiscoveryRequest(feed, registry, bundledRelease).text).toEqual(focus);
+  expect(admitDiscoveryRequest(feed, registry, bundledRelease, true).text).toEqual(other);
+  expect(() => admitDiscoveryRequest({ ...feed, text: other }, registry, bundledRelease)).toThrow();
+});

@@ -18,7 +18,9 @@ can reveal private interests or members-only material. Check the text before sha
   An external provider may retain text or charge you according to its terms.
 
 Check the draft and its preview before applying it. The model can suggest phrases to promote or demote,
-exceptions to demotion and a preference for variety. Editing these settings clears the proposed order.
+exceptions to demotion, required or excluded terms, percentage limits and variety. The same
+[eligibility and scoring rules](../../../../docs/feeds.md#how-ranking-works-today) govern Web and
+Agent previews. Editing the rules clears the proposed order.
 The order applies to the reviewed items only. Later batches use the feed settings. Neither path requires
 an API key, a REZICS inference service or an automatic request to another site.
 

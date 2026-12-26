@@ -11,7 +11,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | --- | --- |
 | [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
-| [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) with a local model. |
+| [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
 | [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Compare identities, check duplicates or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
@@ -45,7 +45,7 @@ For hosts that discover skills on disk, the folders under
 
 | Host setting | Effect |
 | --- | --- |
-| No `REZICS_ORIGIN` | Local guides, Conversation import and projection, Knowledge preparation. |
+| No `REZICS_ORIGIN` | Local guides, Feed ranking previews, Conversation import and projection, Knowledge preparation. |
 | `REZICS_ORIGIN` | An installation's bare HTTPS Kernel origin. Development accepts HTTP on loopback. Enables public reads and catalogue discovery. |
 | `REZICS_ACCOUNT_ID` and `REZICS_ACCESS_TOKEN` | Bind a single account for private reads and previews. Supply a token issued for that account. The Kernel uses the token's identity for writes. |
 | `REZICS_AGENT_ACCESS` | Defaults to `read`. Choose `draft` to enable private writes, or `publish` to also allow explicitly authorized public changes. |
@@ -143,6 +143,49 @@ To use the results in the Web app, ask the model for
 
 Paste the object under **Tune feed → Learning and sharing**. Review the phrases before saving them.
 For exact ranking of individual posts, use the [prompt for the current batch](../../apps/web/src/feeds/model-assist.md).
+
+## Edit private feeds and sidebar groups
+
+The same CLI and MCP tools can preview a ranking without contacting the server. For example,
+this reads only the two submitted rows.
+
+```sh
+echo '{"rule":{"more":["architecture"]},"rows":[{"id":"1","title":"Travel"},{"id":"2","title":"Architecture in Osaka"}]}' |
+  bun examples/agents/cli.ts feed_tuning_preview
+```
+
+With the account and token set in the trusted host, use `feed_configuration_read` to obtain the
+current preference version. The default result covers feeds, tuning, tabs and interests. Add
+`includeLayout` for sidebar details. This example keeps existing rules and groups, moves Zones
+first, and changes one Home field. Run in a private shell and keep the preview local.
+
+```sh
+version=$(echo '{"includeLayout":true}' | bun examples/agents/cli.ts feed_configuration_read | jq -er '.version')
+edit=$(jq -cn --argjson version "$version" '{
+  expectedVersion:$version,
+  changes:{sectionOrder:["zones"],feedTuning:[{id:"home",more:["architecture"]}]}
+}')
+printf '%s\n' "$edit" | bun examples/agents/cli.ts feed_configuration_preview
+```
+
+Only after reviewing the proposed changes and obtaining authorization, save through a host
+with `REZICS_AGENT_ACCESS=draft`. Keep the same `save` value for any uncertain retry.
+
+```sh
+save=$(printf '%s\n' "$edit" | jq -c --arg key "$(bun -e 'console.log(crypto.randomUUID())')" '. + {key:$key}')
+printf '%s\n' "$save" | REZICS_AGENT_ACCESS=draft bun examples/agents/cli.ts feed_configuration_save
+```
+
+The host checks the current owner, version and update advice. A conflict needs a fresh read and
+review. A confirmed save has been read back. See the
+[configuration guide](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md#edit-private-feeds-and-the-sidebar)
+for the distinction between keyed edits and replacing ordered lists.
+
+Signed-in Home also accepts `{"stream":"home","mix":"explore","limit":6}`. An optional
+`focus` uses up to eight comma-separated literal phrases chosen by the reader. It travels in
+the Kernel query string. Keep private recommendations and suggestions local unless the reader
+selects those phrases. Reuse an opening page’s `replay` as the cursor with the original inputs
+to revisit the same boundary. Use `next` to go forward.
 
 ## From a public answer to a private note
 

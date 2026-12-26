@@ -83,7 +83,7 @@ External ranking formulas, permission bypasses and retention periods do not repl
 
 ## Mixed Home
 
-Authority: [feed dimensions](../feeds.md#home-dimensions) and
+Authority: [feed dimensions](../../services/kernel/src/content/feed-delivery.md#home-dimensions) and
 [Web Home](../../apps/web/README.md#home-page-locale). The inventory identifies `/` and
 `home.stories.tsx` exports `SignedIn`, `SignedOut`, `PartialSources`, `Following`, `SparseContinuation` and the
 kind/Space/question choice and recovery states under `pages-discovery-home--`.

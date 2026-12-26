@@ -111,6 +111,14 @@ export type {
   ZoneSubjectsQuery,
 } from './zones.ts';
 export {
+  arrangeSources,
+  defaultSidebar,
+  isSidebarPath,
+  placement,
+  sidebarPinLimit,
+  sourcePreset,
+} from './feed-layout.ts';
+export {
   decodePreferenceAdvice,
   decodePreferencePage,
   decodePreferenceShelfAdvice,
@@ -126,7 +134,12 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { feedEventsBySource, isSidebarSettings, type SidebarSettings } from './kernel/access/sidebar-settings.ts';
+export {
+  bookShelfSearch,
+  feedEventsBySource,
+  isSidebarSettings,
+  type SidebarSettings,
+} from './kernel/access/sidebar-settings.ts';
 export {
   applicationDataLimits,
   isApplicationDataKey,

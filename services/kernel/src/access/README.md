@@ -3614,16 +3614,36 @@ records. Each record has its own revision and uses dedicated application permiss
   - Optional `interests` holds up to 16 distinct Book terms. A term identifies a property
     (`schema:keywords` or `schema:genre`), a `scheme` UUID and a `concept` UUID. The private `label`
     is trimmed, nonempty plain text up to 120 characters. Relabelling a term preserves its identity.
+    Optional `hiddenBookInterests` holds up to 16 distinct terms. A hidden term can omit the scheme
+    for an unqualified facet. Hiding takes precedence if the same term also appears in `interests`.
   - Each entry in `topicFeeds` has a UUID, a title, a `pinned` flag and one or two distinct `terms`.
     Queries cover all Books unless `zone` selects a list by Zone UUID (`id`), configured `route`
     (empty for the root), list `node` and optional tab `group`. A source can have only one feed for
     the same set of terms, in either order. A saved location grants no access to the list or its Books.
+  - Each `zoneFeeds` entry stores a UUID, a title, a sidebar pin and one required `zone` locator
+    with the same fields as a scoped topic. A locator identifies one complete live TypeList. It must
+    be distinct among Zone feeds. The Zone owns the current list, order and access decisions. Saving
+    a locator stores no results, cursor, filters or rights. It does not follow the Zone.
+  - Each `searchFeeds` entry stores a UUID, title, sidebar pin and serialized Search query of up to
+    4096 characters. Queries must be distinct. A continuation cannot be part of the saved predicate.
+  - Optional `bookShelfPins` contains up to two distinct saved feed UUIDs in display order. Each
+    references a topic feed or a catalogue search admitted by [`bookShelfSearch`](sidebar-settings.ts).
+    A catalogue pin requires the Book type and one display language. It can also include either native
+    rating order or a single tag or genre Concept. A shelf pin is independent of sidebar pins and Home
+    tabs. Removing the underlying feed requires removing its reference in the same update.
   - Named Home or Following variants in `feedMixes` have a UUID, a title and an optional sidebar pin.
-    Across `feeds`, `feedMixes` and `topicFeeds`, up to 32 definitions can be saved and all IDs must be distinct.
-    `feedTabs` lists visible IDs in order with the default first, including any topic feeds.
+    Across `feeds`, `feedMixes`, `topicFeeds`, `zoneFeeds` and `searchFeeds`, up to 32 definitions can be saved.
+    All IDs must be distinct.
+    `feedTabs` lists visible IDs in order with the default first, including topic, Search and Zone feeds.
   - `feedTuning` stores one rule per chosen ID with `more`, `less`, `keep`, `variety` and a learning mode.
-    An optional `pause` records phrases to demote until an absolute time in Unix milliseconds.
-    Each list holds up to eight phrases of at most 48 characters. The two native streams, eight presets,
+    Optional `allOf`, `anyOf` and `exclude` contain selection phrases. `homeOnly` reserves phrases
+    for Home or one named Home recommendation tab. Reject duplicate normalized reservations,
+    a reservation matching its own exclusion, or a reservation in a subscription feed.
+    An optional `pause` records
+    phrases to demote until an absolute time in Unix milliseconds. Each phrase list holds up to
+    eight entries of at most 48 characters. Optional `caps` sets a percentage for up to four distinct
+    phrases in increments of five from 5 to 95. Optional `weights` sets `position`, `more`, `less`,
+    `affinity` and `variety` to integers from 0 to 100. The two native streams, eight presets,
     saved `feeds` and mixes are the only valid tuning targets. The browser owns
     [tuning and session history](../../../../docs/feeds.md#how-ranking-works-today).
   - The [shared validator](sidebar-settings.ts) caps the layout at 48 KiB of compact UTF-8 JSON.

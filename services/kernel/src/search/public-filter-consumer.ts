@@ -3009,7 +3009,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           ? [{ _score: 'desc' }, { id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }]
           : plan.sort === 'name'
             ? discoveryNameSort
-            : [{ id: 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
+            : [{ id: plan.descendingId ? 'desc' : 'asc' }, { kind: 'asc' }, { identity: 'asc' }];
       const response = await m.native.request<unknown>(
         'POST',
         '/_search',
@@ -3055,6 +3055,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         throw new ConsumerFailure('dependency_unavailable');
       const raw = readProjectedDiscoveryHits(body, config.registry, target, {
         sort: plan.sort === 'name' ? 'name' : plan.sort === 'relevance' ? 'relevance' : 'id',
+        ...(plan.descendingId && { descendingId: true }),
         size,
         ...(after === undefined ? {} : { after }),
         ...(compiled.matchEvidence ? { matchEvidence: compiled.matchEvidence } : {}),

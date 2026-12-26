@@ -1,7 +1,8 @@
 # Books discovery
 
-A reader should be able to pick a tag, see the books it describes here, open a work or an exact
-chapter, and return to the same selection. A curator should be able to change a selection without
+**Books is a Zone.** Everyone can open it directly at `/{locale}/books`. This shortcut does
+not create a personal follow. A reader can pick a tag, see the books it describes here, open
+a work or an exact chapter, and return to the same selection. A curator should be able to change a selection without
 editing Web code. A ranking must change when its underlying facts change.
 
 **Use Popular tags for the readership-ranked shortcuts.** Start with **Browse by tag** wherever
@@ -23,15 +24,70 @@ retain their authority over facts, privacy, activation and budgets.
 
 | Entry | Data and scope today | What it can establish |
 | --- | --- | --- |
-| [Public Books entry](../apps/web/src/books/catalogue/README.md) | `/{locale}/books` hands the query and selected Work, Series or Edition type to Search. | Catalogue entry, personal shelf and reader navigation. This journey must keep working independently. |
-| [Configured Zone](../packages/definitions/presentation/book/zone.json) | Home shows six works. `works` and `editions` request twelve items per page in name order, restricted to `schema:Book` and `bf:Instance` respectively. | The [saved scopes](../packages/definitions/filters/book.yaml) admit works and editions. A newly copied starter and a previously saved Zone need separate visits. |
+| [Built-in Books Zone](../apps/web/src/books/catalogue/README.md) | The public catalogue admits Book, Series and Edition separately. The Book descriptor opens dynamic shelves. | Public discovery, private interests, exact Search, shelf and reader navigation. |
+| [Books Zone starter](../packages/definitions/presentation/book/zone.json) | Home shows six works. `works` and `editions` request twelve items per page in name order, restricted to `schema:Book` and `bf:Instance` respectively. | The [saved scopes](../packages/definitions/filters/book.yaml) admit works and editions. A newly copied starter and a previously saved Zone need separate visits. |
 | [Candidate Zone](../apps/web/src/zones/candidates/book.ts) | Synthetic results through the configured reader, including denial and readiness. | Rendering those states. |
 | [Editorial home](../apps/web/src/zones/previews/books.tsx) | [Storybook](https://storybook.rezics.com/?path=/story/zones-books--home) uses local arrays, sample routes and an in-memory editor. | Page composition and interactions. The lists, metrics, chapter text, reviews and settings come from fixtures. |
 
-Signed-in readers can [choose Book interests and save topic feeds](feeds.md#book-interests-and-topic-feeds)
-from the Books entry and qualifying configured lists. Each topic is an exact selection of one or two
-tags or genres. A saved Zone selection keeps the list and its active tab. The original Books entry
-and authored lists work independently of the reader’s private preferences.
+## Visiting the Books Zone
+
+With no `BOOKS_ZONE_ID` binding the built-in Books Zone uses the public catalogue.
+**Discover** opens the reader's shelves. **Catalogue** opens the separate directory of
+works, series and editions with a public preview. Both views keep title and ISBN lookup
+available. [Built-in navigation](../apps/web/src/books/catalogue/README.md#discovery-and-reading)
+A deployment can instead bind the shortcut to a single native Zone UUID. Its anonymous
+record must match the ID, be public, disclose a home route and have a unique role. The shortcut
+replaces the current history entry with that canonical Zone address. The composed page owns Search,
+the catalogue routes, navigation and all list reads. A missing, private, ambiguous or unavailable
+binding offers retry and leaves the direct ISBN lookup available. It grants no Global fallback.
+A starter document supplies no live Zone ID. Following, pinning and unfollowing a configured
+Zone use the same native identity as any other Zone.
+
+The [selection planner](../apps/web/src/feeds/topics.ts) works before sign-in and before a reader
+chooses any interests. It selects at most three lists. The built-in host makes one public facet
+request for up to eight tags and eight genres. It offers the corresponding Search predicates,
+the complete Book query and native Top rated order. A facet supplies a property and a Concept.
+It carries no assertion of scheme membership, no count and no popularity claim. The order of
+candidate topics rotates by UTC day. Each list retains its native order.
+
+A [qualifying authored Zone](../apps/web/src/zones/book-interests.tsx) supplies its own disclosed,
+scheme-qualified choices from one admitted Book list. Use the same list, fixed predicates, active tab,
+revision and authorized continuation on every refinement. A manually filtered visit offers its exact
+selection for saving. It never starts a second set of suggestions. Other Zone content stays in place.
+
+Signed-in readers can [choose interests and save feeds](feeds.md#book-interests-and-topic-feeds).
+Give the first two matching interests priority and reserve a place for a different topic when available.
+Only neighboring interests supply two-term alternatives. Hidden terms suppress the corresponding
+suggestions until restored in the interest editor. A hidden scheme-free facet suppresses that property
+and Concept across schemes. Hiding keeps the reader’s chosen interests and saved feeds intact.
+Switching one list, shuffling the movable lists and restoring the initial choices change this visit only.
+
+A reader can [pin up to two shelves](../apps/web/src/feeds/book-pins.ts) across Books and authored
+Zones. Pinning reuses an exact saved feed or saves one in the same preference update. Sidebar placement,
+Home tabs and interests stay independent. A pinned shelf occupies one of the three reads on its original
+host and stays in place across swaps and visits. The built-in host can restore a saved catalogue search
+with its original display language. An authored list must still admit every term on the original route,
+node and tab. When multiple lists qualify on one page, the earliest applicable pin decides which list
+hosts discovery. Never widen a missing selection or fetch another list to resolve it.
+
+**Edit interests** lists all pins, even if a term is hidden or a Zone has withdrawn its list. Unpinning
+keeps the saved feed. Deleting the feed or changing a saved Search predicate removes its pin. A title
+change retains the pin. The normal selection still reserves room for exploration when available.
+
+Read one bounded native window per selected list. Render up to six current works on each shelf.
+Keep pinned controls separate. Omit covers already shown on a pinned shelf and explain a complete
+overlap. Other selections can share a shelf. Each retains its own books, explanation, exact
+**See all** destination and save action. Back restores the chosen topics and opener on the same
+history entry after a fresh read. The router keeps only the selection keys and opener in memory.
+A new visit starts again from current permissions and preferences.
+
+**Continue** opens the reader’s first available saved chapter from the bounded Library preview,
+with its exact publication, body and saved position. Its return goes back to the originating Zone.
+Updates, Library and Feeds open their own reader applications. No private shelf rows, updates or
+saved positions enter a public recommendation. From an exhausted, empty Book shelf, **Find a book**
+opens the same discovery choices on demand or links to the configured Books Zone.
+
+## Editorial and source boundaries
 
 The [preview catalogue](../apps/web/src/zones/previews/books.tsx) combines four classics with
 [23 fictional works](../apps/web/src/zones/previews/books-fixtures.ts). Only the latter supply ranking data,
@@ -232,7 +288,7 @@ scrolling home. Its [carousel and tabs](../apps/web/src/zones/previews/books-hom
 use fixtures. The [starter](../packages/definitions/presentation/book/zone.json) supplies catalogue
 pages. A curator can add [editorial sections](../packages/composition/src/book-editorial.ts) and
 [ordered previews](../packages/composition/src/book-feed-component.ts) to a configured page.
-These are separate entry points. A saved Zone keeps its own configuration.
+A saved Zone keeps its own configuration when a starter or preview changes.
 
 In the [editor](../apps/web/src/zones/book-editorial-editor.tsx), a curator can look up a UTC day,
 edit an existing pick or add a pick for an open day. Daily sections on the same page share a

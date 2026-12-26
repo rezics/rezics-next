@@ -1,3 +1,4 @@
+import { positionKey } from './position-key';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { literaryReaderType, pickText, subjectOriginalLanguage } from '@rezics/composition';
 import { readCalendarDate, readNativeCalendarDate } from '@rezics/filter';
@@ -109,7 +110,10 @@ export async function readWorkEntries(
 ): Promise<{ entries: FeedEntry[]; next: BookPosition | null }> {
   signal.throwIfAborted();
   const selection = workSelection(source, feed);
-  if (position && (position.source !== source.id || selection?.kind !== 'books' || !feed.events.includes('updates')))
+  if (
+    position &&
+    (position.source !== positionKey(source.id) || selection?.kind !== 'books' || !feed.events.includes('updates'))
+  )
     throw new StaleCursorError();
   if (!selection) return { entries: [], next: null };
   const { id } = source;
@@ -302,11 +306,11 @@ export async function readWorkEntries(
         // Re-admit every subject from the current link read, never from a supplied continuation.
         const targets = position?.links ? children : [source, ...children];
         const pending = new Map(outstanding.map((item) => [item.subject, item.cursor]));
-        const selected = outstanding.length ? targets.filter((target) => pending.has(target.id)) : targets;
+        const selected = outstanding.length ? targets.filter((target) => pending.has(positionKey(target.id))) : targets;
         if (outstanding.length && selected.length !== outstanding.length) throw new StaleCursorError();
         const chapters = await Promise.all(
           selected.map((target) =>
-            optional(chapterUpdates(client, target, locale, signal, pending.get(target.id)), {
+            optional(chapterUpdates(client, target, locale, signal, pending.get(positionKey(target.id))), {
               entries: [],
               next: null,
             }),
@@ -315,10 +319,14 @@ export async function readWorkEntries(
         const catalogues: BookPosition['catalogues'] = [];
         for (const [index, page] of chapters.entries()) {
           for (const entry of page.entries) if (!entries.has(entry.id)) entries.set(entry.id, entry);
-          if (page.next) catalogues.push({ subject: selected[index]!.id, cursor: page.next });
+          if (page.next) catalogues.push({ subject: positionKey(selected[index]!.id), cursor: page.next });
         }
         if (catalogues.length || window.next)
-          next = { source: id, links: catalogues.length ? (position?.links ?? null) : window.next, catalogues };
+          next = {
+            source: positionKey(id),
+            links: catalogues.length ? (position?.links ?? null) : window.next,
+            catalogues,
+          };
       }
     } else {
       const property = subject.type === gameRelease ? replaces : editionProperty;

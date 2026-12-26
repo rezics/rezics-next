@@ -1,8 +1,14 @@
-import { feedEventsBySource, type SidebarSettings } from '@rezics/client';
+import { sourcePreset, feedEventsBySource, type SidebarSettings } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 
 export type FeedDefinition = NonNullable<SidebarSettings['feeds']>[number];
 export type FeedMix = NonNullable<SidebarSettings['feedMixes']>[number];
+export type PinnableFeed =
+  | FeedDefinition
+  | FeedMix
+  | NonNullable<SidebarSettings['topicFeeds']>[number]
+  | NonNullable<SidebarSettings['zoneFeeds']>[number]
+  | NonNullable<SidebarSettings['searchFeeds']>[number];
 export type SourceKind = FeedDefinition['sources'][number];
 export type CollectionSource = NonNullable<FeedDefinition['collectionSources']>[number];
 export type EventKind = FeedDefinition['events'][number];
@@ -102,17 +108,18 @@ export function eventLabel(kind: EventKind) {
 
 export function preset(id: SourceKind): FeedDefinition {
   const title = id === 'books' ? m.feeds_book_updates() : id === 'games' ? m.feeds_game_updates() : sourceLabel(id);
-  return {
-    id,
-    title,
-    sources: [id],
-    events: id === 'channels' ? ['posts'] : eventsFor([id]),
-    pinned: id === 'channels',
-  };
+  return sourcePreset(id, title);
 }
 
 export function feedLimitReached(settings: SidebarSettings) {
-  return (settings.feeds?.length ?? 0) + (settings.feedMixes?.length ?? 0) + (settings.topicFeeds?.length ?? 0) >= 32;
+  return (
+    (settings.feeds?.length ?? 0) +
+      (settings.feedMixes?.length ?? 0) +
+      (settings.topicFeeds?.length ?? 0) +
+      (settings.zoneFeeds?.length ?? 0) +
+      (settings.searchFeeds?.length ?? 0) >=
+    32
+  );
 }
 
 export function feedsFor(settings: SidebarSettings): FeedDefinition[] {
@@ -130,6 +137,22 @@ export function saveDefinition(settings: SidebarSettings, id: string, next?: Fee
   if (next) feeds.splice(index < 0 ? feeds.length : index, 0, next);
   const updated = { ...settings, feeds };
   return next ? updated : removeFeedPreferences(updated, id, !isPreset(id));
+}
+
+export function toggleFeedPin(settings: SidebarSettings, feed: PinnableFeed): SidebarSettings {
+  const toggle = <T extends PinnableFeed>(item: T) => (item.id === feed.id ? { ...item, pinned: !item.pinned } : item);
+  if ('query' in feed) return { ...settings, searchFeeds: (settings.searchFeeds ?? []).map(toggle) };
+  if ('terms' in feed) return { ...settings, topicFeeds: (settings.topicFeeds ?? []).map(toggle) };
+  if ('zone' in feed) return { ...settings, zoneFeeds: (settings.zoneFeeds ?? []).map(toggle) };
+  if ('stream' in feed) return { ...settings, feedMixes: (settings.feedMixes ?? []).map(toggle) };
+  return saveDefinition(settings, feed.id, toggle(feed));
+}
+
+export function removeBookShelfPin(settings: SidebarSettings, id: string): SidebarSettings {
+  if (!settings.bookShelfPins?.includes(id)) return settings;
+  const next: SidebarSettings = { ...settings, bookShelfPins: settings.bookShelfPins.filter((key) => key !== id) };
+  if (!next.bookShelfPins?.length) delete next.bookShelfPins;
+  return next;
 }
 
 export function removeFeedPreferences(settings: SidebarSettings, id: string, removeTab = true): SidebarSettings {

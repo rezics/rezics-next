@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { mergePages, preset, type FeedDefinition, type FeedSource } from './model';
 import { FeedAccessChanged, readFeedPage } from './read';
-import { activityGroups, appendActivity, firstPosition, windowSize, type Reading } from './reading';
+import { activityGroups, appendActivity, firstPosition, prependActivity, windowSize, type Reading } from './reading';
 
 const id = (n: number) => '019344aa-bbbb-7ccc-8ddd-' + String(n).padStart(12, '0');
 
@@ -153,4 +153,8 @@ test('overlapping sources add one activity and later pages can introduce a newer
   expect(groups()).toHaveLength(windowSize);
   expect(groups().flat()).toEqual([chapter]);
   expect(appendActivity(reading, empty).omitted).toEqual([]);
+  // Reverse scrolling restores the earlier occurrence and its current, re-admitted paths exactly once.
+  reading = prependActivity(reading, first);
+  expect(groups()).toHaveLength(windowSize);
+  expect(groups().flat()).toEqual([{ ...release, also: [author] }, chapter]);
 });

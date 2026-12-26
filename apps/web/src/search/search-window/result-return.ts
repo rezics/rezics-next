@@ -25,7 +25,8 @@ function sameEntry(left: Location, right: Location) {
   return left.state.__TSR_key === right.state.__TSR_key && left.publicHref === right.publicHref;
 }
 
-function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
+export function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
+  if (!anchor.matches(resultLink)) return;
   if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
   const url = new URL(anchor.href);
   if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
@@ -54,6 +55,13 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   return `${url.origin}${match[0]}`;
 }
 
+export function uniqueResultLink(region: HTMLElement, locale: string, identity: string) {
+  const matches = Array.from(region.querySelectorAll<HTMLAnchorElement>(resultLink)).filter(
+    (anchor) => resultIdentity(anchor, locale) === identity,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function retireSearchResultReturn(router: AnyRouter) {
   const pending = returns.get(router);
   if (!pending) return;
@@ -73,7 +81,7 @@ export function captureSearchResultReturn(
   const eligible = anchor.dataset.authorResult
     ? ['/search/realm-author', `/${locale}/search/realm-author`].includes(origin.pathname)
     : isGeneralSearchPath(origin.pathname);
-  if (!origin.state.__TSR_key || !eligible || !anchor.matches(resultLink)) return;
+  if (!origin.state.__TSR_key || !eligible) return;
   const identity = resultIdentity(anchor, locale);
   if (!identity) return;
   const destination = anchor.href;
@@ -150,10 +158,7 @@ export function settleSearchResultReturn(
   if (!settled) return;
   retireSearchResultReturn(router);
   if (!region || !restingFocus(region.ownerDocument, region.ownerDocument.activeElement)) return;
-  const matches = Array.from(region.querySelectorAll<HTMLAnchorElement>(resultLink)).filter(
-    (anchor) => resultIdentity(anchor, locale) === pending.identity,
-  );
-  const target = matches.length === 1 ? matches[0] : undefined;
+  const target = uniqueResultLink(region, locale, pending.identity);
   if (!target) {
     region.focus();
     return;

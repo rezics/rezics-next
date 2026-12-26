@@ -1,10 +1,15 @@
-# Book catalogue entry
+# Books Zone and catalogue
 
 Books opens Search, the chosen work or edition and personal shelves in the current tab.
 Use Back to return through the reader and the Search results to Books.
 
-`/{locale}/books` is the public Book catalogue entry. Its owner navigation contribution is installed in the shared
-shell, including phone navigation. Interface copy covers all eight launch locales. The entry offers Book,
+`/{locale}/books` opens the [Books Zone](../../../../../docs/book-discovery.md#visiting-the-books-zone).
+The optional `BOOKS_ZONE_ID` shortcut resolves the current public Zone identity before routing.
+A valid configured Zone owns its own Search scope and list destinations. A direct ISBN URL keeps
+the explicit lookup and a path back to the Zone. Losing an explicit binding withholds catalogue
+choices and offers recovery.
+
+The built-in Books Zone offers Book,
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
 identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
 unavailable descriptors remain visible without an actionable catalogue or shelf destination; a failed read can
@@ -18,23 +23,28 @@ Guests get one Library link that explains sign-in. While session status is unkno
 private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
 is available.
 
-When the Book descriptor is ready, signed-in readers can also
-[choose interests and open topic feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
-The shared Feed reader owns those private suggestions. It loads after the public entry and only
-requests a topic feed for selected interests.
+A ready Book descriptor admits the [shared discovery shelves](../../feeds/book-discovery.tsx).
+Guests and readers without interests can try current catalogue topics. A signed-in reader can
+[choose interests and save feeds](../../../../../docs/feeds.md#book-interests-and-topic-feeds).
+The [Zone navigation](zone-bar.tsx) links Discover, Updates, Catalogue, My Library and Feeds. A compact checkpoint
+opens the first available saved chapter in the Library preview and preserves the return address.
+The empty, exhausted Book shelf offers the [same picker](empty-shelf.tsx) on request. It keeps
+the clear-filter action, the originating shelf and its current permissions.
 
 ## Discovery and reading
 
-When the Book descriptor is ready and the field is empty, the public entry requests Search's first
-preview window for the exact Book type. It shows up to three works in the supplied order. Each needs a
-matching public creative work summary and a readable title. The card uses the returned cover and author
-facts, with the usual cover fallback. Omitted, unavailable or empty results leave the type links and ISBN
-lookup usable. Changing type, entering text or following an ISBN address removes the preview.
+**Discover** opens on `/{locale}/books` and uses the same predicate for each shelf's preview,
+saved feed and destination. **Catalogue** opens on `/{locale}/books?view=catalogue`. It pairs
+the complete list of types with one Search preview of up to three Books in the supplied order.
+The preview needs the current Book descriptor, an empty field, an admitted work summary and
+a readable title. Its cards use the supplied covers and author facts. Changing type, typing
+or starting an ISBN lookup removes the preview. The type links stay usable if it fails.
+Discover and Catalogue never load both sets of previews for the same view.
 
-Browse uses `discoverySearchHref`. The search form submits `q` and the selected released `type` to
-the same localized Search route. Search owns admission, ranking, disclosure, paging, recovery and
-destination return. The applied type already names an exact list. Individual results keep the type for
-a mixed list, a different type or a repeated title.
+Browse uses `discoverySearchHref`. The search form submits `q` and the selected released `type`
+to the same localized Search route. Search owns admission, ranking, disclosure, pages, recovery
+and destination return. The applied type already names an exact list. Individual results keep
+the type for a mixed list, a different type or a repeated title.
 
 The header has one **Title or ISBN** field. For titles the chip shows the selected type. The expanded
 header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
@@ -120,10 +130,12 @@ union of private rows.
 
 ## Capability and integration boundaries
 
-The initial entry performs three finite definition metadata reads in parallel. A public preview adds one
-bounded Search request with no private state, facet batch, per-work requests or continuation. An ISBN
-submission or return bookmark uses a bounded native lookup. Following a destination uses its installed
-Search, Subject or Library application and transport.
+The built-in entry performs three finite definition metadata reads in parallel. Discover uses one
+count-free facet batch and up to three native windows for the visible shelves. Catalogue uses a
+single public Search preview without private state, facets, per-work queries or continuation.
+A signed-in checkpoint preview uses the Library’s current-session read. An ISBN submission or return
+bookmark adds one bounded native lookup. Following a destination uses its installed Search or Library application
+and transport. Preview rows stay out of persistent storage and history state.
 Source readiness, native search/facet execution and private Library capabilities remain their owners' decisions.
 
 Route-tree and Paraglide message generation belong to integration; source declarations are provided without generated
@@ -131,8 +143,10 @@ output. The focused [composition assertions](../../../tests/book-library-catalog
 all eight localized entries, exact shelf/default and Search filter/frontier propagation, bounded page requests,
 literary reading retirement, safe sign-in and the existing shelf entry action/readback.
 
+The [Books journey stories](../../stories/feeds/home/book-interests.stories.tsx) cover guest discovery,
+signed-in choices, filtered lists, an empty shelf, saved chapter return and a withdrawn Zone source.
 The **Library → Reading → Book Library Visit** stories use the actual application router.
-`pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
+`pages-books-catalogue--public-entry` opens `/books?view=catalogue` and `--member-shelf-handoff` presents the signed-in shelf handoff.
 The preview follows the entry's links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
 [Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 

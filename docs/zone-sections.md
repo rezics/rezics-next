@@ -30,10 +30,24 @@ default and qualifiers on that same statement. A translated label, source weight
 [Realm thread tag](../apps/web/src/community/realm-community/tag-transport.ts) and a
 [trending query](../services/kernel/src/search/README.md#trending-searches) have different populations.
 
-[Book interests](feeds.md#book-interests-and-topic-feeds) use these identities for private,
-reader-selected sections. The browser matches choices to the current list's admitted terms
-and requests the same native refinements available to a visitor. The Zone configuration,
-shared presentation and authored order stay unchanged.
+The [Books Zone](book-discovery.md#visiting-the-books-zone) and qualifying Book lists on
+other Zones share the same section selector. The built-in Books Zone can offer public Search
+facets. An authored Zone uses only the classifications disclosed for the selected native Book list.
+Visitors can try other topics before sign-in. [Book interests](feeds.md#book-interests-and-topic-feeds)
+prioritize matching terms for a signed-in reader. A pinned selection takes priority on its original
+route, list and tab while every selected term remains available. The first eligible pin determines
+the host when several lists qualify. The browser requests only visible selections,
+preserves the fixed filters and checks the list revision and destination on each read.
+The Zone configuration, shared presentation and authored order stay unchanged.
+
+Signed-in readers can [save a complete list](../apps/web/src/zones/list-feed.tsx) from a Zone.
+The feed reopens the native TypeList by Zone, configured route, node and active tab. The same
+action works for film, mixed and Book lists. A filtered Book selection keeps its own topic action.
+Editor previews, personal slots and geographic lists with separate map admission offer no list feed.
+The [reader](../apps/web/src/feeds/topic-read.ts) checks the current page and native descriptor again
+on each visit. It honors the Zone’s current filters, order, targets and continuations. A sparse page
+can still offer the next native window. A withdrawn source leaves the saved name and edit controls
+available without showing a replacement list. Opening the source returns to its mounted heading.
 
 **Selection and order are separate decisions.** A curator can choose which tag links appear.
 A facet can discover available values. An approved ranking can order tags by a specific measure.

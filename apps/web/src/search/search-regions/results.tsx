@@ -1,5 +1,5 @@
 import { SearchCoverage } from '../search-context/coverage';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -9,7 +9,7 @@ import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort } from '../sort.tsx';
 import { type CatalogueSearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
-import { EmptySearchRecovery } from '../empty-recovery';
+import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
 import { BookFamilyAction, bookClosedSearchHref, bookIsbnLookupHref, bookZeroResultsHref } from '../book-zero-results';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search-params';
 import { ResultKindNavigation } from '../result-kind-navigation';
@@ -56,6 +56,7 @@ export type SearchResultsRegionProps = {
   continuationAllowed?: boolean;
   invalid?: boolean;
   onRetry?: (() => PromiseLike<unknown> | void) | undefined;
+  onCheckSpelling?: (() => void) | undefined;
   retryState?: SearchLoaderDeps | undefined;
   recoveryOwnerKey?: string | undefined;
   onNavigate?: ((href: string) => void) | undefined;
@@ -69,6 +70,7 @@ export type SearchResultsRegionProps = {
   standalone?: boolean;
   share?: ReactNode;
   save?: ReactNode;
+  fixedSearch?: { href: string; restart(): void; toolbar(coverage: ReactNode, sort: string): ReactNode };
   saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
@@ -92,6 +94,7 @@ export function SearchResultsRegion({
   continuationAllowed = true,
   invalid = false,
   onRetry,
+  onCheckSpelling,
   retryState = data?.queryState,
   recoveryOwnerKey,
   onNavigate,
@@ -107,6 +110,7 @@ export function SearchResultsRegion({
   share,
   save,
   saveAccess,
+  fixedSearch,
   onEditQuery,
 }: SearchResultsRegionProps) {
   if (!result && !data?.discovery && !data?.recovery) return null;
@@ -145,10 +149,38 @@ export function SearchResultsRegion({
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
+  const nearby = observation?.emptyRecovery;
   const bookRecoveryAction =
     isbnAction ??
     (bookRecoveryHref ? (
-      <BookFamilyAction href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+      <div className="grid min-w-0 justify-items-center gap-2">
+        {missed && executedState && nearby?.status === 'ready' && nearby.alternatives.length > 0 && (
+          <SearchSpellingAlternatives
+            alternatives={nearby.alternatives}
+            state={executedState}
+            locale={locale}
+            hrefForState={hrefFor}
+            onNavigate={onNavigate}
+          />
+        )}
+        {missed && nearby && !nearby.alternatives.length && (
+          <p className="text-sm text-muted-foreground">
+            {nearby.status === 'ready'
+              ? m.search_empty_no_alternatives({}, options)
+              : nearby.status === 'preparing'
+                ? m.search_empty_alternatives_preparing({}, options)
+                : m.search_empty_alternatives_unavailable({}, options)}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-center gap-2">
+          {missed && !nearby && onCheckSpelling && (
+            <Button type="button" variant="outline" className="ui-control" onClick={onCheckSpelling}>
+              {m.search_recover_spelling({}, options)}
+            </Button>
+          )}
+          <BookFamilyAction href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+        </div>
+      </div>
     ) : undefined);
   const retryWithoutWaiting = onRetry
     ? () => {
@@ -195,63 +227,67 @@ export function SearchResultsRegion({
   }[sort]({}, options);
   return (
     <>
-      <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
-        {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
-        {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
-          <ResultKindNavigation
-            kinds={discoveryPage?.kinds}
-            state={data.queryState}
-            locale={locale}
-            disabled={invalid}
-            {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
-          />
-        )}
-        <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end">
-          <NativeDisclosure
-            data-search-order
-            className={subjectRestricted ? 'open:w-full sm:me-auto' : 'open:w-full'}
-            open={Boolean(retryState?.ratingPopulation)}
-            label={
-              <span className="inline-flex max-w-full items-center gap-1.5">
-                <ArrowUpDown aria-hidden className="size-4 shrink-0" />
-                <span className="sr-only">{m.search_sort_label({}, options)} </span>
-                {sortLabel}
-              </span>
-            }
-          >
-            <SearchSort
-              sort={sort}
+      {fixedSearch ? (
+        fixedSearch.toolbar(coverage && <SearchCoverage {...coverage} locale={locale} />, sortLabel)
+      ) : (
+        <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
+          {/* A restricted family uses the exact type picker in Filters. “All” would suggest an unrestricted search. */}
+          {data?.queryState && !result && !(subjectRestricted && discoveryPage) && (
+            <ResultKindNavigation
+              kinds={discoveryPage?.kinds}
+              state={data.queryState}
               locale={locale}
-              query={query}
-              type={type}
-              facets={selectedFacets}
-              state={retryState}
-              ratingPopulations={data?.ratingPopulations}
-              ratingPopulation={retryState?.ratingPopulation}
-              ratingReadiness={unavailableOrder ? undefined : data?.ratingReadiness}
               disabled={invalid}
-              formAction={formAction}
               {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
             />
-          </NativeDisclosure>
-          {coverage && standalone && share}
-          {coverage ? (
-            <SearchCoverage
-              actions={
-                <>
-                  {!standalone && share}
-                  {save}
-                </>
+          )}
+          <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end">
+            <NativeDisclosure
+              data-search-order
+              className={subjectRestricted ? 'open:w-full sm:me-auto' : 'open:w-full'}
+              open={Boolean(retryState?.ratingPopulation)}
+              label={
+                <span className="inline-flex max-w-full items-center gap-1.5">
+                  <ArrowUpDown aria-hidden className="size-4 shrink-0" />
+                  <span className="sr-only">{m.search_sort_label({}, options)} </span>
+                  {sortLabel}
+                </span>
               }
-              {...coverage}
-              locale={locale}
-              refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
-              onRefresh={retryWithoutWaiting}
-              onFocus={retryFocus?.captureRetryFocus}
-            />
-          ) : null}
+            >
+              <SearchSort
+                sort={sort}
+                locale={locale}
+                query={query}
+                type={type}
+                facets={selectedFacets}
+                state={retryState}
+                ratingPopulations={data?.ratingPopulations}
+                ratingPopulation={retryState?.ratingPopulation}
+                ratingReadiness={unavailableOrder ? undefined : data?.ratingReadiness}
+                disabled={invalid}
+                formAction={formAction}
+                {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
+              />
+            </NativeDisclosure>
+            {coverage && standalone && share}
+            {coverage ? (
+              <SearchCoverage
+                actions={
+                  <>
+                    {!standalone && share}
+                    {save}
+                  </>
+                }
+                {...coverage}
+                locale={locale}
+                refreshHref={hrefFor({ ...coverage.state, cursor: undefined })}
+                onRefresh={retryWithoutWaiting}
+                onFocus={retryFocus?.captureRetryFocus}
+              />
+            ) : null}
+          </div>
         </div>
-      </div>
+      )}
       {data?.staleCursorRestarted && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.search_stale_cursor_restarted({}, options)}
@@ -342,7 +378,8 @@ export function SearchResultsRegion({
                   headingLevel={standalone ? 2 : 3}
                   state={recovery}
                   closedAction={bookRecoveryAction}
-                  retryHref={hrefFor(retryState ?? data.queryState)}
+                  retryHref={fixedSearch?.href ?? hrefFor(retryState ?? data.queryState)}
+                  {...(fixedSearch && { onRestart: fixedSearch.restart })}
                   restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
                   onRetry={retryWithoutWaiting}
                   locale={locale}

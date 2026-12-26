@@ -76,6 +76,11 @@ export const Continuous: Story = {
   render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="continuous" />,
 };
 
+export const NewItems: Story = {
+  name: 'New items while reading · check after one minute and return to the same place',
+  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} homeFeedFixture="arrivals" />,
+};
+
 export const ContinuousInteraction: Story = {
   decorators: [
     (Story) => (
@@ -121,6 +126,13 @@ export const ContinuousInteraction: Story = {
     rows().at(-1)!.scrollIntoView({ block: 'center', behavior: 'instant' });
     await waitFor(() => expect(rows()).toHaveLength(63));
     await expect(canvas.getByText(m.home_empty_end_title())).toBeVisible();
+    // Return to the evicted page without moving the viewport or duplicating the overlapping work.
+    const anchor = rows()[1]!;
+    anchor.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const top = anchor.getBoundingClientRect().top;
+    await waitFor(() => expect(rows()).toHaveLength(80));
+    await expect(Math.abs(anchor.getBoundingClientRect().top - top)).toBeLessThan(1);
+    await expect(new Set(rows().map((el) => el.dataset.feedId)).size).toBe(80);
     await expect(window.history.length).toBe(length);
   },
 };

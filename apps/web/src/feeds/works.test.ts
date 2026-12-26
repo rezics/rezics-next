@@ -221,7 +221,11 @@ test('a selected book reaches a later edition and its sparse publication page on
   const second = await readFeedPage(reader, selected, JSON.parse(address(first.next)!), false);
   expect(second.entries).toEqual([]);
   expect(catalogues.slice(3)).toEqual([id(4)]);
-  const retry = () => readFeedPage(reader, selected, JSON.parse(address(second.next)!), false);
+  // This frontier may survive a document reload. An address must not disclose a collection member or edition.
+  const position = address(second.next)!;
+  expect(position).not.toContain(source.id);
+  expect(position).not.toContain(id(4));
+  const retry = () => readFeedPage(reader, selected, JSON.parse(position), false);
   await expect(retry()).rejects.toThrow('Book updates unavailable');
   interrupted = false;
   const result = await retry();

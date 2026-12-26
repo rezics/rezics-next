@@ -34,7 +34,7 @@ const closed = { additionalProperties: false } as const;
 const nullable = t.Union([t.String(), t.Null()]);
 const uuid = t.String({ format: 'uuid' });
 export const FeedSelectionIdSchema = t.String({ format: 'uuid' });
-export type FeedSelection = { realmId?: string; ratingQuestionId?: string };
+export type { FeedSelection } from './contract/feed.ts';
 
 export const FeedKindSchema = t.String({ minLength: 1, maxLength: 256 });
 
@@ -561,6 +561,7 @@ export function FeedPageSchema() {
             ]),
           ),
           next: nullable,
+          replay: t.Optional(t.String({ minLength: 1, maxLength: 32768 })),
           asOf: t.String({ format: 'date-time' }),
           reactionsAsOf: t.Optional(t.Union([reactionFreshness, t.Null()])),
           sources: t.Object(

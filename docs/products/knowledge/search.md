@@ -16,6 +16,9 @@ site header to search from another page. On a phone, the search icon opens the f
 3. Open a result and compare its credits and publication details. Use **Back** to return
    to your results with the search and page preserved.
 
+Want to keep seeing new matches? Choose **Save as feed** to keep this search in
+[Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
+
 ## Look up a copy
 
 **Title or ISBN** recognizes ISBN-10, ISBN-13 and Open Library ISBN links. A short numeric

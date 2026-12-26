@@ -51,6 +51,7 @@ export function SearchRecovery({
   retryHref,
   restartHref,
   onRetry,
+  onRestart,
   locale,
   retryRef,
   onRetryFocus,
@@ -62,6 +63,7 @@ export function SearchRecovery({
   retryHref: string;
   restartHref: string;
   onRetry?: (() => void) | undefined;
+  onRestart?: () => void;
   locale?: string;
   retryRef?: Ref<HTMLButtonElement | null> | undefined;
   onRetryFocus?: ((source: HTMLButtonElement) => void) | undefined;
@@ -107,7 +109,11 @@ export function SearchRecovery({
       </a>
     );
   } else if (restart) {
-    action = (
+    action = onRestart ? (
+      <Button variant="outline" onClick={onRestart}>
+        {m.discovery_restart_action({}, options)}
+      </Button>
+    ) : (
       <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
         {m.discovery_restart_action({}, options)}
       </a>

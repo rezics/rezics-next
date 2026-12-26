@@ -334,13 +334,16 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
     );
-    await expect(within(realms).queryByRole('link', { name: m.following_kind_realm() })).toBeNull();
+    await expect(within(realms).getByRole('link', { name: m.following_kind_realm() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/feeds/realms`,
+    );
     await expect(surface.queryByRole('link', { name: m.nav_search() })).toBeNull();
 
-    const toggle = within(zones).getByRole('button', { name: m.following_kind_zone() });
+    const toggle = within(zones).getByRole('button', { name: m.sidebar_followed_zones() });
     await userEvent.click(toggle);
     await expect(zone).not.toBeVisible();
-    await expect(within(zones).getByRole('link', { name: m.rw_zones_all() })).toBeVisible();
+    await expect(within(zones).queryByRole('link', { name: m.rw_zones_all() })).toBeNull();
     await expect(realm).toBeVisible();
     if (compactPhone()) {
       await userEvent.keyboard('{Escape}');
@@ -348,7 +351,7 @@ export const FoldedCommunities: Story = {
       const reopened = await within(document.body).findByRole('navigation', {
         name: m.shell_navigation(),
       });
-      await expect(within(reopened).getByRole('button', { name: m.following_kind_zone() })).toHaveAttribute(
+      await expect(within(reopened).getByRole('button', { name: m.sidebar_followed_zones() })).toHaveAttribute(
         'aria-expanded',
         'false',
       );
@@ -479,7 +482,10 @@ export const NavigationDrawer: Story = {
     await userEvent.keyboard('{Enter}');
     const menu = within(await within(document.body).findByRole('dialog', { name: m.shell_navigation() }));
     await expect(menu.getByRole('link', { name: m.nav_home() })).toHaveAttribute('href', `/${getLocale()}`);
-    await expect(menu.getByRole('link', { name: m.rw_zones_all() })).toBeVisible();
+    await expect(menu.getByRole('link', { name: m.rw_zones_all() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/following?kind=zone`,
+    );
     await closeToTrigger(trigger);
   },
 };

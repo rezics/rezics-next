@@ -109,6 +109,67 @@ export function emptyRecoveryAlternativeHref(locale: string, state: SearchLoader
   return discoverySearchHref(locale, { ...state, syntax: undefined, query, cursor: undefined });
 }
 
+type SuggestionsProps = {
+  alternatives: EmptyRecovery['alternatives'];
+  locale: string;
+  state: SearchLoaderDeps;
+  onNavigate?: ((href: string) => void) | undefined;
+  hrefForState?: ((state: SearchLoaderDeps) => string) | undefined;
+};
+
+/** A nearby title changes only the text. In particular, a Book family search is a separate opt-in. */
+export function SearchSpellingAlternatives({
+  alternatives,
+  state,
+  locale,
+  hrefForState,
+  onNavigate,
+}: SuggestionsProps) {
+  const options = messageOptions(locale);
+  return (
+    <div className="grid w-full min-w-0 gap-1">
+      <h3 className="font-medium text-sm">{m.search_empty_nearby_titles({}, options)}</h3>
+      <ul className="grid min-w-0 gap-1">
+        {alternatives.map(({ query, label }) => (
+          <li key={query} className="min-w-0">
+            <a
+              className={buttonVariants({
+                variant: 'link',
+                size: 'sm',
+                className: 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere underline underline-offset-4',
+              })}
+              href={
+                hrefForState?.({ ...state, syntax: undefined, query, cursor: undefined }) ??
+                emptyRecoveryAlternativeHref(locale, state, query)
+              }
+              onClick={followRecoveryLink(hrefForState && onNavigate)}
+            >
+              {m.search_empty_try_query({ query: label }, options)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function followRecoveryLink(onNavigate: SuggestionsProps['onNavigate']) {
+  return (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !onNavigate ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    onNavigate(event.currentTarget.getAttribute('href')!);
+  };
+}
+
 export function EmptySearchRecovery({
   recovery,
   state,
@@ -162,27 +223,7 @@ export function EmptySearchRecovery({
     ? visit
     : { owner: currentOwner, revision: visit.revision + 1, retrying: false };
   const actions = emptyRecoveryActionLinks(locale, state, recovery.actions, labels, queryId, hrefForState);
-  const suggestions = recovery.alternatives.map((alternative) => ({
-    ...alternative,
-    href:
-      hrefForState?.({ ...state, syntax: undefined, query: alternative.query, cursor: undefined }) ??
-      emptyRecoveryAlternativeHref(locale, state, alternative.query),
-  }));
-  const follow = (event: React.MouseEvent<HTMLAnchorElement>) => {
-    if (
-      !hrefForState ||
-      !onNavigate ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    onNavigate(event.currentTarget.getAttribute('href')!);
-  };
+  const follow = followRecoveryLink(hrefForState && onNavigate);
   function retry() {
     const owner = retryLock.current.owner;
     if (!onRetry || retryLock.current.active) return;
@@ -200,6 +241,15 @@ export function EmptySearchRecovery({
   return (
     <section aria-labelledby={headingId} className="mt-4">
       <Empty role="status">
+        {recovery.status === 'ready' && recovery.alternatives.length > 0 && (
+          <SearchSpellingAlternatives
+            alternatives={recovery.alternatives}
+            locale={locale}
+            state={state}
+            hrefForState={hrefForState}
+            onNavigate={onNavigate}
+          />
+        )}
         <EmptyHeader>
           <EmptyTitle id={headingId} className="text-base font-medium">
             {m.search_empty_recovery_heading({}, options)}
@@ -245,25 +295,10 @@ export function EmptySearchRecovery({
               ? m.search_empty_alternatives_preparing({}, options)
               : m.search_empty_alternatives_unavailable({}, options)}
           </p>
-        ) : suggestions.length ? (
-          <div className="w-full">
-            <h3 className="mb-2 font-medium text-sm">{m.search_empty_nearby_titles({}, options)}</h3>
-            <ul className="grid gap-2">
-              {suggestions.map((suggestion) => (
-                <li key={`${suggestion.query}:${suggestion.label}`}>
-                  <a
-                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                    href={suggestion.href}
-                    onClick={follow}
-                  >
-                    {m.search_empty_try_query({ query: suggestion.label }, options)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
         ) : (
-          <p className="w-full text-sm text-muted-foreground">{m.search_empty_no_alternatives({}, options)}</p>
+          !recovery.alternatives.length && (
+            <p className="w-full text-sm text-muted-foreground">{m.search_empty_no_alternatives({}, options)}</p>
+          )
         )}
         {recovery.status !== 'ready' && onRetry ? (
           <Button

@@ -79,7 +79,10 @@ export function useSearchQuery(
   const admission = useWorkspaceAdmission(operations);
   const address = useReaderAddress(null, undefined, locale);
   const actual = router?.state.location;
-  const bookFamilyRecovery = hasBookFamilyRecovery(params, routeOwner, locale);
+  // The filtered Book fast path skips suggestions. A correction request reuses exactly the same predicate.
+  const [spellingFor, setSpellingFor] = useState<string>();
+  const addressKey = actual?.publicHref ?? discoverySearchHref(locale, params, routeOwner);
+  const bookFamilyRecovery = spellingFor !== addressKey && hasBookFamilyRecovery(params, routeOwner, locale);
   const queryKey = observerKey(locale, params, reader, routeOwner, bookFamilyRecovery);
   const options = searchQueryOptions(locale, params, reader, queryKey, {
     ...(routeOwner?.standalone && { deferBookFacets: true }),
@@ -129,7 +132,13 @@ export function useSearchQuery(
       const target =
         next && !next.invalidInput
           ? JSON.stringify(
-              observerKey(locale, next, reader, routeOwner, hasBookFamilyRecovery(next, routeOwner, locale)),
+              observerKey(
+                locale,
+                next,
+                reader,
+                routeOwner,
+                spellingFor !== toLocation.publicHref && hasBookFamilyRecovery(next, routeOwner, locale),
+              ),
             )
           : null;
       if (target !== key) void client.cancelQueries({ queryKey, exact: true });
@@ -143,6 +152,7 @@ export function useSearchQuery(
     routeOwner?.cursorParam,
     routeOwner?.realmId,
     routeOwner?.standalone,
+    spellingFor,
     key,
   ]);
   useEffect(() => {
@@ -173,6 +183,7 @@ export function useSearchQuery(
   return {
     data,
     readerOwner: owner,
+    checkSpelling: bookFamilyRecovery && matches ? () => setSpellingFor(addressKey) : undefined,
     retry: () => {
       if (!enabled || !matches) return;
       const retry = { window: current };

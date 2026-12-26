@@ -222,6 +222,15 @@ export type DiscoveryReadContext = Pick<SummaryReaderDependencies, 'access' | 'a
   recoveryCut?: (cut: import('./recovery-cut.ts').RecoveryCut | null) => void;
   /** Content authorizes the exact anonymous default Home lane. */
   publishedHomeOrder?: true;
+  /** Only the owner of an authenticated Feed position supplies a live keyset. */
+  feedWindow?: Readonly<{
+    after?: string;
+    onFirst?: (address: string) => void;
+    onPositions?: (addresses: readonly string[]) => void;
+    candidateLimit?: number;
+    recentObjects?: ReadonlySet<string>;
+    outsideFocus?: true;
+  }>;
   /** Mounted anonymous Book requests recheck their result gates at native FINAL. */
   bookDisclosure?: Readonly<{
     session?: import('./public-book-session.ts').BookSessionCapture;
@@ -257,6 +266,8 @@ export type DiscoveryConsumerCaptureInput = Omit<PublicFilterConsumerCaptureInpu
     representation: 'discovery-v1';
     filterDocument: DiscoveryFilterDocument | undefined;
     comparator: 'mixed-public-v1';
+    /** Internal Feed order on the same identifier index. */
+    descendingId?: true;
     /** Worker enrollment also proves intrinsic name order on this physical population. */
     populationCoverage?: 'intrinsic-v1';
     /** Credited-creator text matches Persons credited on works; `text` is then the creator-name operand. */
