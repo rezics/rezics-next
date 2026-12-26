@@ -8,12 +8,13 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { hostedBookHref } from './address';
-import { createHostedCatalogueApi, hostedId, type HostedRead } from './native-api';
+import { createHostedCatalogueApi, hostedId } from './native-api';
 import { bookPublicationFromNative } from './native-mapper';
 import {
   checkpointCommandSchema,
   readHostedCheckpoint,
   writeHostedCheckpoint,
+  type CheckpointRead,
   type CheckpointView,
   type CheckpointWrite,
 } from './checkpoint-api';
@@ -21,7 +22,7 @@ import {
 const context = { locale: v.picklist(locales), viewer: hostedId };
 const readSchema = v.strictObject({ ...context, subjectId: hostedId });
 const writeSchema = v.strictObject({ ...context, command: checkpointCommandSchema, key: v.pipe(v.string(), v.uuid()) });
-export type CheckpointObservation = HostedRead<CheckpointView> & { csrfToken?: string | null };
+export type CheckpointObservation = CheckpointRead & { csrfToken?: string | null };
 
 async function prepare(viewer: string) {
   const request = getRequest();

@@ -1,4 +1,4 @@
-import type { KernelClient } from '@rezics/client';
+import { decodeKernelFailure, parseRetryAfterDeadline, type KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { chapterTargetInBook, hostedId, hostedTargetSchema, type HostedRead } from './native-api';
 import { nativeBodySource, type NativeBodyTarget } from './languages';
@@ -108,7 +108,9 @@ export type CheckpointView =
       revision: string;
       address: CheckpointAddress;
       resume:
-        | ({ availability: 'available'; title: string; canonicalLanguage?: string } & ReturnType<typeof nativeBodySource>)
+        | ({ availability: 'available'; title: string; canonicalLanguage?: string } & ReturnType<
+            typeof nativeBodySource
+          >)
         | { availability: 'unavailable'; publicContentsHref?: string };
     };
 export const checkpointCommandSchema = v.variant('kind', [
@@ -121,21 +123,48 @@ export const checkpointCommandSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('clear'), subjectId: hostedId, expectedRevision: revision }),
 ]);
 export type CheckpointCommand = v.InferOutput<typeof checkpointCommandSchema>;
-export type CheckpointWrite = HostedRead<CheckpointView> | { state: 'conflict' | 'uncertain' };
+type Recovery = {
+  access?: 'closed' | 'denied';
+  retryAfterSeconds?: number;
+};
+export type CheckpointRead = HostedRead<CheckpointView> & Recovery;
+export type CheckpointWrite = CheckpointRead | ({ state: 'conflict' | 'uncertain' | 'retry' | 'applied' } & Recovery);
+
+/** The BFF passes the recovery decision to the reader, never the native problem's private extensions. */
+function checkpointFailure(result: unknown, writing: true): CheckpointWrite;
+function checkpointFailure(result: unknown, writing: false): CheckpointRead;
+function checkpointFailure(result: unknown, writing: boolean): CheckpointWrite {
+  const failure = decodeKernelFailure(result);
+  const problem = failure.kind === 'problem' ? failure.problem : undefined;
+  const advice: Recovery = {};
+  if (problem?.code === 'platform_closed') advice.access = 'closed';
+  else if (failure.status === 401 || failure.status === 403) advice.access = 'denied';
+  const now = Date.now();
+  const retryAt = parseRetryAfterDeadline(failure.retryAfter, now);
+  if (retryAt !== undefined && retryAt > now) advice.retryAfterSeconds = Math.ceil((retryAt - now) / 1000);
+  if (!writing) return { state: advice.access ? 'denied' : 'unavailable', ...advice };
+  if (problem?.effect_status === 'applied') return { state: 'applied', ...advice };
+  if (problem?.effect_status !== 'not_applied') return { state: 'uncertain', ...advice };
+  if (advice.access) return { state: 'denied', ...advice };
+  if (problem.retryable) return { state: 'retry', ...advice };
+  return { state: problem.status === 409 ? 'conflict' : 'changed', ...advice };
+}
 
 export async function readHostedCheckpoint(
   client: KernelClient,
   authorization: string,
   subjectId: string,
   signal: AbortSignal,
-): Promise<HostedRead<CheckpointView>> {
-  const result = await client.libraryHostedReading.metadata.get({
-    query: { subjectId },
-    headers: { authorization },
-    fetch: { signal, cache: 'no-store', redirect: 'manual' },
-  });
-  if (result.status === 401 || result.status === 403) return { state: 'denied' };
-  if (result.status !== 200 || result.error) return { state: 'unavailable' };
+): Promise<CheckpointRead> {
+  const result = await client.libraryHostedReading.metadata
+    .get({
+      query: { subjectId },
+      headers: { authorization },
+      fetch: { signal, cache: 'no-store', redirect: 'manual' },
+    })
+    .catch((error: unknown) => checkpointFailure(error, false));
+  if ('state' in result) return result;
+  if (result.status !== 200 || result.error) return checkpointFailure(result, false);
   const parsed = v.safeParse(responseSchema, result.data);
   if (!parsed.success || parsed.output.subjectId !== subjectId) return { state: 'unavailable' };
   const value: WireView = parsed.output;
@@ -185,20 +214,19 @@ export async function writeHostedCheckpoint(
     headers: { authorization, 'idempotency-key': JSON.stringify(key) },
     fetch: { signal, cache: 'no-store', redirect: 'manual' } as const,
   };
-  const result =
+  const result = await (
     command.kind === 'save'
-      ? await client.libraryHostedReading.put(
+      ? client.libraryHostedReading.put(
           { ...command.address, subjectId: command.subjectId, expectedRevision: command.expectedRevision },
           options,
         )
-      : await client.libraryHostedReading.$clear.post(
+      : client.libraryHostedReading.$clear.post(
           { subjectId: command.subjectId, expectedRevision: command.expectedRevision },
           options,
-        );
-  if (result.status === 409) return { state: 'conflict' };
-  if (result.status === 401 || result.status === 403) return { state: 'denied' };
-  if (result.status === 400 || result.status === 404 || result.status === 422) return { state: 'changed' };
-  if (result.status !== 200 || result.error) return { state: 'uncertain' };
+        )
+  ).catch((error: unknown) => checkpointFailure(error, true));
+  if ('state' in result) return result;
+  if (result.status !== 200 || result.error) return checkpointFailure(result, true);
   const schema =
     command.kind === 'save'
       ? v.strictObject(savedAddress)
@@ -209,9 +237,9 @@ export async function writeHostedCheckpoint(
   if (command.kind === 'save' && (!('address' in receipt) || !sameCheckpointAddress(receipt.address, command.address)))
     return { state: 'uncertain' };
   const readback = await readHostedCheckpoint(client, authorization, command.subjectId, signal);
-  if (readback.state !== 'ready') return { state: 'uncertain' };
+  if (readback.state !== 'ready') return { ...readback, state: 'applied' };
   // A replay can acknowledge an earlier save even after another device saved the very same position.
   if ('revision' in receipt && (readback.value.state !== 'saved' || readback.value.revision !== receipt.revision))
-    return { state: 'changed' };
+    return { state: 'applied' };
   return readback;
 }

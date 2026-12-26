@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { json } from './recording-client.ts';
 import { rezicsAgent, type RezicsAgentOptions } from '@rezics/client/agent';
 
 function host(replies: Response[], credentials: Pick<RezicsAgentOptions, 'accountId' | 'token'> = {}) {
@@ -114,7 +115,15 @@ test('private Following advances a sparse page once and preserves the exact repl
     [
       Response.json({ asOf, sources, feedItems: [], next: cursor }),
       Response.json({ asOf, sources, feedItems: [reply], next: null }),
-      Response.json({ code: 'stale_cursor' }, { status: 409 }),
+      json(409, {
+        type: 'https://rezics.com/problems/stale_cursor',
+        title: 'Stale Cursor',
+        status: 409,
+        code: 'stale_cursor',
+        retryable: false,
+        effect_status: 'not_applicable',
+        request_id: crypto.randomUUID(),
+      }),
     ],
     { accountId: crypto.randomUUID(), token: 'test-only' },
   );
