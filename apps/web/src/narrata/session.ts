@@ -1,5 +1,6 @@
 import {
   advance,
+  choiceMemoryKey,
   compileChapter,
   decision,
   firstOnPage,
@@ -58,7 +59,7 @@ export class Timeline {
   private pages = new Map<number, Promise<SavePage>>();
   constructor(
     readonly page: SavePage,
-    private readonly source: Pick<GamebookSource, 'read'>,
+    private readonly source: Pick<GamebookSource, 'read' | 'hints'>,
     private readonly entryId: string,
   ) {
     this.pages.set(page.first, Promise.resolve(page));
@@ -102,6 +103,35 @@ export class Timeline {
       if (!step) break;
       step = visit.parent;
     }
+  }
+
+  async confirmed(keys: ReadonlySet<string>, signal: AbortSignal) {
+    const selected = new Set<string>();
+    const { cursor, first, revision, generation } = this.page;
+    if (!cursor || !keys.size || signal.aborted) return selected;
+    const missing = new Set(keys);
+    let step = cursor;
+    while (step && !signal.aborted && missing.size) {
+      if (this.source.hints && step < first) {
+        const query = [...missing];
+        for (let i = 0; i < query.length && !signal.aborted; i += 24) {
+          const ask = query.slice(i, i + 24);
+          const chosen = await this.source.hints(ask, generation, revision, signal);
+          for (const key of chosen) if (ask.includes(key)) selected.add(key);
+        }
+        break;
+      }
+      const visit = await this.at(step);
+      for (const id of visit.selected) {
+        if (missing.delete(id)) selected.add(id);
+        if (visit.chosenAt) {
+          const exact = choiceMemoryKey(visit.chosenAt, id);
+          if (missing.delete(exact)) selected.add(exact);
+        }
+      }
+      step = visit.parent;
+    }
+    return signal.aborted ? new Set<string>() : selected;
   }
 
   async history(last: number): Promise<Stop[]> {

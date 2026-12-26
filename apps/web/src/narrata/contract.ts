@@ -50,6 +50,7 @@ export type GamebookSource = {
   program(id: string, preference?: BookLanguagePreference): Promise<ChapterProgram>;
   languages(id: string, cursor?: string): Promise<LanguagePage>;
   read(step?: number): Promise<SavePage>;
+  hints?(keys: string[], generation: number, revision: number, signal: AbortSignal): Promise<readonly string[]>;
   save(request: SaveRequest): Promise<SavePage>;
 };
 export class ReaderFailure extends Error {

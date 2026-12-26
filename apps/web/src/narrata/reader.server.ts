@@ -8,7 +8,7 @@ import { isLocale } from '../paraglide/runtime';
 import { boundedBytes, rawJson } from '../security/bounded-body';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { languageCursor, narrataApiPrefix, saveRequest } from './contract';
+import { languageCursor, narrataApiPrefix, saveRequest, ReaderFailure } from './contract';
 import { nativeNarrataContent } from './native-content.server';
 
 const headers = {
@@ -22,6 +22,15 @@ const failure = (status: number) =>
   refused([400, 401, 403, 404, 409, 410, 413, 422, 429].includes(status) ? status : 503);
 
 export async function narrataReaderResponse(request: Request, env: Partial<SessionEnv>) {
+  try {
+    return await read(request, env);
+  } catch (error) {
+    if (error instanceof ReaderFailure && error.kind === 'unavailable') return refused(503);
+    throw error;
+  }
+}
+
+async function read(request: Request, env: Partial<SessionEnv>) {
   const url = new URL(request.url);
   const parts = url.pathname.slice(narrataApiPrefix.length).split('/');
   const [catalogueId = '', release = '', action = ''] = parts;
@@ -33,7 +42,7 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
     !v.is(hostedId, release) ||
     !locale ||
     !isLocale(locale) ||
-    !['chapter', 'program', 'languages', 'progress'].includes(action)
+    !['chapter', 'program', 'languages', 'progress', 'hints'].includes(action)
   )
     return refused(404);
   const write = action === 'progress' && request.method === 'PUT';
@@ -50,14 +59,14 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
   const authorization = viewerCredential(request);
   if (
     (accountId ?? null) !== request.headers.get('x-rezics-reader') ||
-    (action === 'progress' && (!accountId || !authorization))
+    ((action === 'progress' || action === 'hints') && (!accountId || !authorization))
   )
     return refused(401);
   if (!hasKernelOrigin()) return refused(503);
   const client = kernelClient(locale, authorization ?? undefined);
   const api = createHostedCatalogueApi(client, authorization, request.signal);
   const read = await api.catalogue(catalogueId, { kind: 'publication', revisionId: release });
-  if (read.state !== 'ready') return refused(read.state === 'unavailable' ? 503 : 404);
+  if (read.state !== 'ready') return refused(read.state === 'unavailable' || read.state === 'changed' ? 503 : 404);
   const publication = read.value;
   if (
     publication.kind !== 'publication' ||
@@ -68,10 +77,28 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
   )
     return refused(404);
 
-  if (action === 'progress') {
+  if (action === 'progress' || action === 'hints') {
     if (!accountId) return refused(401);
     const target = client.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId: release });
     const fetch = { signal: request.signal, cache: 'no-store', redirect: 'error' } as const;
+    if (action === 'hints') {
+      const keys = url.searchParams.get('keys');
+      const generation = url.searchParams.get('generation');
+      const revision = url.searchParams.get('revision');
+      if (
+        !keys ||
+        keys.length > 2048 ||
+        !generation ||
+        !revision ||
+        ![generation, revision].every((v) => /^(0|[1-9]\d{0,9})$/.test(v))
+      )
+        return refused(400);
+      const result = await target.hints.get({
+        query: { keys, generation: Number(generation), revision: Number(revision) },
+        fetch,
+      });
+      return result.status === 200 ? json(result.data) : failure(result.status);
+    }
     const value = url.searchParams.get('step');
     if (value !== null && (write || !/^(0|[1-9]\d{0,4})$/.test(value) || Number(value) > saveLimits.visits))
       return refused(400);
@@ -80,13 +107,14 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
     if (write) {
       let raw: unknown;
       try {
-        raw = rawJson(await boundedBytes(request, saveLimits.visitBytes + 1024));
+        raw = rawJson(await boundedBytes(request, saveLimits.trialBytes + 1024));
       } catch (error) {
         return refused(error instanceof RangeError ? 413 : 400);
       }
       const command = v.safeParse(saveRequest, raw);
       if (!command.success) return refused(400);
       const { input, key } = command.output;
+      if (input.change.kind === 'erase') return refused(400);
       const result = await target.put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
       if (result.status !== 200) return failure(result.status);
       if (

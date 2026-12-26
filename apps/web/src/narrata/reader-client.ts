@@ -19,8 +19,13 @@ export function narrataReaderClient(
   signal: AbortSignal,
 ): GamebookSource {
   const base = narrataApiPrefix + catalogueId + '/' + release + '/';
-  async function request(action: string, params: Record<string, string>, command?: SaveRequest): Promise<unknown> {
-    if (!viewer && action === 'progress') throw new ReaderFailure('denied');
+  async function request(
+    action: string,
+    params: Record<string, string>,
+    command?: SaveRequest,
+    reading = signal,
+  ): Promise<unknown> {
+    if (!viewer && (action === 'progress' || action === 'hints')) throw new ReaderFailure('denied');
     try {
       const response = await fetch(base + action + '?' + new URLSearchParams({ locale, ...params }), {
         method: command ? 'PUT' : 'GET',
@@ -31,7 +36,7 @@ export function narrataReaderClient(
         ...(command && { body: JSON.stringify(command) }),
         cache: 'no-store',
         redirect: 'error',
-        signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]),
+        signal: AbortSignal.any([signal, reading, AbortSignal.timeout(20000)]),
       });
       if (response.status === 409 || response.status === 410 || response.status === 422)
         throw new ReaderFailure('conflict');
@@ -74,6 +79,15 @@ export function narrataReaderClient(
       const data = await request('progress', step === undefined ? {} : { step: String(step) });
       if (!isSavePage(data, step)) throw new ReaderFailure('unavailable');
       return data;
+    },
+    async hints(keys, generation, revision, reading) {
+      const response = await request(
+        'hints',
+        { keys: keys.join(','), generation: String(generation), revision: String(revision) },
+        undefined,
+        reading,
+      );
+      return v.parse(v.object({ chosen: v.pipe(v.array(v.string()), v.maxLength(keys.length)) }), response).chosen;
     },
     async save(command) {
       const data = await request('progress', {}, command);
