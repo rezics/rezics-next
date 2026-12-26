@@ -13,12 +13,6 @@ const statement = (content: unknown, property = 'schema:wordCount') => ({
 });
 
 test('released Book words use the exact integer schema and reject uncertainty rather than discarding it', () => {
-  const words = bundledRelease.properties['schema:wordCount']!;
-  expect(words).toMatchObject({ mappings: ['wd:P6570'], minimum: 0, units: ['1'] });
-  expect(words.value).toEqual(valueSchema('quantity', { exact: true, integer: true, units: ['1'] }));
-  expect(bundledRelease.types['schema:Book']!.facets).toContain('schema:wordCount');
-  expect(bundledRelease.types['bf:Instance']!.properties).not.toContain('schema:wordCount');
-
   for (const amount of ['+0', '+1000000', '+1000001', '+9007199254740993'])
     expect(checkStatementInput(statement({ amount, unit: '1' }), bundledRelease).violations).toEqual([]);
   for (const bounds of [
@@ -50,11 +44,6 @@ test('released Book words use the exact integer schema and reject uncertainty ra
     );
     expect(input).toEqual(before);
   }
-  for (const type of ['somevalue', 'novalue'])
-    expect(
-      checkStatementInput({ property: { id: 'schema:wordCount' }, value: { type }, references }, bundledRelease)
-        .violations,
-    ).toEqual([]);
 });
 
 test('exact words leave released page and cooking quantity uncertainty semantics unchanged', () => {

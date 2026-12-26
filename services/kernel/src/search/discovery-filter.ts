@@ -307,7 +307,14 @@ export function compileDiscoveryConsumerCapture(
   const compiled = registry ? deriveDiscoveryCapture(input, registry, meaning.release) : undefined;
   const plan = compiled?.capture ?? input;
   if (registry && plan.filterDocument) visit(plan.filterDocument, true);
-  if (input.text !== undefined)
+  // Each About scope enrolls its whole descending Home population once.
+  // Cover the three focus inputs without retaining a visitor's phrases.
+  const homePopulation =
+    input.feedIntroductions !== undefined &&
+    input.descendingId === true &&
+    input.filterDocument === undefined &&
+    input.after === undefined;
+  if (input.text !== undefined || homePopulation)
     keys.push(
       { kind: 'field', field: 'labels' },
       { kind: 'field', field: 'aliases' },

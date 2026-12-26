@@ -14,7 +14,10 @@ Gallery view presents the selected video and handles an empty gallery.
 [Software stories](../../../stories/subjects/software/software-showcase.stories.tsx) open the existing app
 routes. Rich and Current Release show the ordinary application and release. Gallery and About exercises the
 long summary, image selection, inspection and focus return. Release History opens a release and returns to
-the application. [Details and return](https://storybook.rezics.com/?path=/story/pages-catalogue-software--canonical-details-tab)
+the application. Extended History puts a newer preview and a same-name current release on the second
+page. Release File Return and Withdrawn History Row cover keyboard return through a file and a changed
+list. See [software releases](../software-releases/README.md) for the selection and return rules.
+[Details and return](https://storybook.rezics.com/?path=/story/pages-catalogue-software--canonical-details-tab)
 opens Details by keyboard and follows the title back. Sparse opens Paper Clock without a website or credits.
 Empty gallery and return follows the gallery link from the same page and comes back via its title.
 Signed Out Short Description, Artwork Retry, Release history with a withheld release and Gallery Video Selection

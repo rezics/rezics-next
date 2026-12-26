@@ -67,6 +67,10 @@ and four qualifiers per statement. Reject excess work before candidate enumerati
   A Subject-only statement under NOT cannot select an Account. An independent true branch can.
 - Missing or withheld evidence cannot establish a negative. Do not drop a branch, widen the
   request or reveal the existence of a concealed source.
+- For admitted word, chapter and character counts, test the current value on the selected holder.
+  A missing or withdrawn count satisfies neither a range nor its negation. An explicit zero is a
+  value. A current count outside the range satisfies its negation. A complete current tag set
+  can independently prove that a particular tag is absent.
 - Keep original typed values, units and qualifiers on the same statement. Follow
   [source rules](sources.md) for private membership, saved filters and geographic windows.
 

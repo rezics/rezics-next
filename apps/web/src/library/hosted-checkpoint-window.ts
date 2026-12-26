@@ -22,6 +22,7 @@ const withdrawn: HostedCheckpointWindowSnapshot = {
   previous: false,
   first: false,
 };
+const signedOut: HostedCheckpointWindowSnapshot = { ...withdrawn, result: { state: 'signed-out' }, busy: false };
 
 /** A single private replacement page, eight accepted predecessors and one in-flight native read. */
 export class HostedCheckpointWindow {
@@ -32,6 +33,7 @@ export class HostedCheckpointWindow {
   private movement: Movement = { cursor: null, direction: 'first' };
   private listeners = new Set<() => void>();
   private stopObserver: (() => void) | undefined;
+  private pendingReplacement: (() => void) | undefined;
   private request: AbortController | undefined;
   private active = false;
   private episode = 0;
@@ -40,6 +42,7 @@ export class HostedCheckpointWindow {
     private readonly observer: RecoveryObserver,
     private readonly locale: Locale,
     private readonly read: HostedCheckpointRead,
+    private readonly publish: (notify: () => void) => void,
   ) {
     this.owner = observer.read();
   }
@@ -56,10 +59,11 @@ export class HostedCheckpointWindow {
   };
 
   start(page?: CheckpointReturnPage) {
+    const initial = this.observer.read();
+    this.stopObserver = this.observer.subscribe(this.observe);
     this.active = true;
     this.owner = this.observer.read();
-    this.stopObserver = this.observer.subscribe(this.observe);
-    this.reset(page);
+    this.open(this.owner.identity === initial.identity ? page : undefined);
     return () => this.dispose();
   }
 
@@ -69,19 +73,37 @@ export class HostedCheckpointWindow {
 
   private observe = () => {
     const owner = this.observer.read();
-    if (owner.identity === this.owner.identity) return;
+    if (!this.active || owner.identity === this.owner.identity) return;
     this.owner = owner;
-    this.reset();
+    // A sibling can create its viewer query during render. Withdraw the old page immediately
+    // and let the shared observer publish one replacement for the latest reader.
+    this.withdraw(owner.subject ? withdrawn : signedOut);
+    if (this.pendingReplacement || !this.active) return;
+    const replace = () => {
+      // A cleanup and remount can reuse this window before the queue drains.
+      if (this.pendingReplacement !== replace) return;
+      this.pendingReplacement = undefined;
+      this.owner = this.observer.read();
+      this.open();
+    };
+    this.pendingReplacement = replace;
+    this.publish(replace);
   };
 
-  private reset(page?: CheckpointReturnPage) {
-    this.request?.abort();
+  private withdraw(snapshot: HostedCheckpointWindowSnapshot) {
     this.episode += 1;
+    this.snapshot = snapshot;
     this.path = [];
     this.accepted = null;
     this.movement = { cursor: null, direction: 'first' };
+    const request = this.request;
+    this.request = undefined;
+    request?.abort();
+  }
+
+  private open(page?: CheckpointReturnPage) {
     if (!this.owner.subject) {
-      this.snapshot = { result: { state: 'signed-out' }, busy: false, cursor: null, previous: false, first: false };
+      this.snapshot = signedOut;
       this.emit();
       return;
     }
@@ -113,6 +135,7 @@ export class HostedCheckpointWindow {
       first: movement.cursor !== null,
     };
     this.emit();
+    if (!this.current(owner, episode) || request.signal.aborted) return;
     let result: HostedCheckpointResult;
     try {
       result = await this.read(
@@ -185,14 +208,10 @@ export class HostedCheckpointWindow {
   }
   dispose() {
     this.active = false;
-    this.episode += 1;
+    this.pendingReplacement = undefined;
     this.stopObserver?.();
     this.stopObserver = undefined;
-    this.request?.abort();
-    this.request = undefined;
-    this.path = [];
-    this.accepted = null;
-    this.snapshot = withdrawn;
+    this.withdraw(withdrawn);
     this.emit();
   }
 }
