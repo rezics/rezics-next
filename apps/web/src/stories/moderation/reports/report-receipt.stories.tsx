@@ -10,6 +10,7 @@ import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory } from '../../page';
 import { prepareReportReads, reporterStatusViewports, submittedReport } from './fixtures';
+import { ruleRef, rulesPath, rulesRevision } from './rule';
 
 // Fixture-derived long references exercise the page presenter without claiming a native report receipt.
 const longId = (value: string) => `${value}-${value}-${value}`;
@@ -35,12 +36,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const receiptId = '01a17a3b-0884-721b-91ef-d7ffd7bb58f3';
-function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
+function prepareReceipt(targetAvailability: 'available' | 'unavailable', rule?: 'readable' | 'unavailable') {
   return prepareReportReads((url) => {
+    if (url.pathname === rulesPath && rule === 'readable') return rulesRevision;
     if (url.pathname !== `/v1/reports/${receiptId}` || url.searchParams.get('view') !== 'reporter') return;
     return {
       report: {
         ...submittedReport,
+        ...(rule ? { reason: 'realm_rule', ruleRef } : {}),
         id: receiptId,
         evidence: 'Repeated advertising in this discussion.',
         createdAt: '2026-10-27T08:00:00.000Z',
@@ -51,6 +54,30 @@ function prepareReceipt(targetAvailability: 'available' | 'unavailable') {
     };
   });
 }
+
+export const CitedRule: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={submittedReport.reporterId}
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('unavailable', 'readable')}
+    />
+  ),
+};
+
+export const UnavailableRule: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={submittedReport.reporterId}
+      path={`/moderation/reports/${receiptId}`}
+      prepareFixture={prepareReceipt('available', 'unavailable')}
+    />
+  ),
+};
 
 export const SubmittedReport: Story = {
   name: 'Reviewed report · dismissed, post unavailable',

@@ -78,8 +78,9 @@ advised actions. Identify the current revision for a whole takedown. For an exac
 require an explicit scope and identify the selected version beside the editable reason.
 Keep the reported revision ID with the submission references. Withheld content supplies only its state.
 When supplied with image presentations, reported and current documents keep separate sources below their
-respective bodies. The exact case uses the inspection response alone. It links disclosed revisions and current
-content to their independent readers for full media and source details. The recipient sees the decision outcome
+respective bodies. The inspection response supplies both observations. An exact case can separately read a
+[cited rule](#cited-community-rules). It links disclosed revisions and current content to their independent
+readers for full media and source details. The recipient sees the decision outcome
 with the disclosed current target and, before submission, the appeal deadline. Missing context never grants
 an appeal. Keep the full reason available alongside the appeal on desktop. On small screens offer a jump
 to a permitted form and show an existing review before long reasons. A new result stays where the form was.
@@ -242,6 +243,20 @@ The integration command is
 process-tree RSS and cgroup usage every 10 ms, fails at 1,700,000,000 bytes, and applies 60-second isolated-case,
 120-second file, 480-second combined-suite and 600-second overall deadlines. Integration owns running it with the
 same-process moderation suites; the command and guard contract do not establish an executed acceptance result.
+
+## Cited community rules
+
+A `realm_rule` report on a Post or Thread keeps its [submitted rule reference](report-rule.ts) separate from
+the reported revision. History and queue details preserve the rules Post, its revision and the heading block ID.
+Staff assignments show the reason and link to the case. Lists and related-case lookups make no rule reads.
+
+Only after checking the exact report and its owner or moderation scope, the receipt and case readers can make
+one private, uncached revision GET with the same credential. They match the published Post, revision and
+[section ID](../../../../packages/document/src/realm-rules.ts) in the original Text document, bounded to 64 KiB.
+The title, ordinal and plain wording of that section accompany the reason. The link opens the exact revision
+in a separate tab. Reordering or adopting a newer version cannot redirect the citation. A missing ID, unavailable
+source or expired three-second read leaves the report intact with an unavailable notice and no rules link.
+A moderator can still inspect a retained report after reporter erasure removes the citation.
 
 ## Own reporter inventory
 
