@@ -38,6 +38,7 @@ function guest(source: GamebookSource, storage: StoragePort | undefined, key: st
       if (current) ({ revision, route } = current);
       else {
         // An empty or quota-restricted tab may support reads but reject the very first write.
+        if (anchorKey) storage.removeItem(anchorKey);
         storage.setItem(key, JSON.stringify({ revision, route }));
       }
     } catch {

@@ -1,5 +1,7 @@
+import type { Locale } from '../paraglide/runtime';
+import { savedEditions, type SavesTransport } from './saved-editions';
 import type { BookLanguagePreference } from '../books/reader/languages';
-import { isSavePage } from '@rezics/narrata';
+import { isSavePage, isSaveReceipt } from '@rezics/narrata';
 import * as v from 'valibot';
 import {
   chapterProgram,
@@ -13,19 +15,18 @@ import {
 } from './contract';
 
 export type Viewer = { subject: string; csrfToken: string };
-export function narrataReaderClient(
-  { catalogueId, release, locale }: ReaderScope,
-  viewer: Viewer | undefined,
-  signal: AbortSignal,
-): GamebookSource {
-  const base = narrataApiPrefix + catalogueId + '/' + release + '/';
-  async function request(
+function storyAnchor(subject: string, catalogueId: string, releaseId: string) {
+  return ['rezics.story', subject, catalogueId, releaseId].join('/');
+}
+function transport(base: string, locale: Locale, viewer: Viewer | undefined, signal: AbortSignal) {
+  return async function request(
     action: string,
     params: Record<string, string>,
     command?: SaveRequest,
     reading = signal,
   ): Promise<unknown> {
-    if (!viewer && (action === 'progress' || action === 'hints')) throw new ReaderFailure('denied');
+    if (!viewer && (action === 'progress' || action === 'hints' || action === 'saves' || command))
+      throw new ReaderFailure('denied');
     try {
       const response = await fetch(base + action + '?' + new URLSearchParams({ locale, ...params }), {
         method: command ? 'PUT' : 'GET',
@@ -52,7 +53,41 @@ export function narrataReaderClient(
       if (error instanceof ReaderFailure) throw error;
       throw new ReaderFailure(command ? 'uncertain' : 'unavailable');
     }
-  }
+  };
+}
+export function savedStories(viewer: Viewer, locale: Locale, preview: boolean): SavesTransport {
+  return {
+    async list(before, signal) {
+      const request = transport(narrataApiPrefix, locale, viewer, signal);
+      return v.parse(
+        savedEditions,
+        await request('saves', { ...(before && { before }), ...(preview && { preview: '1' }) }),
+      );
+    },
+    async erase({ catalogueId, releaseId, generation, revision }, key, signal) {
+      const request = transport(narrataApiPrefix + catalogueId + '/' + releaseId + '/', locale, viewer, signal);
+      const result = await request(
+        'erase',
+        {},
+        { key, input: { generation, expectedRevision: revision, change: { kind: 'erase' } } },
+      );
+      if (!isSaveReceipt(result) || result.revision !== 0 || result.generation <= generation)
+        throw new ReaderFailure('uncertain');
+      try {
+        window.localStorage.removeItem(storyAnchor(viewer.subject, catalogueId, releaseId));
+      } catch {
+        // An unavailable local reading anchor cannot match the new generation.
+      }
+    },
+  };
+}
+export function narrataReaderClient(
+  { catalogueId, release, locale }: ReaderScope,
+  viewer: Viewer | undefined,
+  signal: AbortSignal,
+): GamebookSource {
+  const base = narrataApiPrefix + catalogueId + '/' + release + '/';
+  const request = transport(base, locale, viewer, signal);
   async function load(action: 'chapter' | 'program', occurrence: string, preference?: BookLanguagePreference) {
     const data = await request(action, {
       occurrence,
@@ -68,7 +103,7 @@ export function narrataReaderClient(
     return data;
   }
   return {
-    anchorKey: ['rezics.story', viewer?.subject ?? 'trial', catalogueId, release].join('/'),
+    anchorKey: storyAnchor(viewer?.subject ?? 'trial', catalogueId, release),
     async chapter(occurrence, preference) {
       return v.parse(chapterData, await load('chapter', occurrence, preference));
     },

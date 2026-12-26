@@ -7,6 +7,7 @@ import { sessionQueryKey } from '../../session/browser-state';
 import { ContinueSection, useContinueRefresh, type ContinueWindowAction } from '../../library/continue';
 import { readContinueEntries } from '../../library/continue-read';
 import { HostedCheckpointBooks } from '../../library/hosted-checkpoint-books';
+import { InteractiveReading } from '../../library/interactive-reading';
 import { hostedBookHref } from '../../books/reader/address';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import { SectionHeading } from '../../library/section-heading';
@@ -323,6 +324,7 @@ function ContinuePage() {
         />
       </header>
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
+      <InteractiveReading locale={locale} />
       <div className="border-t pt-4">
         {progressAvailable ? (
           <ContentSectionTitleLink

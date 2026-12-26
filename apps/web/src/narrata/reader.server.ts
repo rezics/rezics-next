@@ -10,6 +10,8 @@ import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { languageCursor, narrataApiPrefix, saveRequest, ReaderFailure } from './contract';
 import { nativeNarrataContent } from './native-content.server';
+import { earlierSaves } from './saved-editions';
+import { describeSaves } from './saved-editions.server';
 
 const headers = {
   'cache-control': 'private, no-store',
@@ -33,20 +35,23 @@ export async function narrataReaderResponse(request: Request, env: Partial<Sessi
 async function read(request: Request, env: Partial<SessionEnv>) {
   const url = new URL(request.url);
   const parts = url.pathname.slice(narrataApiPrefix.length).split('/');
-  const [catalogueId = '', release = '', action = ''] = parts;
+  const [catalogueId = '', release = ''] = parts;
+  const listing = parts.length === 1 && catalogueId === 'saves';
+  const action = listing ? 'list' : (parts[2] ?? '');
   const locale = url.searchParams.get('locale');
   if (
     !url.pathname.startsWith(narrataApiPrefix) ||
-    parts.length !== 3 ||
-    !v.is(hostedId, catalogueId) ||
-    !v.is(hostedId, release) ||
     !locale ||
     !isLocale(locale) ||
-    !['chapter', 'program', 'languages', 'progress', 'hints'].includes(action)
+    (!listing &&
+      (parts.length !== 3 ||
+        !v.is(hostedId, catalogueId) ||
+        !v.is(hostedId, release) ||
+        !['chapter', 'program', 'languages', 'progress', 'hints', 'erase'].includes(action)))
   )
     return refused(404);
-  const write = action === 'progress' && request.method === 'PUT';
-  if (!write && request.method !== 'GET') return refused(405);
+  const write = (action === 'progress' || action === 'erase') && request.method === 'PUT';
+  if (!write && (request.method !== 'GET' || action === 'erase')) return refused(405);
   if (
     write &&
     (request.headers.get('origin') !== url.origin ||
@@ -59,12 +64,44 @@ async function read(request: Request, env: Partial<SessionEnv>) {
   const authorization = viewerCredential(request);
   if (
     (accountId ?? null) !== request.headers.get('x-rezics-reader') ||
-    ((action === 'progress' || action === 'hints') && (!accountId || !authorization))
+    ((listing || action === 'progress' || action === 'hints' || action === 'erase') && (!accountId || !authorization))
   )
     return refused(401);
   if (!hasKernelOrigin()) return refused(503);
   const client = kernelClient(locale, authorization ?? undefined);
   const api = createHostedCatalogueApi(client, authorization, request.signal);
+  const fetch = { signal: request.signal, cache: 'no-store', redirect: 'error' } as const;
+  if (listing) {
+    if (!accountId) return refused(401);
+    const before = url.searchParams.get('before');
+    const preview = url.searchParams.get('preview') === '1';
+    if (before !== null && (preview || !v.is(earlierSaves, before))) return refused(400);
+    const result = await client.accounts({ accountId }).gamebooks.get({ query: before ? { before } : {}, fetch });
+    if (result.status !== 200) return failure(result.status);
+    return json(await describeSaves(api, result.data, preview));
+  }
+  // Even after withdrawal the reader can erase their own private edition. This path discloses no publication.
+  if (action === 'erase') {
+    if (!accountId) return refused(401);
+    let raw: unknown;
+    try {
+      raw = rawJson(await boundedBytes(request, 1024));
+    } catch (error) {
+      return refused(error instanceof RangeError ? 413 : 400);
+    }
+    const command = v.safeParse(saveRequest, raw);
+    if (!command.success || command.output.input.change.kind !== 'erase') return refused(400);
+    const { input, key } = command.output;
+    const result = await client
+      .accounts({ accountId })
+      .gamebooks({ catalogueId })
+      .saves({ releaseId: release })
+      .put(input, { headers: { 'idempotency-key': JSON.stringify(key) }, fetch });
+    if (result.status !== 200) return failure(result.status);
+    if (!isSaveReceipt(result.data) || result.data.revision !== 0 || result.data.generation <= input.generation)
+      return refused(502);
+    return json(result.data);
+  }
   const read = await api.catalogue(catalogueId, { kind: 'publication', revisionId: release });
   if (read.state !== 'ready') return refused(read.state === 'unavailable' || read.state === 'changed' ? 503 : 404);
   const publication = read.value;
@@ -80,7 +117,6 @@ async function read(request: Request, env: Partial<SessionEnv>) {
   if (action === 'progress' || action === 'hints') {
     if (!accountId) return refused(401);
     const target = client.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId: release });
-    const fetch = { signal: request.signal, cache: 'no-store', redirect: 'error' } as const;
     if (action === 'hints') {
       const keys = url.searchParams.get('keys');
       const generation = url.searchParams.get('generation');

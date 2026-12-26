@@ -330,7 +330,12 @@ export class GamebookSession {
 
   private async commit(origin: Reading | UnavailableStep, change: SaveRequest['input']['change'], retry?: SaveRequest) {
     const { generation, revision } = origin.timeline.page;
-    const prior = this.state.reading ? { reading: this.state.reading } : { unavailableStep: origin as UnavailableStep };
+    const prior =
+      'chapter' in origin
+        ? { reading: origin }
+        : this.state.reading
+          ? { reading: this.state.reading }
+          : { unavailableStep: origin };
     this.show({ ...prior, busy: 'saving' });
     let acknowledged = false;
     try {

@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { narrataPlayHref } from './book';
+import { narrataPlayHref, storySavesHref } from './book';
 import { storyAccountCopy } from './account-copy';
 import { useReading } from './browser-session';
 import { narrataReaderCopy } from './reader-copy';
@@ -52,6 +52,11 @@ export function Recovery({ session, onSaved }: { session: GamebookSession; onSav
         !(problem === 'limit' && session.source.trial === 'tab') && (
           <span className="basis-full text-destructive">{copy[problem]}</span>
         )
+      )}
+      {problem === 'limit' && !session.source.trial && (
+        <a href={storySavesHref(session.scope.locale)} className="ui-control text-destination hover:underline">
+          {account.manage}
+        </a>
       )}
       {conflict && reading && (
         <>
