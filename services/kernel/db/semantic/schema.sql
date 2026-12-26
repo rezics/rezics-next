@@ -18158,6 +18158,13 @@ CREATE INDEX acceptance_current_rejected ON semantic.acceptance_current USING bt
 
 
 --
+-- Name: acceptance_current_slot_revision; Type: INDEX; Schema: semantic; Owner: -
+--
+
+CREATE INDEX acceptance_current_slot_revision ON semantic.acceptance_current USING btree (route, subject_id, context_id, slot_id, revision DESC);
+
+
+--
 -- Name: acceptance_erasure_key; Type: INDEX; Schema: semantic; Owner: -
 --
 
