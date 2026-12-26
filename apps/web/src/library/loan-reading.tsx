@@ -1,4 +1,6 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { ResourceIdentifier } from '../resource-identifier';
+import { LibraryDisclosureSummary } from './disclosure-summary';
+import { identityPeers } from './identity-peers';
 import type { CopyItem } from './copies-read';
 import { HoldingDetails } from './loan-holding';
 import { displayLibraryTitle } from './title';
@@ -47,41 +49,60 @@ export function loanCopyTitle(item: LoanItem): { text: string; lang?: string | n
   return { text: m.library_subject_unavailable() };
 }
 
-/** A copy can have several loans over time. Keep the identifiers together even without a work title. */
+/** Copy labels and the original loan remain available in review, even when the work is gone. */
 export function LoanReferences({ loan, id }: { loan: Loan; id?: string | undefined }) {
   return (
-    <div id={id} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground wrap-anywhere">
-      <p className="min-w-0">
-        {m.library_loans_copy_id()}:{' '}
-        <bdi className="font-mono" dir="ltr">
-          {loan.copyId}
-        </bdi>
-      </p>
-      <p className="min-w-0">
-        {m.rwcopyreceipt_loan_id()}:{' '}
-        <bdi className="font-mono" dir="ltr">
-          {loan.id}
-        </bdi>
-      </p>
-    </div>
+    <details id={id} className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
+      <LibraryDisclosureSummary>{m.library_copy_compare_identifiers()}</LibraryDisclosureSummary>
+      <dl className="grid gap-1">
+        <div>
+          <dt>{m.library_loans_copy_id()}</dt>
+          <dd>
+            <ResourceIdentifier full label={m.library_loans_copy_id()} value={loan.copyId} />
+          </dd>
+        </div>
+        <div>
+          <dt>{m.rwcopyreceipt_loan_id()}</dt>
+          <dd>
+            <ResourceIdentifier full label={m.rwcopyreceipt_loan_id()} value={loan.id} />
+          </dd>
+        </div>
+      </dl>
+    </details>
   );
 }
 
-function CopyReference({ copyId, children }: { copyId: string; children: ReactNode }) {
-  return (
-    <NativeDisclosure
-      className="text-xs text-muted-foreground"
-      label={
-        <>
-          {m.library_loans_copy_id()}{' '}
-          <bdi dir="ltr" className="font-mono">
-            …{copyId.slice(-6)}
-          </bdi>
-        </>
-      }
-    >
-      {children}
-    </NativeDisclosure>
+function loanTitle(item: LoanItem) {
+  const context = item.copy.state === 'available' && item.copy.id === item.loan.copyId ? item.copy.context : undefined;
+  const holding = context?.state === 'available' || context?.state === 'unsupported' ? item.copy.holding : null;
+  const subject = subjectOf(holding?.subject);
+  return {
+    context,
+    holding,
+    subject,
+    title: subject ? displayLibraryTitle(subject.label, getLocale()) : loanCopyTitle(item),
+  };
+}
+
+export function loanPeers(items: readonly LoanItem[]) {
+  return identityPeers(
+    items,
+    (item) => item.loan.id,
+    (item) => {
+      const { title, holding } = loanTitle(item);
+      const { loan } = item;
+      return [
+        title.text,
+        holding?.location,
+        holding?.note,
+        loan.direction,
+        loanCounterparty(loan),
+        loan.startedOn,
+        loan.dueOn,
+        loan.returnedOn,
+        loan.voidedOn,
+      ];
+    },
   );
 }
 
@@ -101,19 +122,7 @@ export function SelectedCopyIdentity({ copy, loan, id }: { copy: CopyItem; loan?
           <bdi lang={title?.lang ?? undefined}>{title?.text ?? m.library_subject_unavailable()}</bdi>
         </p>
         <HoldingDetails holding={copy} />
-        <CopyReference copyId={copy.id}>
-          {loan ? (
-            <LoanReferences loan={loan} />
-          ) : (
-            <p>
-              {m.library_loans_copy_id()}{' '}
-              <bdi dir="ltr" className="font-mono">
-                {copy.id}
-              </bdi>{' '}
-              · {m.library_loans_copy_revision()} {copy.revision}
-            </p>
-          )}
-        </CopyReference>
+        {loan && <LoanReferences loan={loan} />}
       </div>
     </div>
   );
@@ -124,18 +133,22 @@ export function LoanIdentity({
   item,
   id,
   reviewed,
+  exact,
   confirmation,
   receiptId,
+  peers,
   children,
 }: {
   item: LoanItem;
   id?: string;
   reviewed?: boolean;
+  exact?: boolean;
   confirmation?: boolean;
   receiptId?: string;
+  peers?: readonly string[] | undefined;
   children?: ReactNode;
 }) {
-  const context = item.copy.state === 'available' && item.copy.id === item.loan.copyId ? item.copy.context : undefined;
+  const { context, holding, subject, title } = loanTitle(item);
   const locale = getLocale();
   const facts =
     context?.state === 'available' || context?.state === 'unsupported'
@@ -148,13 +161,10 @@ export function LoanIdentity({
       : [];
   const Title = confirmation ? 'p' : 'h2';
   const work = context?.state === 'available' ? context.work[0] : null;
-  const holding = context?.state === 'available' || context?.state === 'unsupported' ? item.copy.holding : null;
-  const subject = subjectOf(holding?.subject);
-  const title = subject ? displayLibraryTitle(subject.label, locale) : loanCopyTitle(item);
   const target = subject ?? work;
   const heading = <bdi>{title.text}</bdi>;
   return (
-    <div id={id} className="flex min-w-0 items-start gap-3 [overflow-wrap:anywhere]">
+    <div id={receiptId ?? id} className="flex min-w-0 items-start gap-3 [overflow-wrap:anywhere]">
       {subject && (
         <div className="w-16 shrink-0 sm:w-20">
           <SubjectCover subject={subject} ratio={rowRatio([subject])} size="fill" />
@@ -176,6 +186,12 @@ export function LoanIdentity({
                 </a>
               ) : (
                 heading
+              )}
+              {peers && (
+                <>
+                  {' '}
+                  <ResourceIdentifier value={item.loan.id} peers={peers} label={m.rwcopyreceipt_loan_id()} />
+                </>
               )}
             </Title>
             {context?.state === 'available' &&
@@ -216,13 +232,7 @@ export function LoanIdentity({
             {holding.location && <p className="line-clamp-1 text-muted-foreground">{holding.location}</p>}
           </div>
         )}
-        {target ? (
-          <CopyReference copyId={item.loan.copyId}>
-            <LoanReferences id={receiptId} loan={item.loan} />
-          </CopyReference>
-        ) : (
-          <LoanReferences id={receiptId} loan={item.loan} />
-        )}
+        {(confirmation || exact) && <LoanReferences loan={item.loan} />}
       </div>
     </div>
   );

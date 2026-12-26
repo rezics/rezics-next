@@ -146,8 +146,7 @@ export const RecoverLaterMatch = {
   play: async ({ canvasElement }) => {
     const { canvas, popup, heading, results } = await chooseWinter(canvasElement);
     await waitFor(() => expect(heading).toHaveFocus());
-    await userEvent.click(results.getByRole('button', { name: m.library_selection_show_ids() }));
-    await expect(results.getByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
+    await expect(results.getByText(first.note)).toBeVisible();
     await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
     await expect(heading).toHaveFocus();
     await expect(await results.findByText(m.rwappdetails_sparse())).toBeVisible();
@@ -162,7 +161,7 @@ export const RecoverLaterMatch = {
       await expect(link).toHaveAttribute('referrerpolicy', 'no-referrer');
     }
     const locate = results.getByRole('button', { name: m.rwappdetails_find() });
-    await expect(locate).toHaveAccessibleDescription(m.rwappdetails_occurrence({ id: second.id }));
+    await expect(locate).toHaveAccessibleDescription(expect.stringContaining(second.note));
     await expect(results.getByText(m.library_collection_return_missing_occurrence())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.rwappdetails_back() })).toBeNull();
     locate.focus();
@@ -177,16 +176,16 @@ export const RecoverLaterMatch = {
     await userEvent.click(results.getByRole('button', { name: m.library_next_page() }));
     await expect(await results.findByText(m.subject_connections_page_status({ page: 3 }))).toBeVisible();
     await userEvent.click(results.getByRole('button', { name: m.library_collections_first_page() }));
-    await expect(await results.findByText(m.rwappdetails_occurrence({ id: first.id }))).toBeVisible();
+    await expect(await results.findByText(first.note)).toBeVisible();
     await userEvent.click(results.getByRole('button', { name: m.rwappdetails_filter() }));
     const picker = await popup.findByRole('combobox', { name: m.library_collection_find_subject() });
     await userEvent.clear(picker);
     await userEvent.type(picker, 'Wint');
     const replacement = await popup.findByRole('option', { name: /Winter.*2020/ });
-    await expect(results.getByText(m.rwappdetails_occurrence({ id: first.id }))).toBeInTheDocument();
+    await expect(results.getByText(first.note)).toBeInTheDocument();
     await userEvent.click(replacement);
     await expect(await canvas.findByText(m.collection_application_empty())).toBeVisible();
-    await expect(canvas.queryByText(m.rwappdetails_occurrence({ id: first.id }))).toBeNull();
+    await expect(results.queryByText(first.note)).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.collection_application_filter() })).toHaveFocus());
   },
