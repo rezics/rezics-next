@@ -1,3 +1,4 @@
+import { AuthIdentifier } from './auth-identifier';
 import { directoryAppTarget, type DirectoryApp } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -158,6 +159,7 @@ function DirectoryResults({
                   key={app.app_id}
                   app={app}
                   locale={locale}
+                  peers={current.apps.map((row) => row.app_id)}
                   ambiguous={current.apps.some(
                     (other) =>
                       other !== app &&
@@ -200,7 +202,17 @@ function DirectoryResults({
   );
 }
 
-function AppListing({ app, locale, ambiguous }: { app: DirectoryApp; locale: Locale; ambiguous: boolean }) {
+function AppListing({
+  app,
+  locale,
+  ambiguous,
+  peers,
+}: {
+  peers: string[];
+  app: DirectoryApp;
+  locale: Locale;
+  ambiguous: boolean;
+}) {
   const t = appDirectoryMessages(locale);
   const host = new URL(app.homepage).host;
   const context = (
@@ -242,14 +254,7 @@ function AppListing({ app, locale, ambiguous }: { app: DirectoryApp; locale: Loc
           {host}
         </bdi>
         <AppPublisher organization={app.organization} locale={locale} />
-        {ambiguous ? (
-          <p className="text-xs text-muted-foreground">
-            {developerMessages(locale).appId}{' '}
-            <code dir="ltr" className="select-all">
-              {app.app_id}
-            </code>
-          </p>
-        ) : null}
+        {ambiguous ? <AuthIdentifier value={app.app_id} label={developerMessages(locale).appId} peers={peers} /> : null}
       </ItemContent>
       <div className="flex flex-wrap gap-x-4 lg:justify-end">
         {(['homepage', 'privacy', 'support'] as const).map((key) => (

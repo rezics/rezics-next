@@ -317,7 +317,6 @@
   "auth_failure_unavailable": "サインインとアカウント復旧を現在利用できません。しばらくしてから再度お試しください。",
   "auth_form_email_invalid": "有効なメールアドレスを入力してください。",
   "auth_form_required": "この項目は必須です。",
-  "auth_home_account_id": "技術用アカウント ID を表示",
   "auth_home_accounts_group": "組織と自動化アカウント",
   "auth_home_apps_group": "デバイスとアプリ",
   "auth_home_automated": "自動化アカウントの作成を確認",

@@ -317,7 +317,6 @@
   "auth_failure_unavailable": "Anmeldung und Kontowiederherstellung sind vorübergehend nicht verfügbar. Bitte versuche es später erneut.",
   "auth_form_email_invalid": "Gib eine gültige E-Mail-Adresse ein.",
   "auth_form_required": "Dieses Feld ist erforderlich.",
-  "auth_home_account_id": "Technische Konto-ID anzeigen",
   "auth_home_accounts_group": "Organisationen und automatisierte Konten",
   "auth_home_apps_group": "Geräte und Apps",
   "auth_home_automated": "Erstellung eines automatisierten Kontos prüfen",

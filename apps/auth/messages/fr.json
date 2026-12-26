@@ -317,7 +317,6 @@
   "auth_failure_unavailable": "La connexion et la récupération du compte sont temporairement indisponibles. Réessayez plus tard.",
   "auth_form_email_invalid": "Saisissez une adresse e-mail valide.",
   "auth_form_required": "Ce champ est obligatoire.",
-  "auth_home_account_id": "Afficher l’identifiant technique du compte",
   "auth_home_accounts_group": "Organisations et comptes automatisés",
   "auth_home_apps_group": "Appareils et applications",
   "auth_home_automated": "Vérifier la création d’un compte automatisé",

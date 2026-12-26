@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
 import { AuthIdentifier } from './auth-identifier';
@@ -75,4 +76,13 @@ export function PrivateAccount({
 
 export function AccountIdentifier({ accountId, peers }: { accountId: string; peers?: readonly string[] | undefined }) {
   return <AuthIdentifier value={accountId} peers={peers} label={m.auth_opening_account_id()} />;
+}
+
+export function AccountDisclosure({ accountId }: { accountId: string }) {
+  return (
+    <details key={accountId} className="min-w-0 text-sm text-muted-foreground wrap-anywhere">
+      <NativeDisclosureSummary className="auth-disclosure">{m.auth_account_identity_details()}</NativeDisclosureSummary>
+      <AuthIdentifier full value={accountId} label={m.auth_opening_account_id()} />
+    </details>
+  );
 }

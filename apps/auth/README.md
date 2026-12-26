@@ -924,8 +924,9 @@ reads offer Reload, ended sessions offer sign-in, and return never replays a cre
 
 Owned applications use the existing bounded native clients inventory, independently of granted consents.
 The owned-app section links to `/developers` outside the deletion preflight.
-Each row shows its exact client identifier, admitted public name or localized unnamed fallback, and native
-enabled/disabled state. Local details show all returned configured scope tokens with the existing permission
+Each row shows the admitted public name or localized unnamed fallback and native enabled/disabled state.
+Duplicate or missing names include a distinct short reference. Local details show the exact copyable client
+identifier and all returned configured scope tokens with the existing permission
 presentation, including unknown-token wording. These capabilities and ownership are not consent to act as the
 viewer or a current native permission decision. Disabled does not assert consent removal, completed erasure or
 cancellation. An empty scope list describes only that returned row.

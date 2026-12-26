@@ -1,3 +1,4 @@
+import { AuthIdentifier } from '../auth-identifier';
 import { SignInIdentity } from '../sign-in-identity';
 import { createFileRoute, useBlocker, useLocation, useRouter } from '@tanstack/react-router';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
@@ -514,9 +515,7 @@ function StepUpForm({
         {organizationId ? (
           <AuthNotice className="mt-4">
             <p>{m.auth_step_up_organization_apps()}</p>
-            <code dir="ltr" className="select-all">
-              {organizationId}
-            </code>
+            <AuthIdentifier value={organizationId} label={m.auth_members_organization_id()} />
           </AuthNotice>
         ) : null}
         {returning ? (

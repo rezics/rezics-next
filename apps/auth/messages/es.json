@@ -317,7 +317,6 @@
   "auth_failure_unavailable": "El inicio de sesión y la recuperación de la cuenta no están disponibles temporalmente. Vuelve a intentarlo más tarde.",
   "auth_form_email_invalid": "Introduce una dirección de correo electrónico válida.",
   "auth_form_required": "Este campo es obligatorio.",
-  "auth_home_account_id": "Mostrar el ID técnico de la cuenta",
   "auth_home_accounts_group": "Organizaciones y cuentas automatizadas",
   "auth_home_apps_group": "Dispositivos y aplicaciones",
   "auth_home_automated": "Revisar la creación de una cuenta automatizada",

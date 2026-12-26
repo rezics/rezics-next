@@ -317,7 +317,6 @@
   "auth_failure_unavailable": "Sign-in and recovery are temporarily unavailable. Please try again later.",
   "auth_form_email_invalid": "Enter a valid email address.",
   "auth_form_required": "This field is required.",
-  "auth_home_account_id": "Show technical account ID",
   "auth_home_accounts_group": "Organizations and automated accounts",
   "auth_home_apps_group": "Devices and apps",
   "auth_home_automated": "Review automated-account creation",
