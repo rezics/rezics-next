@@ -48546,6 +48546,46 @@
                                         {
                                           "additionalProperties": false,
                                           "properties": {
+                                            "kind": {
+                                              "const": "fact",
+                                              "type": "string"
+                                            },
+                                            "property": {
+                                              "maxLength": 256,
+                                              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                              "type": "string"
+                                            },
+                                            "release": {
+                                              "pattern": "^sha256:[0-9a-f]{64}$",
+                                              "type": "string"
+                                            },
+                                            "revision": {
+                                              "maximum": 2147483647,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "statementId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            },
+                                            "subjectId": {
+                                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "subjectId",
+                                            "property",
+                                            "statementId",
+                                            "revision",
+                                            "release"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
                                             "documentId": {
                                               "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                               "type": "string"
@@ -49837,6 +49877,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -50488,6 +50568,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -50757,6 +50877,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -51131,6 +51291,46 @@
                                 "required": [
                                   "kind",
                                   "subjectId"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "fact",
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "maxLength": 256,
+                                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                    "type": "string"
+                                  },
+                                  "release": {
+                                    "pattern": "^sha256:[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "statementId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "subjectId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "subjectId",
+                                  "property",
+                                  "statementId",
+                                  "revision",
+                                  "release"
                                 ],
                                 "type": "object"
                               },
@@ -51948,6 +52148,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -148147,6 +148387,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -148512,6 +148792,46 @@
                                 "required": [
                                   "kind",
                                   "subjectId"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "kind": {
+                                    "const": "fact",
+                                    "type": "string"
+                                  },
+                                  "property": {
+                                    "maxLength": 256,
+                                    "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                    "type": "string"
+                                  },
+                                  "release": {
+                                    "pattern": "^sha256:[0-9a-f]{64}$",
+                                    "type": "string"
+                                  },
+                                  "revision": {
+                                    "maximum": 2147483647,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  },
+                                  "statementId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  "subjectId": {
+                                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "subjectId",
+                                  "property",
+                                  "statementId",
+                                  "revision",
+                                  "release"
                                 ],
                                 "type": "object"
                               },
@@ -149059,6 +149379,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },
@@ -150152,6 +150512,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -150439,6 +150839,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },
@@ -150872,6 +151312,46 @@
                                   {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
                                       "documentId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -151141,6 +151621,46 @@
                                     "required": [
                                       "kind",
                                       "subjectId"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "kind": {
+                                        "const": "fact",
+                                        "type": "string"
+                                      },
+                                      "property": {
+                                        "maxLength": 256,
+                                        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                        "type": "string"
+                                      },
+                                      "release": {
+                                        "pattern": "^sha256:[0-9a-f]{64}$",
+                                        "type": "string"
+                                      },
+                                      "revision": {
+                                        "maximum": 2147483647,
+                                        "minimum": 1,
+                                        "type": "integer"
+                                      },
+                                      "statementId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      },
+                                      "subjectId": {
+                                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "subjectId",
+                                      "property",
+                                      "statementId",
+                                      "revision",
+                                      "release"
                                     ],
                                     "type": "object"
                                   },
@@ -151626,6 +152146,46 @@
                               "required": [
                                 "kind",
                                 "subjectId"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "kind": {
+                                  "const": "fact",
+                                  "type": "string"
+                                },
+                                "property": {
+                                  "maxLength": 256,
+                                  "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*:[a-zA-Z0-9_.-]+$",
+                                  "type": "string"
+                                },
+                                "release": {
+                                  "pattern": "^sha256:[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                "statementId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                "subjectId": {
+                                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "subjectId",
+                                "property",
+                                "statementId",
+                                "revision",
+                                "release"
                               ],
                               "type": "object"
                             },

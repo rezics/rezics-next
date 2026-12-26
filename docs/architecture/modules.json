@@ -917,6 +917,7 @@
         "services/kernel/src/semantic/eligibility.ts",
         "services/kernel/src/semantic/merges.ts",
         "services/kernel/src/semantic/references.ts",
+        "services/kernel/src/semantic/fact-reference.ts",
         "services/kernel/src/semantic/subject.ts",
         "services/kernel/src/semantic/subject-community-quotations.ts",
         "services/kernel/src/semantic/summaries.ts",
