@@ -14,6 +14,8 @@ import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
+import { bangumiResponses } from './list-import-bangumi-http.ts';
+import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
 import { bangumiReviewActions, createBangumiImport } from './list-import-bangumi.ts';
 import {
   BANGUMI_LIMITS,
@@ -67,7 +69,6 @@ const scoreSelection = t.Union([
 function headers() {
   return memoizedValue(headers, () => t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }));
 }
-const result = <T>() => t.Unsafe<T>(t.Any());
 function failures() {
   return memoizedValue(failures, () => ({
     400: problemSchema('invalid_request'),
@@ -146,7 +147,9 @@ export function bangumiImportRoutes(
         params,
         query: t.Object({ after: t.Optional(t.Integer({ minimum: -1, maximum: 99, default: -1 })) }, closed),
         response: {
-          200: result<{ uploadId: string; cancelled: boolean; rows: BangumiRow[]; next: number | null }>(),
+          200: t.Unsafe<{ uploadId: string; cancelled: boolean; rows: BangumiRow[]; next: number | null }>(
+            bangumiResponses.page,
+          ),
           ...failures(),
         },
         detail: detail('library_bangumi.read', false),
@@ -162,7 +165,10 @@ export function bangumiImportRoutes(
         params,
         headers: headers(),
         body: t.Object({ ordinal, target: t.Optional(id), score: t.Optional(scoreSelection) }, closed),
-        response: { 200: result<{ ordinal: number; review: BangumiReview | null }>(), ...failures() },
+        response: {
+          200: t.Unsafe<{ ordinal: number; review: BangumiReview | null }>(bangumiResponses.review),
+          ...failures(),
+        },
         detail: reviewDetail('library_bangumi.review'),
       },
       ({ actor, params, body, headers, admission, job, set }) => {
@@ -187,7 +193,7 @@ export function bangumiImportRoutes(
         params,
         headers: headers(),
         body: t.Object({ ordinal, sourceReviewToken: id }, closed),
-        response: { 200: result<{ ordinal: number; reviewToken: string }>(), ...failures() },
+        response: { 200: t.Unsafe<{ ordinal: number; reviewToken: string }>(metadataReview), ...failures() },
         detail: {
           ...reviewDetail('library_bangumi.review_metadata'),
           'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes,
@@ -213,7 +219,7 @@ export function bangumiImportRoutes(
       {
         params: metadataParams,
         query: t.Object({ reviewToken: id }, closed),
-        response: { 200: result<Output<'metadata'>>(), ...failures() },
+        response: { 200: t.Unsafe<Output<'metadata'>>(metadataView), ...failures() },
         detail: detail('library_bangumi.read_metadata', false),
       },
       ({ actor, params, query, set }) => {
@@ -237,7 +243,7 @@ export function bangumiImportRoutes(
           },
           closed,
         ),
-        response: { 200: result<Output<'applyMetadata'>>(), ...failures() },
+        response: { 200: t.Unsafe<Output<'applyMetadata'>>(metadataOutcome), ...failures() },
         detail: {
           ...reviewDetail('library_bangumi.apply_metadata'),
           'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes,
@@ -275,7 +281,7 @@ export function bangumiImportRoutes(
           closed,
         ),
         response: {
-          200: result<{ uploadId: string; outcomes: BangumiOutcome[]; remaining: number[] }>(),
+          200: t.Unsafe<{ uploadId: string; outcomes: BangumiOutcome[]; remaining: number[] }>(bangumiResponses.apply),
           ...failures(),
         },
         detail: { ...reviewDetail('library_bangumi.apply'), 'x-body-limit': BANGUMI_LIMITS.applyRequestBytes },
@@ -297,7 +303,7 @@ export function bangumiImportRoutes(
           { after: t.Optional(t.Integer({ minimum: -1, maximum: BANGUMI_LIMITS.rowBytes, default: -1 })) },
           closed,
         ),
-        response: { 200: result<BangumiTagPage>(), ...failures() },
+        response: { 200: t.Unsafe<BangumiTagPage>(bangumiResponses.tags), ...failures() },
         detail: detail('library_bangumi.tags', false),
       },
       ({ actor, params, query, set }) => {
@@ -330,7 +336,10 @@ export function bangumiImportRoutes(
           },
           closed,
         ),
-        response: { 200: result<{ ordinal: number; labels: BangumiLabelState }>(), ...failures() },
+        response: {
+          200: t.Unsafe<{ ordinal: number; labels: BangumiLabelState }>(bangumiResponses.reviewLabels),
+          ...failures(),
+        },
         detail: reviewDetail('library_bangumi.review_labels'),
       },
       ({ actor, params, body, headers, admission, job, set }) => {
@@ -355,7 +364,9 @@ export function bangumiImportRoutes(
         params,
         body: t.Object({ ordinal, reviewToken: id }, closed),
         response: {
-          200: result<{ uploadId: string; ordinal: number; outcomes: BangumiLabelOutcome[]; remaining: number[] }>(),
+          200: t.Unsafe<{ uploadId: string; ordinal: number; outcomes: BangumiLabelOutcome[]; remaining: number[] }>(
+            bangumiResponses.applyLabels,
+          ),
           ...failures(),
         },
         detail: reviewDetail('library_bangumi.apply_labels'),

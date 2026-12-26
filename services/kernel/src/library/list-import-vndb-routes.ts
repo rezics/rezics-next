@@ -13,9 +13,12 @@ import { createVndbImport } from './list-import-vndb.ts';
 import { vndbLabelAdoptionRoutes } from './list-import-vndb-label-routes.ts';
 import { VNDB_LIMITS, VndbInvalid } from './list-import-vndb-parser.ts';
 import { ENTRY_IMPORT_METADATA_LIMITS } from './list-import-entry-metadata.ts';
+import { consumptionDateReview } from './list-import-dates-http.ts';
+import { metadataReview, metadataView, metadataOutcome } from './list-import-metadata-http.ts';
 import { IMPORT_CONSUMPTION_LIMITS } from './import-consumption.ts';
 import {
   vndbApplySchema,
+  vndbDateApplication,
   vndbPageSchema,
   vndbPreviewSchema,
   vndbRemovalSchema,
@@ -241,7 +244,7 @@ export function vndbImportRoutes(
           closed,
         ),
         response: {
-          200: t.Unsafe<Output<'reviewConsumptionDates'>['value']>(t.Any()),
+          200: t.Unsafe<Output<'reviewConsumptionDates'>['value']>(consumptionDateReview),
           ...failures(),
         },
         detail: { ...detail('dates_review'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
@@ -285,7 +288,7 @@ export function vndbImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<Output<'applyConsumptionDates'>>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Output<'applyConsumptionDates'>>(vndbDateApplication), ...failures() },
         detail: { ...detail('dates_apply'), 'x-body-limit': IMPORT_CONSUMPTION_LIMITS.requestBytes },
       },
       ({ actor, params, body, request, admission, job, session, set }) =>
@@ -307,7 +310,7 @@ export function vndbImportRoutes(
         params,
         headers: headers(),
         body: t.Object({ ordinal: ordinal(), sourceReviewToken: uuid }, closed),
-        response: { 200: t.Unsafe<Output<'reviewMetadata'>['value']>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Output<'reviewMetadata'>['value']>(metadataReview), ...failures() },
         detail: { ...detail('review_metadata'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       ({ actor, params, body, headers, admission, job, session, set }) =>
@@ -330,7 +333,7 @@ export function vndbImportRoutes(
       {
         params: metadataParams(),
         query: t.Object({ reviewToken: uuid }, closed),
-        response: { 200: t.Unsafe<Output<'metadata'>>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Output<'metadata'>>(metadataView), ...failures() },
         detail: detail('read_metadata', false),
       },
       ({ actor, params, query, admission, job, set }) =>
@@ -356,7 +359,7 @@ export function vndbImportRoutes(
           },
           closed,
         ),
-        response: { 200: t.Unsafe<Output<'applyMetadata'>>(t.Any()), ...failures() },
+        response: { 200: t.Unsafe<Output<'applyMetadata'>>(metadataOutcome), ...failures() },
         detail: { ...detail('apply_metadata'), 'x-body-limit': ENTRY_IMPORT_METADATA_LIMITS().requestBytes },
       },
       ({ actor, params, body, request, admission, job, session, set }) =>

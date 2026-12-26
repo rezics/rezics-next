@@ -1,3 +1,5 @@
+import { journalRevision, journalWrite, nullableJournalDate } from './progress-journal-schema.ts';
+import { episodeProgressSchema } from './episode-progress-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
@@ -89,16 +91,6 @@ const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
 const nullableString = t.Union([t.String(), t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-const journalRevision = t.Integer({ minimum: 0, maximum: 2_147_483_646 });
-const journalDate = t.Object(
-  {
-    year: t.Integer({ minimum: 1, maximum: 9_999 }),
-    month: t.Optional(t.Integer({ minimum: 1, maximum: 12 })),
-    day: t.Optional(t.Integer({ minimum: 1, maximum: 31 })),
-  },
-  closed,
-);
-const nullableJournalDate = t.Union([journalDate, t.Null()]);
 const assessmentUnits = t.Integer({ minimum: 0, maximum: 20 });
 const journalAssessment = t.Object(
   { meaningRevision: t.Literal(1), units: t.Union([assessmentUnits, t.Null()]) },
@@ -173,10 +165,7 @@ function sessionJournalSchema() {
 function sessionJournalResponse() {
   return memoizedValue(sessionJournalResponse, () => t.Object({ journal: sessionJournalSchema() }, closed));
 }
-const sessionJournalWriteResponse = t.Object(
-  { journal: t.Object({ sessionId: id, revision: journalRevision, changed: t.Boolean() }, closed) },
-  closed,
-);
+const sessionJournalWriteResponse = t.Object({ journal: journalWrite }, closed);
 function sessionJournalPatchBody() {
   return memoizedValue(sessionJournalPatchBody, () =>
     t.Object(
@@ -465,15 +454,6 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
   );
   const recordPath = '/v1/progressSessions/:sessionId/$record';
 
-  const episodeRow = t.Object(
-    {
-      episodeSubjectId: t.Union([id, t.Null()]),
-      completed: t.Union([t.Boolean(), t.Null()]),
-      membership: t.Union([t.Literal('member'), t.Literal('detached'), t.Literal('unavailable')]),
-      ordinal: nullableString,
-    },
-    closed,
-  );
   return app
     .get(
       '/v1/libraryReportedYearSummary',
@@ -569,7 +549,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
           closed,
         ),
         response: {
-          200: t.Object({ revision, episodes: t.Array(episodeRow), next: nullableString }, closed),
+          200: episodeProgressSchema,
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),

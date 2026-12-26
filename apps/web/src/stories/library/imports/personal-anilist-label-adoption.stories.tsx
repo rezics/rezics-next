@@ -21,6 +21,7 @@ const review: AniListLabelReview = {
       key: 'customLists:Private favourites',
       value: 'Private favourites',
       origin: 'customLists',
+      member: true,
       target: { name: 'Private favourites', primary: 0 },
       createKey: 'retained-create',
       assignKey: 'retained-assign',

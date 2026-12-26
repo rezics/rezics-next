@@ -16,49 +16,12 @@ import {
   libraryExportGroups,
   type LibraryExportDependencies,
 } from './library-export.ts';
-import { exportSections } from './library-export-format.ts';
+import { finalManifest, manifestFields } from './library-export-schema.ts';
 
 const closed = { additionalProperties: false } as const;
 const params = t.Object({ id: t.String({ format: 'uuid' }) }, closed);
 const text = t.String();
 const nullable = t.Union([text, t.Null()]);
-const sections = t.Tuple([
-  t.Literal('entries'),
-  t.Literal('labels'),
-  t.Literal('assignments'),
-  t.Literal('sessions'),
-  t.Literal('holdings'),
-  t.Literal('collections'),
-  t.Literal('collectionPins'),
-  t.Literal('bangumiUploads'),
-  t.Literal('bangumiEvidence'),
-  t.Literal('malImports'),
-  t.Literal('units'),
-  t.Literal('history'),
-  t.Literal('occurrences'),
-  t.Literal('malEvidence'),
-  t.Literal('annotations'),
-  t.Literal('provenance'),
-  t.Literal('journals'),
-  t.Literal('vndbUploads'),
-  t.Literal('vndbEvidence'),
-  t.Literal('anilistUploads'),
-  t.Literal('anilistEvidence'),
-  t.Literal('hostedReading'),
-]);
-const manifestFields = {
-  format: t.Literal('https://rezics.com/formats/library-export'),
-  version: t.Literal(1),
-  coverage: t.Literal('private-library-owner-facts-v1'),
-  exportId: text,
-  capturedAt: text,
-  expiresAt: text,
-  privacy: t.Literal('private'),
-  completeness: t.Literal('supported-native-facts'),
-  sections,
-  omissions: t.Record(text, text),
-  fullExport: t.Literal(false),
-};
 const state = t.Union([
   t.Literal('collecting'),
   t.Literal('ready'),
@@ -68,12 +31,6 @@ const state = t.Union([
   t.Literal('limit'),
 ]);
 const statusSchema = t.Object({ ...manifestFields, state, first: nullable }, closed);
-const sectionTotal = t.Object({ rows: t.Integer({ minimum: 0 }), recordBytes: t.Integer({ minimum: 0 }) }, closed);
-function sectionTotals() {
-  return memoizedValue(sectionTotals, () =>
-    t.Object(Object.fromEntries(exportSections.map((section) => [section, sectionTotal])), closed),
-  );
-}
 const year = t.Integer({ minimum: 1, maximum: 9999 });
 const month = t.Integer({ minimum: 1, maximum: 12 });
 const day = t.Integer({ minimum: 1, maximum: 31 });
@@ -275,19 +232,6 @@ function exportRecord() {
     vndbEvidenceRecord,
     anilistEvidenceRecord,
   ]);
-}
-function finalManifest() {
-  return memoizedValue(finalManifest, () =>
-    t.Object(
-      {
-        ...manifestFields,
-        rows: t.Integer({ minimum: 0 }),
-        recordBytes: t.Integer({ minimum: 0 }),
-        sectionTotals: sectionTotals(),
-      },
-      closed,
-    ),
-  );
 }
 function pageSchema() {
   return memoizedValue(pageSchema, () =>
