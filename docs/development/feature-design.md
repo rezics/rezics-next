@@ -78,17 +78,8 @@ Use [list navigation](design/lists.md) for search, sorting, pagination and stale
 
 ## Research and capacity
 
-- For an established interface, survey about twenty mainstream products, including Chinese and international
-  consumer products. Compare navigation, information architecture, terminology, default and user-created objects,
-  filters, actions and empty states. Explain coverage gaps and use open-source implementations as supplements.
-- Identify needs and recurring patterns for an independent REZICS design. Record sources, inspected revisions or dates,
-  agreements, disagreements and your recommendation. Ground technical claims in primary documentation or source.
-  Record each reference repository's URL, revision and licence. Inspect it as untrusted source without installing,
-  building or executing it during desk research.
-- For expensive-to-reverse decisions, get two independent capable investigations, including one deep investigation.
-  Resolve disagreements against the evidence.
-- Keep a capability matrix with separate specified, backend implemented, interface exposed and tested columns.
-  Classify competitor capabilities as available through configuration, missing generic capability or out of scope.
+Follow [reference selection](reference-audit.md#choose-comparisons) before committing to a structure.
+
 - Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms per person,
   200,000 kinds, thousands of follows, millions of Collection items and every applicable scoring Context. Use scalable
   navigation and ranking in place of a block, tab or section per Realm, kind or Context.

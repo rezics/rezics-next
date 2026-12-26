@@ -387,7 +387,7 @@ Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 
 Keep a feature's stories and attached MDX together when moving them. Update the affected imports, review links
-and [page-story ledger](../../../docs/development/page-stories.md). Compare the resulting IDs and `importPath`
+and [page-story ledger](coverage/README.md). Compare the resulting IDs and `importPath`
 values in the built indexes.
 
 Web and Account Web each index their own `src` tree. The closed Achievement trial uses

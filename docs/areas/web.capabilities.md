@@ -294,7 +294,7 @@ no duties sees an empty state. A partial failure preserves other authorized link
 the session clears the previous directory and any private results. An expired account selection cannot become
 a public content search. Reviewers can follow a scoped task into the existing case, hand it off for acceptance,
 review an exact account or examine an authorized activity page. A suggested grant remains editable until
-explicit confirmation. The [coverage map](../development/page-stories.md#staff-workspace) names the routed
+explicit confirmation. The [coverage map](../../apps/web/.storybook/coverage/accounts.md#staff-workspace) names the routed
 examples. The Web native staff tools and Board discovery journeys own entry and scope acceptance.
 
 ## Zones as routed sites
