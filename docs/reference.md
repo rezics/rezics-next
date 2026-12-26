@@ -62,6 +62,6 @@ Choose a [product area](areas/README.md) for the acceptance criteria, then follo
 [interface design](development/feature-design.md), [shared UI](../packages/ui/README.md),
 [verification](development/verification.md) and [release](development/release.md) each have a separate owner.
 
-[Research](research/registry.json), [interface studies](../ref/README.md), [reference implementations](reference-code.md)
+[Research](research/README.md), [interface studies](../ref/README.md), [reference implementations](reference-code.md)
 and [performance investigations](development/performance/README.md) show how decisions were reached.
 Check the linked contract for current behavior. A study, proposal or screenshot alone cannot establish it.

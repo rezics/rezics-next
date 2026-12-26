@@ -230,7 +230,7 @@ same session shape and independently exercises window placement and input over a
 that one instance's backup or update cannot alter another, an untrusted artifact cannot become an installed
 package, and an interrupted operation recovers the previous state. Exercise catalog lookup, authorized
 publication, install, update and withdrawal with fixture artifacts. Record real-game qualification, including
-Microsoft sign-in and the Ren'Py journey, against the [desktop Goal](../areas/launcher.md).
+Microsoft sign-in and the Ren'Py journey, against the [desktop brief](../areas/launcher.md).
 
 Two earlier Linux packages exposed the same 95 named commands and five subscriptions.
 The newer of those packages dispatched all four bundled plugins through their declared main entries. The official Ren'Py

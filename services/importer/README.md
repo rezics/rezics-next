@@ -191,7 +191,7 @@ supplied transport, cancellation, owner, credentials and seed context. `cli-cont
 plans and results; `cli-host.ts` binds the process, SQLite, filesystem, network and clock; `cli-application.ts`
 plans and executes commands. `ImportTransportError` and `formatImportTransportError` retain transport cause
 and phase. Native and browser acceptance uses the
-[first-public catalogue qualification](../../docs/areas/imports.capabilities.md#first-public-catalogue-qualification).
+[operator and showcase qualification](../../docs/areas/imports.capabilities.md#operator-and-showcase-qualification).
 
 Decision: Legacy-history fixtures review and declare their selected API origin through the ordinary `destination` CLI before import. Import admission remains strict: a configured `--api` never supplies historical origin evidence, and fresh sources still record first use through the normal importer application.
 

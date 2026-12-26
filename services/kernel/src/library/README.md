@@ -1087,7 +1087,7 @@ dispatch. Search does not import Library owner SQL or reimplement its native fac
 
 [Owner consumer requirements](../../../../docs/library/owner-queries.md#scoped-subject-search-consumption-required-runtime-pending)
 adopt existing `subject.search` with Library/Collection scope plus all owner/catalogue/text conditions.
-Search's sole `docs/subject-search-conditions.md` contract is pending adoption here; Semantic's one pure request
+The [Search conditions contract](../../../../docs/search/conditions.md) is pending adoption here; Semantic's one pure request
 grammar producer follows its freeze. Verified request/logical-owner authorization bridges, native owner text
 index/analyzer/ranking, complete Source2a/privacy/identity and runtime remain pending. The linked owner section
 owns exact one-Library-scope preparation, Everything basis reuse, Cost and future native evidence requirements.

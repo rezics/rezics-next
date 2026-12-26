@@ -1,7 +1,7 @@
 # Library and Collections
 
-This document owns the shared personal Library and Collection model. The [Library Goal](../areas/library.md) owns its
-outcomes and completion; the [Commerce Goal](../areas/commerce.md) keeps this work under the same manager. The
+This document owns the shared personal Library and Collection model. The [Library area](../areas/library.md) owns its
+outcomes and completion; the [Commerce area](../areas/commerce.md) keeps this work under the same manager. The
 [Library module](../../services/kernel/src/library/README.md) owns native algorithms and implementation composition.
 Buying an offer neither creates a personal fact nor grants protected use; Library presence and Undo never change a
 payment or entitlement.
@@ -421,7 +421,7 @@ profile coverage; date editing and canonical episode membership retain their exi
 A person's library and their lists are one capability. Every vertical (books, anime, games, visual novels, recipes,
 records) configures it through definitions; no vertical has kernel code of its own. This document adopts required
 first-public behavior, not a claim of runtime completion. The [Library module](../../services/kernel/src/library/README.md)
-records actual implementation and remaining gaps. The [Library Goal](../areas/library.md) owns delivery under the
+records actual implementation and remaining gaps. The [Library area](../areas/library.md) owns delivery under the
 commerce manager, separately from the [purchase contract](../../services/kernel/src/commerce/README.md). Purchasing
 does not silently create Library facts; Library presence or Undo never grants or reverses payment/benefit rights.
 [Scope](../scope.md) defers user-saved dynamic queries.
@@ -954,7 +954,7 @@ Cleanup covers every owned row, retained receipt/evidence, external participant 
 [deletion contract](../deletion.md). Undo is scoped to its exact native receipt and current admission. Cleanup,
 publication withdrawal and source preparation do not infer one another's completion.
 
-The [Library Goal acceptance](../areas/library.md#dependencies-and-acceptance) retains original API/native outcome
+The [Library acceptance](../areas/library.md#dependencies-and-acceptance) retains original API/native outcome
 specifications, fixture/compiler/module/default-worker requirements, mounted surfaces, owner/other/anonymous/
 suspended personas, currentness, privacy, replay, sparse useful pages, complete growth and lifecycle obligations.
 Pages use real APIs and recorded responses and receive reviewed locale, theme, device, pointer, keyboard and touch
@@ -1263,8 +1263,8 @@ The looser existing growth assertion is insufficient proof, not an observed fail
 and measure the tighter owner bound. Performance owns cross-pool attribution, original attempt/phase and physical
 measurements; unavailable counters are never zero. No growth measurement was supplied by these reports.
 
-The [Library Goal](../areas/library.md#dependencies-and-acceptance) links all five Library reviews and the exact page route/story appendix;
-the [Commerce Goal](../areas/commerce.md#dependencies-and-acceptance) links the three Commerce reviews. Preserve each report's original
+The [Library area](../areas/library.md#dependencies-and-acceptance) links all five Library reviews and the exact page route/story appendix;
+the [Commerce area](../areas/commerce.md#dependencies-and-acceptance) links the three Commerce reviews. Preserve each report's original
 source binding and runner commands. Stories and recordings are inventory, not native or rendered approval. Native,
 acceptance and browser execution remain deferred to integration; Library Done-when 1–7 and interface evidence remain
 unmeasured. Capability-manifest and page-stories mapping belong to the separate mapping brief.

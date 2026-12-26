@@ -644,7 +644,7 @@ Required missing producers and their native failing/unsupported cases are:
   designated-leaf removal, exact/lower-bound/unavailable evidence and whole broader population privacy.
 
 These cases are future native delivery requirements, not tests supplied or passed by this documentation change.
-No invented callable ABI closes them. Full Scope, original Goal acceptance and main/root gates remain unchanged.
+No invented callable ABI closes them. Full Scope, original acceptance and main/root gates remain unchanged.
 
 When a reader corrects or removes malformed shared-search filter input, clear `cursor` because either change alters the hit set.
 

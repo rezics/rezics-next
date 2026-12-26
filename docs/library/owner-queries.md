@@ -646,7 +646,7 @@ MembersPreparation reservation. It evaluates all deduplicated leaves before Bool
 full page or actual exhaustion. Complete authorized original/fact closure and the common native read's actual
 T/reservation/capture remain explicit unavailable bindings. The Semantic scope and public capture adapters retain
 their exact producer declarations and unavailable outcomes. This source stage does not establish native useful
-pages, complete privacy coverage, worker convergence or Goal completion.
+pages, complete privacy coverage, worker convergence or full acceptance.
 The shared released-fixture specification exists, but required released data may remain red. Commerce's native
 population specification is a real producer requirement, not evidence that its runtime population exists.
 

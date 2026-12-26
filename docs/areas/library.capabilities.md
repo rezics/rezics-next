@@ -654,7 +654,7 @@ request replay, cancellation and terminal fencing remain fail-closed. The receiv
 in V4; it adds no writer. V1/V2/V3 decoding remains fixed. Copy/progress inspection accepts the exact V3 assessment
 inventory without assessment adoption; Entry/label merge accepts V1/V2. All installed archive consumers refuse V4.
 The existing Web export interface and canonical archive consumer retain their interface/recovery ownership. Native growth and broader
-integration acceptance remain deferred. See [export contract](../library/export.md#version-4-provider-evidence-and-assessment-seam).
+integration acceptance remain deferred. See [export contract](../library/export.md#provider-evidence-and-assessment).
 
 New captures use V4 for provider evidence while stored V3 captures retain the V2 section inventory plus private journal
 assessment. Personal archive review accepts completed V1/V2/V3 manifests with exact per-version section and byte
