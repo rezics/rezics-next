@@ -23,6 +23,9 @@ export type RecentNativeEntry =
   | { kind: 'scope'; scope: RecentNativeScope };
 
 export type RecentNativeCover = {
+  statement?: string;
+  aspectRatio?: number;
+  zoom?: number;
   media: string;
   width: number;
   height: number;

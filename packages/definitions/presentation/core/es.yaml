@@ -70,6 +70,7 @@ properties:
   wdt:P1366: reemplazado por
   schema:image: 'imagen'
   rezics:imageRole: 'uso de la imagen'
+  rezics:imageAspectRatio: 'proporción de la imagen'
   rezics:imageFocusX: 'foco horizontal'
   rezics:imageFocusY: 'foco vertical'
   rezics:imageZoom: 'ampliación de la imagen'
@@ -223,7 +224,8 @@ propertyDescriptions:
   wdt:P1365: 'La organización a la que este productor sustituye. El valor es el predecesor; un reemplazo dirigido, no un vecino cronológico genérico.'
   wdt:P1366: 'La organización que sustituye a este productor. El valor es el sucesor, como dirección independiente de la declaración de predecesor.'
   schema:image: 'Un objeto multimedia subido que representa al sujeto; acepta un valor multimedia y no una URL de imagen externa.'
-  rezics:imageRole: 'Si una imagen requiere distintos recortes, crea una declaración por uso.'
+  rezics:imageRole: 'Añade una declaración por recorte. Varios recortes pueden compartir imagen y uso.'
+  rezics:imageAspectRatio: 'Elige un formato o conserva las proporciones originales.'
   rezics:imageFocusX: 'Punto focal horizontal en números enteros del 0 (izquierda) al 100 (derecha).'
   rezics:imageFocusY: 'Punto focal vertical en números enteros del 0 (arriba) al 100 (abajo).'
   rezics:imageZoom: 'Ampliación alrededor del punto focal del 100 % al 300 %.'

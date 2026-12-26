@@ -1,11 +1,11 @@
+import { artworkRoles, type ArtworkRole } from '@rezics/composition/display';
 import type { Release } from '@rezics/definitions';
 import { readNativeSpoilerLevel } from '@rezics/filter';
 import type { CoverSummary } from './contract/summaries.ts';
 import type { Statement } from './item.ts';
 
-export const artworkRoles = ['avatar', 'cover', 'icon', 'logo', 'banner', 'background', 'gallery'] as const;
-type Role = (typeof artworkRoles)[number];
-export type SubjectArtwork = { role: Role; cover: CoverSummary; zoom?: number };
+export { artworkRoles };
+export type SubjectArtwork = { role: ArtworkRole; cover: CoverSummary & { statement: string } };
 export type SubjectPreviewDetails = { typeLabel: string; artwork: SubjectArtwork[] };
 /** An editor addresses an existing statement. A proposal contains only the proposed value. */
 export type ArtworkTarget = { statement: string } | { media: string };
@@ -26,14 +26,17 @@ export function isArtworkProperty(property: unknown): boolean {
 }
 
 const purpose = 'rezics:imageRole';
+const aspectRatio = 'rezics:imageAspectRatio';
 const focusX = 'rezics:imageFocusX';
 const focusY = 'rezics:imageFocusY';
 const percentage = /^(100|[1-9]?[0-9])$/;
 
-// One application-level batch fits the 256-key native Content and provenance limits,
-// including one ordinary (possibly representative-edition) cover per requested Subject.
+// Keep all adopted image crops addressable even when a gallery is much larger.
+// Content and candidate provenance are checked in native batches of at most 256 keys.
 export const previewSubjectsLimit = 32;
-export const artworkLimit = 7;
+const imageLimit = 32;
+const galleryLimit = 7;
+export const artworkLimit = imageLimit + galleryLimit;
 
 function qualifier(choice: ArtworkChoice, property: string) {
   const matches = choice.statement.qualifiers?.filter((part) => part.property === property);
@@ -54,18 +57,23 @@ function visible({ statement }: ArtworkChoice) {
 }
 
 /** A tagged avatar or banner cannot accidentally replace the catalogue cover. */
-export function coverChoice(choices: readonly ArtworkChoice[]) {
-  const candidates = choices.filter((choice) => choice.property === image && visible(choice));
-  const selected = candidates.filter((candidate) => qualifier(candidate, purpose) === 'cover');
-  const ordinary = selected.length
-    ? selected
-    : candidates.filter((candidate) => qualifier(candidate, purpose) === undefined);
-  return ordinary.find(({ statement }) => statement.rank === 'preferred') ?? ordinary[0];
+export function coverChoices(choices: readonly ArtworkChoice[]) {
+  return choices.filter((choice) => {
+    if (choice.property !== image || !visible(choice) || choice.statement.value.type !== 'value') return false;
+    const role = qualifier(choice, purpose);
+    return (role === undefined || role === 'cover') && typeof choice.statement.value.content === 'string';
+  });
 }
 
 function focus(choice: ArtworkChoice, key: string) {
   const value = qualifier(choice, key);
   return value && percentage.test(value) ? Number(value) / 100 : undefined;
+}
+
+export function imageRatio(value: string | undefined | null) {
+  if (!value || !/^([1-9]|[1-5][0-9]|6[0-4]):([1-9]|[1-5][0-9]|6[0-4])$/.test(value)) return;
+  const [width, height] = value.split(':').map(Number);
+  return width! / height!;
 }
 
 /** Only Global selections enter this function. A separate source and media check still applies. */
@@ -75,7 +83,6 @@ export function artworkChoices(
   choices: readonly ArtworkChoice[],
   target?: ArtworkTarget,
 ) {
-  const ordinary = coverChoice(choices);
   const candidates = choices.flatMap((choice) => {
     const { property, statement, id } = choice;
     if (!isArtworkProperty(property)) return [];
@@ -86,7 +93,8 @@ export function artworkChoices(
       definition.disclosure ||
       !visible(choice) ||
       statement.value.type !== 'value' ||
-      typeof statement.value.content !== 'string'
+      typeof statement.value.content !== 'string' ||
+      (target && 'media' in target && statement.value.content !== target.media)
     )
       return [];
     const selected = qualifier(choice, purpose);
@@ -95,7 +103,8 @@ export function artworkChoices(
       (!definition.qualifiers.includes(purpose) || !artworkRoles.some((role) => role === selected))
     )
       return [];
-    const role = (selected ?? (choice === ordinary ? 'cover' : 'gallery')) as Role;
+    const role = (selected ?? (property === image ? 'cover' : 'gallery')) as ArtworkRole;
+    const ratio = definition.qualifiers.includes(aspectRatio) ? imageRatio(qualifier(choice, aspectRatio)) : undefined;
     const x = definition.qualifiers.includes(focusX) ? focus(choice, focusX) : undefined;
     const y = definition.qualifiers.includes(focusY) ? focus(choice, focusY) : undefined;
     const magnification = definition.qualifiers.includes('rezics:imageZoom')
@@ -103,28 +112,41 @@ export function artworkChoices(
       : undefined;
     const zoom = magnification && /^(300|[12][0-9]{2})$/.test(magnification) ? Number(magnification) : undefined;
     return [
-      { id, property, role, media: statement.value.content, x, y, zoom, preferred: statement.rank === 'preferred' },
+      {
+        id,
+        property,
+        role,
+        media: statement.value.content,
+        x,
+        y,
+        zoom,
+        ratio,
+        preferred: statement.rank === 'preferred',
+        explicit: selected !== undefined,
+      },
     ];
   });
-  // The requested choice still has to pass the ordinary candidate, container and media checks.
-  // Reserve a slot even on a miss, so a concealed selection cannot displace a visible alternative.
-  const exact = target && 'statement' in target ? candidates.find((item) => item.id === target.statement) : undefined;
+  // Preserve adopted order on ties. Distinct statements can use the same file, frame and role.
+  candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred) || Number(b.explicit) - Number(a.explicit));
+  const images = candidates.filter((item) => item.property === image).slice(0, imageLimit);
+  const entries = candidates.filter((item) => item.property === gallery);
+  // Reserve the targeted gallery slot even on a miss so a hidden image cannot displace a visible alternative.
   const pinned = target && 'statement' in target;
-  // Keep a first representative for each role before spending space on alternatives.
-  const seen = new Set<Role>();
-  const variants = new Set<string>();
-  const first: typeof candidates = [];
-  const more: typeof candidates = [];
-  for (const item of candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred))) {
-    if (target && 'media' in target && item.media !== target.media) continue;
-    const key = item.role + '/' + item.media;
-    if (variants.has(key)) continue;
-    variants.add(key);
-    (seen.has(item.role) ? more : first).push(item);
-    seen.add(item.role);
-  }
-  const alternatives = [...first, ...more].slice(0, pinned ? artworkLimit - 1 : artworkLimit);
-  return exact
-    ? [exact, ...alternatives.filter((item) => item.media !== exact.media || item.role !== exact.role)]
-    : alternatives;
+  const exact = pinned && entries.find((item) => item.id === target.statement);
+  const alternatives = entries.slice(0, pinned ? galleryLimit - 1 : galleryLimit);
+  return [...images, ...(exact ? [exact] : []), ...alternatives.filter((item) => item !== exact)];
+}
+
+export function applyArtworkCrop(
+  { role, id, ratio, x, y, zoom }: ReturnType<typeof artworkChoices>[number],
+  original: CoverSummary,
+): SubjectArtwork {
+  const focalPoint =
+    x === undefined && y === undefined
+      ? original.focalPoint
+      : { x: x ?? original.focalPoint?.x ?? 0.5, y: y ?? original.focalPoint?.y ?? (role === 'avatar' ? 0 : 0.5) };
+  return {
+    role,
+    cover: { ...original, statement: id, focalPoint, ...(ratio && { aspectRatio: ratio }), ...(zoom && { zoom }) },
+  };
 }

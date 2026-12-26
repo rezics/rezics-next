@@ -4,6 +4,9 @@ import { thumbHashToDataURL } from 'thumbhash';
 
 export type CoverSummary = {
   media: string;
+  statement?: string;
+  aspectRatio?: number;
+  zoom?: number;
   width: number;
   height: number;
   placeholder: { thumbhash: string; color: string };
@@ -98,6 +101,9 @@ export function coverIncarnation(
     cover: cover
       ? {
           media: cover.media,
+          statement: cover.statement,
+          aspectRatio: cover.aspectRatio,
+          zoom: cover.zoom,
           width: cover.width,
           height: cover.height,
           placeholder: [cover.placeholder?.color ?? null, cover.placeholder?.thumbhash ?? null],
@@ -166,9 +172,36 @@ export function keepsTop(types: readonly string[]): boolean {
  * An image within 15% of the frame ratio fills the frame; a wider or taller one is shown whole on its placeholder
  * colour, so landscape package art in a portrait slot is never cut to a sliver.
  */
-export function coverFit(image: { width: number; height: number }, ratio: CoverRatio): CoverFit {
+export function coverFit(image: Pick<CoverSummary, 'width' | 'height' | 'aspectRatio'>, ratio: CoverRatio): CoverFit {
   const frame = ratioValue(ratio);
-  return Math.abs(image.width / image.height / frame - 1) <= 0.15 ? 'cover' : 'contain';
+  return Math.abs((image.aspectRatio ?? image.width / image.height) / frame - 1) <= 0.15 ? 'cover' : 'contain';
+}
+
+/** Preserve source proportions without imposing the fixed catalogue frame. */
+export function artworkFrame(image: Pick<CoverSummary, 'width' | 'height' | 'aspectRatio'>): CoverRatio {
+  const value = image.aspectRatio;
+  if (value && Number.isFinite(value) && value >= 1 / 64 && value <= 64) {
+    // The projector emits a reduced number for a W:H ratio with each side in 1..64.
+    for (let height = 1; height <= 64; height++) {
+      const width = Math.round(value * height);
+      if (width / height === value) return `${width}:${height}`;
+    }
+    return `${value}:1`;
+  }
+  return image.width > 0 && image.height > 0 && Number.isFinite(image.width / image.height)
+    ? `${image.width}:${image.height}`
+    : defaultCoverRatio;
+}
+
+/** The fitting decision uses the authored frame. A contained crop keeps its own focal point and zoom. */
+export function coverCrop(
+  image: Pick<CoverSummary, 'width' | 'height' | 'aspectRatio' | 'focalPoint' | 'zoom' | 'statement'>,
+  ratio: CoverRatio,
+  types: readonly string[] = [],
+) {
+  const fit = coverFit(image, ratio);
+  const position = objectPosition(image.statement && image.focalPoint ? [] : types, image.focalPoint);
+  return { fit, position, zoom: image.zoom ?? 100 };
 }
 
 /** The CSS `object-position` of a cover: the top for portraits, else the stored focal point or the centre. */

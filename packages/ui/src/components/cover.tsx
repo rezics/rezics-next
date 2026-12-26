@@ -5,13 +5,13 @@ import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
 import { listPresentationRatio, parseListPresentation, type ListPresentation } from './list-presentation-model.ts';
 import {
-  coverFit,
+  artworkFrame,
+  coverCrop,
   coverFrameStyle,
   coverIncarnation,
   coverRatio,
   coverSizes,
   intrinsicSize,
-  objectPosition,
   parseCoverRatio,
   placeholderColors,
   ratioValue,
@@ -30,6 +30,9 @@ import {
 import { SpoilerMediaConcealed, useIncarnationState } from './media-image-sources.ts';
 
 export {
+  artworkFrame,
+  coverCrop,
+  ratioValue,
   previewArtworkDefaults,
   coverRatio,
   defaultCoverRatio,
@@ -104,7 +107,7 @@ export interface CoverProps {
   /** Additional classes for the ratio frame around the image. */
   frameClassName?: string;
   /** A configured frame ratio; otherwise the shared portrait default. */
-  ratio?: CoverRatio;
+  ratio?: CoverRatio | 'artwork' | 'original';
   /** The list-specific aspect and ordered fact keys already resolved for this Type. */
   listPresentation?: ListPresentation;
   /** An empty text alternative, for a repeat next to the visible title. */
@@ -151,8 +154,13 @@ export function Cover({
   const cover = useContext(SpoilerMediaConcealed) ? null : suppliedCover;
   const text = { ...coverLabels, ...labels };
   const memberPresentation = parseListPresentation(listPresentation);
+  const natural =
+    cover && (ratio === 'original' || ratio === 'artwork')
+      ? artworkFrame(ratio === 'original' ? { width: cover.width, height: cover.height } : cover)
+      : undefined;
   const frameRatio =
     (memberPresentation ? listPresentationRatio(memberPresentation) : undefined) ??
+    natural ??
     (ratio === undefined ? undefined : parseCoverRatio(ratio)) ??
     coverRatio(subject.types);
   const resolved = useMemo(() => (cover ? resolveCoverVariants(cover, src) : []), [cover, src]);
@@ -169,8 +177,20 @@ export function Cover({
   const withheld = image?.withheld === 'suitability' && suitability !== 'show' && !reveal.value;
   const outcome = image ? lifetime.value.outcome : null;
   const state = !image || outcome === 'failed' ? 'placeholder' : withheld ? 'withheld' : outcome ? 'loaded' : 'loading';
-  const fit = image ? (crop?.fit ?? coverFit(image, frameRatio)) : null;
-  const position = crop?.position ?? objectPosition(subject.types, image?.focalPoint ?? null);
+  const authored = image && coverCrop(image, frameRatio, subject.types);
+  const fit = crop?.fit ?? authored?.fit;
+  const position = crop?.position ?? authored?.position;
+  const zoom = crop?.zoom ?? authored?.zoom;
+  // A distant fallback fits its crop inside the placement. Never crop that frame a second time.
+  const insetRatio =
+    image && fit === 'contain' && (image.aspectRatio || image.zoom) ? ratioValue(artworkFrame(image)) : undefined;
+  const inset = insetRatio
+    ? {
+        width: `${Math.min(1, insetRatio / ratioValue(frameRatio)) * 100}%`,
+        height: `${Math.min(1, ratioValue(frameRatio) / insetRatio) * 100}%`,
+      }
+    : undefined;
+  const objectFit = inset ? 'cover' : fit;
   const sizes = crop?.width ? `${crop.width}px` : coverSizes(size);
   const Frame = inline ? 'span' : 'div';
   const Aspect = inline ? InlineAspect : AspectRatio;
@@ -220,7 +240,12 @@ export function Cover({
               <Withheld text={text} />
             ) : (
               <>
-                <picture key={lifetime.generation}>
+                <picture
+                  key={lifetime.generation}
+                  data-crop-ratio={insetRatio}
+                  className={inset ? 'absolute inset-0 z-[1] m-auto overflow-hidden' : undefined}
+                  style={inset}
+                >
                   {(['avif', 'webp'] as const).map((format) =>
                     variants.some((variant) => variant.format === format) ? (
                       <source
@@ -235,17 +260,17 @@ export function Cover({
                     ref={track}
                     className={cn(
                       'absolute inset-0 z-[1] size-full',
-                      fit === 'cover' ? 'object-cover' : 'object-contain',
+                      objectFit === 'cover' ? 'object-cover' : 'object-contain',
                     )}
                     style={{
                       objectPosition: position,
-                      ...(crop
+                      ...(crop || (zoom && zoom !== 100)
                         ? {
                             height: '100%',
                             width: '100%',
-                            objectFit: fit ?? undefined,
+                            objectFit: objectFit ?? undefined,
                             transformOrigin: position,
-                            transform: crop.zoom ? `scale(${crop.zoom / 100})` : undefined,
+                            transform: zoom ? `scale(${zoom / 100})` : undefined,
                           }
                         : {}),
                     }}

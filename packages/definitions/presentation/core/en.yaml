@@ -70,6 +70,7 @@ properties:
   wdt:P1366: replaced by
   schema:image: image
   rezics:imageRole: 'image role'
+  rezics:imageAspectRatio: 'image aspect ratio'
   rezics:imageFocusX: 'horizontal focus'
   rezics:imageFocusY: 'vertical focus'
   rezics:imageZoom: 'image zoom'
@@ -216,7 +217,8 @@ propertyDescriptions:
   wdt:P1365: 'The organization this producer replaces. The value is the predecessor; this is a directed replacement, not a generic chronological neighbor.'
   wdt:P1366: 'The organization that replaces this producer. The value is the successor, kept as an independent direction from the predecessor statement.'
   schema:image: 'An uploaded media object depicting the subject; use a media value rather than an external image URL.'
-  rezics:imageRole: 'Use a separate statement for each role when one image needs different crops.'
+  rezics:imageRole: 'Add a statement for each crop. Several crops can share a role and an image.'
+  rezics:imageAspectRatio: 'Choose a frame or use the original proportions.'
   rezics:imageFocusX: 'Horizontal focal point as an integer from 0 (left) to 100 (right).'
   rezics:imageFocusY: 'Vertical focal point as an integer from 0 (top) to 100 (bottom).'
   rezics:imageZoom: 'Magnification around the focal point from 100% to 300%.'

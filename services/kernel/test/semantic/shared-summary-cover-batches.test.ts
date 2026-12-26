@@ -146,10 +146,8 @@ test('native image rank, representative language, suitability and later current 
     expect((await f.takeDown({ ...normal, source: deprecatedSource }, 'cover')).status).toBe(200);
     expect((await f.shared([normal.id])).get(normal.id)).toEqual(before);
     expect((await f.takeDown({ ...normal, source: preferredSource }, 'cover')).status).toBe(200);
-    expect((await f.shared([normal.id])).get(normal.id)).toEqual({
-      ...before,
-      cover: null,
-    });
+    // Withdrawal removes only that source. The other adopted image remains eligible.
+    expect((await f.shared([normal.id])).get(normal.id)?.cover?.media).toBe(normal.media);
     await f.takeDownMedia(japanese.media);
     expect((await f.shared([work.id], ['ja'])).get(work.id)?.cover).toBeNull();
     expect((await f.shared([work.id], ['en'])).get(work.id)).toEqual(enBefore);

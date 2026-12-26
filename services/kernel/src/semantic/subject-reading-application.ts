@@ -1,6 +1,10 @@
+import { chooseArtwork } from '@rezics/composition/display';
 import {
+  applyArtworkCrop,
   artworkChoices,
-  coverChoice,
+  coverChoices,
+  imageRatio,
+  type SubjectArtwork,
   previewSubjectsLimit,
   type SubjectPreviewDetails,
   type ArtworkTarget,
@@ -278,6 +282,9 @@ export type SubjectReadingPageResult =
 
 export type CoverSummary = {
   media: string;
+  statement?: string;
+  aspectRatio?: number;
+  zoom?: number;
   width: number;
   height: number;
   placeholder: { thumbhash: string; color: string };
@@ -298,6 +305,7 @@ export type SummaryReadOptions = {
   /** Explicit opt-in for the bounded preview reader only. Keys are admitted terminal identities. */
   artwork?: Map<string, SubjectPreviewDetails>;
   artworkTarget?: ArtworkTarget;
+  coverAspectRatio?: number;
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
@@ -385,6 +393,7 @@ export async function prepareSummaryDecisions(
 type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
 export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
+  coverAspectRatio?: number;
   languages?: readonly string[];
   displayFallback?: boolean;
   /** Reproject all originals and compare exact native witnesses if their home positions advance. */
@@ -473,7 +482,14 @@ function content(statement: StoredStatement | undefined): string | null {
     : null;
 }
 function image(row: Row): string | null {
-  return content(coverChoice(row.choices)?.statement);
+  return content(coverChoices(row.choices)[0]?.statement);
+}
+
+// A published Book card carries one media witness. A crop or an alternative needs
+// the full current selection and its source checks, including on representative editions.
+function needsArtworkSelection(row: Row) {
+  const images = coverChoices(row.choices);
+  return images.length > 1 || !!images[0]?.statement.qualifiers?.length;
 }
 
 const PUBLICATION_DATE = 'schema:datePublished';
@@ -582,7 +598,7 @@ export async function sameBookSummarySelections(
   const rows = await readSummaryInputRows(client, keys, slots, { languages });
   for (const { original, languages, label, inputs } of books) {
     const row = rows.get(original);
-    if (row?.type !== 'schema:Book') return false;
+    if (row?.type !== 'schema:Book' || needsArtworkSelection(row)) return false;
     const current = chooseLabel(row.labels, languages, row.original);
     if (!isDeepStrictEqual(label, current)) return false;
     const direct = image(row);
@@ -592,7 +608,7 @@ export async function sameBookSummarySelections(
   }
   return editions.every(({ id, media }) => {
     const row = rows.get(id);
-    return row !== undefined && image(row) === media;
+    return row !== undefined && !needsArtworkSelection(row) && image(row) === media;
   });
 }
 
@@ -614,7 +630,14 @@ async function readSubjectSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], publicationDateFor, observeBookSummaries, artwork, artworkTarget }: SummaryReadOptions = {},
+  {
+    languages = [],
+    publicationDateFor,
+    observeBookSummaries,
+    artwork,
+    artworkTarget,
+    coverAspectRatio,
+  }: SummaryReadOptions = {},
 ): Promise<Map<string, DisplaySummary | null>> {
   return readSummaryBatch(
     ports,
@@ -630,6 +653,7 @@ async function readSubjectSummaries(
     undefined,
     artwork,
     artworkTarget,
+    coverAspectRatio,
   );
 }
 
@@ -732,7 +756,12 @@ async function readSubjectSummaryObservation(
   ports: SubjectReadingPorts,
   deps: SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], displayFallback = false, exactSubjectCurrentness = false }: SummaryObservationOptions = {},
+  {
+    languages = [],
+    displayFallback = false,
+    exactSubjectCurrentness = false,
+    coverAspectRatio,
+  }: SummaryObservationOptions = {},
 ): Promise<SubjectSummaryObservation> {
   const originals = [...ids];
   const selectedLanguages = [...languages];
@@ -764,6 +793,13 @@ async function readSubjectSummaryObservation(
       },
       labels,
       displayFallback,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      coverAspectRatio,
     );
     return { sources, batches, disclosed, covers, summaries, ...exact };
   }
@@ -882,11 +918,14 @@ async function readSummaryBatch(
   observeBookPublication?: ObserveBookPublication,
   artwork?: Map<string, SubjectPreviewDetails>,
   artworkTarget?: ArtworkTarget,
+  coverAspectRatio?: number,
 ): Promise<Map<string, DisplaySummary | null>> {
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
   if (deps.deadline !== undefined) requireAccessDeadline(deps.deadline);
   if (ids.length > 256) throw new RangeError('Subject summaries accept at most 256 ids');
+  if (coverAspectRatio !== undefined && (!Number.isFinite(coverAspectRatio) || coverAspectRatio <= 0))
+    throw new RangeError('A cover frame requires a positive aspect ratio');
   if (artwork && ids.length > previewSubjectsLimit) throw new RangeError('Too many Subject previews');
   const results = new Map<string, SubjectSummary | null>(ids.map((id) => [id, null]));
   if (!ids.length) return results;
@@ -972,6 +1011,7 @@ async function readSummaryBatch(
             observeBookPublication,
             artwork,
             artworkTarget,
+            coverAspectRatio,
           );
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
@@ -1011,6 +1051,7 @@ async function projectSummaries(
   observeBookPublication?: ObserveBookPublication,
   artwork?: Map<string, SubjectPreviewDetails>,
   artworkTarget?: ArtworkTarget,
+  coverAspectRatio?: number,
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -1138,24 +1179,44 @@ async function projectSummaries(
     const media = row ? image(row) : null;
     if (media) covers.set(id, media);
   }
-  // The target narrows current Global choices. Only values read from those choices
-  // enter the cover lifecycle and candidate-source checks on this same authorised snapshot.
-  const selections = artwork
-    ? displayed.flatMap((row) =>
-        artworkChoices(deps.release, row.type, row.choices, artworkTarget).map((choice) => ({
-          ...choice,
-          route: routeOf(row.id)!,
-          subject_id: row.id,
-          candidate_id: choice.id,
-          slot_id: slotId(row.id, choice.property),
-        })),
-      )
-    : [];
-  const admitted = await withoutFencedEntries(deps.client, deps.routeKey, selections);
+  // The common one-file projection has no comparison to make. A placement request,
+  // a qualified crop or competing covers require their actual authorised dimensions.
+  const compare = new Set<string>();
+  const rows = new Map([...displayed.map((row) => [row.id, row] as const), ...editions]);
+  const selections = [...rows.values()].flatMap((row) => {
+    const preview = artwork && subjects.has(row.id);
+    if (!preview && coverAspectRatio === undefined && !needsArtworkSelection(row)) return [];
+    compare.add(row.id);
+    return artworkChoices(deps.release, row.type, row.choices, preview ? artworkTarget : undefined)
+      .filter((choice) => preview || choice.role === 'cover')
+      .map((choice) => ({
+        ...choice,
+        route: routeOf(row.id)!,
+        subject_id: row.id,
+        candidate_id: choice.id,
+        slot_id: slotId(row.id, choice.property),
+      }));
+  });
+  const admitted: typeof selections = [];
+  for (let offset = 0; offset < selections.length; offset += 256) {
+    requireAccessDeadline(deps.deadline);
+    admitted.push(
+      ...(await withoutFencedEntries(
+        deps.client,
+        deps.routeKey,
+        selections.slice(offset, offset + 256),
+        undefined,
+        partitions,
+      )),
+    );
+  }
   const mediaIds = [
     ...new Set([
       ...[...covers]
-        .filter(([subject, media]) => deps.maySeeCover?.(media, subject) !== false)
+        .filter(
+          ([subject, media]) =>
+            !compare.has(representatives.get(subject) ?? subject) && deps.maySeeCover?.(media, subject) !== false,
+        )
         .map(([, media]) => media),
       ...admitted
         .filter((choice) => deps.maySeeCover?.(choice.media, choice.subject_id) !== false)
@@ -1170,9 +1231,12 @@ async function projectSummaries(
   ))
     partitions.add(partition);
   const lifecycle = ports;
-  const media: ReadonlyMap<string, ContentCoverRef | null> = mediaIds.length
-    ? await lifecycle.checkCovers(deps.client, mediaIds)
-    : new Map<string, ContentCoverRef | null>();
+  const media = new Map<string, ContentCoverRef | null>();
+  for (let offset = 0; offset < mediaIds.length; offset += 256) {
+    requireAccessDeadline(deps.deadline);
+    const batch = await lifecycle.checkCovers(deps.client, mediaIds.slice(offset, offset + 256));
+    for (const [key, value] of batch) media.set(key, value);
+  }
   // Read each exact selected source tuple once, in independently anchored homes.
   // Media custody and source fences are facts, not permission or disclosure caches.
   const tuples = new Map<string, SubjectFenceTuple>();
@@ -1235,24 +1299,37 @@ async function projectSummaries(
       credit: reference.credit,
     };
   }
+  const variants = new Map<string, SubjectArtwork[]>();
+  for (const choice of admitted) {
+    const owner = choice.subject_id;
+    if (media.get(choice.media)?.containerId !== owner) continue;
+    const cover = disclosedCover(owner, choice.media);
+    if (!cover || !cover.variants.length) continue;
+    const choices = variants.get(owner) ?? [];
+    choices.push(applyArtworkCrop(choice, cover));
+    variants.set(owner, choices);
+  }
   for (const [id, mediaId] of covers) {
     const summary = results.get(id) ?? alternatives.get(id)?.summary;
     if (!summary) continue;
-    summary.cover = disclosedCover(id, mediaId);
+    const owner = representatives.get(id) ?? summary.id;
+    if (compare.has(owner)) {
+      const ratio = coverAspectRatio ?? imageRatio(deps.release.types[summary.type]?.coverRatio) ?? 5 / 7;
+      const choices = variants.get(owner) ?? [];
+      const allowed =
+        owner === id || !deps.maySeeCover
+          ? choices
+          : choices.filter(({ cover }) => deps.maySeeCover!(cover.media, summary.id));
+      summary.cover = chooseArtwork(allowed, 'cover', ratio)?.cover ?? null;
+    } else {
+      summary.cover = disclosedCover(id, mediaId);
+    }
     if (summary.cover) coverStates.set(id, 'available');
   }
   if (artwork) {
     for (const row of displayed) {
       const typeLabel = chooseLabel(deps.release.types[row.type]?.labels ?? {}, languages)?.value ?? '';
-      artwork.set(row.id, { typeLabel, artwork: [] });
-    }
-    for (const { subject_id, role, media: mediaId, x, y, zoom } of admitted) {
-      if (media.get(mediaId)?.containerId !== subject_id) continue;
-      const cover = disclosedCover(subject_id, mediaId);
-      if (!cover) continue;
-      if (x !== undefined || y !== undefined)
-        cover.focalPoint = { x: x ?? cover.focalPoint?.x ?? 0.5, y: y ?? cover.focalPoint?.y ?? 0.5 };
-      artwork.get(subject_id)!.artwork.push({ role, cover, ...(zoom ? { zoom } : {}) });
+      artwork.set(row.id, { typeLabel, artwork: variants.get(row.id) ?? [] });
     }
   }
   for (const id of coverStates.keys())
@@ -1270,6 +1347,7 @@ async function projectSummaries(
         for (const [key, { languages, summary }] of selected) {
           const edition = representatives.get(key) ?? null;
           if (edition && !subjects.has(edition) && !editions.has(edition)) continue;
+          if (compare.has(edition ?? original)) continue;
           const mediaId = covers.get(key) ?? null;
           const reference = mediaId ? (media.get(mediaId) ?? null) : null;
           const source = reference?.source;

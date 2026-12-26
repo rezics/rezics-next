@@ -70,6 +70,7 @@ properties:
   wdt:P1366: 후신
   schema:image: '이미지'
   rezics:imageRole: '이미지 용도'
+  rezics:imageAspectRatio: '이미지 가로세로 비율'
   rezics:imageFocusX: '가로 초점'
   rezics:imageFocusY: '세로 초점'
   rezics:imageZoom: '이미지 확대'
@@ -212,7 +213,8 @@ propertyDescriptions:
   wdt:P1365: '이 제작 단체가 대체하는 조직입니다. 값은 전신입니다. 단순한 연대 이웃이 아니라 방향이 있는 교체입니다.'
   wdt:P1366: '이 제작 단체를 대체하는 조직입니다. 값은 후신이며, 전신 진술과 독립된 방향으로 유지합니다.'
   schema:image: '대상을 나타내는 업로드된 미디어 객체입니다. 외부 이미지 URL 대신 미디어 값을 사용합니다.'
-  rezics:imageRole: '같은 이미지를 용도별로 다르게 자를 때는 용도마다 별도의 진술을 만드세요.'
+  rezics:imageRole: '자른 이미지마다 진술을 추가하세요. 같은 이미지를 같은 용도로 여러 번 사용할 수 있습니다.'
+  rezics:imageAspectRatio: '프레임 비율을 선택하거나 원본 비율을 유지하세요.'
   rezics:imageFocusX: '초점의 가로 위치를 0(왼쪽)부터 100(오른쪽)까지의 정수로 지정하세요.'
   rezics:imageFocusY: '초점의 세로 위치를 0(위쪽)부터 100(아래쪽)까지의 정수로 지정하세요.'
   rezics:imageZoom: '초점을 중심으로 100%에서 300%까지 확대합니다.'

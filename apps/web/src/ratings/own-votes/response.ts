@@ -19,6 +19,9 @@ const cover = Type.Union([
           closed,
         ),
       ),
+      statement: Type.Optional(uuid),
+      aspectRatio: Type.Optional(Type.Number({ minimum: 1 / 64, maximum: 64 })),
+      zoom: Type.Optional(Type.Integer({ minimum: 100, maximum: 300 })),
       focalPoint: Type.Union([Type.Object({ x: Type.Number(), y: Type.Number() }, closed), Type.Null()]),
       credit: Type.Object(
         {

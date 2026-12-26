@@ -1772,13 +1772,13 @@ row result is carried into the final projection. A batch without new representat
 retry. Caller-supplied checks that are already prepared can run in the caller's snapshot; lazy preparation
 there is unavailable rather than a nested checkout.
 
-Labels follow the shared language rule. Preferred images win over normal images; deprecated, hidden and
-retracted statements are omitted, including expanded slots' current Global adoption. An unavailable chosen
-image yields null rather than switching editions. `maySeeCover` may withhold a cover without hiding the
+Labels follow the shared language rule. Images come from the current Global adoption, omitting deprecated,
+hidden and retracted statements. Choose the best admitted frame for the requested placement, with preference
+order resolving ties. If none is available, the chosen edition stays fixed and its cover is null. `maySeeCover` may withhold a cover without hiding the
 subject. Missing or invalid routing configuration rejects before summary I/O, including empty batches.
 Before dimensions, credit, placeholders or variants are copied, each selected available reference must
-pass its exact source/external-ID/field-group fence in that same snapshot. A fenced cover becomes null
-while the rest of the summary remains. The original point reader's independent cover guard remains.
+pass its exact source/external-ID/field-group fence in that same snapshot. A fenced image leaves any
+other admitted covers eligible. The original point reader's independent cover guard remains.
 
 Composed current-summary observations retain the actual source components, expose `available`, `absent` and
 `concealed` cover outcomes, and load at most 64 requested/fallback label languages plus the Subject's original
@@ -1797,21 +1797,28 @@ native proof, not an executed pass in the implementation typing stage.
 
 Global and community Context subject reads return `summary` beside `subject`. Their related subject fills retain `labels` and any redirect and add `type`, `types` and `cover`. Property definitions retain their label-only shape. Cover summaries contain media ids and authored display metadata; variant URLs are built by clients through the media route.
 
-### Subject artwork for Post previews
+### Subject artwork and frame selection
 
-A catalogue image is an existing Content media reference on a Global selection. Optional
-`schema:image` qualifiers distinguish `avatar`, `cover`, `icon`, `logo`, `banner`, `background` and
-`gallery`. A Subject can use one source in several roles and keep several gallery choices. Each
-selection can carry its own horizontal and vertical focus (integer percentages from the top left)
-and zoom (100–300 percent). These settings leave the source file and its credit intact. The role
-distinction follows the uses of [Steam store artwork](https://partner.steamgames.com/doc/store/assets)
-and [TMDB movie images](https://developer.themoviedb.org/reference/movie-images). The focal point
-serves the same purpose as [Wagtail’s focal area](https://docs.wagtail.org/en/stable-7.4.x/topics/images.html)
-when fitting a source into another frame.
+Each adopted Global `schema:image` statement points to an existing Content file. `rezics:imageRole`
+identifies the semantic use (`avatar`, `cover`, `icon`, `logo`, `banner`, `background` or `gallery`).
+An unqualified image is eligible as a cover. Each role may have several alternatives, including crops
+of the same media. `rezics:imageAspectRatio` is optional. It records width and height as `W:H`, each an
+integer from 1 to 64. Omitting it uses the file dimensions. Horizontal and vertical focus are integer
+percentages from the top left and zoom is 100–300 percent. Every selection retains the original file
+dimensions, credit and variants. The projected `statement` identifies an adopted crop. `aspectRatio`
+is the numeric width divided by height, and `zoom` is the percentage.
 
-The ordinary summary chooses an explicit cover first, otherwise an unqualified image. Preferred
-rank wins within either group. Other roles cannot displace that image or prevent representative
-edition fallback. A cited correction for either `schema:image` or `rezics:galleryImage` may
+Summary and observation callers may set `coverAspectRatio` on the entire bounded batch. Ordinary
+summaries use the released Type frame (default 5:7). The shared `chooseArtwork` function in
+`@rezics/composition/display` narrows to the requested role. An available pinned statement wins,
+then an exact frame, then the closest proportions measured by the larger of the two reciprocal ratios.
+Ties retain preferred rank, explicit role and adoption order. The renderer decides whether to fill the
+frame or show the entire crop. For example, a 4:3 cover is closer to 16:9 than a 5:7 cover even though
+both would be contained. A banner never displaces a cover. Other roles leave representative edition
+fallback available. A published Book card with a single media witness cannot certify a competing crop
+or a changed set of alternatives. Those summaries read the current choices and their sources.
+
+A cited correction for either `schema:image` or `rezics:galleryImage` may
 reuse a currently disclosed image belonging to the same Subject. Gallery corrections keep their own
 caption, ordering, purpose and spoiler qualifiers. Only `schema:image` offers role and crop controls. The command binds that selection to the observed revision, rechecks its Content
 reference and rejects nested media. Adding new files still requires the sourced Content claim.
@@ -1822,21 +1829,22 @@ candidates together. A local Post override never edits these selections.
 key for a visible redirect. Missing or withheld Subjects are omitted. It uses the current reader,
 summary access checks and final revision verification. Only the preview read additionally looks up
 the optional gallery slot. It omits deprecated, hidden, spoiler-bearing and unavailable artwork.
-Distinct roles get one choice first, then alternatives fill the seven-image bound. Each disclosed
-choice passes candidate-source and exact media-source fences on the summary snapshot.
-For one Subject, optional `artworkStatement` reserves a slot for an existing Global selection by
-statement UUID. Even a missing selection leaves only six regular slots. The same checks apply
+All 32 adopted image slots remain addressable separately from the first seven gallery entries.
+Each disclosed choice passes the candidate-source and exact media-source fences on the summary snapshot.
+For one Subject, optional `artworkStatement` reserves one gallery slot for an existing Global selection by
+statement UUID. Even a missing selection leaves only six regular gallery slots. The same checks apply
 before the image is shown. A proposal checks its media value against the full set of eligible
 selections on that Subject before bounding the roles to verify. A value in a proposal never
 supplies a new candidate source or media lookup key. Native
 dimensions, variants, credits and focus are projected with the selected crop. The response is
 private and uncached. It carries neither variant URLs nor reusable permission.
 
-At most 32 Subjects × (7 choices + 1 ordinary cover) address 256 media keys. The extra probes
-are one Global gallery slot per requested terminal and at most 224 candidate source keys. A
-150-Subject board uses five pages with at most two in flight. The regression in
-`test/semantic/subject-artwork.test.ts` exercises role priority, a shared source with a distinct
-crop, cross-Subject and nested-media refusals, current adoption and source withdrawal.
+A preview page addresses at most 32 × (32 image statements + 7 gallery entries) choices and
+one Global gallery slot per requested terminal. Ordinary summaries skip the gallery slot and project
+one selected cover. Candidate provenance and distinct Content references are read in chunks of up to
+256, with source fence probes of up to 100 under the same deadline. A 150-Subject board uses five
+pages with at most two in flight. The regression in `test/semantic/subject-artwork.test.ts` exercises
+frame selection on a shared source, cross-Subject and nested-media refusals, adoption and withdrawal.
 
 ### Context slot reads
 

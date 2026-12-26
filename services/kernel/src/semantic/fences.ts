@@ -187,6 +187,7 @@ export async function fencedIds(
   routeKey: Uint8Array,
   rows: readonly { id: string; source: CandidateSource | null }[],
   requireActiveOwner: boolean | 'in-fence-read' = false,
+  observedPartitions?: Set<number>,
 ): Promise<Set<string>> {
   const tuples: SourceFenceTuple[] = [];
   const owners = new Map<string, string[]>();
@@ -199,6 +200,7 @@ export async function fencedIds(
       if (requireActiveOwner) throw new FencePending();
       continue;
     }
+    observedPartitions?.add(partitionOf(tuple.route));
     const key = fenceKey(tuple);
     const ids = owners.get(key);
     if (ids) ids.push(row.id);
@@ -275,6 +277,7 @@ export async function withoutFencedEntries<T extends ProvenanceRow>(
   routeKey: Uint8Array,
   entries: readonly T[],
   provenanceBytes?: number,
+  observedPartitions?: Set<number>,
 ): Promise<T[]> {
   if (entries.length === 0) return [];
   const sources = await candidateSources(client, entries, provenanceBytes);
@@ -293,6 +296,7 @@ export async function withoutFencedEntries<T extends ProvenanceRow>(
     // The bounded index writer owns one snapshot. Prove every active home
     // and fence together, even when there is no takedown row for the key.
     provenanceBytes !== undefined ? 'in-fence-read' : false,
+    observedPartitions,
   );
   return entries.filter((entry) => !gone.has(entry.candidate_id));
 }

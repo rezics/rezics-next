@@ -491,7 +491,12 @@ shared default applies. The subject page resolves an explicit released `coverRat
 a missing annotation falls back to the shared default. Historical releases and user configuration retain their
 valid alternate ratios. Members keep their actual semantic Type and factual hints regardless of Collection kind.
 
-An image whose own ratio is within 15% of the frame fills it (`object-fit: cover`). A wider or taller image is shown whole (`object-fit: contain`) on a backdrop of its own placeholder colour, so landscape package art or a square album cover in a portrait slot is never cut to a sliver. Portraits of characters and people keep the top of the image when they are cropped (`object-position: top`); other images keep their stored focal point, or the centre.
+Use `ratio="artwork"` when the placement follows the selected artwork. An explicit crop takes precedence
+over its file dimensions. The editor uses `ratio="original"` to frame the physical file before selecting a
+crop. On a fixed frame, a selected image within 15% of the requested proportions fills the frame. For a
+more distant match, the entire selected crop fits inside the frame, preserving its focal point and zoom.
+Plain unframed images use their source dimensions. Portraits of characters and people favor the top edge
+unless the selected crop specifies its own focus.
 
 ### Typographic placeholder
 
