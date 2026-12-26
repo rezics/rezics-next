@@ -1,5 +1,15 @@
 # Reporter status
 
+## From a Post
+
+Open **Report this version** in the `pages-community-report-entry` stories. **Community Rules** has two
+identical headings. Select the second by its description and check that the receipt refers to the reported
+revision. **Rules Changed Before Submit** replaces the adopted version on the first submission. The stale
+selection clears, the note remains and the reader can confirm another rule. **Rules Unavailable** keeps the
+five general reasons and an independent retry available. These stories use a local challenge and transport.
+
+## Private receipt
+
 The private report route reuses `ReporterStatusPage` and `ReporterStatusView`. The receipt leads with an explained
 pending, actioned, withdrawn or dismissed disposition and a Submitted/Reviewed timeline using the native timestamps. Submitted
 reason and evidence have separate readable sections. Pending means a null native outcome. Actioned stays actioned

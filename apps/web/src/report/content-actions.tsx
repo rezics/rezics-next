@@ -27,6 +27,9 @@ import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { FavoriteMenu } from '../favorites/menu';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
+import type { ReportRuleRef } from './rule-ref';
+import type { ReportRuleSource } from './rule-options';
+import { useReportRules } from './use-report-rules';
 import { ReportMarker, reportTargetKind, submittedReason } from './submission';
 import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
@@ -121,6 +124,7 @@ type RetainedReport = {
   profileVersion?: string;
   manuscript?: ManuscriptSelection;
   reason: ReportSubmission['reason'];
+  ruleRef?: ReportRuleRef;
   details: string;
   key: string;
   sender: string | null;
@@ -137,6 +141,7 @@ function retainedReportData(attempt: RetainedReport, botToken: string) {
     ...(attempt.profileVersion !== undefined ? { profileVersion: attempt.profileVersion } : {}),
     ...(attempt.manuscript ? { manuscript: { ...attempt.manuscript } } : {}),
     reason: attempt.reason,
+    ...(attempt.ruleRef ? { ruleRef: { ...attempt.ruleRef } } : {}),
     ...(attempt.details ? { evidence: attempt.details } : {}),
     botToken,
     idempotencyKey: attempt.key,
@@ -173,6 +178,9 @@ function labels(title: string, description: string): ReportDialogLabels {
     title,
     description,
     reasons: m.report_reasons(),
+    realmRule: m.report_realm_rule(),
+    otherReasons: m.report_other_reasons(),
+    ruleLabel: m.report_rule_label(),
     offTopic: m.report_off_topic(),
     offTopicDescription: m.report_off_topic_description(),
     inappropriate: m.report_inappropriate(),
@@ -205,6 +213,8 @@ function refusalText(result: Extract<ReportResult, { ok: false }>): string {
       return m.report_forbidden();
     case 'invalid':
       return m.report_invalid();
+    case 'rule-unavailable':
+      return m.report_rule_unavailable();
     case 'profile-unavailable':
       return m.report_profile_unavailable();
     case 'rate-limited':
@@ -242,6 +252,7 @@ type ResourceActionTarget = ReportTarget | { kind: 'zone' | 'collection' | 'conv
 /** One menu for a disclosed resource, independent of its placement on a page or in a feed. */
 export function ResourceMoreActions({
   target,
+  ruleSource,
   revisionId,
   profileVersion,
   manuscript: selection,
@@ -262,6 +273,7 @@ export function ResourceMoreActions({
   canStartReport = true,
 }: {
   target: ResourceActionTarget;
+  ruleSource?: ReportRuleSource | undefined;
   revisionId?: string;
   profileVersion?: string;
   manuscript?: ManuscriptSelection;
@@ -309,6 +321,8 @@ export function ResourceMoreActions({
     authority.fingerprint,
     target.kind,
     target.id,
+    ruleSource?.kind,
+    ruleSource?.id,
     favoriteMode ?? null,
     revisionId ?? null,
     profileVersion ?? null,
@@ -345,6 +359,7 @@ export function ResourceMoreActions({
       sessionRevision={sessionRevision}
       sessionFingerprint={authority.fingerprint}
       target={target}
+      ruleSource={ruleSource}
       {...(revisionId !== undefined ? { revisionId } : {})}
       {...(profileVersion !== undefined ? { profileVersion } : {})}
       {...(manuscript ? { manuscript } : {})}
@@ -373,6 +388,7 @@ function ReportActionsVisit({
   sessionRevision,
   sessionFingerprint: admittedFingerprint,
   target,
+  ruleSource,
   revisionId,
   profileVersion,
   manuscript,
@@ -397,6 +413,7 @@ function ReportActionsVisit({
   sessionRevision: number;
   sessionFingerprint: string;
   target: ResourceActionTarget;
+  ruleSource?: ReportRuleSource | undefined;
   revisionId?: string;
   profileVersion?: string;
   manuscript?: ManuscriptSelection;
@@ -541,6 +558,15 @@ function ReportActionsVisit({
     currentAuthority.fingerprint === admittedFingerprint &&
     reportLeaseMatchesAuthority(commandLease, currentAuthority);
   const renderIncarnation = openIncarnation.current;
+
+  const { rules, retry: refreshRules } = useReportRules(
+    reportOpen && canReport && !activeReportEntry && (reportKind === 'thread' || reportKind === 'post')
+      ? (ruleSource ?? { kind: reportKind, id: reportTargetId })
+      : undefined,
+    renderIncarnation,
+    currentAuthority.session?.subject ?? null,
+    currentOpen,
+  );
 
   const isRetainedReportCurrent = useCallback(
     (attempt: RetainedReport) => {
@@ -712,7 +738,7 @@ function ReportActionsVisit({
   );
 
   const report = useCallback(
-    async ({ reason, details }: ReportSubmission) => {
+    async ({ reason, details, ruleRef }: ReportSubmission) => {
       const incarnation = renderIncarnation;
       const submittedToken = token.value;
       const submittedTokenRevision = token.revision;
@@ -739,6 +765,15 @@ function ReportActionsVisit({
       )
         throw new Error(m.report_unavailable());
 
+      if (
+        reason === 'realm_rule' &&
+        (rules?.state !== 'available' ||
+          ruleRef.postId !== rules.postId ||
+          ruleRef.revisionId !== rules.revisionId ||
+          !rules.sections.some((section) => section.blockId === ruleRef.blockId))
+      )
+        throw new Error(m.report_rule_unavailable());
+
       const evidence = activeReportEntry ? `${activeReportEntry.evidence}${evidenceSeparator}${details}` : details;
       if (evidence.length > reportEvidenceLimit) throw new Error(m.report_invalid());
       const attempt: RetainedReport = {
@@ -747,6 +782,7 @@ function ReportActionsVisit({
         ...(profileVersion !== undefined ? { profileVersion } : {}),
         ...(manuscript ? { manuscript } : {}),
         reason,
+        ...(ruleRef ? { ruleRef: { ...ruleRef } } : {}),
         details: evidence,
         key: submittedKey,
         sender: authority.session?.subject ?? null,
@@ -777,6 +813,10 @@ function ReportActionsVisit({
       }
       if (!result.ok) {
         if (currentAttempt()) submittedReset?.();
+        if (result.reason === 'rule-unavailable') {
+          idempotencyKey.current = crypto.randomUUID();
+          refreshRules();
+        }
         throw new Error(refusalText(result));
       }
       setReportId(result.reportId);
@@ -791,6 +831,8 @@ function ReportActionsVisit({
       observation,
       reportKind,
       reportTargetId,
+      rules,
+      refreshRules,
       profileVersion,
       manuscript,
       renderIncarnation,
@@ -925,6 +967,7 @@ function ReportActionsVisit({
                 report: resourceReportLabel ?? m.report_action(),
               }}
               reportLabels={dialogLabels}
+              reportRules={rules}
               {...(activeReportEntry ? { reportReason: 'other' } : {})}
               maxDetails={
                 activeReportEntry
