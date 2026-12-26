@@ -65,6 +65,7 @@ import { DeviceDraftControl, type StudioDeviceDraftViewer } from './device-draft
 import { StudioDraftPreview } from './draft-preview';
 import type { ChoiceOutline } from './narrata-choice';
 import { chapterEditor } from './chapter-editor';
+import { TrialActions, TrialHost } from './narrata-trial-entry';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { ShellContextNavigation, useShellContextNavigationSelection } from '../shell/contextual-navigation';
 import { workbenchCopy } from './workbench-copy';
@@ -381,6 +382,7 @@ function StudioWorkbenchVisit({
   const placements = outline && 'placements' in outline ? outline.placements.filter(({ target }) =>
     target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
   ) : [];
+  const trialViewer = deviceDraftViewer ?? chapterLanguageOwner?.viewer;
   const activeOccurrenceId = chapterOccurrenceId ?? (placements.length === 1 ? placements[0]?.occurrenceId : undefined);
   const extensions = useMemo(() => {
     if (input.profile.kind !== 'book' || !postId || !outline || outline.catalogueId !== input.projectId ||
@@ -1073,7 +1075,21 @@ function StudioWorkbenchVisit({
           tabIndex={-1}
         >
           {selected ? (
-            <>
+            <TrialHost
+              editor={writingCanvas}
+              restore={() => authoringSelection.restore({ preventScroll: true })}
+              bookHref={manuscriptHref}
+              opening={state.gamebookEntryId}
+              disabled={blocked || selected.conflicted || selected.snapshotPending || selected.uploading || !!selected.invalid}
+              binding={activeOccurrenceId && outline && trialViewer && exact && selected.source.permissions.edit ? {
+                locale, viewer: trialViewer, outline, current: controller.current,
+                local: {
+                  occurrenceId: activeOccurrenceId,
+                  language: placements[0]?.defaultLanguage ?? editorPresentation?.lang ?? null,
+                  exact, body: selected.body, title: selected.title, dirty: selected.dirty,
+                },
+              } : null}
+            >
               <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
                 {view === 'write' && !historyOpen && !readOnlyDocument ? (
                   <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
@@ -1135,6 +1151,7 @@ function StudioWorkbenchVisit({
                           : m.studio_workspace_preview({}, options)}
                       </Button>
                     ) : null}
+                    {!historyOpen && view === 'write' ? <TrialActions /> : null}
                     <Button
                       className="ui-control"
                       key="history"
@@ -1445,7 +1462,7 @@ function StudioWorkbenchVisit({
                   />
                 ) : null}
               </section>
-            </>
+            </TrialHost>
           ) : manuscriptHref ? null : (
             <section className="studio-empty">
               <h2>{draftHeading}</h2>
