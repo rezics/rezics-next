@@ -213,7 +213,7 @@ Keep sparse facts unknown.
 Retain [Library outcomes](../../specs/library-outcomes.test.ts),
 [dynamic Collections](../../specs/dynamic-collections-outcomes.test.ts),
 [profiles](../../specs/library-profiles-outcomes.test.ts), [labels](../../specs/library-labels-outcomes.test.ts)
-and [listing freshness](../../specs/library-listing-freshness-outcomes.test.ts). Confirm each
+and [listing freshness](../../services/kernel/src/library/listing-freshness-contract.md#verify-native-behavior). Confirm each
 source-to-destination journey separately from the owner operations.
 
 ## Session transport, uploads and downloads
@@ -294,7 +294,7 @@ no duties sees an empty state. A partial failure preserves other authorized link
 the session clears the previous directory and any private results. An expired account selection cannot become
 a public content search. Reviewers can follow a scoped task into the existing case, hand it off for acceptance,
 review an exact account or examine an authorized activity page. A suggested grant remains editable until
-explicit confirmation. The [coverage map](../development/page-stories.md#staff-workspace) names the routed
+explicit confirmation. The [coverage map](../../apps/web/.storybook/coverage/accounts.md#staff-workspace) names the routed
 examples. The Web native staff tools and Board discovery journeys own entry and scope acceptance.
 
 ## Zones as routed sites
@@ -355,7 +355,7 @@ Choose the module closest to the operation. For shared route ownership see
 | Realm page composition, catalogue/ranking handoff and selected publication | [Page lifetime](../../apps/web/src/community/realm-page-lifetime.md), [catalogue entry](../../apps/web/src/community/realm-catalogue-navigation.md), [publication](../../apps/web/src/community/realm-publication-lifetime.md) |
 | Graph selection, exact return and catalogue family recovery | [Graph](../../apps/web/src/features/pages/graph-browser/README.md#selection-and-return), [catalogue editing](../catalogue/corrections.md#specialist-reading-and-correction) |
 | Resource/acting-as/transfer identity and lifecycle fixture reconciliation | [Resource access](../../apps/web/src/accounts/resource-access/README.md#recognizable-and-exact-identity), [lifecycle](../../apps/web/src/accounts/lifecycle-controls/README.md) |
-| Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/README.md#operator-transfer) |
+| Auth transfer hierarchy and action-adjacent warnings | [Auth](../../apps/auth/automation.md#operator-transfer) |
 | Subject ratings, populations and sourced classification/Character identity | [Subject pages](../catalogue/scores.md#scores-on-pages) |
 | Private ratings and classification inventories | [My ratings](../../apps/web/src/ratings/own-votes/README.md), [classifications](../../apps/web/src/ratings/own-classifications/README.md) |
 | Subject community citations/actions and native conversation activity | [Community](../../apps/web/src/features/pages/subject-community-entry/README.md), [activity](../../apps/web/src/threads/thread-activity/README.md) |
@@ -375,7 +375,7 @@ Use [public scope](../scope.md) before scheduling acceptance.
 | --- | --- |
 | Saved query create, reopen, owner management and explicit publication | [Saved-query directory](../../apps/web/src/library/saved-query-directory.md#save-and-reopen-a-query), [results](../../apps/web/src/library/saved-query-results.md) |
 | Common advanced facets and retained operands | [Library filters](../../apps/web/src/library/collections.md#collection-filters) |
-| Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/README.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
+| Reviewed resource scopes, selected labels and rating populations | [Scope editor](../../apps/web/src/search/resource-condition-editor.md), [Search](../../apps/web/src/search/criteria.md#filters-and-condition-authoring), [rating population](../../apps/web/src/search/rating-population.md) |
 | Pins, opening, slow mode and watch | [Pins](../../apps/web/src/threads/board-pins.md), [reading](../../apps/web/src/threads/navigation.md#publication-reading-and-return), [slow mode](../../apps/web/src/threads/slow-mode.md), [place watch](../../apps/web/src/threads/board-watch.md) and [thread watch](../../apps/web/src/threads/actions.md#thread-watch) |
 | Following inspection and public discovery | [Following](../../apps/web/src/library/following-reading/README.md), [Collection directory](../../apps/web/src/library/public-collection-discovery.md), [mixed discovery](../../apps/web/src/search/discovery-public-results.md) |
 | Staff workspace, duty discovery, search, assignment, permissions and activity | [Staff](../../apps/web/src/staff/README.md), [operator stories](../../apps/web/src/stories/staff/README.md) |

@@ -20,7 +20,7 @@ existing Library erasure participant's local disposition; it does not add a part
 See [the operational contract](shelf-maintenance-ops-contract.md).
 
 These entry reads are independent of the Everything and Continue Collection sources. State filters need
-no dedicated navigation tabs. See [UI Shelves](../../../../packages/ui/README.md#shelves) for controls
+no dedicated navigation tabs. See [UI Shelves](../../../../packages/ui/docs/lists.md#shelves) for controls
 and layouts.
 
 `GET /v1/libraryEntries` must serve a private, account-local page with progress for 48 cards in one read. Embed a

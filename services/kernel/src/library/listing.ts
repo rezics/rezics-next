@@ -187,19 +187,6 @@ async function cleanupNegativeListing(
   throw new CommandUnavailableError('deadline', partition);
 }
 
-/** Compatibility entrypoint for released observations. The observation is a locator,
- * never reusable authority to write across homes. Re-read and use native receiving. */
-export async function applySubjectListing(deps: Dependencies, source: ListingObservation) {
-  const current = await observeListingSource(deps.pool, source);
-  if (
-    current.stamp.epoch === source.stamp.epoch &&
-    current.stamp.position === source.stamp.position &&
-    (current.multiplicity !== source.multiplicity || current.currentlyPublic !== source.currentlyPublic)
-  )
-    throw new Error('Listing equal-stamp source conflict');
-  return syncSubjectListing(deps, { subjectId: source.subjectId, collectionId: source.collectionId });
-}
-
 /** Public Collection pairs in Collection ID order, bounded by a subject-leading keyset seek. */
 export async function subjectCollections(pool: Pool, subjectId: string, after: string | null, limit: number) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000)

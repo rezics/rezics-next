@@ -22,7 +22,7 @@
   }
 }
 
-/* Keep the product links readable as a plain Markdown list in the repository. */
+/* Keep the entry links readable as a plain Markdown list in the repository. */
 .home .level-h2 {
   margin-block-start: 1.75rem;
 }

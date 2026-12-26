@@ -11,8 +11,10 @@ import {
   atlasIntroductionFor,
   ferryman,
   ferrymanIntroduction,
+  ferryImage,
   book,
   bookAuthor,
+  bookPublisher,
   bookCoauthor,
   bookLong,
   bookShort,
@@ -23,9 +25,10 @@ import {
 import { atlasAboutBody, atlasAboutChinese } from '../fixtures/atlas-about';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { classicBook, classicSummary } from '../fixtures/classic-books';
-import { documentText } from '@rezics/document';
+import { documentText, documentProse } from '@rezics/document';
 import { communityAuthor, communityThread } from './subject-community';
 import { cardReadingItems } from './feed-card-reading';
+import { illustratedPost, readingExamples, shortIntroduction } from './feed-introductions';
 import { QUESTION } from '../../ratings/question-ids';
 import { homeRatingScale } from '../../features/feed/home-work-library/contract';
 import { collectionReviewCard, collectionReviewIds } from './a-collection-review';
@@ -46,6 +49,7 @@ export type HomeFeedStory =
   | 'arrivals'
   | 'reading'
   | 'reading-saved'
+  | 'postcards'
   | 'portrait-reading'
   | 'illustrated-reading'
   | 'long-reading'
@@ -100,6 +104,7 @@ function readingFixture(story: HomeFeedStory) {
     story === 'arrivals' ||
     story === 'reading' ||
     story === 'reading-saved' ||
+    story === 'postcards' ||
     story === 'portrait-reading' ||
     story === 'illustrated-reading' ||
     story === 'long-reading' ||
@@ -259,19 +264,21 @@ function readingPage(
         label: bookSummary(id, locale).label,
       }),
     );
+    const chinese = locale.startsWith('zh');
     const about =
       id === book.id
         ? {
-            language: locale.startsWith('zh') ? 'zh-Hans' : 'en',
-            text: documentText(locale.startsWith('zh') ? atlasAboutChinese : atlasAboutBody)
-              .trim()
-              .split('\n')[0]!
-              .slice(0, 160),
+            language: chinese ? 'zh-Hans' : 'en',
+            text: documentProse(chinese ? atlasAboutChinese : atlasAboutBody)
+              .map((run) => run.text)
+              .join('')
+              .slice(0, chinese ? 290 : 600),
+            truncated: true as const,
             revision: atlasIntroductionFor(locale),
           }
         : id === ferryman.id
-          ? { language: 'en', revision: ferrymanIntroduction }
-          : undefined;
+          ? { language: 'en', revision: ferrymanIntroduction, photos: [ferryImage] }
+          : shortIntroduction(id);
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
@@ -280,7 +287,7 @@ function readingPage(
       summary: {
         ...summary,
         authors,
-        ...(about ? { about } : {}),
+        about,
         subjectReactions: votes(id),
         cover: cover && { ...cover, credit: v.parse(credit, cover.credit) },
       },
@@ -320,6 +327,7 @@ function readingPage(
         title: review.title,
         author: { displayName: communityAuthor.displayName, handle: communityAuthor.handle },
         excerpt: documentText(review.firstPost.body),
+        revision: { postId: review.firstPost.id, revisionId: review.firstPost.revisionId },
         subject: { id: continued.key.id, title: continued.destination.title },
         ...(citation
           ? {
@@ -363,7 +371,11 @@ function readingPage(
             key: continued.key,
             destination: continued.destination,
             occurredAt: null,
-            summary: { ...continued.summary, subjectReactions: votes(continued.key.id) },
+            summary: {
+              ...continued.summary,
+              about: shortIntroduction(continued.key.id),
+              subjectReactions: votes(continued.key.id),
+            },
           },
         ]
       : []),
@@ -382,6 +394,38 @@ function readingPage(
         ({ destination }) => destination.kind === 'realm' || destination.kind === 'collection',
       ),
     };
+  if (state === 'postcards') {
+    const id = bookPublisher.id;
+    const kind = 'schema:Organization';
+    const publisher: FeedItem = {
+      id: `discovery:semantic:${id}`,
+      source: 'discovery',
+      occurredAt: null,
+      key: { owner: 'semantic', id, kind, route: Number.parseInt(id.slice(24, 28), 16) },
+      destination: { kind: 'subject', id, title: null },
+      summary: {
+        id,
+        type: kind,
+        types: [kind],
+        label: null,
+        cover: null,
+        creativeWork: false,
+        about: shortIntroduction(id),
+        subjectReactions: votes(id),
+      },
+    };
+    return {
+      ...page,
+      sources: { ...page.sources, following: personal ? 'ready' : 'not_requested' },
+      feedItems: [
+        featured,
+        ...(personal ? [illustratedPost(locale)] : []),
+        publisher,
+        work(ferryman.id),
+        ...discovery.slice(1),
+      ],
+    };
+  }
   if (!personal) return page;
   const discussion = interfaceDiscussionFeed();
   const followed = active ? readerFollows() : new Set([shelf.key.id]);
@@ -506,7 +550,15 @@ export function homeFeedStoryPage(
     source: 'discovery',
     key: { owner: 'semantic', kind: first.type, route: Number.parseInt(first.id.slice(24, 28), 16), id: first.id },
     occurredAt: null,
-    summary: { id: first.id, type: first.type, types: [first.type], label, creativeWork: true, cover: null },
+    summary: {
+      id: first.id,
+      type: first.type,
+      types: [first.type],
+      label,
+      creativeWork: true,
+      cover: null,
+      about: shortIntroduction(first.id),
+    },
     destination: { kind: 'subject', id: first.id, title: label.value },
   };
   if (state === 'reservations' && !kind && !realmId && !ratingQuestionId) {
@@ -588,6 +640,7 @@ export function homeFeedStoryPage(
         key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
         summary: {
           ...summary,
+          about: shortIntroduction(id),
           cover: cover && cover.media !== bookCover ? { ...cover, credit: v.parse(credit, cover.credit) } : null,
         },
         destination: { kind: 'subject', id, title: summary.label.value },
@@ -801,6 +854,7 @@ function readingRoutes(): FakeRoute[] {
   const subject = (id: string) =>
     selected !== 'votes-unavailable' &&
     (id === littlePrinceWork.id ||
+      (selected === 'postcards' && (id === bookPublisher.id || id === ferryman.id)) ||
       id === featuredWork(selected) ||
       (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
   const watermark = () => ({ epoch: 1, position: String(revision) });
@@ -881,6 +935,7 @@ function readingRoutes(): FakeRoute[] {
 
 export const routes: FakeRoute[] = [
   ...readingRoutes(),
+  ...readingExamples,
   {
     method: 'GET',
     path: '/v1/rating-questions',

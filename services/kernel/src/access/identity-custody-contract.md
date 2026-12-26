@@ -272,7 +272,7 @@ consumer body, not an adopted whole-frame budget. Semantic must reconcile those 
 SQL identities before adopting the final aggregate. A refusal spends its already reserved prefix; a delayed
 reschedule, when admitted, additionally spends C + 1/1/1/0/0. A later scheduling admission starts afresh.
 
-The SDK single-attempt dispatch table is in [Work's owner contract](../work/README.md#bounded-selected-identity-maintenance).
+The SDK single-attempt dispatch table is in [Work's owner contract](../work/docs/maintenance.md#bounded-selected-identity-maintenance).
 It funds every nested lock/retirement/deletion dispatch, including failed attempts and a rollback slot before BEGIN.
 A new invocation never refunds prior work. No success retry occurs in this frame; exact prior committed readiness
 plus genuine current generation2 is the only ambiguous-retirement recovery path at later scheduling admission.

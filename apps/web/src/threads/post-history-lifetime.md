@@ -54,8 +54,7 @@ key, identities by account key and images by media key. Documents are retained b
 for summaries. Only the selected inspector mounts, and only an explicit comparison opens an exact destination.
 No continuation accumulates earlier pages, rehydrates native enrichment or refills a sparse native page.
 Installed declaration and factory delivery enable this path; O(N + K) at 1/20/100 rows remains a consumer source
-bound until controller acceptance executes the original mounted variants. Source review and constructed envelopes
-do not establish native execution or growth.
+bound. Verify growth separately through the mounted variants with native data.
 
 The native reader starts with 20 rows and accepts at most 100. Keep the opaque cursor, retry and
 media checks. Verify retirement at 256, 1,024 and 4,096 history entries, including a replacement

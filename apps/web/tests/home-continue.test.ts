@@ -65,7 +65,7 @@ const discovery: FeedItem = {
   source: 'discovery',
   key: { owner: 'semantic', kind: 'book', route: 402, id: discoverySubject.id },
   occurredAt: null,
-  summary: discoverySubject,
+  summary: { ...discoverySubject, about: { language: 'en', revision: { postId: id(301), revisionId: id(302) } } },
   destination: { kind: 'subject', id: discoverySubject.id, title: 'Public discovery' },
 };
 

@@ -72,22 +72,25 @@ describe('Document image attribution interface', () => {
     }
   });
 
-  test.each([1, 2])('a %i-photo feed preview links only to the post, including required credits', (count) => {
-    const href = '/en/threads/source';
-    const images = [
-      { image, alt },
-      { image: { ...image, id: image.containerId, credit: { ...image.credit!, obligations: [] } }, alt: 'Village' },
-    ].slice(0, count);
-    const host = window.document.createElement('div');
-    host.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} href={href} locale="en" />);
-    const links = [...host.querySelectorAll('a')];
-    expect(links).toHaveLength(count);
-    for (const link of links) expect(link.getAttribute('href')).toBe(href);
-    expect(host.querySelector('button, figcaption')).toBeNull();
-    expect(host.textContent).not.toContain(rightsHolder);
-    expect(host.textContent).not.toContain(viaName);
-    expect(host.textContent).not.toContain('CC-BY-4.0');
-  });
+  test.each([1, 6])(
+    'a %i-photo preview exposes every image for inspection and keeps its credit in the viewer',
+    (count) => {
+      const images = Array.from({ length: count }, (_, index) => ({
+        alt: index ? `Village ${index}` : alt,
+        image: { ...image, id: `0192f3a0-6c1e-7b2a-9d4e-00000000004${index}` },
+      }));
+      const host = window.document.createElement('div');
+      host.innerHTML = renderToStaticMarkup(<PostImageGallery images={images} locale="en" />);
+      const pictures = [...host.querySelectorAll('button[aria-haspopup="dialog"] img')];
+      expect(pictures.map((picture) => picture.getAttribute('alt'))).toEqual(images.map((item) => item.alt));
+      for (const [index, picture] of pictures.entries())
+        expect(picture.getAttribute('src')).toContain(images[index]!.image.id);
+      expect(host.querySelector('a, figcaption')).toBeNull();
+      expect(host.textContent).not.toContain(rightsHolder);
+      expect(host.textContent).not.toContain(viaName);
+      expect(host.textContent).not.toContain('CC-BY-4.0');
+    },
+  );
 
   test('explains an omitted image while keeping its identity and private credit out of the fallback', () => {
     const html = render({ image: null, alt, locale: 'en' });

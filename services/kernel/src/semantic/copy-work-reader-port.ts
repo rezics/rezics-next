@@ -27,10 +27,10 @@ export type CopyWorkListPresentationDependencies = CopyWorkDisclosureDependencie
 export type CopyWorkListPresentationOptions = Readonly<{
   languages?: readonly string[];
   workContext?: boolean;
-  /** The Feed needs only the selected author credits and one official introduction. */
-  recommendation?: true;
+  /** Read Subject placements independently from optional creative work credits. */
+  recommendation?: 'introductions' | 'authors';
 }>;
-export type WorkIntroduction = Readonly<{ postId: string; revisionId: string; language: string }>;
+export type SubjectIntroduction = Readonly<{ postId: string; revisionId: string; language: string }>;
 
 export type CopyWorkListFact =
   | Readonly<{ kind: 'item'; id: string; labels: Record<string, string> }>
@@ -113,7 +113,7 @@ export type CopyWorkListNativeClose = Readonly<{
 
 export type CopyWorkListPresentationVisit = Readonly<{
   /** Internal read keys only. The caller must discard bodies if the placement changes at finish. */
-  introductions?: ReadonlyMap<string, WorkIntroduction>;
+  introductions?: ReadonlyMap<string, SubjectIntroduction>;
   finish(): Promise<CopyWorkListPresentationResult | null>;
   nativeClose?(): CopyWorkListNativeClose;
 }>;

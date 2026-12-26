@@ -11,7 +11,7 @@ request. These three operations share model identities. They deliberately have d
 
 | Consumer | Entry | Responsibility |
 | --- | --- | --- |
-| Report reader | [Stored reports](../../services/kernel/src/content/benchmarks/read-reports.ts) | Read eligible records and check all referenced Subjects before passing values to the [comparison](../../packages/document/src/benchmarks.ts) |
+| Report reader | [Stored reports](../../services/kernel/src/content/benchmark-reports/reads.ts) | Read eligible records and check all referenced Subjects before passing values to the [comparison](../../packages/document/src/benchmark-reports.ts) |
 | Version reader, run or match command | [Model availability](../../services/kernel/src/benchmarks/availability.ts) | Return release, provider name and output type only for an allowed account. Content checks visibility and queue admission |
 | Claimed work | [Provider execution](../../services/kernel/src/benchmarks/provider.ts) | Recheck spending authority, send bounded inputs and validate each response before settlement |
 

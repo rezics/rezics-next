@@ -105,7 +105,7 @@ language again, including a code entered by hand. Compare the current title and 
 ones before attaching or replacing. A selected row must still resolve to the same title, default status and
 exact target before replacement or removal. Only the unchanged canonical body can declare the default language.
 
-The [language lookup](../../../../services/kernel/src/content/hosted-chapters.md#chapter-body-languages) can
+The [language lookup](../../../../services/kernel/src/content/hosted-authoring.md#chapter-body-languages) can
 fall back to the canonical chapter when the requested language is absent or inaccessible. Studio warns that
 attaching could replace an unseen version. A failed lookup cannot confirm a change. **Review language removal**
 requires a matching, disclosed alternative before confirmation. The default stays protected.

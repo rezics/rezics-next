@@ -36,7 +36,7 @@ via credit and source digest. Each statement retains its own role and frame. A g
 rejects frame options. Metadata permission cannot substitute for image rights.
 
 - An accepted reservation (HTTP 202) alone produces no candidate. Poll the exact reservation
-  within the [on-demand bound](../../services/importer/README.md#propose-a-sourced-image).
+  within the [on-demand bound](../../services/importer/docs/contribution.md#propose-a-sourced-image).
   A pending or uncertain result resumes with the same account, API origin, key, source file,
   property and framing. A rejected or mismatched file creates no statement.
 - Only the matching available image can be proposed. Check independent selection, Content’s
@@ -124,7 +124,7 @@ facts but cannot gain an invented credit. The series binding uses its tuple and 
 ### Composed Person and Character acceptance
 
 Keep the original Bangumi `person:1916` and VNDB `s224` claims. A matching name or credit
-is insufficient. Review the [independent evidence](../../services/importer/README.md#selected-acquisition-and-publication)
+is insufficient. Review the [independent evidence](../../services/importer/docs/seed.md#selected-acquisition-and-publication)
 and select both identifiers separately. With the required merge grant, submit the reviewed pair
 once. A 202 needs the correct operation Location. Observe publication, then read both originals
 through the public reader. Both must lead to one canonical Person with both identifiers.
@@ -176,13 +176,13 @@ Exclude user lists, notes, votes, prose and images from the catalogue import.
   cycles, unselected endpoints and retirement of managed links. Each endpoint needs its own
   current identifier, Type and facts fence. A valid public Bangumi link can support a counterpart
   between VNDB v2002 and Bangumi 3154 without merging them. Reopening unchanged input cannot
-  retract another link. [Work graph](../../services/importer/README.md#cross-media-work-graph)
+  retract another link. [Work graph](../../services/importer/docs/graph.md#cross-media-work-graph)
 - **Vocabulary.** Check current Scheme, Concept and parent membership independently. A label,
   deprecated-only URI or invalid ancestor cannot admit a tag. Withhold only affected dependents
   when a binding disappears and recover it on unchanged source after restoration. Select the
   cited parent before its work membership. Preserve category, role and spoiler level. Use the
   exact current Kana Work/tag response for weights. COPY aggregates cannot replace it.
-  [Tag evidence](../../services/importer/README.md#reviewed-vndb-tags-and-character-vocabulary)
+  [Tag evidence](../../services/importer/docs/vndb.md#reviewed-vndb-tags-and-character-vocabulary)
 - **Continuation.** Keep genre and keyword streams independent on one handle. Distinguish
   exact zero from unknown. Recover an uncertain adoption at generation 32 across reopen, a later
   lookback, head changes and another property’s pending prefix. Replay the prepared keys before
@@ -209,7 +209,7 @@ A structured-data import confers no Commons or cover rights.
 ## Native command acceptance
 
 Use real Auth, Access, API and media-worker paths for these observations. The
-[operator contract](../../services/importer/README.md#command-line-metadata-and-recovery)
+[operator contract](../../services/importer/docs/providers.md#authorize-and-submit)
 owns invocation, journal formats and limits. Keep denial, pending delivery, omission,
 unavailability and confirmed effect distinct.
 
@@ -265,7 +265,7 @@ negative and resumed cases. A bounded fixture or conversion run does not establi
 ## Operator and showcase qualification
 
 The [combined driver](../../services/importer/src/dev-fixtures/walk/imports-public-journey.ts)
-uses the [Importer’s scoped commands](../../services/importer/README.md#selected-acquisition-and-publication).
+uses the [Importer’s scoped commands](../../services/importer/docs/seed.md#selected-acquisition-and-publication).
 The operator selection uses four independent licensed fixtures. The catalogue selection uses
 one fresh published development seed. The ordinary contribution path has neither prerequisite.
 

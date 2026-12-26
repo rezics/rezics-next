@@ -1,0 +1,40 @@
+[
+  {
+    "id": "0193b200-0000-7000-8000-000000970201",
+    "type": "bf:Instance",
+    "query": "The Harbor Lanterns",
+    "language": "en"
+  },
+  {
+    "id": "0193b200-0000-7000-8000-000000970202",
+    "type": "bf:Instance",
+    "query": "The Harbor Lanterns",
+    "language": "en",
+    "chapters": [
+      {
+        "catalogueId": "0193b200-0000-7000-8000-000000970100",
+        "occurrenceId": "0193b200-0000-7000-8000-000000970101",
+        "language": "en"
+      },
+      {
+        "catalogueId": "0193b200-0000-7000-8000-000000970100",
+        "occurrenceId": "0193b200-0000-7000-8000-000000970101",
+        "language": "fr"
+      }
+    ]
+  },
+  {
+    "id": "0193b200-0000-7000-8000-000000970203",
+    "type": "bf:Instance",
+    "query": "ISBN 0-306-40615-2",
+    "language": "fr",
+    "chapters": [
+      {
+        "catalogueId": "0193b200-0000-7000-8000-000000970100",
+        "occurrenceId": "0193b200-0000-7000-8000-000000970101",
+        "language": "fr"
+      },
+      "unmapped"
+    ]
+  }
+]
