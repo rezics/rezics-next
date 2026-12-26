@@ -9,7 +9,7 @@ import {
 } from './hosted-contract';
 import { hostedOccurrenceId } from './hosted-structure';
 import { manuscriptNative } from './manuscript-actions';
-import type { ManuscriptItem } from './manuscript-contract';
+import type { ManuscriptItem, ManuscriptView } from './manuscript-contract';
 
 type Address = { catalogueId: string; expectedViewer: HostedOwnerViewer; locale: Locale };
 type Add = Address & {
@@ -20,6 +20,17 @@ type Add = Address & {
 } & ({ manuscript: ManuscriptItem } | { prose: string });
 type Receipt = { revisionId: string; occurrenceId: string; title: string };
 export type AddResult = Receipt | 'unavailable' | 'retry' | 'stale' | 'saved';
+
+export async function inspectDraft(
+  address: Address,
+  draft: ManuscriptItem,
+  signal: AbortSignal,
+): Promise<ManuscriptView | 'stale' | 'unavailable'> {
+  const result = await manuscriptNative.readDocument({ ...address, documentId: draft.documentId }, signal);
+  if (!result.ok || result.value.authorId !== address.expectedViewer.accountId) return 'unavailable';
+  if (!sameHostedTarget(draft, result.value)) return 'stale';
+  return result.value;
+}
 
 /** Preserve both commands across transport failures. A known saved document is never created again. */
 export function addChapter(input: Add) {
@@ -60,12 +71,9 @@ export function addChapter(input: Add) {
         if (owner.value.item.headRevisionId !== expectedRevisionId) return 'stale';
         if ('manuscript' in input) {
           const { documentId, revisionId, sha256 } = input.manuscript;
-          const document = await manuscriptNative.readDocument(
-            { catalogueId, expectedViewer, locale, documentId },
-            signal,
-          );
-          if (!active() || !document.ok || document.value.authorId !== expectedViewer.accountId) return 'unavailable';
-          if (!sameHostedTarget(input.manuscript, document.value)) return 'stale';
+          const document = await inspectDraft({ catalogueId, expectedViewer, locale }, input.manuscript, signal);
+          if (!active()) return 'unavailable';
+          if (typeof document === 'string') return document;
           target = { catalogueId, documentId, revisionId, sha256 };
         }
       }
