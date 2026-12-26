@@ -49,7 +49,9 @@ export declare function readAuthorizedSubjectIdentity(pool: Pool, client: PoolCl
     visibility: "visible" | "hidden" | "taken_down";
     securityRevision: string;
     redirect: string | null;
-    partitionNo: number;
+    partitionNo: number & {
+        readonly "~reylo:id"?: "core.partition.partition_no";
+    };
     epoch: number;
     position: string;
     revision: number | null;

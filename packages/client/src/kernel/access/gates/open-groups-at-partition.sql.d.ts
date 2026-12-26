@@ -1,8 +1,11 @@
 import type { Query, QueryColumns } from "reylo";
+type Id<T, K extends string> = T & {
+    readonly "~reylo:id"?: K;
+};
 export type Params = {
     at: string;
     groups: string[];
-    partition_no: number;
+    partition_no: Id<number, "core.partition.partition_no">;
 };
 export type Row = {
     at: string;
@@ -60,7 +63,7 @@ export interface StandardQuery {
 declare const openGroupsAtPartition: Query<{
     at: string;
     groups: string[];
-    partition_no: number;
+    partition_no: Id<number, "core.partition.partition_no">;
 }, {
     at: string;
     writeState: "active" | "fenced" | "moved" | null;

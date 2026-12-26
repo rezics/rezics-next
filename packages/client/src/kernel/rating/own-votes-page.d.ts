@@ -58,7 +58,9 @@ export type OwnVotesPage = {
 /** Raw selection is a single account-home prefix. Cleared rows are outside its partial index. */
 export declare function readOwnVotesRawPage(client: Pick<PoolClient, 'query'>, actor: Actor, after: Key | null): Promise<{
     votes: {
-        questionId: string;
+        questionId: string & {
+            readonly "~reylo:id"?: "rating.question.id";
+        };
         targetId: string;
         audience: "private" | "public";
         units: number;
@@ -67,7 +69,9 @@ export declare function readOwnVotesRawPage(client: Pick<PoolClient, 'query'>, a
         countedTarget: string | null;
     }[];
     after: {
-        questionId: string;
+        questionId: string & {
+            readonly "~reylo:id"?: "rating.question.id";
+        };
         targetId: string;
     } | null;
     hasMore: boolean;

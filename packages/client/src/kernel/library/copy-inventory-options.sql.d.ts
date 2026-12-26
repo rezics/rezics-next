@@ -7,8 +7,8 @@ export type Params = {
 export type Row = {
     dimension: "kind" | "status";
     id: string;
-    copyId: string | null;
-    copyKind: string | null;
+    copyId: string;
+    copyKind: string;
     profilePin: Json;
 };
 export type QueryError = import("reylo").PostgresQueryError<{}>;
@@ -130,8 +130,8 @@ declare const copyInventoryOptions: Query<{
 }, {
     dimension: "kind" | "status";
     id: string;
-    copyId: string | null;
-    copyKind: string | null;
+    copyId: string;
+    copyKind: string;
     profilePin: Json;
 }, "many", "postgres", QueryError> & QueryColumns<Row> & {
     /**

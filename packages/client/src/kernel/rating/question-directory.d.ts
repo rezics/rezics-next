@@ -64,7 +64,9 @@ export declare function readRatingQuestionDirectory(client: Pick<PoolClient, 'qu
     realmId?: string;
 }): Promise<{
     ratingQuestions: RatingQuestionView[];
-    after: string | null;
+    after: (string & {
+        readonly "~reylo:id"?: "rating.question.id";
+    }) | null;
     hasMore: boolean;
 }>;
 /** Selection is explicit, never inferred from owner_id or from a filtered page.
@@ -77,7 +79,9 @@ export declare function readSelectedQuestionDirectory(deps: Dependencies, actor:
     lifecycleGeneration?: string;
 }, deadline: number): Promise<{
     ratingQuestions: RatingQuestionView[];
-    after: string | null;
+    after: (string & {
+        readonly "~reylo:id"?: "rating.question.id";
+    }) | null;
     hasMore: boolean;
     lifecycleGeneration: string;
 }>;

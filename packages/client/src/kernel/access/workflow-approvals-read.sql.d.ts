@@ -20,7 +20,7 @@ export type Row = {
     jwtExpiresAt: string;
     transactionId: string;
 };
-export type QueryError = import("reylo").QueryError<"postgres">;
+export type QueryError = import("reylo").PostgresQueryError<{}>;
 export declare const sql: "WITH input AS (SELECT $1::timestamptz AS at)\nSELECT route, approval_id AS \"approvalId\", actor_id AS \"actorId\", client_id AS \"clientId\",\n       scopes, requested_by AS \"requestedBy\", authn_epoch::text AS \"authnEpoch\",\n       operation_key AS \"operationKey\", operation, digest,\n       created_at::text AS \"createdAt\", expires_at::text AS \"expiresAt\",\n       jwt_expires_at::text AS \"jwtExpiresAt\", transaction_id AS \"transactionId\"\nFROM access.workflow_approval CROSS JOIN input i\nWHERE route = $2 AND approval_id = $3\n  AND expires_at > i.at AND jwt_expires_at > i.at;";
 export declare const raw: "WITH input AS (SELECT :at::timestamptz AS at)\nSELECT route, approval_id AS \"approvalId\", actor_id AS \"actorId\", client_id AS \"clientId\",\n       scopes, requested_by AS \"requestedBy\", authn_epoch::text AS \"authnEpoch\",\n       operation_key AS \"operationKey\", operation, digest,\n       created_at::text AS \"createdAt\", expires_at::text AS \"expiresAt\",\n       jwt_expires_at::text AS \"jwtExpiresAt\", transaction_id AS \"transactionId\"\nFROM access.workflow_approval CROSS JOIN input i\nWHERE route = :route AND approval_id = :approval_id\n  AND expires_at > i.at AND jwt_expires_at > i.at;\n";
 export declare const params: readonly ["at", "route", "approval_id"];

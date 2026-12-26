@@ -1,4 +1,7 @@
 import type { Query, QueryColumns } from "reylo";
+type Id<T, K extends string> = T & {
+    readonly "~reylo:id"?: K;
+};
 export type Params = {
     route: number;
     subject_id: string;
@@ -10,7 +13,7 @@ export type Row = {
     visibility: "visible" | "hidden" | "taken_down";
     securityRevision: string;
     redirect: string | null;
-    partitionNo: number;
+    partitionNo: Id<number, "core.partition.partition_no">;
     epoch: number;
     position: string;
     revision: number | null;
@@ -37,7 +40,7 @@ export interface StandardQuery {
             decode(value: string): string;
         }, {
             readonly name: "partitionNo";
-            decode(value: string): number;
+            decode(value: string): Id<number, "core.partition.partition_no">;
         }, {
             readonly name: "epoch";
             decode(value: string): number;
@@ -136,7 +139,7 @@ declare const readSubjectIdentity: Query<{
     visibility: "visible" | "hidden" | "taken_down";
     securityRevision: string;
     redirect: string | null;
-    partitionNo: number;
+    partitionNo: Id<number, "core.partition.partition_no">;
     epoch: number;
     position: string;
     revision: number | null;

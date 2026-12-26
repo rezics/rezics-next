@@ -1,9 +1,12 @@
 import type { Query, QueryColumns } from "reylo";
+type Id<T, K extends string> = T & {
+    readonly "~reylo:id"?: K;
+};
 export type Params = {
     question_id: string;
 };
 export type Row = {
-    id: string;
+    id: Id<string, "rating.question.id">;
     ownerId: string | null;
     realmId: string | null;
     meaning: string | null;
@@ -26,7 +29,7 @@ export interface StandardQuery {
     readonly query: {
         readonly columns: readonly [{
             readonly name: "id";
-            decode(value: string): string;
+            decode(value: string): Id<string, "rating.question.id">;
         }, {
             readonly name: "ownerId";
             decode(value: string): string;
@@ -87,7 +90,7 @@ export interface StandardQuery {
 declare const questionRead: Query<{
     question_id: string;
 }, {
-    id: string;
+    id: Id<string, "rating.question.id">;
     ownerId: string | null;
     realmId: string | null;
     meaning: string | null;
