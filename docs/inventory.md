@@ -49,7 +49,10 @@ section, failed read or withdrawn grant must never present stale holdings as cur
 holdings. A new account starts a fresh visit.
 
 Configure the book and node for quantities and the item home for copies. Discover each section
-independently. The trusted ledger operation `provisionAsset` takes `inventory: true` for materials.
+independently. The quantity route supplies the action to Auth even before the book is configured.
+It returns an unavailable response without an owner. The item route appears with an item home.
+Reading items requires no fee policy. The trusted ledger operation `provisionAsset` takes
+`inventory: true` for materials.
 Item registration accepts a definition ID for related copies. A standalone item defaults to its own ID.
 
 - `GET /v1/economy/inventory/items` (`inventory.items`) seeks by current holder and item ID at the
@@ -58,6 +61,13 @@ Item registration accepts a definition ID for related copies. A standalone item 
 - `GET /v1/economy/inventory/balances` (`inventory.balances`) seeks by book, holder and asset ID.
   Keep the page cost bounded even with unrelated positions. Only inventory-classified units
   may appear. Reuse the ledger's arithmetic and restrictions.
+
+Both reads accept `limit` from 1 to 100 and an optional opaque `cursor`. Use the same limit when
+following `next`, which is null at the end. Each request takes a fresh view. A copy delivered between
+pages can move behind the cursor. Restart at the first page to reconcile changes. To check cost,
+hold the requested page fixed while growing unrelated holders, closed reservations, cash positions
+and zero balances. The page should visit at most one extra qualifying row for continuation before
+loading its details.
 
 The Web visit starts at `/{locale}/economy/inventory`. Choose an item to open the existing
 [Market seller](economy.md#read-one-owned-market-item) with its exact ID. A link can never
@@ -99,7 +109,20 @@ inspect the same posting in Wallet and see the separate 1,000 test points. Neith
 requires a Library entry. The command grants no access and reuses the initial issuance identities.
 
 To exercise delivery, configure the [fixed-price market](economy.md#private-admission) on the same
-home and book. Admit a second account and run the same command with that UUID. Choose one saleable
-copy, offer it for 500 points, then check the reservation. The buyer can take the offer from
-Market. After delivery, follow that exact item ID to the buyer. Repeating the original seller's
-opening command cannot put it back. The other copies and both personal libraries remain independent.
+home and book. Use a dedicated fee account distinct from both traders. A sample test policy follows.
+
+```dotenv
+KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID=cd44a652-06db-4d93-b552-7962ce7c2571
+KERNEL_ECONOMY_MARKET_FEE_BPS=500
+KERNEL_ECONOMY_MARKET_POLICY_VERSION=1
+```
+
+Run the settlement worker with the same node, book and item home. Give both clients `market:read`,
+the seller `market:list` and `market:cancel`, and the buyer `market:buy`. Admit the second account
+and run the opening command with its UUID. Choose one saleable copy, offer it for 500 units of
+`points`, then check the reservation. The buyer can take the offer from Market.
+
+After settlement the buyer holds the same item ID. A seller who started with 1,000 points receives
+475 more. The buyer has 500 left and the test fee account receives 25. Repeating the original
+seller's opening command cannot put the copy back or pay either account again. The other copies
+and both personal libraries remain independent.
