@@ -31,7 +31,8 @@ type Readback = Awaited<ReturnType<typeof prepareAuctionReadback>>;
 type Persona = Readback['actors'][keyof Readback['actors']];
 
 async function reopenAuction(page: Page, origin: string, fixture: Readback) {
-  const item = myAuctions(page).getByRole('link', { name: fixture.itemId, exact: true });
+  const itemCode = shortenIdentifier(fixture.itemId);
+  const item = myAuctions(page).getByRole('link', { name: itemCode, exact: true });
   await expectPage(item).toBeVisible();
   const address = new URL((await item.getAttribute('href'))!, origin);
   expect(address.pathname).toBe('/en/economy/market');
@@ -40,7 +41,7 @@ async function reopenAuction(page: Page, origin: string, fixture: Readback) {
   await item.click();
   await page.waitForURL(address.href);
   const details = auctionDetails(page);
-  await expectPage(details.getByRole('heading', { name: fixture.itemId, exact: true })).toBeVisible();
+  await expectPage(details.getByRole('heading', { level: 3 }).getByText(itemCode, { exact: true })).toBeVisible();
   await details.getByText('References and fees', { exact: true }).click();
   await inspectReference(details, 'Auction ID', fixture.auctionId);
   await expectPage(fact(details, 'Item generation')).toHaveText(fixture.offeredGeneration);
@@ -71,7 +72,7 @@ async function expectOwnedItem(page: Page, fixture: Readback) {
   await owned.getByLabel('Owned item ID', { exact: true }).fill(fixture.itemId);
   await owned.getByRole('button', { name: 'Find item', exact: true }).click();
   await page.waitForURL((url) => url.searchParams.get('item') === fixture.itemId && !url.searchParams.has('auction'));
-  await expectPage(owned.getByText(fixture.itemId, { exact: true })).toBeVisible();
+  await expectPage(owned.getByText(shortenIdentifier(fixture.itemId), { exact: true })).toBeVisible();
   await expectPage(owned.getByRole('button', { name: 'Change item' })).toBeVisible();
 }
 
