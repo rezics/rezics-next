@@ -279,6 +279,15 @@ describe('mounted Kernel OpenAPI', () => {
     expect(JSON.stringify(board?.responses)).toContain('"rate_limited"');
   });
 
+  test('recursive message and document formats have reachable component definitions', () => {
+    const schemas = JSON.parse(generated).components.schemas;
+    for (const name of ['text_Document', 'blocks_Document', 'CoreDocument']) {
+      expect(schemas[name]?.properties.version.const).toBe('rezics-document-v1');
+      expect(schemas[name].$id).toBeUndefined();
+    }
+    expect(schemas.CoreNode.properties.content.items.$ref).toBe('#/components/schemas/CoreNode');
+  });
+
   test('every published operation declares its exposure', () => {
     const exposures = new Set(
       operations.map((operation) => {

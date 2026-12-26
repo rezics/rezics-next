@@ -1,3 +1,4 @@
+import { BlocksSnapshotSchema, CoreSnapshotSchema, TextSnapshotSchema } from '@rezics/document';
 import { benchmarkRoutes } from './benchmarks/routes.ts';
 import type { Dependencies as ContentDependencies } from './routes.ts';
 import { contentRoutes, likeRoutes, subjectReactionRoutes } from './routes.ts';
@@ -26,6 +27,9 @@ export type ContentHttpDependencies = Readonly<{
 
 /** Register on one request host, in dependency order. */
 export function mountContentHttp(app: Parameters<typeof contentRoutes>[0], dependencies: ContentHttpDependencies) {
+  // Elysia emits a component reference for each cyclic root. Register the definitions that the
+  // document formats already own so every published reference resolves, including nested nodes.
+  app.model({ ...TextSnapshotSchema.$defs, ...BlocksSnapshotSchema.$defs, ...CoreSnapshotSchema.$defs });
   communityPollDirectoryRoutes(app, dependencies.content);
   const chapters = hostedChapterRoutes(contentRoutes(app, dependencies.content), dependencies.content);
   const knowledge = knowledgeRoutes(chapters, dependencies.content);

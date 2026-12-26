@@ -278,7 +278,12 @@ function referencedSchemas(paths: OpenApiDocument['paths'], schemas: Record<stri
       const name = value.$ref.split('/')[3]!.replaceAll('~1', '/').replaceAll('~0', '~');
       if (!Object.hasOwn(schemas, name)) throw new Error(`Missing schema ${name}`);
       if (!Object.hasOwn(used, name)) {
-        used[name] = schemas[name];
+        const schema = schemas[name];
+        if (isRecord(schema) && schema.$id === value.$ref) {
+          // Elysia stamps the local component pointer as a schema ID. Keep the document as the base URI.
+          const { $id, ...component } = schema;
+          used[name] = component;
+        } else used[name] = schema;
         visit(used[name]);
       }
     }
