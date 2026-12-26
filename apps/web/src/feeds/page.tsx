@@ -1,3 +1,4 @@
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
@@ -275,18 +276,20 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
   );
 }
 
-function SourceContext({ source }: { source: FeedSource }) {
+function SourceContext({ source, followingOnly = false }: { source: FeedSource; followingOnly?: boolean }) {
   const labels = {
     author: m.realm_question_author(),
     developer: m.release_search_developer(),
     publisher: m.release_search_publisher(),
   };
+  const via = followingOnly && source.via?.length === 1 && source.via[0] === 'following' ? [] : source.via;
+  if (!source.roles?.length && !source.credits?.length && !via?.length) return null;
   return (
     <span className="text-xs font-normal text-muted-foreground">
       {[
         ...(source.roles ?? []).map(sourceLabel),
         ...(source.credits ?? []).map((role) => labels[role]),
-        ...(source.via ?? []).map((via) =>
+        ...(via ?? []).map((via) =>
           via === 'collection' ? m.feeds_selected_collection() : m.library_following_heading(),
         ),
       ].join(' · ')}
@@ -294,7 +297,7 @@ function SourceContext({ source }: { source: FeedSource }) {
   );
 }
 
-function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
+function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: boolean; followingOnly: boolean }) {
   const { chapter } = item;
   const titles = chapter
     ? [...new Set([chapter.book, chapter.publication])].filter(
@@ -302,18 +305,14 @@ function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
       )
     : [];
   const dateOnly = item.at.length === 10;
-  const date = new Intl.DateTimeFormat(getLocale(), {
-    dateStyle: 'medium',
-    ...(dateOnly ? { timeZone: 'UTC' } : { timeStyle: 'short' }),
-  });
   const paths = [item.source, ...(item.also ?? [])].map((source) => (
-    <div className="flex flex-wrap items-baseline gap-x-2 text-sm" key={source.kind + source.id}>
+    <div className="flex flex-wrap items-baseline gap-x-2 text-sm empty:hidden" key={source.kind + source.id}>
       {item.href !== source.href && (
         <a className="font-medium hover:underline" href={source.href}>
           <bdi>{source.title}</bdi>
         </a>
       )}
-      <SourceContext source={source} />
+      <SourceContext source={source} followingOnly={followingOnly} />
     </div>
   ));
   return (
@@ -341,9 +340,13 @@ function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
             </>
           )}
         </span>
-        <time className="ms-auto" dateTime={item.at}>
-          {date.format(new Date(item.at))}
-        </time>
+        {dateOnly ? (
+          <time className="ms-auto" dateTime={item.at}>
+            {new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(item.at))}
+          </time>
+        ) : (
+          <ActivityTime className="ms-auto" value={item.at} locale={getLocale()} inspect />
+        )}
       </div>
       <h2 className="text-lg leading-snug font-semibold">
         <a className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'} href={item.href}>
@@ -670,7 +673,14 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
         {entries.length > 0 && (
           <ol className="divide-y">
             {groups.flatMap(({ items }, group) =>
-              items.map((item, index) => <Entry key={item.id} item={item} boundary={group > 0 && index === 0} />),
+              items.map((item, index) => (
+                <Entry
+                  key={item.id}
+                  item={item}
+                  boundary={group > 0 && index === 0}
+                  followingOnly={!feed.collectionSources?.length}
+                />
+              )),
             )}
           </ol>
         )}

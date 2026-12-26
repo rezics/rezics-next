@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { withSurface } from '../stories/support.tsx';
-import { RelativeTime } from './relative-time.tsx';
+import { ActivityTime, RelativeTime } from './relative-time.tsx';
 const meta = {
   title: 'Data Display/Relative Time',
   component: RelativeTime,
@@ -16,6 +16,17 @@ export const Dates: Story = {
       <RelativeTime {...args} />
       <RelativeTime {...args} value="2026-10-22T12:00:00Z" />
       <RelativeTime {...args} value="2026-10-01T12:00:00Z" />
+    </div>
+  ),
+};
+
+export const Activity: Story = {
+  render: ({ now }) => (
+    <div className="flex flex-wrap gap-4 text-sm">
+      <ActivityTime value="2026-10-27T04:00:00Z" now={now?.toISOString()} locale="en" inspect />
+      <ActivityTime value="2026-10-22T12:00:00Z" now={now?.toISOString()} locale="en" inspect />
+      <ActivityTime value="2026-10-22T12:00:00Z" now={now?.toISOString()} locale="zh-Hans" inspect />
+      <ActivityTime value="2026-09-22T12:00:00Z" now={now?.toISOString()} locale="en" inspect />
     </div>
   ),
 };

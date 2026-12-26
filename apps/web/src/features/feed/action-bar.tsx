@@ -11,6 +11,7 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
+  type RefObject,
   type ReactNode,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -62,6 +63,13 @@ export type FeedActionBarProps = {
   library?: { href: string } | { control: ReactNode } | undefined;
   /** Existing author/report menu. Its owner retains edit, erasure and report ceremonies. */
   overflow?: ReactNode;
+  /** Replies place Share alongside Copy link in their own More menu. */
+  shareMenu?:
+    | {
+        triggerRef: RefObject<HTMLButtonElement | null>;
+        render(entry: MenuEntry | undefined): ReactNode;
+      }
+    | undefined;
   /** Permission-scoped controls supplied by the owning page. */
   moderation?: ReactNode;
   /** The row's owner supplies a public-safe overflow for signed-out viewers. */
@@ -130,6 +138,7 @@ function ActionVisit({
   shareUnavailable = false,
   library,
   overflow,
+  shareMenu,
   moderation,
   allowGuestOverflow = false,
   overflowPending = false,
@@ -199,7 +208,9 @@ function ActionVisit({
     <>
       <MessageCircleIcon aria-hidden />
       {comment ? (
-        <span className="@max-[19rem]/feed-actions:sr-only">{m.feed_action_reply({}, options)}</span>
+        <span className={shareMenu ? '@max-[13rem]/feed-actions:sr-only' : '@max-[19rem]/feed-actions:sr-only'}>
+          {m.feed_action_reply({}, options)}
+        </span>
       ) : compactReplyCount === undefined ? null : (
         <span aria-hidden className="tabular-nums">
           {compactReplyCount}
@@ -218,7 +229,7 @@ function ActionVisit({
   const menuButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<'share' | 'menu'>('share');
   function copyOrigin() {
-    return (returnFocus.current === 'share' ? shareButton : menuButton).current;
+    return (returnFocus.current === 'share' ? shareButton : (shareMenu?.triggerRef ?? menuButton)).current;
   }
   function closeRecovery() {
     setFeedback(null);
@@ -240,6 +251,7 @@ function ActionVisit({
       if (mounted.current && isCurrent() && document.activeElement === copyOrigin()) {
         field.current?.focus();
         field.current?.select();
+        if (shareMenu) field.current?.scrollIntoView?.({ block: 'nearest' });
       }
     });
     return () => cancelAnimationFrame(frame);
@@ -247,7 +259,23 @@ function ActionVisit({
   const current = () => mounted.current && isCurrent();
   const signIn = websiteSignInHref(href ?? `/${locale}`);
   const shareHref = shareUnavailable ? undefined : (publicShareHref ?? href);
-  const activeOverflow = layout === 'detail' || signedIn || allowGuestOverflow ? overflow : undefined;
+  const activeOverflow = shareMenu
+    ? shareMenu.render(
+        shareHref
+          ? signedIn || publicShareHref
+            ? {
+                type: 'item',
+                icon: <Share2Icon />,
+                label: m.thread_reading_share({}, options),
+                disabled: busy,
+                onSelect: () => void share(true),
+              }
+            : { type: 'link', icon: <Share2Icon />, label: m.thread_reading_share({}, options), href: signIn }
+          : undefined,
+      )
+    : layout === 'detail' || signedIn || allowGuestOverflow
+      ? overflow
+      : undefined;
   const shareLabel =
     layout === 'detail' ? (
       <span className="@max-[28rem]/feed-actions:sr-only">{m.thread_reading_share({}, options)}</span>
@@ -264,7 +292,7 @@ function ActionVisit({
     const url = new URL(shareHref, window.location.origin).href;
     const ticket = ++attempt.current;
     const active = () => current() && attempt.current === ticket;
-    returnFocus.current = native ? 'share' : 'menu';
+    returnFocus.current = native && !shareMenu ? 'share' : 'menu';
     running.current = true;
     setBusy(true);
     setFeedback(null);
@@ -408,7 +436,7 @@ function ActionVisit({
           {replyContent}
         </Button>
       )}
-      {engagement || !shareHref ? null : !signedIn && !publicShareHref ? (
+      {engagement || shareMenu || !shareHref ? null : !signedIn && !publicShareHref ? (
         <a
           href={signIn}
           className={linkPill}
@@ -522,7 +550,7 @@ function ActionVisit({
         </div>
       ) : null}
       {feedback ? (
-        <div className="basis-full min-w-0 space-y-2 text-sm">
+        <div className={cn('basis-full min-w-0 space-y-2 text-sm', comment && 'pe-3')}>
           <p id={descriptionId} role="status">
             {feedback === 'copied'
               ? m.report_copy_success({}, options)

@@ -12,6 +12,8 @@ import {
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
+  publicAcceptedAnswer,
+  concealQuestionAnswerOnExactRead,
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
   unansweredQuestionThread,
@@ -19,6 +21,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { discussionWindowHref } from '../../../threads/publication-discussions';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { threadLocation } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
 
@@ -41,13 +44,14 @@ const authors = [
   [questionThread.authorId, 'Casey Reader', 'casey'],
 ].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
 
-type Scenario = 'normal' | 'empty' | 'sparse' | 'unavailable' | 'delayed';
+type Scenario = 'normal' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
 let releaseHot: (() => void) | undefined;
 
 function directory(scenario: Scenario) {
   return () => {
     resetQuestionExamples();
     seedAcceptedQuestionAnswer(1);
+    if (scenario === 'withdrawn') concealQuestionAnswerOnExactRead();
     const previous = globalThis.fetch;
     let failed = false;
     const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -86,7 +90,7 @@ function directory(scenario: Scenario) {
       const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
       const rows =
         status === 'answered'
-          ? [otherAuthorsQuestionThread, questionThread]
+          ? [otherAuthorsQuestionThread, questionThread].filter((row) => publicAcceptedAnswer(row.id))
           : status === 'no-public-replies'
             ? [unansweredQuestionThread]
             : status
@@ -111,8 +115,10 @@ function directory(scenario: Scenario) {
         threads,
         questions: threads.flatMap(({ id }) => {
           if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
+          const answer = publicAcceptedAnswer(id);
+          if (answer) return [{ threadId: id, status: 'answered', ...(status === 'answered' ? { answer } : {}) }];
           if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
-            return [{ threadId: id, status: 'answered' }];
+            return [{ threadId: id, status: 'unaccepted' }];
           return [];
         }),
         next: found.length > end ? (cursor ? last : next) : null,
@@ -177,6 +183,9 @@ export const AnsweredQuestions: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: questionThread.title! })).toBeVisible();
+    const selected = publicAcceptedAnswer(questionThread.id)!;
+    const jump = canvas.getByRole('link', { name: m.rw_discussion_answer_jump() + ' · ' + questionThread.title });
+    await expect(jump).toHaveAttribute('href', exactRevisionHref(selected, getLocale()));
     const filter = await canvas.findByText(m.search_filters());
     await expect(filter).toHaveTextContent(m.board_question_answered());
     await userEvent.click(filter);
@@ -186,6 +195,9 @@ export const AnsweredQuestions: Story = {
     await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await userEvent.click(filter);
   },
+};
+export const WithdrawnAnswer: Story = {
+  args: { path: '/discussions?questionStatus=answered', prepareFixture: directory('withdrawn') },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
 export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };

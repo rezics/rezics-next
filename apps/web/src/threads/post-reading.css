@@ -562,9 +562,15 @@ details[data-menu-tool]:not([open]) {
 [data-conversation-part='reply'] .post-reading-header [data-slot='avatar'] {
   position: absolute;
   inset-inline-start: calc(-1 * var(--reply-gutter));
-  inset-block-start: 0;
+  inset-block-start: max(0px, (2rem - var(--avatar-diameter)) / 2);
   width: var(--avatar-diameter);
   height: var(--avatar-diameter);
+}
+
+@media (pointer: coarse) {
+  [data-conversation-part='reply'] .post-reading-header [data-slot='avatar'] {
+    inset-block-start: calc((2.75rem - var(--avatar-diameter)) / 2);
+  }
 }
 
 [data-conversation-part='reply'] .post-reading-header > div:first-child {
@@ -604,6 +610,11 @@ details[data-menu-tool]:not([open]) {
   }
 }
 
+/* Leave the selected link and its dismissal above the dock during manual copy. */
+[data-conversation-part='reply'] [data-slot='feed-action-bar'] textarea {
+  scroll-margin-block-end: 7rem;
+}
+
 /* The open path already confirms the saved position on its button. */
 .post-reading-frame:has([data-slot='conversation-row-controls'] details[open]) [data-slot='saved-reading-position'] {
   display: none;
@@ -625,7 +636,7 @@ details[data-menu-tool]:not([open]) {
 }
 
 [data-conversation-part='reply'] .post-reading-header p {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.25rem;
 }
 
@@ -641,7 +652,6 @@ details[data-menu-tool]:not([open]) {
 [data-conversation-part='reply'] [data-slot='post-conversation-actions'] {
   margin-block-start: 0.125rem;
   margin-inline-start: -0.5rem;
-  container: post-actions / inline-size;
 }
 
 /* On small phones the score fits between the two 44px vote targets. */
@@ -665,11 +675,9 @@ details[data-menu-tool]:not([open]) {
   }
 }
 
-/* Deeper branches can leave less room than six touch targets need. */
-@container post-actions (width < 16.5rem) {
-  [data-slot='feed-reaction-cluster'] {
-    flex-basis: 100%;
-  }
+[data-conversation-part='reply'] [data-slot='vote-control']:not(:has([aria-pressed='true'])) {
+  color: var(--muted-foreground);
+  --action-fill: transparent;
 }
 
 .post-reading-header time {

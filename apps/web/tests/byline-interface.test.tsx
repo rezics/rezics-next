@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { PageAuthor } from '../src/identity/read';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale } from '../src/paraglide/runtime.js';
-import { Byline, fullDateTime, timeText } from '../src/threads/byline';
+import { Byline, fullDateTime } from '../src/threads/byline';
 import { renderedDocument } from './support/rendered-document';
 
 const createdAt = '2026-11-02T11:00:00.000Z';
@@ -73,7 +73,7 @@ describe('Complete readable author bylines', () => {
         expect(links[0]!.textContent).toContain(name ?? `@${handle}`);
         if (name) expect(links[0]!.textContent).not.toContain(`@${handle}`);
         expect(links[0]!.querySelector('[data-slot="avatar"][aria-hidden="true"]')).not.toBeNull();
-        expect(body.querySelector('ordinary, a a, button, [tabindex]')).toBeNull();
+        expect(body.querySelector('ordinary, a a, a button, [tabindex]')).toBeNull();
       }
     }
   });
@@ -167,33 +167,28 @@ describe('Complete readable author bylines', () => {
     }
   });
 
-  test('relative, full and older dates keep the native rounding, seven-day boundary and UTC formatting', () => {
-    for (const locale of ['en', 'ja', 'fr'] as const) {
-      for (const [date, unit, value] of [
-        ['2026-11-02T11:59:45.000Z', 'second', -15],
-        ['2026-11-02T11:30:00.000Z', 'minute', -30],
-        [createdAt, 'hour', -1],
-        ['2026-10-26T12:00:00.000Z', 'day', -7],
-        ['2026-11-03T12:00:00.000Z', 'day', 1],
-      ] as const) {
-        expect(timeText(date, now, locale)).toBe(
-          new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(value, unit),
-        );
-      }
-      const older = '2026-10-26T11:59:59.999Z';
-      const { body } = render({ locale, createdAt: older });
+  test('each byline uses elapsed units without rounding into the next day, retaining its precise instant', () => {
+    for (const [locale, value, label] of [
+      ['en', '2026-11-02T11:59:45.000Z', '15s'],
+      ['en', '2026-11-02T11:00:01.000Z', '59m'],
+      ['en', '2026-11-02T04:00:00.000Z', '8h'],
+      ['en', '2026-11-01T12:00:01.000Z', '23h'],
+      ['en', '2026-10-28T12:00:00.000Z', '5d'],
+      ['en', '2026-10-25T12:00:00.000Z', '8d'],
+      ['zh-Hans', '2026-10-28T12:00:00.000Z', '5天'],
+      ['zh-Hant', '2026-10-28T12:00:00.000Z', '5天'],
+    ] as const) {
+      const { body } = render({ locale, createdAt: value });
       const date = body.querySelector('time')!;
-      expect(date.textContent).toBe(
-        new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(older)),
-      );
+      expect(date.textContent).toBe(label);
       const full = new Intl.DateTimeFormat(locale, {
         dateStyle: 'full',
         timeStyle: 'long',
         timeZone: 'UTC',
-      }).format(new Date(older));
-      expect(date.getAttribute('datetime')).toBe(older);
+      }).format(new Date(value));
+      expect(date.getAttribute('datetime')).toBe(value);
       expect(date.getAttribute('title')).toBe(full);
-      expect(fullDateTime(older, locale)).toBe(full);
+      expect(fullDateTime(value, locale)).toBe(full);
     }
   });
 });

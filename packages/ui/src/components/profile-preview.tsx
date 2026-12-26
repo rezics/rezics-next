@@ -4,14 +4,16 @@ import { useContext, useId, useRef, useState, type ReactElement, type ReactNode 
 import { HoverCard, HoverCardContent, HoverCardTrigger } from '../shadcn/hover-card';
 import { SpoilerMediaConcealed } from './media-image-sources.ts';
 
-/** A profile link remains a direct link on touch and Enter. Tab can enter the preview's actions. */
+// A thread can offer the preview's actions on the first tap. Keep the same direct link inside the card.
 export function ProfilePreview({
   children,
   name,
   card,
   beside,
+  previewOnTouch = false,
 }: {
   beside?: boolean;
+  previewOnTouch?: boolean;
   children: ReactElement;
   name: string;
   card: ReactNode;
@@ -21,6 +23,7 @@ export function ProfilePreview({
   const trigger = useRef<HTMLAnchorElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const touch = useRef(false);
   const [side, setSide] = useState<'bottom' | 'inline-end'>('bottom');
   const [open, setOpen] = useState(false);
   if (concealed) return children;
@@ -61,6 +64,14 @@ export function ProfilePreview({
         closeDelay={180}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        onPointerDown={(event) => {
+          touch.current = event.pointerType === 'touch';
+        }}
+        onClick={(event) => {
+          if (!previewOnTouch || !touch.current || !event.detail || open || event.defaultPrevented) return;
+          event.preventDefault();
+          setOpen(true);
+        }}
         onPointerEnter={() => {
           moved.current = false;
         }}
