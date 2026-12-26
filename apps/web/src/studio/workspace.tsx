@@ -95,6 +95,8 @@ export type StudioWorkspaceProps = {
   bookStart?: HostedBookStartBinding;
   /** A bounded chapter visit can read the draft outline without opening the full organizer. */
   chapterOutline?: ChoiceOutline;
+  chapterOccurrenceId?: string;
+  chapterCsrfToken?: string;
   presentation?: StudioPresentation;
   articlePresentation?: Parameters<typeof StudioPublication>[0]['articlePresentation'];
   /** Route-owned preparation links belong beside the deliberate publication controls. */
@@ -160,6 +162,8 @@ function StudioWorkbenchVisit({
   hostedReleaseReader,
   bookStart,
   chapterOutline,
+  chapterOccurrenceId,
+  chapterCsrfToken,
   presentation = {},
   articlePresentation,
   publicationTools,
@@ -374,11 +378,19 @@ function StudioWorkbenchVisit({
   const language = editorPresentation?.lang ?? state.structure?.placements.find(({ target }) =>
     target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
   )?.defaultLanguage ?? locale;
+  const placements = outline && 'placements' in outline ? outline.placements.filter(({ target }) =>
+    target.kind === 'chapter' && 'postId' in target.document && target.document.postId === postId,
+  ) : [];
+  const activeOccurrenceId = chapterOccurrenceId ?? (placements.length === 1 ? placements[0]?.occurrenceId : undefined);
   const extensions = useMemo(() => {
     if (input.profile.kind !== 'book' || !postId || !outline || outline.catalogueId !== input.projectId ||
         (chapterLanguageOwner?.item.threadId && chapterLanguageOwner.item.catalogueId === postId)) return atlasEditor;
     return chapterEditor({
       outline, language, locale, current: controller.current,
+      viewer: deviceDraftViewer ?? chapterLanguageOwner?.viewer,
+      occurrenceId: activeOccurrenceId,
+      documentId: () => postId,
+      csrfToken: chapterCsrfToken,
       body() {
         const live = controller.snapshot();
         const draft = live.selected;
@@ -389,7 +401,7 @@ function StudioWorkbenchVisit({
             : null;
       },
     });
-  }, [chapterLanguageOwner, controller, editorGeneration, input.profile.kind, input.projectId, language, locale, outline, postId]);
+  }, [activeOccurrenceId, chapterCsrfToken, chapterLanguageOwner, controller, deviceDraftViewer, editorGeneration, input.profile.kind, input.projectId, language, locale, outline, postId]);
 
   function importOutline(reviewed: DocumentSnapshot, rows: readonly OutlineReviewRow[]) {
     const live = controller.snapshot();
