@@ -527,7 +527,7 @@
                 "limit": 12
               }
             },
-            { "type": "RelatedWorks", "props": { "id": "related-works", "limit": 3 } },
+            { "type": "RelatedWorks", "props": { "id": "related-works", "limit": 12 } },
             {
               "type": "RelationGroups",
               "props": {

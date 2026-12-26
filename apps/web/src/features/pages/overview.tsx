@@ -15,7 +15,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
-import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, relatedWorkProperties, type SelectedContext } from '@rezics/composition';
 import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -887,6 +887,8 @@ export function RelationGroups(props: Record<string, unknown>) {
           }),
         );
         const count = sumCounts(groupParts.get(group) ?? []);
+        const discovery =
+          literary && members.every((entry) => relatedWorkProperties.some((id) => id === entry.property));
         const groupHref =
           groups.length > 1 && members.length === 1 && members[0]!.more
             ? viewHref(value, 'relations', members[0]!.property)
@@ -927,7 +929,8 @@ export function RelationGroups(props: Record<string, unknown>) {
               items={items}
               value={value}
               label={groups.length > 1 ? GROUP_TITLES[group](options) : groupTitle}
-              compactRows={literary && items.length <= 3}
+              compactRows={literary && !discovery && items.length <= 3}
+              discovery={discovery ? {} : undefined}
               {...(literary && value.subjectType === 'schema:Book'
                 ? { itemVisit: (item: Item) => relatedBookVisit(value, item) }
                 : {})}

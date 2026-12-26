@@ -331,7 +331,7 @@ function Placeholder({
   // CJK permits character boundaries; other unbroken words must fit the field at one em per character.
   const words = subject.title.split(/[\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}-]+/u);
   const longest = words.reduce((length, word) => Math.max(length, Array.from(word).length), 1);
-  const titleSize = Math.min(10, 84 / longest);
+  const titleSize = Math.min(14, 84 / longest);
   // Reserve padding and the optional two-line byline; clamp only to whole lines that fit the frame.
   const titleLines = Math.max(
     1,
@@ -354,8 +354,10 @@ function Placeholder({
         size === 'fill' && '@max-[64px]:hidden',
       )}
     >
+      {ratioValue(ratio) < 1 && <span className="absolute inset-y-0 start-[4cqw] border-s border-current opacity-20" />}
       <span
         data-slot="cover-placeholder-title"
+        dir="auto"
         className="line-clamp-6 font-work-title leading-[1.2] font-semibold text-balance"
         style={{
           fontSize: `min(${titleSize}cqw, 1.625rem)`,

@@ -272,6 +272,9 @@ for (const [index, [traditional, simplified]] of [
   const volume = seriesVolumes[index + 1]!;
   volume.labels = { ...volume.labels, 'zh-Hant': traditional!, 'zh-Hans': simplified! };
 }
+seriesVolumes[1]!.descriptions.en = 'Fruit trees bloom when a ship comes home.';
+seriesVolumes[2]!.descriptions.en = 'A postman walks the seabed at low tide.';
+seriesVolumes[3]!.descriptions.en = 'One crossing is missing from the log.';
 const people = [
   subject(bookAuthor.id, 'schema:Person', bookAuthor.label, [
     bookStatement('schema:abstract', {
@@ -335,28 +338,42 @@ export const sideStories = (
   [
     [
       'The Ferryman Before Dawn',
-      'Before the first ferry sails, a stranger asks the ferryman to take her back to a pier that vanished years ago.',
+      'A passenger asks for a vanished pier. The ferryman has until dawn to find it.',
+      '黎明前的摆渡人',
+      '乘客要去的码头早已消失。',
+      '黎明前的擺渡人',
+      '乘客要去的碼頭早已消失。',
     ],
     [
       'An Atlas for Iona',
-      'Iona finds a map folded inside a letter she wrote as a child. Every street on it bears the name of someone she has forgotten.',
+      'Lost friends give the streets their names. Iona finds the map inside a letter she wrote as a child.',
+      '伊奥娜的地图集',
+      '她忘记的人，都成了街名。',
+      '伊奧娜的地圖集',
+      '她忘記的人，都成了街名。',
     ],
     [
       'Lanterns at the Edge of the Map',
-      'Every evening the lantern keeper lights one more lamp along a road that no longer appears on the city map.',
+      'A lamplighter marks a missing road. Every evening he lights one more lamp.',
+      '地图边缘的灯火',
+      '每晚点亮一盏灯，找回一条路。',
+      '地圖邊緣的燈火',
+      '每晚點亮一盞燈，找回一條路。',
     ],
   ] as const
-).map(([title, synopsis], index) => {
+).map(([title, synopsis, simplifiedTitle, simplified, traditionalTitle, traditional], index) => {
   const story = subject(bookId(600 + index), 'schema:Book', title, [
     bookStatement('rezics:sideStoryOf', book.id),
     bookStatement('schema:author', bookAuthor.id),
   ]);
-  story.descriptions.en = synopsis;
+  story.labels = { en: title, 'zh-Hans': simplifiedTitle, 'zh-Hant': traditionalTitle };
+  story.descriptions = { en: synopsis, 'zh-Hans': simplified, 'zh-Hant': traditional };
   return story;
 });
 const sparse = subject(bookSparse.id, 'schema:Book', bookSparse.label);
 const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStatement('schema:author', bookAuthor.id)]);
 short.descriptions.en = bookShortSynopsis;
+short.statements['wdt:P155'] = [bookStatement('wdt:P155', bookId(600))];
 const long = structuredClone(primary);
 long.id = bookLong.id;
 // The long-title sample is an alternative presentation of the first novel.
@@ -375,6 +392,12 @@ long.labels = Object.fromEntries(
 );
 long.aliases.en!.push(
   'An extraordinarily long alternate bibliographic title: an atlas of every day that was borrowed, misplaced, translated, remembered and returned to the people of the harbour',
+);
+const companionLetters = ['The Map Room', 'The Clock Tower', 'The Night Ferry'].map((name, index) =>
+  subject(bookId(6851 + index), 'schema:Book', `Letters from the City Beyond the Last Tide — ${name}`),
+);
+long.statements['rezics:bangumiRelatedTo'] = companionLetters.map(({ id }) =>
+  bookStatement('rezics:bangumiRelatedTo', id),
 );
 export const bookParts = bookPartSpecs.map(([title, description], index) => {
   const part = subject(bookId(220 + index), 'schema:Book', title, [
@@ -422,6 +445,7 @@ export const bookSubjects: Subject[] = [
   ...people,
   ...characters,
   ...sideStories,
+  ...companionLetters,
   sparse,
   short,
   long,
@@ -444,10 +468,21 @@ export const bookSubjects: Subject[] = [
   subject(letteringRole, 'skos:Concept', 'Lettering'),
   ...catalogueStressSubjects(digest),
 ];
-atlasRelatedBooks.forEach(({ ordinal, title }, index) => {
-  bookSubjects.push(
-    subject(bookId(ordinal), 'schema:Book', title, [bookStatement('schema:author', people[5 + (index % 10)]!.id)]),
-  );
+atlasRelatedBooks.forEach((entry, index) => {
+  const { ordinal, title } = entry;
+  const work = subject(bookId(ordinal), 'schema:Book', title, [
+    bookStatement('schema:author', people[5 + (index % 10)]!.id),
+  ]);
+  if ('description' in entry) work.descriptions.en = entry.description;
+  if (ordinal === 6801) {
+    work.labels = { en: title, 'zh-Hans': '雨绘之城', 'zh-Hant': '雨繪之城' };
+    work.descriptions = {
+      en: 'Rain reveals a second city at dusk.',
+      'zh-Hans': '暮雨里，另一座城浮现了。',
+      'zh-Hant': '暮雨裡，另一座城浮現了。',
+    };
+  }
+  bookSubjects.push(work);
 });
 const authoredBooks = bookSubjects.filter(
   (book) =>
@@ -515,6 +550,8 @@ const storyArtwork = new Map([
 export function bookSummary(id: string, locale = 'en'): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
+  const descriptionLanguage = item.descriptions[locale] ? locale : 'en';
+  const description = item.descriptions[descriptionLanguage];
   const media = printedCovers.get(id);
   const creativeWork = [
     'schema:Book',
@@ -528,6 +565,7 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     type: item.type,
     types: [item.type, ...(release.types[item.type]?.bases ?? [])],
     label: { value: item.labels[language]!, language },
+    ...(description ? { description: { value: description, language: descriptionLanguage } } : {}),
     creativeWork,
     cover:
       (id === bookAuthor.id ? authorAvatar : null) ??

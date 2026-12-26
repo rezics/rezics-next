@@ -18,7 +18,6 @@ import {
   editionSpecs,
   sideStories,
 } from '../../../kernel/fixtures/book-showcase';
-import { atlasRelatedBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
 import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
@@ -105,7 +104,7 @@ export const SideStoryReturn: Story = {
         canvasElement.querySelector<HTMLElement>(
           '[data-slot="reading-overview-sections"] [data-slot="book-related-works"]',
         )!,
-      ).getByRole('link', { name: story.labels.en! });
+      ).getByRole('link', { name: bookSummary(story.id, getLocale()).label.value });
     const first = sideStories[0]!;
     const second = sideStories[1]!;
     const link = side(first);
@@ -115,10 +114,15 @@ export const SideStoryReturn: Story = {
     await expect(destination.pathname.split('/')[3]).toBe(first.id);
     link.focus();
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('heading', { level: 1, name: first.labels.en! });
+    const firstSummary = bookSummary(first.id, getLocale());
+    await canvas.findByRole('heading', { level: 1, name: firstSummary.label.value });
     const lead = canvasElement.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
-    await expect(lead.querySelector('[data-slot="cover-placeholder-title"]')).toHaveTextContent(first.labels.en!);
-    await expect(lead.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(first.descriptions.en!);
+    await expect(lead.querySelector('[data-slot="cover-placeholder-title"]')).toHaveTextContent(
+      firstSummary.label.value,
+    );
+    await expect(lead.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(
+      firstSummary.description!.value,
+    );
     await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toBeNull();
     await expect(
       within(lead).getByRole('link', { name: bookSummary(book.id, getLocale()).label.value }),
@@ -129,7 +133,7 @@ export const SideStoryReturn: Story = {
     await waitFor(() => expect(side(first)).toHaveFocus(), { timeout: 8000 });
     // The newer browser visit must win over the first title still in the return URL.
     await userEvent.click(side(second));
-    await canvas.findByRole('heading', { level: 1, name: second.labels.en! });
+    await canvas.findByRole('heading', { level: 1, name: bookSummary(second.id, getLocale()).label.value });
     await historyTo(context, 'back', 'overview');
     await waitFor(() => expect(side(second)).toHaveFocus(), { timeout: 8000 });
   },
@@ -589,7 +593,7 @@ export const TabNavigationInteraction: Story = {
         await waitFor(() =>
           expect(
             context.canvasElement.querySelector('[data-slot="book-related-works"][id^="detail-relations-"]'),
-          ).toHaveTextContent(atlasRelatedBooks[0]!.title),
+          ).toHaveTextContent(bookSummary(sideStories[0]!.id, getLocale()).label.value),
         );
       }
       await expect(context.canvasElement.querySelector('[data-book-lead]')).toBe(lead);
