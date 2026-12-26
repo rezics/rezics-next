@@ -9,7 +9,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
 import { subjectFrame } from '../features/pages/subject-frame-model';
-import { subjectBody } from '../features/pages/subject-read';
+import { subjectDetailIdentity } from '../features/pages/subject-read';
 import { ZoneGeoClusterContext } from '../features/pages/type-list';
 import {
   SubjectPage,
@@ -1116,11 +1116,8 @@ function ZoneSubjectPage({
                   ? { base, locale, tabs, labels: tabLabels, zoneListReturn: listReturn?.href }
                   : undefined
               }
-              detailIdentity={
-                view === 'contents' || view === 'editions' || view === 'characters'
-                  ? subjectBody(common.overview)
-                  : undefined
-              }
+              detailIdentity={subjectDetailIdentity(common.overview, view)}
+              subjectLabel={frame.title.text}
               locale={locale}
               messages={subjectPageMessages()}
               reader={personal?.reader ?? defaultReader}

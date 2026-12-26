@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 import { WorkConnections } from '../../../features/catalogue/work-connections';
@@ -11,6 +12,7 @@ import { subjectHref } from '../../../subject/subject-href';
 const uuid = (n: number) => '01939240-28a1-7c61-870c-' + String(n).padStart(12, '0');
 const holder = uuid(1);
 const recording = uuid(2);
+const audiobook = uuid(3);
 const part = 'rezics:usesMusic';
 const name = 'North Quay · A winter crossing';
 const song = 'Return to the Harbour';
@@ -21,6 +23,8 @@ const snak = (id: string, content: unknown, data_type = 'string') => ({
 const read: ConnectionRead = async (address) => {
   const key = address.selection?.relations?.stream ?? 'out:' + part;
   const inbound = key.startsWith('in:');
+  const cursor = address.selection?.relations?.cursor;
+  const sparse = address.id === audiobook && !cursor;
   const property = key.slice(key.indexOf(':') + 1);
   const stream = {
     key,
@@ -32,7 +36,7 @@ const read: ConnectionRead = async (address) => {
     language: 'en',
   };
   const rows =
-    property === part
+    property === part && !sparse
       ? [0, 1, 2].map((i) => {
           const stmt = {
             ...snak(part, recording, 'wikibase-item'),
@@ -65,20 +69,38 @@ const read: ConnectionRead = async (address) => {
     sections: {
       relations: {
         stream,
-        reading: 'a'.repeat(64),
+        reading: (cursor ? 'b' : 'a').repeat(64),
         section: {
           ok: true,
-          read: { kind: inbound ? 'links' : 'relations', id: address.id, property, limit: 12 },
-          body: { [inbound ? 'links' : 'relations']: rows, next: null, freshness: { caught_up: true } },
+          read: {
+            kind: inbound ? 'links' : 'relations',
+            id: address.id,
+            property,
+            limit: 12,
+            ...(cursor ? { cursor } : {}),
+          },
+          body: {
+            [inbound ? 'links' : 'relations']: rows,
+            next: sparse ? 'later' : null,
+            freshness: { caught_up: true },
+          },
         },
       },
     },
   };
 };
 
-function Example({ reverse = false, empty = false }: { reverse?: boolean; empty?: boolean }) {
+function Example({
+  reverse = false,
+  empty = false,
+  book = false,
+}: {
+  reverse?: boolean;
+  empty?: boolean;
+  book?: boolean;
+}) {
   const locale = getLocale();
-  const id = reverse ? recording : holder;
+  const id = book ? audiobook : reverse ? recording : holder;
   const label = reverse ? song : name;
   return (
     <PatternStory visitor="Signed Out" path={subjectHref({ id, label }, locale).href}>
@@ -88,10 +110,11 @@ function Example({ reverse = false, empty = false }: { reverse?: boolean; empty?
           id={id}
           label={label}
           locale={locale}
-          type={reverse ? 'schema:MusicRecording' : 'schema:Episode'}
+          type={book ? 'schema:Book' : reverse ? 'schema:MusicRecording' : 'schema:Episode'}
           context={candidateContext}
           release={bundledRelease}
           populated={reverse ? [] : [empty ? 'rezics:scene' : part]}
+          preview={book}
           read={read}
         />
       </main>
@@ -119,3 +142,20 @@ export const RepeatedMusic: Story = {
 };
 export const Recording: Story = { args: { reverse: true } };
 export const UnlistedScene: Story = { args: { empty: true } };
+
+export const SparseBook: Story = { args: { book: true } };
+export const SparseBookContinuation: Story = {
+  name: 'Interaction · continue an empty book preview and return',
+  tags: ['!dev', 'interaction'],
+  args: { book: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const next = () => canvas.findByRole('button', { name: m.subject_connections_next() });
+    await userEvent.click(await next());
+    const links = await canvas.findAllByRole('link', { name: song });
+    await expect(links[0]).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.work_parts_link() })).toBeNull();
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_connections_previous() }));
+    await expect(await next()).toBeVisible();
+  },
+};

@@ -20,6 +20,8 @@ export type CataloguePartEditorProps = {
 export type WorkConnectionsProps = CataloguePartEditorProps & {
   release?: Pick<Release, 'types' | 'properties'> | undefined;
   only?: string | undefined;
+  preview?: boolean;
+  currentHref?: string | undefined;
   digest?: string | undefined;
   spoiler?: number | undefined;
   populated?: string[] | undefined;

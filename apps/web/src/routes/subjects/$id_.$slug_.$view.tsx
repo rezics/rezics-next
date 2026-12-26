@@ -21,7 +21,7 @@ import { SubjectDiscussionView } from '../../features/pages/subject-discussion-v
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
 import { subjectHref } from '../../subject/subject-href';
-import { subjectBody } from '../../features/pages/subject-read';
+import { subjectDetailIdentity } from '../../features/pages/subject-read';
 import { subjectTabs } from '../../features/pages/views';
 import {
   subjectCanonicalQuery,
@@ -433,8 +433,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       reader,
       view,
       page: loaded.page,
-      detailIdentity:
-        view === 'contents' || view === 'editions' || view === 'characters' ? subjectBody(loaded.overview) : undefined,
+      detailIdentity: subjectDetailIdentity(loaded.overview, view),
       communityQueryKey: communityQuery.queryKey,
       shareCard: loaded.shareCard,
       type: typeData,

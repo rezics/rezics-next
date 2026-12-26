@@ -39,10 +39,16 @@ belongs to the identified recording. Later delivery and withdrawal preserve exis
 ### Follow a work in either direction
 
 Use the [released catalogue relations](../packages/definitions/README.md#catalogue-parts). The
-**Works and parts** section offers the relevant outgoing and incoming lists on the ordinary page.
+**Works and parts** section offers the relevant outgoing and incoming lists.
 Prefer the work's contents, its versions or an identified use of a recording. The dedicated book,
 screen, gallery, game and music readers keep their own primary lists. A missing list entry can be
 added from the holder. An inverse release list can start a child draft with the parent selected.
+
+On a book, show related titles such as **Side stories** first. When **Relations** is available,
+put the full **Works and parts** selector and contributions there. Overview can follow the related
+titles with a named list the book already identifies. Omit an empty first page that has finished
+loading and has no continuation. Keep navigation through sparse pages, incomplete reads, recovery
+and explicit returns. Books without a Relations view keep the selector after their related titles.
 
 Keep the title as a same-tab internal destination. A second appearance keeps its own order, source,
 role, time and spoiler gate. A hidden placement reveals no destination until the reader chooses to

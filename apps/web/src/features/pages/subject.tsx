@@ -1480,6 +1480,35 @@ export function SubjectPage({
         }
       />
     ) : null;
+  const workIdentity = overview && !framed ? read : view === 'relations' ? detailIdentity : undefined;
+  const workSubject = workIdentity?.subject;
+  const literaryWork = workSubject && literaryReaderType(workSubject.type, workIdentity?.summary?.types);
+  const bookWorkOverview = bookOverview && literaryWork;
+  const workRelease = overview ? vocabulary : workSubject && subjectCatalogueTagDefinitions(workSubject, page.catalogue);
+  const workConnections = workSubject &&
+    workRelease &&
+    !page.account &&
+    !workIdentity?.account &&
+    workSubject.id === page.subject &&
+    workSubject.context === (overview ? factsContext : (page.context?.id ?? workSubject.context)) &&
+    (overview || literaryWork) && (
+      <WorkConnections
+        id={workSubject.id}
+        type={workSubject.type}
+        label={overview ? subjectPageTitle(page, locale) : subjectLabel}
+        context={workSubject.context}
+        locale={locale}
+        realm={realm ?? factsRealm}
+        digest={workSubject.release}
+        release={workRelease}
+        populated={Object.entries(workSubject.statements)
+          .filter(([, rows]) => rows?.length)
+          .map(([id]) => id)}
+        preview={!!(bookWorkOverview && viewHref('relations'))}
+        currentHref={literaryWork ? currentHref : undefined}
+        spoiler={publicationReader.spoilerLevel}
+      />
+    );
   const hasClassification = detailTop && (readingOverview || !!showcaseWork || creativeWork || !!mangaSubject);
   const bookNavigation = catalogueBook || read?.subject.type === 'schema:Book';
   const overviewNavigation = overview && !framed && !page.account && read && !read.account ? viewNavigation : undefined;
@@ -2715,28 +2744,7 @@ export function SubjectPage({
           />
         ) : null}
 
-        {overview &&
-          !framed &&
-          !page.account &&
-          read &&
-          !read.account &&
-          vocabulary &&
-          read.subject.context === factsContext && (
-            <WorkConnections
-              id={read.subject.id}
-              type={read.subject.type}
-              label={subjectPageTitle(page, locale)}
-              context={read.subject.context}
-              locale={locale}
-              realm={realm ?? factsRealm}
-              digest={read.subject.release}
-              release={vocabulary}
-              populated={Object.entries(read.subject.statements)
-                .filter(([, rows]) => rows?.length)
-                .map(([id]) => id)}
-              spoiler={(reader ?? defaultReader).spoilerLevel}
-            />
-          )}
+        {!bookWorkOverview && workConnections}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider
             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
@@ -2788,6 +2796,7 @@ export function SubjectPage({
                 </div>
               ) : readingOverview ? (
                 <BookOverviewSections>
+                  {bookWorkOverview && workConnections}
                   {bookParts ? (
                     <>
                       {aboutArticle}

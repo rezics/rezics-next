@@ -109,6 +109,7 @@ export const SideStoryReturn: Story = {
     const second = sideStories[1]!;
     const link = side(first);
     await expect(link).toBeVisible();
+    await expect(canvas.queryByText(m.work_parts_overview())).toBeNull();
     const destination = new URL(linkHref(link), window.location.origin);
     await expect(destination.pathname.split('/')[3]).toBe(first.id);
     link.focus();
@@ -431,7 +432,10 @@ export const EditionCredits: Story = {
 };
 export const Relations: Story = {
   render: () => <BookStory view="relations" />,
-  play: (context) => atView(context, 'relations'),
+  play: async (context) => {
+    await atView(context, 'relations');
+    await expect(await within(context.canvasElement).findByText(m.work_parts_overview())).toBeVisible();
+  },
 };
 export const Discussion: Story = {
   render: () => <BookStory view="discussion" />,
@@ -571,6 +575,10 @@ export const TabNavigationInteraction: Story = {
         await expect(context.canvasElement.querySelectorAll('#work-tags')).toHaveLength(1);
       }
       if (view === 'relations') {
+        const canvas = within(context.canvasElement);
+        await userEvent.click(await canvas.findByText(m.work_parts_overview()));
+        const editor = await canvas.findByRole('link', { name: m.work_parts_link() });
+        await expect(linkHref(editor)).toContain('/relation-edit?property=');
         await waitFor(() =>
           expect(
             context.canvasElement.querySelector('[data-slot="relation-stream"][data-node="out-related"]'),

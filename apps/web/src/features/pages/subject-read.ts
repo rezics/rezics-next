@@ -1,4 +1,10 @@
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import {
+  literaryReaderType,
+  planReads,
+  platformRegistry,
+  type CompositionDocument,
+  type View,
+} from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Subject, Related, Summary } from '../../subject/read-contract';
 import { pageContext, type SubjectPageData } from './page-model';
@@ -42,4 +48,13 @@ export function subjectBody(page: SubjectPageData):
       ? { summary: (read.body.summary as Summary | null | undefined) ?? null }
       : {}),
   };
+}
+
+/** Routed views with list-only documents reuse the identity admitted by the overview. */
+export function subjectDetailIdentity(overview: SubjectPageData, view: View) {
+  if (view === 'contents' || view === 'editions' || view === 'characters') return subjectBody(overview);
+  if (view === 'relations') {
+    const read = subjectBody(overview);
+    if (read && literaryReaderType(read.subject.type, read.summary?.types)) return read;
+  }
 }
