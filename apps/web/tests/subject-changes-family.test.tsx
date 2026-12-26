@@ -253,7 +253,11 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(document.activeElement).toBe(button(b, selectFive));
     const current = b.querySelector(`section[aria-label="${m.changes_current()}"]`)!;
     expect(current.querySelector('h3')?.textContent).toBe(m.changes_current());
-    for (const text of [m.relation_evidence_accepted(), m.context_selected(), m.candidate_rank_preferred()])
+    for (const text of [
+      m.changes_proposal_accepted({ revision: '6' }),
+      m.changes_proposal_selected(),
+      m.candidate_rank_preferred(),
+    ])
       expect(current.textContent).toContain(text);
     expect(b.textContent).not.toContain(m.changes_current_notice());
 
@@ -609,12 +613,14 @@ test('the complete Subject history family keeps independent headings, bounded su
       expect(host.querySelector('h3')?.textContent).toBe(m.changes_current());
       expect(host.textContent).toContain(
         decision === 'accept'
-          ? m.relation_evidence_accepted()
+          ? m.changes_proposal_accepted({ revision: '6' })
           : decision === 'reject'
-            ? m.candidate_rejected_state()
-            : m.changes_abstained_detail(),
+            ? m.changes_proposal_rejected({ revision: '6' })
+            : m.changes_proposal_abstained({ revision: '6' }),
       );
-      expect(host.textContent).toContain(decision === 'accept' ? m.context_selected() : m.value_not_selected());
+      expect(host.textContent).toContain(
+        decision === 'accept' ? m.changes_proposal_selected() : m.changes_proposal_unselected(),
+      );
       expect(host.textContent).not.toContain(m.changes_current_notice());
     }
     await show({

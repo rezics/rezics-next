@@ -87,30 +87,44 @@ existing disclosure controls, and reveal state retires on caller, Context, relea
 change. The single validated literaryReturn source is a navigation-only link whose Subject route performs
 fresh public admission; no previous reading, upstream locator, or release/reader URL intent is stored.
 
-The current work groups identity/original names, bibliography/declared quantities, creator/series/classification
-relations and admitted original text. Bibliography reuses the multi-field editor and its independent results and
-keys; relations reuse the native target picker and qualified-slot editor; original text reuses authored fields,
-per-document language, licence and evidence. Opening a relation or authored section starts its bounded read and
-keeps its editor mounted when collapsed. Corrections create candidates for exact native review, not immediate
-publication. The names link uses the existing native terms adapter and its actual result; an unavailable write remains
-unavailable, and no `schema:name` proposal substitutes for a title-map edit.
+The work editor groups names, book details, relationships and original text. The names link opens the existing
+title and description editor. Relationships keep their target picker. Original text keeps its language, licence
+and evidence controls. Opening a relationship or text section starts its bounded read and keeps its editor mounted
+when collapsed. Add these after creation. The ordinary forms do not infer prose, cover permission or rights.
 
-ISBN and page counts remain edition facts. Book word count uses the released exact unitless quantity, without
-page conversion, text-coverage inference or trusted whole-work evidence. BookSeries part count uses only its
-released volume/chapter units; membership is contributed on each member, without deriving totals. Unsupported
-conveniences are omitted, including a BookSeries author field when only contributor/publisher are emitted.
-Initial authored text and relations are entered after creation through the existing integrated editors. These
-ordinary forms submit no ingestion Source envelope and infer no prose, cover or rights permission.
+### Character, word and chapter counts
 
-Choose the reported chapter count on a book or edition, enter digits such as `100` and
-[cite that total](../../packages/definitions/docs/evidence.md#cite-a-published-chapter-total)
-on the same fact. The editor supplies the sign and unit. For “at least 100”, use
+Use **Book details** on the work or **Correct a current fact** on the exact edition. When creating an edition,
+choose **Add a publication fact**. For an existing work, select **Add a field** for a missing count or **Edit this
+field** beside the current number. Check the title and edition before saving.
+
+- For a Chinese serial with 1,400,000 characters, enter `1400000` under **Character count** (`rezics:characterCount`).
+  Enter **Word count** (`schema:wordCount`) separately if known. **Chapter count** (`rezics:chapterCount`) is the
+  number of chapters published so far. Estimates are welcome. Each source is optional and stays with its field.
+- Enter digits. The editor supplies the sign and unit. Leave an unknown count out of a new entry. Use `0` only
+  for a known zero. Remove an initial field before creation or choose **Clear count** on an existing record.
+  Review the empty result and save. Discarding a draft leaves the public value alone.
+- Keep the work, each translation and each edition separate. Enter ISBN and page count on the edition.
+  BookSeries uses its own part count and volume or chapter units. A series membership or a visible list of
+  chapters does not establish a total.
+
+An existing Global Book or Edition with the current `statement:propose` operation `subject.edit_count` can save
+these three fields directly. Each field sends one `PATCH /v1/subjects/:id/counts` with its property, the original
+selected candidate ID (null for an empty field), and the new statement (null to clear). Clearing retains history.
+Other facts follow the ordinary proposal path. A proposal receipt alone does not confirm a change to the public page.
+
+A group of edits keeps an independent retry key for each field. One public read after the writes checks each
+returned candidate against the same record, using the latest write session. If someone changed the count first,
+compare the draft with the new current value and review it again. A retry after uncertain delivery keeps the original
+key, value and previous candidate. A later public selection takes precedence over a replayed receipt.
+
+To find books with at least 100 chapters, use
 `{"statement":{"property":"rezics:chapterCount","range":{"type":"quantity","unit":"1","gte":"100"}}}`.
-Books reporting 99, 100 and 101 chapters match at 100 and 101 only. Public tag conditions
-apply to the same Book. A Book with no report stays out even if its English edition reports
-101 chapters. An explicit edition search finds that edition. If a French edition reports
-99, neither edition satisfies both French and at least 100 chapters. A missing report also
-fails an exact zero filter. These counts say nothing about access, progress or completion.
+Of books with 99, 100 and 101 chapters, only the last two match. Tag conditions apply to that same book.
+An edition with 101 chapters does not give its work or another translation 101 chapters. In an edition search,
+an English edition with 101 chapters and a French edition with 99 cannot jointly match French and at least
+100 chapters. A missing count fails an exact zero filter. Counts say nothing about reading access, progress
+or completion.
 
 ### Literary drafts and current reading
 

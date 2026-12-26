@@ -426,6 +426,29 @@ test('a matching denial retires its login while a wrong origin or expired login 
   expect(web.sessions.size).toBe(0);
 });
 
+test('only the named public save review resumes after a matched Website cancellation', async () => {
+  const web = website();
+  const subject = '/fr/subjects/0193b000-0000-7000-8000-000000000103';
+  const review = `${subject}/the-atlas-of-borrowed-days?slot=save`;
+  async function leave(target: string, error = 'access_denied') {
+    const pending = await web.get(`/auth/sign-in?return_to=${encodeURIComponent(target)}&screen=signup`);
+    const state = authorization(pending).searchParams.get('state')!;
+    const response = await web.get(
+      `/auth/callback?${new URLSearchParams({ error, state })}`,
+      cookiePair(pending, LOGIN_COOKIE),
+    );
+    expect(response.status).toBe(303);
+    expect(web.logins.has(loginId(pending))).toBe(false);
+    return response.headers.get('location');
+  }
+  expect(await leave(review)).toBe(review);
+  expect(await leave(review, 'server_error')).toBe('/fr');
+  expect(await leave(`${subject}?slot=save`)).toBe('/fr');
+  expect(await leave(`${review}&next=other`)).toBe('/fr');
+  expect(await leave('/fr/library?slot=save')).toBe('/fr');
+  expect(web.sessions.size).toBe(0);
+});
+
 test('a previously matched response delivered late cannot clear the new pending login', async () => {
   const web = website();
   const browser = new Map<string, string>();

@@ -32,6 +32,9 @@ import {
   type RelationSlot,
 } from '../../../subject/relation-candidates';
 import { m } from '../../../paraglide/messages.js';
+import { canSaveCounts } from '../book-counts';
+import { bookCountProperty } from '../statement-edit-application';
+import type { EditorRead } from '../statement-editor';
 import { EditorFailure } from '../statement-editor-view';
 import { RelationEditor } from '../relation-editor';
 import { SubjectFacts } from '../subject-facts-view';
@@ -49,7 +52,7 @@ import {
   selectedStatements,
   type ReleaseStream,
 } from './model';
-import { type ReleaseFidelityRead, type ReleaseRow } from './read';
+import { factRows, type ReleaseFact, type ReleaseFidelityRead, type ReleaseRow } from './read';
 import { gameDestinationFields, gameReleaseType } from '../game-reader/external';
 import { GameExternalLinks } from '../game-reader/reading/external';
 import { ReleaseDestination, ReleasePartValue as PartValue, ReleaseValueLink } from './reading/value';
@@ -617,6 +620,26 @@ function ReleaseFidelityLive({
   const [factsAttempt, setFactsAttempt] = useState(0);
   const [factsRequested, requestFacts] = useState(!!initialReview);
   const source = read?.public.subject;
+  const [countReading, setCountReading] = useState<{ source: typeof source; read: EditorRead }>();
+  const latest = countReading && countReading.source === source ? countReading.read : undefined;
+  // Keep the edition summary in step with the editor. Never carry a newer selection to another visit.
+  const displayedFacts: Record<string, ReleaseFact[]> | undefined =
+    latest && read
+      ? {
+          ...read.facts,
+          facts: [
+            ...(read.facts.facts ?? []).filter((fact) => !bookCountProperty(fact.property)),
+            ...(latest.ok
+              ? factRows(
+                  latest.public,
+                  latest.release,
+                  latest.release.types[latest.public.subject.type]?.properties.filter(bookCountProperty) ?? [],
+                  locale,
+                )
+              : []),
+          ],
+        }
+      : read?.facts;
   const canReadFacts =
     !!source && source.id === id && !read?.public.account && context === candidateContext && source.context === context;
   // A historical release descriptor does not establish current field permissions.
@@ -634,18 +657,23 @@ function ReleaseFidelityLive({
           subject.id !== id ||
           subject.context !== context ||
           subject.type !== source.type ||
-          subject.revision !== source.revision ||
-          subject.release !== source.release
+          (!latest && (subject.revision !== source.revision || subject.release !== source.release)) ||
+          subject.revision < (latest?.ok ? latest.public.subject.revision : source.revision)
         )
           return { ok: false, reason: 'stale' };
+        if (latest) setCountReading({ source, read: result });
         return result;
+      },
+      ...(transport.facts.saveCounts && { saveCounts: transport.facts.saveCounts }),
+      observeCounts: (next) => {
+        if (canReadFacts && lifetime.active()) setCountReading({ source, read: next });
       },
       propose: (command) =>
         canReadFacts && lifetime.active() && command.id === id
           ? transport.facts.propose(command)
           : Promise.resolve({ ok: false, reason: 'denied' } as const),
     }),
-    [transport.facts, lifetime, canReadFacts, id, context, source],
+    [transport.facts, lifetime, canReadFacts, id, context, source, latest],
   );
   const correction = useQuery({
     queryKey: [
@@ -964,7 +992,7 @@ function ReleaseFidelityLive({
                 </section>
               </div>
               {(['identifiers', 'classification', 'facts', 'credits'] as const).map((group) =>
-                read.facts[group]?.length ? (
+                displayedFacts?.[group]?.length ? (
                   <section key={group} className="space-y-3" data-slot={`release-${group}`}>
                     <ContentItemHeading level={2} className="text-lg font-semibold">
                       {group === 'classification'
@@ -975,7 +1003,7 @@ function ReleaseFidelityLive({
                             ? m.release_fidelity_identifiers({}, o)
                             : m.release_fidelity_facts({}, o)}
                     </ContentItemHeading>
-                    {read.facts[group]!.map((fact) => (
+                    {displayedFacts[group]!.map((fact) => (
                       <ContentItemFrame
                         key={fact.property}
                         as="div"
@@ -986,13 +1014,27 @@ function ReleaseFidelityLive({
                         </p>
                         {fact.statements.map((statement) => (
                           <div key={statement.id} className="min-w-0 space-y-2 sm:col-start-2">
-                            <PartValue part={statement} read={read} locale={locale} />
+                            <PartValue
+                              part={statement}
+                              read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                              locale={locale}
+                            />
                             {statement.qualifiers.map((part, index) => (
                               <div key={index} className="text-sm">
-                                <PartValue part={part} read={read} locale={locale} />
+                                <PartValue
+                                  part={part}
+                                  read={bookCountProperty(fact.property) && latest?.ok ? latest : read}
+                                  locale={locale}
+                                />
                               </div>
                             ))}
-                            {historicalNote(statement.rezics.release !== read.digest, o)}
+                            {historicalNote(
+                              statement.rezics.release !==
+                                (bookCountProperty(fact.property) && latest?.ok
+                                  ? latest.public.subject.release
+                                  : read.digest),
+                              o,
+                            )}
                           </div>
                         ))}
                       </ContentItemFrame>
@@ -1011,7 +1053,9 @@ function ReleaseFidelityLive({
                   <NativeDisclosureSummary className={summaryClass}>
                     {m.release_fidelity_current_edit({}, o)}
                   </NativeDisclosureSummary>
-                  <p>{m.release_fidelity_correction_review({}, o)}</p>
+                  {!(correction.data?.ok && canSaveCounts(correction.data)) && (
+                    <p>{m.release_fidelity_correction_review({}, o)}</p>
+                  )}
                   {factsRequested && correction.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
                   {factsRequested && changedBeforeEdit && (
                     <div className="space-y-3">
@@ -1031,7 +1075,7 @@ function ReleaseFidelityLive({
                   )}
                   {factsRequested && !changedBeforeEdit && !correction.isPending && (
                     <SubjectFacts
-                      initial={correction.data ?? { ok: false, reason: 'unavailable' }}
+                      initial={latest ?? correction.data ?? { ok: false, reason: 'unavailable' }}
                       locale={locale}
                       transport={facts}
                       review={transport.review}

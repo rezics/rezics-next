@@ -90,13 +90,17 @@ export function realmPresentationAssets(draft: RealmAppearanceDraft) {
   return { avatar: draft.avatar, banner: draft.banner };
 }
 
+export function realmPresentationChanges(a: RealmPresentation, b: RealmPresentation) {
+  return {
+    avatar: a.avatarMediaId !== b.avatarMediaId,
+    banner: a.bannerMediaId !== b.bannerMediaId,
+    rules: a.rules?.postId !== b.rules?.postId || a.rules?.revisionId !== b.rules?.revisionId,
+  };
+}
+
 export function sameRealmPresentation(a: RealmPresentation, b: RealmPresentation): boolean {
-  return (
-    a.avatarMediaId === b.avatarMediaId &&
-    a.bannerMediaId === b.bannerMediaId &&
-    a.rules?.postId === b.rules?.postId &&
-    a.rules?.revisionId === b.rules?.revisionId
-  );
+  const changes = realmPresentationChanges(a, b);
+  return !changes.avatar && !changes.banner && !changes.rules;
 }
 
 export type RealmAppearanceState = Readonly<{
@@ -570,6 +574,7 @@ export function createRealmAppearance(
       if (
         active() &&
         state.phase === 'conflict' &&
+        !state.busy &&
         state.reviewed &&
         admitted(state.read) &&
         state.read.snapshot.canManage

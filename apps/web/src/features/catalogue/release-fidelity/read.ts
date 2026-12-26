@@ -143,7 +143,7 @@ function workIdentity(read: SubjectRead, locale: string, digest: string): WorkId
   };
 }
 
-function factRows(read: SubjectRead, release: Release, properties: string[], locale: string): ReleaseFact[] {
+export function factRows(read: SubjectRead, release: Release, properties: string[], locale: string): ReleaseFact[] {
   return properties.flatMap((property) => {
     const statements = selectedStatements(read.subject.statements[property]);
     if (!statements.length) return [];

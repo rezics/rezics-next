@@ -53,6 +53,7 @@ export async function applySubjectLibraryMutation(
         ...(input.expectedReader === undefined ? {} : { expectedReader: input.expectedReader }),
         ...(input.expectedCredential === undefined ? {} : { expectedCredential: input.expectedCredential }),
         state: input.state,
+        ...(input.exactSubject && { exactSubject: input.exactSubject }),
         ...(input.audience ? { audience: input.audience } : {}),
         ...(input.revision === undefined ? {} : { revision: input.revision }),
         ...(input.incarnationId === undefined ? {} : { incarnationId: input.incarnationId }),

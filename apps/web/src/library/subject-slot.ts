@@ -99,6 +99,7 @@ export type SubjectLibraryMutation = {
   expectedReader?: string;
   expectedCredential?: string;
   action?: 'save' | 'clear';
+  exactSubject?: true;
   audience?: 'private' | 'public';
   state?: LibraryEntryStateWrite;
   revision?: number;
