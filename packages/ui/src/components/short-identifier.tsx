@@ -174,7 +174,7 @@ function Identifier({ value, peers, preview, label, full, prefixLength, labels, 
           className="max-w-[min(24rem,calc(100vw-2rem))] flex-col items-start rounded-lg py-2 wrap-anywhere motion-reduce:animate-none"
         >
           <span>{result === 'copied' ? labels.copied : action}</span>
-          {displayed !== value && (
+          {result !== 'copied' && displayed !== value && (
             <code dir="ltr" className="max-h-[35vh] max-w-full overflow-auto whitespace-pre-wrap select-all">
               {value}
             </code>

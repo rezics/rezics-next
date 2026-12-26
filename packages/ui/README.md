@@ -204,7 +204,8 @@ the same distinguishing characters without retaining the other records. Replace 
 the choice when the reader or the selected ID changes.
 
 The dotted, tinted text is one button. Hover or focus to read the exact value. Activate by touch,
-click or keyboard to copy the original with brief feedback. A failed copy leaves selectable text.
+click or keyboard to copy the original. Confirm a successful copy briefly without repeating the
+full value over the surrounding facts. A failed copy leaves selectable text.
 Keep this button outside links, labels and other controls. Inside a selection or navigation control,
 use `shortenIdentifier(value, peers)` as plain text and offer inspection at the destination.
 Short values and readable slugs stay intact. For shared prefixes and suffixes the
