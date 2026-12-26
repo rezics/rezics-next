@@ -38,8 +38,11 @@ export function narrataReaderClient(
         redirect: 'error',
         signal: AbortSignal.any([signal, reading, AbortSignal.timeout(20000)]),
       });
-      if (response.status === 409 || response.status === 410 || response.status === 422)
-        throw new ReaderFailure('conflict');
+      if (response.status === 409) {
+        const replay: unknown = await response.json().catch(() => null);
+        throw new ReaderFailure('conflict', v.is(v.object({ applied: v.literal(true) }), replay));
+      }
+      if (response.status === 410 || response.status === 422) throw new ReaderFailure('conflict');
       if (response.status === 413) throw new ReaderFailure('limit');
       if ([401, 403, 404].includes(response.status)) throw new ReaderFailure('denied');
       if (response.status === 400) throw new ReaderFailure('unavailable');

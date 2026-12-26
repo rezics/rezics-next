@@ -4,17 +4,18 @@ import type { ReaderScope } from './contract';
 import { narrataReaderClient, type Viewer } from './reader-client';
 import { narrataReaderCopy } from './reader-copy';
 import { GamebookSession } from './session';
+import { withTrial } from './trial';
 
 type Props = {
   scope: ReaderScope;
   children: (session: GamebookSession) => ReactNode;
-  allowGuest?: boolean;
+  contents?: boolean;
 };
 export function useReading(session: GamebookSession) {
   return useSyncExternalStore(session.subscribe, session.snapshot, session.snapshot);
 }
 
-export function BrowserSession({ scope, children, allowGuest = false }: Props) {
+export function BrowserSession({ scope, children, contents = false }: Props) {
   const user = useSession();
   const copy = narrataReaderCopy(scope.locale);
   if (user.state === 'unknown') return <p role="status">{copy.loading}</p>;
@@ -22,7 +23,7 @@ export function BrowserSession({ scope, children, allowGuest = false }: Props) {
     user.state === 'signed-in' && user.subject && user.csrfToken
       ? { subject: user.subject, csrfToken: user.csrfToken }
       : undefined;
-  if (!viewer && (!allowGuest || user.state !== 'signed-out')) return <p role="alert">{copy.denied}</p>;
+  if (!viewer && user.state !== 'signed-out') return <p role="alert">{copy.denied}</p>;
   return (
     <Mounted
       key={JSON.stringify([
@@ -34,7 +35,7 @@ export function BrowserSession({ scope, children, allowGuest = false }: Props) {
         viewer,
       ])}
       scope={scope}
-      allowGuest={allowGuest}
+      contents={contents}
       viewer={viewer}
     >
       {children}
@@ -43,16 +44,16 @@ export function BrowserSession({ scope, children, allowGuest = false }: Props) {
 }
 
 // A new publication, login or preference always creates an isolated lifetime. No save enters a shared query cache.
-function Mounted({ scope, viewer, allowGuest, children }: Props & { viewer: Viewer | undefined }) {
-  const [initial] = useState(() => ({ scope, viewer, allowGuest }));
+function Mounted({ scope, viewer, contents, children }: Props & { viewer: Viewer | undefined }) {
+  const [initial] = useState(() => ({ scope, viewer, contents }));
   const [controller, setController] = useState<GamebookSession>();
   useEffect(() => {
     const lifetime = new AbortController();
     const source = narrataReaderClient(initial.scope, initial.viewer, lifetime.signal);
     const session = new GamebookSession(
       initial.scope,
-      source,
-      !initial.viewer ? 'guest' : initial.allowGuest ? 'contents' : 'play',
+      withTrial(source, initial.scope, initial.viewer?.subject),
+      initial.contents ? 'contents' : 'play',
     );
     setController(session);
     void session.open();

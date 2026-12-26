@@ -130,7 +130,8 @@ async function read(request: Request, env: Partial<SessionEnv>) {
     if (result.status !== 200) return receipt ? refused(502) : failure(result.status);
     if (!isSavePage(result.data, step)) return refused(502);
     const page = result.data;
-    if (receipt && (page.generation !== receipt.generation || page.revision !== receipt.revision)) return refused(409);
+    if (receipt && (page.generation !== receipt.generation || page.revision !== receipt.revision))
+      return Response.json({ applied: true }, { status: 409, headers });
     if (step === undefined && page.lastRelease && page.lastRelease !== release) {
       const previous = await api.catalogue(catalogueId, { kind: 'publication', revisionId: page.lastRelease });
       if (
