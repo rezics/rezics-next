@@ -12,6 +12,7 @@ import { prepareSession, viewerCredential } from '../session/request';
 import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from './private-reader-origin';
 import { preparePrivateReaderRead, type PrivateReaderRead } from './private-reader-lifetime';
 import type { ModerationEvidence } from './target-context';
+import { reportRuleFields, withCitedRule, type ReportRule } from './report-rule';
 
 export type ReportSelection = {
   status: 'all' | 'pending' | 'resolved';
@@ -70,16 +71,17 @@ export function reportReadKey(input: ReportReadInput): string {
   ]);
 }
 export type ReportReadState = 'ready' | 'loading' | 'denied' | 'error' | 'stale' | 'unavailable';
-export type Report = TriageCase & {
-  id: string;
-  target: { kind: 'board' | 'thread' | 'post' | 'realm'; id: string };
-  revisionId: string | null;
-  reason: string;
-  evidence: string | null;
-  createdAt: string;
-  outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
-  resolvedAt: string | null;
-};
+export type Report = TriageCase &
+  ReportRule & {
+    id: string;
+    target: { kind: 'board' | 'thread' | 'post' | 'realm'; id: string };
+    revisionId: string | null;
+    reason: string;
+    evidence: string | null;
+    createdAt: string;
+    outcome: 'actioned' | 'dismissed' | 'withdrawn' | null;
+    resolvedAt: string | null;
+  };
 type ReportRecord = Omit<Report, 'target'> & { target: { kind: string; id: string } };
 export function reportTargetsContainer(report: ReportRecord, target: CommunityReportTarget): boolean {
   return report.target.kind === target.kind && report.target.id === target.id;
@@ -106,7 +108,8 @@ export type ReportInspectionRead = Readonly<{
 
 /** Board/thread/post queues keep those kinds; subject reports stay on the catalogue reports surface. */
 export function publishedReports(reports: readonly ReportRecord[]): Report[] {
-  return reports.flatMap(({ id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt, triage }) => {
+  return reports.flatMap((row) => {
+    const { id, target, revisionId, reason, evidence, createdAt, outcome, resolvedAt, triage } = row;
     const kind = target.kind;
     if (kind !== 'board' && kind !== 'thread' && kind !== 'post') return [];
     return [
@@ -115,6 +118,7 @@ export function publishedReports(reports: readonly ReportRecord[]): Report[] {
         target: { kind, id: target.id },
         revisionId,
         reason,
+        ...reportRuleFields(row, kind, reason),
         evidence,
         createdAt,
         outcome,
@@ -170,7 +174,9 @@ export const loadModerationReports = createServerFn({ method: 'GET' })
     const authorization = viewerCredential(request);
     const readerOrigin = await preparedPrivateReaderOrigin(request, authorization);
     if (!authorization || !readerOrigin) throw notFound();
-    return readModerationReportPage(kernelClient(), data, authorization, readerOrigin.subject, readerOrigin);
+    return readModerationReportPage(kernelClient(), data, authorization, readerOrigin.subject, readerOrigin, {
+      signal: request.signal,
+    });
   });
 
 /** The exact receipt supplies both independent content observations and action advice. */
@@ -180,7 +186,7 @@ export async function readModerationReportPage(
   authorization: string,
   viewerId: string,
   readerOrigin?: PrivateReaderOrigin | null,
-  options?: { includeRelatedCases: true; signal: AbortSignal },
+  options?: { includeRelatedCases?: true; signal: AbortSignal },
 ) {
   const identity = {
     readerOrigin: readerOrigin ?? null,
@@ -202,7 +208,7 @@ export async function readModerationReportPage(
     const result = await client.reports({ id: data.reportId }).get({
       headers: { authorization },
       fetch: { cache: 'no-store', ...(options ? { signal: options.signal } : {}) },
-      ...(options ? { query: { includeRelatedCases: 'true' as const } } : {}),
+      ...(options?.includeRelatedCases ? { query: { includeRelatedCases: 'true' as const } } : {}),
     });
     if (result.error) {
       if (result.status === 404) return closed('unavailable');
@@ -220,12 +226,14 @@ export async function readModerationReportPage(
       return closed('unavailable');
     return {
       ...identity,
-      reports: [report],
+      reports: [
+        options?.includeRelatedCases ? report : await withCitedRule(client, authorization, report, options?.signal),
+      ],
       next: null,
       targets: [target],
       revisions: [{ reportId: report.id, value: revision }],
       inspection,
-      ...(options ? { relatedCases: result.data?.inspection?.relatedCases } : {}),
+      ...(options?.includeRelatedCases ? { relatedCases: result.data?.inspection?.relatedCases } : {}),
       state: 'ready' as const,
     };
   } catch {
@@ -283,6 +291,7 @@ function reportInspectionEnvelope(
     target: { kind: rawTarget.kind, id: rawTarget.id },
     revisionId: typeof rawReport.revisionId === 'string' ? rawReport.revisionId : null,
     reason: rawReport.reason,
+    ...reportRuleFields(rawReport, rawTarget.kind, rawReport.reason),
     evidence: typeof rawReport.evidence === 'string' ? rawReport.evidence : null,
     createdAt: rawReport.createdAt,
     outcome: rawReport.outcome as Report['outcome'],

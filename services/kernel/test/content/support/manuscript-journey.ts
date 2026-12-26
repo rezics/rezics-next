@@ -125,7 +125,14 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
     }
     async function head(target: HostedDocumentTarget, draft: Input, visibility: 'draft' | 'published' = 'draft') {
       const { value, headers } = await request('GET', documentPath(target.documentId));
-      expect(value).toEqual({ ...draft, ...target, authorId, visibility, headRevisionId: target.revisionId });
+      expect(value).toEqual({
+        ...draft,
+        ...target,
+        authorId,
+        visibility,
+        headRevisionId: target.revisionId,
+        ...(visibility === 'published' ? { publishedRevisionId: target.revisionId, openingChanged: false } : {}),
+      });
       expect(headers.get('cache-control')).toBe('private, no-store');
       const validator = headers.get('etag');
       expect(validator).toBe(JSON.stringify(target.revisionId));

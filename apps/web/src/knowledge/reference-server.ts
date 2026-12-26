@@ -4,7 +4,7 @@ import { kernelClient } from '../kernel/client';
 import { parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference } from './reference-read';
 
-export const inspectKnowledgePublicReferenceRequest = createServerFn({ method: 'GET' })
+export const inspectKnowledgePublicReferenceRequest = createServerFn({ method: 'GET', strict: { output: false } })
   .validator((value: unknown) => {
     if (typeof value !== 'object' || value === null) throw new Error('Invalid Knowledge reference inspection');
     const input = value as Record<string, unknown>;

@@ -1,4 +1,5 @@
 import { triageCase, type Triage, type TriageFilter } from '../triage-model';
+import { reportRuleFields, type ReportRule } from '../report-rule';
 import type { QueryClient } from '@tanstack/react-query';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
@@ -43,7 +44,7 @@ import {
 
 export { WORKBENCH_PAGE_SIZE, workbenchSearch } from './scope';
 
-export type WorkbenchCase = {
+export type WorkbenchCase = Pick<ReportRule, 'ruleRef'> & {
   triage?: Triage;
   kind: 'report' | 'appeal';
   id: string;
@@ -177,6 +178,7 @@ function reportCase(
     createdAt: report.createdAt,
     outcome: report.outcome,
     reason: report.reason,
+    ...(report.ruleRef ? { ruleRef: report.ruleRef } : {}),
     evidence: report.evidence,
     statement: null,
     decisionId: null,
@@ -372,6 +374,7 @@ function nativeSource(
             target,
             revisionId,
             reason,
+            ...reportRuleFields(row, target.kind, reason),
             evidence,
             createdAt,
             outcome,
@@ -423,6 +426,7 @@ function nativeSource(
             ? [
                 {
                   ...triageCase(report.triage),
+                  ...reportRuleFields(report, report.target.kind, report.reason),
                   id: report.id,
                   target: { kind: 'subject' as const, id: report.target.id },
                   revisionId: report.revisionId,

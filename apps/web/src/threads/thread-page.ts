@@ -79,14 +79,19 @@ function threadPublicationPlace(thread: object): ThreadPublicationPlace | undefi
 /** Named place context uses the admitted thread's native placement. */
 export async function readThreadPublicationContext(
   client: KernelClient,
-  thread: { placeId: string },
+  thread: { placeId: string; kind?: string },
   authorization: string | null,
   signal: AbortSignal,
 ): Promise<Pick<LoadedThreadPage, 'realm' | 'publicationPlace'>> {
   const publicationPlace = threadPublicationPlace(thread);
   if (!publicationPlace) return {};
   if (publicationPlace.kind === 'global') return { publicationPlace };
-  const realm = await readBoardRealm(client, publicationPlace.id, authorization);
+  const realm = await readBoardRealm(
+    client,
+    publicationPlace.id,
+    authorization,
+    thread.kind === 'discussion' ? { signal } : undefined,
+  );
   signal.throwIfAborted();
   return { publicationPlace, ...(realm ? { realm } : {}) };
 }

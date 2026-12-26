@@ -7,6 +7,7 @@ import {
 import { prepareKnowledgeSubjectDisclosure } from './knowledge-subject-disclosure.ts';
 import { snapshot } from './reads.ts';
 import { publicConversationTurnVisible } from './conversation-reads.ts';
+import { publicFactReferenceVisible } from '../semantic/fact-reference.ts';
 import { routeOf } from '../route/route.ts';
 import type { AccountActor } from '../request/access.ts';
 import { knowledgePublicSelection } from './knowledge-store.ts';
@@ -38,6 +39,7 @@ async function referenceVisible(
     const visible = await prepareKnowledgeSubjectDisclosure(deps, [target.subjectId], context);
     return visible();
   }
+  if (target.kind === 'fact') return publicFactReferenceVisible(deps, target, context.deadline);
   if (target.kind === 'conversation')
     return publicConversationTurnVisible(
       deps,
@@ -111,6 +113,9 @@ export async function projectKnowledgePublicBody(
           : null,
     });
   }
+  const facts = new Set(
+    permitted.filter((reference) => reference.target?.kind === 'fact').map((reference) => reference.id),
+  );
   const available = new Set(
     permitted.filter((reference) => reference.target !== null).map((reference) => reference.id),
   );
@@ -179,6 +184,8 @@ export async function projectKnowledgePublicBody(
       node.attrs!.definition === KNOWLEDGE_REFERENCE_DEFINITION
     ) {
       const referenceId = (node.attrs!.payload as { referenceId: string }).referenceId;
+      // A fact is inspected afresh. Even a copied public document must never carry an old value as its label.
+      if (facts.has(referenceId)) return { ...node, attrs: { ...node.attrs, fallback: 'Catalogue fact' } };
       if (!available.has(referenceId)) return { ...node, attrs: { ...node.attrs, fallback: 'Unavailable reference' } };
     }
     if (node.type === 'image' || node.type === 'media') {

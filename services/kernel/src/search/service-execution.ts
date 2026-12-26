@@ -109,6 +109,8 @@ import { readSavedCatalogueMembers, type SavedCatalogueMembers } from './service
 import type { IndexedSubject, RelationFacetMatch, SubjectSource } from './source.ts';
 import { compileText, parseText, positiveText } from './text.ts';
 import { publicCatalogueKindCounts } from './kind-count-proof.ts';
+import { bookTitleQuery, groupedBookEditions } from './book-title-results.ts';
+import type { TitleWorkCandidates } from './public-filter-coverage-page.ts';
 import { collectUsefulPage } from './useful-page.ts';
 import { finishPublicFilterPit } from './public-filter-consumer.ts';
 import { readPublicSearchPage } from './public-runtime.ts';
@@ -1757,6 +1759,39 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         }
         return readable;
       };
+      const title =
+        !geo && !preparedScope && !readContext?.savedCollection && !rating
+          ? bookTitleQuery(request.text, sort, admitted)
+          : undefined;
+      const titleChecks: (() => Promise<boolean>)[] = [];
+      const checkTitleCandidates = async (
+        hits: readonly NativeSearchHit[],
+        titleWorks?: TitleWorkCandidates,
+        completeKeywords = false,
+      ) => {
+        const checked = await checkCandidates(hits, undefined, completeKeywords);
+        if (!title || !current || !checked.size || !source.readCompleteWorkLinks) return checked;
+        const readLinks = source.readCompleteWorkLinks.bind(source);
+        // The collector still needs the canonical identities from its ranked window after a keyed read.
+        const original = canonicalIds;
+        const matcher = retainedText?.matcher ?? (requestText ??= disclosure.currentText(physicalTarget));
+        const grouped = await groupedBookEditions({
+          source: { readCompleteWorkLinks: (home, ids) => sourceRequest(() => readLinks(home, ids)) },
+          release: current,
+          title,
+          subjects: checked,
+          match: matcher.matchesText,
+          async more(ids) {
+            const nominees = await titleWorks?.(ids);
+            if (!nominees?.length) return new Map();
+            return checkCandidates(nominees.filter((hit): hit is NativeSearchHit => !('key' in hit)));
+          },
+          recheck: checkCandidates,
+          closing: titleChecks,
+        });
+        canonicalIds = original;
+        return grouped.size ? new Map([...checked].filter(([, subject]) => !grouped.has(subject.id))) : checked;
+      };
       if (
         scope &&
         preparedScope &&
@@ -1979,7 +2014,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         if (shareTerminalMapping && !sortFormatAdmitted) await assertSortFormat();
         if (terminal && text) retainedText = currentTextForIncarnation(physicalTarget, terminal.incarnation);
         const terminalCandidates = terminal
-          ? await checkCandidates(terminal.hits, undefined, !!terminalKeyword)
+          ? await checkTitleCandidates(terminal.hits, undefined, !!terminalKeyword)
           : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
@@ -2039,7 +2074,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 ...(runtime && { releaseExhausted: runtime.releaseExhausted }),
                 ...(preparePublic ? { prepare: preparePublic } : {}),
                 ...(retained ? { continuation: retained } : {}),
-                check: checkCandidates,
+                check: checkTitleCandidates,
                 canonicalId: (subject) =>
                   canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
               });
@@ -2282,7 +2317,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                     overflow ||= page.overflow === true;
                     return page;
                   },
-                  check: checkCandidates,
+                  check: checkTitleCandidates,
                   canonicalId: (subject) =>
                     canonicalIds && canonicalIds.status === 'ready' ? canonicalIds.canonicalId(subject) : subject.id,
                 })));
@@ -2445,12 +2480,15 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             throw new ProblemError('search_restart_required');
         }
         if (terminal && terminalCandidates) {
-          const current = await checkCandidates(terminal.hits, undefined, !!terminalKeyword);
+          const current = await checkTitleCandidates(terminal.hits, undefined, !!terminalKeyword);
           if (
             current.size !== terminalCandidates.size ||
             terminal.hits.some((hit) => !isDeepStrictEqual(current.get(hit), terminalCandidates.get(hit)))
           )
             throw new ProblemError('search_restart_required');
+        }
+        if (!terminal) {
+          for (const check of titleChecks) if (!(await check())) throw new ProblemError('search_restart_required');
         }
         const assertAlias = async () => {
           if ((await indexRequest(freshAliasGeneration)) !== generation)

@@ -100,6 +100,8 @@ export type StudioWorkspaceProps = {
   articlePresentation?: Parameters<typeof StudioPublication>[0]['articlePresentation'];
   /** Route-owned preparation links belong beside the deliberate publication controls. */
   publicationTools?: ReactNode;
+  /** Opening authority changed. Keep the outline mounted and finish any outstanding release command. */
+  refreshPublication?: boolean;
   deviceDraftViewer?: StudioDeviceDraftViewer;
 };
 
@@ -165,6 +167,7 @@ function StudioWorkbenchVisit({
   presentation = {},
   articlePresentation,
   publicationTools,
+  refreshPublication,
   deviceDraftViewer,
 }: WorkbenchProps) {
   const chapterOnly = input.profile.kind === 'book' && input.profile.structure === null;
@@ -232,14 +235,15 @@ function StudioWorkbenchVisit({
   const conflictCopy = revisionConflictCopy[locale];
   const selected = state.selected;
   const exact = selected?.source.revision.exact;
-  const releaseLinks = hostedReleaseReader ? (
-    <HostedReleaseReaderLink
-      binding={hostedReleaseReader}
-      publication={state.currentBookPublication}
-      receipt={Boolean(state.published && chapterLanguageOwner)}
-      selected={exact}
-    />
-  ) : null;
+  const releaseLinks =
+    !refreshPublication && hostedReleaseReader ? (
+      <HostedReleaseReaderLink
+        binding={hostedReleaseReader}
+        publication={state.currentBookPublication}
+        receipt={Boolean(state.published && chapterLanguageOwner)}
+        selected={exact}
+      />
+    ) : null;
   const editorPresentation = selected ? presentation.editor?.(selected.source.revision.exact) : undefined;
   const editorLabels = useMemo(
     () => ({ ...workspaceEditorLabels(locale), ...editorPresentation?.labels }),
@@ -1453,7 +1457,9 @@ function StudioWorkbenchVisit({
               </p>
             </section>
           )}
-          {!chapterOnly ? (
+          {refreshPublication && !unresolved && !state.busy ? (
+            publicationTools
+          ) : !chapterOnly ? (
             <div className="studio-publication-region">
               {!showPublishingLimit && publishingUnavailable ? (
                 <p className="studio-help" role="status">

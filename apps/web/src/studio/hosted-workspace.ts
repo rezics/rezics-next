@@ -222,7 +222,8 @@ export async function openHostedStudio(
     return hostedFailure('stale', 'The book changed while it was opening. Reload the workspace.');
   let publicationId = selected.publicationId;
   let currentPublication: PublicationRecord | null = null;
-  if (publicationId) {
+  // A withdrawn manuscript keeps the release pointer, but its public manifest is no longer readable.
+  if (publicationId && (selected.threadId !== null || selected.visibility === 'published')) {
     const publication = await book.readPublication(options.catalogueId, signal, publicationId);
     if (!current() || signal.aborted) return ended();
     if (!publication.ok) return publication;

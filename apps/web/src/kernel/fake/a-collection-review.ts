@@ -73,7 +73,13 @@ const archive = ['Winter reading', 'New voices', 'Summer crossings', 'After the 
 type ReviewCollection = keyof typeof collectionReviewIds | number;
 const collectionId = (kind: ReviewCollection) =>
   typeof kind === 'number' ? reviewId(800 + kind) : collectionReviewIds[kind];
-export type BookListScenario = 'ready' | 'empty' | 'sparse' | 'unavailable' | 'large';
+export type BookListScenario =
+  | 'ready'
+  | 'empty'
+  | 'sparse'
+  | 'unavailable'
+  | 'large'
+  | { editions: readonly ReviewItem[] };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
@@ -399,7 +405,11 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
       ));
   const catalogue = editor
     ? [...reviewItemMap.values()]
-    : [...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks), ...reviewLiterary];
+    : [
+        ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
+        ...reviewLiterary,
+        ...(typeof activeBookList === 'object' ? activeBookList.editions : []),
+      ];
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready';
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
@@ -621,7 +631,10 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const rows = activeBookList === 'empty' ? [] : [...searchEntries(input)];
     if (input.cursor && ![bookReviewCursor, collectionReviewLastCursor].includes(input.cursor))
       return { status: 409, code: 'search_restart_required' };
-    const split = activeBookList === 'sparse' ? 1 : Math.min(input.limit ?? 6, 6);
+    const split =
+      activeBookList === 'sparse' || (typeof activeBookList === 'object' && exactType === 'bf:Instance')
+        ? 1
+        : Math.min(input.limit ?? 6, 6);
     selected = input.cursor ? rows.slice(split) : rows.slice(0, split);
     next = !input.cursor && rows.length > selected.length ? bookReviewCursor : null;
   }
@@ -725,6 +738,10 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 function reviewEntry(id: string) {
+  if (typeof activeBookList === 'object') {
+    const edition = activeBookList.editions.find((item) => item.id === id);
+    if (edition) return edition;
+  }
   return reviewItemMap.get(id) ?? (activeBookList === 'large' ? reviewArchiveBookById(id) : undefined);
 }
 

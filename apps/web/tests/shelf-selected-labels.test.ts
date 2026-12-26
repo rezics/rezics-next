@@ -236,13 +236,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
   const render = async () => {
     await act(async () => {
       refreshView?.();
-      root.render(
-        createElement(
-          StrictMode,
-          null,
-          application.render(createElement(RouterProvider, { router })),
-        ),
-      );
+      root.render(createElement(StrictMode, null, application.render(createElement(RouterProvider, { router }))));
     });
   };
   const button = (text: string) =>
@@ -269,7 +263,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     const row = Array.from(document.querySelectorAll('[role="dialog"] li')).find(
       (node) => node.textContent === label.name,
     )!;
-    await click(row.querySelector<HTMLElement>('[role="checkbox"]')!);
+    await click(row.querySelector<HTMLElement>('input[type="radio"]')!);
   };
   const open = async () => {
     await click(button(m.library_selected_labels_open()));
@@ -291,11 +285,11 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     expect(button(m.library_selection_review()).disabled).toBe(false);
     await open();
     expect(document.querySelectorAll('[role="dialog"] li')).toHaveLength(20);
-    await click(document.querySelector<HTMLElement>('[role="dialog"] [role="checkbox"]')!);
+    await click(document.querySelector<HTMLElement>('[role="dialog"] input[type="radio"]')!);
     expect(button(m.library_selected_labels_apply()).disabled).toBe(false);
     await click(button(m.library_label_more()));
     expect(document.querySelectorAll('[role="dialog"] li')).toHaveLength(1);
-    expect(button(m.library_selected_labels_apply()).disabled).toBe(true);
+    expect(button(m.library_selected_labels_apply()).disabled).toBe(false);
     expect(reads.at(-1)!.searchParams.get('cursor')).toBe('signed-label-next');
     // A query invalidates its previous result immediately, including a response arriving after another query.
     await input('stale');

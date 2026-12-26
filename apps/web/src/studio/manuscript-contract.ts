@@ -7,6 +7,7 @@ import {
   hostedId,
   hostedKey,
   hostedOwnerViewer,
+  openingPublication,
   type HostedDocumentTarget,
 } from './hosted-contract';
 
@@ -36,6 +37,7 @@ export const manuscriptView = v.strictObject({
   ...manuscriptInput.entries,
   authorId: hostedId,
   headRevisionId: hostedId,
+  ...openingPublication,
   visibility,
 });
 const item = v.strictObject({

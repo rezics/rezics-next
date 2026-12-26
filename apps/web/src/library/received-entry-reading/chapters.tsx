@@ -1,0 +1,210 @@
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { BookOpenIcon } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import { languageName } from '../../subject/language';
+import { LibraryDisclosureSummary } from '../disclosure-summary';
+import { PersonalShelfOrigin } from '../personal-shelf-origin';
+import type { OpenShelfChapter } from '../shelf-return';
+import type { ShelfRow } from '../shelf-rows';
+import { chaptersSinceEntry, readEntryChapters, type ChapterPage } from './chapter-read';
+import { entryChapterTime } from './chapter-time';
+
+type ChapterWindow = {
+  page?: Extract<ChapterPage, { state: 'loaded' }>;
+  status: ChapterPage['state'] | 'loading';
+};
+
+export function EntryChapters({
+  row,
+  locale,
+  isCurrent,
+  openChapter,
+}: {
+  row: ShelfRow;
+  locale: Locale;
+  isCurrent: () => boolean;
+  openChapter: OpenShelfChapter;
+}) {
+  const origin = useContext(PersonalShelfOrigin);
+  const viewer = origin?.viewer();
+  const { entry } = row;
+  const { subjectId, subject } = entry;
+  const created = entryChapterTime(entry.createdAt);
+  if (
+    !origin ||
+    !viewer ||
+    !created ||
+    !entry.incarnationId ||
+    subject?.id !== subjectId ||
+    (subject.type !== 'bf:Instance' && !subject.types?.includes('bf:Instance')) ||
+    row.conflict ||
+    row.unknownRemove ||
+    row.unknownIntent ||
+    row.failure === 'closed' ||
+    row.failure === 'denied' ||
+    row.failure === 'signed-out'
+  )
+    return null;
+  return (
+    <ChapterDisclosure
+      locale={locale}
+      created={created}
+      viewer={viewer}
+      headers={origin.headers}
+      subjectId={subjectId}
+      isCurrent={() => isCurrent() && origin.viewer() === viewer}
+      openChapter={(event) => openChapter(event, entry)}
+    />
+  );
+}
+
+function ChapterDisclosure({
+  locale,
+  headers,
+  created,
+  viewer,
+  subjectId,
+  isCurrent,
+  openChapter,
+}: {
+  locale: Locale;
+  created: NonNullable<ReturnType<typeof entryChapterTime>>;
+  headers: () => Headers;
+  viewer: string;
+  subjectId: string;
+  isCurrent: () => boolean;
+  openChapter: React.MouseEventHandler<HTMLAnchorElement>;
+}) {
+  const options = { locale };
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const [result, setResult] = useState<ChapterWindow>();
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  const page = result?.page;
+  const status = result?.status;
+  const loading = status === 'loading';
+  const check = async () => {
+    if (!disclosure.current?.open || !isCurrent() || request.current) return;
+    const control = new AbortController();
+    request.current = control;
+    const cursor = page?.nextCursor;
+    setResult({ ...result, status: 'loading' });
+    const response = await readEntryChapters({
+      headers: headers(),
+      data: { viewer, locale, subjectId, ...(cursor ? { cursor } : {}) },
+      signal: control.signal,
+    }).catch(() => ({ state: 'unavailable' }) as const);
+    if (control.signal.aborted || !disclosure.current?.open || !isCurrent()) return;
+    request.current = null;
+    if (
+      (response.state === 'loaded' || response.state === 'denied') &&
+      disclosure.current.querySelector('button:focus')
+    )
+      disclosure.current.querySelector('summary')?.focus({ preventScroll: true });
+    if (response.state === 'loaded') {
+      setResult({ status: 'loaded', page: chaptersSinceEntry(response, created) });
+    } else if (response.state === 'unavailable') {
+      setResult({ ...result, status: 'unavailable' });
+    } else {
+      setResult({ status: response.state });
+    }
+  };
+  const format = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+  const sameMinute = page?.items.some((item) => item.releasedAt.slice(0, 16) === created.instant.slice(0, 16));
+  const time = (value: string) => (
+    <time dateTime={value} title={value}>
+      {sameMinute ? (
+        <bdi dir="ltr">{value.slice(0, -1).replace('T', ' ')} UTC</bdi>
+      ) : (
+        format.format(new Date(value)) + ' UTC'
+      )}
+    </time>
+  );
+  if (!isCurrent()) return null;
+  return (
+    <details
+      ref={disclosure}
+      className="min-w-0 border-y py-1 text-sm"
+      data-entry-chapters=""
+      onToggle={(event) => {
+        if (event.currentTarget.open && isCurrent()) void check();
+        else {
+          request.current?.abort();
+          request.current = null;
+          setResult(undefined);
+        }
+      }}
+    >
+      <LibraryDisclosureSummary
+        className="w-fit font-medium"
+        onClick={(event) => {
+          if (!isCurrent()) event.preventDefault();
+        }}
+      >
+        {m.library_entry_chapters_check({}, options)}
+      </LibraryDisclosureSummary>
+      <div className="space-y-2 pb-3 wrap-anywhere" aria-live="polite" aria-busy={loading}>
+        <p className="text-muted-foreground">
+          {m.library_entry_reading_created({}, options)} · {time(created.instant)}
+        </p>
+        <p className="text-muted-foreground">{m.library_entry_chapters_scope({}, options)}</p>
+        {status === 'loaded' && page?.items.length === 0 ? <p>{m.library_entry_chapters_empty({}, options)}</p> : null}
+        {page?.items.map((item) => (
+          <div key={item.catalogueId} className="space-y-1 py-1">
+            <p>
+              {m.library_entry_chapters_publication({}, options)} · <bdi>{item.publication || item.catalogueId}</bdi>
+              {item.publication &&
+              page.items.some((other) => other !== item && other.publication === item.publication) ? (
+                <code className="ms-1 text-xs">{item.catalogueId}</code>
+              ) : null}
+            </p>
+            <a
+              className="ui-control inline-flex max-w-full items-center gap-1.5 font-semibold text-destination underline-offset-4 hover:underline focus-visible:underline"
+              href={item.href}
+              onClick={(event) => {
+                if (!isCurrent()) event.preventDefault();
+                else openChapter(event);
+              }}
+            >
+              <BookOpenIcon aria-hidden="true" className="size-4 shrink-0" />
+              <bdi>{item.title}</bdi>
+            </a>
+            <p className="text-muted-foreground">
+              {m.library_entry_chapters_body({}, options)} ·{' '}
+              <bdi>
+                {item.language
+                  ? (languageName(item.language, locale) ?? item.language)
+                  : m.library_entry_chapters_unknown({}, options)}
+              </bdi>
+            </p>
+            <p className="text-muted-foreground">
+              {m.library_entry_chapters_first({}, options)} · {time(item.releasedAt)}
+            </p>
+          </div>
+        ))}
+        {status === 'denied' ? <p>{m.library_entry_chapters_denied({}, options)}</p> : null}
+        {status === 'unavailable' ? <p>{m.library_entry_chapters_unavailable({}, options)}</p> : null}
+        {status === 'stale' ? <p>{m.library_entry_chapters_stale({}, options)}</p> : null}
+        {loading || status === 'unavailable' || status === 'stale' || page?.nextCursor ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            aria-disabled={loading}
+            onClick={() => void check()}
+          >
+            {loading
+              ? m.library_entry_chapters_loading({}, options)
+              : status === 'stale'
+                ? m.library_entry_chapters_restart({}, options)
+                : status === 'unavailable'
+                  ? m.library_entry_chapters_retry({}, options)
+                  : m.library_entry_chapters_more({}, options)}
+          </Button>
+        ) : null}
+      </div>
+    </details>
+  );
+}

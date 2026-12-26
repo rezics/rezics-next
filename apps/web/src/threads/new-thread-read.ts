@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
+import { confirmedRealmAddress } from '../community/realm-address-read';
 import { readReadingSchedule, type DiscussionMeeting } from '../community/reading-schedule';
 import { isRecord } from '../features/pages/shared';
 import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
@@ -18,6 +19,7 @@ export type SubjectPublicationInput = SubjectPublicationScope & {
 export type ThreadComposerDestination = {
   id: string;
   realmId: string | null;
+  realmAddress?: string | null;
   visibility?: 'public' | 'protected';
   title: string | null;
   purpose: 'discussion' | 'reviews';
@@ -186,6 +188,9 @@ export async function loadDiscussionPublicationPage(
     destination = {
       ...destination,
       title: result.data.realm.title,
+      ...(!meeting && {
+        realmAddress: await confirmedRealmAddress(client, result.data.realm, request.signal, authorization),
+      }),
       realmId: placeId,
       visibility: result.data.realm.visibility,
       community: community?.state === 'available' ? community.value : null,

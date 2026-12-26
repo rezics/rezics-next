@@ -38,6 +38,7 @@ import {
   bookAuthor,
   bookContext,
   bookEditions,
+  atlasEditions,
   bookId,
   bookLong,
   bookRealm,
@@ -94,6 +95,7 @@ const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
+  | 'edition-reading'
   | 'isbn-comparison'
   | 'rich'
   | 'entry-history'
@@ -464,6 +466,7 @@ export function bookShowcasePage(
     failRelated?: boolean;
     withholdFirstAuthor?: boolean;
     withdrawEditionWork?: boolean;
+    readingEditions?: boolean;
     sort?: SubjectThreadSort;
     reviewQuery?: SubjectReviewQuery;
   } = {},
@@ -495,6 +498,16 @@ export function bookShowcasePage(
     const node = Object.keys(plan.nodes).find((name) => plan.nodes[name] === key)!;
     if (read.kind === 'subject') {
       const body = bookPageSubjectRead(id, locale, context.id, view === 'details');
+      const listing = options.readingEditions && atlasEditions.find((edition) => edition.id === id);
+      if (listing) {
+        body.subject.labels = { en: book.label };
+        body.subject.descriptions = { en: listing.description };
+        body.summary = {
+          ...bookSummary(id, locale),
+          label: { value: book.label, language: 'en' },
+          description: { value: listing.description, language: 'en' },
+        };
+      }
       if (options.withdrawEditionWork)
         body.subject.statements = { ...body.subject.statements, 'schema:exampleOfWork': [] };
       if (options.withholdFirstAuthor && id === book.id) {
@@ -581,6 +594,18 @@ export function bookShowcasePage(
     }
     if (read.kind === 'links' || read.kind === 'relations') {
       const rows = relationRows(id, read.property, read.kind === 'links', locale);
+      if (options.readingEditions && id === book.id && read.kind === 'links' && read.property === editionProperty) {
+        // Keep the three equal titles together beyond the first native page.
+        for (const listing of atlasEditions) {
+          const index = rows.findIndex(({ subject }) => subject === listing.id);
+          if (index < 0) continue;
+          const row = rows.splice(index, 1)[0]!;
+          row.label = book.label;
+          row.summary.label = { value: book.label, language: 'en' };
+          row.summary.description = { value: listing.description, language: 'en' };
+          rows.push(row);
+        }
+      }
       const page = windowOf(rows, read.limit, node, read.cursor, `${id}:${context.id}:${resolved.key}:${node}`);
       reads[key] = {
         status: 200,
@@ -678,6 +703,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       ...(input.stream ? { stream: input.stream } : {}),
       member: request.headers.has('authorization'),
       limited: visit.scenario === 'limited',
+      readingEditions: visit.scenario === 'edition-reading',
       failEditions,
       failRelated: visit.scenario === 'related-unavailable',
       withholdFirstAuthor: visit.scenario === 'withheld-author',

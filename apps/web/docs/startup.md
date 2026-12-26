@@ -18,28 +18,30 @@ See [retained startup logs](evidence.md#startup-traces) for two inconclusive att
 
 ## Generate messages
 
-Focused preparation, `storybook-dev --app` and Vite's serve hook share one app-local generation lock. Each
-caller checks freshness while holding it, compiles only incomplete or stale catalogues, and confirms the barrel,
-runtime and every catalogue leaf are complete before routes or Vite import them. A completed compile is reused by
-the next startup; partial output is completed before imports. Preparation and compiler lines report the stage, child
-PID, attempt, exit status and elapsed time. The generation parent stays lightweight; only its isolated worker imports
-the Paraglide compiler, and captured output keeps a bounded tail while preserving the original compiler failure.
+Interactive Web prepares Paraglide in a short-lived process under the app-local generation
+lock. The live compiler and both Vite environments use `apps/web/.temp/live-paraglide`
+with 16 labels per module. Each page imports only the groups it uses. Edit the source
+catalogues or project configuration to update the browser and Worker. Vite keeps changes
+until both have observed them. When keys change groups it invalidates affected imports
+and reloads the route once. A dynamic namespace lookup still imports the full catalogue.
 
-Message preparation owns the full `bun run generate` process group; cancellation forwards its signal,
-escalates to SIGKILL after one second, and waits up to five seconds for the group to settle before releasing the shared
-lock. Readiness keeps the existing budget, waits for useful `/en` HTML, and reports the actual probe, fetch, or child
-exit cause.
+Focused preparation and release builds keep per-message output in `src/paraglide`.
+Preparation checks every leaf including `messages/access_account.js` under the same lock.
+It owns the entire `bun run generate` process group, forwards cancellation, escalates to
+SIGKILL after one second and waits up to five seconds for settlement before releasing it.
+The parent reports the stage, child PID, exit status and elapsed time with a bounded log tail.
+Readiness requires useful `/en` HTML and reports the actual probe, fetch or process failure.
 
-The dev message transform resolves direct and finite-template accesses through the exports listed by
-Paraglide's generated `src/paraglide/messages/_index.js`, groups selected bindings by leaf module, and retains the
-full namespace for dynamic or unresolved access. Public message IDs therefore keep working when compiler-normalized
-leaf filenames differ from those IDs during ordinary local startup.
+## Watch a linked checkout
 
-The installed live Paraglide plugin validates its own content cache, primed under the existing message lock with
-`message-modules` output. Direct imports preserve explicit locales and computed message families; unrestricted
-namespace uses retain the full namespace. Rules-authoring labels call their declared message functions directly;
-an unrestricted fallback lookup had loaded every catalogue module before the integrated stack could listen. Plain property names such as the shelf density key `m` do not
-count as namespace references; passing `{ m }` still retains all exports. Generated SSR catalogues omit redundant source maps; authored maps remain.
+App and Storybook launches in `.temp/` default to one-second polling to share the host’s
+inotify quota. Explicit Chokidar settings take precedence. Other checkouts retain native
+watches. If the primary checkout reports `ENOSPC` from its file watcher, launch with
+`CHOKIDAR_USEPOLLING=true CHOKIDAR_INTERVAL=1000 bun run dev` in `apps/web`.
+
+An unpacked source archive can contain ignore files without Git metadata. Keep Tailwind’s
+[Web scan](../src/styles.css) clear of dependencies, generated Paraglide files and temporary
+outputs. The startup fixture compiles the actual stylesheet and checks Web and shared UI utilities.
 
 Message catalogues use code-point key order and the same key set in every locale. Missing translations
 materialize the existing English fallback without replacing supplied translations. The existing messages test pins
@@ -68,7 +70,10 @@ solver's `Range`. Resolve `flat`, `object-hash` and `xss` through `@puckeditor/c
 installed optimizer case in `tests/client-startup-config.test.ts`. Keep startup entries empty.
 
 The ordinary app defaults to a 2 GiB V8 heap, retaining an explicit caller limit and other Node options. Its Worker
-optimizer includes the UI's icon and primitive packages and finishes in a disposable process before Cloudflare loads the application.
+optimizer includes the UI's icon and primitive packages. A cold install prepares the Worker
+cache in a disposable child before Cloudflare loads the application. Only that new cache
+crosses from the middleware plugin list to the live graph. Later starts let Vite validate
+its live configuration and reuse dependencies. Finite checks keep their own cache paths and plugins.
 
 Before the application loads, the [interactive client configuration](../tests/support/vite-dep-cache.ts)
 pins imports, disables dependency discovery and clears route scan entries. Vite can still load other ESM

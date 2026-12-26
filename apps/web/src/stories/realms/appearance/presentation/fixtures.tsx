@@ -26,6 +26,12 @@ export const rulesLink = `/posts/${imageId}/revisions/${revisionId}`;
 export function rulesSelectionFixture(
   choice: Extract<RealmAppearanceChoice, { kind: 'rules' }>,
 ): Extract<RealmAppearanceSelection, { kind: 'rules' }> {
+  if (
+    available.rules.state === 'available' &&
+    choice.postId === available.rules.value.postId &&
+    choice.revisionId === available.rules.value.revisionId
+  )
+    return { kind: 'rules', rules: available.rules.value };
   return {
     kind: 'rules',
     rules: {
@@ -33,6 +39,15 @@ export function rulesSelectionFixture(
       revisionId: choice.revisionId,
       title: 'A thoughtful reading room',
       summary: 'Discuss the work, respect other readers, and mark spoilers.',
+      sections: [
+        {
+          blockId: 'attacks',
+          title: 'Respect other readers',
+          description: 'Discuss the work without personal attacks.',
+        },
+        { blockId: 'titles', title: 'Mark spoilers', description: 'Keep plot details out of discussion titles.' },
+        { blockId: 'replies', title: 'Mark spoilers', description: 'Hide spoilers in replies until the next meeting.' },
+      ],
     },
   };
 }

@@ -196,6 +196,7 @@ function validSearch(query: string) {
 
 type BookShelfSearch =
   | { kind: 'all' | 'rating'; language: string }
+  | { kind: 'text'; language: string; query: string }
   | { kind: 'facet'; language: string; property: 'schema:keywords' | 'schema:genre'; concept: string };
 
 /** Only a complete, exactly reproducible catalogue predicate can occupy a Books shelf. */
@@ -208,6 +209,9 @@ export function bookShelfSearch(query: string): BookShelfSearch | undefined {
   if (params.size === 2) return { kind: 'all', language };
   if (params.size !== 3) return;
   if (params.get('sort') === 'rating') return { kind: 'rating', language };
+  const text = params.get('q');
+  if (text && text.trim() === text && Value.Check(phrase, text) && !/[\p{Cc}\p{Bidi_Control}]/u.test(text))
+    return { kind: 'text', language, query: text };
   for (const property of ['schema:keywords', 'schema:genre'] as const) {
     const concept = params.get('f.' + property);
     if (concept && Value.Check(uuid, concept)) return { kind: 'facet', language, property, concept };

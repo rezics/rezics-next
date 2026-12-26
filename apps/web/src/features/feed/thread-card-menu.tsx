@@ -109,6 +109,7 @@ export function ThreadCardMenu({
         {(inspection, triggerRef) => (
           <ResourceMoreActions
             favoriteMode="collection"
+            ruleSource={{ kind: 'thread', id: threadId }}
             target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
             {...(revisionId ? { revisionId } : {})}
             verification={verification}

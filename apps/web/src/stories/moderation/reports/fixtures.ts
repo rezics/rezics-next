@@ -2,6 +2,7 @@ import { SESSION_HEADER } from '@rezics/client';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { ReporterStatus } from '../../../moderation/reporter-status-model';
+import { rulesPath } from './rule';
 
 export const submittedReport: ReporterStatus = {
   id: '0192f3a0-6c1e-7b2a-9d4e-000000000001',
@@ -35,7 +36,8 @@ export function prepareReportReads(read: (url: URL) => object | undefined) {
     const previous = globalThis.fetch;
     async function fetcher(...[input, init]: Parameters<typeof fetch>) {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      if (url.origin !== storyKernelOrigin || !url.pathname.startsWith('/v1/reports/')) return previous(input, init);
+      if (url.origin !== storyKernelOrigin || (!url.pathname.startsWith('/v1/reports/') && url.pathname !== rulesPath))
+        return previous(input, init);
       const request = new Request(input, init);
       if (request.method !== 'GET' || !request.headers.has('authorization')) return new Response(null, { status: 403 });
       const body = read(url);

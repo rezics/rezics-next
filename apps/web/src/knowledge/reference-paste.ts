@@ -1,3 +1,4 @@
+import { parseFactCitation } from './fact-citation';
 import { privateDocumentHref } from './private-knowledge';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { readingHref } from '../conversations/addresses';
@@ -93,8 +94,10 @@ export function replacementLink(address: string, origin: string) {
   return { target: publicLink.target, notebookId: null, publicationId: publicLink.publicationId };
 }
 
-/** New-note handoffs only carry relative links to an exact public publication. */
-export function citationSource(value: unknown) {
+/** Bind Global facts to this notebook Subject. Publication citations can be about another Subject. */
+export function citationSource(value: unknown, subjectId?: unknown) {
+  const fact = parseFactCitation(value);
+  if (fact && typeof value === 'string') return fact.subjectId === subjectId ? value : undefined;
   if (typeof value !== 'string' || !value.startsWith('/')) return;
   const parsed = parsePastedReference(value, 'https://rezics.invalid', 'revision');
   return parsed?.publicationId ? value : undefined;
