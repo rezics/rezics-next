@@ -74,8 +74,8 @@ function illustrativeProblem(): ReferenceDraft {
     'Definition of convergence',
   );
 }
-function Authoring() {
-  const [draft, setDraft] = useState(illustrativeProblem);
+function Authoring({ initial, inspect }: { initial?: ReferenceDraft; inspect?: ReferenceInspector }) {
+  const [draft, setDraft] = useState(() => initial ?? illustrativeProblem());
   return (
     <KnowledgeReferenceAuthoring
       draft={draft}
@@ -83,7 +83,7 @@ function Authoring() {
       disabled={false}
       onChange={setDraft}
       onEditingChange={() => undefined}
-      inspect={async () => ({ state: 'unavailable' })}
+      inspect={inspect ?? (async () => ({ state: 'unavailable' }))}
     />
   );
 }
@@ -476,6 +476,11 @@ function RepairExample() {
     const title = 'Weekly seminar notes on convergent sequences and their bounds';
     type Visit = ComponentProps<typeof ReferenceRepairVisit>['visit'];
     const expected = { viewer: knowledgeAuthorId, csrfToken: 'illustrative-session' };
+    const replacementBody = structuredClone(fromPlainText('Every convergent sequence is bounded.', 'blocks'));
+    const statement = replacementBody.doc.content![0]!;
+    statement.attrs = { id: target.blockId };
+    statement.content!.push({ type: 'text', text: ' Hidden proof.', marks: [{ type: 'spoiler' }] });
+    let saved = draft;
     let pending: Parameters<Visit['revise']>[0] | undefined;
     const visit: Visit = {
       expected,
@@ -499,7 +504,12 @@ function RepairExample() {
         },
       }),
       inspect: async (requested, notebookId) => {
-        if (notebookId !== null || !('documentId' in requested) || requested.documentId !== target.documentId)
+        if (
+          notebookId !== null ||
+          !('documentId' in requested) ||
+          requested.documentId !== target.documentId ||
+          (requested.kind === 'revision' && requested.revisionId !== knowledgeOtherRevisionId)
+        )
           return { state: 'unavailable' };
         return {
           state: 'ready',
@@ -507,7 +517,14 @@ function RepairExample() {
           documentId: target.documentId,
           revisionId: knowledgeOtherRevisionId,
           sha256: 'c'.repeat(64),
-          body: fromPlainText('Every convergent sequence is bounded.', 'blocks'),
+          body: replacementBody,
+          mediaSelection: {
+            representation: 'public',
+            documentId: target.documentId,
+            revisionId: knowledgeOtherRevisionId,
+            publicationId: knowledgePublicationId,
+            sourceSha256: 'c'.repeat(64),
+          },
         };
       },
       revise: async (intent) => {
@@ -518,12 +535,14 @@ function RepairExample() {
         const replacement = intent.references?.find((item) => item.id === selection.referenceId)?.target;
         if (
           intent !== pending ||
-          intent.references?.[0] !== original ||
+          !intent.references ||
+          intent.references[0] !== original ||
           replacement?.kind !== 'revision' ||
           replacement.revisionId !== knowledgeOtherRevisionId ||
-          replacement.blockId !== undefined
+          (replacement.blockId !== undefined && replacement.blockId !== target.blockId)
         )
           return { state: 'invalid', status: 422 };
+        saved = { body: intent.body, references: intent.references };
         return {
           state: 'acknowledged',
           receipt: { documentId: address.documentId, revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000023' },
@@ -539,7 +558,10 @@ function RepairExample() {
         return route.useSearch().referenceRepair ? (
           <ReferenceRepairVisit selection={selection} visit={visit} locale={getLocale()} />
         ) : (
-          <h2>{title}</h2>
+          <>
+            <h2>{title}</h2>
+            <Authoring initial={saved} inspect={({ target, notebookId }) => visit.inspect(target, notebookId)} />
+          </>
         );
       },
     });
@@ -565,8 +587,35 @@ export const ReviewLatestPublication: Story = {
     await userEvent.clear(link);
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_reference_useLatest() }));
     await expect(await canvas.findByText('Boundedness theorem with the corrected hypotheses')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toHaveAccessibleDescription(
+      m.knowledge_reference_repair_whole_warning(),
+    );
   },
 };
+
+export const ReviewReplacementPassage: Story = {
+  render: () => <RepairExample />,
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_reference_useLatest() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.rwkbfix_edit() }));
+    const restored = canvas.getByRole('textbox', { name: m.knowledge_reference_replacementLink() });
+    await expect(restored).toHaveFocus();
+    await userEvent.clear(restored);
+    await userEvent.paste(
+      knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeOtherRevisionId, {
+        sha256: 'c'.repeat(64),
+        blockId: 'theorem-statement',
+        publicationId: knowledgePublicationId,
+      }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_reference_repair_preview() }));
+    const proposed = await canvas.findByRole('region', { name: m.knowledge_reference_repair_new() });
+    await expect(proposed).toHaveTextContent('Every convergent sequence is bounded.');
+    await expect(proposed).not.toHaveTextContent('Hidden proof.');
+    await expect(canvas.queryByText(m.knowledge_reference_repair_whole_warning())).toBeNull();
+  },
+};
+
 export const RepairSelectedCitation: Story = {
   render: () => <RepairExample />,
   play: async ({ canvas }) => {
@@ -604,6 +653,7 @@ export const RepairSelectedCitation: Story = {
     await expect(before).toHaveTextContent('theorem-statement');
     await expect(before).toHaveTextContent(shortenIdentifier(knowledgeRevisionId));
     await expect(after).toHaveTextContent(copy.whole);
+    await expect(canvas.getByText(m.knowledge_reference_repair_whole_warning())).toBeVisible();
     await expect(after).toHaveTextContent(shortenIdentifier(knowledgeOtherRevisionId));
     await expect(after).toHaveTextContent(shortenIdentifier('c'.repeat(64)));
     await userEvent.keyboard('{Escape}');
@@ -617,10 +667,23 @@ export const RepairSelectedCitation: Story = {
     await click(m.knowledge_private_save());
     await expect(await canvas.findByRole('alert')).toHaveFocus();
     await expect(canvas.queryByRole('button', { name: m.rwkbfix_edit() })).not.toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_retry_exact() })).toHaveAccessibleDescription(
+      m.knowledge_reference_repair_whole_warning(),
+    );
     await click(m.knowledge_private_retry_exact());
-    await expect(await canvas.findByText(m.knowledge_reference_repair_saved())).toHaveFocus();
+    const receipt = await canvas.findByRole('status');
+    await expect(receipt).toHaveFocus();
+    await expect(receipt).toHaveTextContent(m.knowledge_reference_repair_saved());
+    await expect(receipt).toHaveTextContent('[3]');
+    await expect(canvas.getByText(copy.whole)).toBeVisible();
     await userEvent.tab();
     await expect(canvas.getByRole('link', { name: m.knowledge_reference_repair_open_source() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const repaired = await canvas.findByRole('link', { name: /Boundedness in the proof of the converse/ });
+    await expect(repaired).toHaveAttribute(
+      'href',
+      knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeOtherRevisionId, { sha256: 'c'.repeat(64) }),
+    );
   },
 };
 
