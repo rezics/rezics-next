@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '../shadcn/button.tsx';
-import { NativeSelect, NativeSelectOption } from '../shadcn/native-select.tsx';
+import { ChoiceField } from '../patterns/choice-field';
 import { Textarea } from '../shadcn/textarea.tsx';
 import { Menu, MenuTriggerSlot, type MenuEntry } from './menu.tsx';
 import { settled } from '../stories/support.tsx';
@@ -371,16 +371,13 @@ function FilterFields({
 }) {
   return (
     <div className="grid min-w-0 gap-3">
-      <label className="grid min-w-0 gap-1 break-words text-sm">
-        <span>Filter by language and translated publication status</span>
-        <NativeSelect
-          aria-label="Filter by language and translated publication status"
-          className="w-full min-w-0 max-w-full"
-        >
-          <NativeSelectOption>All languages and statuses</NativeSelectOption>
-          <NativeSelectOption>Localized status with a very long translated name</NativeSelectOption>
-        </NativeSelect>
-      </label>
+      <ChoiceField
+        label="Filter by language and translated publication status"
+        items={[
+          { value: 'all', label: 'All languages and statuses' },
+          { value: 'localized', label: 'Localized status with a very long translated name' },
+        ]}
+      />
       <label className="grid min-w-0 gap-1 break-words text-sm">
         <span>Notes for this filter</span>
         <Textarea aria-label="Notes for this filter" rows={2} className="min-w-0 max-w-full" />
@@ -568,7 +565,7 @@ const customFormRegression: Story['play'] = async ({ canvasElement }) => {
     await waitFor(() => expect(filterPanel.scrollHeight).toBeGreaterThan(filterPanel.clientHeight));
     await expect(getComputedStyle(filterPanel).overflowY).toBe('auto');
     const nestedScrollOwners = [...filterPanel.querySelectorAll<HTMLElement>('*')].filter((node) => {
-      if (node instanceof HTMLSelectElement || node instanceof HTMLTextAreaElement) return false;
+      if (node instanceof HTMLTextAreaElement) return false;
       const style = getComputedStyle(node);
       return (style.overflowY === 'auto' || style.overflowY === 'scroll') && node.scrollHeight > node.clientHeight;
     });

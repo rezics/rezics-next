@@ -115,7 +115,7 @@ function OverviewArrival(props: AdmittedGallery) {
       if (active === document.body || active?.id === 'main-content') {
         node.scrollIntoView({ block: 'start' });
         node
-          .querySelector<HTMLElement>('a[href*="#media-"],select,button[aria-pressed=true]')
+          .querySelector<HTMLElement>('a[href*="#media-"],[role=combobox],button[aria-pressed=true]')
           ?.focus({ preventScroll: true });
       }
     });

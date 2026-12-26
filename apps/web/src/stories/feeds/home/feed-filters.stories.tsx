@@ -1,3 +1,5 @@
+import { chooseSelectValue } from '../../support/select-option';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import { prepareDirectories } from '../../discover/browse-directories';
 import { PageStory, pagePaths, pageReady } from '../../page';
@@ -57,14 +59,15 @@ function PreparedContext({ long = false, initial = 'ready' }: { long?: boolean; 
         <aside className="space-y-2" aria-label="Prepared filter fixture">
           <p>Prepared Home selections. Illustrative metadata and feed responses, not native acceptance.</p>
           <div className="flex flex-wrap gap-2">
-            <label className="grid gap-1">
-              Prepared source state
-              <select value={state} onChange={(event) => setState(event.target.value as State)}>
-                {(['ready', 'preparing', 'denied', 'lost', 'delayed'] as const).map((value) => (
-                  <option key={value}>{value}</option>
-                ))}
-              </select>
-            </label>
+            <ChoiceField<State>
+              label="Prepared source state"
+              value={state}
+              onValueChange={setState}
+              items={(['ready', 'preparing', 'denied', 'lost', 'delayed'] as const).map((value) => ({
+                value,
+                label: value,
+              }))}
+            />
             <Button type="button" variant="outline" onClick={() => setAccount(account === 'A' ? 'B' : 'A')}>
               Prepared account {account}: replace
             </Button>
@@ -293,7 +296,7 @@ export const UnavailableRetainedChoice: Story = {
     let dialog = within(canvas.getByRole('dialog'));
     await chooseQuestion(dialog, homeQuestionStoryPage().ratingQuestions[0]!.label);
     await userEvent.keyboard('{Escape}');
-    await userEvent.selectOptions(canvas.getByLabelText('Prepared source state'), 'lost');
+    await chooseSelectValue(canvas.getByLabelText('Prepared source state'), 'lost');
     await userEvent.click(filterTrigger(canvasElement));
     dialog = within(canvas.getByRole('dialog'));
     await userEvent.click(dialog.getByRole('button', { name: m.home_question_refresh() }));

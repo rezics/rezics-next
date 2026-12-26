@@ -74,7 +74,11 @@ export function ChoiceField<Value extends string>({
         id={triggerId}
         aria-labelledby={label != null ? generatedId : undefined}
         {...aria}
-        className={cn('w-full min-w-0 max-w-full', className)}
+        className={cn(
+          'w-full min-w-0 max-w-full',
+          !required && items.some((item) => item.value === '' && !item.disabled) && 'data-placeholder:text-foreground',
+          className,
+        )}
       >
         <SelectValue className="block! min-w-0 truncate" />
       </SelectTrigger>

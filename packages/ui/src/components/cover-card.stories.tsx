@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useState } from 'react';
+import { ChoiceField } from '../patterns/choice-field';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
@@ -410,10 +411,13 @@ function IndependentControlsExample() {
               <label>
                 <input type="checkbox" /> Keep this note private
               </label>
-              <select aria-label="Note visibility" defaultValue="private">
-                <option value="private">Private</option>
-                <option value="shared">Shared</option>
-              </select>
+              <ChoiceField
+                aria-label="Note visibility"
+                items={[
+                  { value: 'private', label: 'Private' },
+                  { value: 'shared', label: 'Shared' },
+                ]}
+              />
               <textarea aria-label="Personal note" defaultValue="" />
               <button type="button" onClick={() => setSaved(true)}>
                 Save note
@@ -473,7 +477,9 @@ export const IndependentControls: Story = {
     const privacy = within(independent).getByRole('checkbox', { name: 'Keep this note private' });
     await userEvent.click(privacy);
     await expect(privacy).toBeChecked();
-    await userEvent.selectOptions(within(independent).getByRole('combobox', { name: 'Note visibility' }), 'shared');
+    await userEvent.click(within(independent).getByRole('combobox', { name: 'Note visibility' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Shared' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
     await userEvent.type(within(independent).getByRole('textbox', { name: 'Personal note' }), 'One personal note');
     await userEvent.click(within(independent).getByRole('button', { name: 'Save note' }));
     await expect(canvas.getByRole('status')).toHaveTextContent('Followed: true; saved: true');

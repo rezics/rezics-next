@@ -1,3 +1,4 @@
+import { chooseSelectValue, chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -34,13 +35,10 @@ export const ChooseResource: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByText(m.staff_permissions_local(), { selector: 'summary' }));
     await userEvent.click(page.getByRole('button', { name: m.realm_picker_choose() }));
-    await userEvent.selectOptions(
-      await page.findByLabelText(m.realms_heading()),
-      await page.findByRole('option', { name: /River Atlas/ }),
-    );
+    await chooseSelectOptionByName(await page.findByLabelText(m.realms_heading()), /River Atlas/);
     await userEvent.click(await page.findByRole('button', { name: m.home_realm_select() }));
     await expect(page.getByRole('button', { name: m.access_heading() })).toBeEnabled();
-    await userEvent.selectOptions(page.getByLabelText(m.staff_destination_mode()), 'reference');
+    await chooseSelectValue(page.getByLabelText(m.staff_destination_mode()), 'reference');
     const input = page.getByLabelText(m.staff_permissions_reference());
     await userEvent.type(input, 'https://elsewhere.invalid/realms/0192f3a0-6c1e-7b2a-9d4e-000000000100');
     await expect(page.getByRole('button', { name: m.access_heading() })).toBeDisabled();
