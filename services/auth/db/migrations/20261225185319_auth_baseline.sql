@@ -3289,11 +3289,13 @@ CREATE TABLE public.auth_client (
     disabled boolean DEFAULT false,
     "enableEndSession" boolean,
     "subjectType" text,
+    "idTokenSignedResponseAlg" text,
     "sectorIdentifier" text,
     "clientCredentialsScopes" jsonb,
     "userId" text,
     "createdAt" timestamp with time zone,
     "updatedAt" timestamp with time zone,
+    "expiresAt" timestamp with time zone,
     name text,
     uri text,
     icon text,
@@ -3316,6 +3318,7 @@ CREATE TABLE public.auth_client (
     "grantTypes" jsonb,
     "responseTypes" jsonb,
     "requirePKCE" boolean,
+    "requirePushedAuthorizationRequests" boolean DEFAULT false,
     "dpopBoundAccessTokens" boolean DEFAULT false,
     "referenceId" text,
     metadata jsonb,
@@ -4478,6 +4481,7 @@ CREATE TABLE public."oauthAccessToken" (
     "userId" text,
     "referenceId" text,
     "authorizationCodeId" text,
+    "grantId" text,
     resources jsonb,
     "requestedUserInfoClaims" jsonb,
     "refreshId" text,
@@ -4485,6 +4489,8 @@ CREATE TABLE public."oauthAccessToken" (
     "createdAt" timestamp with time zone NOT NULL,
     revoked timestamp with time zone,
     confirmation jsonb,
+    act jsonb,
+    "accessTokenClaims" jsonb,
     scopes jsonb NOT NULL,
     erasure_source_client_id text,
     erasure_human_id text,
@@ -4533,6 +4539,7 @@ CREATE TABLE public."oauthClientResource" (
 CREATE TABLE public."oauthRefreshFamily" (
     id text NOT NULL,
     "clientId" text NOT NULL,
+    "codeChallenge" text,
     revoked boolean NOT NULL,
     sequence integer NOT NULL,
     "expiresAt" timestamp with time zone NOT NULL,
@@ -4558,6 +4565,7 @@ CREATE TABLE public."oauthRefreshToken" (
     "userId" text NOT NULL,
     "referenceId" text,
     "authorizationCodeId" text,
+    "grantId" text,
     resources jsonb,
     "requestedUserInfoClaims" jsonb,
     "expiresAt" timestamp with time zone NOT NULL,
@@ -4591,6 +4599,7 @@ CREATE TABLE public."oauthResource" (
     name text NOT NULL,
     "accessTokenTtl" integer,
     "refreshTokenTtl" integer,
+    "accessTokenFormat" text,
     "signingAlgorithm" text,
     "signingKeyId" text,
     "allowedScopes" jsonb,
@@ -5149,6 +5158,8 @@ CREATE INDEX native_role_verification_pending ON public.verification (id) WHERE 
 CREATE INDEX "oauthAccessToken_authorizationCodeId_idx" ON public."oauthAccessToken" ("authorizationCodeId");
 
 CREATE INDEX "oauthAccessToken_clientId_idx" ON public."oauthAccessToken" ("clientId");
+
+CREATE INDEX "oauthAccessToken_grantId_idx" ON public."oauthAccessToken" ("grantId");
 
 CREATE INDEX "oauthAccessToken_refreshId_idx" ON public."oauthAccessToken" ("refreshId");
 

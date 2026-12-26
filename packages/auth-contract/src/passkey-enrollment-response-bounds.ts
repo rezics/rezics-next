@@ -2,6 +2,7 @@ import { securityJsonStringBytes as stringBytes, securityResponseLimits } from '
 
 /** Supported pinned producer, not bounds on arbitrary PostgreSQL text. */
 export const passkeyEnrollmentLimits = Object.freeze({
+  algorithms: Object.freeze([-8, -7, -257] as const), // EdDSA, ES256, RS256
   challenge: 43, // base64url(32 random bytes)
   userHandle: 43, // base64url(32 ASCII random characters), independent of account ID
   userLabel: securityResponseLimits.id, // native empty name falls back to the account ID
@@ -31,7 +32,7 @@ export const passkeyEnrollmentResponseBytes = Object.freeze({
       name: stringBytes(l.userLabel),
       displayName: stringBytes(l.userLabel),
     }),
-    pubKeyCredParams: arrayBytes(3, objectBytes({ alg: 4, type: stringBytes(10) })),
+    pubKeyCredParams: arrayBytes(l.algorithms.length, objectBytes({ alg: 4, type: stringBytes(10) })),
     timeout: 5,
     attestation: stringBytes(4),
     excludeCredentials: arrayBytes(
@@ -119,10 +120,10 @@ export function parsePasskeyEnrollmentOptions(value: unknown): PasskeyEnrollment
     !text(user.name, l.userLabel) ||
     !text(user.displayName, l.userLabel) ||
     !Array.isArray(algorithms) ||
-    algorithms.length !== 3 ||
+    algorithms.length !== l.algorithms.length ||
     algorithms.some(
       (alg, i) =>
-        !record(alg) || !closed(alg, ['alg', 'type']) || alg.type !== 'public-key' || alg.alg !== [-8, -7, -257][i],
+        !record(alg) || !closed(alg, ['alg', 'type']) || alg.type !== 'public-key' || alg.alg !== l.algorithms[i],
     ) ||
     value.timeout !== 60000 ||
     value.attestation !== 'none' ||
@@ -171,7 +172,7 @@ export function parsePasskeyEnrollmentOptions(value: unknown): PasskeyEnrollment
     challenge: value.challenge,
     rp: { id: rp.id, name: rp.name },
     user: { id: user.id, name: user.name, displayName: user.displayName },
-    pubKeyCredParams: [-8, -7, -257].map((alg) => ({ alg, type: 'public-key' })),
+    pubKeyCredParams: l.algorithms.map((alg) => ({ alg, type: 'public-key' })),
     timeout: 60000,
     attestation: 'none',
     excludeCredentials: credentials,

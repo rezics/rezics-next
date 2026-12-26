@@ -8,7 +8,7 @@ import { recordNativeRecoveryCopySource } from './recovery-copy-source.ts';
 
 type NativeDatabase = Extract<BetterAuthOptions['database'], { db: unknown }>['db'];
 // Resolve the public adapter package owned by the installed Better Auth version.
-// Better Auth 1.7.12 does not re-export its Kysely adapter from a subpath.
+// Better Auth exposes getAdapter but keeps the Kysely factories in its adapter package.
 const { createKyselyAdapter, kyselyAdapter } = createRequire(import.meta.resolve('better-auth'))(
   '@better-auth/kysely-adapter',
 ) as {
@@ -30,7 +30,7 @@ export async function pruneExpiredVerifications(database: Pool): Promise<number>
 }
 
 /**
- * Better Auth 1.7.12 exposes a single-field sortBy. Its supported plugin init
+ * Better Auth exposes a single-field sortBy. Its supported plugin init
  * and Kysely adapter factories let us implement the native top-one request
  * with a secondary key, including inside the native consume transaction.
  * All token processing, hooks, deletion and replay gates stay in Better Auth.
