@@ -8,7 +8,7 @@ import {
   type SaveChange,
   type SavePage,
 } from '@rezics/narrata';
-import { gamebooks, listGamebooks, readGamebook, writeGamebook } from './gamebook.ts';
+import { gamebooks, listGamebooks, readGamebook, readGamebookHints, writeGamebook } from './gamebook.ts';
 import { t } from 'elysia';
 import type { Pool, PoolClient } from 'pg';
 import { Value } from 'typebox/value';
@@ -44,7 +44,7 @@ type RequestContext = {
 };
 type LauncherValue = NonNullable<ApplicationDataRecord['value']>;
 type Product = ApplicationAccess | typeof gamebookAccess;
-type Operation = 'read' | 'write' | 'list' | 'export' | 'clear';
+type Operation = 'read' | 'hints' | 'write' | 'list' | 'export' | 'clear';
 function detail(product: Product, verb: Operation) {
   const write = verb === 'write' || verb === 'clear';
   return {
@@ -372,6 +372,19 @@ export function applicationDataRoutes(app: ReturnType<typeof createApp>, config:
         detail: books.detail('list'),
       },
       (ctx) => books.read(ctx, (db, owner) => listGamebooks(db, owner, ctx.query.before)),
+    )
+    .get(
+      '/v1/accounts/:accountId/gamebooks/:catalogueId/saves/:releaseId/hints',
+      {
+        params: bookParams,
+        query: t.Object({ generation: revision, revision, keys: t.String({ minLength: 1, maxLength: 2048 }) }, closed),
+        response: {
+          200: t.Object({ chosen: t.Array(t.String(), { maxItems: 24 }), writable: t.Boolean() }, closed),
+          ...failures,
+        },
+        detail: books.detail('hints'),
+      },
+      (ctx) => books.read(ctx, (db, owner) => readGamebookHints(db, owner, ctx.params, ctx.query)),
     )
     .get(
       bookPath,

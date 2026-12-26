@@ -34,6 +34,7 @@ const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
 export const visitSchema = t.Object(
   {
     parent: step,
+    chosenAt: t.Optional(t.String({ pattern: occurrencePattern })),
     selected: t.Array(t.String({ pattern: '^option:[0-9a-f]{32}$' }), { maxItems: choiceLimits.options }),
     position,
     returns: t.Array(t.Object({ ...position.properties, step: t.Optional(step) }, closed), {
