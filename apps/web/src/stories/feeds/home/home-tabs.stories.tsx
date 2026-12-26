@@ -11,7 +11,7 @@ import {
 import { defaultSidebar } from '../../../shell/sidebar-model';
 import { defaults, defaultWeights } from '../../../feeds/tuning';
 import { m } from '../../../paraglide/messages.js';
-import { PageStory, pagePaths } from '../../page';
+import { PageStory, type PageStoryContext, pagePaths } from '../../page';
 
 const meta = {
   title: 'Feeds/Home/Home tabs',
@@ -21,6 +21,10 @@ export default meta;
 
 const mix = '0193ca00-0000-7000-8000-000000000106';
 const club = '0193ca00-0000-7000-8000-000000000105';
+const train = '0193ca00-0000-7000-8000-000000000109';
+const evening = 'Long reads for a quiet evening on the train';
+const personalTabs = ['home', 'following', club, 'books', 'channels', mix, train];
+let visit: PageStoryContext | undefined;
 
 function member(sidebar: SidebarSettings, fixture: 'reading' | 'reservations' = 'reading') {
   function prepare() {
@@ -40,6 +44,12 @@ function member(sidebar: SidebarSettings, fixture: 'reading' | 'reservations' = 
       prepareSessionOnEntry
       homeFeedFixture={fixture}
       prepareFixture={prepare}
+      onReady={(current) => {
+        visit = current;
+        return () => {
+          if (visit === current) visit = undefined;
+        };
+      }}
     />
   );
 }
@@ -48,14 +58,48 @@ function personal(feedTabs: string[]) {
   return member({
     ...defaultSidebar,
     feedTabs,
-    feeds: [{ id: club, title: 'Book club', sources: ['books', 'authors'], events: ['releases'], pinned: false }],
-    feedMixes: [{ id: mix, title: 'Long reads for a quiet evening on the train', stream: 'home' }],
+    feeds: [
+      { id: club, title: 'Book club', sources: ['books', 'authors'], events: ['releases'], pinned: false },
+      { id: train, title: evening, sources: ['books'], events: ['releases'], pinned: false },
+    ],
+    feedMixes: [{ id: mix, title: evening, stream: 'home' }],
   });
 }
 
 export const PersonalTabs: StoryObj<typeof meta> = {
   name: 'Switch feeds and rearrange Home',
-  render: () => personal(['home', 'following', club, mix, 'books', 'channels']),
+  render: () => personal(personalTabs),
+};
+
+export const ChooseByName: StoryObj<typeof meta> = {
+  name: 'Open the second matching tab and return without editing Home',
+  tags: ['!dev', 'interaction'],
+  render: PersonalTabs.render!,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const all = () => canvas.getByRole('button', { name: m.feeds_tabs_all() });
+    await waitFor(() => expect(all()).toBeVisible());
+    const fixture = readingPageFixture()!;
+    all().focus();
+    await userEvent.keyboard('{Enter}');
+    const second = evening + ' · 2';
+    await userEvent.click(await body.findByText([m.rw_home_books(), second].join(' · ')));
+    const selected = await canvas.findByRole('link', { name: second, current: 'page' });
+    await expect(selected.getAttribute('href')?.endsWith('/feeds/' + train)).toBe(true);
+    visit!.router.history.back();
+    await waitFor(() => expect(all()).toHaveFocus());
+    await expect(canvas.getByRole('button', { name: m.feeds_tabs_for_you(), pressed: true })).toBeVisible();
+    await userEvent.tab({ shift: true });
+    const tab = canvas.getByRole('link', { name: second });
+    await expect(tab).toHaveFocus();
+    await waitFor(() => {
+      const item = tab.getBoundingClientRect();
+      const strip = tab.parentElement!.getBoundingClientRect();
+      expect(item.left).toBeGreaterThanOrEqual(strip.left - 1);
+      expect(item.right).toBeLessThanOrEqual(strip.right + 1);
+    });
+    await expect(fixture.calls).toHaveLength(0);
+  },
 };
 
 export const PersonalDefault: StoryObj<typeof meta> = {
