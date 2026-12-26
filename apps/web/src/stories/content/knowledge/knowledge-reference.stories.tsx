@@ -1,7 +1,7 @@
-import { editionAnalysis } from './edition-analysis';
+import { editionAnalysis, editionFact } from './edition-analysis';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState, type ComponentProps, type ReactElement } from 'react';
+import { useRef, useState, type ComponentProps, type ReactElement } from 'react';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -18,6 +18,8 @@ import { knowledgeExactHref } from '../../../knowledge/public-read';
 import { KnowledgeReferenceAuthoring } from '../../../knowledge/reference-authoring';
 import { ReferenceRepairVisit } from '../../../knowledge/reference-repair';
 import { KnowledgeReferenceBody, KnowledgeReferenceList } from '../../../knowledge/reference-view';
+import { factCitation } from '../../../knowledge/fact-citation';
+import { inspectKnowledgePublicReferenceRequest } from '../../../knowledge/reference-server';
 import type { ReferenceInspector } from '../../../knowledge/reference-read';
 import { writeReference, type ReferenceDraft } from '../../../knowledge/reference-model';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -638,6 +640,82 @@ export const TargetUnavailable: Story = {
     await expect(canvas.getAllByText(copy.unavailable)).toHaveLength(2);
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: copy.inspect })).not.toBeInTheDocument();
+  },
+};
+
+function EditionFactDraft({ creditState = 'current' }: { creditState?: 'current' | 'retry' | 'withdrawn' }) {
+  const locale = getLocale();
+  const credit = editionFact('schema:translator');
+  const inspected = useRef(false);
+  const [draft, setDraft] = useState<ReferenceDraft>(() => {
+    const body = structuredClone(
+      fromPlainText('The hardback appeared in 2018.\nThe English hardback credits a translator.', 'blocks'),
+    );
+    const [date, translation] = body.doc.content!;
+    translation!.content!.push({
+      type: 'text',
+      text: ' The translator also narrates the ending.',
+      marks: [{ type: 'spoiler' }],
+    });
+    const label = referenceCopy(locale).fact;
+    const dated = writeReference(
+      { body, references: [] },
+      {
+        id: 'date',
+        role: 'cites',
+        sourceBlockId: date!.attrs!.id as string,
+        target: editionFact('schema:datePublished'),
+      },
+      label,
+    );
+    return creditState === 'withdrawn'
+      ? writeReference(
+          dated,
+          { id: 'credit', role: 'cites', sourceBlockId: translation!.attrs!.id as string, target: credit },
+          label,
+        )
+      : dated;
+  });
+  return (
+    <KnowledgeReferenceAuthoring
+      draft={draft}
+      locale={locale}
+      disabled={false}
+      onChange={setDraft}
+      onEditingChange={() => undefined}
+      citation={factCitation(credit)}
+      inspect={async (data) => {
+        if (data.target.kind === 'fact' && data.target.statementId === credit.statementId) {
+          const firstRead = !inspected.current;
+          inspected.current = true;
+          if ((firstRead && creditState === 'retry') || (!firstRead && creditState === 'withdrawn'))
+            return { state: 'unavailable' };
+        }
+        return inspectKnowledgePublicReferenceRequest({ data });
+      }}
+    />
+  );
+}
+
+export const PendingEditionFact: Story = { render: () => <EditionFactDraft /> };
+export const UnavailableIncomingFact: Story = {
+  render: () => <EditionFactDraft creditState="retry" />,
+  play: async ({ canvas }) => {
+    const copy = referenceCopy(getLocale());
+    await userEvent.click(canvas.getByRole('button', { name: copy.factReview }));
+    await expect(await canvas.findByText(copy.factNotAdded)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: copy.apply })).toBeDisabled();
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+  },
+};
+export const WithdrawnAttachedFact: Story = {
+  render: () => <EditionFactDraft creditState="withdrawn" />,
+  parameters: {
+    docs: {
+      description: {
+        story: 'Check the second citation, then edit it. The credit becomes unavailable after the first inspection.',
+      },
+    },
   },
 };
 

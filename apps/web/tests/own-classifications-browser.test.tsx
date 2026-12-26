@@ -171,6 +171,8 @@ test('first-of-20 inspection stays at its opener; disclosure preserves the edito
     expect(document.activeElement).toBe(opener);
     expect(focusCalls).toEqual([{ preventScroll: true }]);
     await act(async () => opener.click());
+    expect(host.querySelector('[role="radiogroup"], [data-assessment="request"]')).toBeNull();
+    expect(host.textContent).toContain(m.own_classifications_acknowledged());
     await act(async () =>
       host
         .querySelector('summary')!
@@ -215,7 +217,7 @@ test('replacement rejects a late close decision and retirement cancels deferred 
     await act(async () => decide(true));
     expect(host.querySelector('section')).toBe(detail);
     deferredFrames = [];
-    const opener = button(host, m.subject_classification_assessment_inspect());
+    const opener = button(host, m.own_classifications_close());
     let restored = 0;
     opener.focus = () => {
       restored++;
@@ -291,12 +293,14 @@ test('browser admission refreshes the selected frontier; readback leaves the ori
     expect(host.querySelector('section')).not.toBeNull();
     expect(host.textContent).toContain(m.own_classifications_coverage());
     await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
-    await act(async () => button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click());
+    await act(async () =>
+      button(host.querySelector('[role="group"]')!, m.subject_classification_assessment_confirm()).click(),
+    );
     expect(sent).toHaveLength(1);
     await act(async () => button(host, m.own_classifications_readback()).click());
     expect(host.textContent).toContain(m.own_classifications_readback_separate());
     expect(host.textContent).toContain(m.subject_classification_assessment_absent());
-    expect(host.querySelector('[role="combobox"]')).toBeNull();
+    expect(host.querySelector('[role="radiogroup"]')).toBeNull();
     await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);
@@ -383,14 +387,14 @@ test('an acknowledged classification stays locked for reinspection without prote
       ),
     );
     expect(host.querySelector('[data-protection]')?.textContent).toBe('false:false');
-    const select = host.querySelector('[role="combobox"]');
-    if (!select) throw new Error('Expected assessment selector');
+    const votes = host.querySelector('[role="radiogroup"]');
+    if (!votes) throw new Error('Expected assessment options');
     await clearFalsePositive(host);
     expect(host.querySelector('[data-protection]')?.textContent).toBe('true:false');
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
     expect(host.textContent).toContain(m.own_classifications_acknowledged());
     expect(host.querySelector('[data-protection]')?.textContent).toBe('false:false');
-    expect(host.contains(select)).toBe(false);
+    expect(host.contains(votes)).toBe(false);
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -437,7 +441,9 @@ test('reader replacement aborts a dispatched classification command before its l
     await act(async () => render('original'));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
     await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
-    await act(async () => button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click());
+    await act(async () =>
+      button(host.querySelector('[role="group"]')!, m.subject_classification_assessment_confirm()).click(),
+    );
     expect(intents).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(false);
     retirements.at(-1)?.();

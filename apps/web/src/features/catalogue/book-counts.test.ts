@@ -1,0 +1,82 @@
+import { expect, test } from 'bun:test';
+import { createKernelClient, SESSION_HEADER } from '@rezics/client';
+import { literaryFixture, literaryRelease, literaryWorkId } from '../../kernel/fake/catalogue-literary-profile';
+import { countCommandInput, countConflict, countIsCurrent, saveBookCounts, sendCountDrafts } from './book-counts';
+import { sealFacts, stageFact, type FactsCurrent } from './subject-facts';
+
+const property = 'rezics:characterCount';
+const candidate = '00000000-0000-4000-8000-000000000112';
+
+function book(): FactsCurrent {
+  return { ok: true, public: literaryFixture().publicRead(), release: literaryRelease, source: null };
+}
+
+test('An absent count accepts zero. A clear names the exact selection and never retries over another edit.', async () => {
+  const read = book();
+  const draft = stageFact(read, property, null)!;
+  draft.countChange = 'set';
+  draft.statement.value = { type: 'value', content: { amount: '+0', unit: '1' } };
+  const sealed = sealFacts(literaryWorkId, literaryRelease, [draft]);
+  const changed = book();
+  const statements = changed.public.subject.statements;
+  const value = {
+    ...statements['schema:wordCount']![0]!,
+    property: { id: property, data_type: 'quantity' as const },
+    id: candidate,
+    value: draft.statement.value,
+    references: [],
+  };
+  statements[property] = [value];
+  const receipt = { ok: true as const, property, candidate, revision: 1 };
+  const sent: unknown[] = [];
+  const added = await sendCountDrafts(read, sealed, async (command) => {
+    sent.push(countCommandInput(command));
+    return { results: [receipt], read: changed };
+  });
+  expect(sent[0]).toMatchObject({ changes: [{ expectedCandidate: null, statement: draft.statement }] });
+  expect(added!.apply(sealed)).toEqual([]);
+  expect(countIsCurrent(changed, receipt)).toBe(true);
+  const clear = stageFact(changed, property, candidate)!;
+  clear.countChange = 'clear';
+  const removing = sealFacts(literaryWorkId, literaryRelease, [clear]);
+  const latest = structuredClone(changed);
+  latest.public.subject.statements[property]![0]!.id = crypto.randomUUID();
+  const refused = await sendCountDrafts(changed, removing, async (command) => {
+    sent.push(countCommandInput(command));
+    return { results: [{ ok: false, reason: 'stale' }], read: latest };
+  });
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toMatchObject({ changes: [{ expectedCandidate: candidate, statement: null }] });
+  const retained = refused!.apply(removing)[0]!;
+  expect(retained.source).toBe(candidate);
+  expect(countConflict(latest, retained)).toBe(true);
+  expect(countIsCurrent(latest, receipt)).toBe(false);
+  expect(countIsCurrent(latest, { ...receipt, candidate: null })).toBe(false);
+  expect(countIsCurrent(read, { ...receipt, candidate: null })).toBe(true);
+});
+
+test('A proposal receipt cannot establish a current count, even with the same candidate ID', async () => {
+  const read = book();
+  const draft = stageFact(read, property, null)!;
+  draft.statement.value = { type: 'value', content: { amount: '+1400000', unit: '1' } };
+  const calls: Request[] = [];
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: Object.assign(
+      async (input: RequestInfo | URL, init?: RequestInit) => {
+        calls.push(new Request(input, init));
+        return Response.json({ candidate, revision: 2 }, { status: 201, headers: { [SESSION_HEADER]: 'session' } });
+      },
+      { preconnect() {} },
+    ),
+  });
+  const key = crypto.randomUUID();
+  const result = await saveBookCounts(client, 'Bearer fixture', {
+    id: literaryWorkId,
+    changes: [{ property, expectedCandidate: null, key, statement: draft.statement }],
+  });
+  expect(calls).toHaveLength(1);
+  expect(calls[0]!.method).toBe('PATCH');
+  expect(new URL(calls[0]!.url).pathname).toBe(`/v1/subjects/${literaryWorkId}/counts`);
+  expect(calls[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+  expect(result).toEqual({ results: [{ ok: false, reason: 'uncertain' }] });
+});

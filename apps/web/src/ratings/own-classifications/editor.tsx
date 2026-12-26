@@ -1,7 +1,6 @@
-import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { ClassificationAnswer, ClassificationFields, ConfirmClassificationWithdrawal } from '../classification-ballot';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { OwnVotesDepartureControl } from '../own-votes/departure';
@@ -12,6 +11,12 @@ import type {
   OwnClassification,
   OwnClassificationsRead,
 } from './types';
+
+export type ClassificationReceipt = Exclude<ClassificationCommandResult['kind'], 'uncertain'>;
+export type ClassificationReceipts = {
+  previous: ClassificationReceipt | undefined;
+  record: (result: ClassificationReceipt) => void;
+};
 
 export type ClassificationCommands = {
   read: Extract<OwnClassificationsRead, { state: 'ready' }>;
@@ -30,6 +35,7 @@ export function ClassificationEditor({
   isCurrent,
   refresh,
   onProtection,
+  receipts,
   locale,
 }: {
   row: OwnClassification;
@@ -37,15 +43,16 @@ export function ClassificationEditor({
   isCurrent: () => boolean;
   refresh: () => Promise<unknown>;
   onProtection: (locked: boolean) => void;
+  receipts: ClassificationReceipts;
   locale: string;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const fieldId = useId();
   const [assessment, setAssessment] = useState(row.own.assessment);
   const [falsePositive, setFalsePositive] = useState(row.own.falsePositive);
-  const [feedback, setFeedback] = useState<ClassificationCommandResult['kind'] | null>(null);
+  const [feedback, setFeedback] = useState<ClassificationCommandResult['kind'] | null>(receipts.previous ?? null);
   const [review, setReview] = useState<ClassificationReview | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [activity, setActivity] = useState<'sending' | 'checking' | null>(null);
+  const busy = activity !== null;
   const [confirm, setConfirm] = useState(false);
   const resultStatus = useRef<HTMLParagraphElement>(null);
   const withdraw = useRef<HTMLButtonElement>(null);
@@ -72,7 +79,7 @@ export function ClassificationEditor({
     return true;
   };
   const dirty = feedback === null && (assessment !== row.own.assessment || falsePositive !== row.own.falsePositive);
-  const locked = busy || original.current !== null;
+  const locked = busy || original.current !== null || feedback !== null;
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -110,7 +117,7 @@ export function ClassificationEditor({
     if (!intent || intent.csrfToken !== csrf) return;
     setReview(null);
     pending.current = true;
-    setBusy(true);
+    setActivity('sending');
     setConfirm(false);
     let result: ClassificationCommandResult;
     try {
@@ -120,7 +127,8 @@ export function ClassificationEditor({
     }
     if (!current()) return;
     pending.current = false;
-    setBusy(false);
+    setActivity(null);
+    if (result.kind !== 'uncertain') receipts.record(result.kind);
     setFeedback(result.kind);
   }
 
@@ -130,7 +138,7 @@ export function ClassificationEditor({
       return;
     setReview(null);
     pending.current = true;
-    setBusy(true);
+    setActivity('checking');
     let result: ClassificationReview;
     try {
       result = await commands.review(intent, abort.current.signal);
@@ -139,7 +147,7 @@ export function ClassificationEditor({
     }
     if (!current()) return;
     pending.current = false;
-    setBusy(false);
+    setActivity(null);
     setReview(result);
     // Reviewing current state never settles or replaces an unknown original command.
   }
@@ -150,73 +158,22 @@ export function ClassificationEditor({
         abort.current.abort();
         commands.retire?.();
       })}
-      {setAllowed && !confirm && !feedback ? (
-        <fieldset disabled={locked || !isCurrent()} className="min-w-0 max-w-xl space-y-3">
-          <legend id={fieldId} className="pb-2 font-medium">
-            {m.subject_classification_assessment_select({}, options)}
-          </legend>
-          <div className="min-w-0">
-            <SharedSelect.Select
-              value={assessment}
-              items={[
-                { value: 'support', label: m.subject_classification_assessment_support({}, options) },
-                { value: 'oppose', label: m.subject_classification_assessment_oppose({}, options) },
-              ]}
-              onValueChange={(value) =>
-                value !== null && current() && setAssessment(value === 'oppose' ? 'oppose' : 'support')
-              }
-            >
-              <SharedSelect.SelectTrigger
-                aria-labelledby={fieldId}
-                disabled={locked || !isCurrent()}
-                className="min-h-11 w-full max-w-full sm:min-h-9"
-              >
-                <SharedSelect.SelectValue />
-              </SharedSelect.SelectTrigger>
-              <SharedSelect.SelectContent>
-                <SharedSelect.SelectGroup>
-                  <SharedSelect.SelectItem value="support">
-                    {m.subject_classification_assessment_support({}, options)}
-                  </SharedSelect.SelectItem>
-                  <SharedSelect.SelectItem value="oppose">
-                    {m.subject_classification_assessment_oppose({}, options)}
-                  </SharedSelect.SelectItem>
-                </SharedSelect.SelectGroup>
-              </SharedSelect.SelectContent>
-            </SharedSelect.Select>
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <Checkbox
-              checked={falsePositive}
-              onCheckedChange={(checked) => current() && setFalsePositive(checked === true)}
-            />
-            {m.subject_classification_assessment_lie({}, options)}
-          </label>
-          {dirty ? (
-            <p role="status" className="text-sm font-medium">
-              {m.library_my_ratings_unsaved({}, options)}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" disabled={!dirty} onClick={() => void send('PUT')}>
-              {m.subject_classification_assessment_change({}, options)}
-            </Button>
-            {dirty ? (
-              <Button
-                className="ui-control"
-                variant="outline"
-                onClick={() => {
-                  if (current()) {
-                    setAssessment(row.own.assessment);
-                    setFalsePositive(row.own.falsePositive);
-                  }
-                }}
-              >
-                {m.library_my_ratings_cancel({}, options)}
-              </Button>
-            ) : null}
-          </div>
-        </fieldset>
+      {setAllowed && !confirm && !locked ? (
+        <ClassificationFields
+          locale={options.locale}
+          saved={row.own}
+          value={{ assessment, falsePositive }}
+          disabled={!isCurrent()}
+          onVote={(value) => current() && setAssessment(value)}
+          onFlag={(value) => current() && setFalsePositive(value)}
+          onSave={() => void send('PUT')}
+          onDiscard={() => {
+            if (current()) {
+              setAssessment(row.own.assessment);
+              setFalsePositive(row.own.falsePositive);
+            }
+          }}
+        />
       ) : null}
       {clearAllowed && !locked && !dirty && !confirm ? (
         <Button className="ui-control" ref={withdraw} variant="outline" onClick={() => current() && setConfirm(true)}>
@@ -224,31 +181,28 @@ export function ClassificationEditor({
         </Button>
       ) : null}
       {confirm && clearAllowed && !dirty && current() ? (
-        <div
-          role="group"
-          aria-label={m.subject_classification_assessment_withdraw({}, options)}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <p className="w-full">{m.own_classifications_confirm_withdraw({}, options)}</p>
-          <Button className="ui-control" variant="destructive" onClick={() => void send('DELETE')}>
-            {m.library_my_ratings_confirm_clear({}, options)}
-          </Button>
-          <Button
-            autoFocus
-            className="ui-control"
-            variant="outline"
-            onClick={() => {
-              if (current()) {
-                restoreWithdrawal.current = true;
-                setConfirm(false);
-              }
-            }}
-          >
-            {m.action_cancel({}, options)}
-          </Button>
-        </div>
+        <ConfirmClassificationWithdrawal
+          locale={options.locale}
+          confirm={() => void send('DELETE')}
+          cancel={() => {
+            if (current()) {
+              restoreWithdrawal.current = true;
+              setConfirm(false);
+            }
+          }}
+        />
       ) : null}
-      {feedback ? (
+      {original.current && (
+        <ClassificationAnswer kind="request" value={original.current.body} locale={options.locale} />
+      )}
+      {busy && (
+        <p role="status">
+          {activity === 'sending'
+            ? m.subject_classification_assessment_sending({}, options)
+            : m.subject_classification_assessment_preparing({}, options)}
+        </p>
+      )}
+      {feedback && !busy ? (
         <p ref={resultStatus} tabIndex={-1} role="status">
           {feedback === 'uncertain'
             ? m.subject_classification_assessment_uncertain({}, options)
@@ -275,20 +229,15 @@ export function ClassificationEditor({
       ) : null}
       {review ? (
         <div role="status" className="space-y-1 border-s-2 border-primary ps-3">
-          <h3 className="font-medium">{m.own_classifications_latest({}, options)}</h3>
+          {review.kind === 'current' ? (
+            <ClassificationAnswer kind="latest" value={review.own} locale={options.locale} />
+          ) : (
+            <p>
+              {m.own_classifications_latest({}, options)} ·{' '}
+              {m.subject_classification_assessment_unavailable({}, options)}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">{m.own_classifications_readback_separate({}, options)}</p>
-          <p>
-            {review.kind === 'unavailable'
-              ? m.subject_classification_assessment_unavailable({}, options)
-              : !review.own.hasBallot
-                ? m.subject_classification_assessment_absent({}, options)
-                : review.own.assessment === 'support'
-                  ? m.subject_classification_assessment_own_support({}, options)
-                  : m.subject_classification_assessment_own_oppose({}, options)}
-          </p>
-          {review.kind === 'current' && review.own.hasBallot && review.own.falsePositive ? (
-            <p>{m.subject_classification_assessment_own_lie({}, options)}</p>
-          ) : null}
         </div>
       ) : null}
       {feedback && feedback !== 'uncertain' ? (
