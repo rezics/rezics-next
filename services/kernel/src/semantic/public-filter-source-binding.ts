@@ -3231,7 +3231,9 @@ export function createNativePublicFilterSourceBinding(
       windowBatch = scanned.batch;
     } else if (state.phase === 'window' && heldBirth === undefined && (!replay || replay.windowBatch)) {
       const accounts = mixed;
-      const scanPrefix = replay ? replay.windowBatch?.through !== undefined : request.homeLimit !== undefined && !mixed;
+      const scanPrefix = replay
+        ? replay.windowBatch?.through !== undefined
+        : request.homeLimit !== undefined && originalSubject;
       const prefix = scanPrefix
         ? await scanIrrelevantCreationPrefix(
             bootstrap.id,
@@ -3296,7 +3298,7 @@ export function createNativePublicFilterSourceBinding(
             joined.cut.row.subscription_protocol === 1,
           // A scan-only continuation reserves just the key seek. An existing
           // receipt must always replay the original range and release.
-          groupedRepair && (!request.scanOnly || replay?.scan?.emptyBooks)
+          (groupedRepair || preparedStatementFacet(joined.cut)) && (!request.scanOnly || replay?.scan?.emptyBooks)
             ? bootstrap.definition.meaning.digest
             : undefined,
         );
@@ -5474,6 +5476,20 @@ export function createNativePublicFilterSourceBinding(
     return originalSubject && cut.row.ack_protocol === 0 && cut.row.subscription_protocol === 0;
   }
 
+  // A statement facet still needs the original Book scan. It can reuse the
+  // same proof of zero active selections without acquiring a hit window.
+  function preparedStatementFacet(cut: Awaited<ReturnType<typeof loadBootstrap>>) {
+    const { capture, dependencyKeys } = cut.definition;
+    if (cut.row.snapshot_kind !== 'prepared' || 'representation' in capture || !('facetPopulation' in capture))
+      return false;
+    const property = capture.facetPopulation;
+    return (
+      typeof property === 'string' &&
+      property.length > 0 &&
+      dependencyKeys.some((key) => key.kind === 'property' && key.property === property)
+    );
+  }
+
   type RepairReadScope = {
     input: Omit<NativeSourceRepairStepRead, 'predecessor'>;
     deadline: number;
@@ -5948,7 +5964,9 @@ export function createNativePublicFilterSourceBinding(
                 mixed,
                 record,
                 false,
-                mixed || stockSubjectRepairAdvance(cut, originalSubject) ? cut.definition.meaning.digest : undefined,
+                mixed || stockSubjectRepairAdvance(cut, originalSubject) || preparedStatementFacet(cut)
+                  ? cut.definition.meaning.digest
+                  : undefined,
               );
               expected = scanned.next;
               expectedScan = scanned.receipt;
@@ -6689,7 +6707,9 @@ export function createNativePublicFilterSourceBinding(
           (!Number.isInteger(input.homeLimit) ||
             input.homeLimit < input.inputLimit ||
             input.homeLimit > repairHomeBatchLimit ||
-            (!('representation' in cut.definition.capture) && !boundSubjectPublication(cut, input)))
+            (!('representation' in cut.definition.capture) &&
+              !boundSubjectPublication(cut, input) &&
+              !preparedStatementFacet(cut)))
         )
           throw new BindingError('binding_mismatch');
         if (cut.row.coverage_publication) throw new BindingError('owner_unavailable');
