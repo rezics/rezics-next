@@ -40,6 +40,11 @@ all entries are hidden. Cancel leaves the list and trial intact.
 
 ## Feed browsing
 
+[Home tabs](../../feeds/navigation.tsx) keep the selected feed and its number visible when
+names repeat. All tabs shows full titles and opens the same destinations as the strip. A
+switch leaves preferences unchanged. Keep its Back target separate from the story opened
+inside the feed so each return restores the corresponding control.
+
 Home and Following share [one browser preference](browsing.ts) with other activity feeds. Choose
 **Continuous scrolling** (the default) or **Pagination** under Settings → Display. The account menu
 offers the same choice to visitors and members. Keep this preference out of stream filters and sort
