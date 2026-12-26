@@ -83,7 +83,8 @@ both selections. Only the complete ranking and index support numbered jumps.
 
 Reports, Versions and entry evidence keep [opaque page positions](../../../../docs/benchmarks.md#continue-a-list)
 in memory for the current reader and query. **Next page** can follow an empty window. If a position
-expires or becomes invalid, **Back to the first page** clears the history and paired evidence coordinates.
+expires or becomes invalid, **Back to the first page** clears saved positions and rereads page one,
+even if only the other page of a comparison expired.
 Keep the same URL and filters. A selected report retains only its ID and needs a fresh read before
 comparison. A temporary outage still offers retry at that position.
 

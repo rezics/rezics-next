@@ -637,7 +637,7 @@ export function Version({
               />
             </div>
           )}
-          {pager}
+          {pair?.state !== 'restart' && pager}
         </TabsContent>
         <TabsContent value="tasks" keepMounted={visited.includes('tasks')} className="min-w-0">
           <div id={intent ? taskAnchor + '-' + intent : taskAnchor} className="grid min-w-0 gap-5 scroll-mt-24">

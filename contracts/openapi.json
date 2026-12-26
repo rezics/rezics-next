@@ -79095,7 +79095,9 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "maxLength": 4096,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$",
               "type": "string"
             }
           }
@@ -80066,7 +80068,9 @@
                       "type": "array"
                     },
                     "nextCursor": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9_-]+$",
                       "type": [
                         "string",
                         "null"

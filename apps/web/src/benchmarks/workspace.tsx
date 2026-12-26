@@ -113,6 +113,8 @@ function Workspace({
   const [returned] = useState(() => returnedChoices(router, accountId));
   const [firstReport, setFirstReport] = useState(returned ? returned.firstReport : baseline);
   const [history, setHistory] = useState<string[]>(visit?.choices.history ?? returned?.history ?? []);
+  // A saved comparison can expire while its first page is still on screen.
+  const [listRevision, setListRevision] = useState(0);
   const cursor = history.at(-1);
   const query = { ...filter, ...(cursor ? { cursor } : {}) };
   const [busy, setBusy] = useState(false);
@@ -124,7 +126,7 @@ function Workspace({
   const operation = useRef<AbortController | null>(null);
   const blocked = !publish && (error === 'missing' || error === 'denied');
   const read = useQuery({
-    queryKey: ['benchmarks', getLocale(), accountId, query],
+    queryKey: ['benchmarks', getLocale(), accountId, query, listRevision],
     queryFn: async ({ signal }) => {
       const result = await readBenchmarks({ data: { accountId, query }, signal });
       // A temporary refresh failure must not erase an in-progress form. Confirmed disclosure changes replace it.
@@ -232,6 +234,7 @@ function Workspace({
       </div>
     );
   if (read.isPending) return <Loading />;
+  // Restarting a read keeps an uncertain command and its original retry key.
   const restart = (
     <div className={row}>
       <p role="alert">{failure('cursor')}</p>
@@ -239,11 +242,12 @@ function Workspace({
         ref={page ? undefined : pageStart}
         className="scroll-mt-24"
         variant="outline"
-        disabled={locked}
+        disabled={busy || read.isPlaceholderData}
         onClick={(event) => {
           selection.setPages(new Map());
           selection.setAnswers(new Map());
           if (search.id) selection.setPanel('evidence');
+          setListRevision((value) => value + 1);
           turnPage(event.currentTarget, []);
         }}
       >
