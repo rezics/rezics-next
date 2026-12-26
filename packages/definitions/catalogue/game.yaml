@@ -82,6 +82,7 @@ classes:
       - furtherReadingUrl
       - descriptiveLink
       - editorialNote
+      - aboutPost
       - distributedOn
       - translator
       - contributor
