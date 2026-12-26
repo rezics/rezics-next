@@ -4737,8 +4737,8 @@ export async function prepareWorkIntroductions(
   context: ReadContext,
 ) {
   if (references.length > RESOURCE_PAGE_LIMIT) throw new RangeError('Too many work introductions');
-  const refs = references.filter(
-    ({ postId, revisionId }) => routeOf(postId) !== null && routeOf(postId) === routeOf(revisionId),
+  const refs = references.flatMap(({ subjectId, postId, revisionId }) =>
+    routeOf(postId) !== null && routeOf(postId) === routeOf(revisionId) ? [{ subjectId, postId, revisionId }] : [],
   );
   if (!refs.length) return;
   const round = await prepareExactPublishedPosts(dependencies, refs, context, false);
@@ -4746,13 +4746,13 @@ export async function prepareWorkIntroductions(
   return async () => {
     const { value: final } = await round(initial.passed);
     const bodies = new Map<string, AvailablePayload['body']>();
+    const byRevision = Map.groupBy(refs, (ref) => ref.revisionId);
     for (const row of final.introductions) {
       if (!row.body || !row.sha256) continue;
       const body = parseStoredDocument(row.body.toString('utf8'));
       if (!body || !createHash('sha256').update(serializeDocument(body)).digest().equals(row.sha256)) continue;
-      for (const ref of refs) {
-        if (row.id !== ref.revisionId || row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId))
-          continue;
+      for (const ref of byRevision.get(row.id) ?? []) {
+        if (row.parent_id !== ref.postId || !row.subject_ids.includes(ref.subjectId)) continue;
         const key = publicationKey(ref);
         if (initial.passed.has(key) && initial.passed.get(key) === final.passed.get(key))
           bodies.set(ref.subjectId, body);

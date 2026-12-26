@@ -16,12 +16,25 @@ import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/a
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
-import type { MediaImportRequest } from '@rezics/definitions/media-import';
 import type { Pool, PoolClient } from 'pg';
 import type { ContentCoverRef, ContentImportedFieldGroup } from './contract/domain-ports.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
-import type { SubjectSummaryObservation, SummaryMismatch } from './contract/summaries.ts';
-export type { SubjectSummaryObservation } from './contract/summaries.ts';
+import type {
+  CoverSummary,
+  RelatedSubjectSummary,
+  SubjectSummary,
+  SubjectSummaryObservation,
+  SummaryCoverState,
+  SummaryMismatch,
+  SummarySources,
+} from './contract/summaries.ts';
+export type {
+  CoverSummary,
+  RelatedSubjectSummary,
+  SubjectSummary,
+  SubjectSummaryObservation,
+  SummaryCoverState,
+} from './contract/summaries.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import type {
   SubjectReadingAuthorizationPort,
@@ -280,27 +293,6 @@ export type SubjectReadingPageResult =
       private: boolean;
     };
 
-export type CoverSummary = {
-  media: string;
-  statement?: string;
-  aspectRatio?: number;
-  zoom?: number;
-  width: number;
-  height: number;
-  placeholder: { thumbhash: string; color: string };
-  variants: { format: 'avif' | 'webp'; width: number }[];
-  focalPoint: { x: number; y: number } | null;
-  credit: MediaImportRequest['credit'];
-};
-export type SubjectSummary = {
-  id: string;
-  type: string;
-  types: string[];
-  label: { value: string; language: string } | null;
-  description?: { value: string; language: string };
-  creativeWork: boolean;
-  cover: CoverSummary | null;
-};
 export type DisplaySummary = SubjectSummary & { date?: string };
 export type SummaryReadOptions = {
   /** Explicit opt-in for the bounded preview reader only. Keys are admitted terminal identities. */
@@ -329,8 +321,6 @@ export type BookPageSummaries = {
   prepareClose?(): Promise<(client: AccessClient) => Promise<boolean>>;
 };
 type BookPageSelection = { limit: number; lookahead?: string };
-/** A merged original keeps its id; its summary is the survivor's and `redirect` names that survivor. */
-export type RelatedSubjectSummary = SubjectSummary & { redirect?: string };
 export type SummaryDependencies = {
   /** Compatibility input; the executor binds the live same-pool snapshot, never a pool.query facade. */
   client: Pick<PoolClient, 'query'>;
@@ -391,8 +381,6 @@ export async function prepareSummaryDecisions(
     return allowed;
   };
 }
-type SummarySources = readonly Readonly<{ partition: number; epoch: number; position: bigint }>[];
-export type SummaryCoverState = 'available' | 'absent' | 'concealed';
 export type SummaryObservationOptions = {
   coverAspectRatio?: number;
   languages?: readonly string[];
@@ -1260,14 +1248,7 @@ async function projectSummaries(
     const reference = media.get(mediaId);
     if (!reference?.width || !reference.height || !reference.placeholder || !reference.variants || !reference.credit)
       return null;
-    const { source, external_id, field_group } = reference.source;
-    const tuple = {
-      route: lifecycle.importedTupleRoute(deps.routeKey, source, external_id),
-      source,
-      external_id,
-      field_group,
-    };
-    if (!unfenced.has(fenceKey(tuple))) return null;
+    if (!unfenced.has(fenceKey(sourceTuple(reference.source)))) return null;
     return {
       media: mediaId,
       width: reference.width,
@@ -1330,10 +1311,7 @@ async function projectSummaries(
           const mediaId = covers.get(key) ?? null;
           const reference = mediaId ? (media.get(mediaId) ?? null) : null;
           const source = reference?.source;
-          const tuple = source && {
-            ...source,
-            route: lifecycle.importedTupleRoute(deps.routeKey, source.source, source.external_id),
-          };
+          const tuple = source && sourceTuple(source);
           const usedHomes = new Set(
             summaryKeys([original, ...(edition ? [edition] : []), ...(mediaId ? [mediaId] : [])]).map(
               ({ partition_no }) => partition_no,
