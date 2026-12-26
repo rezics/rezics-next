@@ -87,7 +87,7 @@ async function prepareIntroductions(
     readPosts: publication?.readPosts,
     async finish() {
       const [subjects, confirmed] = await Promise.all([visit.finish(), publication?.current()]);
-      if (!subjects) return;
+      if (!subjects) throw new ProblemError('semantic_not_ready');
       const current = new Map<string, SubjectIntroduction>();
       for (const [id, pin] of pins ?? []) {
         if (subjects.get(id)?.id === id && confirmed?.has(id)) current.set(id, pin);
@@ -107,9 +107,7 @@ export async function readFeedIntroductionPins(
   deadline: number,
 ): Promise<ReadonlyMap<string, SubjectIntroduction>> {
   const visit = await prepareIntroductions(deps, capabilities, ids, actor, languages, deadline);
-  const pins = await visit.finish();
-  if (!pins) throw new ProblemError('semantic_not_ready');
-  return pins;
+  return visit.finish();
 }
 
 /** Only the selected page reads Post bodies, photos and optional work credits. */
@@ -121,7 +119,7 @@ export async function prepareFeedRecommendations(
   languages: readonly string[],
   deadline: number,
   classifyFailure: (error: unknown) => void,
-  onIntroductionsUnavailable?: () => void,
+  onIntroductionsUnavailable?: (error: unknown) => void,
 ) {
   if (items.length > FEED_PAGE_LIMIT) throw new RangeError('Too many Feed Subjects');
   const subjects = items.filter(recommendedSubject);
@@ -132,12 +130,12 @@ export async function prepareFeedRecommendations(
   const { pool, access, routeKey } = deps;
   const semantic = { pool, access, routeKey, actor, deadline };
   // Following retains its own reason to display a Subject. Discovery checks the final placement separately.
-  const optional = async <T>(read: () => Promise<T>, unavailable?: () => void) => {
+  const optional = async <T>(read: () => Promise<T>, unavailable?: (error: unknown) => void) => {
     try {
       return await read();
     } catch (error) {
       classifyFailure(error);
-      unavailable?.();
+      unavailable?.(error);
     }
   };
   const [credits, introductions] = await Promise.all([

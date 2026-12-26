@@ -199,6 +199,22 @@ const contentProse = {
   truncated: t.Optional(t.Literal(true)),
   subjectMentions,
 };
+function introduction() {
+  return memoizedValue(introduction, () =>
+    t.Object(
+      {
+        language: t.String(),
+        text: t.Optional(prose),
+        revision: postRevision,
+        truncated: t.Optional(t.Literal(true)),
+        subjectMentions,
+        photos: feedPhotos(),
+      },
+      closed,
+    ),
+  );
+}
+
 function feedSubjectSummary() {
   return memoizedValue(feedSubjectSummary, () =>
     t.Object(
@@ -217,19 +233,7 @@ function feedSubjectSummary() {
             { minItems: 1, maxItems: 3 },
           ),
         ),
-        about: t.Optional(
-          t.Object(
-            {
-              language: t.String(),
-              text: t.Optional(prose),
-              revision: postRevision,
-              truncated: t.Optional(t.Literal(true)),
-              subjectMentions,
-              photos: feedPhotos(),
-            },
-            closed,
-          ),
-        ),
+        about: t.Optional(introduction()),
       },
       closed,
     ),
@@ -436,7 +440,7 @@ export function FeedItemSchema() {
             ...common,
             source: t.Literal('discovery'),
             key: semanticKey,
-            summary: feedSubjectSummary(),
+            summary: t.Object({ ...feedSubjectSummary().properties, about: introduction() }, closed),
             destination: destination('subject'),
           },
           closed,

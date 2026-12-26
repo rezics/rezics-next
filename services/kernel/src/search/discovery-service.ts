@@ -1060,16 +1060,19 @@ function executeDiscoverySearch(
               window.exhausted,
               selectedCandidates === result.hits ? result.bookTerms : undefined,
             );
-            if (context.feedWindow && selected.consumed) {
-              feedFirst ??= selectedCandidates[0]!.sort;
-              feedNext = selectedCandidates[selected.consumed - 1]!.sort;
-            }
             // Realm qualification can leave gaps between the selected and raw positions.
             const lastUsed = selectedCandidates[selected.consumed - 1];
             consumed =
               !lastUsed || selected.consumed === selectedCandidates.length
                 ? window.examined
                 : window.positions[result.hits.indexOf(lastUsed)]! + 1;
+            if (context.feedWindow && consumed && result.hits.length) {
+              // A Realm can reject the entire window, including the last raw candidate.
+              // Keep the encrypted frontier in raw order, stopping before any unconsumed hit.
+              feedFirst ??= result.hits[0]!.sort;
+              const through = consumed === window.examined ? result.hits.at(-1) : lastUsed;
+              if (through) feedNext = through.sort;
+            }
             exhausted = consumed === window.examined && window.exhausted;
             // A private duplicate or a declined placement still consumes its raw position.
             // Keep only the authorized prefix when a bounded Feed window can advance.
@@ -1460,10 +1463,10 @@ function executeDiscoverySearch(
               const current = await ownerRead(raw.length, () =>
                 currentDiscoveryCandidates(registry, raw, admitted.filter, release, currentContext, config.disclosure),
               );
-              const subjects = await eligibleSubjects(current.values());
+              // Reopen Search disclosure here. Content closes the exact selected placement after this
+              // read, so a withdrawn introduction consumes its position without rewinding other hits.
               return inputs.map((candidate, index) => {
                 const hit = candidate && current.get(candidate);
-                if (hit?.key.owner === 'semantic' && subjects && !subjects.has(hit.key.id)) return;
                 return hit && selectedIdentity(hit.key) === selectedIdentity(keys[index]!) ? hit : undefined;
               });
             },

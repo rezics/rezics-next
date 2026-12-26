@@ -938,7 +938,7 @@ export function createNativeFeedPorts(
         };
       },
       async prepareRecommendations(items, actor, languages, deadline) {
-        let unavailable = false;
+        let failure: { error: unknown } | undefined;
         const publish = await prepareFeedRecommendations(
           deps,
           capabilities,
@@ -947,13 +947,14 @@ export function createNativeFeedPorts(
           languages,
           deadline,
           (error) => sourceState(error, capabilities),
-          () => {
-            unavailable = true;
+          (error) => {
+            failure = { error };
           },
         );
-        if (!publish) return;
+        if (!publish && !items.some((item) => item.source === 'discovery' && item.destination.kind === 'subject'))
+          return;
         return async (admitted: FeedItem[]) => {
-          const current = await publish(admitted);
+          const current = publish ? await publish(admitted) : admitted;
           const released = current.filter((item) => {
             if (item.source !== 'discovery' || item.destination.kind !== 'subject') return true;
             const pin = introductions.get(item.key.id);
@@ -968,7 +969,8 @@ export function createNativeFeedPorts(
           });
           return {
             items: released,
-            ...(unavailable && released.length < current.length && { rewind: new Set<FeedLane>(['discovery']) }),
+            ...(failure &&
+              released.length < current.length && { rewind: new Set<FeedLane>(['discovery']), error: failure.error }),
           };
         };
       },
