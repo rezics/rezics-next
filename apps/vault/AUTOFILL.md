@@ -32,9 +32,9 @@ uses visible account details. Matching logins from all readable vaults are avail
 the folder path and sharing information, especially when two vaults have the same name.
 Read-only logins can be filled with confirmation. They cannot be edited from the site panel.
 
-If the visible details match, compare the **Item ID** with the item details in Vault.
-The picker shows a unique prefix where possible and the full ID at review. Search accepts
-the ID for those entries. If you are unsure which login to use, cancel and give the items
+When two choices look alike, compare the short item and vault references with **Logins**.
+You can search by a displayed prefix or the full ID. At review, hover over or focus a
+reference to see its full value. Press it to copy. If in doubt, cancel and give the items
 distinct names in Vault. **Back** returns to your search without sending anything to the site.
 
 ## Recover a deleted login
@@ -43,7 +43,7 @@ From the sign-in page, open Vault and choose **Review trash**. It lists deleted 
 this HTTPS origin across the unlocked profile’s readable vaults. A missing login may be in
 a different profile or in **Conflicts**. Blocked sites have no site recovery action.
 
-1. Search by username, vault or folder. Check the profile, account, deletion time and item ID.
+1. Search by username, vault or folder. Check the profile, account and deletion time.
    If an active login has the same username, restoring keeps both.
 2. Choose **Restore login** to return the whole item to the original vault, including its
    other fields. This sends nothing to the site. Choose **Done** to stop here.
@@ -91,7 +91,7 @@ that allows new items, or choose **Create vault** for a separate one. If the cur
 only writable one and has no other readers or emergency contacts, Vault opens the editor directly.
 
 Check the vault name and who can read the password before entering it. If two choices have the
-same name and audience counts, compare their vault IDs. Choosing a destination leaves your
+same name and audience counts, compare the references beside the vaults. Choosing a destination leaves your
 current vault unchanged. Vault takes only the exact HTTPS origin for the address and suggests the
 hostname as the title. Enter your username and password in Vault, or choose **Generate password**.
 Save only after reviewing the details. A generated password still needs to be set at the website.
@@ -176,7 +176,7 @@ separate account.
 To sign in on the same page, choose **Review updated login**. Check the account and
 choose **Fill login**. When several logins match, you can also return to this account
 after **Done** or after saving other edits. Use **Back** to choose another account.
-If names match, compare the Item ID and Vault ID with **Logins**. You can search by
+For identical choices, compare the references with **Logins**. You can search by
 username and the first eight characters of either ID. If the request ended, reopen
 Vault from the sign-in page.
 

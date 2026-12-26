@@ -1,3 +1,5 @@
+import { choiceLabels } from './references';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { SiteExceptions } from './site-exceptions';
@@ -52,17 +54,24 @@ export function Revoke({ label, action }: { label: ReactNode; action: () => Prom
   );
 }
 
-function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; current: boolean; canRevoke: boolean }) {
+function DeviceRow({
+  device,
+  label,
+  current,
+  canRevoke,
+}: {
+  device: KnownDevice;
+  label: string;
+  current: boolean;
+  canRevoke: boolean;
+}) {
   const client = useClient();
   const { pending, error, run } = useTask();
   const [edit, setEdit] = useState(false);
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="grid min-w-0 flex-1 gap-1">
-        <strong dir="auto" className="break-words">
-          {device.name || text.unnamed}
-        </strong>
-        <DeviceIdentity device={device.id} />
+        <DeviceIdentity device={device.id} label={label} />
         <p className="text-xs text-muted-foreground">
           {text.lastSeen} · {date(device.lastSeen)}
         </p>
@@ -77,7 +86,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
           </Button>
           {!current && canRevoke && (
             <Revoke
-              label={<DeviceIdentity device={device.id} label={device.name || text.unnamed} />}
+              label={<DeviceIdentity device={device.id} label={label} />}
               action={() => client.revokeDevice(device.id)}
             />
           )}
@@ -97,7 +106,7 @@ function DeviceRow({ device, current, canRevoke }: { device: KnownDevice; curren
               });
             }}
           >
-            <DeviceIdentity device={device.id} />
+            <DeviceIdentity device={device.id} label={label} />
             <Field name="name" label={text.deviceName} defaultValue={device.name} required maxLength={100} />
             <Failure message={error} />
             <Button type="submit" disabled={pending}>
@@ -212,6 +221,11 @@ export function Settings({
   const [connect, setConnect] = useState(syncEntry && !state.signedIn);
   const close = useCallback(() => setConnect(false), []);
   const sync = useTask();
+  const deviceLabels = choiceLabels(
+    state.devices,
+    (device) => device.id,
+    (device) => device.name || text.unnamed,
+  );
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,12 +250,6 @@ export function Settings({
             {text.hostedAccount}
           </a>
         )}
-        {browserClient && state.server === browserSync && state.pairedAccount && (
-          <Value label={text.pairedAccount} value={state.pairedAccount} />
-        )}
-        {state.profileId && <Value label={text.profile} value={state.profileId} />}
-        {state.publicKey && <Value label={text.key} value={state.publicKey} />}
-        {state.signingKey && <Value label={security.key} value={state.signingKey} />}
         {connect ? (
           <SignIn server={state.server} done={close} />
         ) : (
@@ -305,6 +313,16 @@ export function Settings({
             </div>
           </>
         )}
+        {state.profileId && (
+          <NativeDisclosure label="Profile and verification keys">
+            {browserClient && state.server === browserSync && state.pairedAccount && (
+              <Value label={text.pairedAccount} value={state.pairedAccount} />
+            )}
+            <Value label={text.profile} value={state.profileId} />
+            {state.publicKey && <Value label={text.key} value={state.publicKey} />}
+            {state.signingKey && <Value label={security.key} value={state.signingKey} />}
+          </NativeDisclosure>
+        )}
       </FormSection>
       {state.signedIn && (
         <FormSection title={text.devices}>
@@ -314,6 +332,7 @@ export function Settings({
           </p>
           {state.devices.map((device) => (
             <DeviceRow
+              label={deviceLabels.get(device.id)!}
               canRevoke={!!state.recovery?.canEnroll}
               key={device.id}
               device={device}
