@@ -43,6 +43,9 @@ export interface EntityPickerProps {
   label: string;
   placeholder?: string;
   inputId?: string | undefined;
+  /** Submit only committed subject IDs. Text in the search box is never a choice. */
+  name?: string | undefined;
+  required?: boolean | undefined;
   errorId?: string | undefined;
   /** Configures an optional query action. Omit its query until a suggestion is available. */
   suggestedSearch?: { query?: string | undefined; label: string };
@@ -154,6 +157,8 @@ export function EntityPicker({
   label,
   placeholder,
   inputId,
+  name,
+  required,
   errorId,
   suggestedSearch,
   multiple = false,
@@ -349,6 +354,8 @@ export function EntityPicker({
     <div data-slot="entity-picker" className={cn('grid min-w-0 gap-3', className)}>
       <Combobox
         items={currentResults.items}
+        name={name}
+        required={required}
         filter={null}
         multiple={multiple}
         disabled={isDisabled}
@@ -446,7 +453,7 @@ export function EntityPicker({
           }
         }}
         itemToStringLabel={(subject: EntityPickerSubject) => subject.title}
-        itemToStringValue={(subject: EntityPickerSubject) => subject.title}
+        itemToStringValue={(subject: EntityPickerSubject) => subject.id}
         isItemEqualToValue={(a: EntityPickerSubject, b: EntityPickerSubject) => a.id === b.id}
       >
         <ComboboxInput

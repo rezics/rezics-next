@@ -387,7 +387,7 @@ export function AssetShop({
         )}
       </div>
       {view === 'submissions' ? (
-        <ShopSubmissions request={request} subject={subject} locale={locale} admission={admission} />
+        <ShopSubmissions key={subject} request={request} subject={subject} locale={locale} admission={admission} />
       ) : (
         view &&
         (isPending ? (

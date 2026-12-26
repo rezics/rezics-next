@@ -149,9 +149,10 @@ shares must sum to 10,000 basis points. The primary creator manages the price, s
 
 The Web shop reads the configured payment asset through the admitted Wallet to get its scale,
 including assets on other balance pages. Price, refund and review fields use that scale. For a
-creator proposal, choose the product and release through catalogue search or supply their exact
-codes. The current account comes first. Web resolves at most seven additional handles to active
-public accounts before review. It converts the percentage shares to exact basis points. Names
+creator proposal, find the product and release by title, link or full ID. Choose both entries
+and check the type and year on the review. The current account comes first. Look up to seven
+additional creators by handle or account ID and verify each account before allocating a share.
+Web converts the percentage shares to exact basis points. Names
 and display amounts are presentation data. The proposal and retries keep the approved identifiers,
 integer amounts, shares and evidence.
 

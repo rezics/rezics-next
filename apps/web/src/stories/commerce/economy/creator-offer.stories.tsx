@@ -1,20 +1,30 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { PatternStory } from '../../page';
+import { lookupFixture } from '../../support/subject-lookup';
 import { ShopSubmissions } from '../../../economy/asset-shop-submissions';
 import { EconomyFrame } from '../../../economy/frame';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 function CreatorOffer() {
-  const [client] = useState(() => new QueryClient());
+  const seller = '0a300000-0000-7000-8000-000000000001';
+  useEffect(() => {
+    const requests = prepareStoryServerRequests();
+    const lookup = lookupFixture();
+    return () => {
+      lookup();
+      requests();
+    };
+  }, []);
   const locale = getLocale();
   return (
-    <QueryClientProvider client={client}>
+    <PatternStory visitor="Signed In" accountId={seller}>
       <div className="mx-auto max-w-4xl p-4">
         <EconomyFrame current="wallet" locale={locale}>
           <ShopSubmissions
             locale={locale}
-            subject="0a300000-0000-7000-8000-000000000001"
+            subject={seller}
             admission={{
               browse: false,
               sales: true,
@@ -49,7 +59,7 @@ function CreatorOffer() {
           />
         </EconomyFrame>
       </div>
-    </QueryClientProvider>
+    </PatternStory>
   );
 }
 const meta = {

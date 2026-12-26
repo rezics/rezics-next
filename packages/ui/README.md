@@ -829,6 +829,8 @@ a start cue. Choosing a different entry discards the cue. Playback always requir
 `EntityPicker` chooses subjects by searching. Import it from `@rezics/ui/entity-picker`. The site passes `search(text, signal)`, which resolves `{ id, title, types, typeLabel, year?, cover }[]`, and the `src` builder `Cover` needs.
 
 - It searches as the person types, after a pause (`debounce`, 250 ms by default), and aborts the search a newer keystroke makes stale. Results of an aborted search are never shown.
+- Supply `name` for a form field and `required` when an empty selection must block submission. The form
+  receives each chosen subject's full ID. Search text and display titles stay in the picker.
 - Editing a single selection clears the submitted choice immediately, including when a paste replaces
   the whole name. Keep the draft query so that someone can finish searching. Escape closes the list and
   aborts pending work. A cleared field cannot submit a previously chosen subject.
