@@ -55,7 +55,11 @@ function DiscussionUnavailable() {
       <p role="status">{search.meeting !== undefined ? m.gapmeeting_unavailable() : m.board_start_unavailable()}</p>
       {href ? (
         <a href={href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
-          {search.meeting ? m.gapmeeting_return() : m.board_reading_return()}
+          {search.meeting
+            ? m.gapmeeting_return()
+            : href === `/${getLocale()}/realms/${placeId}`
+              ? m.realm_place_return()
+              : m.board_reading_return()}
         </a>
       ) : null}
     </section>

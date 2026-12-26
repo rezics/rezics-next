@@ -10,6 +10,7 @@ import {
   type BoardQuestion,
 } from '../../threads/board-question-status';
 import { isPublicationScopeId } from '../../threads/publication-scope';
+import { confirmedRealmAddress } from '../realm-address-read';
 import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 
@@ -20,6 +21,7 @@ export type RealmDiscussionPage =
       state: 'ready';
       realmId: string;
       realmTitle: string;
+      realmAddress?: string;
       hasCatalogue: boolean;
       pinnedThreads: ReturnType<typeof project>[];
       threads: ReturnType<typeof project>[];
@@ -135,16 +137,20 @@ export async function readRealmDiscussions(
       !matchesBoardQuestionStatus(questions, search.questionStatus, seen.size)
     )
       return { state: 'unavailable' };
-    const authors = await readPageAuthors(
-      client,
-      [...pinnedThreads, ...threads].map((row) => row.authorId),
-      signal,
-    );
+    const [authors, realmAddress] = await Promise.all([
+      readPageAuthors(
+        client,
+        [...pinnedThreads, ...threads].map((row) => row.authorId),
+        signal,
+      ),
+      confirmedRealmAddress(client, realm, signal),
+    ]);
     signal.throwIfAborted();
     return {
       state: 'ready',
       realmId,
       realmTitle: realm.title,
+      ...(realmAddress ? { realmAddress } : {}),
       hasCatalogue: isRealmContextId(realm.contextId),
       pinnedThreads,
       threads,

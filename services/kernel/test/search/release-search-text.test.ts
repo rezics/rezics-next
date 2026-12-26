@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { FilterRelease } from '@rezics/filter';
+import { bookTitleQuery, groupedBookEditions } from '../../src/search/book-title-results.ts';
 import { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from '../../src/search/disclosure/current-text.ts';
 import {
   createReleaseSearchCandidateStreams,
@@ -78,8 +79,69 @@ function currentText() {
   const check = bindReleaseSearchText(matcher, parseText('needle'), () => {
     throw new Error('Current text was not proven');
   })!;
-  return { analyzed, check };
+  return { analyzed, check, match: matcher.matchesText };
 }
+
+test('a literary title groups only an independently admitted current Book name and a single proven link', async () => {
+  const family = { type: { in: ['schema:Book', 'schema:BookSeries', 'bf:Instance'] } };
+  const title = bookTitleQuery('Needle', 'relevance', family)!;
+  expect(title).toEqual({ kind: 'phrase', value: 'Needle' });
+  for (const type of family.type.in)
+    expect(bookTitleQuery('Needle', 'relevance', { type: { in: [type] } })).toBeUndefined();
+  expect(bookTitleQuery('0-306-40615-2', 'relevance', family)).toBeUndefined();
+  expect(bookTitleQuery('9780306406157', 'relevance', undefined)).toBeUndefined();
+  expect(bookTitleQuery('1984', 'relevance', undefined)).toBeDefined();
+  expect(
+    bookTitleQuery('Needle', 'relevance', {
+      and: [
+        family,
+        {
+          statement: {
+            property: 'schema:numberOfPages',
+            range: { gte: 200 },
+          },
+        },
+      ],
+    }),
+  ).toBeUndefined();
+
+  const edition = subject(olderId, 'Needle', 'bf:Instance');
+  const work = subject(workId, 'Original title', 'schema:Book', ['Needle']);
+  const rows = new Map([[olderId, edition]]);
+  const link = { kind: 'work', id: workId } as const;
+  let evidence: NativeWorkLinkEvidence = { complete: true, values: [link] };
+  const closing: (() => Promise<boolean>)[] = [];
+  const { match } = currentText();
+  const select = () =>
+    groupedBookEditions({
+      source: { readCompleteWorkLinks: async () => new Map([[olderId, evidence]]) },
+      release: {
+        types: { 'schema:Book': { bases: ['schema:CreativeWork'] }, 'bf:Instance': { bases: ['schema:CreativeWork'] } },
+        properties: release.properties,
+      },
+      subjects: rows,
+      title,
+      match,
+      recheck: async () => rows,
+      closing,
+    });
+  expect((await select()).size).toBe(0);
+  rows.set(workId, { ...work, aliases: [], descriptions: edition.labels });
+  expect((await select()).size).toBe(0);
+  rows.set(workId, { ...work, visibility: 'hidden' });
+  expect((await select()).size).toBe(0);
+  rows.set(workId, work);
+  expect(await select()).toEqual(new Map([[olderId, workId]]));
+  expect(await closing[0]!()).toBe(true);
+  evidence = { complete: true, values: [link, { kind: 'work', id: laterId }] };
+  expect(await closing[0]!()).toBe(false);
+  expect((await select()).size).toBe(0);
+  evidence = { complete: true, values: [link, { kind: 'unknown' }] };
+  expect((await select()).size).toBe(0);
+  evidence = { complete: false, values: [link] };
+  expect((await select()).size).toBe(0);
+  expect(closing).toHaveLength(1);
+});
 
 test('name order uses current work text and does not trust a retired alias', async () => {
   const { analyzed, check } = currentText();

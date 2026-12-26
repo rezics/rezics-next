@@ -5,16 +5,49 @@ import type { LabelAssignment, LibraryLabelSummary } from './subject-labels.ts';
 import type { ShelfLabelTarget } from './shelf-label-selection';
 
 export type ShelfLabelKind = 'assign' | 'unassign';
-export type ShelfLabelResult = Pick<ShelfLabelOutcome, 'status' | 'reason'>;
+export type ShelfLabelResult = Pick<ShelfLabelOutcome, 'status' | 'reason' | 'undo'>;
 export type ShelfLabelRequest = {
   id: string;
   kind: ShelfLabelKind;
   label: Pick<LibraryLabelSummary, 'id' | 'name'>;
+  membership?: ShelfLabelMembership;
   targets: readonly { entry: ShelfLabelIntent['entry']; title: string }[];
 };
 export type ShelfAssignmentRead =
-  | { ok: true; assignment: LabelAssignment | null }
+  | { ok: true; full?: boolean; assignment: LabelAssignment | null }
   | { ok: false; reason: 'closed' | 'signed-out' | 'unavailable' };
+export type ShelfLabelMembership = ReadonlyMap<string, ShelfAssignmentRead>;
+
+/** Inspect one label only after explicit review, in bounded groups. Never treat a refused read as absence. */
+export async function inspectShelfLabel(
+  entries: readonly string[],
+  labelId: string,
+  current: () => boolean,
+  read: (subjectId: string, labelId: string) => Promise<ShelfAssignmentRead>,
+  progress: (count: number) => void,
+): Promise<ShelfLabelMembership | undefined> {
+  const observed = new Map<string, ShelfAssignmentRead>();
+  for (let offset = 0; offset < entries.length; offset += 4) {
+    if (!current()) return;
+    const batch = entries.slice(offset, offset + 4);
+    const results = await Promise.allSettled(batch.map((id) => read(id, labelId)));
+    if (!current()) return;
+    results.forEach((result, index) => {
+      observed.set(batch[index]!, result.status === 'fulfilled' ? result.value : { ok: false, reason: 'unavailable' });
+    });
+    progress(observed.size);
+  }
+  return observed;
+}
+
+export function labelReviewSkip(kind: ShelfLabelKind, read: ShelfAssignmentRead): ShelfLabelResult | undefined {
+  if (!read.ok) return { status: 'failed', reason: read.reason };
+  if (kind === 'unassign') return read.assignment ? undefined : { status: 'unchanged' };
+  if (read.assignment) return { status: 'present' };
+  if (read.full) return { status: 'failed', reason: 'capacity' };
+  return undefined;
+}
+
 export type ShelfLabelEntryVersion = Pick<ShelfLabelIntent['entry'], 'subjectId' | 'revision' | 'incarnationId'>;
 
 export function matchesShelfLabelEntry(expected: ShelfLabelEntryVersion, observed: ShelfLabelEntryVersion): boolean {
@@ -94,9 +127,12 @@ export async function executeShelfLabelRequest(
     if (!matches()) result = { status: 'conflicted' };
     else {
       if (request.kind === 'unassign') {
-        const read = await controls.readAssignment(input.subjectId, input.labelId);
+        // Never adopt a replacement assignment after confirmation.
+        const read = request.membership
+          ? request.membership.get(input.subjectId)
+          : await controls.readAssignment(input.subjectId, input.labelId);
         if (!controls.isCurrent()) return;
-        if (!matches()) result = { status: 'conflicted' };
+        if (!read || !matches()) result = { status: 'conflicted' };
         else if (!read.ok) result = { status: 'failed', reason: read.reason };
         else if (!read.assignment) result = { status: 'unchanged' };
         else {

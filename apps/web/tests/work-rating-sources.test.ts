@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { readFeaturedWorkRatings } from '../src/features/pages/work-rating-sources-read';
+import { resolveWorkQuestionVote, type WorkQuestionRequest } from '../src/features/pages/work-question-vote';
 import { preparedRatingReader } from '../src/features/pages/subject-ratings';
 import { QUESTION } from '../src/ratings/question-ids';
 
@@ -12,7 +13,15 @@ const literaryQuestion = id(4);
 const other = id(5);
 const hidden = id(6);
 
-function kernel({ retired = false, questionRealm = literature, noVotes = false } = {}) {
+function kernel({
+  retired = false,
+  questionRealm = literature,
+  noVotes = false,
+  grain = 'work',
+  target = work,
+  type = 'schema:Book',
+  denied = false,
+} = {}) {
   const calls: Request[] = [];
   const native = createKernelClient('https://kernel.test', {
     fetch: async (raw, init) => {
@@ -31,17 +40,23 @@ function kernel({ retired = false, questionRealm = literature, noVotes = false }
       }
       if (url.pathname.startsWith('/v1/rating-questions/')) {
         const question = url.pathname.split('/').pop();
+        if (denied && question !== QUESTION) return new Response(null, { status: 404 });
         return Response.json({
           id: question,
           revision: 1,
           label: question === QUESTION ? 'Overall' : 'Literature',
-          grain: 'work',
+          grain: question === QUESTION ? 'work' : grain,
           scale: { min: 0, max: question === QUESTION ? 20 : 5, displayStep: 1 },
           ...(question !== QUESTION
             ? { realmId: questionRealm, lifecycle: { state: retired ? 'retired' : 'active', revision: 1 } }
             : {}),
         });
       }
+      if (url.pathname === `/v1/subjects/${work}`)
+        return Response.json({
+          subject: { id: target, type },
+          summary: { id: target, type, types: [type], creativeWork: true },
+        });
       if (url.pathname.startsWith('/v1/realms/')) {
         const realm = url.pathname.split('/').pop();
         return realm === hidden
@@ -113,9 +128,9 @@ test('the current Realm comes first, subscriptions cannot duplicate media or dis
   expect(calls.every((r) => r.headers.get('authorization') === 'Bearer viewer')).toBe(true);
 });
 
-test('retired and foreign questions cannot label a Realm, and a changed viewer receives no earlier data', async () => {
+test('retired, release and foreign questions cannot label a work, and a changed viewer receives no earlier data', async () => {
   const request = new Request('https://test.example');
-  for (const flags of [{ retired: true }, { questionRealm: other }]) {
+  for (const flags of [{ retired: true }, { questionRealm: other }, { grain: 'release' }]) {
     const { native } = kernel(flags);
     const data = await readFeaturedWorkRatings(native, request, env, { ...visit, realm: literature });
     expect(data?.realms[0]?.question.id).toBe(QUESTION);
@@ -137,4 +152,55 @@ test('only a separately readable Realm can offer reviews when its population sup
   expect(data?.places).toEqual([{ id: literature, name: 'Readers' }]);
   const refused = await readFeaturedWorkRatings(native, request, {}, { ...visit, realm: hidden });
   expect(refused?.places).toEqual([]);
+});
+
+test('the first answer needs both a disclosed question and a readable population, even at zero', async () => {
+  for (const realm of [literature, hidden]) {
+    const { native, calls } = kernel({ noVotes: true, questionRealm: realm });
+    const data = await readFeaturedWorkRatings(
+      native,
+      new Request('https://test.example'),
+      { WORK_RATING_SOURCES: JSON.stringify({ questions: { [realm]: literaryQuestion } }) },
+      { ...visit, realm },
+    );
+    expect(data?.questions?.map((row) => [row.id, row.question.id, row.figure.count, row.answerTarget])).toEqual(
+      realm === hidden ? [] : [[realm, literaryQuestion, 0, work]],
+    );
+    expect(calls.some(({ url }) => url.endsWith('/vote'))).toBe(false);
+  }
+});
+
+test('withdrawal, stale definitions, releases and redirects stop the custom command before vote access', async () => {
+  const input: WorkQuestionRequest = {
+    expectedReader: id(7),
+    expectedCredential: 'test',
+    subjectId: work,
+    realmId: literature,
+    questionId: literaryQuestion,
+    meaning: 'Literature',
+    revision: 1,
+    lifecycleRevision: 1,
+    scale: { min: 0, max: 5, displayStep: 1 },
+    change: { key: id(8), units: 4, audience: 'private', expectedRevision: null },
+  };
+  for (const flags of [
+    { denied: true },
+    { retired: true },
+    { grain: 'release' },
+    { target: other },
+    { type: 'bf:Instance' },
+    { type: 'schema:Episode' },
+    { questionRealm: other },
+  ]) {
+    const { native, calls } = kernel(flags);
+    const result = await resolveWorkQuestionVote(
+      native,
+      'Bearer viewer',
+      env.WORK_RATING_SOURCES,
+      input,
+      new AbortController().signal,
+    );
+    expect(result.kind).toBe(flags.denied ? 'unavailable' : 'stale');
+    expect(calls.some(({ url }) => url.endsWith('/vote'))).toBe(false);
+  }
 });

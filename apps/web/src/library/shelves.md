@@ -136,6 +136,26 @@ private journal entry available even on first use. Omit a redundant saved-value 
 revision zero with all values null and no unresolved observation. Preserve a zero score, intentionally
 empty text and later cleared values. Retirement applies to the session and remains a separate decision.
 
+### Check chapter releases from a shelf record
+
+For a disclosed `bf:Instance`, the reader can expand **Chapters since I added this edition** in the
+tracked shelf record. Check only the exact Subject on the current entry. Ask for one page of two
+associated publications per action. Keep the continuation even on a page without a qualifying chapter.
+Retry the interrupted page with its original cursor. A refused read clears its links.
+
+Show at most the latest disclosed chapter per publication. Compare its
+[first publication time](../../../../services/kernel/src/content/hosted-chapters.md#chapter-release-discovery)
+strictly against this entry's creation time on the client. Preserve native microseconds and leave ties
+within a truncated millisecond undecided. A changed title, text revision, new association or later shelf
+edit cannot establish a first release. Name the current publication and body language. This does not
+establish when a particular translation appeared, what the reader has seen or whether other chapters exist.
+
+Keep the page in the open record only. Opening a result follows the exact disclosed body through
+the reader's normal access check. A same-tab return can focus the title for the same viewer and entry
+incarnation. Do not write a visit, save a position or send private dates with the request or address.
+Use the [three Library examples](../stories/library/personal-library/entry-chapters.stories.tsx) to
+follow the French chapter, retry the sparse page and compare two editions with identical titles.
+
 ### Select entries and review the table
 
 In selection review a status change needs a current mutation credential, admission for preview and

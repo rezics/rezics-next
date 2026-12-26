@@ -39,7 +39,11 @@ export const RealmRoundTrip = {
     const view = within(context.canvasElement);
     const overlay = within(context.canvasElement.ownerDocument.body);
     const start = await view.findByText(m.board_start_thread(), { selector: 'a' });
-    await expect(start).toHaveAttribute('href', `/${getLocale()}/discussions/new/${interfaceRealmId}`);
+    const home = `/${getLocale()}/realms/${interfaceRealmId}`;
+    await expect(start).toHaveAttribute(
+      'href',
+      `/${getLocale()}/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(home)}`,
+    );
     await userEvent.click(start);
     await Discussion.play(context);
     const writer = within(view.getByRole('article'));

@@ -33,6 +33,10 @@ referenced footnotes of the displayed document. Leave the full reader reachable 
 It offers views by fact and by source when citations exist. Opening a use moves focus to the exact value.
 The return control restores the same citation disclosure. A general visit with `#references` starts by source.
 
+In **By fact**, choose **Cite in a private note** beside a public Global statement to
+[cite that assertion in Knowledge](../knowledge/references.md#cite-a-catalogue-fact). A translator credit
+on one edition keeps its own statement identity even when several credits share the same bibliography entry.
+
 ### Citation coverage
 
 On a general Sources visit choose **Coverage** or open `/subjects/{id}/{slug}/sources#coverage`.

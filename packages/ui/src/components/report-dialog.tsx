@@ -1,4 +1,4 @@
-import { LoaderCircleIcon } from 'lucide-react';
+import { ArrowLeftIcon, ChevronRightIcon, LoaderCircleIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -19,7 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@rezics/ui/shadcn/dialog';
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 
@@ -29,6 +29,9 @@ export const reportDialogLabels = {
   title: 'Report this content',
   description: 'Choose the reason that best explains your report.',
   reasons: 'Why are you reporting this?',
+  realmRule: 'Breaks a community rule',
+  otherReasons: 'Other reasons',
+  ruleLabel: 'Which rule?',
   offTopic: 'Off topic',
   offTopicDescription: 'This content does not belong in this discussion.',
   inappropriate: 'Inappropriate',
@@ -54,12 +57,23 @@ export const reportDialogLabels = {
 
 export type ReportDialogLabels = { readonly [K in keyof typeof reportDialogLabels]: string };
 
-export type ReportReason = 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other';
+type GeneralReportReason = 'off_topic' | 'inappropriate' | 'spam' | 'illegal' | 'other';
+export type ReportReason = GeneralReportReason | 'realm_rule';
 
-export interface ReportSubmission {
-  reason: ReportReason;
-  details: string;
-}
+export type ReportRules =
+  | { state: 'notice'; content: ReactNode }
+  | {
+      state: 'available';
+      postId: string;
+      revisionId: string;
+      sections: readonly { blockId: string; title: string; description: string }[];
+      source?: ReactNode;
+    };
+
+type RuleRef = { postId: string; revisionId: string; blockId: string };
+export type ReportSubmission =
+  | { reason: GeneralReportReason; details: string; ruleRef?: never }
+  | { reason: 'realm_rule'; details: string; ruleRef: RuleRef };
 
 export interface ReportDialogProps {
   open: boolean;
@@ -68,12 +82,17 @@ export interface ReportDialogProps {
   verified: boolean;
   verification?: ReactNode;
   maxDetails?: number;
-  fixedReason?: ReportReason;
+  fixedReason?: GeneralReportReason;
+  rules?: ReportRules | undefined;
   labels?: Partial<ReportDialogLabels>;
   finalFocus?: ComponentProps<typeof DialogContent>['finalFocus'];
 }
 
-const reasons: { value: ReportReason; label: keyof ReportDialogLabels; description: keyof ReportDialogLabels }[] = [
+const reasons: {
+  value: GeneralReportReason;
+  label: keyof ReportDialogLabels;
+  description: keyof ReportDialogLabels;
+}[] = [
   { value: 'off_topic', label: 'offTopic', description: 'offTopicDescription' },
   { value: 'inappropriate', label: 'inappropriate', description: 'inappropriateDescription' },
   { value: 'spam', label: 'spam', description: 'spamDescription' },
@@ -93,13 +112,25 @@ export function ReportDialog({
   verification,
   maxDetails = 2000,
   fixedReason,
+  rules,
   labels: labelOverrides,
   finalFocus,
 }: ReportDialogProps) {
   const labels = { ...reportDialogLabels, ...labelOverrides };
   const detailsLimit = Number.isFinite(maxDetails) && maxDetails >= 0 ? Math.floor(maxDetails) : 2000;
   const [selectedReason, setSelectedReason] = useState<ReportReason | ''>('');
-  const reason = fixedReason ?? selectedReason;
+  const options = !fixedReason && rules?.state === 'available' && rules.sections.length ? rules : undefined;
+  const reason = fixedReason ?? (selectedReason === 'realm_rule' && !options ? '' : selectedReason);
+  const [rule, setRule] = useState<RuleRef>();
+  const choosingRule = reason === 'realm_rule' && !!options;
+  const selectedRule =
+    reason === 'realm_rule' &&
+    options &&
+    rule &&
+    rule.postId === options.postId &&
+    rule.revisionId === options.revisionId
+      ? options.sections.find((section) => section.blockId === rule.blockId)
+      : undefined;
   const [details, setDetails] = useState('');
   const [pending, setPending] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -117,7 +148,18 @@ export function ReportDialog({
   const requiresDetails = reason === 'illegal' || reason === 'other';
   const hasRequiredDetails = !requiresDetails || details.trim().length > 0;
   const withinDetailsLimit = details.length <= detailsLimit;
-  const canSubmit = Boolean(reason) && verified && hasRequiredDetails && withinDetailsLimit && !pending && !success;
+  const canSubmit =
+    Boolean(reason) &&
+    (reason !== 'realm_rule' || !!selectedRule) &&
+    verified &&
+    hasRequiredDetails &&
+    withinDetailsLimit &&
+    !pending &&
+    !success;
+  useClientLayoutEffect(() => {
+    setRule(undefined);
+  }, [options?.postId, options?.revisionId]);
+
   const detailsId = `${id}-details`;
   const detailsLabelId = `${id}-details-label`;
   const detailsHintId = `${id}-details-hint`;
@@ -139,6 +181,7 @@ export function ReportDialog({
 
     if (open) {
       setSelectedReason('');
+      setRule(undefined);
       setDetails('');
       setPending(false);
       setSuccess(false);
@@ -161,16 +204,7 @@ export function ReportDialog({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (
-      !openRef.current ||
-      !mounted.current ||
-      pendingRef.current ||
-      successRef.current ||
-      !reason ||
-      !verified ||
-      !hasRequiredDetails ||
-      !withinDetailsLimit
-    )
+    if (!openRef.current || !mounted.current || pendingRef.current || successRef.current || !reason || !canSubmit)
       return;
 
     const operation = {};
@@ -186,7 +220,12 @@ export function ReportDialog({
       operationRef.current === operation;
 
     try {
-      await onSubmit({ reason, details });
+      if (reason === 'realm_rule') {
+        if (!selectedRule || !rule) return;
+        await onSubmit({ reason, details, ruleRef: rule });
+      } else {
+        await onSubmit({ reason, details });
+      }
       if (!isCurrent()) return;
 
       successRef.current = true;
@@ -242,47 +281,81 @@ export function ReportDialog({
           <form className="grid min-w-0 gap-3" onSubmit={submit}>
             {fixedReason === undefined && (
               <FormSection aria-labelledby={reasonsLabelId} className="gap-2 sm:gap-2">
-                <h2 className="text-sm font-semibold" id={reasonsLabelId}>
-                  {labels.reasons}
-                </h2>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+                  <h2 className="text-sm font-semibold" id={reasonsLabelId}>
+                    {choosingRule ? labels.ruleLabel : labels.reasons}
+                  </h2>
+                  {options ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      className="ui-control h-auto max-w-full whitespace-normal text-start"
+                      onClick={() => {
+                        setSelectedReason(choosingRule ? '' : 'realm_rule');
+                        setRule(undefined);
+                        setFailure('');
+                      }}
+                    >
+                      {choosingRule ? (
+                        <>
+                          <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
+                          {labels.otherReasons}
+                        </>
+                      ) : (
+                        <>
+                          {labels.realmRule}
+                          <ChevronRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                        </>
+                      )}
+                    </Button>
+                  ) : null}
+                </div>
+                {rules?.state === 'notice' ? rules.content : null}
                 <RadioGroup
+                  key={choosingRule ? options.revisionId : 'general'}
                   aria-labelledby={reasonsLabelId}
-                  className="gap-1"
+                  className={
+                    choosingRule
+                      ? 'max-h-[29dvh] min-w-0 auto-rows-max gap-1 overflow-y-auto sm:max-h-[36dvh]'
+                      : 'gap-1'
+                  }
                   disabled={pending}
-                  name="report-reason"
+                  name={choosingRule ? 'report-rule' : 'report-reason'}
                   onValueChange={(next) => {
-                    setSelectedReason(next as ReportReason);
+                    if (choosingRule) {
+                      if (typeof next !== 'string' || !options.sections.some((item) => item.blockId === next)) return;
+                      setRule({ postId: options.postId, revisionId: options.revisionId, blockId: next });
+                    } else {
+                      const choice = reasons.find((item) => item.value === next);
+                      if (!choice) return;
+                      setSelectedReason(choice.value);
+                    }
                     setFailure('');
                   }}
-                  value={selectedReason}
+                  value={choosingRule ? (selectedRule?.blockId ?? '') : reason}
                 >
-                  {reasons.map(({ value, label, description }) => {
-                    const radioId = `${id}-reason-${value}`;
-                    const descriptionId = `${radioId}-description`;
-
-                    return (
-                      <Field
-                        key={value}
-                        orientation="horizontal"
-                        className="items-start gap-3 rounded-lg border border-transparent px-2 py-1.5 has-data-checked:border-border has-data-checked:bg-muted"
-                      >
-                        <RadioGroupItem
-                          aria-describedby={descriptionId}
-                          aria-labelledby={`${radioId}-label`}
-                          className="mt-0.5"
-                          id={radioId}
-                          value={value}
+                  {choosingRule
+                    ? options.sections.map(({ blockId, title, description }, index) => (
+                        <ReportChoice
+                          key={blockId}
+                          id={`${id}-rule-${index}`}
+                          value={blockId}
+                          label={`${index + 1}. ${title}`}
+                          description={description}
                         />
-                        <FieldContent className="min-w-0">
-                          <FieldLabel htmlFor={radioId} id={`${radioId}-label`}>
-                            {labels[label]}
-                          </FieldLabel>
-                          <FieldDescription id={descriptionId}>{labels[description]}</FieldDescription>
-                        </FieldContent>
-                      </Field>
-                    );
-                  })}
+                      ))
+                    : reasons.map(({ value, label, description }) => (
+                        <ReportChoice
+                          key={value}
+                          id={`${id}-reason-${value}`}
+                          value={value}
+                          label={labels[label]}
+                          description={labels[description]}
+                        />
+                      ))}
                 </RadioGroup>
+                {choosingRule ? options.source : null}
               </FormSection>
             )}
 
@@ -292,7 +365,7 @@ export function ReportDialog({
                 {requiresDetails ? <span aria-hidden="true"> *</span> : null}
               </FieldLabel>
               <Textarea
-                aria-describedby={`${detailsHintId} ${characterCountId}`}
+                aria-describedby={choosingRule ? characterCountId : `${detailsHintId} ${characterCountId}`}
                 aria-required={requiresDetails}
                 className="min-h-20 resize-y"
                 disabled={pending}
@@ -303,9 +376,11 @@ export function ReportDialog({
                 value={details}
               />
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-                <FieldDescription id={detailsHintId} className="grow">
-                  {labels.detailsRequiredHint}
-                </FieldDescription>
+                {!choosingRule ? (
+                  <FieldDescription id={detailsHintId} className="grow">
+                    {labels.detailsRequiredHint}
+                  </FieldDescription>
+                ) : null}
                 <p
                   aria-label={labels.characterCount}
                   aria-live="polite"
@@ -343,25 +418,11 @@ export function ReportDialog({
                 {failure}
               </p>
             ) : null}
-            <FormActions className="flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-center sm:justify-end">
-              <DialogClose
-                render={
-                  <Button
-                    className="ui-control"
-                    disabled={pending}
-                    variant="outline"
-                  />
-                }
-              >
+            <FormActions className="justify-end gap-2">
+              <DialogClose render={<Button className="ui-control" disabled={pending} variant="outline" />}>
                 {labels.cancel}
               </DialogClose>
-              <Button
-                aria-busy={pending}
-                className="ui-control-lg"
-                size="lg"
-                disabled={!canSubmit}
-                type="submit"
-              >
+              <Button aria-busy={pending} className="ui-control-lg" size="lg" disabled={!canSubmit} type="submit">
                 {pending ? <LoaderCircleIcon aria-hidden="true" className="motion-safe:animate-spin" /> : null}
                 {labels.submit}
               </Button>
@@ -370,5 +431,50 @@ export function ReportDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ReportChoice({
+  id,
+  value,
+  label,
+  description,
+}: {
+  id: string;
+  value: string;
+  label: string;
+  description: string;
+}) {
+  return (
+    <Field
+      orientation="horizontal"
+      onFocus={(event) => {
+        // Keyboard navigation should reveal the explanation along with the radio button.
+        if (event.target.matches(':focus-visible')) event.currentTarget.scrollIntoView({ block: 'nearest' });
+      }}
+      className="min-h-11 min-w-0 items-start gap-3 rounded-lg border border-transparent px-2 py-1.5 has-data-checked:border-border has-data-checked:bg-muted"
+    >
+      <RadioGroupItem
+        aria-describedby={description ? `${id}-description` : undefined}
+        aria-labelledby={`${id}-label`}
+        className="mt-0.5"
+        id={id}
+        value={value}
+      />
+      <FieldLabel htmlFor={id} className="min-w-0 flex-1 cursor-pointer flex-col items-stretch gap-1 wrap-anywhere">
+        <span dir="auto" id={`${id}-label`}>
+          {label}
+        </span>
+        {description ? (
+          <span
+            dir="auto"
+            id={`${id}-description`}
+            className="whitespace-pre-line font-normal leading-normal text-muted-foreground"
+          >
+            {description}
+          </span>
+        ) : null}
+      </FieldLabel>
+    </Field>
   );
 }

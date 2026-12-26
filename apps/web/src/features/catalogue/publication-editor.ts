@@ -46,6 +46,7 @@ const fields = [
   'schema:publisher',
   'schema:inLanguage',
   'schema:numberOfPages',
+  'rezics:chapterCount',
 ];
 const videoWorks = ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode'];
 

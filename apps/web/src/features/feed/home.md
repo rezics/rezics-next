@@ -78,9 +78,16 @@ facts across responses. The native examined-candidate bound remains 160 per requ
 saved topic and Search pages. At most once a minute while visible and ready, read the current selection's
 head without a continuation. Compare membership, discard the reply and offer **Show new items**
 without shifting the list. On a deep visit without a known head, the first check establishes the
-comparison. Dismiss acknowledges those items. A transient failure is silent. Refusal retires the
-reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
+comparison. Dismiss acknowledges those items. A transient failure is silent. After an unavailable
+response double the delay up to five minutes. Preparing sources keep the one-minute interval.
+Refusal retires the reading. Refresh and the announcement both request a fresh head and keep **Back to my place**
 available across further checks and reloads.
+
+When a source is preparing or unavailable, continue the same head check. If the first page is
+still empty, a complete response can fill it while the reader is at the top with no control focused.
+Keep existing rows in place and offer the notice for additions. A visibility change never starts a
+second catalogue read. An unresolved session can recover the public stream without reading or
+writing anyone's stored place.
 
 [Tab storage](../../feeds/reading-place.ts) holds the current and prior place for each of up to
 eight recently visited selections. Scope by reader, locale, tab and native selection. Persist
@@ -212,6 +219,10 @@ closing the dialog. Keep a single interactive selection list in the open dialog 
 The phone sheet makes the background inert. Closing returns focus to the opener in the toolbar or the sparse result. If
 that result disappears, the toolbar opener takes its place. Long choices wrap inside the selector.
 A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.
+When a confirmed guest exhausts that first page with no recommendations, **Book catalogue** opens
+[`/{locale}/books?view=catalogue`](../../books/catalogue/README.md#discovery-and-reading) in one step.
+Only opening it requests catalogue data. Back restores focus while the same empty result remains.
+The Books shortcut still opens Discover and the header keeps site search.
 A partial response keeps usable rows and names each affected source. Automatic continuation leaves focus alone.
 After deliberate continuation, focus the first added row if the reader stayed on the control. Tab then reaches
 the primary link without opening its resource preview on arrival.

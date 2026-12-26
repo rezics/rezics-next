@@ -36,7 +36,7 @@ owns what appears and what survives a change.
   when the list fails. [Page filters](./review-filters.tsx) reuse the current public rating sources or observe
   the dedicated page's rating queries. A private author subset changes rows without changing the public score.
   Return focus only after the mounted reading becomes current. Keep the active control visible as the Post loads.
-- One `BookRatingProvider` owns the personal vote, pending state and recovery with the Subject actions,
+- One `BookRatingProvider` owns the standard vote, pending state and recovery with the Subject actions,
   including the Game lead. The section binds one `WriteReviewLink` to the Subject, place and reading.
   An absent personal rating control leaves valid sign-in advice usable.
 
@@ -113,7 +113,7 @@ The general Sources link opens a separate reader. The [Anime example](../../stor
 switches between English and Japanese and follows the evidence address.
 
 The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
-rating per Subject and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
+standard rating per Subject and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
 for a failed score or distribution. On Overview the personal form owns question recovery. A host
 without a rating source, including a standalone Zone, omits the personal form. An admitted pending
 request or explicit failure keeps its own state. A missing figure stays
@@ -128,6 +128,15 @@ The score editor saves the visibility and value together. Choosing a point or ch
 a Book stages the change until the reader saves. A script-free form offers explicit public and private choices, preserving
 the existing audience or defaulting a new score to private. Retrying an uncertain command reuses the
 original audience and key. Reviews continue to cite only an explicitly selected answer.
+
+The [community question](work-question-answer.tsx) opens from its disclosed source in
+[WorkRatings](work-ratings.tsx). The [source read](work-rating-sources-read.ts) requires a separately
+disclosed Realm label even at zero votes. Only opening the question requests a personal answer.
+The [command](work-question-vote.ts) checks the configured Realm, active work definition, exact work
+and current reader before using the ordinary native vote and [original-pair readback](../../ratings/own-votes/readback.ts).
+The standard observation header and script-free cover form stay specific to the standard question.
+See [the two-question book example](../../stories/book/works/ratings-and-reviews.stories.tsx)
+and [source and target cases](../../../tests/work-rating-sources.test.ts).
 
 The human question leads distinct public, imported-source, population and own-answer regions. Public
 figures retain their published scale and suppression; each imported score keeps its source scale, count, date and

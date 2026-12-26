@@ -16,7 +16,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/app-shell';
 import { NotFoundPage } from '../shell/shell';
 import { ClosedErrorPage, ClosedPage } from '../shell/closed.tsx';
-import { errorPageHead, routeFailure } from '../shell/error-state';
+import { errorPageHead, moduleLoadFailure, routeFailure } from '../shell/error-state';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { anonymousReadMode, type ReadCredentialMode } from '../reader/lifetime/contract.ts';
 import { ReaderNavigationContext, useReaderNavigationHost, useSession } from '../session';
@@ -117,8 +117,7 @@ const clientLoadRecovery = String.raw`(() => {
   };
   // Reload the browser's current address.
   document.querySelector('[data-client-load-recovery] button')?.addEventListener('click', () => location.reload());
-  const importFailed = (message) =>
-    /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(message);
+  const importFailed = (message) => ${moduleLoadFailure}.test(message);
   window.addEventListener('error', (event) => {
     if ((event.target instanceof HTMLScriptElement && event.target.type === 'module') || importFailed(event.message)) failed();
   }, true);

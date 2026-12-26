@@ -7,6 +7,7 @@ import type { Effect } from '../events/effects.ts';
 import type { CloudEvent } from '../events/log.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import read from './read-report.sql';
 import { reportBoardPlacement } from './board-report-candidates.ts';
 import boardUpsert from './board-report-upsert.sql';
@@ -61,16 +62,18 @@ export async function applyReportEffect(pool: Pool, event: CloudEvent): Promise<
           (epoch === anchor.epoch && BigInt(event.sequence) > anchor.position)
         )
           throw new Error('Report source partition unavailable');
-        const parameters = { route: reportRoute, report_id: data.reportId, include_private: false };
+        const parameters = {
+          route: reportRoute,
+          report_id: data.reportId,
+          include_private: false,
+          owner_account_id: null,
+        };
         const { rows } = await client.query<{
           target_kind: string;
           target_id: string;
           revision_id: string | null;
           created_at: string;
-        }>(
-          read.sql,
-          read.params.map((name) => parameters[name as keyof typeof parameters]),
-        );
+        }>(read.sql, nativeQueryValues(read, parameters));
         const row = rows[0];
         if (
           !row ||

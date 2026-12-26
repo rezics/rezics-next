@@ -16,9 +16,12 @@ must conform to the shared pure matcher. Preserve same-statement qualifiers, dat
 CurrentOwnerFilterPlan`. `CurrentNativeLeaf` is `Readonly<{ kind: 'catalogue'; clause: FactClause }> |
 Readonly<{ kind: 'owner'; leaf: OwnerLeaf }>`; the plan exposes `leaves: CurrentNativeLeaf[]`,
 `indices: Map<string, number>`, `positive: Set<number>` and
-`evaluate(values: readonly RelationFacetMatch[]): RelationFacetMatch`. It shares the catalogue compiler's one
+`evaluate(values: readonly CurrentLeafMatch[]): RelationFacetMatch`. It shares the catalogue compiler's one
 three-valued AND/OR/NOT interpreter. Both accept already admitted, saved-expanded filters, reject remaining saved
-nodes and require one exact native `true`, `false` or `not_proven` per deduplicated leaf before evaluation.
+nodes and require one observation per deduplicated leaf. In addition to `true`, `false` and `not_proven`, only an
+admitted [holder count](../../../../../docs/search/conditions.md#conditions-and-resource-meaning) range with unit
+`1` accepts the internal `absent_count` observation. A current projection without a value makes each signed
+occurrence fail. An unresolved read still requires the ordinary readiness or restart handling.
 Wrong cardinality, holes and unsupported evidence reject even with a true OR branch; unknown under NOT stays
 `not_proven`. First occurrence orders leaves; `positive` records any occurrence under an even number of NOT nodes.
 
@@ -72,6 +75,18 @@ routing or a nonempty blocking list prepares; trusted stale heads recover ordina
 native checks. An admitted cursor, a positive kind witness and an exact aggregate stay distinct proofs; sampled hits
 never certify totals. Omit unsafe engine totals/facet counts over unchecked populations; neither
 approximate/as_of labels nor zero/row-length substitutes repair privacy.
+
+### Book title selection
+
+[Title grouping](../../../../../docs/search/conditions.md#book-title-results) runs on disclosed
+Subjects before useful-page selection. Read complete current Work links for at most 20 distinct
+Editions per home per batch, with at most four batches in flight. Reuse an admitted Work from
+the window or probe the original predicate once for the missing IDs, at most one per Edition.
+Use the retained PIT without a seek or a locator change, or the same completed preparation's
+output ordinals. A probe cannot introduce a result or consume an ordinal. Check the Work's
+current identity, disclosure and name, then recheck the supporting Subjects and links at close.
+An unproven initial match leaves the Edition eligible. Lost authority during closure invalidates
+the page. Count grouped Editions in raw progress and omit them from visible witnesses.
 
 ## Owner snapshots and current text
 

@@ -1,5 +1,5 @@
 import { parseFilter, type FilterDocument, type FilterQualifier, type SpoilerThreshold } from '@rezics/filter';
-import { holdsCurrentStatements } from './current-leaf.ts';
+import { holdsCurrentStatements, type CurrentLeafMatch } from './current-leaf.ts';
 import {
   matchCurrentConceptStatements,
   currentConceptMemberships,
@@ -339,7 +339,7 @@ export type ConceptNativeConditionRequest = Readonly<{
 export type ConceptNativeConditionRead =
   | Readonly<{
       status: 'current';
-      match: RelationFacetMatch;
+      match: CurrentLeafMatch;
       /** Revalidate even a rejected condition, after every leaf's membership work. This must
        * only recheck native evidence; it cannot perform more retained membership reads.
        */
@@ -446,7 +446,7 @@ export async function matchNativeConceptFilter(
   if (conditions.some((entry) => (entry.kind === 'concept' ? entry.cut === null : entry.condition === null)))
     return attempt.result('preparing');
   const admittedCuts = conditions.flatMap((entry) => (entry.kind === 'concept' ? [entry.cut!] : []));
-  const matches: RelationFacetMatch[] = [];
+  const matches: CurrentLeafMatch[] = [];
   let complete = true;
   for (const entry of conditions) {
     if (entry.kind === 'concept') {
@@ -458,7 +458,8 @@ export async function matchNativeConceptFilter(
       const read = await entry.condition!.read();
       if (read.status !== 'current')
         return attempt.abandon(read.status === 'changed' ? 'restart' : read.status, admittedCuts);
-      if (![true, false, 'not_proven'].includes(read.match)) return attempt.abandon('restart', admittedCuts);
+      if (![true, false, 'not_proven', 'absent_count'].includes(read.match))
+        return attempt.abandon('restart', admittedCuts);
       matches.push(read.match);
       complete &&= read.match !== 'not_proven';
       const revalidate = read.revalidate.bind(read);

@@ -12,6 +12,55 @@ function runNodeProbe(timeout: number, script: string) {
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
 }
 
+test('source archives compile Web and UI styles without crawling dependency and generated trees', () => {
+  // An archive has the project's ignore files but no Git metadata. Give each source a distinct CSS utility.
+  runNodeProbe(
+    20_000,
+    `
+    import assert from 'node:assert/strict';
+    import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+    import { resolve } from 'node:path';
+    import { createServer } from 'vite';
+    import tailwindcss from '@tailwindcss/vite';
+    const temp = resolve('.temp');
+    await mkdir(temp, { recursive: true });
+    const snapshot = await mkdtemp(resolve(temp, 'web-styles-'));
+    const root = resolve(snapshot, 'apps/web');
+    let server;
+    try {
+      const files = [
+        'src/card.tsx',
+        '../../packages/ui/src/action.tsx',
+        'src/paraglide/generated.ts',
+        '.temp/live/text.ts',
+        'node_modules/example/index.ts',
+      ];
+      for (const [i, path] of files.entries()) {
+        const file = resolve(root, path);
+        await mkdir(resolve(file, '..'), { recursive: true });
+        await writeFile(file, 'export const style = "z-[' + (74101 + i) + ']";');
+      }
+      await copyFile('src/styles.css', resolve(root, 'src/styles.css'));
+      await copyFile('.gitignore', resolve(root, '.gitignore'));
+      await copyFile('../../.gitignore', resolve(snapshot, '.gitignore'));
+      server = await createServer({
+        root,
+        configFile: false,
+        plugins: [tailwindcss()],
+        server: { middlewareMode: true, hmr: false, watch: null },
+        optimizeDeps: { noDiscovery: true },
+      });
+      const css = (await server.transformRequest('/src/styles.css?direct')).code;
+      const included = files.map((_, i) => css.includes(String(74101 + i)));
+      assert.deepEqual(included, [true, true, false, false, false]);
+    } finally {
+      await server?.close();
+      await rm(snapshot, { recursive: true, force: true });
+    }
+  `,
+  );
+});
+
 test('installed serve composition bounds client dependency optimization without crawling the server entry', () => {
   // Resolve under Node, like the installed Vite CLI. The unmerged app configuration cannot reveal entries added
   // by TanStack and Cloudflare's environment hooks. No network listener or native service is started here.
@@ -199,6 +248,8 @@ test('installed serve composition bounds client dependency optimization without 
           });
           const generated = await server.environments.ssr.transformRequest('/src/paraglide/messages/en.js');
           assert.equal(generated.map.mappings, '', 'SSR must not recreate generated catalogue maps');
+          const clientLabel = await server.environments.client.transformRequest('/src/paraglide/messages/en.js');
+          assert.equal(clientLabel.map.mappings, '', 'Vite must not send an inline duplicate of each live group');
           assert.ok(generated.code.includes('__vite_ssr_exportName__'), 'real SSR transform still runs');
           const visit = await server.ssrLoadModule('/src/visit.js');
           assert.equal(visit.hello(), 'Hellode', 'explicit locale and inputs survive direct imports');
@@ -227,6 +278,7 @@ const routeSplitOptions = {
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['index', '/routes/-home'],
+  ['books', '/books/catalogue/route.tsx', ['loadBooksZone', 'loadBookCatalogue']],
   ['drafts', '/threads/index.ts'],
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],
@@ -246,7 +298,7 @@ const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ],
 ];
 
-test('Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
+test('Books, Settings, Collection and Offer keep blocking reads while views and the Studio workspace load lazily', () => {
   runNodeProbe(
     25_000,
     `
@@ -314,6 +366,8 @@ test('Settings, Collection and Offer keep blocking reads while views and the Stu
               !subjectReference.code.includes('/features/catalogue/page-render-binding.tsx'),
             'route loaders do not import the Subject React binding',
           );
+          const sitemap = await ssr('/src/sitemap/subject-canonical.ts');
+          assert.ok(!sitemap.code.includes('/features/pages/subject.tsx'), 'the sitemap must not initialize all Subject views');
           const subjectHead = await ssr('/src/features/pages/subject-head.ts');
           assert.ok(subjectHead.code.includes('/subject-summary-reading/model.ts'), 'metadata retains localized summary selection');
           assert.ok(!subjectHead.code.includes('/overview.tsx'), 'metadata does not load the Subject reading components');

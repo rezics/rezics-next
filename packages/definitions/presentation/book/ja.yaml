@@ -7,7 +7,9 @@ properties:
   rezics:chapterPlacement: '目次の項目'
   rezics:chapter: '章'
   rezics:hostedChapter: '公開された本文'
+  rezics:characterCount: '文字数'
   schema:wordCount: '単語数'
+  rezics:chapterCount: '章数'
   schema:exampleOfWork: 原作品
   schema:isbn: ISBN-13
   schema:publisher: 出版社
@@ -72,7 +74,9 @@ propertyDescriptions:
   rezics:chapterPlacement: '公開された章に対応する目次の項目。'
   rezics:chapter: 'この書籍または版の目次にある章です。'
   rezics:hostedChapter: 'REZICS リーダーで該当する版の章を開くリンクです。'
-  schema:wordCount: '書籍作品の正確な単語数を単位なしの整数で示します。文字数や版のページ数とは区別します。'
+  rezics:characterCount: 'この作品または版の文字数を入力します。おおよその数でも構いません。'
+  schema:wordCount: 'この作品または版の単語数を入力します。おおよその数でも構いません。'
+  rezics:chapterCount: 'この作品または版でこれまでに公開された章の数を入力します。おおよその数でも構いません。'
   schema:exampleOfWork: 'この版やリリースが具体化した作品。個人の所蔵物ではなく作品自体を参照します。'
   schema:isbn: '版のISBN-13。978または979で始まる13桁で、ハイフンは省略できます。例：9780140328721、978-0-14-032872-1。'
   schema:publisher: 'この版やリリースの出版者としてクレジットされた人物または組織。'

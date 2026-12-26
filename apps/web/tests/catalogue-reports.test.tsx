@@ -330,6 +330,7 @@ test('a Workbench report selection opens only its exact private moderator receip
   for (const response of [
     { report },
     { report: { ...report, id: id(402) }, inspection },
+    { report: { ...report, reason: 'realm_rule' }, inspection },
     { report: { ...report, target: { kind: 'post', id: subjectId } }, inspection },
   ]) {
     const refused = nativeClient(() => Response.json(response));

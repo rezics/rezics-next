@@ -1,9 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { createContext, useId, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSource } from '../media/summary';
 import { ImageSources } from '../shell/cover-credit';
 import { AboutPost } from '../about-post';
+import { realmReference } from './realm-place';
 import { realmRulesAnchor } from './realm-destination';
 import type { RealmHome } from './realm-page-model';
 import {
@@ -13,6 +14,9 @@ import {
   CommunityRules,
   ImageCredit,
 } from './community-presentation-parts';
+
+/** The guest sign-in dialog names the same destination as the header it opens from. */
+export const RealmHomeReference = createContext<{ id: string; label: string } | null>(null);
 
 /** Present the Realm identity with the actions for its current visit. */
 export function RealmHomeHeader({
@@ -41,6 +45,7 @@ export function RealmHomeHeader({
   const avatar = community?.avatar.state === 'available' ? community.avatar.value : null;
   const banner = community?.banner.state === 'available' ? community.banner.value : null;
   const name = community?.name ?? realm.title;
+  const reference = realmReference(realm.id, realm.address);
   const description = community ? community.description : realm.summary;
   return (
     <section
@@ -59,13 +64,22 @@ export function RealmHomeHeader({
             <CommunityAvatar avatar={avatar} name={name} realmId={realm.id} />
           </div>
           <div className="min-w-0">
-            <h1
-              id={headingId}
-              aria-current={current ? 'page' : undefined}
-              className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl"
-            >
-              {renderName ? renderName(name) : name}
-            </h1>
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+              <h1
+                id={headingId}
+                aria-current={current ? 'page' : undefined}
+                className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl"
+              >
+                {renderName ? renderName(name) : name}
+              </h1>
+              <bdi
+                id={`${presentationId}-reference`}
+                dir="ltr"
+                className="min-w-0 text-sm font-medium text-muted-foreground"
+              >
+                {reference}
+              </bdi>
+            </div>
             {current && !showDetails && description?.trim() ? (
               <p dir="auto" className="mt-1 line-clamp-2 max-w-prose text-sm leading-5 text-muted-foreground">
                 {description}
@@ -83,9 +97,12 @@ export function RealmHomeHeader({
             data-slot="realm-home-participation"
             role="group"
             aria-labelledby={headingId}
+            aria-describedby={`${presentationId}-reference`}
             className="ms-auto min-w-0 max-w-full @3xl/realm:has-[[data-membership-feedback]]:basis-full [&_button]:max-w-full [&_button]:whitespace-normal [&_a]:max-w-full [&_a]:whitespace-normal"
           >
-            {participation}
+            <RealmHomeReference value={{ id: realm.id, label: `${name} · ${reference}` }}>
+              {participation}
+            </RealmHomeReference>
           </div>
         ) : null}
       </div>

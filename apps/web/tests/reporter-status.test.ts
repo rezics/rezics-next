@@ -23,6 +23,7 @@ import { InboxAmbientProvider } from '../src/inbox/adapters/ambient-view';
 import { SettingsAmbientProvider } from '../src/settings/adapters/ambient-view';
 import { createPerformanceAmbient } from '../src/session/performance-ambient';
 import { setStoryRequestContext } from '../.storybook/react-start';
+import { ruleRef, rulesPath, rulesRevision } from '../src/stories/moderation/reports/rule';
 
 const submission: ReporterStatus = {
   id: '11111111-1111-8111-8111-123411111111',
@@ -285,6 +286,53 @@ test('actual submitted report page resolves its owned source and renders exactly
     if (previousContext) runtime.__rezicsStoryContext = previousContext;
     else delete runtime.__rezicsStoryContext;
   }
+});
+
+test('an admitted receipt reads only the cited heading and never carries it into a refused or replaced read', async () => {
+  const { loadPrivateReporterStatus } = await import('../src/moderation/reporter-status-read');
+  const viewer = { subject: submission.reporterId, csrfToken: 'reporter-session' };
+  const report = { ...submission, reason: 'realm_rule', ruleRef };
+  let source = rulesRevision;
+  const requests: Request[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      requests.push(request);
+      if (new URL(request.url).pathname === rulesPath) return Response.json(source);
+      return Response.json({ report }, { headers: { 'rezics-session-token': 'receipt' } });
+    }) as typeof fetch,
+  });
+  const read = async () =>
+    (await loadPrivateReporterStatus(client, report.id, crypto.randomUUID(), 'Bearer reporter', viewer)).result;
+  const loaded = await read();
+  expect(loaded).toMatchObject({
+    state: 'loaded',
+    report: {
+      ruleRef,
+      revisionId: submission.revisionId,
+      citedRule: {
+        number: 2,
+        title: 'Links in discussions',
+        description: 'Keep advertisements and store invitations out of reading group discussions.',
+      },
+    },
+  });
+  expect(JSON.stringify(loaded)).not.toContain('original publisher');
+  expect(requests.map((request) => new URL(request.url).pathname)).toEqual([`/v1/reports/${report.id}`, rulesPath]);
+  expect(requests[1]?.headers.get('authorization')).toBe('Bearer reporter');
+  expect(requests[1]?.cache).toBe('no-store');
+
+  source = { post: { ...rulesRevision.post, revisionId: submission.revisionId! } };
+  const changed = await read();
+  if (changed.state !== 'loaded') throw new Error('Expected the independent receipt');
+  expect(changed.report).toEqual(report);
+  const markup = renderToStaticMarkup(createElement(ReporterStatusView, { report: changed.report }));
+  expect(markup).toContain(m.moderation_rule_unavailable());
+  expect(markup).not.toContain('href=');
+  requests.length = 0;
+  viewer.subject = submission.target.id;
+  expect((await read()).state).toBe('concealed');
+  expect(requests).toHaveLength(1);
 });
 
 test('withdrawal readback re-admits a rotated native position for the same private receipt', async () => {

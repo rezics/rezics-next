@@ -46,7 +46,7 @@ export const commandPostBlockReapply = createServerFn({ method: 'POST' })
           { baseRevisionId, sourceRevisionId, blockId },
           {
             headers: { 'idempotency-key': JSON.stringify(idempotencyKey) },
-            fetch: { cache: 'no-store', redirect: 'error', signal: request.signal },
+            fetch: { cache: 'no-store', redirect: 'manual', signal: request.signal },
           },
         );
       if (result.error) {
@@ -56,9 +56,9 @@ export const commandPostBlockReapply = createServerFn({ method: 'POST' })
         if (status === 404 || status === 429) return refusal('unavailable');
         return refusal(status >= 400 && status < 500 ? 'invalid' : 'uncertain');
       }
+      if (result.status !== 200) return refusal('uncertain');
       const post = result.data.post;
       if (
-        result.status !== 200 ||
         post.availability !== 'available' ||
         post.visibility !== 'draft' ||
         post.id !== postId ||

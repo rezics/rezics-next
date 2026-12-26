@@ -1,4 +1,5 @@
-import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import type { DocumentSnapshot } from '@rezics/document';
+import { isRealmRulesDocument } from '@rezics/document/realm-rules';
 import type { CommunityPresentation, RealmPresentationImage, RealmPresentationOptional } from '@rezics/client';
 import * as v from 'valibot';
 
@@ -63,10 +64,7 @@ const presentation = v.strictObject({
     v.strictObject({
       postId: id,
       revisionId: id,
-      body: v.pipe(
-        v.custom<DocumentSnapshot>(checkDocument),
-        v.check((body) => body.profile === 'text' && new TextEncoder().encode(serializeDocument(body)).length <= 65536),
-      ),
+      body: v.custom<DocumentSnapshot>(isRealmRulesDocument),
       licence: v.string(),
       sha256: digest,
     }),

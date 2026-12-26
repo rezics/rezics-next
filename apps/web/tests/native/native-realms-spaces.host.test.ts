@@ -446,7 +446,6 @@ async function runNativeRealmsSpacesJourney() {
   await screenshot(bob, 'my-realms-empty-390');
   await bob.setViewportSize({ width: 1280, height: 900 });
   await screenshot(bob, 'my-realms-empty-1280');
-  await bob.close();
 
   // Keep Bob's authenticated visit ahead of the anonymous access check.
   anonymous = await anonymousContext.newPage();
@@ -464,12 +463,47 @@ async function runNativeRealmsSpacesJourney() {
   expect(publicJoinReads).toBe(200);
   const membership = alice.getByRole('region', { name: 'Membership' });
   await expectAttribute(membership, 'data-member-state', 'none');
+  const beforeJoin = stack.kernelRequests().length;
   await changeMembershipFromPage(alice, 'Join', fixture.publicRealm.realmId);
   await waitForRealmMembership(stack, fixture.publicRealm.realmId, 'alice', 'member');
-  await alice.reload({ waitUntil: 'domcontentloaded' });
-  await hydrated(alice);
-  await expectAttribute(alice.getByRole('region', { name: 'Membership' }), 'data-member-state', 'member');
+
+  // The first Home refresh may precede publication. Keep the same visit in either ordering.
+  const check = membership.getByRole('button', { name: 'Check membership', disabled: false });
+  const suggested = membership.getByRole('link', { name: thread.title });
+  await expectVisible(check.or(suggested));
+  if (await check.isVisible()) await check.click();
+  await expectVisible(suggested);
+  await expectAttribute(membership, 'data-member-state', 'member');
   await screenshot(alice, 'open-realm-member-390');
+
+  await suggested.click();
+  await alice.waitForURL((url) => url.pathname === threadPath);
+  await alice.getByRole('button', { name: 'Write a reply', exact: true }).click();
+  const reply = 'Which translation would you recommend for our next reading?';
+  await alice.locator('[contenteditable="true"]').last().fill(reply);
+  await alice.getByRole('button', { name: 'Send', exact: true }).last().click();
+  const sent = alice.locator('[id^="post-"]').getByText(reply, { exact: true });
+  await expectVisible(sent);
+  const anchor = await sent.evaluate((text) => text.closest('[id^="post-"]')!.id);
+  expect(anchor).toMatch(/^post-[0-9a-f-]{36}$/i);
+
+  // Bob has an independent ordinary session and no membership in this public Realm.
+  await open(bob, threadPath.slice('/en'.length));
+  await expectVisible(bob.locator(`#${anchor}`).getByText(reply, { exact: true }));
+  await bob.close();
+  await alice
+    .locator('[data-slot="conversation-header"]')
+    .getByRole('link', { name: fixture.publicRealm.realmTitle })
+    .click();
+  await alice.waitForURL((url) => url.pathname === `/en/realms/by-address/${fixture.publicRealm.address}`);
+  await expectAttribute(membership, 'data-member-state', 'member');
+  await stack.refreshKernelRequests();
+  const writes = stack
+    .kernelRequests()
+    .slice(beforeJoin)
+    .filter(({ method, fixtureRequest }) => method === 'POST' && !fixtureRequest);
+  expect(writes.filter(({ url }) => url === `/v1/realms/${fixture.publicRealm.realmId}/membership`)).toHaveLength(1);
+  expect(writes.filter(({ url }) => url === `/v1/threads/${thread.id}/posts`)).toHaveLength(1);
 
   await alice.getByRole('button', { name: 'You', exact: true }).focus();
   await alice.keyboard.press('Enter');

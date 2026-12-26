@@ -21,6 +21,7 @@ import { mintReadTime } from '../command/command.ts';
 import { routeOf, partitionOf } from '../route/route.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { globalReadEligibility } from './eligibility.ts';
+import { readIdentityEpochCutover } from './identity-epoch-bootstrap.ts';
 import ownerStatement from './subject-source-key-pages-owner.sql';
 import pageStatement from './subject-source-key-pages-read.sql';
 
@@ -377,7 +378,7 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
             // Reserve the admitted bound before I/O, so cancellation cannot report free raw work.
             cost.inputKeys = inputLimit;
             cost.candidates = inputLimit;
-            cost.dependencyPoints += inputLimit * 5 + 2;
+            cost.dependencyPoints += inputLimit * 6 + 4;
             return pageStatement.run(client, {
               partition_no: partition,
               after_route: after?.route ?? partition * 16,
@@ -390,11 +391,21 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
           const rawKeys = owner?.id == null ? 0 : rows.length;
           cost.inputKeys = rawKeys;
           cost.candidates = rawKeys;
-          cost.dependencyPoints -= (inputLimit - rawKeys) * 5 + Number(owner?.write_state !== 'active');
+          cost.dependencyPoints -=
+            (inputLimit - rawKeys) * 6 +
+            rows.filter((row) => row.id !== null && !row.requires_cutover).length +
+            Number(owner?.write_state !== 'active');
           if (!owner) return unavailable('missing_owner');
           if (owner.write_state === 'moved') return unavailable('moved');
           if (owner.write_state !== 'active' || owner.position === null || owner.epoch <= 0)
             return unavailable('metadata_missing');
+          // As in identity admission, a restored directory needs both seals.
+          // Release the source home before checking topology on partition zero.
+          let cutover = false;
+          if (rows.some((row) => row.identity_ready && row.requires_cutover)) {
+            cost.dependencyPoints += 4;
+            cutover = (await withReadTransaction(pool, readIdentityEpochCutover)).state === 'ready';
+          }
           // No subject reread or foreign-home join. A changed/moved owner invalidates the page;
           // callers retain the actual source position for the separate rebuild change bridge.
           cost.dependencyPoints++;
@@ -411,7 +422,11 @@ export function createSubjectSourceKeyPages(pool: Pool, routing: Uint8Array, acc
           let cursor = after;
           for (const row of rows) {
             if (row.id === null || row.route === null) continue;
-            if (row.visibility === 'visible' && row.redirect === null && !row.identity_ready) {
+            if (
+              row.visibility === 'visible' &&
+              row.redirect === null &&
+              (!row.identity_ready || (row.requires_cutover && !cutover))
+            ) {
               // Do not lose an already accepted prefix: deliver it before surfacing the unknown key.
               if (cursor !== after) {
                 cost.outputSlots = ids.length;

@@ -145,19 +145,35 @@ test('selected removal keeps later selection separate, preserves personal facts 
     expect(calls.at(-1)).toEqual(uncertain);
     expect(reads).toEqual(['a', 'b', 'c']);
     expect(controls.labelOutcomes[0]!.status).toBe('removed');
+    expect(controls.labelOutcomes[0]!.undo).toBeUndefined();
     answer = { ok: false, reason: 'conflict' };
     await act(async () => {
       await controls.assignSelectedLabel(label, 'unassign');
     });
     expect(controls.labelOutcomes[0]!.status).toBe('conflicted');
     expect(controls.rows.some((row) => row.unknownLabelIntent)).toBe(false);
-    answer = { ok: true, assignment: { id: 'assignment-c', revision: 9 } };
+    answer = { ok: true, assignment: { id: 'assignment-c', revision: 9 }, restoreRevision: 15 };
     await act(async () => {
       await controls.assignSelectedLabel(label, 'unassign');
     });
     expect(calls.at(-1)).toMatchObject({ revision: 9 });
     expect(calls.at(-1)!.idempotencyKey).not.toBe(uncertain.idempotencyKey);
     expect(controls.rows.map((row) => row.entry)).toEqual(initial);
+    const undo = controls.labelOutcomes[0]!.undo!;
+    expect(undo.input).toMatchObject({
+      intent: 'restore',
+      subjectId: 'c',
+      labelId: 'label',
+      assignmentId: 'assignment-c',
+      revision: 15,
+    });
+    answer = { ok: false, reason: 'unavailable' };
+    await act(async () => controls.undoLabel(undo));
+    expect(controls.labelOutcomes[0]?.status).toBe('unknown');
+    answer = { ok: true, assignment: { id: 'assignment-c', revision: 16 } };
+    await act(async () => controls.retryLabel('c'));
+    expect(calls.slice(-2)).toEqual([undo.input, undo.input]);
+    expect(controls.labelOutcomes[0]?.status).toBe('restored');
     readViewer = 'other';
     const sent = calls.length;
     await act(async () => {

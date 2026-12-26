@@ -62,8 +62,12 @@ export function prepareLibraryChapter(unavailable = false) {
   return begin({ unavailable, revision: 1, chapters: new Map([[harborBook.id, earlierCheckpoint()]]) });
 }
 
-export function prepareFirstChapterSave(subjectId: string) {
-  return begin({ unavailable: false, revision: 0, chapters: new Map([[subjectId, Promise.resolve(null)]]) });
+export function prepareFirstChapterSave(...subjects: string[]) {
+  return begin({
+    unavailable: false,
+    revision: 0,
+    chapters: new Map(subjects.map((id) => [id, Promise.resolve(null)])),
+  });
 }
 
 const chamber = classicBook('dream-of-the-red-chamber');

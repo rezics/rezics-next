@@ -9,6 +9,8 @@ import { cn } from '@rezics/ui/utils';
 import { websiteSignInHref } from '../../session/return-target';
 import { m } from '../../paraglide/messages.js';
 import { WorkRatingSummary } from './work-rating-summary';
+import { WorkQuestionAnswer } from './work-question-answer';
+import { workQuestionTarget } from './work-question-vote';
 import { formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
@@ -77,8 +79,10 @@ export function WorkRatings({
   linkedReviewPlace,
   reviewCount,
   underReviewHeading,
+  overallOnCover,
 }: WorkRatingVisit & {
   anchor?: string;
+  overallOnCover?: boolean;
   underReviewHeading?: boolean;
   reviewsHref?: string | undefined;
   /** The adjacent feed heading already opens this place. */
@@ -104,7 +108,8 @@ export function WorkRatings({
   const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
-  const personal = !realmPage && control?.subjectId === subjectId ? control : null;
+  const currentControl = control?.subjectId === subjectId && control.locale === locale ? control : null;
+  const personal = !overallOnCover && !realmPage ? currentControl : null;
   const { retryHref } = useRatingNavigation(subjectId);
   const owned = featured?.subjectId === subjectId ? featured : undefined;
   const press = owned?.press;
@@ -405,7 +410,9 @@ export function WorkRatings({
             <p className="text-sm">
               {m.work_rating_members({ name: realmName(source) }, options)} · {number.format(min)}–{number.format(max)}
             </p>
-            {value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
+            {source.figure.count === 0 && !source.figure.freshness?.updating ? (
+              <p className="text-sm text-muted-foreground">{m.subject_ratings_empty({}, options)}</p>
+            ) : value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
               <details>
                 <DisclosureSummary className="w-fit cursor-pointer py-1 text-sm tabular-nums">
                   <strong className="text-xl">
@@ -434,6 +441,18 @@ export function WorkRatings({
                       : m.subject_ratings_figure_unavailable({}, options)}
               </p>
             )}
+            {currentControl &&
+              source.answerTarget === subjectId &&
+              page?.subject === subjectId &&
+              page.subjectLabel &&
+              workQuestionTarget(page.subjectType) && (
+                <WorkQuestionAnswer
+                  source={source}
+                  title={page.subjectLabel}
+                  population={realmName(source)}
+                  control={currentControl}
+                />
+              )}
             {reviewsHref && source.id !== linkedReviewPlace && !members.some(({ id }) => id === source.id) && (
               <WorkReviewLink href={reviewsHref} id={source.id} name={realmName(source)} locale={locale} />
             )}
