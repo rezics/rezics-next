@@ -1676,6 +1676,7 @@
         "apps/web/src/features/pages/home-route-view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
         "browser-reader-lifetime",
         "operations-resource",
         "client",
@@ -2014,6 +2015,7 @@
         "apps/web/src/features/catalogue/character-public-reading/view.tsx"
       ],
       "allowedDependencies": [
+        "index-analytics",
         "browser-reader-lifetime",
         "client",
         "composition",
@@ -2289,10 +2291,20 @@
       "capabilities": ["source-conversion"]
     },
     {
+      "id": "index-analytics",
+      "kind": "core",
+      "owner": "search",
+      "paths": ["packages/composition/src/analysis.ts"],
+      "publicEntries": ["@rezics/composition/analysis"],
+      "allowedDependencies": [],
+      "capabilities": ["index-analytics"]
+    },
+    {
       "id": "composition",
       "kind": "core",
       "owner": "search",
       "paths": ["packages/composition/src/**", "packages/composition/profiles/**", "packages/composition/schema/**"],
+      "excludes": ["packages/composition/src/analysis.ts"],
       "publicEntries": [
         "@rezics/composition",
         "@rezics/composition/display",
