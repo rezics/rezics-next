@@ -1,0 +1,200 @@
+import { pickText, type SelectedContext } from '@rezics/composition';
+import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
+import type { Reader } from '../../../subject/reader';
+import type { SubjectPageData } from '../../pages/page-model';
+import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
+import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/model';
+import type { ConnectionVisit } from '../../pages/subject-connections';
+import { publicPublicationStatements } from '../../pages/subject-metadata';
+import { subjectPageRealm } from '../../pages/subject-page-summary';
+import { subjectBody } from '../../pages/subject-read';
+import { releaseUuid } from '../release-fidelity/model';
+import { workOccurrences } from '../work-connection-model';
+import type { ReleaseDestination } from './model';
+
+export type FileScope = {
+  id: string;
+  revision: Subject['revision'];
+  release: string;
+  context: SelectedContext;
+  reader: Reader;
+  requestedReader: string | null;
+  board: string | undefined;
+};
+const media = 'schema:MediaObject';
+export const fileStream = 'out:rezics:hasFile';
+
+function sameContext(expected: SelectedContext, actual: SelectedContext | undefined) {
+  return (
+    actual?.id === expected.id &&
+    (expected.population.kind === 'global'
+      ? actual.population.kind === 'global'
+      : actual.population.kind === 'realm' && actual.population.id === expected.population.id)
+  );
+}
+
+/** Keep the description and citations from the same authorized occurrence. Never join by filename. */
+export function fileWindow(scope: FileScope, visit: Extract<ConnectionVisit, { ok: true }>) {
+  const current = visit.sections.relations;
+  if (
+    visit.id !== scope.id ||
+    visit.release !== scope.release ||
+    !sameContext(scope.context, visit.context) ||
+    current?.stream.key !== fileStream ||
+    current.stream.property !== 'rezics:hasFile' ||
+    current.stream.direction !== 'out' ||
+    !current.section.ok ||
+    current.section.read.kind !== 'relations' ||
+    current.section.read.id !== scope.id ||
+    current.section.read.context !== scope.context.id ||
+    current.section.read.property !== 'rezics:hasFile'
+  )
+    return;
+  const rows = workOccurrences(scope.id, current);
+  const raw = current.section.body.relations;
+  if (!rows || !Array.isArray(raw)) return;
+  const targets: ReleaseDestination[] = [];
+  let partial = rows.length !== raw.length;
+  for (const [id, group] of Map.groupBy(rows, (row) => row.id)) {
+    const preferred = group.some((row) => row.statement.rank === 'preferred');
+    const visible = group.filter(
+      ({ statement }) =>
+        (!preferred || statement.rank === 'preferred') &&
+        spoilerLevel(statement) <= scope.reader.spoilerLevel &&
+        'rezics' in statement &&
+        isRecord(statement.rezics) &&
+        statement.rezics.release === scope.release,
+    );
+    const first = visible[0];
+    const summary = first && raw.find((item) => item.statement === first.statement)?.summary;
+    if (!releaseUuid.test(id) || !first?.title.trim() || summary?.id !== id || summary.type !== media) {
+      partial = true;
+      continue;
+    }
+    const description = summary.description;
+    targets.push({
+      id,
+      label: first.title,
+      ...(first.language ? { lang: first.language } : {}),
+      evidence: visible.map(({ statement: { id, references } }) => ({ id, references })),
+      ...(typeof description?.value === 'string' &&
+      description.value.trim() &&
+      typeof description.language === 'string' &&
+      description.language
+        ? { description: { text: description.value, lang: description.language } }
+        : {}),
+    });
+  }
+  return { targets, partial, next: typeof current.section.body.next === 'string' && !!current.section.body.next };
+}
+
+const format = 'schema:encodingFormat';
+const bytes = 'wdt:P3575';
+const checksum = 'wdt:P4092';
+const url = 'schema:contentUrl';
+function exactBytes(value: unknown) {
+  if (
+    !isRecord(value) ||
+    Object.keys(value).length !== 2 ||
+    value.unit !== 'http://www.wikidata.org/entity/Q8799' ||
+    typeof value.amount !== 'string' ||
+    !/^\+[1-9][0-9]*(?:\.0+)?$/.test(value.amount)
+  )
+    return;
+  const count = Number(value.amount);
+  if (Number.isSafeInteger(count)) return count;
+}
+
+const content = (part: Snak) => (part.value.type === 'value' ? part.value.content : undefined);
+
+/** A file can have its own measurements without a location. Keep URL-only facts on their URL statement. */
+export function technicalFacts(scope: FileScope, id: string, page: SubjectPageData, locale: string, realm?: string) {
+  if (
+    page.subject !== id ||
+    page.account ||
+    !sameContext(scope.context, page.context) ||
+    subjectPageRealm(page) !== realm ||
+    (page.requestedReader ?? null) !== scope.requestedReader ||
+    page.requestedBoard !== scope.board
+  )
+    return;
+  const read = subjectBody(page);
+  if (
+    !read ||
+    read.account ||
+    read.subject.type !== media ||
+    read.subject.context !== scope.context.id ||
+    read.subject.release !== scope.release ||
+    (read.summary && (read.summary.id !== id || read.summary.type !== media))
+  )
+    return;
+  const { subject } = read;
+  const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue);
+  const type = definitions?.types[media];
+  if (!definitions || !type) return;
+  const rows = [format, bytes, checksum, url].flatMap((property) => {
+    const field = definitions.properties[property];
+    if (!field || !type.properties.includes(property)) return [];
+    const admitted = new Set(publicPublicationStatements(subject, property, scope.reader, locale));
+    return (subject.statements[property] ?? []).filter(
+      (row) =>
+        admitted.has(row) &&
+        row.rezics?.release === scope.release &&
+        row.property.id === property &&
+        row.property.data_type === field.datatype &&
+        row.qualifiers.every(
+          (part) =>
+            field.qualifiers.includes(part.property.id) &&
+            definitions.properties[part.property.id]?.datatype === part.property.data_type,
+        ),
+    );
+  });
+  const locations = catalogueFileSources(media, rows);
+  const byteCount = new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' });
+  const sizes = new Set<number>();
+  const hashes = new Set<string>();
+  let ambiguous = locations.some((item) => item.status === 'ambiguous');
+  const facts = rows.flatMap((row) => {
+    const property = row.property.id;
+    const raw = content(row);
+    const values: string[] = [];
+    const measure = (size: number) => {
+      sizes.add(size);
+      values.push(byteCount.format(size));
+    };
+    const digest = (hash: string) => {
+      hashes.add(hash.toLowerCase());
+      values.push('SHA-256 ' + hash);
+    };
+    if (property === format && typeof raw === 'string' && raw.trim()) values.push(raw);
+    if (property === bytes) {
+      const size = exactBytes(raw);
+      if (size) measure(size);
+      else ambiguous = true;
+    }
+    if (property === checksum) {
+      const algorithms = row.qualifiers.filter((q) => q.property.id === 'rezics:hashAlgorithm').map(content);
+      if (algorithms.some((code) => typeof code === 'string' && /^sha-?256$/i.test(code))) {
+        if (algorithms.length === 1 && typeof raw === 'string' && /^[0-9a-f]{64}$/i.test(raw)) digest(raw);
+        else ambiguous = true;
+      } else return [];
+    }
+    if (property === url) {
+      const [location] = catalogueFileSources(media, [row]);
+      if (!location || !row.qualifiers.some((part) => [bytes, format, 'schema:sha256'].includes(part.property.id)))
+        return [];
+      values.push(location.url, ...(location.formats ?? []));
+      if (location.size) measure(location.size);
+      if (location.sha256) digest(location.sha256);
+    }
+    return [
+      {
+        id: row.id,
+        references: row.references,
+        label: pickText(definitions.properties[property]!.labels, locale),
+        values,
+      },
+    ];
+  });
+  return { facts, ambiguous: ambiguous || sizes.size > 1 || hashes.size > 1 };
+}

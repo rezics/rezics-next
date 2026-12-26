@@ -1,6 +1,6 @@
 import type { UploadAttachment, UploadAttachmentActions } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId, useRef } from 'react';
+import { useId, useRef, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { AttachmentObservation } from './attachments';
 
@@ -37,19 +37,60 @@ function status(observation: AttachmentObservation | undefined, failed: boolean)
   }
 }
 
+function rowId(attachment: UploadAttachment) {
+  return `composer-attachment-${attachment.id}`;
+}
+
+function fileLabel(attachment: UploadAttachment, pending: UploadAttachment[]) {
+  const index = pending.indexOf(attachment);
+  return (
+    <>
+      {index >= 0 && pending.length > 1 ? `${index + 1}/${pending.length} · ` : null}
+      <bdi>{attachment.file.name}</bdi>
+    </>
+  );
+}
+
+export function ReviewAttachment({ pending, index = 0 }: { pending: UploadAttachment[]; index?: number }) {
+  const attachment = pending[index];
+  if (!attachment) return null;
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="ui-control min-w-0 max-w-full shrink"
+      aria-controls={rowId(attachment)}
+      onClick={(event) => {
+        const row = event.currentTarget.ownerDocument.getElementById(rowId(attachment));
+        row?.focus({ preventScroll: true });
+        row?.scrollIntoView?.({ block: 'center' });
+      }}
+    >
+      <span className="truncate">
+        {m.thread_attachment_review()} · {fileLabel(attachment, pending)}
+      </span>
+    </Button>
+  );
+}
+
 /** The single row of controls delegates all editor operations to its original owner. */
 export function ComposerAttachmentRow({
   attachment,
+  pending,
+  location,
   observation,
   actions,
   current,
 }: {
   attachment: UploadAttachment;
+  pending: UploadAttachment[];
+  location: ReactNode;
   observation: AttachmentObservation | undefined;
   actions: UploadAttachmentActions;
   current: () => boolean;
 }) {
   const label = useId();
+  const next = pending.indexOf(attachment) + 1;
   const input = useRef<HTMLInputElement>(null);
   const host = useRef<HTMLDivElement>(null);
   const failed = attachment.phase === 'failed' || observation?.stage === 'failed';
@@ -76,12 +117,33 @@ export function ComposerAttachmentRow({
       editor?.focus();
   }
   return (
-    <div ref={host} role="group" aria-labelledby={label} className="my-2 min-w-0 border-t border-border py-3 text-sm">
-      <p id={label} className="min-w-0 font-medium [overflow-wrap:anywhere]">
-        {attachment.alt || m.thread_attachment_image()}
-      </p>
-      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{attachment.file.name}</p>
-      <p role="status" aria-live="polite" aria-atomic="true" className="mt-1 [overflow-wrap:anywhere]">
+    <div
+      ref={host}
+      id={rowId(attachment)}
+      role="group"
+      tabIndex={-1}
+      aria-labelledby={label}
+      aria-describedby={`${label}-file ${label}-status`}
+      className="my-2 min-w-0 scroll-mb-[calc(var(--bottom-nav-height,0px)+10rem)] border-t border-border py-3 text-sm focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          <p id={label} className="font-medium">
+            {attachment.alt || m.thread_attachment_image()}
+          </p>
+          <p id={`${label}-file`} className="text-xs text-muted-foreground">
+            {fileLabel(attachment, pending)}
+          </p>
+        </div>
+        {location}
+      </div>
+      <p
+        id={`${label}-status`}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="mt-1 [overflow-wrap:anywhere]"
+      >
         {status(observation, failed)}
       </p>
       {failed ? (
@@ -110,14 +172,6 @@ export function ComposerAttachmentRow({
             {m.editor_retry_upload()}
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          className="ui-control"
-          onClick={() => deliberate(actions.dismiss)}
-        >
-          {m.editor_dismiss_upload()}
-        </Button>
         {replace ? (
           <Button
             type="button"
@@ -130,6 +184,9 @@ export function ComposerAttachmentRow({
             {m.thread_attachment_replace()}
           </Button>
         ) : null}
+        <Button type="button" variant="ghost" className="ui-control" onClick={() => deliberate(actions.dismiss)}>
+          {m.thread_attachment_remove()}
+        </Button>
       </div>
       {replace ? (
         <input
@@ -147,6 +204,11 @@ export function ComposerAttachmentRow({
         />
       ) : null}
       <p className="mt-1 text-xs text-muted-foreground">{m.thread_attachment_local_remove()}</p>
+      {next > 0 && next < pending.length ? (
+        <div className="mt-2">
+          <ReviewAttachment pending={pending} index={next} />
+        </div>
+      ) : null}
     </div>
   );
 }

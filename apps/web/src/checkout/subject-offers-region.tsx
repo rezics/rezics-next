@@ -179,6 +179,8 @@ export function SubjectOffersView({
     ) : null;
   const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
   const retry = page.kind === 'unavailable' || preparing ? onRetry : undefined;
+  // An automatic first read can be inconclusive even on a book that has never been sold.
+  const initialCheck = compact && preparing && !checked && !onRestart && !!retry;
   const controls =
     (next && onNext) || onRestart || retry ? (
       <div className="flex flex-wrap gap-2">
@@ -199,8 +201,18 @@ export function SubjectOffersView({
           </Button>
         )}
         {retry && (
-          <Button className="ui-control" type="button" variant="outline" aria-disabled={busy} onClick={retry}>
-            {m.subject_purchase_retry({}, { locale: language })}
+          <Button
+            className={
+              initialCheck ? 'ui-control-sm text-muted-foreground underline in-data-[detail-lead]:w-full' : 'ui-control'
+            }
+            type="button"
+            variant={initialCheck ? 'link' : 'outline'}
+            aria-disabled={busy}
+            onClick={retry}
+          >
+            {initialCheck
+              ? m.subject_purchase_check({}, { locale: language })
+              : m.subject_purchase_retry({}, { locale: language })}
           </Button>
         )}
       </div>
@@ -232,7 +244,7 @@ export function SubjectOffersView({
       <div className="flex min-w-0 flex-col gap-2">
         {buy}
         {compact ? (
-          <NativeDisclosure label={m.subject_purchase_heading({}, { locale: language })} open={Boolean(onRestart)}>
+          <NativeDisclosure label={m.subject_purchase_heading({}, { locale: language })} open={checked || !!onRestart}>
             {choices}
           </NativeDisclosure>
         ) : (
@@ -241,7 +253,7 @@ export function SubjectOffersView({
       </div>
     );
   }
-  // Only an explicit retry needs an empty receipt. A failed read is not a purchase destination.
+  // Only an explicit check needs an empty receipt. A failed read is not a purchase destination.
   if (compact && page.kind === 'pending') return buy;
   if (compact && page.kind === 'unavailable') {
     return (
@@ -271,7 +283,7 @@ export function SubjectOffersView({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       {buy}
-      {state}
+      {!initialCheck && state}
       {controls}
     </div>
   );
@@ -287,7 +299,7 @@ function PreparedSubjectOffersRegion({
   credentialMode: SubjectOffersInput['credentialMode'];
 }) {
   const [{ cursor, previous }, setPage] = useState({ cursor: '', previous: '' });
-  const [retryState, setRetryState] = useState<'idle' | 'checking' | 'checked'>('idle');
+  const [{ checking, checked }, setCheck] = useState({ checking: false, checked: false });
   const client = useQueryClient();
   const options = useMemo(
     () =>
@@ -306,7 +318,7 @@ function PreparedSubjectOffersRegion({
   const query = useQuery({ ...options, placeholderData: keepPreviousData });
   const displayedCursor = query.isPlaceholderData ? previous : cursor;
   const busy = query.fetchStatus !== 'idle';
-  useLoadingFeedback(busy && (query.isPlaceholderData || retryState === 'checking'));
+  useLoadingFeedback(busy && (query.isPlaceholderData || checking));
   // Success and removal events retire a received page even when React batches A/B/A.
   // Counting events also covers equal structural sharing and removal/recreation with a reset data count.
   const pageBoundary = useMemo(() => {
@@ -345,8 +357,9 @@ function PreparedSubjectOffersRegion({
   );
   function retry() {
     if (busy || !viewer.current?.()) return;
-    setRetryState('checking');
-    void query.refetch({ cancelRefetch: false }).finally(() => setRetryState(cursor ? 'idle' : 'checked'));
+    // Keep the last answer and its focused action in place during another check.
+    setCheck({ checking: true, checked });
+    void query.refetch({ cancelRefetch: false }).finally(() => setCheck({ checking: false, checked: true }));
   }
   return (
     <SubjectOffersView
@@ -361,7 +374,7 @@ function PreparedSubjectOffersRegion({
       channels={context.channels}
       canBuy={credentialMode === 'anonymous' || Boolean(viewer.sessionKey)}
       compact
-      checked={retryState === 'checked' && !busy && !displayedCursor}
+      checked={!displayedCursor && (checked || !!previous)}
       busy={busy}
       pageVersion={pageVersion}
       current={pageCurrent}

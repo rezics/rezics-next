@@ -1,7 +1,8 @@
 import type { KernelClient, SubjectLinksResponse, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { spoilerLevel } from '../../pages/shared';
+import { languageName } from '../../../subject/language';
+import { spoilerLevel, type Stmt } from '../../pages/shared';
 import { encodedBytes } from '../release-fidelity/encoding';
 import { isA, selectedStatements } from '../release-fidelity/model';
 
@@ -29,10 +30,15 @@ const releaseLinks = [
   ['rezics:distributedOn', 'rezics:Platform'],
   ['rezics:hasFile', 'schema:MediaObject'],
 ] as const;
-type ReleaseLinks = {
+export type ReleaseDestination = SoftwareDestination & {
+  evidence: Pick<Stmt, 'id' | 'references'>[];
+  listing?: { label: Text; value: Text }[];
+  description?: Text;
+};
+export type ReleaseLinks = {
   property: (typeof releaseLinks)[number][0];
   label: Text;
-  targets: SoftwareDestination[];
+  targets: ReleaseDestination[];
   partial: boolean;
 };
 type Source = { hash: string; url: string; revision?: string };
@@ -120,6 +126,37 @@ function fact(statement: Statement): SoftwareFact {
   };
 }
 
+function listing(row: Statement, definitions: Definitions, related: SubjectRead['related'], locale: string) {
+  const admitted = definitions.properties['rezics:distributedOn']!.qualifiers;
+  return ['rezics:market', 'schema:inLanguage', 'rezics:platformItemId'].flatMap((id) => {
+    const field = definitions.properties[id];
+    const parts = row.qualifiers.filter((part) => part.property.id === id);
+    const part = parts[0];
+    if (
+      !admitted.includes(id) ||
+      !field ||
+      parts.length !== 1 ||
+      !part ||
+      field.datatype !== (id === 'rezics:market' ? 'wikibase-item' : 'string') ||
+      part.property.data_type !== field.datatype ||
+      part.value.type !== 'value'
+    )
+      return [];
+    const raw = part.value.content;
+    if (typeof raw !== 'string' || !raw.trim()) return [];
+    const label = pickText(field.labels, locale);
+    if (id === 'rezics:market') {
+      const market = uuid.test(raw) ? related[raw] : undefined;
+      if (!market?.type || market.redirect || !field.targets?.some((type) => isA(definitions, market.type!, type)))
+        return [];
+      const value = pickText(market.labels, locale);
+      return value.text ? [{ label, value }] : [];
+    }
+    const name = id === 'schema:inLanguage' ? languageName(raw, locale) : undefined;
+    return [{ label, value: { text: name ?? raw, lang: name ? locale : null } }];
+  });
+}
+
 function destination(id: string, text: Text): SoftwareDestination | undefined {
   return text.text.trim() ? { id, label: text.text, ...(text.lang ? { lang: text.lang } : {}) } : undefined;
 }
@@ -146,7 +183,7 @@ function linkedSubjects(
     const slots = Map.groupBy(values, (row) =>
       JSON.stringify([row.value, key && row.qualifiers.find((part) => part.property.id === key)?.value]),
     );
-    const targets = new Map<string, SoftwareDestination>();
+    const targets = new Map<string, ReleaseDestination>();
     let partial = (subject.relationCounts?.[property] ?? 0) > values.length;
     for (const slot of slots.values()) {
       for (const row of selectedStatements(slot)) {
@@ -158,8 +195,21 @@ function linkedSubjects(
           typeof id === 'string' && summary?.type && !summary.redirect && isA(definitions, summary.type, target)
             ? destination(id, pickText(summary.labels, locale))
             : undefined;
-        if (link) targets.set(link.id, link);
-        else partial = true;
+        if (!link || (property !== 'rezics:releaseNotes' && row.rezics?.release !== subject.release)) {
+          partial = true;
+          continue;
+        }
+        const store = property === 'rezics:distributedOn';
+        const identity = store ? row.id : link.id;
+        const existing = targets.get(identity);
+        const evidence = { id: row.id, references: row.references };
+        if (existing) existing.evidence.push(evidence);
+        else
+          targets.set(identity, {
+            ...link,
+            evidence: [evidence],
+            ...(store ? { listing: listing(row, definitions, related, locale) } : {}),
+          });
       }
     }
     return targets.size || partial

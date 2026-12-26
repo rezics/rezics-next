@@ -1,7 +1,7 @@
 import type { SubjectRead } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { RelationEditor } from '../../../features/catalogue/relation-editor';
@@ -19,6 +19,12 @@ import { catalogueIntakeFixture } from '../changes-and-corrections/catalogue-cre
 
 const source = { id: '01939240-28a1-7c61-870c-f64ca28d03f2', label: 'North Quay · Winter colours' };
 const live = () => true;
+const existingChapter = {
+  id: '01939240-28a1-7c61-870c-f64ca28d03f3',
+  title: 'The River Crossing',
+  types: ['schema:Chapter'],
+  cover: null,
+};
 
 const examples = {
   variant: { property: 'rezics:variantOf', title: source.label, type: 'rezics:CreativeAsset' },
@@ -28,7 +34,15 @@ const examples = {
   bundle: { property: 'rezics:includedWork', title: 'Harbour lights · Complete collection', type: 'rezics:GameBundle' },
 } as const;
 
-function MissingWorkExample({ refused = false, part }: { refused?: boolean; part?: keyof typeof examples }) {
+function MissingWorkExample({
+  refused = false,
+  part,
+  onPropose,
+}: {
+  refused?: boolean;
+  part?: keyof typeof examples;
+  onPropose?: () => void;
+}) {
   const { property, title, type } = examples[part ?? 'variant'];
   const locale = getLocale();
   const { creation, relations } = useMemo(() => {
@@ -43,8 +57,15 @@ function MissingWorkExample({ refused = false, part }: { refused?: boolean; part
     read.related = {};
     const relations = relationFixture('empty', locale, read);
     relations.setActions(['subject.propose']);
+    if (onPropose) {
+      const propose = relations.transport.propose;
+      relations.transport.propose = (input) => {
+        onPropose();
+        return propose(input);
+      };
+    }
     return { creation: catalogueIntakeFixture('ready', locale, false, refused ? 'gate' : undefined), relations };
-  }, [locale, refused, type, title]);
+  }, [locale, refused, type, title, onPropose]);
   const [token, setToken] = useState<string>();
   const [returned, setReturned] = useState<RelatedWorkHandoff>();
   const path = subjectViewHref({ id: source.id, label: title }, locale, 'relation-edit');
@@ -83,7 +104,16 @@ function MissingWorkExample({ refused = false, part }: { refused?: boolean; part
               initialProperty={property}
               propertyIds={part ? [property] : undefined}
               transport={relations.transport}
-              search={async () => []}
+              search={async (query) =>
+                part === 'chapter' && existingChapter.title.toLowerCase().includes(query.toLowerCase())
+                  ? [
+                      {
+                        ...existingChapter,
+                        typeLabel: pickText(definitions.release.types['schema:Chapter'].labels, locale).text,
+                      },
+                    ]
+                  : []
+              }
               handoffReader={catalogueContributor}
               handoffReaderLive={live}
               {...(returned ? { relatedWorkHandoff: returned } : {})}
@@ -149,20 +179,21 @@ async function createAndReturn(
   await userEvent.keyboard('{Enter}');
   const choose = await page.findByRole('button', { name: m.relation_use_created_work() });
   await waitFor(() => expect(choose).toHaveFocus());
-  await expect(page.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+  const chapter = identity === 'schema:Chapter';
+  const preview = page.getByRole('button', { name: chapter ? m.chapter_preview() : m.relation_propose() });
+  await expect(preview).toBeDisabled();
   await userEvent.keyboard('{Enter}');
-  const propose = page.getByRole('button', { name: m.relation_propose() });
-  propose.focus();
+  preview.focus();
   await userEvent.keyboard('{Enter}');
   const question = await page.findByRole('group', {
-    name: m.candidate_confirm_title({ action: m.relation_propose() }),
+    name: m.candidate_confirm_title({ action: chapter ? m.correction_submit() : m.relation_propose() }),
   });
   await expect(within(question).getByRole('link', { name: title })).toBeVisible();
   return question;
 }
 
-async function submitProposal(page: ReturnType<typeof within>, question: HTMLElement) {
-  await userEvent.click(within(question).getByRole('button', { name: m.relation_propose() }));
+async function submitProposal(page: ReturnType<typeof within>, question: HTMLElement, action = m.relation_propose()) {
+  await userEvent.click(within(question).getByRole('button', { name: action }));
   await expect(await page.findByText(m.relation_proposed())).toBeVisible();
   await expect(page.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
 }
@@ -200,10 +231,58 @@ function addPart(part: 'chapter' | 'track'): StoryObj<typeof meta> {
           name: chapter ? 'The Night Train · Illustrated edition' : 'Harbour sessions',
         }),
       ).toBeVisible();
-      await submitProposal(page, question);
+      await submitProposal(page, question, chapter ? m.correction_submit() : m.relation_propose());
     },
   };
 }
+
+export const ChoosePrintChapter: StoryObj<typeof meta> = {
+  args: { part: 'chapter', onPropose: fn() },
+  tags: ['interaction'],
+  play: async ({ canvasElement, args }) => {
+    const page = within(canvasElement);
+    const preview = await page.findByRole('button', { name: m.chapter_preview() });
+    await expect(preview).toBeDisabled();
+    await expect(preview).toHaveAccessibleDescription(m.chapter_find_or_create());
+    const label = pickText(definitions.release.properties['rezics:chapter'].labels, getLocale()).text;
+    const picker = page.getByRole('combobox', { name: label });
+    await userEvent.type(picker, 'River');
+    const option = await page.findByRole('option', { name: /The River Crossing/ });
+    await userEvent.click(option);
+    const position = page.getByRole('textbox', { name: m.catalogue_part_position() });
+    await userEvent.type(position, '3');
+    await expect(preview).toHaveAccessibleDescription(m.chapter_cite());
+    await expect(preview).toBeDisabled();
+    await userEvent.click(page.getByRole('button', { name: m.chapter_view_relations() }));
+    const comparison = await page.findByRole('region', { name: m.chapter_relations() });
+    await expect(comparison).toHaveTextContent(existingChapter.title);
+    await userEvent.click(within(comparison).getByRole('button', { name: m.rw_relations_back_draft() }));
+    await userEvent.click(page.getByText(m.relation_citation(), { selector: 'summary' }));
+    const citation = page.getByRole('textbox', { name: m.relation_citation() });
+    await userEvent.type(citation, reference);
+    await expect(preview).toHaveAccessibleDescription(m.chapter_attach_url({ action: m.relation_add_citation() }));
+    await expect(preview).toBeDisabled();
+    await userEvent.clear(citation);
+    await userEvent.click(page.getByRole('checkbox', { name: m.catalogue_part_cite_contents() }));
+    const locator = page.getByRole('textbox', { name: m.work_parts_locator() });
+    await userEvent.clear(locator);
+    await expect(preview).toHaveAccessibleDescription(m.chapter_complete_locator());
+    await expect(preview).toBeDisabled();
+    await userEvent.type(locator, 'p. vi');
+    await expect(preview).toBeEnabled();
+    await userEvent.click(preview);
+    const question = await page.findByRole('group', {
+      name: m.candidate_confirm_title({ action: m.correction_submit() }),
+    });
+    await expect(within(question).getByRole('link', { name: existingChapter.title })).toBeVisible();
+    await expect(question).toHaveTextContent('p. vi');
+    await userEvent.click(within(question).getByRole('button', { name: m.candidate_cancel() }));
+    await expect(position).toHaveValue('3');
+    await expect(picker).toHaveValue(existingChapter.title);
+    await expect(preview).toBeEnabled();
+    await expect(args.onPropose).not.toHaveBeenCalled();
+  },
+};
 
 export const AddPrintChapter = addPart('chapter');
 export const AddTrackWithoutAudio = addPart('track');

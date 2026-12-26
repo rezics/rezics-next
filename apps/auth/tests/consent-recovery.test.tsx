@@ -131,7 +131,7 @@ test('mounted history survives loss of current review, replacement, new acknowle
   expect(host.textContent).toContain(unknown);
   expect(document.activeElement?.getAttribute('aria-label')).toBe('Review permissions');
   await click('Approve');
-  await click('Hide this explanation');
+  await click('Hide earlier notice');
   historyVisible = false;
   expect(button('Approve').disabled).toBe(true);
   expect(host.textContent).not.toContain(unknown);

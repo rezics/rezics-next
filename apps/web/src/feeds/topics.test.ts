@@ -64,7 +64,11 @@ test('a selected tab must retain both exact predicates after the fixed list rest
 });
 
 function windowFor(plan: Topic, ...ids: string[]) {
-  const page: TopicPage = { state: 'ready', books: ids.map((id) => ({ id, title: id, summary: null })), next: null };
+  const page = {
+    state: 'ready',
+    books: ids.map((id) => ({ id, title: id, summary: null })),
+    next: null,
+  } satisfies TopicPage;
   return { plan, page };
 }
 
@@ -81,7 +85,15 @@ test('overlapping parents stay selectable with their own works instead of leavin
     (plan) => plan === a,
   );
   expect(fixed.map(([first]) => first!.books.map(({ id }) => id))).toEqual([['a'], [], ['b']]);
-  expect(fixed[1]![0]!.repeated).toBe(true);
+  expect(fixed.map(([first]) => first!.shared.map(({ id }) => id))).toEqual([[], ['a'], ['a']]);
+  const second = windowFor(b!, 'b');
+  const other = windowFor(pair!, 'c');
+  second.page.books[0]!.title = other.page.books[0]!.title = 'The same title';
+  const pins = topicShelves([windowFor(a!, 'a', 'b'), second, other], (plan) => plan !== pair);
+  expect(pins[1]![0]!.shared).toEqual(second.page.books);
+  expect(pins[1]![0]!.books).toEqual([]);
+  expect(pins[2]![0]!.shared).toEqual([]);
+  expect(pins[2]![0]!.books).toEqual(other.page.books);
 });
 
 test('a temporary swap cannot widen a Zone or resurrect a hidden topic', () => {

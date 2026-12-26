@@ -7,6 +7,7 @@ import {
   fieldnotesCurrent,
   fieldnotesCursor,
   fieldnotesFile,
+  fileActivity,
   fieldnotesExternalLinks,
   fieldnotesWebsite,
   fieldnotesLastParagraph,
@@ -31,6 +32,7 @@ function SoftwareShowcase({
   current = 'available',
   view = 'overview',
   release = false,
+  fileChoices = false,
   pagedHistory = false,
   longAbout = false,
   presentation = false,
@@ -41,6 +43,7 @@ function SoftwareShowcase({
   current?: 'available' | 'withheld' | 'unavailable';
   view?: 'overview' | 'gallery' | 'credits' | 'releases';
   release?: boolean;
+  fileChoices?: boolean;
   pagedHistory?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
@@ -52,12 +55,13 @@ function SoftwareShowcase({
     () =>
       prepareSoftwareShowcase({
         artworkRetry,
+        fileChoices,
         longAbout,
         pagedHistory,
         current,
         ...(member ? { suitability: 'show' } : {}),
       }),
-    [artworkRetry, longAbout, pagedHistory, current, member],
+    [artworkRetry, fileChoices, longAbout, pagedHistory, current, member],
   );
   const target = { id: item.id, label };
   return (
@@ -143,6 +147,42 @@ export const Rich: Story = {
     }
     await expect(links.getAllByRole('link')).toHaveLength(4);
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth + 1);
+  },
+};
+
+export const BuildChoices: Story = {
+  args: { release: true, member: false, fileChoices: true },
+};
+
+export const WithdrawnBuild: Story = {
+  ...BuildChoices,
+  play: async (context) => {
+    await pageReady(context);
+    const files = within(
+      await waitFor(() => {
+        const section = slot(context, 'software-release-files');
+        expect(section).toBeInTheDocument();
+        return section;
+      }),
+    );
+    const compare = files.getByRole('button', { name: m.software_files_compare() });
+    expect(fileActivity.lists).toBe(0);
+    compare.focus();
+    await userEvent.keyboard('{Enter}');
+    const linux = await files.findByText('Linux x64 · glibc 2.34+');
+    expect(linux).toHaveAttribute('lang', 'und');
+    expect(fileActivity.lists).toBe(1);
+    expect(fileActivity.reads).toEqual([]);
+    fileActivity.withdrawn = true;
+    const buttons = files.getAllByRole('button', { name: new RegExp(m.catalogue_file_technical()) });
+    await userEvent.click(buttons[1]!);
+    await files.findByText(m.software_file_unavailable());
+    expect(files.queryByText(/Apple silicon/)).toBeNull();
+    expect(files.getAllByRole('link', { name: /Fieldnotes-2.4.0-desktop/ })).toHaveLength(1);
+    await userEvent.click(buttons[0]!);
+    await files.findByText('application/zip');
+    expect(fileActivity.reads).toHaveLength(2);
+    expect(fileActivity.reads[1]).toBe(fieldnotesFile.id);
   },
 };
 

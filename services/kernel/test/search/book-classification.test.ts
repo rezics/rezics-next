@@ -1,11 +1,20 @@
 import { expect, test } from 'bun:test';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { jsonParameter } from '../../src/database/json.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import readPairs from '../../src/search/book-classification-pairs.sql';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { relationSource } from '../../src/semantic/search-relations.ts';
 import { bookClassificationSource, disclosedBookLink } from '../../src/search/book-classification.ts';
+import { advanceConceptBrowse, startConceptBrowse } from '../../src/search/concept-browse.ts';
+import {
+  matchNativeConceptStatements,
+  type ConceptStatementRequest,
+} from '../../src/search/concept-browse-statements.ts';
+import { createConceptBrowseStore } from '../../src/search/concept-browse-store.ts';
+import { createScopePreparationStore } from '../../src/search/scope-preparation-store.ts';
 import { zoneWork } from '../../src/zones/membership.ts';
 import { resourceFixture } from '../zones/resource-fixture.ts';
 
@@ -59,6 +68,70 @@ test('Reylo binds the exact target seek and the batch limit independently', asyn
     expect(await read(2, 1)).toHaveLength(1);
     // An exhausted lateral range still returns its readiness row.
     expect((await read(0, 2)).map((row) => row.candidate)).toEqual([null, null]);
+  } finally {
+    await fixture.close();
+  }
+}, 120_000);
+
+test('native browse counts foreign edges but only matches descendants in the requested scheme', async () => {
+  const fixture = await resourceFixture();
+  try {
+    await fixture.available();
+    const create = subjectCreator(fixture);
+    const themes = await create('skos:ConceptScheme', 'Almanac themes');
+    const other = await create('skos:ConceptScheme', 'Other themes');
+    const root = await create('skos:Concept', 'Stargazing', {
+      'skos:inScheme': [statement('skos:inScheme', themes.id)],
+    });
+    const child = (scheme: string) =>
+      create('skos:Concept', 'Meteor showers', {
+        'skos:inScheme': [statement('skos:inScheme', scheme)],
+        'skos:broader': [statement('skos:broader', root.id)],
+      });
+    const inside = await child(themes.id);
+    const outside = await child(other.id);
+    const property = 'schema:keywords';
+    const book = await create('schema:Book', 'Glass Almanac', { [property]: [statement(property, inside.id)] });
+
+    const pool = fixture.db.pool;
+    const relations = relationSource(pool, new Uint8Array(32).fill(73));
+    const exact = { property, concept: root.id, scheme: themes.id };
+    const selection = { ...exact, includeChildren: true } as const;
+    const identity = { principal: 'anonymous', request: 'almanac' };
+    const wrongScheme = relations.conceptBrowse({ ...selection, scheme: other.id }, identity);
+    expect((await wrongScheme.observe()).status).toBe('rejected');
+    const source = relations.conceptBrowse(selection, identity);
+    const observed = await source.observe();
+    if (observed.status !== 'current') throw new Error(`Root membership was ${observed.status}`);
+
+    const id = randomBytes(32).toString('hex');
+    const prefix = `concept-${randomUUID().slice(0, 8)}-`;
+    const expiresAt = Date.now() + 60_000;
+    const leaseUntil = Date.now() + 30_000;
+    const reader = createConceptBrowseStore(pool, prefix, id, { expiresAt });
+    const initial = await startConceptBrowse(selection, observed.binding, reader);
+    if (!initial) throw new Error('Failed to seed the root');
+    const claim = await createScopePreparationStore(pool, prefix).claim(id, initial.retained.revision, leaseUntil);
+    if (!claim) throw new Error('Failed to claim the closure');
+    const writer = createConceptBrowseStore(pool, prefix, id, { expiresAt, leaseUntil });
+    const result = await advanceConceptBrowse(
+      source,
+      writer,
+      { ...initial, retained: { id, revision: claim.revision } },
+      { pages: 4, edges: 4, pageSize: 1 },
+    );
+    // Two full root pages, then an empty terminal seek for the root and its one admitted child.
+    expect(result).toMatchObject({ status: 'complete', pages: 4, edges: 2 });
+    if (result.status !== 'complete') throw new Error('Incomplete native closure');
+    expect(await reader.contains(result.state, outside.id)).toBe(false);
+    const partition = partitionOf(routeOf(book.id)!);
+    const match = (criterion: ConceptStatementRequest['selection']) =>
+      matchNativeConceptStatements(relations.readConceptStatements, source, reader, result.state, partition, {
+        subject: book.id,
+        selection: criterion,
+      });
+    expect(await match(exact)).toMatchObject({ status: 'current', match: false });
+    expect(await match(selection)).toMatchObject({ status: 'current', match: true });
   } finally {
     await fixture.close();
   }
