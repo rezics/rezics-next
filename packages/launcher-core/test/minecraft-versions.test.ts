@@ -1,12 +1,14 @@
 import { defaultFabricVersion, defaultMinecraftVersion } from '@rezics/launcher-contract';
-import { installVersionTask } from '@xmcl/installer';
+import { MinecraftFolder } from '@xmcl/core';
 import { afterEach, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Agent } from 'undici/index.js';
 import { createLauncher } from '../src/index.ts';
+import { MinecraftDownloads } from '../src/minecraft-downloads.ts';
 import { MinecraftVersions } from '../src/minecraft-versions.ts';
 
 const homes: string[] = [];
@@ -94,14 +96,17 @@ test('streams and verifies the Minecraft metadata and client through XMCL under 
     });
   }
 
+  const connection = new Agent();
   try {
     const metadata = metadataAt(server.url);
     const url = new URL(`v1/packages/${sha1(metadata)}/${id}.json`, server.url).href;
-    const version = await installVersionTask({ id, url }, home).startAndWait();
+    const downloads = new MinecraftDownloads(connection, new AbortController().signal);
+    const version = await downloads.version({ id, url }, new MinecraftFolder(home));
     expect(version.id).toBe(id);
     expect(await readFile(join(home, 'versions', id, `${id}.json`), 'utf8')).toBe(metadata);
     expect(await readFile(join(home, 'versions', id, `${id}.jar`), 'utf8')).toBe(client);
   } finally {
+    await connection.close();
     await server.stop(true);
   }
 });

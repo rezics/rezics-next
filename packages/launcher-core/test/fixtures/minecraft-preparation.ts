@@ -21,11 +21,12 @@ import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { setTimeout } from 'node:timers/promises';
-import { Agent, interceptors } from 'undici/index.js';
+import { Agent } from 'undici/index.js';
 import { ZipFile } from 'yazl';
 import { LaunchFailure } from '../../src/launch-issues.ts';
 import { Minecraft } from '../../src/minecraft.ts';
 import { MinecraftAuth } from '../../src/minecraft-auth.ts';
+import { MinecraftDownloads } from '../../src/minecraft-downloads.ts';
 import type { MinecraftInstallation } from '../../src/minecraft-launch-metadata.ts';
 import { installMinecraftLibraries } from '../../src/minecraft-libraries.ts';
 import type { ForgeSelection } from '../../src/minecraft-versions.ts';
@@ -43,11 +44,13 @@ async function archive(entries: Record<string, string | Buffer>) {
   return buffer(zip.outputStream as NodeJS.ReadableStream);
 }
 
+delete process.env.REZICS_MINECRAFT_MIRROR;
 const root = process.argv[2];
 assert(root);
 const entered = Promise.withResolvers<void>();
 const disconnected = Promise.withResolvers<void>();
 const routes = new Map<string, string | Buffer>();
+const redirects = new Map<string, string>();
 const requests: string[] = [];
 let stall = false;
 const server = createServer((request, response) => {
@@ -55,6 +58,11 @@ const server = createServer((request, response) => {
   if (pathname === '/assets.json') {
     requests.push(pathname);
     response.writeHead(302, { location: '/resources/assets.json' }).end();
+    return;
+  }
+  const location = redirects.get(pathname);
+  if (location) {
+    response.writeHead(302, { location }).end();
     return;
   }
   const contents = routes.get(pathname);
@@ -410,18 +418,20 @@ try {
   const folder = new MinecraftFolder(gameResources);
   const coordinate = 'dev/rezics/retry/1.0/retry-1.0.jar';
   const fallbackLibrary = 'verified library content';
-  const destinations = [
-    ['https://libraries.minecraft.net', `/${coordinate}`],
-    ['https://repo.maven.apache.org', `/maven2/${coordinate}`],
-    ['https://repo1.maven.org', `/maven2/${coordinate}`],
-  ] as const;
+  const official = `https://libraries.minecraft.net/${coordinate}`;
+  const central = `https://repo.maven.apache.org/maven2/${coordinate}`;
+  const backup = `https://repo1.maven.org/maven2/${coordinate}`;
+  const bmclapi = 'https://bmclapi2.bangbang93.com';
+  const maven = `${bmclapi}/maven/${coordinate}`;
+  const libraries = `${bmclapi}/libraries/${coordinate}`;
+  const cernet = `https://mirrors.cernet.edu.cn/bmclapi/${coordinate}`;
   const fallbackBatch = Version.resolveLibraries([
     {
       name: 'dev.rezics:retry:1.0',
       downloads: {
         artifact: {
           path: coordinate,
-          url: destinations[0].join(''),
+          url: official,
           sha1: hash(fallbackLibrary),
           size: fallbackLibrary.length,
         },
@@ -429,37 +439,84 @@ try {
     },
   ]);
   const repositories = new Agent();
-  const attempts: number[] = [];
-  const dispatcher = repositories.compose(
-    interceptors.redirect({ maxRedirections: 5 }),
-    (dispatch) => (options, handler) => {
-      const index = destinations.findIndex(
-        ([origin, path]) => origin === String(options.origin) && path === options.path,
-      );
-      assert.notEqual(index, -1, 'Unexpected library repository');
-      attempts.push(index);
-      return dispatch({ ...options, origin: serverUrl.origin, path: `/repository-${index}${options.path}` }, handler);
-    },
-  ) as unknown as Parameters<typeof installMinecraftLibraries>[2];
-  const backupPath = `/repository-2${destinations[2][1]}`;
-  const centralPath = `/repository-1${destinations[1][1]}`;
+  const attempts: string[] = [];
+  const connection = repositories.compose((dispatch) => (options, handler) => {
+    const address = String(options.origin) + options.path;
+    attempts.push(address);
+    return dispatch({ ...options, origin: serverUrl.origin, path: '/' + address }, handler);
+  });
   const damaged = `${fallbackLibrary} plus leftover bytes`;
   const fallbackDestination = folder.getLibraryByPath(coordinate);
   const signal = new AbortController().signal;
   try {
-    routes.set(centralPath, damaged);
-    routes.set(backupPath, fallbackLibrary);
-    await installMinecraftLibraries(fallbackBatch, folder, dispatcher, signal);
+    const defaults = new MinecraftDownloads(connection, signal);
+    routes.set('/' + central, damaged);
+    routes.set('/' + backup, fallbackLibrary);
+    await installMinecraftLibraries(fallbackBatch, folder, defaults);
     assert.equal(await readFile(fallbackDestination, 'utf8'), fallbackLibrary);
-    assert.deepEqual(attempts.splice(0), [0, 1, 2]);
+    assert.deepEqual(attempts.splice(0), [official, central, backup]);
 
     await writeFile(fallbackDestination, 'preserved prior content');
-    routes.delete(backupPath);
-    await assert.rejects(installMinecraftLibraries(fallbackBatch, folder, dispatcher, signal), /published checksum/);
-    assert.deepEqual(attempts, [0, 1, 2]);
+    routes.delete('/' + backup);
+    await assert.rejects(installMinecraftLibraries(fallbackBatch, folder, defaults), /published checksum/);
+    assert.deepEqual(attempts.splice(0), [official, central, backup]);
     assert.equal(await readFile(fallbackDestination, 'utf8'), 'preserved prior content');
     assert.deepEqual(await readdir(dirname(fallbackDestination)), ['retry-1.0.jar']);
+
+    process.env.REZICS_MINECRAFT_MIRROR = 'bmclapi';
+    const mirrored = new MinecraftDownloads(connection, signal);
+    routes.set('/' + official, fallbackLibrary);
+    routes.set('/' + maven, damaged);
+    redirects.set('/' + libraries, 'https://127.0.0.1/download/' + hash(fallbackLibrary));
+    await installMinecraftLibraries(fallbackBatch, folder, mirrored);
+    assert.deepEqual(attempts.splice(0), [maven, libraries, official]);
+    assert.equal(await readFile(fallbackDestination, 'utf8'), fallbackLibrary);
+
+    await rm(fallbackDestination);
+    redirects.set('/' + maven, cernet);
+    routes.set('/' + cernet, fallbackLibrary);
+    await installMinecraftLibraries(fallbackBatch, folder, mirrored);
+    await installMinecraftLibraries(fallbackBatch, folder, mirrored);
+    assert.deepEqual(attempts.splice(0), [maven, cernet]);
+    assert.equal(await readFile(fallbackDestination, 'utf8'), fallbackLibrary);
+
+    const signed = official + '?key=fixture';
+    const unrelated = 'https://libraries.minecraft.net.example.invalid/' + coordinate;
+    for (const url of [signed, unrelated]) {
+      routes.set('/' + url, fallbackLibrary);
+      await rm(fallbackDestination);
+      await mirrored.install({ url, sha1: hash(fallbackLibrary) }, fallbackDestination);
+    }
+    assert.deepEqual(attempts.splice(0), [signed, unrelated]);
+
+    const clientPath = `/v1/objects/${hash(client)}/client.jar`;
+    const clientUrl = 'https://piston-data.mojang.com' + clientPath;
+    const descriptor = JSON.stringify({
+      ...metadata,
+      id: '1.20.2',
+      downloads: { client: { ...metadata.downloads.client, url: clientUrl } },
+    });
+    const descriptorUrl = `https://piston-meta.mojang.com/v1/packages/${hash(descriptor)}/1.20.2.json`;
+    routes.set('/' + descriptorUrl, descriptor);
+    routes.set('/' + bmclapi + clientPath, 'x'.repeat(client.length));
+    routes.set('/' + clientUrl, client);
+    await mirrored.version({ id: '1.20.2', url: descriptorUrl }, folder);
+    assert.deepEqual(attempts.splice(0), [descriptorUrl, bmclapi + clientPath, clientUrl]);
+    assert.equal(await readFile(folder.getVersionJar('1.20.2'), 'utf8'), client);
+
+    const receipt = join(gameResources, 'mirror-receipts', 'fixture.json');
+    await mirrored.saveReceipts(gameResources, 'fixture', '1.20.2');
+    assert.deepEqual(await readJson(receipt), {
+      profile: 'bmclapi',
+      version: '1.20.2',
+      transfers: [
+        { officialUrl: official, requestedUrl: official, source: 'official', sha1: hash(fallbackLibrary) },
+        { officialUrl: official, requestedUrl: maven, source: 'bmclapi', sha1: hash(fallbackLibrary) },
+        { officialUrl: clientUrl, requestedUrl: clientUrl, source: 'official', sha1: hash(client) },
+      ],
+    });
   } finally {
+    delete process.env.REZICS_MINECRAFT_MIRROR;
     await repositories.close();
   }
 
