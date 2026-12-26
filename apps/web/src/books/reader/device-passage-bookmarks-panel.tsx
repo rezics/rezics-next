@@ -1,3 +1,4 @@
+import { BookmarkPassage, usePassageDraft } from './passage-bookmark-draft';
 import { PassageBookmarkRow } from './passage-bookmark-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MonitorSmartphone } from 'lucide-react';
@@ -44,9 +45,9 @@ export function DevicePassageBookmarks({
   reopen: (address: DevicePassageAddress) => void;
 }) {
   const [rows, setRows] = useState<DevicePassageBookmark[]>([]);
-  const [passage, setPassage] = useState('');
-  const [savedName, setSavedName] = useState('');
-  const [name, setName] = useState('');
+  const draft = usePassageDraft(position);
+  const { name, setName, reset } = draft;
+  const [savedId, setSavedId] = useState('');
   const [quotation, setQuotation] = useState('');
   const [matches, setMatches] = useState<QuotationMatch[]>([]);
   const [busy, setBusy] = useState(false);
@@ -59,10 +60,9 @@ export function DevicePassageBookmarks({
   const options = { locale };
 
   useLayoutEffect(() => {
-    setPassage('');
-    setSavedName('');
+    reset();
+    setSavedId('');
     setRows([]);
-    setName('');
     setQuotation('');
     setMatches([]);
     setBusy(false);
@@ -72,7 +72,7 @@ export function DevicePassageBookmarks({
       request.current = null;
       opening.current = null;
     };
-  }, [isCurrent, viewer]);
+  }, [isCurrent, viewer, reset]);
 
   async function reveal(address: DevicePassageAddress) {
     const state = await revealPassage(position, address, controls.current);
@@ -95,7 +95,7 @@ export function DevicePassageBookmarks({
       document.addEventListener('pointerdown', cancel, options);
       document.addEventListener('focusin', cancel, options);
     }
-    setSavedName('');
+    setSavedId('');
     setBusy(true);
     setFeedback(null);
     const current = () => !controller.signal.aborted && isCurrent() && request.current === controller;
@@ -124,7 +124,7 @@ export function DevicePassageBookmarks({
       else if (change?.kind === 'save') {
         const saved = result.rows.find((row) => sameDevicePassage(row.address, change.address));
         if (saved?.name !== change.name.trim()) return setFeedback('unconfirmed');
-        setSavedName(saved.name);
+        setSavedId(saved.id);
         setName('');
         setQuotation('');
         setMatches([]);
@@ -151,7 +151,7 @@ export function DevicePassageBookmarks({
       setFeedback(found.state === 'too-many' ? 'too-many' : found.matches.length ? null : 'missing');
       return;
     }
-    const captured = position.bookmark();
+    const captured = draft.target;
     if (!captured || !position.hasAnchor(captured)) {
       setFeedback('position');
       return;
@@ -232,7 +232,7 @@ export function DevicePassageBookmarks({
         onToggle={(event) => {
           if (event.target !== event.currentTarget) return;
 
-          setPassage(event.currentTarget.open ? position.passageText() : '');
+          draft.toggle(event.currentTarget.open);
           if (event.currentTarget.open) void access();
           else opening.current?.abort();
         }}
@@ -251,13 +251,9 @@ export function DevicePassageBookmarks({
       >
         <div aria-busy={busy} className="grid min-w-0 grid-cols-1 gap-2">
           <p className="text-sm text-muted-foreground">{m.rw_reader_device_scope({}, options)}</p>
-          {!quotation.trim() && passage && (
-            <bdi data-slot="bookmark-passage" className="border-s-2 ps-2 font-serif leading-snug">
-              {passage}
-            </bdi>
-          )}
+          {!quotation.trim() && <BookmarkPassage draft={draft} locale={locale} busy={busy} />}
           <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={save}>
-            <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
+            <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
               {m.book_reader_bookmarks_name({}, options)}
               <Input
                 readOnly={busy}
@@ -265,11 +261,11 @@ export function DevicePassageBookmarks({
                 maxLength={passageBookmarkNameLimit}
                 onChange={(event) => {
                   setName(event.target.value);
-                  setSavedName('');
+                  setSavedId('');
                 }}
               />
             </label>
-            <label className="grid min-w-0 flex-[1_1_10ch] gap-1 text-sm">
+            <label className="grid min-w-0 flex-[1_1_8rem] gap-1 text-sm">
               {m.book_reader_quotation_label({}, options)}
               <Input
                 readOnly={busy}
@@ -282,15 +278,15 @@ export function DevicePassageBookmarks({
                 }}
               />
             </label>
-            <Button type="submit" size="sm" className={bookmarkActionClassName} disabled={busy || !name.trim()}>
+            <Button
+              type="submit"
+              size="sm"
+              className={bookmarkActionClassName}
+              disabled={busy || !name.trim() || (!quotation.trim() && !draft.target)}
+            >
               {quotation.trim() ? m.book_reader_quotation_find({}, options) : m.book_reader_bookmarks_save({}, options)}
             </Button>
           </form>
-          {savedName && (
-            <p role="status" className="text-sm font-medium">
-              {m.book_reader_bookmark_saved({ name: savedName }, options)}
-            </p>
-          )}
           {matches.length ? (
             <ol className="min-w-0 list-decimal space-y-2 ps-5">
               {matches.map((match) => (
@@ -331,6 +327,7 @@ export function DevicePassageBookmarks({
               {rows.map(({ id, address, name }) => (
                 <PassageBookmarkRow
                   key={id}
+                  saved={savedId === id}
                   name={name}
                   locale={locale}
                   busy={busy}

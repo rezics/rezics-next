@@ -203,7 +203,7 @@ export const ResponsibilitiesContinuationFailure: Story = {
     ).toBeEnabled();
     await expect(responsibilities.queryByText(m.managed_current())).toBeNull();
     await expect(responsibilities.queryByText(m.managed_no_responsibilities())).toBeNull();
-    await expect(canvas.getByText(human.displayName)).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 4, name: human.displayName })).toBeVisible();
     await userEvent.click(
       responsibilities.getByRole('button', {
         name: `${m.settings_managed_start_first_page()} · ${m.managed_operated_title()}`,
@@ -227,7 +227,7 @@ export const ContinuationRetryAfter: Story = {
       ).toBeDisabled();
     }
     await expect(responsibilities.getByText(m.managed_current())).toBeVisible();
-    await expect(canvas.getByText(human.displayName)).toBeVisible();
+    await expect(canvas.getByRole('heading', { level: 4, name: human.displayName })).toBeVisible();
   },
 };
 
@@ -239,7 +239,7 @@ export const LongLocaleRecovery: Story = {
     await canvas.findByRole('alert');
     const card = canvasElement
       .querySelector<HTMLElement>('#settings-account-heading')!
-      .closest<HTMLElement>('[data-slot="card"]')!;
+      .closest<HTMLElement>('[data-slot="content-section"]')!;
     const members = within(canvas.getByRole('region', { name: m.managed_holders_title() }));
     for (const label of [m.settings_retry(), m.settings_managed_start_first_page()]) {
       const button = members.getByRole('button', { name: `${label} · ${m.managed_holders_title()}` });

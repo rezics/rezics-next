@@ -25,6 +25,19 @@ const open: Story['play'] = async ({ canvas, userEvent }) => {
 };
 
 export const Installed: Story = { beforeEach: withDesktop('mod-profiles'), play: open };
+export const SavedBeforeSwitching: Story = {
+  beforeEach: withDesktop('mod-profiles'),
+  play: async (context) => {
+    await open(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('button', { name: 'Import .r2z' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Collect packages' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Choose file for/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review profile' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save profile' }));
+    await canvas.findByRole('button', { name: 'Check files' });
+  },
+};
 export const ResumeFromTasks: Story = {
   beforeEach: withDesktop('mod-profiles', () => ({
     readTasks: async () => ({

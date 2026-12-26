@@ -1512,6 +1512,8 @@
       "publicEntries": [
         "apps/web/src/library/adapters/community-follow.tsx",
         "apps/web/src/library/application.tsx",
+        "apps/web/src/library/collection-add-review.tsx",
+        "apps/web/src/library/collection-choice.ts",
         "apps/web/src/library/collection-draft-navigation.tsx",
         "apps/web/src/library/hosted-checkpoint-books.tsx",
         "apps/web/src/library/private-lifetime.tsx",
@@ -1732,6 +1734,7 @@
       "owner": "accounts",
       "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**"],
       "publicEntries": [
+        "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
         "apps/web/src/accounts/resource-access/data.ts",
         "apps/web/src/accounts/resource-access/visits.ts",

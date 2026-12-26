@@ -26,6 +26,7 @@ import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
+import { editionReadingFragment } from './book-link';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -57,6 +58,7 @@ import type { DevicePassageAddress } from './device-passage-bookmarks';
 import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
+import type { HostedEstimates } from './native-api';
 import type { NativeHostedBookAdmissionSource } from './native-source';
 import { sameBookAddress, type BookChapterPage, type BookPage } from './source';
 import type { ChapterTurn } from './continuous-reading';
@@ -80,6 +82,22 @@ export {
 export { HostedBookReaderLink, HostedBookSubjectReaderLink } from './link';
 export type { HostedBookSearch } from './address';
 export type { HostedBookVisit } from './visit';
+
+function contentsEstimate({ chapterCount, characterCount, wordCount }: HostedEstimates, locale: Locale) {
+  const numbers = new Intl.NumberFormat(locale);
+  const plural = new Intl.PluralRules(locale);
+  const chapters =
+    plural.select(chapterCount) === 'one' ? m.studio_release_chapters_one : m.studio_release_chapters_other;
+  const label = chapters({ count: numbers.format(chapterCount) }, { locale });
+  if (wordCount !== undefined && (characterCount === undefined || ['en', 'fr', 'de', 'es'].includes(locale))) {
+    const words = plural.select(wordCount) === 'one' ? m.book_reader_words_one : m.book_reader_words_other;
+    return `${label} · ${words({ count: numbers.format(wordCount) }, { locale })}`;
+  }
+  if (characterCount === undefined) return label;
+  const characters =
+    plural.select(characterCount) === 'one' ? m.book_reader_characters_one : m.book_reader_characters_other;
+  return `${label} · ${characters({ count: numbers.format(characterCount) }, { locale })}`;
+}
 
 /** A single in-flight scroll crossing. No body in search, history, router data or retained outline. */
 function chapterCrossing() {
@@ -528,7 +546,9 @@ export function HostedBookVisitView({
   const workExitLabel =
     workReturn && /^\/[^/]+\/subjects\/[^/]+\/[^/]+\/editions(?:[?#]|$)/.test(workReturn)
       ? m.literary_edition_compare_change({}, options)
-      : m.publication_back({}, options);
+      : workReturn?.endsWith(editionReadingFragment)
+        ? m.book_reader_back_to_edition({}, options)
+        : m.publication_back({}, options);
   const linkClass =
     'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
@@ -937,6 +957,7 @@ export function HostedBookVisitView({
         }
         address={visit.address}
         publicationActions={publicationActions}
+        contentsNote={visit.estimates && contentsEstimate(visit.estimates, locale)}
         interactiveReading={
           visit.narrataPlayHref ? { href: visit.narrataPlayHref, label: narrataPlayLabel(locale) } : undefined
         }

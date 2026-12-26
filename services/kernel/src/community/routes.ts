@@ -794,6 +794,7 @@ function subjectCommunityRealmList() {
           {
             id,
             title: t.String(),
+            address: t.Optional(t.String()),
             official: t.Boolean(),
             includeInFeed: t.Boolean(),
           },

@@ -131,7 +131,8 @@ test('A Zone owner configures saves previews publishes and resolves conflicts th
   });
   session.edit(changed);
   await session.preview('');
-  await session.publish('public');
+  session.selectVisibility('public');
+  await session.publish();
   expect(fixture.calls.filter((call) => /:readPage|:publish/.test(call.url))).toHaveLength(0);
   const revision = fixture.current().zone.revision;
   await session.save();
@@ -151,7 +152,8 @@ test('A Zone owner configures saves previews publishes and resolves conflicts th
     kind: 'ready',
     value: { document: changed.configuration.pages[1]!.document },
   });
-  await session.publish('unlisted');
+  session.selectVisibility('unlisted');
+  await session.publish();
   const publication = fixture.calls.find((call) => call.url.endsWith(':publish'))!;
   expect(await publication.json()).toEqual({ visibility: 'unlisted' });
   expect(publication.headers.get('if-match')).toBe('"900719925474099312346"');
@@ -191,6 +193,115 @@ test('A Zone owner configures saves previews publishes and resolves conflicts th
   expect(session.dirty()).toBe(false);
 });
 
+function editHome(session: ZoneEditorSession) {
+  const local = draft(session);
+  local.configuration.pages[0]!.document.content = [
+    { type: 'Text', props: { id: 'notes', text: 'Notes for a smaller audience' } },
+  ];
+  session.edit(local);
+  return local;
+}
+
+for (const [from, to] of [
+  ['public', 'unlisted'],
+  ['unlisted', 'private'],
+] as const) {
+  test(`narrowing a dirty Zone from ${from} to ${to} changes only visibility until a separate save`, async () => {
+    const fixture = zoneEditorFixture(from);
+    const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+    const original = fixture.current();
+    const local = editHome(session);
+    session.selectVisibility(to);
+    await session.save();
+    expect(fixture.calls).toHaveLength(0);
+
+    await session.publish();
+    const publication = fixture.calls.find((call) => call.url.endsWith(':publish'))!;
+    expect(await publication.json()).toEqual({ visibility: to });
+    const published = fixture.current();
+    expect(published.zone.visibility).toBe(to);
+    expect(published.configuration).toEqual(original.configuration);
+    expect(session.snapshot().saved).toEqual(published);
+    expect(session.dirty()).toBe(true);
+
+    await session.save();
+    const puts = fixture.calls.filter((call) => call.method === 'PUT');
+    expect(puts).toHaveLength(1);
+    expect(puts[0]!.headers.get('if-match')).toBe(`"${published.zone.revision}"`);
+    expect(await puts[0]!.json()).toEqual(local);
+    expect(fixture.current().configuration).toEqual(local.configuration);
+  });
+}
+
+test('a lost publish response requires reapplying the draft against the confirmed private revision', async () => {
+  const fixture = zoneEditorFixture('public');
+  const mutate = fixture.transport.mutate;
+  fixture.transport.mutate = async (input) => {
+    const result = await mutate(input);
+    if (input.operation === 'publish' && result.kind === 'ready') throw new Error('Lost response');
+    return result;
+  };
+  const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+  const local = editHome(session);
+  session.selectVisibility('private');
+  await session.publish();
+  const confirmed = fixture.current();
+  expect(confirmed.zone.visibility).toBe('private');
+  expect(session.snapshot().conflict?.resource).toMatchObject({ kind: 'ready', value: confirmed });
+  await session.save();
+  await session.publish();
+  session.resolve('reapply');
+  expect(fixture.calls.filter((call) => call.url.endsWith(':publish'))).toHaveLength(1);
+  expect(fixture.calls.some((call) => call.method === 'PUT')).toBe(false);
+  expect(session.snapshot().saved).toEqual(confirmed);
+  expect(session.snapshot().draft).toEqual(local);
+  await session.save();
+  expect(fixture.current().configuration).toEqual(local.configuration);
+});
+
+test('a failed visibility change keeps its retry key until the choice changes and survives reapply', async () => {
+  const fixture = zoneEditorFixture('public');
+  const session = new ZoneEditorSession(fixture.transport, fixture.initial);
+  const local = editHome(session);
+  fixture.mode.mutationStatus = 503;
+  fixture.mode.readStatus = 503;
+  session.selectVisibility('private');
+  await session.publish();
+  // The response and the check of the saved audience are both missing.
+  session.selectVisibility('public');
+  await session.save();
+  await session.publish();
+  expect(fixture.calls.filter((call) => call.url.endsWith(':publish'))).toHaveLength(1);
+  fixture.mode.readStatus = 200;
+  await session.refresh();
+  await session.publish();
+  session.selectVisibility('unlisted');
+  await session.publish();
+  const publications = fixture.calls.filter((call) => call.url.endsWith(':publish'));
+  expect(await Promise.all(publications.map((call) => call.json()))).toEqual([
+    { visibility: 'private' },
+    { visibility: 'private' },
+    { visibility: 'unlisted' },
+  ]);
+  const keys = publications.map((call) => call.headers.get('idempotency-key'));
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[0]);
+
+  fixture.mode.mutationStatus = 0;
+  fixture.mode.publish = false;
+  fixture.externalChange();
+  await session.refresh();
+  session.resolve('reapply');
+  await session.publish();
+  await session.save();
+  expect(fixture.calls.filter((call) => call.url.endsWith(':publish'))).toHaveLength(3);
+  expect(fixture.calls.some((call) => call.method === 'PUT')).toBe(false);
+
+  session.selectVisibility('public');
+  await session.save();
+  expect(fixture.current()).toMatchObject({ zone: { visibility: 'public' }, configuration: local.configuration });
+});
+
 test('errors retain drafts; identical retries retain a key while changed bodies get a new key and current grants control writes', async () => {
   const fixture = zoneEditorFixture();
   const session = new ZoneEditorSession(fixture.transport, fixture.initial);
@@ -210,12 +321,9 @@ test('errors retain drafts; identical retries retain a key while changed bodies 
   puts = fixture.calls.filter((call) => call.method === 'PUT');
   expect(puts[2]!.headers.get('idempotency-key')).not.toBe(puts[0]!.headers.get('idempotency-key'));
   fixture.mode.configure = false;
-  fixture.mode.publish = false;
   await session.refresh();
-  session.resolve('reapply');
   const before = fixture.calls.length;
   await session.save();
-  await session.publish('public');
   expect(fixture.calls).toHaveLength(before);
   expect(session.snapshot().draft).toEqual(revised);
 });
@@ -307,6 +415,7 @@ test('an unsupported current-action resource shows the actual API failure and ca
   expect(html).toContain('invalid_request');
   const writes = fixture.calls.filter((call) => call.method === 'PUT' || call.url.endsWith(':publish')).length;
   await session.save();
-  await session.publish('public');
+  session.selectVisibility('public');
+  await session.publish();
   expect(fixture.calls.filter((call) => call.method === 'PUT' || call.url.endsWith(':publish'))).toHaveLength(writes);
 });

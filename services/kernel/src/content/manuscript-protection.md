@@ -90,6 +90,25 @@ continuation across a lost reply and title disposal must finish before advancing
 participant checks for documents still awaiting account disposition before acknowledgement. Partial indexes exclude
 completed documents and revision payloads.
 
+### Title contributors
+
+Before editing, a contributor reserves one Book locator on the contributor's home. The Book records just
+the visited partition for inverse cleanup. Repeated reservations converge on the same keys. Each edit
+rechecks Access after reservation. A reservation alone conveys no access and can cover an abandoned edit.
+A new copy holds the contributor through commit. A terminal contributor immediately loses the private
+title from disclosure, including history, before cleanup reaches the Book.
+
+After the author's own documents, the manuscript step visits each located Book and clears at most 25
+copies per transaction. It keeps the title of the currently published, unrestricted opening without the
+contributor ID. Private copies become empty titles. The author's text, licence and references survive.
+An old save cannot restore the missing title. Withdrawal can still clear the public selection. The final
+Content proof requires an empty contributor locator set. A terminal Book removes the editor role and
+disposes its locators after payload cleanup. Missing placement evidence leaves the work pending.
+
+[Membership and assignment regression](../../test/content/manuscript-title.test.ts) and
+[contributor erasure regression](../../test/content/manuscript-title-erasure.test.ts) cover independent
+revocation and copied private titles.
+
 [Focused regression cases](../../test/content/manuscript-protection.test.ts) cover foreign and stale requests,
 exact report membership, delayed projection, private restoration, withdrawal, forged work, bounded recovery
 and isolation across documents, Books and accounts.

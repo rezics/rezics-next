@@ -402,17 +402,30 @@ export const BookClub: StoryObj<typeof meta> = {
     const name = editor.getByRole('textbox', { name: m.library_label_name() });
     await userEvent.clear(name);
     await userEvent.type(name, 'Book club');
-    for (const group of [m.feeds_sources(), m.feeds_choose_members()]) {
-      if (group === m.feeds_choose_members()) await userEvent.click(editor.getByText(group, { selector: 'summary' }));
-      const fieldset = within(editor.getByRole('group', { name: group }));
-      await userEvent.click(fieldset.getByRole('checkbox', { name: m.feeds_authors() }));
-    }
+    const sources = within(editor.getByRole('group', { name: m.feeds_sources() }));
+    const authors = sources.getByRole('checkbox', { name: m.feeds_authors() });
+    await userEvent.click(authors);
+    await chooseSelectOptionByName(
+      sources.getByRole('combobox', { name: m.feeds_source_origin({ source: m.feeds_authors() }) }),
+      m.library_following_kind_collection(),
+    );
     await chooseSelectOptionByName(
       editor.getByRole('combobox', { name: m.library_collections_heading() }),
       'Writers group',
     );
+    await userEvent.click(authors);
+    await userEvent.click(authors);
+    await expect(
+      sources.getByRole('combobox', { name: m.feeds_source_origin({ source: m.feeds_books() }) }),
+    ).toHaveTextContent(m.library_following_heading());
+    await editor.findByRole('link', { name: /Writers group/ });
     await userEvent.click(editor.getByRole('button', { name: m.library_copy_save() }));
     await main.findByRole('heading', { name: 'Book club', level: 1 });
+    const reopen = main.getByRole('button', { name: m.library_collection_edit() });
+    await userEvent.click(reopen);
+    await body.findByRole('dialog', { name: m.feeds_edit() });
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(reopen).toHaveFocus());
     expect(readingPageFixture()?.current().sidebar?.feeds).toMatchObject([
       { title: 'Book club', pinned: true, collectionId, collectionSources: ['authors'], sources: ['books', 'authors'] },
     ]);

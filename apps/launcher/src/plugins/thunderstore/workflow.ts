@@ -34,7 +34,7 @@ type State = {
   choices?: { key: string; roots: string[] } | undefined;
   pending: string;
   error: string;
-  message: string;
+  message: string | { confirmedRevision: string | null };
 };
 const initial: State = { selected: '', draft: null, review: null, play: null, pending: '', error: '', message: '' };
 

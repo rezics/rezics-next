@@ -3,8 +3,14 @@ import { ResourceDetailsDialog } from '../../resource-details';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { Check, Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
+
+export type CheckpointDestination = {
+  kind: 'heading' | 'relative' | 'publication' | 'body';
+  cue: string;
+};
 
 export type HostedBookCheckpointControlsProps = {
   locale: Locale;
@@ -21,7 +27,7 @@ export type HostedBookCheckpointControlsProps = {
     description?: string;
     details?: ReactNode;
     reveal?: (keyboard: boolean) => boolean;
-    sameChapter?: boolean;
+    destination: CheckpointDestination | null;
   } | null;
   navigate?: ((href: string, keyboard: boolean) => void) | undefined;
   publicContentsHref?: string | undefined;
@@ -69,6 +75,9 @@ export function HostedBookCheckpointControls({
   recoverCurrent,
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
+  const destination = chapter && resume?.destination;
+  const jump = destination && destination.kind !== 'body';
+  const resumeLabel = jump ? m.book_reader_checkpoint_go({}, options) : m.book_reader_checkpoint_resume({}, options);
   const confirmed = chapter && passageSaved && !withheld;
   const quiet =
     chapter &&
@@ -139,7 +148,7 @@ export function HostedBookCheckpointControls({
         !!(busy || replacement || originalAction || inspecting || replay || recoverCurrent || positionReview)
       }
       aria-labelledby={`${resultId}-heading`}
-      className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1"
+      className={cn('flex min-w-0 max-w-full flex-wrap items-center', destination ? 'sm:gap-x-1' : 'gap-x-1')}
     >
       <h2 id={`${resultId}-heading`} className="sr-only">
         {m.book_reader_checkpoint_title({}, options)}
@@ -151,7 +160,11 @@ export function HostedBookCheckpointControls({
             size="sm"
             variant={chapter ? 'ghost' : 'outline'}
             title={m.book_reader_checkpoint_save({}, options)}
-            className={`${control} min-w-11 gap-1 px-2`}
+            className={cn(
+              control,
+              'min-w-11 gap-1 px-2',
+              destination && 'max-[480px]:max-w-20 max-[480px]:px-1 max-[480px]:text-center max-[480px]:text-xs',
+            )}
             disabled={blocked}
             onClick={activate(save)}
           >
@@ -212,27 +225,42 @@ export function HostedBookCheckpointControls({
           <a
             href={resume.href}
             data-slot="checkpoint-resume"
+            aria-label={resumeLabel}
             aria-description={resume.description ?? resume.title}
             title={
-              chapter
-                ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.description ?? resume.title}`
-                : (resume.description ?? resume.title)
+              chapter ? `${resumeLabel} · ${resume.description ?? resume.title}` : (resume.description ?? resume.title)
             }
-            className={buttonVariants({
-              size: 'sm',
-              variant: chapter ? 'ghost' : 'outline',
-              className: chapter ? `${control} min-w-11 gap-2 px-2` : control,
-            })}
+            className={cn(
+              buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline' }),
+              control,
+              chapter && 'min-w-11 gap-2 px-2',
+              destination && 'max-[480px]:px-0',
+            )}
             onClick={follow(resume.href, resume.reveal)}
           >
-            {chapter && <BookMarked aria-hidden="true" className="size-[1.125rem] shrink-0" />}
-            <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>
-              {m.book_reader_checkpoint_resume({}, options)}
-            </span>
-            {chapter && !resume.sameChapter && (
-              <bdi aria-hidden="true" className="hidden max-w-[10rem] truncate text-xs text-muted-foreground xl:block">
-                {resume.title}
-              </bdi>
+            {chapter && (
+              <BookMarked
+                aria-hidden="true"
+                className={cn('size-[1.125rem] shrink-0', destination && 'hidden md:block')}
+              />
+            )}
+            {destination ? (
+              <span className="grid min-w-0 max-w-20 text-center text-xs text-foreground min-[390px]:max-w-28 md:max-w-56 md:text-start">
+                <span className="min-[390px]:hidden">
+                  {jump ? m.book_reader_checkpoint_place({}, options) : resumeLabel}
+                </span>
+                <span className="hidden min-[390px]:inline md:text-sm">{resumeLabel}</span>
+                <bdi
+                  className={cn(
+                    'font-normal text-muted-foreground',
+                    (destination.kind === 'heading' || destination.kind === 'body') && 'truncate',
+                  )}
+                >
+                  {destination.cue}
+                </bdi>
+              </span>
+            ) : (
+              <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>{resumeLabel}</span>
             )}
           </a>
         ) : null}

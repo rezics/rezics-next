@@ -99,6 +99,7 @@ function publications(
       types: summary.types.length ? summary.types : [summary.type],
       labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
       label: summary.label?.value ?? null,
+      ...(summary.description?.value.trim() ? { description: summary.description } : {}),
       cover: summary.cover,
     };
   });

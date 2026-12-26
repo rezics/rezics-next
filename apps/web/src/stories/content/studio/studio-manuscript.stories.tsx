@@ -1,3 +1,6 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { returnLiteraryReceipt } from '../../../features/catalogue/literary-return';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -5,11 +8,66 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { bookReleaseCopy } from '../../../studio/book-release-copy';
+import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
 import { author, bookPath, chapter, correctionAddress, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
+const ferryEntries = ['0192f3a0-6c1e-7b2a-9d4e-000000000031', '0192f3a0-6c1e-7b2a-9d4e-000000000032'];
+const newEntry = '0192f3a0-6c1e-7b2a-9d4e-000000000033';
+
+function prepareOpeningReferences() {
+  const release = prepareManuscript('saved')();
+  const original = globalThis.fetch;
+  const revise = manuscriptNative.reviseDocument;
+  let newerOpening = true;
+  manuscriptNative.reviseDocument = async (request, signal, csrf) => {
+    if (newerOpening && request.documentId === request.catalogueId) {
+      newerOpening = false;
+      await revise(
+        {
+          ...request,
+          idempotencyKey: crypto.randomUUID(),
+          body: { ...request.body, title: 'The Last Ferry Home', subjectIds: [ferryEntries[0]!] },
+        },
+        signal,
+        csrf,
+      );
+    }
+    return revise(request, signal, csrf);
+  };
+  let unavailable = true;
+  const recorded = new Proxy(original, {
+    async apply(fetch, _receiver, [input, init]: [RequestInfo | URL, RequestInit?]) {
+      const url = new URL(input instanceof Request ? input.url : input, window.location.href);
+      const labels = { en: opening.title };
+      if (url.pathname === '/api/search/suggestions') {
+        return Response.json({
+          types: { 'schema:Book': { en: 'Book' } },
+          subjects: ferryEntries.map((id) => ({ id, type: 'schema:Book', labels })),
+        });
+      }
+      const id = [...ferryEntries, newEntry].find((value) => url.pathname === '/v1/subjects/' + value);
+      if (url.origin === storyKernelOrigin && id) {
+        if (id === newEntry && unavailable) {
+          unavailable = false;
+          return Response.json({}, { status: 503 });
+        }
+        return Response.json({ subject: { id, labels, context: PAGE_GLOBAL_CONTEXT } });
+      }
+      return fetch(input, init);
+    },
+  });
+  globalThis.fetch = recorded;
+  return () => {
+    manuscriptNative.reviseDocument = revise;
+    if (globalThis.fetch === recorded) globalThis.fetch = original;
+    release();
+  };
+}
+
 const fixtures = {
+  references: prepareOpeningReferences,
   conflict: prepareManuscript('conflict'),
   firstSave: prepareManuscript('first-save-changed'),
   many: prepareManuscript('many'),
@@ -136,7 +194,8 @@ async function reviewVisibility(workspace: Workspace, action: 'publish' | 'withd
   await click(workspace, label);
   const review = within(await workspace.findByRole('region', { name: label }));
   await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
-  await expect(review.getByRole('article')).toHaveTextContent(opening.text);
+  if (action === 'publish') await expect(review.getByRole('article')).toHaveTextContent(opening.text);
+  else await expect(review.getByRole('link')).toHaveAttribute('href', expect.stringContaining('view=opening'));
   await expect(review.getByText(action === 'publish' ? copy().publishHelp : copy().withdrawHelp)).toBeVisible();
   await expect(review.getByRole('button', { name: copy()[action] })).toBeEnabled();
   return review;
@@ -364,13 +423,51 @@ export const SameTitleDifferentEndings: Story = {
   },
 };
 
+export const OpeningReferences: Story = {
+  name: 'Link a new public work beside a namesake',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Link the returned entry, then save. Another editor has saved a different name and reference. Reload the draft and link the same receipt to the newer version.',
+      },
+    },
+  },
+  render: () => <ManuscriptPage scenario="references" />,
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    await click(workspace, copy().opening);
+    await userEvent.click(await workspace.findByText(m.studio_native_metadata(), { selector: 'summary' }));
+    const input = workspace.getByRole('combobox', { name: m.own_drafts_subjects() });
+    await userEvent.type(input, 'Ferry');
+    const options = await within(canvasElement.ownerDocument.body).findAllByRole('option');
+    await expect(options).toHaveLength(2);
+    await userEvent.click(options[1]!);
+    const create = workspace.getByText(m.studio_opening_subject_create()).closest('a')!;
+    // Simulate the separate tab's acknowledgement while keeping the mounted editor in the canvas.
+    create.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await userEvent.click(create);
+    await expect(create.pathname).toMatch(/\/catalogue\/literary$/);
+    await expect(create.search).toBe('');
+    returnLiteraryReceipt(author.accountId, newEntry, create.hash);
+    await expect(await workspace.findByText(m.studio_opening_subject_unavailable())).toBeVisible();
+    await click(workspace, m.catalogue_retry_loading_result());
+    await expect(await workspace.findByRole('button', { name: m.studio_opening_subject_link() })).toBeVisible();
+    await expect(workspace.getByRole('link', { name: new RegExp(opening.title) })).toHaveAttribute(
+      'href',
+      expect.stringContaining(newEntry),
+    );
+    await expect(workspace.getByRole('button', { name: m.arc_author_subject_review({ count: '1' }) })).toBeVisible();
+  },
+};
+
 export const OpeningUpdate: Story = {
   name: 'Private opening update with a published chapter',
   parameters: {
     docs: {
       description: {
         story:
-          'Open Book opening to review the edited title, date and first Subject. The first publication response is lost. Retry to recover the same decision.',
+          'Open Book opening to review the edited title, date and first Subject. Check the public title before hiding the entire book. The first publication response is lost. Retry to recover the same decision.',
       },
     },
   },
@@ -378,7 +475,7 @@ export const OpeningUpdate: Story = {
 };
 
 export const WithdrawOpening: Story = {
-  name: 'Confirm withdrawing the opening',
+  name: 'Confirm hiding the entire book',
   render: () => <ManuscriptPage scenario="published" />,
   play: async ({ canvasElement }) => {
     const workspace = await manuscript(canvasElement);

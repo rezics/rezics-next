@@ -148,8 +148,9 @@ and exposes their files for review across clients. A file may have several locat
 [Add an asset](catalogue/create.md#assets-and-packages) · [Find one with an agent](../examples/assets/README.md)
 
 Start from [local files](../packages/distribution/INTAKE.md) or a [Fab listing](../packages/distribution/FAB.md)
-to prepare Catalogue drafts. Keep the exact releases, rights and attribution in a
-[project snapshot](../packages/distribution/PROJECT.md) and review changes before an editor import.
+to prepare Catalogue drafts. Keep the exact releases and licence evidence in a
+[project snapshot](products/creation/distribution.md#keep-a-project-record). Review changes before
+an editor import and keep credit lines on a separate sheet for each snapshot.
 
 Open [Library](asset-library.md) to organize wishes and Copies, manage private releases and assign
 team seats. The [local index](../packages/distribution/LOCAL.md) finds the files used in each project.

@@ -24,6 +24,7 @@ export type CatalogueChangesFixture = {
   firstCandidate: string;
   firstAdoption: number;
   secondProposal: number;
+  secondDecision: number;
   secondCandidate: string;
   secondAdoption: number;
   multiAdoption?: number;
@@ -173,7 +174,7 @@ export async function startCatalogueChangesFixture(
       {},
       201,
     );
-    await command(stack, 'POST', `/v1/subjects/${id}/candidates/${secondProposed.candidate}:accept`, {
+    const accepted = await command(stack, 'POST', `/v1/subjects/${id}/candidates/${secondProposed.candidate}:accept`, {
       context: candidateContext,
       expected_head: null,
     });
@@ -237,6 +238,7 @@ export async function startCatalogueChangesFixture(
       firstCandidate: firstProposed.candidate as string,
       firstAdoption: firstAdopted.revision as number,
       secondProposal: secondProposed.revision as number,
+      secondDecision: accepted.revision as number,
       secondCandidate: secondProposed.candidate as string,
       secondAdoption: secondAdopted.revision as number,
       ...(multiAdoption !== undefined && multiCandidates ? { multiAdoption, multiCandidates } : {}),

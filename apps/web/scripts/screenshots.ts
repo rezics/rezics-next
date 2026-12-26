@@ -792,6 +792,12 @@ class CaptureLifetime {
   }
 }
 
+/** A modal can make main inert. Only the real router's visible placeholder blocks the capture. */
+export function storyMain(page: Pick<Page, 'locator'>) {
+  const pending = 'html[data-story-route] main:has([data-route-pending]:visible)';
+  return page.locator(`main:not([aria-busy="true"]):not(${pending})`);
+}
+
 /** Navigates to a story, retrying only a browser network-interface change once. */
 export async function navigateStory(
   page: Pick<Page, 'goto'>,
@@ -942,11 +948,13 @@ async function captureOne(
     // Page route stories render their router asynchronously after Storybook finishes the story render.
     if (job.id.startsWith('pages-')) {
       try {
-        await wait(page.locator('main:not([aria-busy="true"])').waitFor({ state: 'visible', timeout: 60_000 }));
+        await wait(storyMain(page).waitFor({ state: 'visible', timeout: 60_000, ...(signal && { signal }) }));
       } catch (error) {
         const details = errors().slice(0, 5);
         const firstErrors = details.length ? ` Page errors: ${details.join(' | ')}` : '';
-        throw new Error(`Page story ${job.id} did not render its main content.${firstErrors} ${String(error)}`);
+        throw new Error(
+          `Page story ${job.id} did not show main content or clear its route placeholder.${firstErrors} ${String(error)}`,
+        );
       }
     }
     const file = join(out, screenshotFilename(job));

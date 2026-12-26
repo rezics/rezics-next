@@ -1,8 +1,8 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
-import type { Instance, ThunderstoreSelection } from '@rezics/launcher-contract';
+import type { Instance, ThunderstoreProfile, ThunderstoreSelection } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileUp, Plus, Undo2 } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Failure, Pending, useRemote } from '../../renderer/actions';
 import type { LaunchSetupProps } from '../builtin-plugins';
 import { Choice, profileId, type ModApi } from './details';
@@ -23,19 +23,33 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
   const flow = useProfileWorkflow(api, id);
   const { pending, play, draft, patch } = flow;
   const busy = !!pending;
-  const { data, error, reload } = useRemote(api.listThunderstoreProfiles);
+  const { data, pending: listing, error, reload, accept } = useRemote(api.listThunderstoreProfiles);
   const profiles = data ?? [];
-  const repeated = identityPeers(profiles, profileId, (key) => [key.profile]);
-  const status = useContext(Recovery);
-  const selected =
-    profiles.find((item) => profileId(item) === flow.selected) ??
-    (active && profiles.find((item) => profileId(item) === profileId(active))) ??
-    profiles[0];
-  const current = active ? profileId(active) : 'Original game';
+  const repeated = identityPeers(active ? [...profiles, active] : profiles, profileId, (key) => [key.profile]);
+  const name = (key: ThunderstoreProfile) => (repeated.has(profileId(key)) ? profileId(key) : key.profile);
+  const status = useContext(Setup);
+  const { showPanel } = status;
+  const current = active && profileId(active);
+  const installed = active && profiles.find((item) => profileId(item) === current);
+  const missing = !!(active && data && !installed);
+  const ambiguous = !!current && (!data || !!error || repeated.has(current));
+  const applying = !!(play && busy);
+  // Only the open panel knows which names collide. Play always uses the instance's approved revision.
+  useLayoutEffect(() => {
+    showPanel({ missing, ambiguous, applying });
+    return () => showPanel(null);
+  }, [showPanel, missing, ambiguous, applying]);
+  const selected = profiles.find((item) => profileId(item) === flow.selected) ?? installed ?? profiles[0];
+  const message =
+    typeof flow.message === 'string'
+      ? flow.message
+      : !missing && flow.message.confirmedRevision === (active?.revision ?? null)
+        ? 'Confirmed for ' + instance.name + ' · ' + (active ? name(active) : 'Original game')
+        : '';
   const recovery = status.pending && !running;
   const blocked = running || !!recovery;
   const title = play
-    ? 'Review next launch'
+    ? 'Review setup for ' + play.game
     : flow.review
       ? 'Review profile'
       : draft
@@ -51,15 +65,25 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
   }, [title]);
 
   function preview(selection: ThunderstoreSelection | null) {
-    void flow.run('Checking the game and selected files…', async () =>
-      patch({ play: await api.previewThunderstorePlay(id, selection) }),
-    );
+    void flow.run('Checking the game and selected files…', async () => {
+      try {
+        const review = await api.previewThunderstorePlay(id, selection);
+        if (review.current?.revision !== active?.revision || review.game !== instance.name) refresh();
+        patch({ play: review, selected: selected ? profileId(selected) : '' });
+      } catch (error) {
+        refreshSetup();
+        throw error;
+      }
+    });
   }
-  function refreshed(message: string) {
-    patch({ message, play: null, choices: undefined, error: '' });
+  function refreshSetup() {
     reload();
     status.reload();
     refresh();
+  }
+  function refreshed(message: typeof flow.message) {
+    patch({ message, play: null, choices: undefined, error: '' });
+    refreshSetup();
     void resolveLaunchIssue('thunderstore');
   }
   function confirm() {
@@ -67,23 +91,25 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
     void flow.run('Applying the reviewed selection…', async () => {
       try {
         const result = await api.selectThunderstoreProfile(id, play.revision);
-        if (result)
-          refreshed(
-            result.modProfile ? 'Ready for Play · ' + result.modProfile.profile : 'Play will start the original game.',
-          );
+        if (result) refreshed({ confirmedRevision: result.modProfile?.revision ?? null });
+        else {
+          patch({ message: 'Confirmation cancelled. No changes applied.' });
+          refresh();
+        }
       } catch (error) {
         patch({ play: null });
-        status.reload();
-        reload();
+        refreshSetup();
         throw error;
       }
     });
   }
   const editing = !!(draft || play);
+  if (status.unavailable && !draft)
+    return <p role="status">Retry the game library above to check which setup Play will use.</p>;
   return (
     <section className="stack min-w-0 @container" aria-labelledby="mod-profiles">
       <div className="section-heading">
-        <h2 id="mod-profiles" ref={heading} tabIndex={-1}>
+        <h2 id="mod-profiles" ref={heading} tabIndex={-1} className="wrap-anywhere">
           {title}
         </h2>
         {!editing && (
@@ -115,8 +141,17 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
         )}
       </div>
       <Failure error={error} retry={reload} />
+      <Failure error={flow.error} reveal />
       {!data && !error && <Pending>Looking for saved profiles…</Pending>}
-      {data || active || recovery ? (
+      {missing && !error && (
+        <div role="alert" className="actions text-sm wrap-anywhere">
+          <p>{current} is missing. Choose another profile or switch to the original game.</p>
+          <Button variant="outline" size="sm" disabled={busy || listing} onClick={refreshSetup}>
+            Check profiles again
+          </Button>
+        </div>
+      )}
+      {data || (active && error) || recovery || editing ? (
         <>
           {running && <p className="muted">Close {instance.name} before changing the Play selection.</p>}
           {recovery && (
@@ -145,9 +180,9 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
               </div>
             </div>
           )}
-          {flow.message && (
+          {message && (
             <p role="status" className="text-sm font-medium wrap-anywhere">
-              {flow.message}
+              {message}
             </p>
           )}
           {draft ? (
@@ -158,11 +193,12 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
               flow={flow}
               draft={draft}
               saved={(key) => {
+                accept([...profiles, key]);
                 patch({
                   draft: null,
                   review: null,
                   selected: profileId(key),
-                  message: 'Saved ' + key.profile + '. Review it for Play to switch.',
+                  message: 'Saved ' + profileId(key) + '.',
                 });
                 reload();
               }}
@@ -176,21 +212,19 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
           ) : play ? (
             <PlayConfirmation
               review={play}
+              instance={instance}
               busy={busy}
               blocked={blocked}
               confirm={confirm}
               back={() =>
                 void flow.run('Closing review…', async () => {
                   await api.discardThunderstoreDraft(id);
-                  patch({ play: null });
+                  patch({ play: null, message: 'Review cancelled.' });
                 })
               }
             />
           ) : (
             <>
-              {active && !profiles.some((item) => profileId(item) === current) && (
-                <p role="alert">The active profile is missing. Choose another setup or switch to the original game.</p>
-              )}
               {selected ? (
                 <div className="grid min-w-0 grid-cols-1 gap-4 @2xl:grid-cols-[minmax(11rem,15rem)_minmax(0,1fr)] @2xl:gap-6">
                   <div className="flex min-w-0 flex-col gap-2">
@@ -201,7 +235,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
                           disabled={busy}
                           value={profileId(selected)}
                           items={profiles.map((key) => ({
-                            label: repeated.has(profileId(key)) ? key.profile + ' · ' + key.community : key.profile,
+                            label: name(key),
                             value: profileId(key),
                           }))}
                           change={(selected) => patch({ selected, message: '', error: '' })}
@@ -254,6 +288,7 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
                     api={api}
                     id={id}
                     selected={selected}
+                    name={name(selected)}
                     active={active && profileId(active) === profileId(selected) ? active : undefined}
                     blocked={blocked}
                     flow={flow}
@@ -281,14 +316,25 @@ export function ModProfiles({ api, instance, running, refresh, resolveLaunchIssu
         </>
       ) : null}
       {pending && <Pending>{pending}</Pending>}
-      <Failure error={flow.error} reveal />
     </section>
   );
 }
 
-const Recovery = createContext<{ pending: boolean; reload(): void }>({ pending: false, reload() {} });
-export function LocalGameSetup({ api, instance, children }: LaunchSetupProps) {
+type ProfilePanel = { missing: boolean; ambiguous: boolean; applying: boolean };
+const Setup = createContext<{
+  pending: boolean;
+  unavailable: boolean;
+  reload(): void;
+  showPanel(panel: ProfilePanel | null): void;
+}>({
+  pending: false,
+  unavailable: false,
+  reload() {},
+  showPanel() {},
+});
+export function LocalGameSetup({ api, instance, instanceUnavailable, children }: LaunchSetupProps) {
   const { modProfile: active, id, openSource } = instance;
+  const [panel, showPanel] = useState<ProfilePanel | null>(null);
   const { data, reload } = useRemote(
     useCallback(
       () => (openSource || !active ? Promise.resolve(false) : api.hasThunderstoreRecovery(id)),
@@ -309,32 +355,42 @@ export function LocalGameSetup({ api, instance, children }: LaunchSetupProps) {
     };
   }, [api, id, active, reload]);
   const pending = data === true;
+  const unavailable = instanceUnavailable && !openSource;
+  const activeName = active && (panel && !panel.ambiguous ? active.profile : profileId(active));
   return (
-    <Recovery.Provider value={{ pending, reload }}>
+    <Setup.Provider value={{ pending, reload, showPanel, unavailable }}>
       {children({
-        blocked: pending,
+        blocked: pending || !!panel?.missing || !!panel?.applying,
         refresh: reload,
         revision: active?.revision ?? null,
+        playLabel: unavailable
+          ? 'Play unavailable'
+          : activeName
+            ? 'Play with ' + activeName
+            : panel
+              ? 'Play original game'
+              : undefined,
         control: (open) =>
+          !unavailable &&
           active && (
             <Button
               size="sm"
               variant="link"
               className="h-auto max-w-full gap-1 p-0"
-              title={'Next Play · ' + active.profile}
+              title={'Next Play · ' + profileId(active)}
               onClick={() => open('thunderstore', 'mod-profiles')}
             >
               {pending ? (
                 <span className="font-medium text-destructive">Recover BepInEx files</span>
               ) : (
                 <>
-                  <span className="truncate">BepInEx · {active.profile}</span>
+                  <span className="truncate">BepInEx · {activeName}</span>
                   <span className="shrink-0">· {active.enabled} enabled</span>
                 </>
               )}
             </Button>
           ),
       })}
-    </Recovery.Provider>
+    </Setup.Provider>
   );
 }

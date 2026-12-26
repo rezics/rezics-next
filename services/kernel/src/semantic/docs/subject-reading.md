@@ -130,6 +130,12 @@ An explicit Context choice takes precedence over the property default. Suppressi
 `suppressed`. Replacement uses the local selection in its adopted order and rank. Compact slots
 have no local adoption, so the default determines whether their facts appear.
 
+For non-Global Subject reads, keep the observed scalar choice with the exact candidate row through
+source checks, target disclosure and merged-holder deduplication. Only surviving current statements
+contribute to `statementSelections`, keyed by statement ID. Inheriting a Global replacement still
+counts as inheritance. This reuses the batched slot observation and adds no candidate or history reads.
+Relations have separate target slots. Their individual choices cannot be inferred from this map.
+
 When a Context inherits an expanded slot, [the slot reader](../slots.ts) applies local rejections to
 the input for that read. Display can include recent Global rejections as deprecated history within
 the 32-candidate limit. Effective reads use the current Global selection alone and report retryable

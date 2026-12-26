@@ -1,5 +1,6 @@
 import { quotationSource, type Release } from '@rezics/definitions/contract';
 import definitions from '../recorded/definitions-release.json';
+import book from '../recorded/subject.json';
 import { demoAgentSubjects } from '../agent-fixtures';
 import type { KernelClient } from '@rezics/client';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
@@ -203,6 +204,27 @@ async function searchStory(
   return recording ? bodyFromRecording(recording, languages) : undefined;
 }
 
+/** The public subject recording and the search page have different IDs for the same title. */
+function bookSuggestion(languages: readonly string[]) {
+  const { id, type, labels } = book.subject;
+  const author = book.subject.statements['schema:author'][0]!.value.content;
+  const label = (values: Record<string, string>) => {
+    const [language, value] = Object.entries(chosenLabels(values, languages))[0]!;
+    return { value, language };
+  };
+  const workContext: SuggestionResponse['subjects'][number]['workContext'] = {
+    status: 'available',
+    subjectId: id,
+    creator: {
+      id: author,
+      property: 'schema:author',
+      role: label(book.related['schema:author'].labels),
+      label: label(book.related[author as keyof typeof book.related].labels),
+    },
+  };
+  return { id, type, labels, workContext };
+}
+
 async function suggestionStory(
   request: Request,
   recordings: Record<string, KernelRecording>,
@@ -228,16 +250,20 @@ async function suggestionStory(
   );
   if (url.searchParams.get('picker') === 'work') types.push([...workTypes]);
   // The recorded search page only has books. Suggestions also serve the person and organization picker.
-  const subjects = [...source.subjects, ...demoAgentSubjects].filter(
+  const books = types.some((allowed) => allowed.length === 1 && allowed[0] === 'schema:Book')
+    ? [bookSuggestion(languages)]
+    : [];
+  const subjects = [...source.subjects, ...books, ...demoAgentSubjects].filter(
     (subject) =>
       isRecord(subject) &&
       typeof subject.id === 'string' &&
       typeof subject.type === 'string' &&
       types.every((allowed) => allowed.includes(subject.type)) &&
       isRecord(subject.labels) &&
-      Object.values(subject.labels).some(
-        (label) => typeof label === 'string' && label.toLocaleLowerCase().includes(query),
-      ),
+      (subject.id === query ||
+        Object.values(subject.labels).some(
+          (label) => typeof label === 'string' && label.toLocaleLowerCase().includes(query),
+        )),
   );
   const limit = Math.max(1, Math.min(Number(url.searchParams.get('limit') ?? 8) || 8, 8));
   return bodyFromRecording(
@@ -247,6 +273,7 @@ async function suggestionStory(
         id: subject.id,
         type: subject.type,
         labels: subject.labels,
+        ...('workContext' in subject && { workContext: subject.workContext }),
         summary: 'summary' in subject ? (subject.summary ?? null) : null,
       })),
       as_of: source.as_of ?? '2026-10-27T00:00:00Z',

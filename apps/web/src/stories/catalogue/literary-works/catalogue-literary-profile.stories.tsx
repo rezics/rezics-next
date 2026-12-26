@@ -156,8 +156,8 @@ async function enterWork(canvasElement: HTMLElement, type = 'schema:Book') {
   if (type === 'schema:Book') {
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.refinement_property() }), 'schema:wordCount');
     await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
-    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_amount() }), '+12000');
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.correction_unit() }), '1');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_amount() }), '12000');
+    await expect(canvas.queryByRole('combobox', { name: m.correction_unit() })).toBeNull();
   }
   return canvas;
 }
@@ -211,6 +211,29 @@ export const CreateOriginalLanguageWork: Story = {
       expect.stringContaining(`work=${id}`),
     );
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
+  },
+};
+export const CreateChineseSerial: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('radio', { name: m.work_franchise_kind_book() }));
+    const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
+    await userEvent.clear(language);
+    await userEvent.type(language, 'zh-Hans');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.work_names_label() }), '海上灯火');
+    await addInitialFact(canvasElement, 'rezics:characterCount');
+    const count = canvas.getByRole('textbox', { name: m.correction_amount() });
+    await userEvent.type(count, '1400000');
+    await expect(count).toHaveAttribute('inputmode', 'numeric');
+    await expect(canvas.getByText(m.correction_count_source())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+    const review = await canvas.findByRole('region', { name: m.literary_review_title() });
+    await expect(review).toHaveTextContent('1400000');
+    for (const property of ['schema:wordCount', 'rezics:chapterCount']) {
+      await expect(review).not.toHaveTextContent(
+        pickText(literaryRelease.properties[property]!.labels, getLocale()).text,
+      );
+    }
   },
 };
 export const ReviewInitialTerms: Story = {
@@ -273,7 +296,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_denied());
-    expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+12000');
+    expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('12000');
   },
 };
 export const Stale: Story = {
@@ -323,7 +346,7 @@ export const ProposeChangedWordCount: Story = {
     await userEvent.click(controls.getByRole('button', { name: m.facts_edit_field() }));
     const amount = controls.getByRole('textbox', { name: m.correction_amount() });
     await userEvent.clear(amount);
-    await userEvent.type(amount, '+13000');
+    await userEvent.type(amount, '13000');
     await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     expect(await controls.findByText(m.correction_proposed())).toBeVisible();
@@ -381,11 +404,11 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
   const amount = field.getByRole('textbox', { name: m.correction_amount() });
   await userEvent.clear(amount);
-  await userEvent.type(amount, '+13000');
+  await userEvent.type(amount, '13000');
   await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   await expect(await field.findByText(message)).toBeVisible();
-  await expect(amount).toHaveValue('+13000');
+  await expect(amount).toHaveValue('13000');
 }
 export const CorrectionDenied: Story = {
   args: { editing: true, scenario: 'denied' },
@@ -608,7 +631,7 @@ export const InitialBibliographyDraftsAndLimit: Story = {
     await userEvent.click(book);
     await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('原語の作品名');
     await expect(canvasElement.querySelector('section[aria-label][id^="literary-fact-"]')!.id).toBe(bookRow.id);
-    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+12000');
+    await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('12000');
     const fieldset = initialBibliographyPanel(canvasElement);
     const property = within(fieldset).getByRole('combobox', { name: m.refinement_property() });
     await expectSelectOptionAvailability(property, 'schema:wordCount', false);
@@ -669,7 +692,7 @@ async function initialReferenceFailure(canvasElement: HTMLElement, message: stri
   await userEvent.type(canvas.getByRole('textbox', { name: m.correction_url() }), citation);
   await confirmEntry(canvas);
   await expect(await canvas.findByText(message)).toBeVisible();
-  await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('+12000');
+  await expect(canvas.getByRole('textbox', { name: m.correction_amount() })).toHaveValue('12000');
   await expect(canvas.getByRole('textbox', { name: m.correction_url() })).toHaveValue(citation);
   await expect(canvas.getByRole('textbox', { name: m.work_names_label() })).toHaveValue('原語の作品名');
 }

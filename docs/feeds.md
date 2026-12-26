@@ -201,8 +201,9 @@ Deleting a feed preserves follows and Collection membership.
 
 ### Select particular authors
 
-Duplicate Book updates, add Authors under Sources, then select only Authors under **Use collection members**.
-Choose a curated or dynamic Collection and save. All followed books remain in scope. Only the authors
+Duplicate Book updates. Under **Sources**, leave Books on **Following** and add Authors.
+Choose **Collection** for Authors, then pick a curated or dynamic Collection. Check the source
+summary before saving. All followed books remain in scope. Only the authors
 in that Collection supply author releases, including authors the reader does not follow. The next read
 uses current members and skips duplicate occurrences. The same rule works for a Collection of game
 publishers, works or channels. Each feed can use one Collection for any subset of its Subject sources.
@@ -219,8 +220,9 @@ topic feeds and saved searches. The account also holds placement and rules. A pr
 a preset name or feed ID. It grants no access to someone else's configuration.
 
 New arrivals show a notice. Keep the current list and scroll position until the reader
-asks to refresh. **Back to my place** returns to the previous reading, including after
-a reload in the same tab when local storage and the native addresses remain available.
+asks to refresh. **Back to my place** returns to earlier readings one at a time, most recent
+first. Dismissing one place leaves the others available. These returns survive a reload in
+the same tab when local storage and the native addresses remain available.
 Continuous scrolling keeps a bounded window. Scrolling back rereads older pages. Pagination
 and keyboard controls offer the same return path. A revoked item cannot reappear from a
 cached copy. Expired positions offer a fresh start.

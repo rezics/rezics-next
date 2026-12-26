@@ -1,8 +1,24 @@
-import type { DiscoveryFilterDocument, FilterRange, OwnerLeaf } from '@rezics/filter';
+import {
+  FilterError,
+  parseDiscoveryFilter,
+  type DiscoveryFilterDocument,
+  type FilterRange,
+  type OwnerLeaf,
+} from '@rezics/filter';
 import type { ReactNode } from 'react';
 import { calendarPrecision } from '../condition-calendar';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+
+/** Read only the applied expression after the independently controlled resource scope is removed. */
+export function appliedFilterExpression(filter: string) {
+  try {
+    return parseDiscoveryFilter(JSON.parse(filter));
+  } catch (error) {
+    if (!(error instanceof FilterError || error instanceof SyntaxError)) throw error;
+    return undefined;
+  }
+}
 
 export function rangeDescription(
   range: FilterRange,

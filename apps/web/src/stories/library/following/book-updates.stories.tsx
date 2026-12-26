@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import { prepareTideArchive, savedStoryChapter } from '../../../kernel/fake/book-catalogue-stress';
 import { releaseStoryChapter } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { harborBook } from '../../../kernel/fixtures/book-catalogue-stress';
 import { bookSeries, bookSubjectRead, bookSummary, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 
@@ -159,6 +162,45 @@ export const Chapters: StoryObj<typeof meta> = {
 export const RetryPublication: StoryObj<typeof meta> = {
   name: 'Retry the third volume’s later publication',
   render: () => updates('retry'),
+};
+
+export const ReturnAcrossBatches: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  decorators: [
+    (Story) => (
+      <FeedBrowsingMode value="continuous">
+        <Story />
+      </FeedBrowsingMode>
+    ),
+  ],
+  render: RetryPublication.render!,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const more = async () => {
+      (await page.findByRole('button', { name: m.home_feed_more() })).focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await expect(await page.findByText(m.feeds_book_scope(), { exact: false })).toHaveTextContent(
+      m.feeds_batch_newer(),
+    );
+    await more();
+    await page.findByRole('link', { name: /A year on the water/ });
+    await more();
+    const retry = await page.findByRole('button', { name: m.library_follow_retry() });
+    await waitFor(() => expect(retry).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    // The 2026 chapter starts a new batch immediately after a 2018 release.
+    const chapter = async () => {
+      const link = await page.findByRole('link', { name: /The lantern boat/ });
+      await waitFor(() => expect(link).toHaveFocus());
+      await expect(link).toHaveAccessibleDescription(m.feeds_batch_next() + ' · ' + m.library_sort_newest());
+    };
+    await chapter();
+    await userEvent.keyboard('{Enter}');
+    await page.findByRole('heading', { name: 'The lantern boat' });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await chapter();
+  },
 };
 
 export const WithdrawnSeries: StoryObj<typeof meta> = {

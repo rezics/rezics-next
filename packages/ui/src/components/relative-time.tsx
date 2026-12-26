@@ -90,7 +90,7 @@ export function ActivityTime({
       {inspect ? (
         <button
           type="button"
-          aria-label={exact}
+          aria-label={expanded ? exact : `${text} · ${exact}`}
           aria-expanded={expanded}
           className="ui-touch-target min-h-6 max-w-full rounded-sm text-start underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           onClick={() => setExpanded(!expanded)}

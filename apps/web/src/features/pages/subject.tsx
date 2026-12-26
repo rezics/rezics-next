@@ -103,6 +103,7 @@ import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } fr
 import { BookRelatedWorks } from './book-related-works';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
+import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
@@ -145,7 +146,11 @@ import { BookContentsFormats } from './book-contents-formats';
 import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
-import { bookContentsChaptersFragment, bookContentsFragment } from '../../books/reader/book-link';
+import {
+  bookContentsChaptersFragment,
+  bookContentsFragment,
+  editionReadingFragment,
+} from '../../books/reader/book-link';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
   SubjectCommunityContext,
@@ -155,6 +160,8 @@ import {
 import type { VerificationConfig } from '../../report/turnstile';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
+import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
+import { RealmReading, RealmReadingNote } from './realm-reading';
 import { candidateContext } from '../../subject/candidates';
 import {
   crossSubjectLink,
@@ -673,7 +680,20 @@ export function SubjectPage({
         definitions: page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined,
       })
     : undefined;
-  const visitReturn = subjectVisitReturn(returnTo, locale);
+  const realm = subjectPageRealm(page);
+  const requestedReturn = subjectVisitReturn(returnTo, locale);
+  const shelf =
+    !framed && page.subject
+      ? subjectShelfReturn(
+          requestedReturn,
+          locale,
+          page.subject,
+          realm,
+          page.context?.population.kind === 'realm' ? page.context.population.address : undefined,
+        )
+      : undefined;
+  // A rejected shelf row cannot reappear through the generic return action.
+  const visitReturn = !framed && isShelfRow(requestedReturn) ? shelf : requestedReturn;
   const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
@@ -722,7 +742,22 @@ export function SubjectPage({
     read && actions
       ? actions({ id: read.subject.id, type: read.subject.type, locale, allowLike: !page.account && !read.account })
       : null;
-  const realm = subjectPageRealm(page);
+  const readingContext =
+    !framed && !page.account && read && (realm || shelf)
+      ? {
+          subject: read.subject,
+          related: read.related,
+          properties:
+            page.catalogue?.state === 'released' && page.catalogue.digest === read.subject.release
+              ? page.catalogue.definitions?.properties
+              : undefined,
+          title: subjectPageTitle(page, locale),
+          locale,
+          shelf,
+          context: page.context,
+          realm,
+        }
+      : undefined;
   const currentAddress = currentHref
     ? (() => {
         const url = new URL(currentHref, 'https://rezics.invalid');
@@ -965,6 +1000,13 @@ export function SubjectPage({
       // The episode return and local File receipt already carry the exact destination and Context.
       if (props.href === screenReturn || fileEvidenceAt(props.href, locale)) return <Link {...props} />;
       const existingReturn = destination.searchParams.get('via');
+      if (
+        shelf &&
+        destination.pathname.endsWith('/sources') &&
+        destination.pathname.split('/')[3] === page.subject &&
+        !existingReturn
+      )
+        return <Link {...props} href={contextHref(withSubjectVisitReturn(props.href, shelf, locale), realm)} />;
       const origin =
         page.subject && crossSubjectLink(destination.pathname, page.subject, locale) ? readingOrigin : visitReturn;
       const href = subjectVisitReturn(existingReturn, locale)
@@ -972,7 +1014,7 @@ export function SubjectPage({
         : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? origin ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, shelf, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -987,6 +1029,18 @@ export function SubjectPage({
   const softwareFacts =
     overview && !page.account && read && !read.account && releasedDefinitions
       ? projectSoftwareFacts(composedSubjectRead(read), releasedDefinitions, locale, publicationReader.spoilerLevel)
+      : undefined;
+  const ratingTarget =
+    overview &&
+    read &&
+    !page.account &&
+    !read.account &&
+    page.subject === read.subject.id &&
+    page.catalogue?.state === 'released' &&
+    page.catalogue.type === read.subject.type &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm) &&
+    (!page.context || page.context.id === read.subject.context)
+      ? { id: read.subject.id, title: subjectPageTitle(page, locale), realm }
       : undefined;
   const softwareHistoryHref =
     softwareFacts?.kind === 'application' && read && !tabs && page.views?.includes('releases')
@@ -1009,13 +1063,20 @@ export function SubjectPage({
         realm={realm}
       />
     ) : softwareFacts?.kind === 'release' ? (
-      <SoftwareReleaseFacts
-        fields={softwareFacts}
-        locale={locale}
-        realm={realm}
-        returnTo={readingOrigin}
-        sourcesInFooter
-      />
+      <>
+        <SoftwareReleaseFacts
+          fields={softwareFacts}
+          locale={locale}
+          realm={realm}
+          returnTo={readingOrigin}
+          sourcesInFooter
+        />
+        {ratingTarget && read?.subject.type === 'rezics:SoftwareRelease' && (
+          <ReleaseRatings
+            target={{ ...ratingTarget, type: read.subject.type, facts: softwareRatingFacts(softwareFacts, locale) }}
+          />
+        )}
+      </>
     ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -1269,6 +1330,30 @@ export function SubjectPage({
         )}
       </>
     );
+  const editionRating =
+    ratingTarget &&
+    literarySubject?.type === 'bf:Instance' &&
+    literarySubject.id === ratingTarget.id &&
+    read &&
+    literaryDefinitions &&
+    literaryCatalogue?.digest &&
+    literaryGrain(literarySubject.type, literaryDefinitions) === 'edition' ? (
+      <ReleaseRatings
+        target={{
+          ...ratingTarget,
+          type: literarySubject.type,
+          facts: editionRatingFacts({
+            subject: literarySubject,
+            related: read.related,
+            definitions: literaryDefinitions,
+            directions: literaryCatalogue.directions,
+            digest: literaryCatalogue.digest,
+            reader: publicationReader,
+            locale,
+          }),
+        }}
+      />
+    ) : null;
   const citationExport =
     overview &&
     read &&
@@ -1730,6 +1815,7 @@ export function SubjectPage({
   const literaryFocus = bookOverview && literarySubject && selected === 'overview' && (
     <LiteraryOverviewFocus
       restoreCredit={restoreBookCredit}
+      returnToReading={bookEdition && currentAddress.endsWith(editionReadingFragment)}
       series={literarySubject.type === 'schema:BookSeries'}
       preferencesPending={readerPreferencesPending}
       reader={page.requestedReader ?? undefined}
@@ -2090,6 +2176,7 @@ export function SubjectPage({
       {!page.account && (
         <ContextNavigation
           context={page.context}
+          shelf={shelf}
           {...(realm !== undefined ? { realm } : {})}
           href={subjectUrlForView(
             subjectHref({ id: page.subject ?? '', label: subjectLabel ?? subjectPageTitle(page, locale) }, locale),
@@ -2576,7 +2663,7 @@ export function SubjectPage({
             link={ContextLink}
           />
         ) : null}
-        {subjectContextNavigation}
+        {!readingContext && subjectContextNavigation}
         {!readingLayout && workTitles}
         {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
           <WorkFranchiseOverview
@@ -2614,6 +2701,7 @@ export function SubjectPage({
           />
         ) : null}
         {visitReturn &&
+        !shelf &&
         !framed &&
         !screenReturn &&
         !collectionVisit &&
@@ -2906,6 +2994,7 @@ export function SubjectPage({
                 </div>
               ) : readingOverview ? (
                 <BookOverviewSections>
+                  {editionRating}
                   {bookParts ? (
                     <>
                       {aboutArticle}
@@ -3107,6 +3196,12 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {readingContext && (
+                        <div className="-mb-5 min-w-0">
+                          {subjectContextNavigation}
+                          <RealmReadingNote />
+                        </div>
+                      )}
                       {assetReturn && (
                         <div className="-mb-6 min-w-0">
                           <SubjectVisitLink href={assetReturn}>
@@ -3175,12 +3270,16 @@ export function SubjectPage({
       </SubjectArtworkSession>
     </DefaultReaderProvider>
   );
+  const readingReturn =
+    bookEdition && bookTop && !selectedNode && literaryReturn
+      ? literaryReturn.replace(/#literary-reader$/, editionReadingFragment)
+      : literaryReturn ?? mangaReturn;
   const readingSurface =
     contents && read && actions ? (
       <BookReadActionProvider
         subjectId={read.subject.id}
         locale={locale}
-        workReturn={seriesOrigin?.href ?? literaryReturn ?? mangaReturn}
+        workReturn={seriesOrigin?.href ?? readingReturn}
         contents={contents + bookContentsChaptersFragment}
         openContents={() => {
           select('chapters');
@@ -3194,13 +3293,21 @@ export function SubjectPage({
     ) : (
       surface
     );
+  const scopedSurface = readingContext ? (
+    <RealmReading.Provider value={readingContext}>{readingSurface}</RealmReading.Provider>
+  ) : (
+    readingSurface
+  );
   return (
     <ReviewSummarySelection.Provider value={reviewSummary}>
       <AboutPostProvider value={introduction}>
-        {workVisit && page.context?.population.kind !== 'realm' ? (
-          <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>
+        {workVisit &&
+        !bookEdition &&
+        read?.subject.type !== 'rezics:SoftwareRelease' &&
+        page.context?.population.kind !== 'realm' ? (
+          <BookRatingProvider {...workVisit}>{scopedSurface}</BookRatingProvider>
         ) : (
-          readingSurface
+          scopedSurface
         )}
       </AboutPostProvider>
     </ReviewSummarySelection.Provider>

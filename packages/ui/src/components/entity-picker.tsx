@@ -21,6 +21,8 @@ export interface EntityPickerSubject {
   /** The original key of a disclosed subject. Only show a short reference for ambiguous results. */
   id: string;
   title: string;
+  /** Optional disclosed context. Leave peer comparison and the value placed in the input unchanged. */
+  detail?: string;
   /** The subject's semantic types, which choose the cover frame and its placeholder. */
   types: readonly string[];
   /** The type in the reader's language, for example “Light novel”. */
@@ -56,6 +58,8 @@ export interface EntityPickerProps {
   errorId?: string | undefined;
   /** Configures an optional query action. Omit its query until a suggestion is available. */
   suggestedSearch?: { query?: string | undefined; label: string };
+  /** Keep suggestions in the form's normal flow when a popup would obscure nearby controls. */
+  inlineResults?: boolean;
   /** Allows several subjects; each stays listed below the search box until removed. */
   multiple?: boolean;
   /** Keeps a single selection while searching for another. The caller supplies an explicit remove action. */
@@ -154,6 +158,7 @@ function ResultText({
   return (
     <span className="grid min-w-0 flex-1 gap-0.5 text-start">
       <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{subject.title}</span>
+      {subject.detail && <bdi className="line-clamp-2 text-sm wrap-anywhere">{subject.detail}</bdi>}
       {details.some(Boolean) || peers ? (
         <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
           {details.some(Boolean) && <MetaLine className="min-w-0 truncate" items={details} />}
@@ -188,6 +193,7 @@ export function EntityPicker({
   required,
   errorId,
   suggestedSearch,
+  inlineResults = false,
   multiple = false,
   preserveSelectionOnSearch = false,
   value: controlled,
@@ -379,9 +385,28 @@ export function EntityPicker({
             ? t.empty.replace('{query}', currentResults.query)
             : null;
   const suggestedQuery = suggestedSearch?.query?.trim();
+  const Results = inlineResults ? 'div' : ComboboxContent;
+  const expanded = currentResults.phase !== 'idle';
 
   return (
-    <div data-slot="entity-picker" className={cn('grid min-w-0 gap-3', className)}>
+    <div
+      data-slot="entity-picker"
+      className={cn('grid min-w-0 gap-3', className)}
+      onKeyDownCapture={
+        inlineResults && expanded
+          ? (event) => {
+              // An inline combobox lets Escape reach an enclosing dialog. Dismiss the results first.
+              if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              preserveClosingDraft.current = true;
+              cancel();
+              setResults({ phase: 'idle', query: '', items: [], multiple, selectionKey: multiple ? '' : selectedKey });
+              inputRef.current?.focus();
+            }
+          : undefined
+      }
+    >
       <Combobox
         items={currentResults.items}
         name={name}
@@ -390,14 +415,14 @@ export function EntityPicker({
         multiple={multiple}
         disabled={isDisabled}
         actionsRef={popup}
-        {...(suggestedSearch && { open: open && !isDisabled })}
+        {...(inlineResults ? { inline: expanded, open: expanded } : suggestedSearch && { open: open && !isDisabled })}
         onOpenChange={(next, details) => {
           if (next) preserveClosingDraft.current = false;
           if (!next && details.reason === 'escape-key' && pending.current) {
             cancel();
             setResults({ phase: 'idle', query: '', items: [], multiple, selectionKey: multiple ? '' : selectedKey });
           }
-          setOpen(next);
+          if (!inlineResults) setOpen(next);
         }}
         value={multiple ? selected : singleValue}
         onValueChange={(next: EntityPickerSubject | EntityPickerSubject[] | null, details) => {
@@ -502,9 +527,13 @@ export function EntityPicker({
             }
           }}
         />
-        <ComboboxContent aria-busy={busy} className="min-w-0">
+        <Results aria-busy={busy} className={cn('min-w-0', inlineResults && !expanded && 'hidden')}>
           {/* Results scroll, and a scrolling region needs a keyboard stop for assistive technology that does not follow the input. */}
-          <ComboboxList aria-label={label} tabIndex={currentResults.items.length > 0 ? 0 : -1}>
+          <ComboboxList
+            aria-label={label}
+            className={inlineResults ? 'max-h-[min(13rem,30dvh)] rounded-xl border data-empty:border-0' : undefined}
+            tabIndex={currentResults.items.length > 0 ? 0 : -1}
+          >
             {(subject: EntityPickerSubject) => (
               <ComboboxItem
                 key={subject.id}
@@ -551,7 +580,7 @@ export function EntityPicker({
               </Button>
             ) : null}
           </div>
-        </ComboboxContent>
+        </Results>
       </Combobox>
       {selectedChoice && singleValue && (
         <div id={detailId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
@@ -574,7 +603,7 @@ export function EntityPicker({
             inputRef.current?.focus();
             setText(suggestedQuery);
             run(suggestedQuery, 0);
-            setOpen(true);
+            if (!inlineResults) setOpen(true);
           }}
         >
           {suggestedSearch.label}

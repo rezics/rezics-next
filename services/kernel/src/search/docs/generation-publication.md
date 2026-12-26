@@ -204,7 +204,9 @@ Serializable snapshot taken before a committed fence transition retries before i
 
 The drain seeks the next occupied home through target-leading writer and registration-target indexes. A held fence
 prevents new occupied homes, and the retained fence revision guards every advance. Within an occupied home each
-step examines a bounded writer page and its retained-copy custody. It cancels undispatched enrollment and waits
+step examines a bounded writer page and its retained-copy custody. A direct drain admits 32 writers. A funded
+publication can inspect up to 256 in one home, deducting the target seeks, earlier pages and a lookahead from
+the same input allowance. A split resumes in the same home. It cancels undispatched enrollment and waits
 for dispatched uncertainty and remaining readers. Publication still requires its original Semantic completion.
 Erasure resolves its own retained physical-home job and independent all-home terminal proof. An elapsed deadline
 cannot satisfy either requirement.
@@ -247,6 +249,15 @@ writer settlements already covered by the saved position, a complete current Sou
 home equality down to each document and external version. The physical check includes a lookahead for extras.
 The saved position advances only while the new home position still matches. Changed epochs, moving writers and
 homes without this complete proof replay their native key work.
+
+The publisher's own fence commands advance home zero even when no Subject changes. A drained
+protocol-zero Subject publication can retain its verified engine cut when the gate records every
+position from the saved home to its current head. The gate must still belong to the same job,
+consumer, physical target, incarnation, owner epoch and fence. This costs one gate read within
+the validation budget. Any intervening command, including retained-copy cleanup, breaks the run
+and requires the ordinary home check. Source, the physical cut and the held fence remain subject
+to their final checks before publication.
+
 An ID-ordered engine page can split one occupied home. The first unfenced protocol-zero
 pass can retain its PIT cursor across a same-epoch advance when the entire current home
 fits the remaining preparation budget. All page members must occur in the complete

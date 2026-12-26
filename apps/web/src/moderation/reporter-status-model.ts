@@ -1,4 +1,5 @@
 import type { Kernel } from '@rezics/client';
+import { isCanonicalPublicHandle } from '../accounts/public-profile/handle';
 import { sameManuscriptRoute } from './reporter-history/manuscript';
 import { reportRuleFields, type ReportRule } from './report-rule';
 
@@ -73,6 +74,13 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     (record.targetAvailability !== 'available' && record.targetAvailability !== 'unavailable')
   )
     throw new Error('Invalid report status response');
+  const handle =
+    record.target.kind === 'account' &&
+    record.targetAvailability === 'available' &&
+    'currentAccountHandle' in record &&
+    isCanonicalPublicHandle(record.currentAccountHandle)
+      ? record.currentAccountHandle
+      : undefined;
   return {
     id: record.id,
     target: { kind: record.target.kind, id: record.target.id },
@@ -85,5 +93,6 @@ export function reporterStatusResponse(input: unknown): ReporterStatus {
     resolvedAt: record.resolvedAt,
     outcome: record.outcome,
     targetAvailability: record.targetAvailability,
+    ...(handle ? { currentAccountHandle: handle } : {}),
   };
 }

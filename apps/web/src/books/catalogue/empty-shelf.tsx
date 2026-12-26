@@ -45,7 +45,7 @@ export function EmptyBookShelf({
         actions={
           <>
             <Button aria-expanded={open} aria-controls={id} onClick={toggle}>
-              <Compass aria-hidden /> {m.book_curate_find()}
+              <Compass aria-hidden /> {m.books_discovery_find()}
             </Button>
             {children}
           </>

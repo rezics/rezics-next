@@ -38,8 +38,15 @@ import {
   ManuscriptSelectionSchema,
   ManuscriptViewSchema,
   ManuscriptVisibilitySchema,
+  ManuscriptRevisionSchema,
+  ManuscriptTitleSchema,
+  ManuscriptTitleViewSchema,
+  ManuscriptTitleEditorSchema,
+  ManuscriptTitleEditorViewSchema,
+  ManuscriptTitleReceiptSchema,
   PublicManuscriptOpeningSchema,
 } from './manuscript-schemas.ts';
+import { readManuscriptTitle, writeManuscriptTitle } from './manuscript-title.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import type { AnchoredPosition } from './model.ts';
 import { strictContentSchema } from './schema-validation.ts';
@@ -116,11 +123,133 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
   const page = withHeaders(strictContentSchema(ManuscriptPageSchema), responseHeaders);
   return app
     .get(
+      '/v1/manuscripts/:catalogueId/title-editor',
+      {
+        params: ManuscriptCatalogueParams,
+        query: noQuery,
+        response: {
+          200: withHeaders(strictContentSchema(ManuscriptTitleEditorViewSchema), {
+            ...responseHeaders,
+            etag: t.String(),
+          }),
+          ...failures(),
+        },
+        detail: {
+          ...privateDetail,
+          'x-action': 'manuscript:manage_editors',
+          operationId: 'manuscript.get_title_editor',
+        },
+      },
+      async ({ actor, params: { catalogueId }, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const retain = retainAuthorRequest(deps, request, actor, job.deadline);
+        const result = await operation(() =>
+          admission.run('normal', job, () => readManuscriptTitle(deps, actor, catalogueId, job.deadline, true)),
+        );
+        retain();
+        session.record(sessionPosition(result.anchor));
+        set.headers.etag = result.etag;
+        return { catalogueId, title: result.title, recipient: result.recipient };
+      },
+    )
+    .put(
+      '/v1/manuscripts/:catalogueId/title-editor',
+      {
+        params: ManuscriptCatalogueParams,
+        headers: conditionalHeaders,
+        query: noQuery,
+        body: strictContentSchema(ManuscriptTitleEditorSchema),
+        response: {
+          200: withHeaders(strictContentSchema(ManuscriptCatalogueParams), responseHeaders),
+          ...writeFailures,
+        },
+        detail: { ...writeDetail, 'x-action': 'manuscript:manage_editors', operationId: 'manuscript.set_title_editor' },
+      },
+      async ({ actor, params: { catalogueId }, body, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const result = await write(() =>
+          admission.run('normal', job, () =>
+            writeManuscriptTitle(
+              deps,
+              actor,
+              catalogueId,
+              request.headers.get('if-match') ?? '',
+              body,
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        return { catalogueId };
+      },
+    )
+    .get(
+      '/v1/manuscripts/:catalogueId/title',
+      {
+        params: ManuscriptCatalogueParams,
+        query: noQuery,
+        response: {
+          200: withHeaders(strictContentSchema(ManuscriptTitleViewSchema), { ...responseHeaders, etag: t.String() }),
+          ...failures(),
+        },
+        detail: { ...privateDetail, 'x-action': 'manuscript:edit_title', operationId: 'manuscript.get_title' },
+      },
+      async ({ actor, params: { catalogueId }, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const retain = retainAuthorRequest(deps, request, actor, job.deadline);
+        const result = await operation(() =>
+          admission.run('normal', job, () => readManuscriptTitle(deps, actor, catalogueId, job.deadline, false)),
+        );
+        retain();
+        session.record(sessionPosition(result.anchor));
+        set.headers.etag = result.etag;
+        return { catalogueId, title: result.title };
+      },
+    )
+    .put(
+      '/v1/manuscripts/:catalogueId/title',
+      {
+        params: ManuscriptCatalogueParams,
+        headers: conditionalHeaders,
+        query: noQuery,
+        body: strictContentSchema(ManuscriptTitleSchema),
+        response: {
+          200: withHeaders(strictContentSchema(ManuscriptTitleReceiptSchema), responseHeaders),
+          ...writeFailures,
+        },
+        detail: { ...writeDetail, 'x-action': 'manuscript:edit_title', operationId: 'manuscript.edit_title' },
+      },
+      async ({ actor, params: { catalogueId }, body, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const result = await write(() =>
+          admission.run('normal', job, () =>
+            writeManuscriptTitle(
+              deps,
+              actor,
+              catalogueId,
+              request.headers.get('if-match') ?? '',
+              body,
+              commandContext(request, job.deadline),
+            ),
+          ),
+        );
+        session.record(result);
+        return { catalogueId, revisionId: result.value.revisionId! };
+      },
+    )
+    .get(
       '/v1/hostedCatalogues/:id/opening',
       {
         params: params(),
         query: noQuery,
-        response: { 200: withHeaders(strictContentSchema(PublicManuscriptOpeningSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(PublicManuscriptOpeningSchema), responseHeaders),
+          ...failures(),
+        },
         detail: {
           'x-exposure': 'public',
           'x-resource-types': ['content.manuscript'],
@@ -197,7 +326,7 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
         params: ManuscriptDocumentParams,
         headers: conditionalHeaders,
         query: noQuery,
-        body: document,
+        body: strictContentSchema(ManuscriptRevisionSchema),
         response: { 200: receipt, ...writeFailures },
         detail: { ...documentWrite, operationId: 'manuscript.revise_document' },
       },

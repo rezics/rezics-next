@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown } from 'lucide-react';
+import { ArrowDown, ArrowRight } from 'lucide-react';
 import { SubjectShopEntry } from '../../economy/account-menu-link';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
@@ -144,24 +145,35 @@ type Reading = Identity & {
   readerPreferencesPending: boolean;
 };
 
-function AssetRows({ fields, subject, definitions, related, locale, realm, link }: Reading & { fields: AssetField[] }) {
+function kindLabel({ subject, definitions, locale, realm }: Reading, property: string, content: string) {
+  const label = assetCodeLabel(content, locale);
+  return definitions?.types[subject.type]?.facets?.includes(property) ? (
+    <a
+      className={linkClass + ' ' + linkColor + ' hover:underline'}
+      href={facetHref(locale, realm, property, content, subject.type)}
+    >
+      {label}
+    </a>
+  ) : (
+    label
+  );
+}
+
+function AssetRows(reading: Reading & { fields: AssetField[] }) {
+  const { fields, related, locale, link } = reading;
   return (
     <FactRows>
-      {fields.map(({ property, rows, kind, label }) => (
+      {fields.map(({ property, rows, kind, label, group }) => (
         <FactRow key={property} data-property={property} label={label.text} labelLang={label.lang}>
           {rows.slice(0, 3).map(({ statement, content, qualifiers }) => (
-            <FactValue key={statement.id}>
+            <FactValue
+              key={statement.id}
+              className={
+                group === 'destination' ? '[&_a]:text-destination [&_a]:underline [&_a]:underline-offset-4' : undefined
+              }
+            >
               {kind ? (
-                definitions?.types[subject.type]?.facets?.includes(property) ? (
-                  <a
-                    className={`${linkClass} ${linkColor} hover:underline`}
-                    href={facetHref(locale, realm, property, content, subject.type)}
-                  >
-                    {assetCodeLabel(content, locale)}
-                  </a>
-                ) : (
-                  assetCodeLabel(content, locale)
-                )
+                kindLabel(reading, property, content)
               ) : (
                 <CandidateValue snak={statement} related={related} locale={locale} link={link} />
               )}
@@ -225,6 +237,7 @@ type AssetReading = Reading & {
   fields: AssetField[];
   technical: TechnicalField[];
   components: AssetField[];
+  reuse: boolean;
   inspect: 'asset' | 'components' | undefined;
 };
 
@@ -244,6 +257,15 @@ export function projectAsset(props: Reading): AssetReading | undefined {
     fields,
     technical: assetTechnicalFields(subject, definitions, locale, reader),
     components,
+    reuse: fields.some(({ property }) =>
+      [
+        'rezics:hasFile',
+        'schema:contentUrl',
+        'rezics:licenseName',
+        'schema:license',
+        'schema:acquireLicensePage',
+      ].includes(property),
+    ),
     inspect:
       subject.type === 'rezics:CreativeAsset' || subject.type === 'rezics:AssetVersion'
         ? 'asset'
@@ -253,8 +275,48 @@ export function projectAsset(props: Reading): AssetReading | undefined {
   };
 }
 
+function AssetLinks({ field, reading }: { field: AssetField; reading: Reading }) {
+  const { locale, related, link } = reading;
+  const { property, rows } = field;
+  const label =
+    property === 'rezics:hasFile'
+      ? { text: m.asset_linked_files({}, { locale: locale as never }), lang: locale }
+      : field.label;
+  const component = ({ statement, qualifiers }: AssetField['rows'][number]) => (
+    <div
+      key={statement.id}
+      className="relative flex min-w-0 flex-wrap items-center gap-x-1 font-medium [&_a]:after:absolute [&_a]:after:inset-0 [&_a]:inline-block [&_a]:min-h-11 [&_a]:content-center [&_a]:text-destination [&_a]:hover:underline"
+    >
+      <CandidateValue snak={statement} related={related} locale={locale} link={link} />
+      {!!qualifiers.length && <bdi>{qualifiers.join(' · ')}</bdi>}
+      {rows.length === 1 && (
+        <ArrowRight aria-hidden className="pointer-events-none size-4 text-destination rtl:rotate-180" />
+      )}
+    </div>
+  );
+  return (
+    <div
+      data-property={property}
+      className="flex min-w-0 text-sm flex-wrap items-center gap-x-4 border-t pt-2 wrap-anywhere"
+    >
+      <span className="text-muted-foreground" lang={label.lang}>
+        {label.text}
+      </span>
+      {rows.slice(0, 3).map(component)}
+      {rows.length > 3 && (
+        <details className="min-w-0">
+          <NativeDisclosureSummary className="py-3">
+            {m.disclosure_show_more({}, { locale: locale as never })}
+          </NativeDisclosureSummary>
+          {rows.slice(3).map(component)}
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function AssetLead({ reading, showOverview }: { reading: AssetReading; showOverview?: () => void }) {
-  const { subject, locale, fields, technical, viewer, reader, components, related, link } = reading;
+  const { subject, locale, fields, technical, viewer, reader, components } = reading;
   const asset = reading.inspect === 'asset';
   if (!reading.inspect) return null;
   const options = { locale: locale as never };
@@ -267,75 +329,62 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
   const licence = fields.find(
     (field) => field.property === 'schema:license' || field.property === 'rezics:licenseName',
   );
-  const component = ({ statement, qualifiers }: AssetField['rows'][number]) => (
-    <div
-      key={statement.id}
-      className="flex min-w-0 flex-wrap items-center gap-x-1 font-medium [&_a]:inline-block [&_a]:min-h-11 [&_a]:content-center [&_a]:text-destination [&_a]:hover:underline"
-    >
-      <CandidateValue snak={statement} related={related} locale={locale} link={link} />
-      {!!qualifiers.length && <bdi>{qualifiers.join(' · ')}</bdi>}
-    </div>
-  );
   return (
     <div data-slot="asset-lead" className="min-w-0 space-y-2 text-sm lg:pb-2">
-      {(facts.length > 0 || licence) && (
-        <button
-          type="button"
-          className="flex min-h-11 max-w-full items-center gap-2 text-start font-medium underline-offset-4 hover:underline"
-          onClick={() => {
-            showOverview?.();
-            requestAnimationFrame(() => {
-              const target = document.getElementById('asset-overview-title');
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView({ block: 'start' });
-            });
-          }}
-        >
-          <span className="min-w-0 wrap-anywhere">
-            {facts.map(({ property, rows, kind, label }, index) => (
-              <span key={property}>
-                {index > 0 && ' · '}
-                {property === 'rezics:versionLabel' && <span lang={label.lang}>{label.text} </span>}
-                {rows.slice(0, 3).map(({ content, statement }, i) => (
-                  <bdi key={statement.id}>
-                    {i > 0 && ', '}
-                    {kind ? assetCodeLabel(content, locale) : content}
-                  </bdi>
-                ))}
-              </span>
-            ))}
-            {licence?.property === 'schema:license' && (
-              <span lang={licence.label.lang}>
-                {facts.length > 0 && ' · '}
-                {licence.label.text}
-              </span>
-            )}
-            {asset && !licence && (
-              <span className="text-muted-foreground"> · {m.asset_licence_missing({}, options)}</span>
-            )}
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1 text-destination">
-            {m.subject_asset_reuse({}, options)}
-            <ChevronDown aria-hidden className="size-4" />
-          </span>
-        </button>
-      )}
-      {components.map(({ property, rows, label }) => (
-        <div key={property} className="flex min-w-0 flex-wrap items-center gap-x-4 wrap-anywhere">
-          <span className="text-muted-foreground" lang={label.lang}>
-            {label.text}
-          </span>
-          {rows.slice(0, 3).map(component)}
-          {rows.length > 3 && (
-            <details className="min-w-0">
-              <NativeDisclosureSummary className="py-3">{m.disclosure_show_more({}, options)}</NativeDisclosureSummary>
-              {rows.slice(3).map(component)}
-            </details>
+      {(facts.length > 0 || asset) && (
+        <div className="min-w-0 font-medium wrap-anywhere">
+          {facts.map(({ property, rows, kind, label }, index) => (
+            <span key={property}>
+              {index > 0 && ' · '}
+              {property === 'rezics:versionLabel' && <span lang={label.lang}>{label.text} </span>}
+              {rows.slice(0, 3).map(({ content, statement }, i) => (
+                <bdi key={statement.id}>
+                  {i > 0 && ', '}
+                  {kind ? kindLabel(reading, property, content) : content}
+                </bdi>
+              ))}
+            </span>
+          ))}
+          {licence?.property === 'schema:license' && (
+            <span lang={licence.label.lang}>
+              {facts.length > 0 && ' · '}
+              {licence.label.text}
+            </span>
+          )}
+          {asset && !licence && (
+            <span className="text-muted-foreground">
+              {facts.length > 0 && ' · '}
+              {m.asset_licence_missing({}, options)}
+            </span>
           )}
         </div>
-      ))}
-      {asset && (
-        <div className="flex min-w-0 flex-wrap gap-2">
+      )}
+      {(reading.reuse || asset) && (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {reading.reuse && (
+            <Button
+              type="button"
+              className="h-auto min-h-11 min-w-0 max-w-full flex-auto whitespace-normal wrap-anywhere sm:flex-none"
+              onClick={() => {
+                showOverview?.();
+                requestAnimationFrame(() => {
+                  const target = document.getElementById('asset-overview-title');
+                  target?.focus({ preventScroll: true });
+                  target?.scrollIntoView({ block: 'start' });
+                });
+              }}
+            >
+              {m.subject_asset_reuse({}, options)}
+              <ArrowDown aria-hidden />
+            </Button>
+          )}
+          {asset && !reading.readerPreferencesPending && (
+            <AssetVersionComparison
+              key={JSON.stringify([reader.spoilerLevel, reader.suitability])}
+              kind={kind}
+              {...reading}
+            />
+          )}
           {tool && (
             <AssetToolEntry
               key={JSON.stringify([
@@ -354,12 +403,11 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
               settings={settings}
             />
           )}
-          {/* Preparing reader preferences can retire a comparison without changing the local tool or its inputs. */}
-          {!reading.readerPreferencesPending && (
-            <AssetVersionComparison key={JSON.stringify([reader.spoilerLevel, reader.suitability])} {...reading} />
-          )}
         </div>
       )}
+      {components.map((field) => (
+        <AssetLinks key={field.property} field={field} reading={reading} />
+      ))}
     </div>
   );
 }
@@ -377,16 +425,20 @@ export function AssetOverview({
   const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
   const requirements = fields.find((field) => field.property === 'rezics:requires');
   const preview = projectSubjectGallery({ subject, related, definitions, locale, reader });
-  const compact = fields.filter((field) => field.group !== 'connection' && field.property !== 'schema:contentUrl');
+  const files = fields.find((field) => field.property === 'rezics:hasFile');
+  // The lead already shows the kind, version and formats. Keep linked Files separate from the version's terms.
+  const compact = fields.filter(
+    (field) =>
+      (field.group === 'destination' && field.property !== 'schema:contentUrl') ||
+      (field.group === 'fact' && (!reading.inspect || field.property === 'rezics:licenseName')),
+  );
   const connections = fields.filter(
-    (field) => field.group === 'connection' && field !== requirements && !components.includes(field),
+    (field) => field.group === 'connection' && field !== requirements && !components.includes(field) && field !== files,
   );
-  const rights = fields.some(({ property }) =>
-    ['schema:license', 'rezics:licenseName', 'schema:contentUrl', 'schema:acquireLicensePage'].includes(property),
-  );
+  const identity = pageText(subject.labels, locale);
   const options = { locale: locale as never };
   const packageSubject = ['rezics:Package', 'rezics:PackageRelease'].includes(subject.type);
-  const facts = rights || compact.length > 0;
+  const facts = reading.reuse || compact.length > 0;
   const relatedDetails = technical.length > 0 || connections.length > 0 || packageSubject;
   return (
     <div data-slot="asset-overview" className="min-w-0 space-y-8">
@@ -400,19 +452,21 @@ export function AssetOverview({
         {facts && (
           <div className="min-w-0 space-y-6">
             <OverviewSection
-              title={
-                subject.type === 'rezics:GameElement'
-                  ? m.subject_details({}, options)
-                  : m.subject_asset_reuse({}, options)
-              }
+              title={!reading.reuse ? m.subject_details({}, options) : m.subject_asset_reuse({}, options)}
               headingId="asset-overview-title"
               headingProps={{ tabIndex: -1 }}
               headingClassName="scroll-mt-32"
             >
+              {reading.reuse && identity.text && (
+                <p className="font-medium wrap-anywhere" lang={identity.lang}>
+                  <bdi>{identity.text}</bdi>
+                </p>
+              )}
               {compact.length > 0 && <AssetRows {...reading} fields={compact} />}
-              {rights && (
+              {reading.reuse && (
                 <p className="max-w-prose text-sm text-muted-foreground">{m.subject_asset_rights({}, options)}</p>
               )}
+              {files && <AssetLinks field={files} reading={reading} />}
             </OverviewSection>
             <CatalogueFileSources {...reading} />
           </div>
@@ -451,7 +505,7 @@ export function AssetOverview({
           )}
         />
       )}
-      {packageSubject && <PackagePlan {...reading} />}
+      {packageSubject && !reading.readerPreferencesPending && <PackagePlan {...reading} />}
       <AssetDiscovery {...reading} assetKind={kind} />
     </div>
   );

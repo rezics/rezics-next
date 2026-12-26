@@ -87,6 +87,25 @@ determines which published entries belong here.
 narrow screen. It uses the independent Home preview, including disclosed reply counts. An empty, expired
 or unavailable category leaves those discussions usable. Neither list hydrates individual rows.
 
+## Reading an entry with its community
+
+The shelf uses the disclosed summary description to distinguish repeated titles. **Open entry**
+binds the row to the current Realm ID before leaving its named address. The discussion link keeps
+its own destination. Neither the place where a post appears nor the return link determines a fact.
+
+On the Subject and in Sources, show a community name and any active address only from the
+[current selected page](../../../../docs/catalogue/context.md). The current statement supplies
+its selection, language and references. A suppression can name a disclosed field without showing
+the hidden text. A missing statement cannot establish inheritance. **Check source** points at that
+value on a fresh Sources read. If it changed, the old locator cannot select another value.
+The exact synopsis and citation actions retain their separate Global admission.
+
+From the site reading of a work, **Compare community readings** opens the existing directory of
+communities that adopted this Subject. Only this visit adds a shortcut to each Works shelf.
+The destination must supply its own row. The [shelf return](realm-page-lifetime.md#selected-shelf-return)
+retains the first shelf independently of the new community. A denied read offers a voluntary
+site visit without naming a community or asserting why access changed.
+
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and

@@ -20,6 +20,7 @@ import { RealmAuthorResults } from '../../../search/realm-author-results';
 import { ReleaseResultRow } from '../../../search/release-child-row';
 import type { ReleaseSearchCard } from '../../../search/release-search-query';
 import { ResultList, type ResultHit } from '../../../search/results';
+import { lanternBooks, namesake } from './book-namesakes';
 
 const book = reviewBooks[0]!;
 const bookId = book.id;
@@ -213,6 +214,28 @@ export const Subjects: Story = {
     await expect(targetAt(explanation)).toBe(explanation);
   },
 };
+
+export const Namesakes: Story = {
+  name: 'Choose a book by author, publication date or reference',
+  render: () => (
+    <ResultList
+      hits={[
+        ...lanternBooks,
+        namesake(3, 'The Night Boat', undefined, 1931),
+        namesake(4, 'The Night Boat', undefined, 2025),
+        namesake(5, 'The Crossing'),
+        namesake(6, 'The Crossing'),
+      ]}
+      librarySignedIn={false}
+      scopeType="schema:Book"
+      hitTypes={{ 'schema:Book': bundledRelease.types['schema:Book']!.labels }}
+      factDefinitions={bundledRelease.properties}
+      locale={getLocale()}
+      yearProperties={['schema:datePublished']}
+    />
+  ),
+};
+
 export const SharedCredits: Story = {
   name: 'Find authors and genres shared by books',
   render: () => (

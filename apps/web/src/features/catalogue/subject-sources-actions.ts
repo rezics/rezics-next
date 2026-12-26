@@ -1,4 +1,7 @@
 import { synopsisVisit } from '../pages/subject-summary-reading/visit';
+import { SUMMARY_PROPERTY } from '../pages/subject-summary-reading/contract';
+import { statementDocument } from '../pages/documents';
+import { documentExcerpt } from '../pages/document-excerpt';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { loadSubjectPage, subjectBody } from '../pages/subject';
@@ -56,6 +59,24 @@ export const loadSubjectSources = createServerFn({ method: 'GET', strict: false 
     const read = subjectBody(loaded.page);
     if (!read) return { kind: 'unavailable' };
     const page = explainSubjectSources(read, data.locale, await definitions);
+    // Sources already applied rank, language, spoiler and disclosure checks to these facts.
+    // Attach only the matching current statement. Never send document addresses or a stale selection.
+    for (const field of page.fields) {
+      for (const fact of field.facts) {
+        if (!fact.statement) continue;
+        const choice = read.subject.statementSelections?.[fact.statement];
+        if (loaded.page.context?.population.kind === 'realm' && choice) fact.communityChoice = choice;
+        if (field.property !== SUMMARY_PROPERTY || fact.display !== 'document') continue;
+        const statement = read.subject.statements[SUMMARY_PROPERTY]?.find((item) => item.id === fact.statement);
+        if (!statement) continue;
+        const doc = statementDocument(read.subject.id, statement, read.documents);
+        const value = statement.value.type === 'value' ? statement.value.content : undefined;
+        if (doc && value && typeof value === 'object' && 'language' in value && typeof value.language === 'string') {
+          const { text } = documentExcerpt(doc, 320, { maxParagraphs: 2, plain: true });
+          if (text) fact.synopsis = { text, language: value.language };
+        }
+      }
+    }
     return {
       kind: 'ready',
       page: {

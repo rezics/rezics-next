@@ -50,6 +50,14 @@ const stored = serializeDocument(snapshot);
 }
 ```
 
+## Text counts
+
+`countDocumentText(text)` counts non-whitespace Unicode code points and runs of letters or
+numbers in one pass. A single straight or curly apostrophe can join two runs. Supply the
+visible text for the surface, such as `documentText(snapshot)` for a saved document. When
+`needsSegmentation` is true, use a language-aware segmenter for a word estimate or leave
+the estimate unknown. The character count remains usable.
+
 ## Interoperability
 
 `version` and `profile` are required. Text is a subset of Blocks. Core alone

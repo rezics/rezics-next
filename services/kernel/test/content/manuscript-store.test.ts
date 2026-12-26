@@ -383,7 +383,7 @@ test('malformed drafts are refused and erased documents cannot replay, mutate or
   const params = [route, result.value.documentId];
   const purge = () =>
     deps.pool.query(
-      `UPDATE content.manuscript_revision SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,
+      `UPDATE content.manuscript_revision SET availability='erased',title=NULL,body=NULL,body_sha256=NULL,character_count_v1=NULL,word_count_v1=NULL,
            licence=NULL,subject_ids='{}',media_ids='{}' WHERE route=$1 AND document_id=$2`,
       params,
     );

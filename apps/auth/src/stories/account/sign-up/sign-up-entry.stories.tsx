@@ -14,7 +14,13 @@ import { storyWebsite, websiteQuery } from '../../support/website-entry';
 import { RecoverySignInNavigation } from '../../../recovery-link';
 import { Route } from '../../../routes/signup';
 import { button, fill, waitFor } from '../../support/auth-story';
-import { installSignupFixture, syntheticSignup, type SignupObservation, type SignupScenario } from './route-fixture';
+import {
+  installSignupFixture,
+  syntheticAccountId,
+  syntheticSignup,
+  type SignupObservation,
+  type SignupScenario,
+} from './route-fixture';
 
 const observations = new WeakMap<Element, SignupObservation>();
 
@@ -42,7 +48,13 @@ function SignupEntry({ scenario, entry = '/signup' }: { scenario: SignupScenario
 
   useLayoutEffect(() => {
     const element = frame.current!;
-    const observation: SignupObservation = { adviceReads: 0, verificationReady: false, registrations: [], signIns: 0 };
+    const observation: SignupObservation = {
+      signedIn: scenario === 'already-signed-in',
+      adviceReads: 0,
+      verificationReady: false,
+      registrations: [],
+      signIns: 0,
+    };
     observations.set(element, observation);
     const release = installSignupFixture(scenario, observation);
     setInstalled(true);
@@ -118,27 +130,63 @@ export const Ready = {
   },
 };
 
+function checkWebsiteReturn(canvas: HTMLElement, loginLabel: string) {
+  const links = [...canvas.querySelectorAll('main a')];
+  const href = (label: string) => links.find((link) => link.textContent?.trim() === label)?.getAttribute('href');
+  const state = new URLSearchParams(websiteQuery).get('state');
+  if (
+    href(loginLabel) !== `/login${websiteQuery}` ||
+    href(m.auth_login_exit_website()) !==
+      `${storyWebsite.websiteOrigin}/auth/callback?error=access_denied&state=${state}`
+  )
+    throw new Error('Keep the original request on login and only its denial and state on the Website exit.');
+}
+
 export const AlreadySignedIn = {
   render: () => <SignupEntry scenario="already-signed-in" entry={`/signup${websiteQuery}`} />,
   play: async ({ canvasElement }: Interaction) => {
-    await waitFor(() =>
-      [...canvasElement.querySelectorAll('[role="status"]')].some(
-        (status) => status.textContent?.trim() === m.auth_signup_active_website(),
-      ),
-    );
-    const links = [...canvasElement.querySelectorAll('a')];
-    const switchAccount = links.find((link) => link.textContent?.trim() === m.auth_login_choose());
-    if (switchAccount?.getAttribute('href') !== `/login${websiteQuery}`)
-      throw new Error('The account switch link must retain the original sign-in request.');
+    await waitFor(() => canvasElement.querySelector('h1')?.textContent === m.auth_signup_already_signed_in());
+    checkWebsiteReturn(canvasElement, m.auth_login_choose());
+    const devices = canvasElement.querySelector<HTMLAnchorElement>('a[href="/security#devices"]');
+    if (
+      devices?.target !== '_blank' ||
+      !devices.relList.contains('noreferrer') ||
+      !canvasElement.textContent?.includes(m.auth_signup_create_another({ device: m.auth_security_this_device() }))
+    )
+      throw new Error('Explain deliberate sign-out in a separate tab and keep the original request here.');
     const { adviceReads, registrations, signIns, verificationReady } = observed(canvasElement);
     if (
-      canvasElement.querySelector('form#signup-form, input[name="password"], #signup-turnstile') ||
+      canvasElement.querySelector(
+        'form#signup-form, input[name="password"], #signup-turnstile, a[href^="/authorize"]',
+      ) ||
+      canvasElement.textContent?.includes(syntheticAccountId) ||
       adviceReads === 0 ||
       registrations.length ||
       signIns ||
       verificationReady
     )
       throw new Error('An existing session must withhold registration and verification after reading current advice.');
+  },
+};
+
+export const SignedInWithoutWebsite = {
+  render: () => <SignupEntry scenario="already-signed-in" entry="/signup?return_to=%2Factivity" />,
+};
+
+export const ReturnAfterSignOut = {
+  tags: ['!dev'],
+  render: AlreadySignedIn.render,
+  play: async ({ canvasElement }: Interaction) => {
+    await waitFor(() => canvasElement.querySelector('a[href="/security#devices"]'));
+    const issuer = observed(canvasElement);
+    const before = issuer.adviceReads;
+    // The other tab has finished sign-out. Only fresh advice can open the form.
+    issuer.signedIn = false;
+    window.dispatchEvent(new Event('focus'));
+    await createAccount(canvasElement);
+    checkWebsiteReturn(canvasElement, m.auth_signup_sign_in());
+    if (issuer.adviceReads <= before || issuer.registrations.length || issuer.signIns)
+      throw new Error('Returning to registration must read current advice without submitting anything.');
   },
 };
 

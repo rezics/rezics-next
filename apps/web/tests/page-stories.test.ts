@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import { storyMain } from '../scripts/screenshots.ts';
 import { webStoryViewports } from '../scripts/storybook-viewports.ts';
 import { installPageStory } from './support/page-story.ts';
 import type { StoryPreview } from '../scripts/storybook-outcome.ts';
@@ -261,6 +262,23 @@ afterAll(async () => {
       },
     },
   ]);
+});
+
+test('only a routed visit must clear its visible route placeholder before capture', async () => {
+  const page = await (await sharedBrowser()).newPage();
+  try {
+    await page.setContent('<main><section data-route-pending="detail" aria-busy="true">Loading</section></main>');
+    const main = storyMain(page);
+    expect(await main.isVisible()).toBe(true);
+    await page.evaluate(() => document.documentElement.setAttribute('data-story-route', ''));
+    expect(await main.isVisible()).toBe(false);
+    await page.setContent(
+      '<html data-story-route><main><p role="alert">Could not load</p><button aria-busy="true">Retry</button></main></html>',
+    );
+    expect(await main.isVisible()).toBe(true);
+  } finally {
+    await page.close();
+  }
 });
 
 test(

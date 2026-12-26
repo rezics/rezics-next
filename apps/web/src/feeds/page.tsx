@@ -24,11 +24,11 @@ import {
   Rss,
   Search,
 } from 'lucide-react';
-import { useContext, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { PageSort } from '../features/feed/page-sort';
 import { useFeedBrowsing } from '../features/feed/browsing';
 import { m } from '../paraglide/messages.js';
-import { topicName } from './interest-label';
+import { additionalTopicTerms } from './interest-label';
 import { getLocale } from '../paraglide/runtime.js';
 import { VisitedPageNavigation } from '../search/visited-page-navigation';
 import type { PageMove } from '../search/visited-pages';
@@ -40,6 +40,7 @@ import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { languageName } from '../subject/language';
 import { FeedEditor, type Edit } from './editor';
+import { SourceSummary } from './source-summary';
 import { FeedNavigation } from './navigation';
 import { ManageSearchFeed } from './search-editor';
 import { SearchReader } from './search-reader';
@@ -101,13 +102,11 @@ function PinFeed({ feed }: { feed: PinnableFeed }) {
 }
 
 function Description({ feed, linkCollection }: { feed: FeedDefinition; linkCollection?: boolean }) {
-  const fromMembers = feed.collectionSources ?? [];
-  const fromFollows = feed.sources.filter((kind) => !fromMembers.some((member) => member === kind));
   if (
     !linkCollection &&
     isPreset(feed.id) &&
     feed.title === preset(feed.id).title &&
-    !fromMembers.length &&
+    !feed.collectionSources?.length &&
     feed.sources.length === 1 &&
     feed.sources[0] === feed.id
   ) {
@@ -115,26 +114,13 @@ function Description({ feed, linkCollection }: { feed: FeedDefinition; linkColle
       <span className="block text-sm font-normal text-muted-foreground">{feed.events.map(eventLabel).join(' · ')}</span>
     );
   }
-  const members = m.feeds_from_collection({ sources: fromMembers.map(sourceLabel).join(' · ') });
   return (
     <span className="block text-sm font-normal text-muted-foreground">
-      {fromFollows.length > 0 && (
-        <span>
-          {m.library_following_heading()} · {fromFollows.map(sourceLabel).join(' · ')}
-        </span>
-      )}
-      {fromMembers.length > 0 && (
-        <span>
-          {fromFollows.length > 0 ? ' + ' : ''}
-          {linkCollection && feed.collectionId ? (
-            <a className="underline underline-offset-2" href={'/' + getLocale() + '/collections/' + feed.collectionId}>
-              {members}
-            </a>
-          ) : (
-            members
-          )}
-        </span>
-      )}
+      <SourceSummary
+        sources={feed.sources}
+        collectionSources={feed.collectionSources ?? []}
+        {...(linkCollection && feed.collectionId && { collectionId: feed.collectionId })}
+      />
       <span className="mt-0.5 block text-xs">{feed.events.map(eventLabel).join(' · ')}</span>
     </span>
   );
@@ -152,9 +138,10 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           {save && (
             <Button
               disabled={busy}
-              onClick={() =>
+              onClick={(event) =>
                 edit({
                   mode: 'new',
+                  opener: event.currentTarget,
                   feed: { id: crypto.randomUUID(), title: '', sources: [], events: [], pinned: true },
                 })
               }
@@ -230,30 +217,33 @@ function Directory({ feeds, edit }: { feeds: FeedDefinition[]; edit: (value: Edi
           </ShellPathLink>
         )}
         <ul className="divide-y">
-          {settings.topicFeeds?.map((topic) => (
-            <li key={topic.id} className="flex min-w-0 items-center gap-1">
-              <ShellPathLink
-                path={feedPath(topic.id)}
-                href={'/' + locale + feedPath(topic.id)}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
-              >
-                <BookOpen aria-hidden className="size-4 shrink-0" />
-                <span className="min-w-0">
-                  <bdi>{topic.title}</bdi>
-                  <span className="block text-sm font-normal text-muted-foreground">
-                    {topic.zone ? m.following_kind_zone() : m.feeds_topic_catalogue()}
-                    {topic.title !== topicName(topic) && (
-                      <>
-                        {' '}
-                        · <bdi>{topicName(topic)}</bdi>
-                      </>
-                    )}
+          {settings.topicFeeds?.map((topic) => {
+            const terms = additionalTopicTerms(topic);
+            return (
+              <li key={topic.id} className="flex min-w-0 items-center gap-1">
+                <ShellPathLink
+                  path={feedPath(topic.id)}
+                  href={'/' + locale + feedPath(topic.id)}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere hover:underline"
+                >
+                  <BookOpen aria-hidden className="size-4 shrink-0" />
+                  <span className="min-w-0">
+                    <bdi>{topic.title}</bdi>
+                    <span className="block text-sm font-normal text-muted-foreground">
+                      {topic.zone ? m.following_kind_zone() : m.feeds_topic_catalogue()}
+                      {terms && (
+                        <>
+                          {' '}
+                          · <bdi>{terms}</bdi>
+                        </>
+                      )}
+                    </span>
                   </span>
-                </span>
-              </ShellPathLink>
-              <PinFeed feed={topic} />
-            </li>
-          ))}
+                </ShellPathLink>
+                <PinFeed feed={topic} />
+              </li>
+            );
+          })}
         </ul>
       </section>
       {!!settings.feedMixes?.length && (
@@ -338,7 +328,29 @@ function SourceContext({ source, followingOnly = false }: { source: FeedSource; 
   );
 }
 
-function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: boolean; followingOnly: boolean }) {
+function batchContext(order: ActivityOrder | 'default') {
+  switch (order) {
+    case 'new':
+      return { label: m.library_sort_newest(), note: m.feeds_batch_newer() };
+    case 'oldest':
+      return { label: m.library_sort_oldest(), note: m.feeds_batch_older() };
+    case 'title':
+      return { label: m.rw_collections_title() };
+    case 'default':
+      return { label: m.sort_default() };
+  }
+}
+
+function Entry({
+  item,
+  boundary,
+  followingOnly,
+}: {
+  item: Activity;
+  boundary: string | undefined;
+  followingOnly: boolean;
+}) {
+  const boundaryId = useId();
   const { chapter } = item;
   const titles = chapter
     ? [...new Set([chapter.book, chapter.publication])].filter(
@@ -357,11 +369,12 @@ function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: bo
     </div>
   ));
   return (
-    <li
-      data-entry={item.id}
-      tabIndex={-1}
-      className={`grid min-w-0 gap-1.5 py-4 wrap-anywhere ${boundary ? 'border-t-4 border-muted' : ''}`}
-    >
+    <li data-entry={item.id} tabIndex={-1} className="grid min-w-0 gap-1.5 py-4 wrap-anywhere">
+      {boundary && (
+        <p id={boundaryId} className="-mt-4 mb-2 bg-muted px-3 py-2 text-sm font-medium">
+          {m.feeds_batch_next()} · {boundary}
+        </p>
+      )}
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span>
           {chapter
@@ -391,7 +404,11 @@ function Entry({ item, boundary, followingOnly }: { item: Activity; boundary: bo
         )}
       </div>
       <h2 className="text-lg leading-snug font-semibold">
-        <a className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'} href={item.href}>
+        <a
+          className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'}
+          href={item.href}
+          aria-describedby={boundary ? boundaryId : undefined}
+        >
           {titles.length > 0 && (
             <span className="text-sm font-normal text-muted-foreground">
               <bdi>{titles.join(' · ')}</bdi>
@@ -499,10 +516,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     }),
   });
   const groups = tuning.groups;
-  const entries = groups.flatMap((group) => group.items);
+  const visibleGroups = groups.filter((group) => group.items.length);
+  const entries = visibleGroups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
   const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
-  const hasChapters = bookUpdates && entries.some((entry) => entry.chapter);
+  const showChapterLimit = bookUpdates && (!!last?.next?.books?.length || entries.some((entry) => entry.chapter));
+  const displayOrder = !tuning.active && order === 'default' ? 'new' : order;
+  const batch = continuous && (next || visibleGroups.length > 1) ? batchContext(displayOrder) : undefined;
   const directory = last?.sources ?? [];
   const partial = data?.pages.some((page) => page.partial);
   const stalled = stale || (!!last?.next && !next);
@@ -701,15 +721,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const empty =
     next || failed || partial || busy || stalled
       ? null
-      : tuning.hidden
-        ? m.feeds_tune_filtered()
-        : bookUpdates && position.cursor
-          ? m.feeds_activity_empty_page()
-          : directory.length
-            ? m.feeds_no_activity()
-            : position.cursor
-              ? m.feeds_sparse()
-              : m.feeds_no_sources();
+      : bookUpdates && position.cursor
+        ? m.feeds_activity_empty_page()
+        : directory.length
+          ? m.feeds_no_activity()
+          : position.cursor
+            ? m.feeds_sparse()
+            : m.feeds_no_sources();
   const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
   const navigation = (footer: boolean) =>
     !continuous &&
@@ -737,7 +755,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {!sources && (entries.length > 1 || order !== 'default') && (
             <PageSort<ActivityOrder | 'default'>
               scope={continuous ? m.home_feed_batch_sort() : m.sort_page()}
-              order={!tuning.active && order === 'default' ? 'new' : order}
+              order={displayOrder}
               orders={tuning.active ? ['default', 'new', 'oldest', 'title'] : ['new', 'oldest', 'title']}
               onChange={(order) => setSelection({ scope, order })}
             />
@@ -757,6 +775,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           )}
         </div>
       </div>
+      {entries.length > 0 && (batch?.note || showChapterLimit) && (
+        <p className="text-sm text-muted-foreground">
+          {batch?.note} {showChapterLimit && m.feeds_book_scope()}
+        </p>
+      )}
       {continuous && previous && !stalled ? (
         <div className="flex flex-wrap items-center justify-center gap-2">
           {previousFailed && (
@@ -811,20 +834,16 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       ) : null}
       {enabled && !data && query.isPending && <p role="status">{m.candidate_loading()}</p>}
       {reading.notice}
-      {!!tuning.hidden && (entries.length > 0 || !!next) && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.feeds_tune_hidden({ count: tuning.hidden })}
-        </p>
-      )}
+      {tuning.hiddenNotice}
       <TabsContent value="activity" aria-busy={busy}>
         {entries.length > 0 && (
           <ol className="divide-y">
-            {groups.flatMap(({ items }, group) =>
+            {visibleGroups.flatMap(({ items }, group) =>
               items.map((item, index) => (
                 <Entry
                   key={item.id}
                   item={item}
-                  boundary={group > 0 && index === 0}
+                  boundary={group > 0 && index === 0 ? batch?.label : undefined}
                   followingOnly={!feed.collectionSources?.length}
                 />
               )),
@@ -833,9 +852,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
         )}
         {!entries.length && data && empty && (
           <div className="grid justify-items-start gap-3 py-6">
-            <p role="status" className="text-muted-foreground">
-              {empty}
-            </p>
+            {!tuning.hiddenLabel && (
+              <p role="status" className="text-muted-foreground">
+                {empty}
+              </p>
+            )}
             {directory.length > 0 ? (
               <Button variant="outline" onClick={() => changeTab('sources')}>
                 {m.feeds_sources()}
@@ -854,7 +875,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           <p className="py-2 text-sm text-muted-foreground" role="status">
             {last?.next?.books
               ? m.feeds_book_window()
-              : !groups.at(-1)?.items.length
+              : !groups.at(-1)?.items.length && !tuning.hiddenLabel
                 ? m.feeds_more_activity()
                 : m.feeds_window()}
           </p>
@@ -907,16 +928,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
         </Button>
       )}
-      {(hasChapters || (continuous && position.cursor)) &&
-        entries.length > 0 &&
-        !next &&
-        !partial &&
-        !stalled &&
-        !failed && (
-          <p role="status" className="text-center text-sm text-muted-foreground">
-            {hasChapters ? m.feeds_book_scope() : m.home_empty_end_title()}
-          </p>
-        )}
+      {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
+        <p role="status" className="text-center text-sm text-muted-foreground">
+          {m.home_empty_end_title()}
+        </p>
+      )}
       {navigation(true)}
     </Tabs>
   );
@@ -962,12 +978,19 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
                   variant="ghost"
                   size="sm"
                   disabled={busy}
-                  onClick={() => setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() } })}
+                  onClick={(event) =>
+                    setEdit({ mode: 'copy', feed: { ...feed, id: crypto.randomUUID() }, opener: event.currentTarget })
+                  }
                 >
                   <Copy aria-hidden />
                   {m.curation_puck_duplicate()}
                 </Button>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => setEdit({ mode: 'edit', feed })}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={(event) => setEdit({ mode: 'edit', feed, opener: event.currentTarget })}
+                >
                   <Pencil aria-hidden />
                   {m.library_collection_edit()}
                 </Button>

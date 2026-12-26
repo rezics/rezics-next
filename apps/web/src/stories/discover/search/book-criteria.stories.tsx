@@ -4,8 +4,14 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import release from '../../../kernel/recorded/definitions-release.json';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { PageStory, type PageStoryContext } from '../../page';
+import { openResourceDetails } from '../../support/resource-details';
+import { lanternBooks } from './book-namesakes';
+import { searchStoryResults } from './search-results-story';
 
 const as_of = '2026-12-19T00:00:00Z';
 const scheme = { id: '018f0000-0000-7000-8000-000000000011', label: 'Themes' };
@@ -16,7 +22,7 @@ const tags = [
   { id: '018f0000-0000-7000-8000-000000000023', label: 'Friendship', schemes: [scheme] },
 ];
 
-/** Exercise the actual Search form and address with controlled suggestions and a terminal empty page. */
+/** A plain title finds two namesakes. Combined filters reach a terminal empty page. */
 function prepareBooks() {
   const release = prepareStoryServerRequests();
   const previous = globalThis.fetch;
@@ -47,6 +53,26 @@ function prepareBooks() {
         return Response.json({ subject: { id: item.id, labels: { en: item.label }, context: PAGE_GLOBAL_CONTEXT } });
       if (url.pathname === '/v1/subjects:search' && request.method === 'POST') {
         const body = await request.clone().json();
+        if (body.text === 'The Lantern Ferry' && !body.representation) {
+          return Response.json({
+            subjects: lanternBooks.map(({ id, type, labels, facts }) => ({
+              id,
+              type,
+              labels,
+              facts,
+              summary: {
+                id,
+                type,
+                types: [type],
+                creativeWork: true,
+                label: { language: 'en', value: labels.en },
+                cover: null,
+              },
+            })),
+            next: null,
+            as_of,
+          });
+        }
         if (body.representation === 'discovery-v1') {
           return Response.json({
             as_of,
@@ -74,13 +100,41 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Filters or Edit search. Enter 1000000 or paste 100 万字 in the character minimum. Try Journeys, Friendship and Deserts. The last tag has two schemes. This fixture returns a completed empty page for every combined search so each constraint can be removed independently.',
+          'Open Length & tags or choose Edit search in Search options. Enter 1000000 or paste 100 万字 in the character minimum. Try Journeys, Friendship and Deserts. The last tag has two schemes. Combined filters return a completed empty page so each constraint can be removed independently.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const Namesakes: Story = {
+  render: () => (
+    <PageStory
+      prepareSessionOnEntry
+      visitor="Signed Out"
+      path="/search?q=The+Lantern+Ferry&type=schema%3ABook"
+      prepareFixture={prepareBooks}
+    />
+  ),
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(await searchStoryResults(canvasElement));
+    await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
+    const options = page.getByText(m.search_context_about(), { selector: 'summary' });
+    const feed = await page.findByText(m.feeds_search_save(), { selector: 'a' });
+    await expect(feed).not.toBeVisible();
+    await userEvent.click(options);
+    await expect(feed).toBeVisible();
+    const href = feed.getAttribute('href')!;
+    const returnTo = new URL(href, location.origin).searchParams.get('return_to')!;
+    const search = new URL(returnTo, location.origin);
+    await expect(search.searchParams.get('q')).toBe('The Lantern Ferry');
+    await expect(search.searchParams.get('type')).toBe('schema:Book');
+    await expect(page.getByRole('button', { name: m.search_edit_criteria() })).toBeVisible();
+    await expect(page.getByText(m.search_analysis())).toBeVisible();
+    await userEvent.click(options);
+  },
+};
 
 export const TitleAndTags: Story = {
   render: () => (
@@ -148,5 +202,55 @@ export const RemoveOne: Story = {
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(original));
     await expect(await canvas.findByText(excluded)).toBeVisible();
+  },
+};
+
+export const RemoveNamedFilter: Story = {
+  render: () => <EmptyVisit />,
+  play: async ({ canvasElement, userEvent }) => {
+    const canvas = within(canvasElement);
+    const list = () => canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current });
+    const id = 'book/before-2000';
+    const name = release.release.filters[id].labels[getLocale()];
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+    const { router } = visits.get(canvasElement.querySelector<HTMLDivElement>('[data-book-search-visit]')!)!;
+    const original = router.state.location.publicHref;
+    const reference = within(list()).getByRole('link', { name: (text) => text.includes(id) && text.includes(name) });
+    await userEvent.click(reference);
+    await waitFor(() => expect(router.state.location.publicHref).not.toBe(original));
+    const remaining = new URL(router.state.location.publicHref, location.origin).searchParams;
+    await expect(remaining.has('filter')).toBe(false);
+    for (const key of ['q', 'type', 'language', 'r.rezics:chapterCount', 'r.rezics:characterCount'])
+      await expect(remaining.get(key)).toBe(selected.get(key));
+    await expect(JSON.parse(remaining.get('condition')!)).toEqual(JSON.parse(selected.get('condition')!));
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
+
+    const scope = { collection: { id: '018f0000-0000-7000-8000-000000000031' } };
+    const expression = { or: [{ saved: id }, { type: { in: ['bf:Instance'] } }] };
+    const missing = 'book/retired';
+    const scoped = new URLSearchParams({
+      q: 'Prince',
+      filter: JSON.stringify({ and: [scope, expression] }),
+      condition: JSON.stringify({ saved: missing }),
+    });
+    await router.navigate({ href: `/${getLocale()}/search?${scoped}` });
+    await waitFor(() => expect(list()).toHaveTextContent(missing));
+    const group = within(list()).getByRole('link', { name: (text) => text.includes(m.search_constraint_expression()) });
+    await expect(group).toHaveTextContent(m.condition_or());
+    await expect(group).not.toHaveTextContent(name);
+    const after = new URL(group.getAttribute('href')!, location.origin).searchParams;
+    await expect(JSON.parse(after.get('filter')!)).toEqual(scope);
+    await expect(after.get('condition')).toBe(scoped.get('condition'));
+    await openResourceDetails(canvasElement, m.search_constraint_identity_details());
+    const details = canvasElement.ownerDocument.querySelectorAll('[data-search-constraint-details] code');
+    await expect(Array.from(details, (element) => JSON.parse(element.textContent!))).toContainEqual({
+      filter: expression,
+    });
+    await userEvent.keyboard('{Escape}');
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(original));
+    await waitFor(() => expect(list()).toHaveTextContent(name));
   },
 };

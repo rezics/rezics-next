@@ -1133,6 +1133,24 @@ test('Book read decoders accept safe positions and strictly reject malformed wir
       label === undefined || (typeof label === 'string' && label.length <= 512) ? 'ready' : 'unavailable',
     );
   }
+  const summary = { kind: 'publication', includeTitle: '1', includeEstimates: '1' } as const;
+  for (const estimates of [{ chapterCount: 1 }, { chapterCount: 1, wordCount: 0 }]) {
+    response = { ...revision, estimates };
+    expect(await native.catalogue(ids.catalogue, summary)).toEqual({ state: 'ready', value: response });
+  }
+  expect((await native.catalogue(ids.catalogue, { kind: 'publication' })).state).toBe('unavailable');
+  expect((await native.catalogue(ids.catalogue, { ...summary, revisionId: ids.release })).state).toBe('unavailable');
+  for (const estimates of [
+    { chapterCount: 0 },
+    { chapterCount: 1, characterCount: -1 },
+    { chapterCount: 1, characterCount: Number.MAX_SAFE_INTEGER + 1 },
+    { chapterCount: 1, wordCount: -1 },
+    { chapterCount: 1, wordCount: 0.5 },
+    { chapterCount: 1, words: 2 },
+  ]) {
+    response = { ...revision, estimates };
+    expect((await native.catalogue(ids.catalogue, summary)).state).toBe('unavailable');
+  }
   response = { ...revision, title: 'Current opening', extra: true };
   expect((await native.catalogue(ids.catalogue, query)).state).toBe('unavailable');
   response = { ...result.value, title: 'Point labels do not widen occurrence responses' };
@@ -1214,11 +1232,12 @@ test('native host uses the admitted current title with frozen exact targets and 
   const book = createIllustrativeHostedBook('moved');
   const { api } = await book.ready;
   let title: string | undefined = 'The currently public opening';
+  const estimates = { chapterCount: 3 };
   const catalogue = mock(async (...args: Parameters<typeof api.catalogue>) => {
     const result = await api.catalogue(...args);
     const label = args[1].revisionId ? 'Ignore a historical response label' : title;
     return result.state === 'ready'
-      ? { ...result, value: { ...result.value, ...(label === undefined ? {} : { title: label }) } }
+      ? { ...result, value: { ...result.value, estimates, ...(label === undefined ? {} : { title: label }) } }
       : result;
   });
   const resolve = mock(api.resolve);
@@ -1247,6 +1266,7 @@ test('native host uses the admitted current title with frozen exact targets and 
   expect(visit.admission.currentReleaseRevisionId).toBe(ids.currentRelease);
   expect(visit.admission.currentStructureRevisionId).toBe(ids.currentStructure);
   expect(visit.admission.publicationTitle).toBe(title!);
+  expect(visit.estimates).toBeUndefined();
   expect(visit.contentsReturn).toEqual({
     ...book.contents(ids.nested, illustrativeBookCursor),
     selection: (await book.chapter()).selection,
@@ -1309,6 +1329,14 @@ test('native host uses the admitted current title with frozen exact targets and 
   expect(parseHostedBookSearch({ kind: 'structure', authorization: 'untrusted', viewer: ids.author })).toEqual({});
   expect(() => parseHostedBookSearch({ release: 'not-an-id' })).toThrow();
   expect(() => parseHostedBookSearch({ cursor: 'x'.repeat(4097) })).toThrow();
+  const translated = await observeHostedBookVisit(
+    native,
+    { catalogueId: ids.catalogue, locale: 'en', search: { view: 'contents', language: 'ja' } },
+    { kind: 'anonymous' },
+    m.book_reader_title(),
+  );
+  expect(translated.state === 'ready' && translated.estimates).toBeUndefined();
+  expect(catalogue.mock.calls.at(-1)?.[1]).toEqual({ kind: 'publication', includeTitle: '1' });
   for (title of [undefined, '', 'x'.repeat(512)]) {
     for (const release of [undefined, ids.release]) {
       catalogue.mockClear();
@@ -1324,8 +1352,9 @@ test('native host uses the admitted current title with frozen exact targets and 
       expect(rootVisit.state === 'ready' && rootVisit.admission.publicationTitle).toBe(
         title || m.book_reader_title({}, { locale: 'ja' }),
       );
+      expect(rootVisit.state === 'ready' && rootVisit.estimates).toEqual(release ? undefined : estimates);
       expect(catalogue.mock.calls.map((call) => call[1])).toEqual([
-        { kind: 'publication', includeTitle: '1' },
+        { kind: 'publication', includeTitle: '1', includeEstimates: '1' },
         ...(release ? [{ kind: 'publication', revisionId: release }] : []),
       ]);
     }
@@ -1507,6 +1536,9 @@ test('the default production route reads native contents and exact chapters, the
         return Response.json({
           ...result.value,
           ...(url.searchParams.get('includeTitle') === '1' && title !== undefined ? { title } : {}),
+          ...(url.searchParams.get('includeEstimates') === '1' && title !== undefined
+            ? { estimates: { chapterCount: 1, characterCount: 0 } }
+            : {}),
         });
       },
     }),
@@ -1571,12 +1603,15 @@ test('the default production route reads native contents and exact chapters, the
     await settle();
     expect(host.textContent).toContain('Part I · The journey');
     expect(host.querySelector('h1')?.textContent).toBe(title!);
+    const summary = '1 chapter · about 0 characters';
+    expect(host.querySelector('h1')?.parentElement?.textContent).toContain(summary);
+    expect(host.textContent).not.toContain(m.knowledge_current_open());
     const link = (text: string) => {
       const anchor = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((element) => element.textContent === text);
       expect(anchor).toBeDefined();
       return anchor!;
     };
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     await click(button(`${m.book_reader_contents()} · Part I · The journey`));
     await click(button(`${m.book_reader_contents()} · The observatory`));
     await click(button(m.book_reader_more()));
@@ -1589,7 +1624,8 @@ test('the default production route reads native contents and exact chapters, the
     expect(new URL(chapterLink.href).searchParams.get('workReturn')).toBe(workReturn);
     await click(chapterLink);
     await waitForChapter('The keeper opened the eastern shutters.');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(host.textContent).not.toContain(summary);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
     await waitForHeadingFocus();
     const beforeBack = sourceReads.length;
@@ -1600,6 +1636,7 @@ test('the default production route reads native contents and exact chapters, the
     await settle();
     expect(sourceReads).toHaveLength(beforeBack + 1);
     expect(host.querySelector('h1')?.textContent).toBe(m.book_reader_title());
+    expect(host.textContent).not.toContain(summary);
     title = 'A freshly admitted opening';
     expect(sourceReads.at(-1)?.address).toEqual(book.contents());
     expect(host.querySelector('article')).toBeNull();
@@ -1616,7 +1653,7 @@ test('the default production route reads native contents and exact chapters, the
       selection: (await book.chapter(true)).selection,
     });
     expect(document.activeElement?.getAttribute('aria-current')).toBe('location');
-    expect(link(m.publication_back()).getAttribute('href')).toBe(workReturn);
+    expect(link(m.literary_edition_compare_change()).getAttribute('href')).toBe(workReturn);
     expect(hostReads).toHaveLength(sourceReads.length - 4); // Branch reads never replace route admission.
     expect(pointReads).toHaveLength(hostReads.length);
     expect(
