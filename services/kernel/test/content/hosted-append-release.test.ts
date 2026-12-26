@@ -92,13 +92,7 @@ test('ordered publication reads selected pinned members only and keeps immutable
     const assertSelectedReads = (start: number, ids: string[]) => {
       const reads = sourceReads(start);
       expect(reads.length).toBeGreaterThan(0);
-      expect(reads.every((row) => row.parameters[3] !== omitted)).toBe(true);
-      expect(ids).not.toContain(omitted);
-      expect(
-        observer.records
-          .slice(start)
-          .some((row) => /FROM content\.hosted_(placement|append\b|append_descriptor\b)/.test(row.statement)),
-      ).toBe(false);
+      expect(reads.map((row) => row.parameters[3])).toEqual(ids);
       const nativeReads = observer.records.slice(start).filter((row) => row.statement === readChain.sql);
       expect(nativeReads.length).toBeGreaterThan(0);
       expect(nativeReads.every((row) => row.parameters[readChain.params.indexOf('include_body')] === false)).toBe(true);

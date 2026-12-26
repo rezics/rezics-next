@@ -20,14 +20,6 @@ async function readAllPages(f: Awaited<ReturnType<typeof hostedChaptersFixture>>
   return items;
 }
 
-function assertNoLegacyRows(records: readonly SqlExecution[]) {
-  expect(
-    records.some((record) =>
-      /(?:FROM|INSERT INTO|UPDATE) content\.hosted_(?:placement|append(?:_descriptor)?)/i.test(record.statement),
-    ),
-  ).toBe(false);
-}
-
 function assertNoBodies(records: readonly SqlExecution[]) {
   const bodyIndex = readChain.params.indexOf('include_body');
   expect(bodyIndex).toBeGreaterThanOrEqual(0);
@@ -65,7 +57,6 @@ test('ordered root appends preserve history and publish exact bounded selections
     const firstStart = observer.records.length;
     const first = await f.native.command(`${path}:appendRootChapter`, firstInput, 200);
     const firstRecords = observer.records.slice(firstStart);
-    assertNoLegacyRows(firstRecords);
     assertNoBodies(firstRecords);
 
     const secondInput: HostedRootAppendInput = {
@@ -77,7 +68,6 @@ test('ordered root appends preserve history and publish exact bounded selections
     const secondStart = observer.records.length;
     const second = await f.native.command(`${path}:appendRootChapter`, secondInput, 200);
     const secondRecords = observer.records.slice(secondStart);
-    assertNoLegacyRows(secondRecords);
     assertNoBodies(secondRecords);
 
     const head = second.revisionId as string;
@@ -118,11 +108,6 @@ test('ordered root appends preserve history and publish exact bounded selections
     expect(
       publishRecords.filter((record) => record.statement === readOccurrence.sql).map((record) => record.parameters[3]),
     ).toEqual([oldChapterId, firstInput.occurrenceId]);
-    expect(
-      publishRecords.some((record) =>
-        /FROM content\.hosted_(?:placement|append(?:_descriptor)?)/i.test(record.statement),
-      ),
-    ).toBe(false);
 
     const releasedBeforeEdit = await f.native.call('GET', `${path}/children`, undefined, { anonymous: true });
     expect(releasedBeforeEdit.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([

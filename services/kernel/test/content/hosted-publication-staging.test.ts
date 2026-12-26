@@ -26,6 +26,7 @@ import { sameHostedTarget } from '../../src/content/hosted-target.ts';
 import { advanceHostedPublicationStagingCleanup } from '../../src/content/hosted-publication-staging-cleanup.ts';
 import { routeOf } from '../../src/route/route.ts';
 import readChain from '../../src/content/read-chain.sql';
+import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { hostedRootAppendBase } from './support/hosted-root-append-setup.ts';
 import { observeSql } from './support/sql-observer.ts';
@@ -245,11 +246,10 @@ test('selection streams past 512, replays a rolled-back step, and seals source-o
     const bodyReads = processed.filter((record) => record.statement === readChain.sql);
     expect(bodyReads.length).toBeGreaterThan(0);
     for (const read of bodyReads) expect(read.parameters[readChain.params.indexOf('include_body')]).toBe(false);
-    const sourceReads = processed.filter((record) =>
-      /FROM content\.hosted_(placement|append)\b/.test(record.statement),
-    );
-    expect(sourceReads.length).toBeGreaterThan(0);
-    for (const read of sourceReads) expect(read.statement).toMatch(/occurrence_id=ANY\(/);
+    const sourceReads = processed.filter((record) => record.statement === readOccurrence.sql);
+    expect(new Set(sourceReads.map((read) => read.parameters[3]))).toEqual(new Set(selected));
+    expect(new Set(sourceReads.map((read) => read.parameters[2])).size).toBe(1);
+    expect(new Set(sourceReads.map((read) => read.parameters[4])).size).toBe(1);
 
     const output = [];
     let cursor: string | null = null;

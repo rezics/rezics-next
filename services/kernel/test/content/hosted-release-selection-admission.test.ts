@@ -57,9 +57,6 @@ test('native admission and receipt lookup precede release reads; exact publish r
   expect(published.status, JSON.stringify(published.value)).toBe(200);
   const publicationReads = sourceReads(observer.records.slice(start));
   expect(publicationReads.length).toBeGreaterThan(0);
-  expect(
-    observer.records.slice(start).some((row) => /FROM content\.hosted_(placement|append\b)/.test(row.statement)),
-  ).toBe(false);
   await f.native.command(`${path}:revise`, { expectedRevisionId: created.revisionId, placements: [] }, 200);
   const replayStart = observer.records.length;
   const replay = await f.native.call('POST', `${path}:publish`, exact, { key });

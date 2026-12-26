@@ -3,12 +3,10 @@ import { routeOf } from '../../src/route/route.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import markAuthorErased from '../../src/content/account-erasure-authored-mark.sql';
-import { beginHostedVersionBuilder } from '../../src/content/hosted-version-builder.ts';
 import {
   disposeHostedOrderedTitles,
   pageHostedOrderedTitleGenerations,
   redactHostedOrderedTitlePage,
-  redactHostedBuilderTitlePage,
 } from '../../src/content/hosted-ordered-title-lifecycle.ts';
 
 setDefaultTimeout(360_000);
@@ -48,80 +46,6 @@ test('ordered terminal disposition clears private occurrence and index titles wi
     const pool = f.native.pool;
     const route = routeOf(f.catalogueId)!;
     const anchor = { catalogueId: f.catalogueId, authorAccountId: f.native.author.actor.accountId };
-    const inputId = f.newOccurrenceId();
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-      // Seed retained receiving metadata, never publication authority, from these authored fixture points.
-      await client.query(
-        `INSERT INTO content.hosted_migration_input
-         (route,catalogue_id,input_id,owner_account_id,source_revision_id,source_kind,base_revision_id,
-          base_placement_count,base_root_count,source_high_water,expected_placement_count,frontier_segment,
-          state,expires_at,created_at,updated_at)
-         VALUES($1,$2,$3,$4,$5,'snapshot',$5,101,101,-1,101,'base','open',
-                clock_timestamp()+interval '30 days',clock_timestamp(),clock_timestamp())`,
-        [route, f.catalogueId, inputId, anchor.authorAccountId, created.value.revisionId],
-      );
-      await beginHostedVersionBuilder(client as Parameters<typeof beginHostedVersionBuilder>[0], {
-        inputId,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-        source: {
-          catalogueId: f.catalogueId,
-          revisionId: created.value.revisionId,
-          kind: 'snapshot',
-          baseRevisionId: created.value.revisionId,
-          basePlacementCount: '101',
-          baseRootCount: '101',
-          highWater: '-1',
-          expectedPlacementCount: '101',
-        },
-        frontier: { segment: 'base', afterOrdinal: -1 },
-      });
-      await client.query(
-        `INSERT INTO content.hosted_version_builder_point
-         (route,catalogue_id,input_id,source_ordinal,address_segment,source_revision_id,source_address_ordinal,
-          occurrence_id,parent_id,position,kind,title,target_thread_id,target_post_id,target_revision_id,target_sha256)
-         SELECT $1,$2,$3,point.ordinal,'base',$4,point.ordinal,point.occurrence_id,NULL,point.ordinal,
-                point.kind,point.title,point.thread_id,point.post_id,point.revision_id,
-                CASE WHEN point.sha256 IS NULL THEN NULL ELSE decode(point.sha256,'hex') END
-         FROM jsonb_to_recordset($5::jsonb) point
-           (ordinal bigint,occurrence_id uuid,kind text,title text,thread_id uuid,post_id uuid,revision_id uuid,sha256 text)`,
-        [
-          route,
-          f.catalogueId,
-          inputId,
-          created.value.revisionId,
-          JSON.stringify(
-            placements.map((point, ordinal) => ({
-              ordinal,
-              occurrence_id: point.occurrenceId,
-              kind: point.kind,
-              title: point.title,
-              ...(point.kind === 'chapter'
-                ? {
-                    thread_id: source.id,
-                    post_id: source.firstPost.id,
-                    revision_id: source.firstPost.revisionId,
-                    sha256: f.target(source).sha256,
-                  }
-                : {}),
-            })),
-          ),
-        ],
-      );
-      await client.query('COMMIT');
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
-    const beforeBuilder = (
-      await pool.query<Row>(
-        'SELECT * FROM content.hosted_version_builder_point WHERE route=$1 AND catalogue_id=$2 ORDER BY input_id,source_ordinal',
-        [route, f.catalogueId],
-      )
-    ).rows;
     const rows = async (table: 'hosted_occurrence_state_version' | 'hosted_order_node_version') =>
       (
         await pool.query<Row>(
@@ -136,9 +60,6 @@ test('ordered terminal disposition clears private occurrence and index titles wi
     await expect(pageHostedOrderedTitleGenerations(pool, anchor, { afterGeneration: null }, context())).rejects.toThrow(
       'terminal native authority',
     );
-    await expect(
-      redactHostedBuilderTitlePage(pool, anchor, { afterInput: null, afterOrdinal: null }, context()),
-    ).rejects.toThrow('terminal native authority');
     const runtime = accountDeletionRuntime(f.native.system);
     await deletePersona(
       { version: 1, pool, auth: runtime.auth },
@@ -218,23 +139,6 @@ test('ordered terminal disposition clears private occurrence and index titles wi
       context(),
     );
     expect(retained.value.items.every((item) => !item.changed)).toBe(true);
-    const afterBuilder = (
-      await pool.query<Row>(
-        'SELECT * FROM content.hosted_version_builder_point WHERE route=$1 AND catalogue_id=$2 ORDER BY input_id,source_ordinal',
-        [route, f.catalogueId],
-      )
-    ).rows;
-    expect(afterBuilder).toHaveLength(101);
-    afterBuilder.forEach((row, index) =>
-      expect(row).toEqual({ ...beforeBuilder[index], title: null, title_redacted: true }),
-    );
-    await expect(
-      pool.query(
-        `UPDATE content.hosted_version_builder_point SET title='Restored',title_redacted=false
-       WHERE route=$1 AND catalogue_id=$2 AND input_id=$3 AND source_ordinal=0`,
-        [route, f.catalogueId, inputId],
-      ),
-    ).rejects.toThrow('one-way title redaction');
     await expect(
       pool.query(
         `UPDATE content.hosted_occurrence_state_version

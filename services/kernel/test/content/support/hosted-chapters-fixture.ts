@@ -8,7 +8,6 @@ import { createSubjectThreadEffect } from '../../../src/content/subject-thread-i
 import type { HostedDependencies, HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { postPublicationFixture, type PublicationPost } from './post-publication-fixture.ts';
-import { retainedHostedData } from './hosted-retained-data.ts';
 
 type ThreadPost = { id: string; firstPost: PublicationPost };
 
@@ -168,7 +167,6 @@ export async function hostedChaptersFixture() {
       serializable: <T>(work: Transaction<T>) => transact('BEGIN ISOLATION LEVEL SERIALIZABLE', work),
       catalogueId: catalogue.firstPost.id,
       threadId: catalogue.id,
-      retained: retainedHostedData({ native, catalogueId: catalogue.firstPost.id, threadId: catalogue.id }),
       newOccurrenceId: () => newId(route),
       // Platform governance can delegate access:grant. Only the author
       // already holds all the Post actions needed to revoke this role.

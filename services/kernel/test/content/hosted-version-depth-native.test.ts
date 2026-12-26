@@ -5,7 +5,7 @@ import {
   readHostedVersionOccurrence,
   readHostedVersionSiblingRoot,
 } from '../../src/content/hosted-version-store.ts';
-import { readHostedDraftPointSnapshot } from '../../src/content/hosted-version-draft-write.ts';
+import { readHostedRevisionSnapshot } from '../../src/content/hosted-version-draft-write.ts';
 import { selectVersionedOutlineSequenceNode } from '../../src/content/versioned-outline-sequence.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql, type SqlObserver } from './support/sql-observer.ts';
@@ -131,7 +131,7 @@ test('nested draft moves repair depth after subtree moves and removals at the ex
   ).toBe(underEmptyRevisionId);
   expectedRevisionId = underEmptyRevisionId;
 
-  const emptyParentSnapshot = await readHostedDraftPointSnapshot(native.pool, catalogueId, underEmptyRevisionId);
+  const emptyParentSnapshot = await readHostedRevisionSnapshot(native.pool, catalogueId, underEmptyRevisionId);
   expect(emptyParentSnapshot).not.toBeNull();
   const emptyParent = await readHostedVersionOccurrence<{ kind: string; subtreeHeight: number }>(
     native.pool,
@@ -170,7 +170,7 @@ test('nested draft moves repair depth after subtree moves and removals at the ex
   const afterRemovalRevisionId = removedBranch.value.revisionId as string;
   expectedRevisionId = afterRemovalRevisionId;
 
-  const currentSnapshot = await readHostedDraftPointSnapshot(native.pool, catalogueId, afterRemovalRevisionId);
+  const currentSnapshot = await readHostedRevisionSnapshot(native.pool, catalogueId, afterRemovalRevisionId);
   expect(currentSnapshot).not.toBeNull();
   const repairedEmptyPart = await readHostedVersionOccurrence<{ kind: string; subtreeHeight: number }>(
     native.pool,
@@ -215,7 +215,7 @@ test('nested draft moves repair depth after subtree moves and removals at the ex
   bounded(observer.records.slice(reorderStart));
 
   const reorderedRevisionId = reordered.value.revisionId as string;
-  const reorderedSnapshot = await readHostedDraftPointSnapshot(native.pool, catalogueId, reorderedRevisionId);
+  const reorderedSnapshot = await readHostedRevisionSnapshot(native.pool, catalogueId, reorderedRevisionId);
   expect(reorderedSnapshot).not.toBeNull();
   const siblingRoot = await readHostedVersionSiblingRoot(native.pool, reorderedSnapshot!, destinations[7]!);
   expect(siblingRoot).not.toBeNull();
@@ -229,7 +229,7 @@ test('nested draft moves repair depth after subtree moves and removals at the ex
   }
   expect(siblingOrder).toEqual([trailingPartId, emptyPartId]);
 
-  const oldSnapshot = await readHostedDraftPointSnapshot(native.pool, catalogueId, underEmptyRevisionId);
+  const oldSnapshot = await readHostedRevisionSnapshot(native.pool, catalogueId, underEmptyRevisionId);
   expect(oldSnapshot).not.toBeNull();
   expect(
     (await readHostedVersionOccurrence<{ subtreeHeight: number }>(native.pool, oldSnapshot!, emptyPartId))?.value

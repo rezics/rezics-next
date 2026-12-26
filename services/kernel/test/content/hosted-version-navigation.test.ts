@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { AccessClient } from '../../src/request/access.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import {
-  readHostedDraftPointSnapshot,
+  readHostedRevisionSnapshot,
   type HostedVersionPointValue,
 } from '../../src/content/hosted-version-draft-write.ts';
 import { readHostedVersionChapterPage } from '../../src/content/hosted-version-read-pages.ts';
@@ -83,7 +83,7 @@ test('mounted chapter navigation pages exact nested snapshots in both directions
   }
 
   const client: AccessClient = f.native.pool;
-  const snapshot = await readHostedDraftPointSnapshot(client, catalogue.firstPost.id, revisionId);
+  const snapshot = await readHostedRevisionSnapshot(client, catalogue.firstPost.id, revisionId);
   if (snapshot === null || !snapshot.chapterRootId || !snapshot.preorderRootId)
     throw new Error('Converted hosted catalogue revision has no selected sequence roots');
   const selectedSnapshot = snapshot;

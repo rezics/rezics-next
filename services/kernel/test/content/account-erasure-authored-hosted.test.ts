@@ -80,16 +80,32 @@ test('account erasure clears private hosted titles before locator acknowledgemen
       [catalogueRoute, f.catalogueId],
     );
     expect(revisionsBefore.rows.length).toBeGreaterThan(1);
-    const releaseBefore = (
-      await pool.query(
-        `SELECT p.revision_id::text,p.occurrence_id::text,p.parent_id::text,p.position,p.ordinal,p.title,
-                p.target_revision_id::text,encode(p.body_sha256,'hex') AS digest
-         FROM content.hosted_placement p JOIN content.hosted_structure_revision r
-           ON r.route=p.route AND r.catalogue_id=p.catalogue_id AND r.revision_id=p.revision_id
-         WHERE p.route=$1 AND p.catalogue_id=$2 AND r.kind='publication' ORDER BY p.ordinal`,
-        [catalogueRoute, f.catalogueId],
-      )
-    ).rows;
+    const publishedRows = async () =>
+      (
+        await pool.query(
+          `SELECT p.occurrence_id,p.occurrence_state,p.title_redacted
+           FROM content.hosted_version_revision r
+           JOIN content.hosted_occurrence_state_version p USING(route,catalogue_id,generation_id)
+          WHERE r.route=$1 AND r.catalogue_id=$2 AND r.revision_id=$3 AND r.revision_kind='publication'
+          ORDER BY p.occurrence_id,p.sequence`,
+          [catalogueRoute, f.catalogueId, release.revisionId],
+        )
+      ).rows;
+    const releaseBefore = await publishedRows();
+    expect(releaseBefore).toMatchObject([{ occurrence_id: baseOccurrence, title_redacted: false }]);
+    const privateTitles = async () =>
+      (
+        await pool.query(
+          `SELECT count(DISTINCT p.occurrence_id)::int AS occurrences,
+                bool_and(p.title_redacted) AS redacted,
+                bool_or(p.occurrence_state IS DISTINCT FROM content.redact_hosted_ordered_title(p.occurrence_state,false)) AS has_title
+           FROM content.hosted_tree_generation g
+           JOIN content.hosted_occurrence_state_version p USING(route,catalogue_id,generation_id)
+          WHERE g.route=$1 AND g.catalogue_id=$2 AND g.generation_kind='draft'`,
+          [catalogueRoute, f.catalogueId],
+        )
+      ).rows[0];
+    expect(await privateTitles()).toEqual({ occurrences: 3, redacted: false, has_title: true });
 
     await pool.query(
       `INSERT INTO content.author_item(route,author_account_id,item_kind,item_id,thread_id,thread_kind,
@@ -116,38 +132,8 @@ test('account erasure clears private hosted titles before locator acknowledgemen
         ])
       ).rows,
     ).toEqual([]);
-    expect(
-      (
-        await pool.query(
-          `SELECT p.title,p.title_redacted,r.kind
-           FROM content.hosted_placement p JOIN content.hosted_structure_revision r
-             ON r.route=p.route AND r.catalogue_id=p.catalogue_id AND r.revision_id=p.revision_id
-           WHERE p.route=$1 AND p.catalogue_id=$2 ORDER BY r.kind,p.ordinal`,
-          [catalogueRoute, f.catalogueId],
-        )
-      ).rows.filter((row) => row.kind === 'structure'),
-    ).toEqual([{ title: null, title_redacted: true, kind: 'structure' }]);
-    expect(
-      (
-        await pool.query(
-          `SELECT count(*)::int AS count FROM content.hosted_append
-           WHERE route=$1 AND catalogue_id=$2 AND title IS NULL AND title_redacted`,
-          [catalogueRoute, f.catalogueId],
-        )
-      ).rows[0]?.count,
-    ).toBe(2);
-    expect(
-      (
-        await pool.query(
-          `SELECT p.revision_id::text,p.occurrence_id::text,p.parent_id::text,p.position,p.ordinal,p.title,
-                  p.target_revision_id::text,encode(p.body_sha256,'hex') AS digest
-           FROM content.hosted_placement p JOIN content.hosted_structure_revision r
-             ON r.route=p.route AND r.catalogue_id=p.catalogue_id AND r.revision_id=p.revision_id
-           WHERE p.route=$1 AND p.catalogue_id=$2 AND r.kind='publication' ORDER BY p.ordinal`,
-          [catalogueRoute, f.catalogueId],
-        )
-      ).rows,
-    ).toEqual(releaseBefore);
+    expect(await privateTitles()).toEqual({ occurrences: 3, redacted: true, has_title: false });
+    expect(await publishedRows()).toEqual(releaseBefore);
     const revisionsAfter = await pool.query(
       `SELECT revision_id::text,body IS NOT NULL AS has_body
        FROM content.revision WHERE route=$1 AND post_id=$2 ORDER BY recorded_at,revision_id`,
@@ -156,17 +142,6 @@ test('account erasure clears private hosted titles before locator acknowledgemen
     expect(revisionsAfter.rows.filter((row) => row.has_body)).toHaveLength(1);
     expect(revisionsAfter.rows.find((row) => row.has_body)?.revision_id).toBe(current.rows[0]!.head_revision_id);
     expect(revisionsAfter.rows).toHaveLength(revisionsBefore.rows.length);
-    expect(
-      (
-        await pool.query(
-          `SELECT count(*)::int AS remaining
-           FROM content.hosted_placement p JOIN content.hosted_structure_revision r
-             ON r.route=p.route AND r.catalogue_id=p.catalogue_id AND r.revision_id=p.revision_id
-           WHERE p.route=$1 AND p.catalogue_id=$2 AND r.kind='structure' AND p.title IS NOT NULL`,
-          [catalogueRoute, f.catalogueId],
-        )
-      ).rows[0]?.remaining,
-    ).toBe(0);
 
     // A delayed author-item projection is disposed by the same native path
     // before its locator is removed; duplicate delivery is harmless.
@@ -188,7 +163,8 @@ test('account erasure clears private hosted titles before locator acknowledgemen
         ])
       ).rows,
     ).toEqual([]);
-    expect(release.revisionId).toBeTruthy();
+    expect(await privateTitles()).toEqual({ occurrences: 3, redacted: true, has_title: false });
+    expect(await publishedRows()).toEqual(releaseBefore);
   } finally {
     await f.close();
   }
