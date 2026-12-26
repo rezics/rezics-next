@@ -12,7 +12,9 @@ and serialized novels hosted in REZICS.
 1. Open the book in [Studio](studio.md). In **Book opening**, choose **Review visibility**
    and check the title, text and references before publishing the opening.
 2. Reopen the book and review its table of contents. **Inspect version** shows the exact
-   saved chapter used at a position. It can differ from the latest private draft.
+   saved chapter used at a position. It can differ from the latest private draft. If two
+   chapters share a title, check the note by the later chapter. **Compare chapters** lets
+   you read both versions when the texts differ. It leaves your selection unchanged.
 3. Select **every chapter** you want readers to have in the new release, including chapters
    you want to keep from the last one. For a [Gamebook](#release-a-gamebook), choose the starting
    chapter now. Choose **Review publication** and check the order, versions and languages.
@@ -24,8 +26,9 @@ and serialized novels hosted in REZICS.
 
 After [trying the story in Studio](studio.md#write-and-try-a-gamebook), include every chapter
 a choice can reach. Under **Gamebook starting chapter**, choose where play begins. If a chapter
-appears twice, check its number. Readers must be able to make the first choice before they have
-earned any clues or points.
+appears twice, check **Play starts here** beside the intended one. In a partial release the
+chapter numbers can change. Studio also shows the original number from the table of contents.
+Readers must be able to make the first choice before they have earned any clues or points.
 
 Use **Inspect version** to check that the outline includes the edits you tried. If Studio flags a
 missing destination, include that chapter or correct the choice. For a translation with different
@@ -38,6 +41,10 @@ the starting chapter before preparing. To change it later, start a new preparati
 Confirm the release, then open **Contents** in [Reader](../applications/reader.md#play-an-interactive-book)
 to check the story route. Readers can also browse the chapters freely. Each release keeps its own
 starting chapter and story progress.
+
+To publish a reading-only edition, choose **This release will offer reading only** instead
+of a starting chapter. Review the current starting chapter beside the confirmation. Readers
+keep their saved progress in earlier editions.
 
 ## Correct the opening
 
