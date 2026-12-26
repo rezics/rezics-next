@@ -11,7 +11,7 @@ import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from
 import { checkPublicLink, resumeChapter } from './manuscript-journey-reader.ts';
 import { bundledWebFixtureTimeoutMs } from './stack.ts';
 import { repairPrivateChoice } from './gamebook-author.ts';
-import { reviewPilot, writePilot } from './gamebook-pilot.ts';
+import { reviewStory, writePilot } from './gamebook-pilot.ts';
 import { readAcrossDevices } from './gamebook-devices.ts';
 import { compareEditions } from './gamebook-scale.ts';
 import { reopenAfterWithdrawal } from './gamebook-disclosure.ts';
@@ -383,6 +383,16 @@ nativeTest(
       expect(playRequests).toBe(0);
       expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status).toBe(404);
       console.info('Gamebook journey', 'Private draft reached both endings and replayed the repaired route');
+      await openBook(page).click();
+      await button(page, 'New chapter').waitFor();
+      await publishOpening(page, id);
+      await reviewStory(page, stack, pinned.occurrenceId, {
+        first: title,
+        count: 2,
+        omit: { number: 2, title: 'The tower' },
+      });
+      expect((await stack.kernel(catalogue(id), {}, 'anonymous')).status, 'The repaired draft stays private').toBe(404);
+      console.info('Gamebook journey', 'Included the missing tower directly from the author’s review');
     } finally {
       await author.context.close();
     }
@@ -408,7 +418,10 @@ nativeTest(
       await page.reload({ waitUntil: 'domcontentloaded' });
       await hydrate(page);
       await publishOpening(page, catalogueId);
-      const reviewed = await reviewPilot(page, pilot.gamebookEntryId);
+      const reviewed = await reviewStory(page, stack, pilot.gamebookEntryId, {
+        first: 'The seventeenth coat',
+        count: 16,
+      });
       expect((await stack.kernel(catalogue(catalogueId), {}, 'anonymous')).status, 'Review stays private').toBe(404);
       await publish(reviewed);
       const first = await pilot.read(true);

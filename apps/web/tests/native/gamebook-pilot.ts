@@ -197,26 +197,58 @@ export async function writePilot(stack: NativeWebStack, catalogueId: string) {
   };
 }
 
-export async function reviewPilot(page: Page, entry: string) {
+export async function reviewStory(
+  page: Page,
+  stack: NativeWebStack,
+  entry: string,
+  book: { first: string; count: number; omit?: { number: number; title: string } },
+) {
   const region = page.getByRole('region', { name: 'Prepare and publish', exact: true });
   await region.getByRole('button', { name: 'Prepare and publish', exact: true }).click();
   await region.getByRole('checkbox', { name: 'All chapters', exact: true }).check();
-  await region.getByText('16 of 16 chapters selected', { exact: true }).waitFor();
+  const selected = (n: number) => region.getByText(n + ' of ' + book.count + ' chapters selected', { exact: true });
+  await selected(book.count).waitFor();
   await region.getByRole('combobox', { name: 'Gamebook starting chapter', exact: true }).click();
-  const opening = page.getByRole('option', { name: '1. The seventeenth coat', exact: true });
+  const opening = page.getByRole('option', { name: '1. ' + book.first, exact: true });
   expect(await opening.getAttribute('data-value')).toBe(entry);
   await opening.click();
-  // The writer can discover and repair an omission without risking a release.
+  await page.getByRole('listbox').waitFor({ state: 'hidden' });
+  await region
+    .getByText('Review checks the starting choice, destinations and translations without publishing.', { exact: true })
+    .waitFor();
   const review = region.getByRole('button', { name: 'Review publication…', exact: true });
-  const missing = 'The signal desk at high tide';
-  await region.getByRole('checkbox', { name: 'Include ' + missing + ' in the next release', exact: true }).uncheck();
-  await review.click();
-  const repair = region.getByRole('button', { name: 'Include 3. ' + missing + ' in the next release', exact: true });
-  await repair.waitFor();
-  expect(await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count()).toBe(0);
-  await repair.click();
-  await region.getByText('16 of 16 chapters selected', { exact: true }).waitFor();
-  await review.click();
-  await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
+  const before = (await stack.sampleKernelRequests()).length;
+  const inspect = async () =>
+    (await stack.sampleKernelRequests())
+      .slice(before)
+      .filter((r) => !r.fixtureRequest && new URL(r.url, 'https://reader.invalid').pathname.endsWith(':reviewGamebook'))
+      .map((r) => ({
+        status: r.responseStatus ?? r.failure?.status,
+        missing: r.failure?.body.includes('"missing_destination"') ?? false,
+      }));
+  try {
+    if (book.omit) {
+      // Check the author's repair in the book they just wrote, independently of the reader's published pilot.
+      const { number, title } = book.omit;
+      await region.getByRole('checkbox', { name: 'Include ' + title + ' in the next release', exact: true }).uncheck();
+      await selected(book.count - 1).waitFor();
+      await review.click();
+      const repair = region.getByRole('button', {
+        name: 'Include ' + number + '. ' + title + ' in the next release',
+        exact: true,
+      });
+      await repair.waitFor();
+      expect(await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count()).toBe(0);
+      await repair.click();
+      await selected(book.count).waitFor();
+    }
+    await review.click();
+    await region.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
+  } catch (cause) {
+    const response = await inspect();
+    const alerts = await page.getByRole('alert').count();
+    const offered = await region.getByRole('button', { name: 'Publish reviewed chapters', exact: true }).count();
+    throw new Error('Gamebook review ' + JSON.stringify({ response, alerts, offered }), { cause });
+  }
   return region;
 }
