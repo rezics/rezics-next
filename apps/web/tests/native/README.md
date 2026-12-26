@@ -324,7 +324,8 @@ placement keeps its original version and the trial makes no public reading or pr
 The [bilingual pilot](gamebook-pilot.ts) starts with a new Studio Book. Author commands place thirty
 manuscripts, including two placements of the same register in each language. Studio reviews and
 publishes the first edition. [Two devices](gamebook-devices.ts) exercise a trial, real login, an
-interrupted write, free reading, a diverging translation, a corrected edition, a stale writer,
+interrupted write, free reading, an account bookmark into an unreached ending, a diverging
+translation, a corrected edition, a stale writer,
 deletion and account replacement. The [disclosure case](gamebook-disclosure.ts) withdraws a reused
 Post after closing the tab during an interrupted save.
 

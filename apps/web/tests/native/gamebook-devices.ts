@@ -40,6 +40,57 @@ async function loseOneResponse(page: Page, path: string, decision: string) {
   proof('One committed detour after a lost response', { ms: Date.now() - before });
 }
 
+async function browseUnchosenEnding(phone: Page, path: string) {
+  const chapter = 'Fare paid in shells';
+  const bookmark = 'A corrected list';
+  const tools = phone.locator('[data-slot="chapter-tools"] > summary');
+  const bookmarks = phone.locator('details[data-bookmarks]').filter({ hasText: 'Account bookmarks' });
+  const account = async () => {
+    await tools.click();
+    await bookmarks.locator('summary').first().click();
+  };
+  const returnToStory = async () => {
+    await phone.getByRole('link', { name: 'Interactive reading', exact: true }).click();
+    await heading(phone, 'A pair of boots').waitFor();
+    await phone.getByText('Visit 11', { exact: true }).waitFor();
+  };
+  let moves = 0;
+  const watch = (request: import('playwright').Request) => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname === path) moves++;
+  };
+  phone.on('request', watch);
+  try {
+    await phone.getByRole('link', { name: 'Contents', exact: true }).click();
+    await phone.getByRole('tab', { name: 'My visits', exact: true }).click();
+    const visits = phone.locator('[data-slot="story-visits"]');
+    await visits.locator('[aria-current="step"]').getByText('Home by water', { exact: true }).waitFor();
+    expect(await visits.getByText(chapter, { exact: true }).count()).toBe(0);
+    await phone.getByRole('tab', { name: 'Chapters', exact: true }).click();
+    await phone.getByRole('link', { name: 'Read chapter · ' + chapter, exact: true }).click();
+    await heading(phone, chapter).waitFor();
+    const passage = phone.locator('article [data-block-id="petition-proof"]');
+    await passage.scrollIntoViewIfNeeded();
+    await account();
+    await bookmarks.getByText(/^At dawn a hundred copies/).waitFor();
+    await bookmarks.getByLabel('Bookmark name', { exact: true }).fill(bookmark);
+    await bookmarks.getByRole('button', { name: 'Save current passage', exact: true }).click();
+    await bookmarks.getByText('Bookmark saved · ' + bookmark, { exact: true }).waitFor();
+    await tools.click();
+    await returnToStory();
+    await phone.getByRole('link', { name: 'Read full chapter', exact: true }).click();
+    await heading(phone, 'A pair of boots').waitFor();
+    await account();
+    await bookmarks.getByRole('button', { name: bookmark, exact: true }).click();
+    await heading(phone, chapter).waitFor();
+    await phone.locator('article [data-block-id="petition-proof"]:focus').waitFor();
+    await returnToStory();
+    expect(moves).toBe(0);
+    proof('A native account bookmark reopened an unreached ending without changing the story');
+  } finally {
+    phone.off('request', watch);
+  }
+}
+
 export async function readAcrossDevices(
   { auth, stack }: BookShelfBoundaryFixture,
   catalogueId: string,
@@ -112,14 +163,7 @@ export async function readAcrossDevices(
     await phone.getByText('Home by water', { exact: true }).waitFor();
     proof('First ending named on the phone');
 
-    // Reading ahead through the ordinary chapter address cannot set a new cursor or reveal an ending in history.
-    await phone.getByRole('link', { name: 'Contents', exact: true }).click();
-    await phone.getByRole('tab', { name: 'Chapters', exact: true }).click();
-    await phone.getByRole('link', { name: 'Fare paid in shells', exact: true }).click();
-    await heading(phone, 'Fare paid in shells').waitFor();
-    await phone.getByRole('link', { name: 'Interactive reading', exact: true }).click();
-    await heading(phone, 'A pair of boots').waitFor();
-    await phone.getByText('Visit 11', { exact: true }).waitFor();
+    await browseUnchosenEnding(phone, path);
     const next = await pilot.correct(first);
     proof('Corrected and translated edition released after rejecting divergent rules');
 
@@ -218,7 +262,7 @@ export async function readAcrossDevices(
       new URL('/en/books/' + catalogueId + '/read?view=contents&release=' + ordinary, stack.web).href,
       { waitUntil: 'domcontentloaded' },
     );
-    await visitorPage.getByRole('link', { name: 'The seventeenth coat', exact: true }).waitFor();
+    await visitorPage.getByRole('link', { name: 'Read chapter · The seventeenth coat', exact: true }).waitFor();
     expect(await visitorPage.getByRole('tab', { name: 'Story route' }).count()).toBe(0);
     expect(await visitorPage.getByRole('link', { name: 'Interactive reading' }).count()).toBe(0);
     await desktop.goto(new URL('/en/library/continue', stack.web).href, { waitUntil: 'domcontentloaded' });
