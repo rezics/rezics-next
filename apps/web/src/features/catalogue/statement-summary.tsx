@@ -1,4 +1,4 @@
-import { ArtworkStatementPreview } from '../../subject/artwork-editor';
+import { ArtworkStatementPreview, cropCaptionIncludes } from '../../subject/artwork-editor';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -8,10 +8,11 @@ import { m } from '../../paraglide/messages.js';
 import { PartValue, statementPartLabel, useStatementReading } from './statement-reading';
 import type { SnakInput, StatementFieldsRead, StatementInput } from './statement-editor-contract';
 
-type ReviewedStatement = Omit<StatementInput, 'rank'> & { rank?: StatementInput['rank'] | 'deprecated' };
+type ReviewedStatement = Omit<StatementInput, 'rank'> & { id?: string; rank?: StatementInput['rank'] | 'deprecated' };
 
 export function StatementSummary({
   statement,
+  source,
   read,
   locale,
   notice,
@@ -21,6 +22,7 @@ export function StatementSummary({
   labelled = false,
 }: {
   statement: ReviewedStatement;
+  source?: string | null | undefined;
   read: StatementFieldsRead;
   locale: string;
   notice?: ReactNode;
@@ -36,7 +38,7 @@ export function StatementSummary({
   const reading = useStatementReading();
   const value =
     statement.property.id === 'schema:image' ? (
-      <ArtworkStatementPreview statement={statement} locale={locale} />
+      <ArtworkStatementPreview statement={statement} source={source} locale={locale} />
     ) : (
       <PartValue part={statement} read={read} locale={locale} />
     );
@@ -53,6 +55,7 @@ export function StatementSummary({
           </div>
         )}
         {(statement.qualifiers ?? []).map((part: SnakInput, index: number) => {
+          if ((labelled || !primary) && cropCaptionIncludes(statement, part.property.id)) return null;
           const label = statementPartLabel(part, read.release, locale);
           const display = qualifierLabel?.(part.property.id);
           return (
