@@ -1,7 +1,5 @@
 # Production Account host
 
-Use [ops](https://github.com/rezics/ops/blob/main/docs/deployment.md) for production changes and verification. The following is the application contract.
-
 The Account release runs the Auth Pages Worker and one native Bun origin at the same HTTPS issuer.
 The origin owns Auth sessions, credentials, recovery, OIDC, the Auth DBOS executor and maintenance.
 It runs native Access, account workflows and the command executor against the Platform database.
@@ -32,8 +30,11 @@ workspace dependencies. Ship `contracts/actions.json` alongside the matching ser
 4. Start the origin with the remaining settings. It registers the installed clients and starts Auth
    workflows and maintenance before listening. SIGTERM or SIGINT drains listeners, workflows and pools.
 
-The image implements these operations in [the Account entrypoint](scripts/production.ts).
-Use the production operator for migration, binding projection and activation.
+```sh
+bun services/auth/scripts/production.ts migrate
+bun services/auth/scripts/production.ts bindings
+bun services/auth/scripts/production.ts serve
+```
 
 | Setting | Production value |
 | --- | --- |
@@ -66,7 +67,7 @@ intact. A 4.5-second request timeout fits inside the Auth delivery deadline. Res
 ## Private provisioning
 
 An operator can create an ordinary human account with the deployed native workflows before opening
-traffic. Follow the [operator procedure](https://github.com/rezics/ops/blob/main/docs/deployment.md#private-account-provisioning) for the one-off Account API container
+traffic. Run `bun services/auth/scripts/production.ts provision` in a one-off Account API container
 with the migrated databases, the exact deployment settings and a private JSON document over standard
 input. Supply `key` (a fresh UUID), `handle`, `email` and `password`. Keep this document in private storage,
 never in an image, arguments or logs. The success receipt contains only `accountId`. Use the same input

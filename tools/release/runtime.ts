@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,12 +39,9 @@ export type Profile = {
   root: string;
   configRevision: string;
   accountPort: number;
-  checkBuild: (branch: string, revision: string) => void;
   dockerHost?: string;
-  workerZone?: string;
-  invokeCF?: (args: string[], cwd: string) => void;
 };
-export function profile(environment: Environment, root: string, checkBuild: Profile['checkBuild']): Profile {
+export function profile(environment: Environment, root: string): Profile {
   const { domain, context, configRevision, accountPort = 3100 } = read(join(root, 'config.json'));
   if (
     typeof domain !== 'string' ||
@@ -59,7 +56,9 @@ export function profile(environment: Environment, root: string, checkBuild: Prof
     throw Error('Use separate production and staging domains');
   if (!Number.isSafeInteger(accountPort) || accountPort < 1024 || accountPort > 55535)
     throw Error('Expected a valid Account origin port');
-  return { environment, domain, context, root, configRevision, accountPort, checkBuild };
+  if ((context === 'rezics-production') !== (environment === 'production'))
+    throw Error('Use separate production and staging contexts');
+  return { environment, domain, context, root, configRevision, accountPort };
 }
 function project(p: Profile) {
   return 'rezics-' + p.environment;
@@ -249,9 +248,9 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
       trigger.pattern = trigger.pattern.replace(/^auth\.rezics\.com\//, 'auth.' + p.domain + '/');
   }
   // Wildcard SSL for SaaS requires explicit zone ownership for every production route.
-  if (p.workerZone) {
+  if (p.environment === 'production') {
     for (const trigger of config.triggers) {
-      if (trigger.type === 'fetch') trigger.zone = p.workerZone;
+      if (trigger.type === 'fetch') trigger.zone = p.domain;
     }
   }
   if (p.environment === 'staging') {
@@ -268,8 +267,7 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
   const secrets = join(dir, 'bindings.json');
   writeFileSync(secrets, JSON.stringify(values), { mode: 0o600 });
   const cf =
-    p.invokeCF ??
-    ((args: string[], cwd: string) => run(['node', join(import.meta.dir, '../../node_modules/.bin/cf'), ...args], cwd));
+    p.environment === 'production' ? cloudflare : (args: string[], cwd: string) => run(['node', cli, ...args], cwd);
   const args = ['deploy', '--prebuilt', '--secrets-file', secrets, '--tag', c.revision.slice(0, 16)];
   cf([...args, '--dry-run'], dir);
   return {
@@ -278,4 +276,28 @@ export function worker(p: Profile, c: Candidate, archive: string, dir: string, a
       cf(args, dir);
     },
   };
+}
+
+const cli = join(import.meta.dir, '../../node_modules/.bin/cf');
+// Only the pinned cf process receives the operator's Cloudflare credentials.
+export function cloudflare(args: string[], cwd: string) {
+  const privateRoot = process.env.REZICS_SECRETS;
+  if (!privateRoot) throw Error('Missing production operator profile');
+  const token = read(join(privateRoot, 'rezics-token.json')).token;
+  const account = read(join(privateRoot, 'secret.json')).cloudflare.tunnel.accountId;
+  if (!token || !account) throw Error('Missing production Cloudflare identity');
+  const result = spawnSync('node', [cli, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 600000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      HOME: process.env.HOME,
+      PATH: process.env.PATH,
+      CLOUDFLARE_API_TOKEN: token,
+      CLOUDFLARE_ACCOUNT_ID: account,
+    },
+  });
+  if (result.status !== 0)
+    throw Error('Production Cloudflare command failed. Check operator access and the selected artifact.');
 }

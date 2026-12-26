@@ -41,7 +41,6 @@ export async function publishStaticWorker(
   commit?: string,
   cf = commandFor(site),
 ): Promise<string | undefined> {
-  if (site === 'handbook' && !dryRun) throw new Error('Publish the production handbook through rezics/ops.');
   const { name, directory } = sites[site];
   const upload = ['workers', 'versions', 'create', directory];
   if (dryRun) {
@@ -69,7 +68,7 @@ export async function publishStaticWorker(
 
 if (import.meta.main) {
   const [site, mode, ...rest] = Bun.argv.slice(2);
-  if (site !== 'handbook' || mode !== '--dry-run' || rest.length)
-    throw new Error('Expected handbook --dry-run. Publish through rezics/ops.');
-  await publishStaticWorker(site, true);
+  if (site !== 'handbook' || !['--publish', '--dry-run'].includes(mode ?? '') || rest.length)
+    throw new Error('Expected handbook --dry-run or handbook --publish.');
+  await publishStaticWorker(site, mode === '--dry-run', process.env.GITHUB_SHA);
 }
