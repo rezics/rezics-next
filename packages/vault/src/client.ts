@@ -212,8 +212,7 @@ export type RestoreRequest =
   | { mode: 'discard' | 'trash'; source: string; includeMethods?: boolean };
 export type RestoreEffect = {
   item: string;
-  title: string;
-  kind: Content['kind'];
+  versions: (Pick<Content, 'title' | 'kind' | 'username' | 'url'> & { deleted: boolean })[];
   action: 'restore' | 'trash' | 'password';
   readers: string[];
   standby: string[];

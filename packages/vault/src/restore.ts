@@ -8,7 +8,7 @@ import {
   type View,
 } from './client';
 import { at } from './history';
-import { priorPassword, sameAccount } from './credentials';
+import { credentialOrigin, priorPassword, sameAccount } from './credentials';
 import { audience, checksum, reviewFields, type Review } from './protocol';
 import { writable } from './sync';
 
@@ -87,8 +87,7 @@ function effects(
   view: View,
   actor: string,
   item: string,
-  title: string,
-  kind: Entry['value']['kind'],
+  versions: RestoreEffect['versions'],
   action: RestoreEffect['action'],
 ): RestoreEffect {
   const exposed = (members: View['directory']['members']) =>
@@ -97,8 +96,7 @@ function effects(
       : [...new Set(members.filter((m) => m.id !== actor && (!m.item || m.item === item)).map((m) => m.id))].sort();
   return {
     item,
-    title,
-    kind,
+    versions,
     action,
     readers: exposed(view.directory.members),
     standby: exposed(view.directory.standby ?? []),
@@ -154,7 +152,21 @@ export async function prepareRestore(history: RestoreSource, view: View, profile
     }
     const action =
       mode === 'password' ? 'password' : mode !== 'trash' && target.every((e) => e.deleted) ? 'trash' : 'restore';
-    changes.push(effects(view, profile, item, title, (live[0] ?? target[0])!.value.kind, action));
+    // Show the identities that will actually be written. A full restore can
+    // change the website or reinstate several branches. A partial restore
+    // keeps the live account context. Never include secrets or URL paths.
+    const partial = request.mode === 'fields' || request.mode === 'password';
+    const versions = (partial || (action === 'trash' && live.length) ? live : target).map((row) => {
+      const { title, kind, username, url } = row.value;
+      return {
+        title: request.mode === 'fields' && request.fields.includes('title') ? target[0]!.value.title : title,
+        kind,
+        username,
+        url: credentialOrigin(url),
+        deleted: action === 'trash' || (mode !== 'trash' && row.deleted),
+      };
+    });
+    changes.push(effects(view, profile, item, versions, action));
   }
 
   if (request.mode === 'point') {

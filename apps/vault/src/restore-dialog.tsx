@@ -23,14 +23,21 @@ export const fieldNames = {
 function restoreLabels(view: View, preview: RestorePreview | undefined) {
   if (!preview) return new Map<string, string>();
   const current = new Map(view.heads.map((row) => [row.item, row.value]));
+  function label(value: View['heads'][number]['value']) {
+    const site = ['login', 'password', 'passkey', 'website'].includes(value.kind) && itemAddress(value);
+    return [value.title, kinds[value.kind], value.username, site].filter(Boolean).join(' · ');
+  }
   return choiceLabels(
     [...preview.changes, ...preview.skipped],
     (row) => row.item,
     (row) => {
+      if ('versions' in row) {
+        if (row.versions.length === 1) return label(row.versions[0]!);
+        const versions = row.versions.map((v) => label(v) + (v.deleted ? ' · ' + items.deleted : ''));
+        return row.versions.length + ' versions · ' + versions.join(' / ');
+      }
       const value = current.get(row.item);
-      const kind = 'kind' in row ? row.kind : value?.kind;
-      const site = value && ['login', 'password', 'passkey', 'website'].includes(value.kind) && itemAddress(value);
-      return [row.title, kind && kinds[kind], value?.username, site].filter(Boolean).join(' · ');
+      return value ? label(value) : row.title;
     },
   );
 }
@@ -206,8 +213,8 @@ export function RestoreDialog({
           <>
             {request.mode === 'fields' && (
               <p>
-                Only {request.fields.map((f) => fieldNames[f]).join(', ')} will return to the selected version. Other
-                fields and sign-in methods stay as they are.
+                Restore {new Intl.ListFormat('en').format(request.fields.map((f) => fieldNames[f]))} from this version.
+                Other fields and sign-in methods stay as they are.
               </p>
             )}
             <section>

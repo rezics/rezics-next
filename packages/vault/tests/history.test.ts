@@ -121,6 +121,10 @@ test('a concurrent edit and deletion both survive and restore in one batch with 
   expect(at(v, '2')).toEqual([deleted, updated]);
   const request = { mode: 'point' as const, source: '2', removeLater: true };
   const { preview, plan } = await prepareRestore(previewSource(v), v, 'owner', request);
+  expect(preview.changes[0]!.versions.map((v) => [v.title, v.deleted])).toEqual([
+    ['Trash', true],
+    ['Offline', false],
+  ]);
   expect(plan.map((e) => [e.item, e.parents, e.restoredFrom, e.deleted])).toEqual([
     [item, [merged.id], deleted.id, true],
     [item, [merged.id], updated.id, false],
@@ -254,6 +258,9 @@ test('a notes restore retains the live password version and file, even when both
     view = await t.project();
   const request = { mode: 'fields' as const, current: latest.id, source: previous.id, fields: ['notes' as const] };
   const { preview } = await prepareRestore(t, view, profile.id, request);
+  expect(preview.changes[0]!.versions[0]!.title).toBe('Paid');
+  const rename = await prepareRestore(t, view, profile.id, { ...request, fields: ['title'] });
+  expect(rename.preview.changes[0]!.versions[0]!.title).toBe('Invoice');
   const { review, plan } = await restoreWrites(t, view, profile.id, preview);
   expect(plan[0]!.value).toMatchObject({ title: 'Paid', secret: 'current', notes: 'Earlier memo' });
   const batch = await encryptEdits(host, profile.id, directory, plan, view, t, [], undefined, undefined, review);

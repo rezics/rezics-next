@@ -254,7 +254,9 @@ and the device's creation time. Each timeline covers one vault.
 
 Undo targets one operation. Restore its immediate parents or move its new items to trash.
 Preserve later edits, unresolved branches and unavailable items. In a historical view use the
-relationships and shared locations from that point. A field restore can bring back a title,
+relationships and shared locations from that point. The final review identifies each resulting
+branch by its saved title and account, including a change of website. Keep private URL paths
+out of the recipient list. A field restore can bring back a title,
 notes, custom fields, links or an attachment while keeping the other current values. A password
 rotation has its own history. Restore a password separately. A whole-vault preview keeps later
 creations unless explicitly included. Restoring appends a commit and preserves prior versions.
