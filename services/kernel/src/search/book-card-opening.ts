@@ -58,6 +58,7 @@ function isBookHit(hit: DiscoveryUnionHit): hit is Extract<DiscoveryUnionHit, { 
 /** The ranked window chooses originals. Stored packets supply presentation only. */
 export async function openPreparedBookCardPage(input: {
   deps: CopyWorkListPresentationDependencies;
+  showBookCounts?: boolean;
   originals: readonly string[];
   limit: number;
   languages: readonly string[];
@@ -193,10 +194,15 @@ export async function openPreparedBookCardPage(input: {
               const figure = accepted?.get(id)?.figure;
               if (!summary || !list) return restart();
               const workContext = contexts[index];
+              const facts = structuredClone(list.facts);
+              if (!input.showBookCounts) {
+                delete facts['rezics:characterCount'];
+                delete facts['rezics:chapterCount'];
+              }
               return {
                 ...hit,
                 summary: { ...hit.summary, value: { ...summary, label: hit.summary.value.label } },
-                facts: structuredClone(list.facts),
+                facts,
                 ...(workContext ? { workContext } : {}),
                 ...(figure && summary.creativeWork ? { figure: { ...figure, scale: { ...figure.scale } } } : {}),
               };

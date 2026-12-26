@@ -211,7 +211,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toHaveTextContent(
       m.subject_review_profile_reviews({ count: '181' }),
     );
-    await expect(lead.querySelector('[data-slot="book-publication"]')).toHaveTextContent(
+    await expect(lead.querySelector('[data-slot="book-length"]')).toHaveTextContent(
       m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
     );
     const destinations = lead.querySelector<HTMLElement>('[data-slot="overview-fact-links"]')!;
@@ -640,6 +640,13 @@ async function editionWorkLink(context: Context) {
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
   const workTitle = bookSummary(book.id, getLocale()).label.value;
   const publication = context.canvasElement.querySelector('[data-slot="book-publication"]')!;
+  const length = context.canvasElement.querySelector('[data-slot="book-length"]')!;
+  await expect(length).toHaveTextContent(
+    m.book_overview_characters({ count: new Intl.NumberFormat(getLocale()).format(687300) }),
+  );
+  await expect(length).not.toHaveTextContent(
+    m.book_overview_words({ count: new Intl.NumberFormat(getLocale()).format(128400) }),
+  );
   await expect(publication).toHaveTextContent(editionSpecs[2][4]);
   await expect(publication.querySelector('time')).toHaveAttribute('datetime', editionSpecs[2][2]);
   const workLink = await canvas.findByRole('link', { name: workTitle });

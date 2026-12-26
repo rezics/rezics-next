@@ -2,6 +2,7 @@ import { pickText } from '@rezics/composition';
 import { fallbackListFactProperties, fallbackListPresentation, parseListPresentation } from '@rezics/ui/cover';
 import { coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
+import { bookLengthLabels, bookLengths } from '../../subject/book-length';
 import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
@@ -47,9 +48,17 @@ export function resultPreview(
     parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
   const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
   const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  const lengths = bookLengthLabels(hit.type, locale, (property) => {
+    if (hit.summary && (hit.summary.id !== hit.id || hit.summary.type !== hit.type)) return;
+    const values = hit.facts?.[property];
+    const value = values?.length === 1 ? values[0] : undefined;
+    return value?.kind === 'quantity' ? value : undefined;
+  });
   // Keep each native item target attached while reusing the shared formatter and its four-value cap.
   const facts = (factProperties ?? Object.keys(hit.facts ?? {}))
     .slice(0, 4)
+    .filter((property) => !literary || !bookLengths.some((count) => count === property))
     .flatMap((property) =>
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
         listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
@@ -66,5 +75,5 @@ export function resultPreview(
       ),
     )
     .slice(0, 4);
-  return { subject, listPresentation, facts };
+  return { subject, listPresentation, facts, lengths };
 }
