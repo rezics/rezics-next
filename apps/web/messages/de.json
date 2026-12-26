@@ -1475,6 +1475,8 @@
   "book_reader_checkpoint_withheld": "Das gespeicherte Kapitel ist derzeit nicht verfügbar. Das Lesezeichen bleibt erhalten.",
   "book_reader_characters_one": "ca. {count} Zeichen",
   "book_reader_characters_other": "ca. {count} Zeichen",
+  "book_reader_words_one": "ca. {count} Wort",
+  "book_reader_words_other": "ca. {count} Wörter",
   "book_reader_contents": "Inhalt",
   "book_reader_contents_recovery": "Diese Inhaltsposition bleibt erhalten. Erneut versuchen lädt dieselbe Position; Erste Seite beginnt diese Ebene ausdrücklich von vorn.",
   "book_reader_collapse_outline": "Gliederung zuklappen",

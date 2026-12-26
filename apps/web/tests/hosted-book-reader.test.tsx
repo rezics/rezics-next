@@ -1134,14 +1134,18 @@ test('Book read decoders accept safe positions and strictly reject malformed wir
     );
   }
   const summary = { kind: 'publication', includeTitle: '1', includeEstimates: '1' } as const;
-  response = { ...revision, estimates: { chapterCount: 1 } };
-  expect(await native.catalogue(ids.catalogue, summary)).toEqual({ state: 'ready', value: response });
+  for (const estimates of [{ chapterCount: 1 }, { chapterCount: 1, wordCount: 0 }]) {
+    response = { ...revision, estimates };
+    expect(await native.catalogue(ids.catalogue, summary)).toEqual({ state: 'ready', value: response });
+  }
   expect((await native.catalogue(ids.catalogue, { kind: 'publication' })).state).toBe('unavailable');
   expect((await native.catalogue(ids.catalogue, { ...summary, revisionId: ids.release })).state).toBe('unavailable');
   for (const estimates of [
     { chapterCount: 0 },
     { chapterCount: 1, characterCount: -1 },
     { chapterCount: 1, characterCount: Number.MAX_SAFE_INTEGER + 1 },
+    { chapterCount: 1, wordCount: -1 },
+    { chapterCount: 1, wordCount: 0.5 },
     { chapterCount: 1, words: 2 },
   ]) {
     response = { ...revision, estimates };

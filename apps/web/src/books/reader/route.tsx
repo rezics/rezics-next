@@ -82,12 +82,16 @@ export { HostedBookReaderLink, HostedBookSubjectReaderLink } from './link';
 export type { HostedBookSearch } from './address';
 export type { HostedBookVisit } from './visit';
 
-function contentsEstimate({ chapterCount, characterCount }: HostedEstimates, locale: Locale) {
+function contentsEstimate({ chapterCount, characterCount, wordCount }: HostedEstimates, locale: Locale) {
   const numbers = new Intl.NumberFormat(locale);
   const plural = new Intl.PluralRules(locale);
   const chapters =
     plural.select(chapterCount) === 'one' ? m.studio_release_chapters_one : m.studio_release_chapters_other;
   const label = chapters({ count: numbers.format(chapterCount) }, { locale });
+  if (wordCount !== undefined && (characterCount === undefined || ['en', 'fr', 'de', 'es'].includes(locale))) {
+    const words = plural.select(wordCount) === 'one' ? m.book_reader_words_one : m.book_reader_words_other;
+    return `${label} · ${words({ count: numbers.format(wordCount) }, { locale })}`;
+  }
   if (characterCount === undefined) return label;
   const characters =
     plural.select(characterCount) === 'one' ? m.book_reader_characters_one : m.book_reader_characters_other;

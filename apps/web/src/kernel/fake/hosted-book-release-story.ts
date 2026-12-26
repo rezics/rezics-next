@@ -129,7 +129,7 @@ function publication(catalogue: string, chapter: string): FakeRoute {
           ...identity,
           title: manuscript ? 'The Lantern Ships · Archive notes' : harborBook.label,
           ...(manuscript && !release && query.get('includeEstimates') === '1'
-            ? { estimates: { chapterCount: 1, characterCount: 62 } }
+            ? { estimates: { chapterCount: 1, characterCount: 62, wordCount: 11 } }
             : {}),
         };
       if (withdrawal && edition === 'earlier') return { status: 403, code: 'denied' };

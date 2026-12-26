@@ -1475,6 +1475,8 @@
   "book_reader_checkpoint_withheld": "目前無法閱讀已儲存的章節。閱讀位置仍會保留。",
   "book_reader_characters_one": "約 {count} 字",
   "book_reader_characters_other": "約 {count} 字",
+  "book_reader_words_one": "約 {count} 詞",
+  "book_reader_words_other": "約 {count} 詞",
   "book_reader_contents": "目錄",
   "book_reader_contents_recovery": "已保留此目錄位置。重試會重新讀取同一位置；選擇第一頁才會重新開始此層級。",
   "book_reader_collapse_outline": "收起目錄",

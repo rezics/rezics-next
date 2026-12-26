@@ -72,12 +72,14 @@ const revisionSchema = v.strictObject({
   gamebookEntryId: v.exactOptional(hostedId),
   title: v.exactOptional(v.pipe(v.string(), v.maxLength(512))),
 });
+const estimatedLength = v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(0)));
 const estimatedRevisionSchema = v.strictObject({
   ...revisionSchema.entries,
   estimates: v.exactOptional(
     v.strictObject({
       chapterCount: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
-      characterCount: v.exactOptional(v.pipe(v.number(), v.safeInteger(), v.minValue(0))),
+      characterCount: estimatedLength,
+      wordCount: estimatedLength,
     }),
   ),
 });

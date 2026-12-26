@@ -274,8 +274,11 @@ export const EarlierPublishedVersion: Story = {
 export const OriginalContents: Story = {
   render: () => <PageStory visitor="Signed Out" path={hostedBookHref(afterwordCatalogue, getLocale())} />,
   play: async ({ canvas }) => {
-    const count = m.book_reader_characters_other({ count: '62' });
-    await expect(await canvas.findByText(count, { exact: false }, { timeout: 15_000 })).toBeVisible();
+    const length = ['ja', 'zh-Hans', 'zh-Hant', 'ko'].includes(getLocale())
+      ? m.book_reader_characters_other({ count: '62' })
+      : m.book_reader_words_other({ count: '11' });
+    const summary = `${m.studio_release_chapters_one({ count: '1' })} · ${length}`;
+    await expect(await canvas.findByText(summary, {}, { timeout: 15_000 })).toBeVisible();
   },
 };
 
