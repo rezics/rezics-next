@@ -40,12 +40,15 @@ Earlier passages load on request. Scrolling or paging through them leaves the sa
 The [device position](reading-position.ts) records the current block and fractional offset, scoped by
 reader, release, save generation, visit and reading language. Up to 24 recent positions stay on that
 device. A tab trial uses session storage. The position contains no story text and never issues a save.
+After a restart, a late scroll or deletion receipt for a previous generation cannot replace the
+[new device positions](reading-anchors.ts).
 Changing language opens the corresponding passage. A stored block ID missing from the selected text
 falls back to the start of that passage. The interface language stays unchanged.
 
 **My visits** appears after a choice or bookmark. Contents and play share a [paged list](visit-list.tsx)
 of exact visits grouped by the last decision with more than one possible answer. Filters show bookmarks
-and reached endings. Readers can add optional names to either. **Previous step** goes to the parent of
+and the last 128 reached endings. Earlier visits remain in the full list. Readers can add optional
+names to bookmarks and endings. **Previous step** goes to the parent of
 the current visit. At an ending, the reader can also go back to the last meaningful decision or choose
 **Start again**. Choosing another answer preserves the earlier paths.
 

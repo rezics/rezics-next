@@ -736,4 +736,28 @@ test('Gamebook clue lookup ignores 896 abandoned visits and a full quota rolls t
   expect((await slot.get({ query: {} })).data).toMatchObject({ revision: 9, count: 1024, cursor: 128, first: 121 });
   expect((await hints(9)).data?.chosen).toEqual([exact(1)]);
   expect((await books.get({ query: {} })).data?.usedRecords).toBe(4095);
+  // Another edition can consume the last free bytes after a rewind. A saved path still fits,
+  // including the first explicit reading language and the longer active prefix.
+  await pool.query("UPDATE application_data.namespace SET used_bytes=8388608 WHERE account_id=$1 AND app='gamebook'", [
+    accountId,
+  ]);
+  const resumed = await slot.put(
+    { generation: 0, expectedRevision: 9, language: 'zh-Hans', change: { kind: 'revisit', step: 1024 } },
+    options(),
+  );
+  expect(resumed.data?.revision).toBe(10);
+  expect((await hints(10)).data?.chosen).toEqual([exact(8)]);
+  expect((await slot.get({ query: {} })).data).toMatchObject({
+    count: 1024,
+    cursor: 1024,
+    first: 1017,
+    language: 'zh-Hans',
+  });
+  expect((await books.get({ query: {} })).data?.usedBytes).toBe(8388608);
+  const bookmark = await slot.put(
+    { generation: 0, expectedRevision: 10, change: { kind: 'marker', step: 1024, name: 'Island' } },
+    options(),
+  );
+  expect(bookmark.status).toBe(413);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ revision: 10, cursor: 1024 });
 }, 30_000);

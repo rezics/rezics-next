@@ -34,7 +34,8 @@ Website session separately checks chapter disclosure. A visit grants no Content 
 
 GET returns a [private window](../../../../packages/narrata/src/save.ts) at the saved cursor, or
 at the supplied `step`. The opening is synthesized from the published entry and writes nothing.
-A head records the total visits, cursor, language, named turning points and reached endings.
+A head records the total visits, cursor, language, up to 128 bookmarks and the 128 most recent
+ending references. Older visits remain in history.
 Pages contain up to eight visits. The newest surviving head for the catalogue identifies the last
 edition. `GET /v1/accounts/{accountId}/gamebooks` returns eight summaries at a time, newest change
 first, with a `before` continuation and namespace usage. The summaries omit names, text and choices.
@@ -49,7 +50,10 @@ and exact change. A retry can acknowledge a past revision, so the caller reads t
 before continuing.
 
 The head retains one character per step through the cursor to identify current ancestors. A new choice
-extends that string and rewinding truncates it. Switching to an abandoned branch reconstructs the
+extends that string and rewinding truncates it. The quota accounts for a full prefix through the last
+saved visit, the largest possible cursor for this history and the longest supported language tag.
+Returning to a saved branch in any reading language therefore works at full quota.
+Switching to an abandoned branch reconstructs the
 path from stored parent numbers. `GET …/saves/{releaseId}/hints` checks the generation and revision,
 then [filters indexed candidate pages](gamebook-choice-hints.sql) by that active path. A lookup accepts
 up to 24 option keys, optionally scoped to the exact occurrence. It never returns visit details.
@@ -144,7 +148,8 @@ deletes all its namespace rows and cascades to their records in the same transac
 fence preserves the data. Ordinary command attribution and request digests remain under Kernel retention.
 
 Each namespace has an independent quota of 4,096 keys including tombstones, 8 MiB of live compact UTF-8
-JSON and 192 KiB per record. Larger inputs fail validation or the body limit. Exceeding storage capacity
+JSON and 192 KiB per record. The byte limits include the [Gamebook head reservation](#gamebook-progress).
+Larger inputs fail validation or the body limit. Exceeding storage capacity
 returns 413. A deletion frees value bytes. Launcher clear releases its key slots and leaves game saves
 intact. A point operation seeks one namespace and one record. Listing seeks by namespace and change
 number with at most one lookahead row. Read work is logarithmic

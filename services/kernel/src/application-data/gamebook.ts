@@ -57,6 +57,16 @@ type Stored = Records[RecordKind];
 const uuid = new RegExp(occurrencePattern);
 export const gamebooks = createApplicationDataStore<RecordKind, Stored>({
   name: 'gamebook',
+  reserveBytes(value) {
+    if (!('head' in value)) return 0;
+    // Visiting another saved branch changes the active prefix, the cursor and possibly the language.
+    // Charge their maximum compact JSON size up front. All three fields contain only ASCII.
+    const { head, active } = value;
+    const flags = head.count - active.length;
+    const digits = String(head.count).length - String(head.cursor).length;
+    const language = saveLimits.language - (head.language?.length ?? 0) + (head.language ? 0 : ',"language":""'.length);
+    return flags + digits + language;
+  },
   isKey(key): key is { kind: RecordKind; id: string } {
     if (!key || typeof key !== 'object' || !('id' in key) || typeof key.id !== 'string' || !('kind' in key))
       return false;

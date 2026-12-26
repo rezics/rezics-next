@@ -10,6 +10,7 @@ export const saveLimits = Object.freeze({
   visits: 32768,
   markers: 128,
   name: 80,
+  language: 128,
   endings: 128,
   trialVisits: 128,
   trialBytes: 160 * 1024,
@@ -55,7 +56,7 @@ const marker = t.Object({ step, name }, closed);
 const personal = {
   markers: t.Optional(t.Array(marker, { maxItems: saveLimits.markers })),
   endings: t.Optional(t.Array(step, { maxItems: saveLimits.endings })),
-  language: t.Optional(t.String({ minLength: 1, maxLength: 128, pattern: '^[A-Za-z0-9-]+$' })),
+  language: t.Optional(t.String({ minLength: 1, maxLength: saveLimits.language, pattern: '^[A-Za-z0-9-]+$' })),
 };
 export const headSchema = t.Object({ count: step, cursor: step, epoch: t.Optional(revision), ...personal }, closed);
 export const guestRouteSchema = t.Object(
