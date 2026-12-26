@@ -21,8 +21,7 @@ test('simultaneous grant inserts on two connections settle one effect and replay
   const context = await f.context();
   const input = {
     resource: f.resource,
-    subjectId: f.recipient,
-    subjectRole: '' as const,
+    subject: { kind: 'account' as const, id: f.recipient },
     actions: ['subject:update'],
     valid: '(,)',
     key: Bun.randomUUIDv7(),

@@ -5,7 +5,7 @@ import { testKernel, type TestKernel } from '../support/test-kernel.ts';
 import { createPersonas, type Persona } from '../support/personas.ts';
 import { nativeFixture } from './native-account-bindings-fixture.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createGrantCommands } from '../../src/access/grant-commands.ts';
+import { createGrantCommands, type GrantInput } from '../../src/access/grant-commands.ts';
 import { createResourcePublicEligibility } from '../../src/access/eligibility.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { deriveAccess } from '../../src/access/derived-access.ts';
@@ -35,19 +35,18 @@ async function caller(person: Persona) {
   const ctx = context();
   return { ...ctx, actor: await kernel.testAccess.authenticate(person.bearer, ctx) };
 }
-async function grant(to: string, role: '' | 'owner' = '') {
+async function grant(subject: GrantInput['subject']) {
   const ctx = await caller(people.alice);
   for (const ownAction of ['account:update', action]) {
     const check = await accessExplicitCheck(kernel.testAccess, ctx.actor, ownAction, resource(people.alice), ctx);
-    expect(await check(pool), `grantor holds ${ownAction} before granting to ${to}`).toEqual({
+    expect(await check(pool), `grantor holds ${ownAction} before granting to ${subject.kind}`).toEqual({
       allowed: true,
       explicit: true,
     });
   }
   return grants.create(ctx, {
     resource: resource(people.alice),
-    subjectId: to,
-    subjectRole: role,
+    subject,
     actions: [action],
     valid: '(,)',
     key: crypto.randomUUID(),
@@ -87,9 +86,9 @@ beforeAll(async () => {
   });
   people = await createPersonas(kernel, { version: 1, pool, auth });
   grants = createGrantCommands({ pool, access: kernel.testAccess, managementAction: 'account:update' });
-  await grant(people.bob.accountId);
-  await grant(people.organization.accountId, 'owner');
-  await grant(people.delegated.accountId);
+  await grant({ kind: 'account', id: people.bob.accountId });
+  await grant({ kind: 'organization', id: people.organization.accountId, role: 'owner' });
+  await grant({ kind: 'account', id: people.delegated.accountId });
 }, 360000);
 afterAll(async () => {
   try {
@@ -159,7 +158,7 @@ test('one preparation admits 64 actions, costs constant E, and serves repeated a
 
 test('owner public eligibility supplies the anonymous floor, including an unscoped token, at snapshot T', async () => {
   const narrow = await people.unscoped(action);
-  await grant(narrow.accountId);
+  await grant({ kind: 'account', id: narrow.accountId });
   for (const actor of [(await caller(narrow)).actor, { kind: 'anonymous' as const }]) {
     const ctx = context();
     const id = people.alice.accountId;
@@ -211,8 +210,7 @@ test('revocation after preparation is visible in the next snapshot without re-pr
   });
   await grants.revoke(await caller(people.alice), {
     resource: resource(people.alice),
-    subjectId: people.bob.accountId,
-    subjectRole: '',
+    subject: { kind: 'account', id: people.bob.accountId },
     actions: [action],
     valid: '(,)',
     key: crypto.randomUUID(),

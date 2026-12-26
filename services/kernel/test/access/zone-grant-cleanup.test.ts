@@ -190,8 +190,7 @@ async function addActionGrant(
   const route = routeOf(zoneId)!;
   return commands.create(context, {
     resource: { route, id: zoneId },
-    subjectId: accountId,
-    subjectRole: '',
+    subject: { kind: 'account', id: accountId },
     actions,
     valid: '(,)',
     key: Bun.randomUUIDv7(),

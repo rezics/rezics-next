@@ -4,7 +4,7 @@ import { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { migrate } from '../../scripts/database.ts';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { createGrantCommands, type GrantRecipient } from '../../src/access/grant-commands.ts';
+import { createGrantCommands, type GrantInput } from '../../src/access/grant-commands.ts';
 import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
 import { runCommand } from '../../src/command/command.ts';
 import {
@@ -179,16 +179,15 @@ test('real Global grants pass the production relay, advance its checkpoint and r
 }, 20_000);
 
 test('native grant mutations and assignment creation conform to the registry and relay', async () => {
-  const recipients: GrantRecipient[] = [
-    { subject: { kind: 'account', id: f.recipient } },
-    { subject: { kind: 'organization', id: f.principal, role: 'owner' } },
-    { subject: { kind: 'organization', id: f.principal, role: 'member' } },
-    { subject: { kind: 'active_accounts' } },
-    ...(['', 'owner', 'member'] as const).map((subjectRole) => ({ subjectId: f.recipient, subjectRole })),
+  const subjects: GrantInput['subject'][] = [
+    { kind: 'account', id: f.recipient },
+    { kind: 'organization', id: f.principal, role: 'owner' },
+    { kind: 'organization', id: f.principal, role: 'member' },
+    { kind: 'active_accounts' },
   ];
-  for (const recipient of recipients) {
+  for (const subject of subjects) {
     const context = await f.context();
-    const input = { resource: PLATFORM_RESOURCE, ...recipient, actions: ['access:grant'], valid: '(,)', key: key() };
+    const input = { resource: PLATFORM_RESOURCE, subject, actions: ['access:grant'], valid: '(,)', key: key() };
     const created = await commands.create(context, input);
     const changed = await commands.change(context, {
       ...input,
@@ -203,29 +202,27 @@ test('native grant mutations and assignment creation conform to the registry and
       ['revoke', revoked],
     ] as const)
       expect(Value.Check(EVENT_TYPES()[`com.rezics.access.grant.${operation}.v1`], result.value)).toBe(true);
-    if (recipient.subject) {
-      const role = {
-        resource: PLATFORM_RESOURCE,
-        subject: recipient.subject,
-        role: 'platform.governance',
-        valid: '(,)',
-        key: key(),
-      };
-      const createdRole = await commands.createRole(context, role);
-      const changedRole = await commands.changeRole(context, {
-        ...role,
-        previous: { role: role.role, valid: role.valid },
-        valid: '[2030-01-01,2031-01-01)',
-        key: key(),
-      });
-      const revokedRole = await commands.revokeRole(context, { ...role, valid: changedRole.value.valid, key: key() });
-      for (const [operation, result] of [
-        ['create', createdRole],
-        ['change', changedRole],
-        ['revoke', revokedRole],
-      ] as const)
-        expect(Value.Check(EVENT_TYPES()[`com.rezics.access.role-grant.${operation}.v1`], result.value)).toBe(true);
-    }
+    const role = {
+      resource: PLATFORM_RESOURCE,
+      subject,
+      role: 'platform.governance',
+      valid: '(,)',
+      key: key(),
+    };
+    const createdRole = await commands.createRole(context, role);
+    const changedRole = await commands.changeRole(context, {
+      ...role,
+      previous: { role: role.role, valid: role.valid },
+      valid: '[2030-01-01,2031-01-01)',
+      key: key(),
+    });
+    const revokedRole = await commands.revokeRole(context, { ...role, valid: changedRole.value.valid, key: key() });
+    for (const [operation, result] of [
+      ['create', createdRole],
+      ['change', changedRole],
+      ['revoke', revokedRole],
+    ] as const)
+      expect(Value.Check(EVENT_TYPES()[`com.rezics.access.role-grant.${operation}.v1`], result.value)).toBe(true);
   }
   // Only the independent principal's starting delegation permission is fixture SQL;
   // Global grantor authority above comes exclusively from bootstrapGovernance.

@@ -39,23 +39,16 @@ const principal = Type.Object(
   { kind: Type.Union([Type.Literal('organization'), Type.Literal('realm')]), id: identity },
   { additionalProperties: false },
 );
-const grantFields = {
-  resource,
-  actions: Type.Array(action, { minItems: 1 }),
-  // Commands return the supplied PostgreSQL range text, not a normalized timestamp.
-  valid: Type.String(),
-};
-const grant = Type.Union([
-  Type.Object({ ...grantFields, subject }, { additionalProperties: false }),
-  Type.Object(
-    {
-      ...grantFields,
-      subjectId: identity,
-      subjectRole: Type.Union([Type.Literal(''), Type.Literal('owner'), Type.Literal('member')]),
-    },
-    { additionalProperties: false },
-  ),
-]);
+const grant = Type.Object(
+  {
+    resource,
+    subject,
+    actions: Type.Array(action, { minItems: 1 }),
+    // Commands return the supplied PostgreSQL range text, not a normalized timestamp.
+    valid: Type.String(),
+  },
+  { additionalProperties: false },
+);
 const roleGrant = Type.Object(
   { resource, subject, role: Type.String({ pattern: '^[a-z][a-z0-9_.-]*$(?![\\s\\S])' }), valid: Type.String() },
   { additionalProperties: false },
