@@ -20,6 +20,7 @@
     "./list-row": "./src/components/list-row.tsx",
     "./file-dropzone": "./src/patterns/file-dropzone.tsx",
     "./choice-controls": "./src/patterns/choice-controls.tsx",
+    "./choice-field": "./src/patterns/choice-field.tsx",
     "./form-layout": "./src/patterns/form-layout.tsx",
     "./native-disclosure": "./src/patterns/native-disclosure.tsx",
     "./inline-spoiler-blur": "./src/patterns/inline-spoiler-blur.tsx",
