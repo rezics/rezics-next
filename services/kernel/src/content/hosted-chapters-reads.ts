@@ -5,6 +5,7 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
+import { readManuscriptEstimate } from './hosted-manuscript-estimate.ts';
 import { prepareManuscriptOpening, readManuscriptChapterSources } from './manuscript-disclosure.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import { RevisionPreconditionError } from './command-errors.ts';
@@ -60,7 +61,7 @@ function identity(catalogueId: string, revisionId?: string): number {
   return route;
 }
 
-type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
+type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1'; includeEstimates?: '1' }>;
 
 export function selectHostedCatalogue(
   deps: HostedDependencies,
@@ -204,6 +205,7 @@ async function prepareCatalogue(
   if (!point && !description) await finish();
   return {
     route,
+    original: catalogue.thread_id === null,
     epoch: initial.anchor.epoch,
     gamebookEntryId: selected.value.gamebookEntryId,
     view,
@@ -276,10 +278,19 @@ export async function readHostedCatalogue(
     routeOf(releaseAuthor) !== null &&
     selection.includeTitle === '1' &&
     selected.view.kind === 'publication';
+  const estimatesRequested =
+    selection.includeEstimates === '1' &&
+    selected.original &&
+    selection.revisionId === undefined &&
+    selected.view.kind === 'publication';
+  let estimates: Awaited<ReturnType<typeof readManuscriptEstimate>>;
   let releasedAt: string | undefined;
   const final = await selected.finish(
-    stampRequested
+    stampRequested || estimatesRequested
       ? async (client) => {
+          if (estimatesRequested)
+            estimates = await readManuscriptEstimate(client, catalogueId, selected.view.revisionId);
+          if (!stampRequested) return;
           const stamp = await client.query<{ released_at: string }>(
             `SELECT to_char(r.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS released_at
              FROM content.hosted_catalogue c
@@ -311,6 +322,7 @@ export async function readHostedCatalogue(
       ...selected.view,
       ...(title === null ? {} : { title }),
       ...(selected.gamebookEntryId ? { gamebookEntryId: selected.gamebookEntryId } : {}),
+      ...(estimates === undefined ? {} : { estimates }),
     },
     anchors: [final.anchor],
     ...(title !== null && !('documentKind' in final.opening) ? { openingRevisionId: final.opening.revisionId } : {}),

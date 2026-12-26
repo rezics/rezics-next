@@ -1,13 +1,19 @@
 import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { HostedDiscoveryPage } from './discovery';
-import type { HostedCatalogueApi, HostedFailure } from './native-api';
+import type { HostedCatalogueApi, HostedEstimates, HostedFailure } from './native-api';
 import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
 import { nativeBookPreference, nativeBookSelection } from './languages';
 import { bookPreferenceFromSearch, pinnedBookSelection, type HostedBookVisitInput } from './address';
 import type { HostedBookViewer } from './native-read';
 import type { NativeHostedBookAdmission } from './native-source';
 import { chapterPrintHref } from './chapter-print-offer';
-import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSelection } from './source';
+import {
+  sameBookBody,
+  samePublication,
+  type BookAddress,
+  type BookContentsAddress,
+  type BookSelection,
+} from './source';
 
 export type HostedBookVisit =
   | (HostedFailure & { returnViewer?: string })
@@ -16,6 +22,7 @@ export type HostedBookVisit =
   | Readonly<{
       state: 'ready';
       hasPublicOpening?: true;
+      estimates?: HostedEstimates;
       subjectId?: string;
       epubExportHref?: string;
       narrataPlayHref?: string;
@@ -51,7 +58,13 @@ export async function observeHostedBookVisit(
   if (search.view === 'opening') return openingVisit(input);
   const preference = bookPreferenceFromSearch(search);
   const preferenceAddress = preference ? { languagePreference: preference } : {};
-  const current = await api.catalogue(catalogueId, { kind: 'publication', includeTitle: '1' });
+  const rootContents =
+    !preference && !search.parent && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
+  const current = await api.catalogue(catalogueId, {
+    kind: 'publication',
+    includeTitle: '1',
+    ...(rootContents && { includeEstimates: '1' }),
+  });
   if (current.state !== 'ready') return current;
   const currentPublication = bookPublicationFromNative(current.value);
   if (!currentPublication || currentPublication.id !== catalogueId) return { state: 'unavailable' };
@@ -116,6 +129,9 @@ export async function observeHostedBookVisit(
     state: 'ready',
     ...(frozen.value.gamebookEntryId && { gamebookEntryId: frozen.value.gamebookEntryId }),
     ...(current.value.hasPublicOpening ? { hasPublicOpening: true as const } : {}),
+    ...(rootContents &&
+      samePublication(publication, currentPublication) &&
+      current.value.estimates && { estimates: current.value.estimates }),
     ...(search.subject ? { subjectId: search.subject } : {}),
     ...(printHref ? { printHref } : {}),
     address,

@@ -106,6 +106,8 @@ test('an earlier unknown survives later acknowledgement and dismissal never rele
   await page.choose(m.auth_transfer_recovery_review());
   await page.resolve(1, matching()); // Current equality cannot acknowledge the former send.
   expect(page.host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
+  expect(page.host.querySelector('#transfer-request, #transfer-acceptance, #transfer-confirm')).toBeNull();
+  expect(restoreTransferAttempt()).toEqual(unknown);
   await settle(hide);
   storeTransferAttempt(saved); // A later native acknowledgement is separate evidence.
   await settle(show);

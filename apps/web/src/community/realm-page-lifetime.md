@@ -127,6 +127,12 @@ A shelf heading alone can identify its shelf. A row fragment or opaque `cursor` 
 opens Works and `?node=works&cursor=next#realm-work-<uuid>` targets a row in that window.
 An obsolete board coordinate alone leaves the reader on Home, whether or not the Realm has a catalogue.
 
+When [comparing readings](realm-catalogue-navigation.md#reading-an-entry-with-its-community),
+`compare` can hold one plain Works return in the same locale for a different Realm ID and the same
+Subject. It cannot contain another comparison. Each shelf owns its native cursor. A different
+row drops the comparison. The destination reader must reauthorize the requested window. When the
+row is no longer there, offer the current window with focus at its heading.
+
 The selected return window replaces the shelf in one read without scanning earlier pages. Row links
 carry the cursor that supplied the row. Management can use a continuation as its return address only
 after the current shelf has supplied it. After a membership refresh or view change, management uses

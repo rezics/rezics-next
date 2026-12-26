@@ -14,10 +14,32 @@ generic delegation or automatic Post grant. Reused Posts retain their own checks
 
 The HTTP action catalogue and standalone Content workers use [the same declarations](../content/actions.ts).
 The website deployment takes its scopes from the action catalogue. Client consent still bounds each private
-action. The owner role covers `manuscript:read`, `manuscript:revise` and `manuscript:erase`. Private editing
-and inspection require both read and revise, a live opening, and the original author. Viewer actions use the
-same private checks across at most 100 catalogue IDs on the author's route. Generic grant management omits
+action. The owner role covers `manuscript:read`, `manuscript:revise`, `manuscript:erase` and
+`manuscript:manage_editors`. Full document editing and inspection require both read and revise, a live
+opening, and the original author. Viewer actions use the same private checks across at most 100 catalogue
+IDs on the author's route. Generic grant management omits
 these resources, including after publication. Media reservation also requires the media creation scope.
+
+Only the original author can assign or remove one [title editor](./manuscript-editor-access.ts) per Book.
+The native `content.manuscript.title_editor` role grants only `manuscript:edit_title` on that catalogue.
+It permits reading and revising the private opening title. It conveys no body, chapter, publishing or
+delegation rights. A credit supplies no authority. A recipient is an active individual or the exact
+`owner` or `member` role of an existing organization. Both author and editor act for themselves.
+Operated accounts are excluded until the handoff can bind operator continuity.
+
+For management Access reads the exact installed owner and optional editor intervals together with the
+synchronously updated resource frontier. A missing frontier cannot stand for an empty assignment.
+The writer locks that frontier and checks the reviewed version. Removal needs no active recipient.
+For editing the native action check still decides access. The validator also binds the current revision,
+actor, grant interval and, for an organization, the exact membership row. Leaving and rejoining or
+removing and restoring a grant invalidates an old edit even on the same revision. Before receipt lookup
+the writer holds the current accounts and membership on active homes on the same node.
+
+Terminal Book cleanup removes the editor interval. Native account erasure also covers the grant subject.
+The [non-Context trigger](../../db/access/migrations/20261226212558_manuscript_title_editor.sql) skips
+only this role on manuscripts. Otherwise a direct assignment or removal would permanently copy the
+private account association into an inapplicable Context delivery record. Native command history remains
+in force. Other roles and Context delivery are unchanged.
 
 One catalogue operation may act on a Post or an original Book. Its public route can name the second
 resource and its existing action in `x-alternate-resource-actions`. Viewer advice checks that the action

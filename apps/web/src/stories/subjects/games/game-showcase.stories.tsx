@@ -22,6 +22,9 @@ import {
   gameId,
   lanternVersion,
   quayPackRelease,
+  projectKit,
+  projectKitV1,
+  projectKitV2,
 } from '../../../kernel/fixtures/game-showcase';
 import {
   gameReviewTitles,
@@ -60,6 +63,7 @@ function GameShowcase({
     | 'short'
     | 'lantern'
     | 'kit'
+    | 'projectKit'
     | 'effect'
     | 'chime'
     | 'sprite'
@@ -89,6 +93,7 @@ function GameShowcase({
     short: gameRelated[0]!.id,
     lantern: lanternVersion.id,
     kit: quayPackRelease.id,
+    projectKit: projectKit.id,
     effect: gameId(403),
     chime: gameId(410),
     sprite: gameId(411),
@@ -456,6 +461,94 @@ export const LightingKit: Story = {
         story: 'Open the model shipped in this kit or inspect the runtime dependency and its required game.',
       },
     },
+  },
+};
+
+export const LightingKitProject: Story = {
+  name: 'Check a lighting kit update against your project',
+  args: { entry: 'projectKit' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'In Dependency plan, resolve once to discover the choices. Confirm Beacon runtime 1.4.3, choose kit 1.0, resolve and save the snapshot. Open that JSON as the previous project. Pin kit 2.0 and resolve to see the conflict, then try runtime 2.0. Compare both lens.png files and the texture licences. The catalogue and files are fictional.',
+      },
+    },
+  },
+};
+
+export const LightingKitUpdate: Story = {
+  name: 'Retain the previous lighting kit through an incompatible update',
+  tags: ['!dev', 'interaction'],
+  args: { entry: 'projectKit' },
+  play: async ({ canvasElement }) => {
+    const document = canvasElement.ownerDocument;
+    const summary = await within(canvasElement).findByText(
+      m.package_plan_title(),
+      { selector: 'summary' },
+      { timeout: 15_000 },
+    );
+    const plan = within(summary.closest('details')!);
+    const resolve = () => userEvent.click(plan.getByRole('button', { name: m.package_plan_run() }));
+    const pin = async (release: typeof projectKitV1) => {
+      await userEvent.click(plan.getByRole('combobox', { name: projectKit.labels.en! }));
+      await userEvent.click(await within(document.body).findByRole('option', { name: release.labels.en! }));
+    };
+    const snapshot = async () => {
+      const save = await plan.findByRole('button', { name: m.package_project_save() });
+      let download: Promise<File> | undefined;
+      const capture = (event: MouseEvent) => {
+        const link = event.target;
+        if (!(link instanceof HTMLAnchorElement) || !link.download.endsWith('.project.json')) return;
+        event.preventDefault();
+        if (!link.href.startsWith('blob:')) throw new Error('Expected a local project download.');
+        download = fetch(link.href).then(
+          async (response) => new File([await response.blob()], link.download, { type: 'application/json' }),
+        );
+      };
+      document.addEventListener('click', capture, true);
+      try {
+        await userEvent.click(save);
+        if (!download) throw new Error('Missing project download.');
+        return await download;
+      } finally {
+        document.removeEventListener('click', capture, true);
+      }
+    };
+
+    await userEvent.click(summary);
+    await resolve();
+    await userEvent.click(await plan.findByRole('checkbox', { name: 'Beacon runtime' }));
+    const runtime = plan.getByRole('textbox', { name: /Beacon runtime/ });
+    await userEvent.type(runtime, '1.4.3');
+    await pin(projectKitV1);
+    await resolve();
+    const first = await snapshot();
+    const picker = plan.getByLabelText(m.package_project_open());
+    await userEvent.upload(picker, first);
+    await expect(await plan.findByText(m.package_project_same())).toBeVisible();
+
+    const edited = (await first.text()).replace('lens.png', 'unreviewed.png');
+    await userEvent.upload(picker, new File([edited], first.name, { type: 'application/json' }));
+    await expect(await plan.findByRole('alert')).toHaveTextContent(m.package_project_invalid());
+    await expect(plan.getByText(m.package_project_same())).toBeVisible();
+    await pin(projectKitV2);
+    await resolve();
+    await expect(await plan.findByText(m.package_plan_version())).toBeVisible();
+    await expect(plan.getByText(m.package_project_installed({ version: '1.4.3' }))).toBeVisible();
+    await expect(plan.queryByRole('button', { name: m.package_project_save() })).toBeNull();
+    await expect(plan.getByText(projectKitV1.labels.en!, { selector: 'summary bdi' })).toBeVisible();
+    await userEvent.clear(runtime);
+    await userEvent.type(runtime, '2.0');
+    await resolve();
+    await expect(await plan.findByText(m.package_project_credits())).toBeVisible();
+    await expect(plan.getAllByText('lens.png')).toHaveLength(2);
+    await expect(plan.getByText('b1c4…6ef668')).toBeVisible();
+    await expect(plan.getByText('f872…5931b8')).toBeVisible();
+    await expect(plan.getByText('CC-BY-SA-4.0')).toBeVisible();
+    const second = await snapshot();
+    await expect(second.name).not.toBe(first.name);
+    await expect(plan.getByRole('button', { name: m.package_plan_save() })).toBeVisible();
   },
 };
 

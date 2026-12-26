@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test';
 import { TableMap } from 'prosemirror-tables';
 import {
   checkDocument,
+  countDocumentText,
   documentPhotoAlts,
   documentParagraphs,
   documentText,
@@ -181,6 +182,15 @@ test('footnote definition DOM attributes and formatted body survive both schemas
     });
     expect(preserved?.content?.[0]?.content?.[0]?.marks?.[0]?.type).toBe('bold');
     expect(parseDocument(JSON.parse(serializeDocument(document)))).toEqual(document);
+  }
+});
+
+test('Text counts join only internal apostrophes and flag scripts requiring segmentation', () => {
+  expect(countDocumentText("l’eau don't A''B '90s")).toEqual({ characters: 18, runs: 5, needsSegmentation: false });
+  expect(countDocumentText('  \n ')).toEqual({ characters: 0, runs: 0, needsSegmentation: false });
+  expect(countDocumentText('春 风\n又绿🌱！')).toMatchObject({ characters: 6, needsSegmentation: true });
+  for (const sample of ['カナ', 'かな', 'ไทย', 'ລາວ', 'ខ្មែរ', 'မြန်မာ', 'བོད']) {
+    expect(countDocumentText('A ' + sample).needsSegmentation).toBe(true);
   }
 });
 

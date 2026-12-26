@@ -609,7 +609,7 @@ export const quayPackRelease = subject(
   ],
   'Models, effects and status icons for the harbour lights.',
 );
-const gameAssets = [
+const harbourAssets = [
   subject(933, 'rezics:CreativeAsset', 'Harbour Lights · North Quay at dawn', [
     gameStatement('rezics:assetKind', 'art'),
     gameStatement('rezics:usesAsset', lanternVersion.id),
@@ -901,7 +901,7 @@ export const gameSubjects = [
   ...appearanceRoles,
   letterWriter,
   letterActor,
-  ...gameAssets,
+  ...harbourAssets,
   subject(423, 'rezics:Platform', 'North Quay Store'),
   primary,
   visualNovel,
@@ -921,9 +921,88 @@ export const gameSubjects = [
     'Three games set around North Quay follow a lighthouse keeper, an orchard tender and a letter writer. Each tells a complete story, and the same ferry calls at all three islands.',
   ),
 ];
-export const gameSubjectMap = new Map(gameSubjects.map((item) => [item.id, item]));
+
+// This separate kit is available on the routed story, outside the Harbour Lights offline export.
+const beaconRuntime = subject(433, 'schema:SoftwareApplication', 'Beacon runtime');
+const housing = subject(434, 'rezics:CreativeAsset', 'Beacon housing', [gameStatement('rezics:assetKind', 'model')]);
+const housingVersion = subject(435, 'rezics:AssetVersion', 'Beacon housing · 1.0', [
+  gameStatement('rezics:versionOfAsset', housing.id),
+  gameStatement('rezics:versionLabel', '1.0'),
+  gameStatement('rezics:assetKind', 'model'),
+  gameStatement('schema:encodingFormat', 'model/gltf-binary'),
+  gameStatement('rezics:licenseName', 'CC-BY-4.0'),
+  gameStatement('schema:contentUrl', 'https://north-quay.example/beacon/1.0/housing.glb', [
+    gameSnak('schema:sha256', 'deb8b1a5b701b76024e4902388340d15c795ddf382fe10ebe2d40bb22e8e7358'),
+    gameSnak('wdt:P3575', { amount: '+915208', unit: 'http://www.wikidata.org/entity/Q8799' }),
+  ]),
+]);
+const lens = subject(436, 'rezics:CreativeAsset', 'Beacon lens texture', [
+  gameStatement('rezics:assetKind', 'texture'),
+]);
+export const projectKit = subject(
+  430,
+  'rezics:Package',
+  'Breakwater lighting kit',
+  [
+    gameStatement('rezics:packageKind', 'asset-pack'),
+    gameStatement('rezics:includesAsset', housingVersion.id),
+    gameStatement('rezics:includesAsset', lens.id),
+    gameStatement('rezics:requires', beaconRuntime.id),
+  ],
+  'A harbour beacon model and a glass lens texture. The second release replaces the lens and needs Beacon runtime 2 or later.',
+);
+
+function beaconRelease(index: number, constraint: string, artist: string, licence: string, digest: string) {
+  const version = index + '.0';
+  const author = subject(440 + index, 'schema:Person', artist);
+  // The filename and byte count stay the same. The File and the texture carrying the terms both change.
+  const file = subject(438 + index, 'schema:MediaObject', 'lens.png', [
+    gameStatement('schema:encodingFormat', 'image/png'),
+    gameStatement('wdt:P4092', digest, [gameSnak('rezics:hashAlgorithm', 'SHA-256')]),
+    gameStatement('wdt:P3575', { amount: '+262144', unit: 'http://www.wikidata.org/entity/Q8799' }),
+    gameStatement('schema:contentUrl', 'https://north-quay.example/beacon/' + version + '/lens.png'),
+  ]);
+  const texture = subject(436 + index, 'rezics:AssetVersion', 'Beacon lens texture · ' + version, [
+    gameStatement('rezics:versionOfAsset', lens.id),
+    gameStatement('rezics:assetKind', 'texture'),
+    gameStatement('rezics:versionLabel', version),
+    gameStatement('schema:encodingFormat', 'image/png'),
+    gameStatement('schema:author', author.id),
+    gameStatement('rezics:licenseName', licence),
+    gameStatement('rezics:hasFile', file.id),
+  ]);
+  const kit = subject(430 + index, 'rezics:PackageRelease', 'Breakwater lighting kit · ' + version, [
+    gameStatement('rezics:releaseOfPackage', projectKit.id),
+    gameStatement('rezics:packageKind', 'asset-pack'),
+    gameStatement('rezics:versionLabel', version),
+    gameStatement('rezics:includesAsset', housingVersion.id),
+    gameStatement('rezics:includesAsset', texture.id),
+    gameStatement('rezics:requires', beaconRuntime.id, [gameSnak('rezics:versionConstraint', constraint)]),
+  ]);
+  return [kit, texture, file, author] as const;
+}
+const firstBeacon = beaconRelease(
+  1,
+  '>=1.4',
+  'Lena Chen',
+  'CC-BY-4.0',
+  'b1c49b744d0f86d5b74fcd1a91d7895a01fbb221884ca417bcc90c83126ef668',
+);
+const secondBeacon = beaconRelease(
+  2,
+  '>=2',
+  'Marin Ortiz',
+  'CC-BY-SA-4.0',
+  'f872ac228d5a6d7ba3b888dc597fe6161baecfd0c420c09feedcc0b6065931b8',
+);
+export const projectKitV1 = firstBeacon[0];
+export const projectKitV2 = secondBeacon[0];
+const beaconSubjects = [projectKit, beaconRuntime, housing, housingVersion, lens, ...firstBeacon, ...secondBeacon];
+const gameAssets = [...harbourAssets, ...beaconSubjects];
+export const gameStorySubjects = [...gameSubjects, ...beaconSubjects];
+export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
 export const isGameShowcase = (id: string | undefined): id is string => id !== undefined && gameSubjectMap.has(id);
-for (const item of gameSubjects)
+for (const item of gameStorySubjects)
   item.relationCounts = Object.fromEntries(
     Object.entries(item.statements)
       .filter(([property]) => gameDefinitions.properties[property]!.datatype === 'wikibase-item')
@@ -945,6 +1024,9 @@ const settingArt = new Map([
   [lanternVersion.id, gameGallery[1]!],
   [gameId(415), gameGallery[1]!],
   [quayPackRelease.id, gameGallery[0]!],
+  [projectKit.id, gameGallery[1]!],
+  [projectKitV1.id, gameGallery[1]!],
+  [projectKitV2.id, gameGallery[1]!],
   [gameId(417), gameGallery[0]!],
   [gameId(419), gameGallery[0]!],
 ]);

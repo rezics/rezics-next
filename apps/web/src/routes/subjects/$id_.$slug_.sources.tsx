@@ -10,6 +10,8 @@ import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/reac
 import { loadSubjectSources, readCurrentSubjectSources } from '../../features/catalogue/subject-sources-actions';
 import { SubjectSourcesPage } from '../../features/catalogue/subject-sources-page';
 import { useSourcesRetry } from '../../features/catalogue/subject-sources-retry';
+import { RealmReadingMissing } from '../../features/pages/realm-reading-unavailable';
+import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
 import type { SourcesResult } from '../../features/catalogue/subject-sources';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -50,7 +52,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
   },
   loaderDeps: ({ search }) => ({ realm: search.realm, via: search.via }),
   loader: async ({ params, location, deps }) => {
-    if (deps.via && new TextEncoder().encode(location.href).byteLength > SUMMARY_VISIT_ADDRESS_BYTE_CAP)
+    // A shelf window belongs to navigation only. Never treat its opaque cursor as an exact synopsis operand.
+    const shelf = subjectShelfReturn(deps.via, getLocale(), params.id, deps.realm);
+    if (isShelfRow(deps.via) && !shelf) throw notFound();
+    if (!shelf && deps.via && new TextEncoder().encode(location.href).byteLength > SUMMARY_VISIT_ADDRESS_BYTE_CAP)
       throw new Error('Invalid synopsis visit');
     const reader = await subjectRequestReader({ data: { realm: deps.realm } });
     const result = await loadSubjectSources({
@@ -58,7 +63,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
         id: params.id,
         locale: getLocale(),
         ...(deps.realm ? { realm: deps.realm } : {}),
-        ...(deps.via ? { via: deps.via } : {}),
+        ...(deps.via && !shelf ? { via: deps.via } : {}),
         reader,
       },
     });
@@ -80,6 +85,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/sources')({
   }),
   pendingComponent: () => <SourcesPresentation result={{ kind: 'loading' }} />,
   errorComponent: SourcesError,
+  notFoundComponent: RealmReadingMissing,
   component: SourcesRoute,
 });
 
@@ -107,7 +113,9 @@ function SourcesRoute() {
                   id: result.page.id,
                   locale: original.locale,
                   expectedReader: session.subject,
-                  ...(original.via ? { via: original.via } : {}),
+                  ...(original.via && !subjectShelfReturn(original.via, original.locale, result.page.id)
+                    ? { via: original.via }
+                    : {}),
                 },
                 headers: csrfHeaders(),
               }).catch((): SourcesResult => ({ kind: 'unavailable' }))

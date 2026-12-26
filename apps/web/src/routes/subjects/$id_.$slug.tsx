@@ -41,9 +41,9 @@ import { pageHeadContext } from '../../shell/head-context';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 import { PageReadError } from '../../features/pages/page-read-failure';
 import { SubjectOverview } from './-overview';
+import { RealmReadingMissing, SubjectReadingError } from '../../features/pages/realm-reading-unavailable';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { saveLinkFacts } from '../../library/save-link-target';
-import { RouteState } from '../../shell/route-state';
 import { MissingSaveReview, SubjectSaveReview } from '../../features/pages/subject-save-review';
 
 // Page documents type their props as unknown. The kernel already returned JSON.
@@ -453,13 +453,14 @@ export const Route = createFileRoute('/subjects/$id_/$slug')({
       : { meta: [{ title: m.not_found_heading() }] },
   component: SubjectRoute,
   notFoundComponent: MissingSubject,
+  errorComponent: SubjectReadingError,
 });
 
 function MissingSubject() {
   const reviewing = useLocation({
     select: (location) => new URLSearchParams(location.searchStr).get('slot') === 'save',
   });
-  return reviewing ? <MissingSaveReview /> : <RouteState kind="missing" />;
+  return reviewing ? <MissingSaveReview /> : <RealmReadingMissing />;
 }
 
 function SubjectRoute() {

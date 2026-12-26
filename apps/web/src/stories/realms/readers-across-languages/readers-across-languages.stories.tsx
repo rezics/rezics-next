@@ -413,7 +413,10 @@ async function categoryShelf(view: RealmView, key: Shelf) {
     const link = actions[0]!;
     const entry = actions[1]!;
     await expect(link).toHaveAccessibleName(label);
-    await expect(link).toHaveAccessibleDescription(m.subject_discussion());
+    const description = summary.description?.value.trim();
+    await expect(link).toHaveAccessibleDescription(
+      description && description !== label ? `${description} ${m.subject_discussion()}` : m.subject_discussion(),
+    );
     await expect(within(key === 'characters' ? list : item).getAllByText(label)).toHaveLength(1);
     const destination = new URL(link.getAttribute('href')!, 'https://rezics.test');
     const discussion = subjectViewHref({ id: summary.id, label }, getLocale(), 'discussion');
@@ -423,14 +426,15 @@ async function categoryShelf(view: RealmView, key: Shelf) {
     await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(entry).toBeVisible();
     await expect(entry).toHaveAccessibleName(m.rwcentry_read({ title: label }));
+    const entryVia = via.replace(realmAddressPath, realmPath);
     await expect(entry).toHaveAttribute(
       'href',
-      communityPublicationVisitHref({ id: summary.id, label }, interfaceRealmId, via, getLocale()),
+      communityPublicationVisitHref({ id: summary.id, label }, interfaceRealmId, entryVia, getLocale()),
     );
     const overview = new URL(entry.getAttribute('href')!, destination);
     await expect(overview.pathname).toBe(destination.pathname.replace(/\/discussion$/, ''));
     await expect(overview.searchParams.get('realm')).toBe(interfaceRealmId);
-    await expect(overview.searchParams.get('via')).toBe(via);
+    await expect(overview.searchParams.get('via')).toBe(entryVia);
   }
   await expect(getComputedStyle(list).overflowY).toBe('visible');
   const bounds = list.getBoundingClientRect();
@@ -507,8 +511,8 @@ export const FindCharacterAndOpenEntry: Story = {
     await userEvent.keyboard('{Enter}');
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { name: title, level: 1 })).toBeVisible();
-    const back = await canvas.findByRole('link', { name: m.recording_reader_return() });
-    await expect(back).toHaveAttribute('href', `/${getLocale()}${realmAddressPath}?node=characters#${row.id}`);
+    const back = await canvas.findByRole('link', { name: m.realm_publication_back() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}${realmPath}?node=characters#${row.id}`);
     await userEvent.click(back);
     const restored = within(await canvas.findByRole('list', list));
     const discussion = restored.getByRole('link', { name: title });
