@@ -1,4 +1,4 @@
-import { identityPeers } from '@rezics/ui/short-identifier';
+import { ReleaseChoices } from '../open-source-market/release-choices';
 import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { projectReleaseHref } from '../open-source-market/project-release-data';
 import { m } from '../paraglide/messages.js';
@@ -29,14 +29,6 @@ export function PathLanding({
   const title =
     data.kind === 'namespace' ? data.title : data.kind === 'package' ? data.project.title : familyName(target.family);
   const root = binding.namespaceId === ROOT_NAMESPACE_ID && binding.primary ? binding.path : undefined;
-  const versions =
-    data.kind === 'package'
-      ? identityPeers(
-          data.releases,
-          (release) => release.id,
-          (release) => [release.version],
-        )
-      : undefined;
   const subject =
     data.kind === 'package' && data.project.subjectId
       ? subjectHref({ id: data.project.subjectId, label: data.project.title }, locale)
@@ -110,25 +102,16 @@ export function PathLanding({
             </a>
           )}
           <h2 className={headingClass}>{m.feeds_releases()}</h2>
-          <ul className="divide-y">
-            {data.releases.map((release) => (
-              <li key={release.id} className="flex flex-wrap items-center gap-3 py-2">
-                {subject && data.project.kind === 'native-game' ? (
-                  <a
-                    className={linkClass}
-                    href={projectReleaseHref(subject, { packageId: target.id, releaseId: release.id })}
-                  >
-                    {release.version}
-                  </a>
-                ) : (
-                  <span>{release.version}</span>
-                )}
-                {versions?.has(release.id) && (
-                  <ResourceIdentifier value={release.id} peers={versions.get(release.id)} />
-                )}
-              </li>
-            ))}
-          </ul>
+          <ReleaseChoices
+            items={data.releases.map(({ id, version }) => ({
+              id,
+              version,
+              href:
+                subject && data.project.kind === 'native-game'
+                  ? projectReleaseHref(subject, { packageId: target.id, releaseId: id })
+                  : undefined,
+            }))}
+          />
           {!data.releases.length && <p role="status">{m.paths_no_matches()}</p>}
           <PageLinks after={after} next={data.next} href={pageHref} />
         </section>
